@@ -3298,6 +3298,48 @@ export function createCrmRouter(
   // 4-Tier Comprehensive Compatibility Logic CRUD Endpoints
   router.get('/products/compatibility-logic', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
+    
+    // Proactively self-heal and assign secure unique IDs to any legacy compatibility rule records
+    let databaseHealed = false;
+    if (db.comprehensiveLogic) {
+      if (Array.isArray(db.comprehensiveLogic.modelCctRules)) {
+        db.comprehensiveLogic.modelCctRules.forEach((r, idx) => {
+          if (!r.id) {
+            r.id = `rule-mc-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`;
+            databaseHealed = true;
+          }
+        });
+      }
+      if (Array.isArray(db.comprehensiveLogic.modelDriverRules)) {
+        db.comprehensiveLogic.modelDriverRules.forEach((r, idx) => {
+          if (!r.id) {
+            r.id = `rule-md-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`;
+            databaseHealed = true;
+          }
+        });
+      }
+      if (Array.isArray(db.comprehensiveLogic.wattageCctRules)) {
+        db.comprehensiveLogic.wattageCctRules.forEach((r, idx) => {
+          if (!r.id) {
+            r.id = `rule-wc-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`;
+            databaseHealed = true;
+          }
+        });
+      }
+      if (Array.isArray(db.comprehensiveLogic.cctDriverRules)) {
+        db.comprehensiveLogic.cctDriverRules.forEach((r, idx) => {
+          if (!r.id) {
+            r.id = `rule-cd-${Date.now()}-${idx}-${Math.floor(Math.random() * 1000)}`;
+            databaseHealed = true;
+          }
+        });
+      }
+    }
+
+    if (databaseHealed) {
+      saveDatabase(db);
+    }
+
     return res.json(db.comprehensiveLogic || {
       modelCctRules: [],
       modelDriverRules: [],
@@ -3405,14 +3447,28 @@ export function createCrmRouter(
       db.comprehensiveLogic = { modelCctRules: [], modelDriverRules: [], wattageCctRules: [], cctDriverRules: [] };
     }
 
+    const cleanId = String(id || '').trim().toLowerCase();
+
     if (ruleType === 'model_cct') {
-      db.comprehensiveLogic.modelCctRules = db.comprehensiveLogic.modelCctRules.filter(r => r.id !== id);
+      db.comprehensiveLogic.modelCctRules = db.comprehensiveLogic.modelCctRules.filter(r => 
+        String(r.id || '').trim().toLowerCase() !== cleanId && 
+        String(r.modelNumber || '').trim().toLowerCase() !== cleanId
+      );
     } else if (ruleType === 'model_driver') {
-      db.comprehensiveLogic.modelDriverRules = db.comprehensiveLogic.modelDriverRules.filter(r => r.id !== id);
+      db.comprehensiveLogic.modelDriverRules = db.comprehensiveLogic.modelDriverRules.filter(r => 
+        String(r.id || '').trim().toLowerCase() !== cleanId && 
+        String(r.modelNumber || '').trim().toLowerCase() !== cleanId
+      );
     } else if (ruleType === 'wattage_cct') {
-      db.comprehensiveLogic.wattageCctRules = db.comprehensiveLogic.wattageCctRules.filter(r => r.id !== id);
+      db.comprehensiveLogic.wattageCctRules = db.comprehensiveLogic.wattageCctRules.filter(r => 
+        String(r.id || '').trim().toLowerCase() !== cleanId && 
+        String(r.wattage || '').trim().toLowerCase() !== cleanId
+      );
     } else if (ruleType === 'cct_driver') {
-      db.comprehensiveLogic.cctDriverRules = db.comprehensiveLogic.cctDriverRules.filter(r => r.id !== id);
+      db.comprehensiveLogic.cctDriverRules = db.comprehensiveLogic.cctDriverRules.filter(r => 
+        String(r.id || '').trim().toLowerCase() !== cleanId && 
+        String(r.cct || '').trim().toLowerCase() !== cleanId
+      );
     }
 
     saveDatabase(db);
@@ -6978,6 +7034,118 @@ export function createCrmRouter(
       pdfUrl: pdfData,
       invoiceNumber: invoiceNumber || 'INV-001'
     });
+  });
+
+  // Admin: Item-by-item Modification of running orders & triggering fullscreen blocking alerts
+  router.put('/admin/orders/:id/modify-items', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { items, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    // Verify order is not in locked stage (completed, dispatch, packing, packed, parcel_packed)
+    const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'];
+    if (lockedStages.includes(order.factoryStage || '') || order.orderStatus === 'dispatched' || order.orderStatus === 'completed') {
+      return res.status(400).json({ error: 'Order is locked in packing, dispatch, or completed stage and cannot be modified.' });
+    }
+
+    if (Array.isArray(items)) {
+      order.items = items.map((it: any) => ({
+        ...it,
+        isRejected: Boolean(it.isRejected || it.status === 'rejected'),
+        status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
+      }));
+
+      // Recalculate quantities based on active (non-rejected) items
+      const activeItems = order.items.filter((it: any) => !it.isRejected && it.status !== 'rejected');
+      const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+      order.totalQuantity = `${totalQty} Units`;
+      order.totalOrderedQty = totalQty;
+      order.totalDeliverableQty = totalQty;
+      order.acceptedQuantity = totalQty;
+      order.toManufactureQty = Math.max(0, totalQty - (Number(order.readyStockQty) || 0));
+    }
+
+    // Create a fullscreen blocking alert for the active departments
+    if (!db.settings) db.settings = {};
+    if (!db.settings.dashboardAlerts) {
+      db.settings.dashboardAlerts = [];
+    }
+    
+    // Add alert to list
+    const alertId = `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
+    db.settings.dashboardAlerts.push({
+      id: alertId,
+      orderId: order.id,
+      message: `Changes in Order #${order.id} / ઓર્ડર ચેન્જીસ`,
+      division: order.factoryDivision || 'BOTH',
+      createdAt: new Date().toISOString(),
+      acknowledgedBy: []
+    });
+
+    appendOrderAudit(
+      order,
+      'ORDER_MODIFIED',
+      'Order Items Modified by Admin',
+      `Admin ${updatedBy || 'Super Admin'} modified order items.`,
+      updatedBy || 'Super Admin',
+      'MAIN_ADMIN',
+      { itemsCount: order.items.length, totalQuantity: order.totalQuantity }
+    );
+
+    logAudit(db, updatedBy || 'Super Admin', 'admin', 'ADMIN_ACTION', `Admin edited items of order ${id} and triggered dashboard alert ${alertId}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, order });
+  });
+
+  // Get active alerts for a given department / role
+  router.get('/admin/alerts', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const role = String(req.query.role || '').toUpperCase(); // FACTORY_MANAGER, STORE_KEEPER_WAREHOUSE, PRODUCTION_TEAM, ACCOUNTING
+    const alerts = db.settings?.dashboardAlerts || [];
+    
+    const activeAlerts = alerts.filter((alert: any) => {
+      const alreadyAcked = Array.isArray(alert.acknowledgedBy) && alert.acknowledgedBy.includes(role);
+      if (alreadyAcked) return false;
+
+      if (role === 'MAIN_ADMIN' || role === 'FACTORY_MANAGER' || role === 'FACTORY_HEAD') return true;
+      if (role === 'PRODUCTION_TEAM' && (alert.division === 'PRODUCTION_LINE' || alert.division === 'BOTH')) return true;
+      if (role === 'STORE_KEEPER_WAREHOUSE' && (alert.division === 'RAW_MATERIAL' || alert.division === 'BOTH')) return true;
+      if (role === 'ACCOUNTING') return true;
+
+      return false;
+    });
+
+    return res.json(activeAlerts);
+  });
+
+  // Acknowledge an alert
+  router.post('/admin/alerts/:id/acknowledge', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { role } = req.body;
+
+    if (!db.settings) db.settings = {};
+    if (!db.settings.dashboardAlerts) {
+      db.settings.dashboardAlerts = [];
+    }
+
+    const alert = db.settings.dashboardAlerts.find((a: any) => a.id === id);
+    if (alert) {
+      if (!alert.acknowledgedBy) alert.acknowledgedBy = [];
+      if (!alert.acknowledgedBy.includes(role)) {
+        alert.acknowledgedBy.push(role);
+      }
+      saveDatabase(db);
+      return res.json({ success: true });
+    }
+
+    return res.status(404).json({ error: 'Alert not found.' });
   });
 
   return router;

@@ -571,6 +571,22 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       if (res.ok) {
         const data = await res.json();
         setAdminUser(data.user);
+        
+        // Securely purge all customer, sales rep, and staff member authentication tokens on the device
+        localStorage.removeItem('hoc_customer_token');
+        localStorage.removeItem('hoc_customer_user');
+        localStorage.removeItem('hoc_customer_rep');
+        localStorage.removeItem('hoc_rep_token');
+        localStorage.removeItem('hoc_rep_user');
+        localStorage.removeItem('hoc_member_token');
+        localStorage.removeItem('hoc_member_user');
+        localStorage.removeItem('hoc_member_role');
+        sessionStorage.removeItem('hoc_customer_token');
+        sessionStorage.removeItem('hoc_customer_user');
+        sessionStorage.removeItem('hoc_customer_rep');
+        sessionStorage.removeItem('hoc_rep_token');
+        sessionStorage.removeItem('hoc_rep_user');
+
         localStorage.setItem('hoc_admin_token', data.token);
         localStorage.setItem('hoc_admin_user', JSON.stringify(data.user));
         localStorage.setItem('hoc_admin_custom_password', cleanPass);
@@ -606,6 +622,22 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       if (isKnownMasterPass) {
         const adminData: AdminUser = { id: 'admin-1', email: 'lactoenterprise2016@gmail.com', name: 'Administrator' };
         setAdminUser(adminData);
+
+        // Securely purge all customer, sales rep, and staff member authentication tokens on the device
+        localStorage.removeItem('hoc_customer_token');
+        localStorage.removeItem('hoc_customer_user');
+        localStorage.removeItem('hoc_customer_rep');
+        localStorage.removeItem('hoc_rep_token');
+        localStorage.removeItem('hoc_rep_user');
+        localStorage.removeItem('hoc_member_token');
+        localStorage.removeItem('hoc_member_user');
+        localStorage.removeItem('hoc_member_role');
+        sessionStorage.removeItem('hoc_customer_token');
+        sessionStorage.removeItem('hoc_customer_user');
+        sessionStorage.removeItem('hoc_customer_rep');
+        sessionStorage.removeItem('hoc_rep_token');
+        sessionStorage.removeItem('hoc_rep_user');
+
         localStorage.setItem('hoc_admin_token', 'hoc-admin-auth-token-valid');
         localStorage.setItem('hoc_admin_user', JSON.stringify(adminData));
         localStorage.setItem('hoc_admin_custom_password', cleanPass);
@@ -641,6 +673,22 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       if (isKnownMasterPass) {
         const adminData: AdminUser = { id: 'admin-1', email: 'lactoenterprise2016@gmail.com', name: 'Administrator' };
         setAdminUser(adminData);
+
+        // Securely purge all customer, sales rep, and staff member authentication tokens on the device
+        localStorage.removeItem('hoc_customer_token');
+        localStorage.removeItem('hoc_customer_user');
+        localStorage.removeItem('hoc_customer_rep');
+        localStorage.removeItem('hoc_rep_token');
+        localStorage.removeItem('hoc_rep_user');
+        localStorage.removeItem('hoc_member_token');
+        localStorage.removeItem('hoc_member_user');
+        localStorage.removeItem('hoc_member_role');
+        sessionStorage.removeItem('hoc_customer_token');
+        sessionStorage.removeItem('hoc_customer_user');
+        sessionStorage.removeItem('hoc_customer_rep');
+        sessionStorage.removeItem('hoc_rep_token');
+        sessionStorage.removeItem('hoc_rep_user');
+
         localStorage.setItem('hoc_admin_token', 'hoc-admin-auth-token-valid');
         localStorage.setItem('hoc_admin_user', JSON.stringify(adminData));
         localStorage.setItem('hoc_admin_custom_password', cleanPass);
@@ -655,6 +703,21 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     setAdminUser(null);
     localStorage.removeItem('hoc_admin_token');
     localStorage.removeItem('hoc_admin_user');
+    localStorage.removeItem('hoc_admin_custom_password');
+    localStorage.removeItem('hoc_customer_token');
+    localStorage.removeItem('hoc_customer_user');
+    localStorage.removeItem('hoc_customer_rep');
+    localStorage.removeItem('hoc_rep_token');
+    localStorage.removeItem('hoc_rep_user');
+    localStorage.removeItem('hoc_member_token');
+    localStorage.removeItem('hoc_member_user');
+    localStorage.removeItem('hoc_member_role');
+    sessionStorage.removeItem('hoc_customer_token');
+    sessionStorage.removeItem('hoc_customer_user');
+    sessionStorage.removeItem('hoc_customer_rep');
+    sessionStorage.removeItem('hoc_rep_token');
+    sessionStorage.removeItem('hoc_rep_user');
+    window.location.hash = '';
   };
 
   const updateAdminPassword = async (currentPassword: string, newPassword: string, email?: string): Promise<boolean> => {

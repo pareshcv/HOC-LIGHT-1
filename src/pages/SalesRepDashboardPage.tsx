@@ -1224,8 +1224,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
         <div className="flex items-center gap-2">
           <button
             onClick={() => {
+              window.location.hash = '';
               if (setCurrentView) setCurrentView('home');
-              else window.location.hash = '';
             }}
             className="px-2.5 py-1 text-xs bg-slate-800 text-amber-300 rounded-lg hover:text-white flex items-center gap-1 font-semibold"
           >
@@ -1316,8 +1316,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
         <div className="p-4 border-t border-slate-800/80 space-y-2">
           <button
             onClick={() => {
+              window.location.hash = '';
               if (setCurrentView) setCurrentView('home');
-              else window.location.hash = '';
             }}
             className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-900 rounded-xl transition-colors cursor-pointer"
           >
@@ -2170,64 +2170,64 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                                 )}
                               </div>
 
-                              {/* Single-Row Estimate PI Block with Photo Action */}
-                              {(estPi.requested || inq.inquiryPiRequired || inq.inquiryPiFileUrl) && (
-                                <div className="p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-xl text-xs flex flex-wrap items-center justify-between gap-2.5 text-slate-800 shadow-2xs">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <FileText className="w-4 h-4 text-blue-700 shrink-0" />
-                                    <span className="font-bold text-blue-950">Estimate PI:</span>
-                                    <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
-                                      inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED'
-                                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                        : 'bg-blue-100 text-blue-800 border border-blue-200'
-                                    }`}>
-                                      {inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED' ? 'PI Ready' : 'Requested (Yes)'}
+                              {/* Itemized Matrix & Estimate PI Block (Always visible for every inquiry) */}
+                              <div className="p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-xl text-xs flex flex-wrap items-center justify-between gap-2.5 text-slate-800 shadow-2xs">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <FileText className="w-4 h-4 text-blue-700 shrink-0" />
+                                  <span className="font-bold text-blue-950">Estimate PI / Matrix:</span>
+                                  <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
+                                    inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED'
+                                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                      : estPi.requested || inq.inquiryPiRequired
+                                      ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                                      : 'bg-slate-100 text-slate-700 border border-slate-200'
+                                  }`}>
+                                    {inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED' ? 'PI Ready' : estPi.requested || inq.inquiryPiRequired ? 'Requested (Yes)' : 'Standard Inquiry'}
+                                  </span>
+                                  {estPi.terms && (
+                                    <span className="text-[11px] text-slate-600 italic">
+                                      Terms: "{estPi.terms}"
                                     </span>
-                                    {estPi.terms && (
-                                      <span className="text-[11px] text-slate-600 italic">
-                                        Terms: "{estPi.terms}"
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <button
-                                      type="button"
-                                      onClick={() => setViewingPiInquiry(inq)}
-                                      className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
-                                      title="View Itemized Matrix"
-                                    >
-                                      <FileText className="w-3.5 h-3.5" />
-                                      <span>Itemized Matrix</span>
-                                    </button>
-
-                                    {/* If Estimate PI photo is attached by Accounts */}
-                                    {inq.inquiryPiFileUrl && (
-                                      <>
-                                        <button
-                                          type="button"
-                                          onClick={() => setPreviewPiUrl(inq.inquiryPiFileUrl!)}
-                                          className="px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
-                                          title="View Estimate Proforma Invoice"
-                                        >
-                                          <Eye className="w-3.5 h-3.5" />
-                                          <span>View PI</span>
-                                        </button>
-
-                                        <button
-                                          type="button"
-                                          onClick={() => handleCopyPiPhotoAndOpenWhatsApp(inq, inq.inquiryPiFileUrl!)}
-                                          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs hover:scale-[1.02]"
-                                          title="Copy photo to clipboard and open WhatsApp without description, ready to paste"
-                                        >
-                                          <Copy className="w-3.5 h-3.5" />
-                                          <span>Copy Photo & Open WhatsApp</span>
-                                        </button>
-                                      </>
-                                    )}
-                                  </div>
+                                  )}
                                 </div>
-                              )}
+
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => setViewingPiInquiry(inq)}
+                                    className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                                    title="View Itemized Matrix"
+                                  >
+                                    <FileText className="w-3.5 h-3.5" />
+                                    <span>Itemized Matrix</span>
+                                  </button>
+
+                                  {/* If Estimate PI photo is attached by Accounts */}
+                                  {inq.inquiryPiFileUrl && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => setPreviewPiUrl(inq.inquiryPiFileUrl!)}
+                                        className="px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                                        title="View Estimate Proforma Invoice"
+                                      >
+                                        <Eye className="w-3.5 h-3.5" />
+                                        <span>View PI</span>
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCopyPiPhotoAndOpenWhatsApp(inq, inq.inquiryPiFileUrl!)}
+                                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs hover:scale-[1.02]"
+                                        title="Copy photo to clipboard and open WhatsApp without description, ready to paste"
+                                      >
+                                        <Copy className="w-3.5 h-3.5" />
+                                        <span>Copy Photo & Open WhatsApp</span>
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
                             </div>
                           );
                         })()}

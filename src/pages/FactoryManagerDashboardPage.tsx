@@ -22,7 +22,8 @@ import {
   ArrowRight,
   Building2,
   Phone,
-  ExternalLink
+  ExternalLink,
+  AlertTriangle
 } from 'lucide-react';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
@@ -59,6 +60,39 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   // Selected Order Detail Inspection Modal
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
 
+  // Fullscreen Alert Overlay state
+  const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
+
+  const fetchActiveAlerts = async () => {
+    try {
+      const res = await fetch('/api/admin/alerts?role=FACTORY_MANAGER');
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          setActiveAlerts(data);
+        }
+      }
+    } catch (e) {
+      console.warn('Error fetching alerts:', e);
+    }
+  };
+
+  const handleAcknowledgeAlert = async (alertId: string, orderId: string) => {
+    try {
+      const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'FACTORY_MANAGER' })
+      });
+      if (res.ok) {
+        fetchActiveAlerts();
+        window.location.hash = `order-detail/${orderId}`;
+      }
+    } catch {
+      alert('Error acknowledging alert.');
+    }
+  };
+
   const fetchOrders = async () => {
     try {
       setLoading(true);
@@ -76,6 +110,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
   useEffect(() => {
     fetchOrders();
+    fetchActiveAlerts();
+    const interval = setInterval(fetchActiveAlerts, 10000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleSyncData = async () => {
@@ -221,19 +258,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       syncing={syncing}
       embeddedInAdmin={embeddedInAdmin}
     >
-      {/* KPI Distribution Cards (Screenshot 2 Match) */}
-      <PipelineDistributionCards
-        title="Factory Pipeline Distribution"
-        cards={distributionCards}
-        onSelectCard={(id) => {
-          if (id === 'new') setActiveNavTab('new_orders');
-          else if (id === 'prod_active' || id === 'qc') setActiveNavTab('production_line');
-          else if (id === 'skd_queue') setActiveNavTab('skd_line');
-          else if (id === 'completed') setActiveNavTab('completed');
-          else setActiveNavTab('production_line');
-        }}
-      />
-
       {/* Main Content Card (Optimized for 1-2mm mobile screen margins) */}
       <div className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
         {/* Top Factory Operations Pipeline Navigation Bar with Live Data Sync */}
@@ -418,8 +442,15 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         #{masterId}
                       </span>
                       {(() => {
+                        const isNew = !order.factoryDivision || order.factoryStage === 'new_order';
+                        if (isNew) {
+                          return (
+                            <span className="text-xs font-black uppercase px-3 py-0.5 rounded-full shadow-xs tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                              New Order (Pending Route)
+                            </span>
+                          );
+                        }
                         const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD';
-                        const isProd = order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION';
                         
                         if (isSkd) {
                           return (
@@ -427,16 +458,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                               SKD
                             </span>
                           );
-                        } else if (isProd || order.factoryStage) {
+                        } else {
                           return (
                             <span className="text-xs font-black uppercase px-3 py-0.5 rounded-full shadow-xs tracking-wider bg-red-600 text-white">
                               Finish
-                            </span>
-                          );
-                        } else {
-                          return (
-                            <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
-                              Pending
                             </span>
                           );
                         }
@@ -977,6 +1002,49 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 Close
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* FULLSCREEN BLOCKING ALERT OVERLAY (Admin Order Modification Alert) */}
+      {activeAlerts.length > 0 && (
+        <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-4 bg-slate-950/95 text-white backdrop-blur-md">
+          <div className="w-full max-w-xl bg-slate-900 border-4 border-rose-600 rounded-3xl p-6 sm:p-8 space-y-6 text-center shadow-2xl shadow-rose-900/30">
+            <div className="w-20 h-20 bg-rose-900/40 text-rose-500 rounded-full flex items-center justify-center mx-auto border-2 border-rose-500 animate-pulse">
+              <AlertTriangle className="w-10 h-10 animate-bounce" />
+            </div>
+
+            <div className="space-y-2">
+              <h2 className="text-2xl sm:text-3xl font-black text-rose-500 tracking-tight">
+                ઓર્ડર ચેન્જીસ / ORDER CHANGES!
+              </h2>
+              <p className="text-slate-300 font-extrabold text-sm sm:text-base">
+                Admin has modified the specifications/quantities of an active order.
+              </p>
+            </div>
+
+            <div className="p-4 bg-slate-950 border border-slate-800 rounded-2xl">
+              <span className="text-slate-500 text-xs block font-bold uppercase">Impacted Order ID</span>
+              <span className="text-amber-400 font-mono font-black text-xl sm:text-2xl tracking-wider block mt-1">
+                #{activeAlerts[0].orderId}
+              </span>
+            </div>
+
+            <p className="text-xs text-slate-400 leading-relaxed font-semibold">
+              આ ઓર્ડરની વિગતોમાં ફેરફાર કરવામાં આવ્યો છે. બીજા કામ કરતા પહેલા આ નોટિફિકેશન સ્વીકારીને નવો ઓર્ડર ચેક કરવો ફરજિયાત છે.
+              <br />
+              <span className="text-rose-400 font-bold block mt-2">
+                * You must click OK/Accept to view the modifications and resume work.
+              </span>
+            </p>
+
+            <button
+              onClick={() => handleAcknowledgeAlert(activeAlerts[0].id, activeAlerts[0].orderId)}
+              className="w-full py-4 bg-rose-600 hover:bg-rose-500 active:scale-[0.98] text-white font-black text-sm rounded-2xl shadow-lg shadow-rose-700/20 cursor-pointer transition-all uppercase tracking-wider flex items-center justify-center gap-2"
+            >
+              <Check className="w-5 h-5 stroke-[2.5]" />
+              <span>OK, Accept & View Changes</span>
+            </button>
           </div>
         </div>
       )}

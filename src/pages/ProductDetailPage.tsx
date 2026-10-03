@@ -531,20 +531,22 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       return;
     }
 
-    const orderItems: string[] = [product.modelNumber];
+    const orderItems: string[] = [];
     if (showWattage && activeWatt) orderItems.push(activeWatt);
     if (showShape && activeShape) orderItems.push(activeShape);
     if (showBodyColor && activeBody) orderItems.push(activeBody);
     if (showReflector && activeReflector) orderItems.push(activeReflector);
-    if (isHousingMode) {
-      orderItems.push('Housing Only (Without LED/Driver)');
-    } else {
+    if (!isHousingMode) {
       if (showCct && activeCct) orderItems.push(activeCct);
       if (showDriver && !is3In1Selected && activeDriver) orderItems.push(activeDriver);
     }
-    orderItems.push(`${quantity} pieces`);
 
-    const formattedSpecs = orderItems.join(', ');
+    const specsText = orderItems.filter(Boolean).join(' · ');
+    const specPart = specsText ? ` · ${specsText}` : '';
+    const cleanModel = (product.modelNumber || '').replace(/^Model\s+/i, '').trim();
+
+    // Clean single product line: supplyPrefix + Model + specs + qty + Pcs
+    const singleProductLine = `${supplyPrefix} ${cleanModel}${specPart} · ${quantity} Pcs`;
 
     // Routing sales rep phone
     const routingRepMobile = 
@@ -578,18 +580,18 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           productName: product.name,
           modelNumber: product.modelNumber,
           productId: product.id,
-          selectedVariant: `${supplyPrefix}: ${formattedSpecs}`,
+          selectedVariant: `${supplyPrefix}: ${cleanModel}${specPart}`,
           quantity: cleanQty,
           orderInstructions: instructionNotes || undefined,
           items: [{
             id: `item-${Date.now()}-1`,
             modelNumber: product.modelNumber,
             productName: product.name,
-            variant: `${supplyPrefix}: ${formattedSpecs}`,
+            variant: `${supplyPrefix}: ${cleanModel}${specPart}`,
             quantity: cleanQty,
             status: 'active'
           }],
-          message: `Product Detail Direct Order: [${supplyPrefix}] ${formattedSpecs} · ${cleanQty} pcs${instructionNotes ? ` · Instructions: ${instructionNotes}` : ''}`,
+          message: `Product Detail Direct Order: ${singleProductLine}${instructionNotes ? ` · Instructions: ${instructionNotes}` : ''}`,
           source: 'Product Detail Variant Order'
         })
       });
@@ -598,15 +600,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     }
 
     const msgLines = [
-      `🏬 *Shop:* ${currentUser?.shopName || 'B2B Client'}`,
+      `🏢 *Shop:* ${currentUser?.shopName || 'B2B Client'}`,
       `📍 *City:* ${currentUser?.city || 'Surat'}`,
-      ``,
-      `*Order :* ${supplyPrefix} - ${formattedSpecs}`
+      singleProductLine
     ];
     if (instructionNotes) {
-      msgLines.push(``, `📝 *Instructions:* ${instructionNotes}`);
+      msgLines.push(`📝 *Order Instructions:* ${instructionNotes}`);
     }
-    msgLines.push(``, `Please share delivery timeline.`);
 
     const msg = msgLines.join('\n');
 

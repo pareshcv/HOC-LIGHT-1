@@ -233,10 +233,15 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
     }
   };
 
-  const handleDeleteRule = async (ruleId: string) => {
+  const handleDeleteRule = async (ruleId: string, fallbackKey?: string) => {
     if (!confirm('Are you sure you want to delete this compatibility rule?')) return;
+    const targetId = ruleId || fallbackKey || '';
+    if (!targetId) {
+      setErrorMessage('Cannot delete: Missing rule identification key.');
+      return;
+    }
     try {
-      const res = await fetch(`/api/products/compatibility-logic/${activeTab}/${ruleId}`, {
+      const res = await fetch(`/api/products/compatibility-logic/${activeTab}/${encodeURIComponent(targetId)}`, {
         method: 'DELETE'
       });
       if (res.ok) {
@@ -756,7 +761,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteRule(rule.id)}
+                          onClick={() => handleDeleteRule(rule.id, rule.modelNumber)}
                           className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                           title="Delete Rule"
                         >
@@ -812,7 +817,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteRule(rule.id)}
+                          onClick={() => handleDeleteRule(rule.id, rule.modelNumber)}
                           className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                           title="Delete Rule"
                         >
@@ -868,7 +873,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteRule(rule.id)}
+                          onClick={() => handleDeleteRule(rule.id, rule.wattage)}
                           className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                           title="Delete Rule"
                         >
@@ -924,7 +929,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDeleteRule(rule.id)}
+                          onClick={() => handleDeleteRule(rule.id, rule.cct)}
                           className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
                           title="Delete Rule"
                         >

@@ -274,7 +274,10 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
             ) : salesRepUser ? (
               <button
                 type="button"
-                onClick={() => setCurrentView('rep-dashboard')}
+                onClick={() => {
+                  window.location.hash = 'rep-dashboard';
+                  setCurrentView('rep-dashboard');
+                }}
                 className="flex items-center gap-1.5 py-1.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[140px]"
                 title={`Logged in as Sales Rep ${salesRepUser.name}`}
               >
@@ -284,7 +287,10 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
             ) : currentUser ? (
               <button
                 type="button"
-                onClick={() => setCurrentView('customer-dashboard')}
+                onClick={() => {
+                  window.location.hash = 'customer-dashboard';
+                  setCurrentView('customer-dashboard');
+                }}
                 className="hidden sm:flex items-center gap-1.5 py-1.5 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[140px]"
                 title={`Logged in as ${currentUser.shopName}`}
               >

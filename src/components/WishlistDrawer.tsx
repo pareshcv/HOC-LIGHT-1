@@ -64,7 +64,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
     const shop = targetCustomer?.shopName || currentUser?.shopName || 'B2B Client';
     const city = targetCustomer?.city || currentUser?.city || 'Surat';
 
-    const itemsList = wishlist.map((item, index) => {
+    const itemsList = wishlist.map((item) => {
       const isCustom = Boolean(
         item.id?.startsWith('custom-') || 
         item.categoryId === 'custom-factory-order' || 
@@ -99,7 +99,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
           }
         }
 
-        return `${index + 1}. ${prefixString}${cleanDesc} · ${qty} ${unit}`;
+        return `${prefixString}${cleanDesc} · ${qty} ${unit}`;
       }
 
       // Standard catalog items: e.g. Finish 102 · 24W · Round · White Body · White Reflector · 6K · Philips Driver · 10 Pcs
@@ -125,30 +125,32 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
         specs = specs.replace(/\s*[-•]\s*/g, ' · ');
       }
 
+      // Remove housing only and without LED/driver notices for a cleaner, shorter WhatsApp list
+      specs = specs.replace(/Housing Only\s*\(Without LED\/Driver\)/gi, '');
+      specs = specs.replace(/Housing Only/gi, '');
+      specs = specs.replace(/\(Without LED\/Driver\)/gi, '');
+      specs = specs.replace(/Without LED\/Driver/gi, '');
+      specs = specs.split('·').map(s => s.trim()).filter(Boolean).join(' · ');
+
       const specPart = specs ? ` · ${specs}` : '';
-      return `${index + 1}. ${prefix} ${cleanModel}${specPart} · ${qty} ${unit}`;
+      return `${prefix} ${cleanModel}${specPart} · ${qty} ${unit}`;
     }).join('\n');
 
     const lines: string[] = [
-      `🏬 *Shop:* ${shop}`,
+      `🏢 *Shop:* ${shop}`,
       `📍 *City:* ${city}`,
-      ``,
-      itemsList,
-      ``
+      itemsList
     ];
 
     if (shareInstructions && shareInstructions.trim()) {
-      lines.push(`📝 *Order Instructions:*`);
-      lines.push(shareInstructions.trim());
-      lines.push(``);
+      lines.push(`📝 *Order Instructions:* ${shareInstructions.trim()}`);
     }
 
     if (inquiryPiRequired) {
-      lines.push(`📑 *Estimate PI Requested:* Yes`);
+      lines.push(`📊 *Estimate PI Requested:* Yes`);
       if (inquiryPiInstructions && inquiryPiInstructions.trim()) {
-        lines.push(`📝 *PI Instructions / Terms:* ${inquiryPiInstructions.trim()}`);
+        lines.push(`📋 *PI Instructions / Terms:* ${inquiryPiInstructions.trim()}`);
       }
-      lines.push(``);
     }
 
     return lines.join('\n').trim();

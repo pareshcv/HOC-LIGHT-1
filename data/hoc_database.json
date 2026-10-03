@@ -78,11 +78,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "120\u00b0"
+          "value": "120°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -187,11 +187,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "120\u00b0"
+          "value": "120°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -296,11 +296,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "120\u00b0"
+          "value": "120°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -405,11 +405,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "120\u00b0"
+          "value": "120°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -507,11 +507,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "120\u00b0"
+          "value": "120°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -602,11 +602,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Brightness",
@@ -636,7 +636,7 @@
       "slug": "502-mini-down-light",
       "categoryId": "cat-downlights",
       "categoryName": "Downlights",
-      "shortDescription": "Architectural mini recessed downlight with 90\u00b0 beam and multi-driver support.",
+      "shortDescription": "Architectural mini recessed downlight with 90° beam and multi-driver support.",
       "description": "Offers focused high-output illumination in an ultra-compact cut-out. Suitable for hospitality, living areas, corridors and luxury residences.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
       "images": [
@@ -714,11 +714,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "90\u00b0"
+          "value": "90°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -734,7 +734,7 @@
         }
       ],
       "seoTitle": "Model 502 Mini Down Light | HOC Lighting Solution",
-      "seoDescription": "Model 502 Mini Down Light in 7W, 12W, 18W with 135 lm/W and 90\u00b0 beam angle.",
+      "seoDescription": "Model 502 Mini Down Light in 7W, 12W, 18W with 135 lm/W and 90° beam angle.",
       "seoKeywords": "502 mini downlight, architectural mini downlight, hoc lighting",
       "viewsCount": 71,
       "enquiriesCount": 9,
@@ -827,11 +827,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -847,7 +847,7 @@
         }
       ],
       "seoTitle": "Model 203 Laser Light | HOC Lighting Solution",
-      "seoDescription": "Linear architectural 203 Laser Light with 36\u00b0 beam and copper/black reflectors.",
+      "seoDescription": "Linear architectural 203 Laser Light with 36° beam and copper/black reflectors.",
       "seoKeywords": "203 laser light, linear architectural light, dark light recessed",
       "viewsCount": 165,
       "enquiriesCount": 22,
@@ -947,11 +947,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -986,7 +986,7 @@
       "categoryId": "cat-cob",
       "categoryName": "COB Lights",
       "shortDescription": "Honeycomb anti-glare deep architectural COB spotlight with 130 lm/W efficiency.",
-      "description": "The 204 Rio COB incorporates a specialized honeycomb louvre lens that virtually eliminates lateral glare while delivering a clean 36\u00b0 punch. Fully compatible with smart tuneable drivers.",
+      "description": "The 204 Rio COB incorporates a specialized honeycomb louvre lens that virtually eliminates lateral glare while delivering a clean 36° punch. Fully compatible with smart tuneable drivers.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
       "images": [
         "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20"
@@ -1053,11 +1053,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -1092,7 +1092,7 @@
       "categoryId": "cat-cob",
       "categoryName": "COB Lights",
       "shortDescription": "Classic high-heatsink architectural COB spotlight in 7W, 12W, and 18W.",
-      "description": "Engineered with deep finned aluminium heat sinks for relentless duty cycles. Provides high CRI \u2265 80 with precise 36\u00b0 optical beam control.",
+      "description": "Engineered with deep finned aluminium heat sinks for relentless duty cycles. Provides high CRI ≥ 80 with precise 36° optical beam control.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
       "images": [
         "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20"
@@ -1162,11 +1162,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -1257,11 +1257,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Brightness",
@@ -1366,11 +1366,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -1475,11 +1475,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -1513,8 +1513,8 @@
       "slug": "208-regular-flamingo-cob",
       "categoryId": "cat-cob",
       "categoryName": "COB Lights",
-      "shortDescription": "Gimbal directional adjustable architectural COB spotlight with 36\u00b0 tiltable beam.",
-      "description": "Precision adjustable gimbal mechanism allows directional aiming of the 36\u00b0 light beam onto artwork, feature walls, retail displays and architectural accents.",
+      "shortDescription": "Gimbal directional adjustable architectural COB spotlight with 36° tiltable beam.",
+      "description": "Precision adjustable gimbal mechanism allows directional aiming of the 36° light beam onto artwork, feature walls, retail displays and architectural accents.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
       "images": [
         "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20"
@@ -1581,11 +1581,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0 Adjustable"
+          "value": "36° Adjustable"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -1601,7 +1601,7 @@
         }
       ],
       "seoTitle": "Model 208 Regular Flamingo COB | HOC Lighting Solution",
-      "seoDescription": "Adjustable 36\u00b0 gimbal 208 Flamingo COB spotlight in 7W, 12W, 18W.",
+      "seoDescription": "Adjustable 36° gimbal 208 Flamingo COB spotlight in 7W, 12W, 18W.",
       "seoKeywords": "208 flamingo cob, adjustable cob, gimbal downlight",
       "viewsCount": 145,
       "enquiriesCount": 20,
@@ -1620,7 +1620,7 @@
       "categoryId": "cat-cob",
       "categoryName": "COB Lights",
       "shortDescription": "Plaster-in seamless trimless adjustable COB spotlight with zero visible bezel.",
-      "description": "Installed flush into the drywall with plaster-in mud frame so only the pure aperture is visible. Tilts 36\u00b0 for dramatic architectural wall grazing and spot effects.",
+      "description": "Installed flush into the drywall with plaster-in mud frame so only the pure aperture is visible. Tilts 36° for dramatic architectural wall grazing and spot effects.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
       "images": [
         "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20"
@@ -1687,11 +1687,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0 Adjustable"
+          "value": "36° Adjustable"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -1707,7 +1707,7 @@
         }
       ],
       "seoTitle": "Model 208 Trimless Flamingo COB | HOC Lighting Solution",
-      "seoDescription": "Seamless trimless plaster-in 208 Flamingo COB with 36\u00b0 adjustable tilt.",
+      "seoDescription": "Seamless trimless plaster-in 208 Flamingo COB with 36° adjustable tilt.",
       "seoKeywords": "208 trimless flamingo cob, plaster-in downlight, trimless spotlight",
       "viewsCount": 198,
       "enquiriesCount": 29,
@@ -1800,11 +1800,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -1839,7 +1839,7 @@
       "categoryId": "cat-cylinder",
       "categoryName": "Cylinder Lights",
       "shortDescription": "Cylindrical surface mounted architectural spotlight with interchangeable reflector accents.",
-      "description": "Surface mounted architectural cylinder offering clean vertical geometry on exposed slab ceilings. Fitted with 36\u00b0 lens and Gun Black, Gold or Copper accent reflectors.",
+      "description": "Surface mounted architectural cylinder offering clean vertical geometry on exposed slab ceilings. Fitted with 36° lens and Gun Black, Gold or Copper accent reflectors.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%2280%22%20rx%3D%2260%22%20ry%3D%2220%22%20fill%3D%22%23334155%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M%20140%2080%20L%20140%20210%20A%2060%2020%200%200%200%20260%20210%20L%20260%2080%20Z%22%20fill%3D%22%231e293b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22210%22%20rx%3D%2255%22%20ry%3D%2218%22%20fill%3D%22%230f172a%22%20stroke%3D%22%23fbbf24%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22210%22%20r%3D%2218%22%20fill%3D%22%23f59e0b%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E%0A%20%20%20%20",
       "images": [
         "data:image/svg+xml;utf8,%0A%20%20%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%2280%22%20rx%3D%2260%22%20ry%3D%2220%22%20fill%3D%22%23334155%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M%20140%2080%20L%20140%20210%20A%2060%2020%200%200%200%20260%20210%20L%20260%2080%20Z%22%20fill%3D%22%231e293b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22210%22%20rx%3D%2255%22%20ry%3D%2218%22%20fill%3D%22%230f172a%22%20stroke%3D%22%23fbbf24%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22210%22%20r%3D%2218%22%20fill%3D%22%23f59e0b%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E%0A%20%20%20%20"
@@ -1913,11 +1913,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -2012,11 +2012,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Brightness",
@@ -2046,7 +2046,7 @@
       "slug": "210-30watt-surface-cylinder",
       "categoryId": "cat-cylinder",
       "categoryName": "Cylinder Lights",
-      "shortDescription": "High lumen 30W architectural surface cylinder with 40\u00b0 beam for high-ceiling volumes.",
+      "shortDescription": "High lumen 30W architectural surface cylinder with 40° beam for high-ceiling volumes.",
       "description": "Delivers substantial photometric punch with 130 lm/W and high-power HPF driver for atriums, double-height living areas and commercial retail venues.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%2280%22%20rx%3D%2260%22%20ry%3D%2220%22%20fill%3D%22%23334155%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M%20140%2080%20L%20140%20210%20A%2060%2020%200%200%200%20260%20210%20L%20260%2080%20Z%22%20fill%3D%22%231e293b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22210%22%20rx%3D%2255%22%20ry%3D%2218%22%20fill%3D%22%230f172a%22%20stroke%3D%22%23fbbf24%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22210%22%20r%3D%2218%22%20fill%3D%22%23f59e0b%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E%0A%20%20%20%20",
       "images": [
@@ -2107,11 +2107,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "40\u00b0"
+          "value": "40°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -2127,7 +2127,7 @@
         }
       ],
       "seoTitle": "Model 210 30Watt Surface Cylinder | HOC Lighting Solution",
-      "seoDescription": "High output 30W surface cylinder light with 40\u00b0 beam angle and HPF driver.",
+      "seoDescription": "High output 30W surface cylinder light with 40° beam angle and HPF driver.",
       "seoKeywords": "210 30w cylinder, high ceiling cylinder light, commercial cylinder",
       "viewsCount": 95,
       "enquiriesCount": 14,
@@ -2213,11 +2213,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -2326,11 +2326,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -2439,11 +2439,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -2548,11 +2548,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -2568,7 +2568,7 @@
         }
       ],
       "seoTitle": "Model 214 Flame COB | HOC Lighting Solution",
-      "seoDescription": "214 Flame COB with dual tone bezel and 36\u00b0 beam angle in 7W, 12W, 18W.",
+      "seoDescription": "214 Flame COB with dual tone bezel and 36° beam angle in 7W, 12W, 18W.",
       "seoKeywords": "214 flame cob, low height cob downlight, dual tone ring",
       "viewsCount": 104,
       "enquiriesCount": 15,
@@ -2657,11 +2657,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -2695,8 +2695,8 @@
       "slug": "217-narrow-cob",
       "categoryId": "cat-cob",
       "categoryName": "COB Lights",
-      "shortDescription": "Precision 24\u00b0 narrow beam architectural pinhole spotlight with Gun Black metal reflector.",
-      "description": "Engineered for dramatic contrast ratios and tight spot accents on dining tables, sculptures and retail merchandising. Features tight 24\u00b0 optics and dark-light Gun Black reflector.",
+      "shortDescription": "Precision 24° narrow beam architectural pinhole spotlight with Gun Black metal reflector.",
+      "description": "Engineered for dramatic contrast ratios and tight spot accents on dining tables, sculptures and retail merchandising. Features tight 24° optics and dark-light Gun Black reflector.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
       "images": [
         "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20"
@@ -2770,11 +2770,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "24\u00b0"
+          "value": "24°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -2790,7 +2790,7 @@
         }
       ],
       "seoTitle": "Model 217 Narrow COB | HOC Lighting Solution",
-      "seoDescription": "217 Narrow COB spotlight with 24\u00b0 narrow beam and gun black metal reflector.",
+      "seoDescription": "217 Narrow COB spotlight with 24° narrow beam and gun black metal reflector.",
       "seoKeywords": "217 narrow cob, 24 degree spotlight, pinhole architectural light",
       "viewsCount": 140,
       "enquiriesCount": 20,
@@ -2809,7 +2809,7 @@
       "categoryId": "cat-cob",
       "categoryName": "COB Lights",
       "shortDescription": "Shallow 46mm height gimbal adjustable COB spotlight with Gun Black reflector.",
-      "description": "Combines full 36\u00b0 directional aimability with an ultra-shallow 46mm to 50mm recess depth. Solves ceiling depth challenges in concrete-cast beams and duct drops.",
+      "description": "Combines full 36° directional aimability with an ultra-shallow 46mm to 50mm recess depth. Solves ceiling depth challenges in concrete-cast beams and duct drops.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
       "images": [
         "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20"
@@ -2876,11 +2876,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0 Adjustable"
+          "value": "36° Adjustable"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -2985,11 +2985,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0 Adjustable"
+          "value": "36° Adjustable"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -3080,11 +3080,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0"
+          "value": "36°"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -3119,7 +3119,7 @@
       "categoryId": "cat-cob",
       "categoryName": "COB Lights",
       "shortDescription": "Multi-form architectural spotlight available in Round, Single Square and Twin Rectangular formats.",
-      "description": "The 222 Gloster COB offers versatile form factors: 12W Round, 12W Square, and 12W*2 Twin Rectangle. Features 36\u00b0 adjustable aiming with deep recessed anti-glare wells.",
+      "description": "The 222 Gloster COB offers versatile form factors: 12W Round, 12W Square, and 12W*2 Twin Rectangle. Features 36° adjustable aiming with deep recessed anti-glare wells.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
       "images": [
         "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20"
@@ -3189,11 +3189,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "36\u00b0 Adjustable"
+          "value": "36° Adjustable"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -3227,8 +3227,8 @@
       "slug": "503-lense-track-light",
       "categoryId": "cat-track",
       "categoryName": "Track Lights",
-      "shortDescription": "High-precision 40\u00b0 adjustable track spotlight for commercial galleries and retail stores.",
-      "description": "Designed for standard multi-circuit lighting tracks. Equipped with precision collimating lens, 40\u00b0 beam angle, full 350\u00b0 horizontal rotation and 90\u00b0 vertical tilt. 10W, 20W, and 30W capacities.",
+      "shortDescription": "High-precision 40° adjustable track spotlight for commercial galleries and retail stores.",
+      "description": "Designed for standard multi-circuit lighting tracks. Equipped with precision collimating lens, 40° beam angle, full 350° horizontal rotation and 90° vertical tilt. 10W, 20W, and 30W capacities.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%2280%22%20rx%3D%2260%22%20ry%3D%2220%22%20fill%3D%22%23334155%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M%20140%2080%20L%20140%20210%20A%2060%2020%200%200%200%20260%20210%20L%20260%2080%20Z%22%20fill%3D%22%231e293b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22210%22%20rx%3D%2255%22%20ry%3D%2218%22%20fill%3D%22%230f172a%22%20stroke%3D%22%23fbbf24%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22210%22%20r%3D%2218%22%20fill%3D%22%23f59e0b%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E%0A%20%20%20%20",
       "images": [
         "data:image/svg+xml;utf8,%0A%20%20%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%2280%22%20rx%3D%2260%22%20ry%3D%2220%22%20fill%3D%22%23334155%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cpath%20d%3D%22M%20140%2080%20L%20140%20210%20A%2060%2020%200%200%200%20260%20210%20L%20260%2080%20Z%22%20fill%3D%22%231e293b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Cellipse%20cx%3D%22200%22%20cy%3D%22210%22%20rx%3D%2255%22%20ry%3D%2218%22%20fill%3D%22%230f172a%22%20stroke%3D%22%23fbbf24%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22210%22%20r%3D%2218%22%20fill%3D%22%23f59e0b%22%2F%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E%0A%20%20%20%20"
@@ -3298,11 +3298,11 @@
         },
         {
           "name": "Beam Angle",
-          "value": "40\u00b0 Adjustable"
+          "value": "40° Adjustable"
         },
         {
           "name": "CRI",
-          "value": "\u2265 80"
+          "value": "≥ 80"
         },
         {
           "name": "Driver Option",
@@ -3318,7 +3318,7 @@
         }
       ],
       "seoTitle": "Model 503 Lense Track Light | HOC Lighting Solution",
-      "seoDescription": "Commercial 503 Lense Track Light 10W, 20W, 30W with 40\u00b0 adjustable beam.",
+      "seoDescription": "Commercial 503 Lense Track Light 10W, 20W, 30W with 40° adjustable beam.",
       "seoKeywords": "503 track light, retail track spotlight, commercial led track, hoc lighting",
       "viewsCount": 220,
       "enquiriesCount": 33,
@@ -3337,7 +3337,7 @@
       "categoryId": "cat-drivers",
       "categoryName": "COB Drivers",
       "shortDescription": "Industrial flicker-free high surge 4KV isolated & non-isolated LED drivers up to 50W.",
-      "description": "High-reliability constant current drivers engineered for ripple-free, zero-stroboscopic lighting. Supports wide input voltages 100-440V with up to 4KV surge suppression and PF \u2265 0.95.",
+      "description": "High-reliability constant current drivers engineered for ripple-free, zero-stroboscopic lighting. Supports wide input voltages 100-440V with up to 4KV surge suppression and PF ≥ 0.95.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22pcb%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23065f46%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23047857%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cfilter%20id%3D%22glow%22%3E%3CfeGaussianBlur%20stdDeviation%3D%223%22%20result%3D%22coloredBlur%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22coloredBlur%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2270%22%20y%3D%2245%22%20width%3D%22260%22%20height%3D%22210%22%20rx%3D%2214%22%20fill%3D%22url(%23pcb)%22%20stroke%3D%22%23022c22%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2290%22%20y%3D%2270%22%20width%3D%2270%22%20height%3D%2270%22%20rx%3D%226%22%20fill%3D%22%23eab308%22%20stroke%3D%22%23ca8a04%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22125%22%20y%3D%22110%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22%23713f12%22%20text-anchor%3D%22middle%22%20font-weight%3D%22bold%22%3ETRANS%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%22180%22%20y%3D%2270%22%20width%3D%2240%22%20height%3D%2285%22%20rx%3D%224%22%20fill%3D%22%230284c7%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%22235%22%20y%3D%2270%22%20width%3D%2235%22%20height%3D%2260%22%20rx%3D%2217%22%20fill%3D%22%231e293b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%22280%22%20y%3D%2270%22%20width%3D%2235%22%20height%3D%2260%22%20rx%3D%2217%22%20fill%3D%22%231e293b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2290%22%20y%3D%22165%22%20width%3D%22225%22%20height%3D%2230%22%20rx%3D%224%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22110%22%20cy%3D%22180%22%20r%3D%225%22%20fill%3D%22%2322c55e%22%20filter%3D%22url(%23glow)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22135%22%20cy%3D%22180%22%20r%3D%225%22%20fill%3D%22%2338bdf8%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22200%22%20y%3D%22240%22%20font-family%3D%22sans-serif%22%20font-size%3D%2212%22%20fill%3D%22%23ecfdf5%22%20text-anchor%3D%22middle%22%20font-weight%3D%22bold%22%3EFF-DRIVER%20-%20DRIVER%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E%0A%20%20%20%20",
       "images": [
         "data:image/svg+xml;utf8,%0A%20%20%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%20%20%3ClinearGradient%20id%3D%22pcb%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23065f46%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23047857%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cfilter%20id%3D%22glow%22%3E%3CfeGaussianBlur%20stdDeviation%3D%223%22%20result%3D%22coloredBlur%22%2F%3E%3CfeMerge%3E%3CfeMergeNode%20in%3D%22coloredBlur%22%2F%3E%3CfeMergeNode%20in%3D%22SourceGraphic%22%2F%3E%3C%2FfeMerge%3E%3C%2Ffilter%3E%0A%20%20%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2270%22%20y%3D%2245%22%20width%3D%22260%22%20height%3D%22210%22%20rx%3D%2214%22%20fill%3D%22url(%23pcb)%22%20stroke%3D%22%23022c22%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2290%22%20y%3D%2270%22%20width%3D%2270%22%20height%3D%2270%22%20rx%3D%226%22%20fill%3D%22%23eab308%22%20stroke%3D%22%23ca8a04%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22125%22%20y%3D%22110%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22%23713f12%22%20text-anchor%3D%22middle%22%20font-weight%3D%22bold%22%3ETRANS%3C%2Ftext%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%22180%22%20y%3D%2270%22%20width%3D%2240%22%20height%3D%2285%22%20rx%3D%224%22%20fill%3D%22%230284c7%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%22235%22%20y%3D%2270%22%20width%3D%2235%22%20height%3D%2260%22%20rx%3D%2217%22%20fill%3D%22%231e293b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%22280%22%20y%3D%2270%22%20width%3D%2235%22%20height%3D%2260%22%20rx%3D%2217%22%20fill%3D%22%231e293b%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Crect%20x%3D%2290%22%20y%3D%22165%22%20width%3D%22225%22%20height%3D%2230%22%20rx%3D%224%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22110%22%20cy%3D%22180%22%20r%3D%225%22%20fill%3D%22%2322c55e%22%20filter%3D%22url(%23glow)%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22135%22%20cy%3D%22180%22%20r%3D%225%22%20fill%3D%22%2338bdf8%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22200%22%20y%3D%22240%22%20font-family%3D%22sans-serif%22%20font-size%3D%2212%22%20fill%3D%22%23ecfdf5%22%20text-anchor%3D%22middle%22%20font-weight%3D%22bold%22%3EFF-DRIVER%20-%20DRIVER%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E%0A%20%20%20%20"
@@ -3762,7 +3762,7 @@
       "categoryId": "cat-strips",
       "categoryName": "LED Strip Lights",
       "shortDescription": "Heavy 3oz full copper PCB architectural flexible LED strip with genuine 3M thermal tape.",
-      "description": "Engineered for seamless cove lighting, architectural profiles and under-cabinet joinery. Delivers 26-28 lumens per LED, 20-24W/meter, CRI \u2265 80 on durable 3oz double-layer copper PCB.",
+      "description": "Engineered for seamless cove lighting, architectural profiles and under-cabinet joinery. Delivers 26-28 lumens per LED, 20-24W/meter, CRI ≥ 80 on durable 3oz double-layer copper PCB.",
       "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23e2e8f0%22%20stroke%3D%22%23cbd5e1%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2285%22%20fill%3D%22%23fff%22%20stroke%3D%22%23f59e0b%22%20stroke-width%3D%2212%22%20stroke-dasharray%3D%228%206%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2260%22%20fill%3D%22%23f8fafc%22%20stroke%3D%22%23f59e0b%22%20stroke-width%3D%2210%22%20stroke-dasharray%3D%228%206%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2235%22%20fill%3D%22%23e2e8f0%22%20stroke%3D%22%2394a3b8%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22200%22%20y%3D%22154%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22%230f172a%22%20text-anchor%3D%22middle%22%20font-weight%3D%22bold%22%3ELED%20STRIP%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E%0A%20%20%20%20",
       "images": [
         "data:image/svg+xml;utf8,%0A%20%20%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23e2e8f0%22%20stroke%3D%22%23cbd5e1%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2285%22%20fill%3D%22%23fff%22%20stroke%3D%22%23f59e0b%22%20stroke-width%3D%2212%22%20stroke-dasharray%3D%228%206%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2260%22%20fill%3D%22%23f8fafc%22%20stroke%3D%22%23f59e0b%22%20stroke-width%3D%2210%22%20stroke-dasharray%3D%228%206%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2235%22%20fill%3D%22%23e2e8f0%22%20stroke%3D%22%2394a3b8%22%20stroke-width%3D%223%22%2F%3E%0A%20%20%20%20%20%20%20%20%3Ctext%20x%3D%22200%22%20y%3D%22154%22%20font-family%3D%22sans-serif%22%20font-size%3D%2211%22%20fill%3D%22%230f172a%22%20text-anchor%3D%22middle%22%20font-weight%3D%22bold%22%3ELED%20STRIP%3C%2Ftext%3E%0A%20%20%20%20%20%20%3C%2Fsvg%3E%0A%20%20%20%20"
@@ -3772,12 +3772,12 @@
       "displayOrder": 35,
       "wattage": "20-24Watt Per Meter",
       "brightness": "26-28 Lumens Out-Put",
-      "cri": "\u2265 80",
+      "cri": "≥ 80",
       "features": [
         "3oz FULL COPPER PCB WITH 3M TAPE",
         "26-28 LUMENS OUT-PUT PER LED",
         "20-24WATT PER METER OUT-PUT",
-        "COLOR QUALITY CRI \u2265 80"
+        "COLOR QUALITY CRI ≥ 80"
       ],
       "variants": [
         {
@@ -3881,7 +3881,7 @@
         },
         {
           "name": "Color Quality (CRI)",
-          "value": "CRI \u2265 80"
+          "value": "CRI ≥ 80"
         },
         {
           "name": "Voltages Available",
@@ -4046,631 +4046,631 @@
   ],
   "categories": [
     {
-      "description": "High performance COB architectural spots with multiple reflector finishes.",
-      "slug": "cob-lights",
-      "iconName": "Focus",
       "name": "COB Lights",
       "id": "cat-cob",
-      "displayOrder": 4
+      "slug": "cob-lights",
+      "iconName": "Focus",
+      "displayOrder": 4,
+      "description": "High performance COB architectural spots with multiple reflector finishes."
     },
     {
       "id": "cat-cylinder",
-      "description": "Surface mounted architectural cylinders, IP-65 outdoor and high-watt options.",
       "iconName": "Cylinder",
-      "name": "Cylinder Lights",
       "displayOrder": 6,
+      "name": "Cylinder Lights",
+      "description": "Surface mounted architectural cylinders, IP-65 outdoor and high-watt options.",
       "slug": "cylinder-lights"
     },
     {
-      "id": "cat-downlights",
       "slug": "downlights",
       "displayOrder": 2,
+      "id": "cat-downlights",
       "name": "Downlights",
       "description": "Deep and low deep architectural recessed downlights with high lumens.",
       "iconName": "CircleDot"
     },
     {
-      "id": "cat-drivers",
-      "name": "COB Drivers",
+      "iconName": "Cpu",
+      "description": "Flicker-free isolated, non-isolated and multi-phase LED power drivers.",
       "displayOrder": 8,
       "slug": "cob-drivers",
-      "iconName": "Cpu",
-      "description": "Flicker-free isolated, non-isolated and multi-phase LED power drivers."
+      "name": "COB Drivers",
+      "id": "cat-drivers"
     },
     {
-      "displayOrder": 5,
-      "iconName": "Grid",
-      "description": "Precision linear and multi-cell dark-light architectural laser fittings.",
       "name": "Laser Lights",
+      "displayOrder": 5,
       "slug": "laser-lights",
-      "id": "cat-laser"
+      "iconName": "Grid",
+      "id": "cat-laser",
+      "description": "Precision linear and multi-cell dark-light architectural laser fittings."
     },
     {
-      "iconName": "LayoutGrid",
-      "slug": "led-panels",
-      "displayOrder": 1,
-      "description": "Slim & surface architectural LED ceiling panels with die-cast aluminium housing.",
       "id": "cat-panels",
-      "name": "LED Panels"
+      "iconName": "LayoutGrid",
+      "name": "LED Panels",
+      "slug": "led-panels",
+      "description": "Slim & surface architectural LED ceiling panels with die-cast aluminium housing.",
+      "displayOrder": 1
     },
     {
+      "iconName": "Zap",
       "id": "cat-power-supplies",
       "name": "Power Supplies",
-      "iconName": "Zap",
-      "description": "Slim industrial SMPS power supplies with OVP and short circuit protection.",
       "slug": "power-supplies",
+      "description": "Slim industrial SMPS power supplies with OVP and short circuit protection.",
       "displayOrder": 11
     },
     {
-      "id": "cat-smart-drivers",
-      "displayOrder": 9,
-      "slug": "smart-drivers",
+      "description": "Bluetooth & RF enabled tunable white and dimmable smart drivers with app control.",
       "name": "Smart Drivers",
-      "iconName": "Radio",
-      "description": "Bluetooth & RF enabled tunable white and dimmable smart drivers with app control."
+      "slug": "smart-drivers",
+      "displayOrder": 9,
+      "id": "cat-smart-drivers",
+      "iconName": "Radio"
     },
     {
-      "displayOrder": 10,
-      "slug": "led-strip-lights",
-      "name": "LED Strip Lights",
       "description": "Premium copper PCB flexible LED strips in 12V and 24V.",
+      "displayOrder": 10,
       "id": "cat-strips",
-      "iconName": "Activity"
+      "slug": "led-strip-lights",
+      "iconName": "Activity",
+      "name": "LED Strip Lights"
     },
     {
+      "slug": "surface-lights",
+      "iconName": "Layers",
+      "displayOrder": 3,
       "name": "Surface Lights",
       "description": "Eco, premium and striker surface mounted fixtures.",
-      "slug": "surface-lights",
-      "displayOrder": 3,
-      "iconName": "Layers",
       "id": "cat-surface"
     },
     {
-      "name": "Track Lights",
-      "slug": "track-lights",
-      "displayOrder": 7,
       "description": "Adjustable lens track spotlights for retail and gallery spaces.",
+      "iconName": "Sliders",
+      "displayOrder": 7,
       "id": "cat-track",
-      "iconName": "Sliders"
+      "slug": "track-lights",
+      "name": "Track Lights"
     }
   ],
   "settings": {
-    "adminMobile": "6356771469",
-    "phoneAlt": "+91 79901 01414",
-    "lactoDivisionDescription": "Supplying lighting assemblers and OEM manufacturers with high-grade aluminium die-cast housings, thermal heat sinks, bezels, and component kits.",
-    "instagramUrl": "https://instagram.com",
-    "heroSkdSolutionText": "Complete SKD and Housing solution, OEM available",
-    "dualBrandTitle": "From SKD Components to Finished Luminaires",
-    "heroDescription": "Complete range of architectural LED Downlights, COB Spotlights, Surface Cylinders, Track Lights, Panel Lights, Lazer Lights, Zoom Lights, LED Flexible Strip, Power Supply.",
-    "hocDivisionPoint1": "Complete Catalogue Models available for your projects.",
-    "highlight1Title": "OEM & SKD Manufacturing",
-    "heroHighlightText": "Lighting Solutions",
-    "feat2Desc": "Compatible with standard HPF/LPF drivers and top brands (Philips, Fulham, BAG). High voltage and 4KV surge protection.",
-    "lactoDivisionPoint2": "Black, White, Gold, Copper & custom reflector colors",
-    "advantageDescription": "We supply both finished luminaires and Semi-Knocked-Down (SKD) component kits for regional lighting manufacturers, OEM partners, and turnkey contractors.",
-    "lactoDivisionTitle": "Lacto Enterprise: SKD & Housing Solution",
-    "whatsappTemplate": "Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.",
-    "hocBrandTagline": "A Better Way of Life",
     "gstNumber": "24XXXXX0000X1Z5",
-    "feat1Title": "Aluminium Die-Casting Quality",
-    "feat3Title": "Architectural Reflectors & Finishes",
-    "hocDivisionDescription": "Fully assembled luminaire solutions for commercial spaces, luxury residences, hospitality, and showrooms. Engineered for superior glare control and longevity.",
-    "logoText": "HOC Light \u2022 Lacto Enterprise",
-    "catalogPdfName": "HOC_Lighting_Brochure.pdf",
-    "footerText": "\u00a9 2026 HOC Light & Lacto Enterprise (Est. 2016). All Rights Reserved. Surat, Gujarat, India.",
-    "address": "69, Hirachand Industrial, Near Raktdan Kendra, Udhana Magdalla Road, Udhana, Surat - 395002",
-    "advantageTitle": "Quality Manufacturing & SKD Solutions",
-    "establishedYear": "2016",
-    "highlight3Desc": "Direct pricing & spec sheets for architects, contractors and OEMs.",
-    "feat1Desc": "Heavy-duty Alluminium die-cast body designed for maximum heat dissipation, long LED lifespan, and structural durability.",
-    "catalogPdfSize": "Official Catalogue",
-    "officialEmail": "lactoenterprise2016@gmail.com",
-    "hocDivisionTitle": "HOC light: Ready-to-Use Architectural Luminaires",
-    "emailAlt": "info@hoclight.com",
-    "heroSkdPoint2": "OEM available",
-    "facebookUrl": "https://facebook.com",
-    "googleMapsLink": "https://maps.app.goo.gl/ezrQ3hGHDTnEAqLB9?g_st=awb",
-    "dualBrandBadge": "Two Specialized Brands \u2022 Complete Lighting Solutions",
-    "feat2Title": "Driver Flexibility",
-    "dualBrandDescription": "Headquartered in Surat, Gujarat with over 10 years of manufacturing Experience (Est. 2016). Serving OEMs, project architects, and regional lighting businesses.",
-    "homeShowCategories": false,
-    "hocLogoUrl": "/uploads/hoc_logo_1790783266775.png",
-    "phone": "+91 63567 71469",
-    "highlight2Desc": "High efficiency architectural chips with up to 4KV surge protection.",
-    "youtubeUrl": "https://youtube.com",
-    "subTagline": "From Raw Material to Ready-to-Install Lights",
-    "email": "lactoenterprise2016@gmail.com",
-    "lactoLogoUrl": "/uploads/lacto_logo_1790783266823.png",
-    "linkedinUrl": "https://linkedin.com",
-    "lactoBrandName": "Lacto Enterprise",
-    "locationCity": "Surat, Gujarat, India",
-    "catalogPdfUpdatedAt": "2026-09-21T07:31:22.367Z",
-    "heroSkdPoint1": "Complete SKD and housing available",
-    "companyName": "Lacto Enterprise (HOC Light)",
-    "hocBrandName": "HOC light",
-    "highlight3Title": "Instant WhatsApp Quotations",
-    "bannerSubtitle": "Contact our sales desk directly with your model list, required wattage, and driver specifications for instant quotes.",
-    "advantageBadge": "WHY CHOOSE OUR LIGHTING",
+    "footerText": "© 2026 HOC Light & Lacto Enterprise (Est. 2016). All Rights Reserved. Surat, Gujarat, India.",
     "whatsappNumber": "+91 79901 01414",
-    "bannerTitle": "Looking for OEM, SKD or Project Pricing?",
-    "googleMapsUrl": "https://maps.app.goo.gl/ezrQ3hGHDTnEAqLB9?g_st=awb",
-    "heroTitle": "Architectural & Commercial",
-    "hasCustomPdf": false,
-    "feat3Desc": "Multiple reflector options: Gun Black, Copper, Gold, Matt Black, and Matt White for modern ceiling aesthetics and glare-free comfort.",
-    "highlight1Desc": "Custom driver configurations & semi-knocked-down components.",
-    "tagline": "A Better Way of Lighting | Complete SKD & Housing Solution",
-    "businessHours": "Monday - Saturday: 10:00 AM - 7:00 PM (IST)",
-    "lactoDivisionPoint1": "Heavy-duty aluminium die-cast body",
+    "adminMobile": "6356771469",
+    "feat3Title": "Architectural Reflectors & Finishes",
+    "lactoDivisionDescription": "Supplying lighting assemblers and OEM manufacturers with high-grade aluminium die-cast housings, thermal heat sinks, bezels, and component kits.",
     "lactoDivisionPoint3": "Bulk SKD consignments with direct Surat factory dispatch",
-    "lactoBrandTagline": "Complete SKD & Housing Solutions"
+    "locationCity": "Surat, Gujarat, India",
+    "officialEmail": "lactoenterprise2016@gmail.com",
+    "emailAlt": "info@hoclight.com",
+    "bannerSubtitle": "Contact our sales desk directly with your model list, required wattage, and driver specifications for instant quotes.",
+    "lactoBrandTagline": "Complete SKD & Housing Solutions",
+    "subTagline": "From Raw Material to Ready-to-Install Lights",
+    "heroSkdSolutionText": "Complete SKD and Housing solution, OEM available",
+    "address": "69, Hirachand Industrial, Near Raktdan Kendra, Udhana Magdalla Road, Udhana, Surat - 395002",
+    "lactoDivisionTitle": "Lacto Enterprise: SKD & Housing Solution",
+    "highlight3Title": "Instant WhatsApp Quotations",
+    "highlight3Desc": "Direct pricing & spec sheets for architects, contractors and OEMs.",
+    "phone": "+91 63567 71469",
+    "dualBrandTitle": "From SKD Components to Finished Luminaires",
+    "highlight2Desc": "High efficiency architectural chips with up to 4KV surge protection.",
+    "hocDivisionPoint1": "Complete Catalogue Models available for your projects.",
+    "hocLogoUrl": "/uploads/hoc_logo_1790783266775.png",
+    "hocDivisionTitle": "HOC light: Ready-to-Use Architectural Luminaires",
+    "lactoDivisionPoint2": "Black, White, Gold, Copper & custom reflector colors",
+    "heroSkdPoint2": "OEM available",
+    "hocBrandName": "HOC light",
+    "businessHours": "Monday - Saturday: 10:00 AM - 7:00 PM (IST)",
+    "heroTitle": "Architectural & Commercial",
+    "establishedYear": "2016",
+    "hocBrandTagline": "A Better Way of Life",
+    "dualBrandBadge": "Two Specialized Brands • Complete Lighting Solutions",
+    "hasCustomPdf": false,
+    "hocDivisionDescription": "Fully assembled luminaire solutions for commercial spaces, luxury residences, hospitality, and showrooms. Engineered for superior glare control and longevity.",
+    "advantageBadge": "WHY CHOOSE OUR LIGHTING",
+    "dualBrandDescription": "Headquartered in Surat, Gujarat with over 10 years of manufacturing Experience (Est. 2016). Serving OEMs, project architects, and regional lighting businesses.",
+    "feat2Title": "Driver Flexibility",
+    "bannerTitle": "Looking for OEM, SKD or Project Pricing?",
+    "feat1Title": "Aluminium Die-Casting Quality",
+    "advantageDescription": "We supply both finished luminaires and Semi-Knocked-Down (SKD) component kits for regional lighting manufacturers, OEM partners, and turnkey contractors.",
+    "catalogPdfName": "HOC_Lighting_Brochure.pdf",
+    "whatsappTemplate": "Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.",
+    "tagline": "A Better Way of Lighting | Complete SKD & Housing Solution",
+    "feat3Desc": "Multiple reflector options: Gun Black, Copper, Gold, Matt Black, and Matt White for modern ceiling aesthetics and glare-free comfort.",
+    "googleMapsUrl": "https://maps.app.goo.gl/ezrQ3hGHDTnEAqLB9?g_st=awb",
+    "googleMapsLink": "https://maps.app.goo.gl/ezrQ3hGHDTnEAqLB9?g_st=awb",
+    "heroSkdPoint1": "Complete SKD and housing available",
+    "logoText": "HOC Light • Lacto Enterprise",
+    "instagramUrl": "https://instagram.com",
+    "lactoDivisionPoint1": "Heavy-duty aluminium die-cast body",
+    "highlight1Title": "OEM & SKD Manufacturing",
+    "catalogPdfUpdatedAt": "2026-09-21T07:31:22.367Z",
+    "companyName": "Lacto Enterprise (HOC Light)",
+    "heroHighlightText": "Lighting Solutions",
+    "email": "lactoenterprise2016@gmail.com",
+    "feat2Desc": "Compatible with standard HPF/LPF drivers and top brands (Philips, Fulham, BAG). High voltage and 4KV surge protection.",
+    "homeShowCategories": false,
+    "highlight1Desc": "Custom driver configurations & semi-knocked-down components.",
+    "phoneAlt": "+91 79901 01414",
+    "lactoBrandName": "Lacto Enterprise",
+    "linkedinUrl": "https://linkedin.com",
+    "catalogPdfSize": "Official Catalogue",
+    "lactoLogoUrl": "/uploads/lacto_logo_1790783266823.png",
+    "heroDescription": "Complete range of architectural LED Downlights, COB Spotlights, Surface Cylinders, Track Lights, Panel Lights, Lazer Lights, Zoom Lights, LED Flexible Strip, Power Supply.",
+    "youtubeUrl": "https://youtube.com",
+    "feat1Desc": "Heavy-duty Alluminium die-cast body designed for maximum heat dissipation, long LED lifespan, and structural durability.",
+    "facebookUrl": "https://facebook.com",
+    "advantageTitle": "Quality Manufacturing & SKD Solutions"
   },
   "enquiries": [],
   "admin": {
     "passwordHash": "3467fdb0b0f10064c2e6e55f5f78171ce22532a1b67d79cf0961a69548714cb8",
+    "email": "lactoenterprise2016@gmail.com",
     "mobile": "6356771469",
     "resetOtp": {
       "expiresAt": 1790586601602,
       "code": "300634"
-    },
-    "email": "lactoenterprise2016@gmail.com"
+    }
   },
   "salesReps": [
     {
-      "createdAt": "2026-09-25T07:19:07.820Z",
+      "city": "Surat",
       "email": "digital.lecto@gmail.com",
       "id": "rep-1",
-      "monthlyTarget": 20,
-      "mobile": "9978771770",
       "whatsappNumber": "919978771770",
-      "status": "active",
-      "passwordHash": "3de9f89b72d327d8447bbb8b74c98cc516f1302b005898b8a6394f587d4badf7",
-      "city": "Surat",
       "name": "Paresh V (Head of Sales)",
-      "employeeId": "HOC-SR-101"
+      "monthlyTarget": 20,
+      "createdAt": "2026-09-25T07:19:07.820Z",
+      "employeeId": "HOC-SR-101",
+      "mobile": "9978771770",
+      "passwordHash": "3de9f89b72d327d8447bbb8b74c98cc516f1302b005898b8a6394f587d4badf7",
+      "status": "active"
     },
     {
-      "employeeId": "HOC-SR-102",
-      "id": "rep-2",
-      "monthlyTarget": 100,
-      "status": "active",
-      "name": "Dishant V (Senior Sales Manager)",
       "city": "Surat",
+      "email": "digital.lecto@gmail.com",
+      "name": "Dishant V (Senior Sales Manager)",
+      "passwordHash": "7b2b7fbec3be52ba723443246e5711f2b146cda282e139cc0dbd6b716fc4c76f",
+      "employeeId": "HOC-SR-102",
+      "monthlyTarget": 100,
       "mobile": "8347027229",
       "whatsappNumber": "918347027229",
-      "email": "digital.lecto@gmail.com",
-      "passwordHash": "7b2b7fbec3be52ba723443246e5711f2b146cda282e139cc0dbd6b716fc4c76f",
-      "createdAt": "2026-09-25T07:19:07.821Z"
+      "createdAt": "2026-09-25T07:19:07.821Z",
+      "status": "active",
+      "id": "rep-2"
     },
     {
-      "status": "active",
-      "whatsappNumber": "918866766827",
       "monthlyTarget": 30,
-      "employeeId": "HOC-SR-103",
-      "passwordHash": "7d8476b89efaa23d78d0049d0191fea446e67ae500e960356e539921aa448dd6",
-      "createdAt": "2026-09-25T07:19:07.821Z",
-      "email": "lactoenterprise2016@gmail.com",
-      "city": "surat",
-      "name": "Piyush S (Commercial Projects Executive)",
+      "status": "active",
       "mobile": "8866766827",
-      "id": "rep-3"
+      "whatsappNumber": "918866766827",
+      "passwordHash": "7d8476b89efaa23d78d0049d0191fea446e67ae500e960356e539921aa448dd6",
+      "city": "surat",
+      "createdAt": "2026-09-25T07:19:07.821Z",
+      "employeeId": "HOC-SR-103",
+      "id": "rep-3",
+      "email": "lactoenterprise2016@gmail.com",
+      "name": "Piyush S (Commercial Projects Executive)"
     },
     {
-      "employeeId": "HOC-SR-104",
-      "mobile": "7990101414",
-      "passwordHash": "027a685e65cb2281dfbeb4396528966e910c016205d3c492c30e8e82b7901b66",
-      "monthlyTarget": 30,
-      "createdAt": "2026-09-25T07:19:07.821Z",
-      "id": "rep-4",
-      "status": "active",
-      "name": "Supriya M (Sales Executive)",
-      "city": "surat",
       "email": "lactoenterprise2016@gmail.com",
-      "whatsappNumber": "917990101414"
+      "passwordHash": "027a685e65cb2281dfbeb4396528966e910c016205d3c492c30e8e82b7901b66",
+      "city": "surat",
+      "employeeId": "HOC-SR-104",
+      "name": "Supriya M (Sales Executive)",
+      "id": "rep-4",
+      "createdAt": "2026-09-25T07:19:07.821Z",
+      "mobile": "7990101414",
+      "status": "active",
+      "whatsappNumber": "917990101414",
+      "monthlyTarget": 30
     }
   ],
   "customers": [
     {
-      "fullName": "Hardik Mehta",
-      "address": "Shop 8, Titanium City Centre, Anandnagar",
-      "isTestAccount": true,
-      "email": "test_dishant1@hocclient.in",
-      "id": "test_dishant1",
-      "assignedSalesRepWhatsApp": "918347027229",
-      "businessType": "Premium Lighting Retailer",
-      "isVerified": true,
-      "assignedSalesRepMobile": "8347027229",
-      "state": "Gujarat",
-      "passwordHash": "7e55309522cb5dfca575ba512ee5f50cb402050d966f72fe6c9a69c1115b79fc",
-      "mobile": "9800020001",
-      "pincode": "380015",
-      "status": "active",
-      "username": "test_dishant1",
-      "gstNumber": "24AABCD2001D1Z1",
-      "area": "Satellite",
       "lastLogin": "2026-09-30T11:45:01.834Z",
-      "shopName": "Royal Luminaire Gallery (Test 1)",
-      "city": "Ahmedabad",
       "assignedSalesRepId": "rep-2",
-      "referenceId": "8347027229",
+      "city": "Ahmedabad",
       "assignedSalesRepName": "Dishant V (Senior Sales Manager)",
-      "createdAt": "2026-09-30T16:21:30.355Z"
+      "assignedSalesRepWhatsApp": "918347027229",
+      "address": "Shop 8, Titanium City Centre, Anandnagar",
+      "state": "Gujarat",
+      "mobile": "9800020001",
+      "shopName": "Royal Luminaire Gallery (Test 1)",
+      "email": "test_dishant1@hocclient.in",
+      "username": "test_dishant1",
+      "referenceId": "8347027229",
+      "passwordHash": "7e55309522cb5dfca575ba512ee5f50cb402050d966f72fe6c9a69c1115b79fc",
+      "assignedSalesRepMobile": "8347027229",
+      "isTestAccount": true,
+      "fullName": "Hardik Mehta",
+      "isVerified": true,
+      "gstNumber": "24AABCD2001D1Z1",
+      "status": "active",
+      "createdAt": "2026-09-30T16:21:30.355Z",
+      "businessType": "Premium Lighting Retailer",
+      "pincode": "380015",
+      "id": "test_dishant1",
+      "area": "Satellite"
     },
     {
-      "fullName": "Jignesh Trivedi",
-      "id": "test_dishant2",
-      "businessType": "Industrial & Commercial Wholesaler",
-      "status": "active",
-      "email": "test_dishant2@hocclient.in",
-      "passwordHash": "4d281dea00484e12452a0f2ae589d38675fd37dd9cf061beffa537c23bb70dc8",
-      "city": "Vadodara",
-      "state": "Gujarat",
-      "area": "Alkapuri",
-      "isVerified": true,
-      "address": "14, Alkapuri Arcade, RC Dutt Road",
-      "gstNumber": "24AABCD2002D1Z2",
-      "username": "test_dishant2",
-      "assignedSalesRepId": "rep-2",
-      "isTestAccount": true,
-      "referenceId": "8347027229",
-      "assignedSalesRepMobile": "8347027229",
-      "shopName": "Apex Electrical Agencies (Test 2)",
       "assignedSalesRepWhatsApp": "918347027229",
-      "assignedSalesRepName": "Dishant V (Senior Sales Manager)",
+      "assignedSalesRepId": "rep-2",
+      "address": "14, Alkapuri Arcade, RC Dutt Road",
+      "city": "Vadodara",
+      "isTestAccount": true,
+      "isVerified": true,
+      "assignedSalesRepMobile": "8347027229",
+      "email": "test_dishant2@hocclient.in",
+      "shopName": "Apex Electrical Agencies (Test 2)",
       "mobile": "9800020002",
+      "username": "test_dishant2",
       "createdAt": "2026-09-30T16:21:30.355Z",
+      "id": "test_dishant2",
+      "gstNumber": "24AABCD2002D1Z2",
+      "businessType": "Industrial & Commercial Wholesaler",
+      "fullName": "Jignesh Trivedi",
+      "passwordHash": "4d281dea00484e12452a0f2ae589d38675fd37dd9cf061beffa537c23bb70dc8",
+      "status": "active",
+      "area": "Alkapuri",
+      "referenceId": "8347027229",
+      "assignedSalesRepName": "Dishant V (Senior Sales Manager)",
+      "state": "Gujarat",
       "pincode": "390007"
     },
     {
-      "mobile": "9800020003",
-      "createdAt": "2026-09-30T16:21:30.355Z",
-      "state": "Gujarat",
-      "city": "Surat",
-      "isVerified": true,
-      "assignedSalesRepWhatsApp": "918347027229",
-      "assignedSalesRepMobile": "8347027229",
-      "fullName": "Sanjay Varma",
-      "area": "Varachha",
-      "assignedSalesRepName": "Dishant V (Senior Sales Manager)",
-      "email": "test_dishant3@hocclient.in",
-      "id": "test_dishant3",
       "gstNumber": "24AABCD2003D1Z3",
-      "pincode": "395006",
-      "passwordHash": "e76de8c88ffb8ec11b0e0dd34103af4a7b9a2cc9bebb5fc26e54d688db02976d",
-      "username": "test_dishant3",
-      "businessType": "OEM Assembly & B2B Wholesaler",
       "referenceId": "8347027229",
-      "isTestAccount": true,
+      "username": "test_dishant3",
       "assignedSalesRepId": "rep-2",
-      "shopName": "Galaxy Lighting & SKD Hub (Test 3)",
+      "id": "test_dishant3",
+      "assignedSalesRepWhatsApp": "918347027229",
+      "email": "test_dishant3@hocclient.in",
+      "area": "Varachha",
+      "createdAt": "2026-09-30T16:21:30.355Z",
+      "isVerified": true,
+      "mobile": "9800020003",
+      "fullName": "Sanjay Varma",
+      "assignedSalesRepName": "Dishant V (Senior Sales Manager)",
+      "pincode": "395006",
+      "state": "Gujarat",
+      "passwordHash": "e76de8c88ffb8ec11b0e0dd34103af4a7b9a2cc9bebb5fc26e54d688db02976d",
+      "assignedSalesRepMobile": "8347027229",
+      "address": "C-22, Surat Trade Center, Varachha",
+      "businessType": "OEM Assembly & B2B Wholesaler",
+      "city": "Surat",
       "status": "active",
-      "address": "C-22, Surat Trade Center, Varachha"
+      "isTestAccount": true,
+      "shopName": "Galaxy Lighting & SKD Hub (Test 3)"
     },
     {
+      "referenceId": "8347027229",
+      "username": "test_dishant4",
+      "id": "test_dishant4",
+      "mobile": "9800020004",
+      "businessType": "Government Project Contractor",
+      "isTestAccount": true,
+      "passwordHash": "9c39fedb10b90953c44edf2987f8691a579e3bea9841f53d67e919ced781361e",
+      "state": "Gujarat",
+      "pincode": "382010",
+      "fullName": "Vipul Gondaliya",
+      "gstNumber": "24AABCD2004D1Z4",
+      "assignedSalesRepId": "rep-2",
+      "createdAt": "2026-09-30T16:21:30.355Z",
       "city": "Gandhinagar",
       "address": "Sector 11 Commerce House, CH Road",
-      "shopName": "Platinum LED Solutions (Test 4)",
-      "isVerified": true,
-      "id": "test_dishant4",
-      "username": "test_dishant4",
-      "isTestAccount": true,
-      "mobile": "9800020004",
-      "area": "Sector 11",
-      "pincode": "382010",
-      "assignedSalesRepName": "Dishant V (Senior Sales Manager)",
-      "email": "test_dishant4@hocclient.in",
-      "businessType": "Government Project Contractor",
       "status": "active",
-      "passwordHash": "9c39fedb10b90953c44edf2987f8691a579e3bea9841f53d67e919ced781361e",
+      "assignedSalesRepName": "Dishant V (Senior Sales Manager)",
+      "area": "Sector 11",
+      "isVerified": true,
+      "shopName": "Platinum LED Solutions (Test 4)",
+      "email": "test_dishant4@hocclient.in",
       "assignedSalesRepMobile": "8347027229",
-      "gstNumber": "24AABCD2004D1Z4",
-      "createdAt": "2026-09-30T16:21:30.355Z",
-      "fullName": "Vipul Gondaliya",
-      "state": "Gujarat",
-      "referenceId": "8347027229",
-      "assignedSalesRepId": "rep-2",
       "assignedSalesRepWhatsApp": "918347027229"
     },
     {
-      "passwordHash": "ead3032221971c883cccf31f8a97c9b0837a0a647c0f5d9091038504b3ce3b79",
-      "assignedSalesRepWhatsApp": "919978771770",
-      "lastLogin": "2026-10-02T10:08:20.120Z",
-      "email": "test_paresh1@hocclient.in",
-      "pincode": "395002",
-      "assignedSalesRepMobile": "9978771770",
-      "isTestAccount": true,
-      "mobile": "9800010001",
       "gstNumber": "",
-      "businessType": "Retailer & Distributor",
-      "city": "Surat",
-      "referenceId": "9978771770",
-      "state": "Gujarat",
-      "area": "Ring Road",
-      "createdAt": "2026-09-26T15:22:45.019Z",
-      "address": "Shop 12, Golden Point Commercial Hub, Ring Road",
-      "fullName": "Nimisha",
-      "assignedSalesRepId": "rep-1",
-      "shopName": "Lumix Illumination",
-      "id": "test_paresh1",
+      "assignedSalesRepWhatsApp": "919978771770",
       "assignedSalesRepName": "Paresh V (Head of Sales)",
+      "assignedSalesRepId": "rep-1",
+      "assignedSalesRepMobile": "9978771770",
+      "referenceId": "9978771770",
+      "createdAt": "2026-09-26T15:22:45.019Z",
+      "businessType": "Retailer & Distributor",
       "status": "active",
+      "passwordHash": "ead3032221971c883cccf31f8a97c9b0837a0a647c0f5d9091038504b3ce3b79",
+      "isTestAccount": true,
+      "shopName": "Lumix Illumination",
+      "address": "Shop 12, Golden Point Commercial Hub, Ring Road",
+      "area": "Ring Road",
+      "state": "Gujarat",
+      "username": "9800010001",
       "isVerified": true,
-      "username": "9800010001"
+      "city": "Surat",
+      "pincode": "395002",
+      "lastLogin": "2026-10-03T18:57:34.810Z",
+      "email": "test_paresh1@hocclient.in",
+      "fullName": "Nimisha",
+      "id": "test_paresh1",
+      "mobile": "9800010001"
     },
     {
-      "username": "test_paresh2",
-      "email": "test_paresh2@hocclient.in",
-      "isTestAccount": true,
-      "businessType": "Electrical Contractor & Wholesaler",
-      "city": "Surat",
-      "passwordHash": "12a606645a40e3b3c7a582462894f6f5a38373f5eb576d723b6305827b1cbb90",
-      "id": "test_paresh2",
-      "assignedSalesRepMobile": "9978771770",
-      "area": "Udhna",
       "state": "Gujarat",
-      "status": "active",
-      "shopName": "Surat Lux Lighting Mart (Test 2)",
+      "area": "Udhna",
+      "assignedSalesRepMobile": "9978771770",
+      "username": "test_paresh2",
       "isVerified": true,
+      "status": "active",
+      "pincode": "394210",
       "assignedSalesRepName": "Paresh V (Head of Sales)",
       "fullName": "Bhavik Shah",
-      "createdAt": "2026-09-30T16:21:30.355Z",
+      "referenceId": "9978771770",
       "mobile": "9800010002",
+      "id": "test_paresh2",
       "address": "45, Navjivan Trade Centre, Udhna Main Road",
-      "assignedSalesRepId": "rep-1",
-      "pincode": "394210",
-      "assignedSalesRepWhatsApp": "919978771770",
-      "referenceId": "9978771770",
-      "gstNumber": "24AABCP1002P1Z2"
-    },
-    {
-      "passwordHash": "81b66cc715cfed9d2b75b2eb472dd2278156e480a0d37edfd5cebfc44d97699f",
-      "status": "active",
-      "isVerified": true,
-      "referenceId": "9978771770",
-      "businessType": "Lighting Showroom & Retailer",
-      "assignedSalesRepWhatsApp": "919978771770",
-      "username": "test_paresh3",
-      "pincode": "396445",
-      "address": "Shop 4, Station Road",
-      "shopName": "Shreenathji Cable & Light House (Test 3)",
-      "assignedSalesRepMobile": "9978771770",
-      "gstNumber": "24AABCP1003P1Z3",
-      "assignedSalesRepName": "Paresh V (Head of Sales)",
-      "area": "Station Area",
-      "fullName": "Chetan Desai",
-      "email": "test_paresh3@hocclient.in",
-      "assignedSalesRepId": "rep-1",
-      "isTestAccount": true,
-      "city": "Navsari",
+      "gstNumber": "24AABCP1002P1Z2",
       "createdAt": "2026-09-30T16:21:30.355Z",
-      "id": "test_paresh3",
-      "state": "Gujarat",
-      "mobile": "9800010003"
-    },
-    {
-      "referenceId": "9978771770",
-      "username": "test_paresh4",
-      "gstNumber": "24AABCP1004P1Z4",
+      "email": "test_paresh2@hocclient.in",
+      "businessType": "Electrical Contractor & Wholesaler",
+      "assignedSalesRepWhatsApp": "919978771770",
+      "isTestAccount": true,
+      "passwordHash": "12a606645a40e3b3c7a582462894f6f5a38373f5eb576d723b6305827b1cbb90",
       "city": "Surat",
-      "status": "active",
-      "assignedSalesRepName": "Paresh V (Head of Sales)",
-      "area": "Katargam",
-      "shopName": "Diamond City Illumination (Test 4)",
-      "passwordHash": "c1010b1105013f8b511af61db20dc14b7c4569441782ea1705052975a89b6eab",
-      "businessType": "Architectural Lighting Consultant",
-      "assignedSalesRepMobile": "9978771770",
-      "createdAt": "2026-09-30T16:21:30.355Z",
-      "fullName": "Jayesh Kotak",
-      "state": "Gujarat",
-      "address": "B-102, Millennium Complex, Katargam GIDC",
-      "isVerified": true,
-      "mobile": "9800010004",
       "assignedSalesRepId": "rep-1",
-      "assignedSalesRepWhatsApp": "919978771770",
-      "email": "test_paresh4@hocclient.in",
-      "pincode": "395004",
-      "isTestAccount": true,
-      "id": "test_paresh4"
+      "shopName": "Surat Lux Lighting Mart (Test 2)"
     },
     {
-      "address": "Shop 105, Crystal Mall Road, Kalawad Road",
-      "email": "test_piyush1@hocclient.in",
-      "id": "test_piyush1",
-      "city": "Rajkot",
-      "assignedSalesRepWhatsApp": "918866766827",
-      "fullName": "Mehul Chauhan",
+      "status": "active",
+      "referenceId": "9978771770",
+      "address": "Shop 4, Station Road",
+      "city": "Navsari",
+      "id": "test_paresh3",
+      "gstNumber": "24AABCP1003P1Z3",
+      "assignedSalesRepId": "rep-1",
+      "businessType": "Lighting Showroom & Retailer",
+      "createdAt": "2026-09-30T16:21:30.355Z",
+      "assignedSalesRepMobile": "9978771770",
+      "isVerified": true,
+      "isTestAccount": true,
+      "passwordHash": "81b66cc715cfed9d2b75b2eb472dd2278156e480a0d37edfd5cebfc44d97699f",
+      "shopName": "Shreenathji Cable & Light House (Test 3)",
       "state": "Gujarat",
+      "assignedSalesRepName": "Paresh V (Head of Sales)",
+      "username": "test_paresh3",
+      "mobile": "9800010003",
+      "area": "Station Area",
+      "email": "test_paresh3@hocclient.in",
+      "fullName": "Chetan Desai",
+      "pincode": "396445",
+      "assignedSalesRepWhatsApp": "919978771770"
+    },
+    {
+      "shopName": "Diamond City Illumination (Test 4)",
+      "pincode": "395004",
+      "mobile": "9800010004",
+      "isTestAccount": true,
+      "city": "Surat",
+      "state": "Gujarat",
+      "businessType": "Architectural Lighting Consultant",
+      "id": "test_paresh4",
+      "gstNumber": "24AABCP1004P1Z4",
+      "passwordHash": "c1010b1105013f8b511af61db20dc14b7c4569441782ea1705052975a89b6eab",
+      "createdAt": "2026-09-30T16:21:30.355Z",
+      "isVerified": true,
+      "email": "test_paresh4@hocclient.in",
+      "assignedSalesRepId": "rep-1",
+      "status": "active",
+      "assignedSalesRepMobile": "9978771770",
+      "fullName": "Jayesh Kotak",
+      "area": "Katargam",
+      "assignedSalesRepWhatsApp": "919978771770",
+      "referenceId": "9978771770",
+      "assignedSalesRepName": "Paresh V (Head of Sales)",
+      "address": "B-102, Millennium Complex, Katargam GIDC",
+      "username": "test_paresh4"
+    },
+    {
+      "fullName": "Mehul Chauhan",
+      "area": "Kalawad Road",
+      "assignedSalesRepWhatsApp": "918866766827",
+      "address": "Shop 105, Crystal Mall Road, Kalawad Road",
+      "username": "test_piyush1",
+      "status": "active",
+      "assignedSalesRepId": "rep-3",
+      "isTestAccount": true,
+      "email": "test_piyush1@hocclient.in",
+      "isVerified": true,
+      "passwordHash": "f4f63a71bd0db0031891a9e4ecc351ab46069c66f83ccf1f194bc336c3b909d0",
+      "id": "test_piyush1",
+      "shopName": "Modern LED Project Studio (Test 1)",
+      "state": "Gujarat",
+      "gstNumber": "24AABCP3001S1Z1",
+      "assignedSalesRepName": "Piyush S (Commercial Projects Executive)",
+      "city": "Rajkot",
+      "assignedSalesRepMobile": "8866766827",
+      "businessType": "Commercial Lighting Studio",
+      "createdAt": "2026-09-30T16:21:30.355Z",
       "mobile": "9800030001",
       "pincode": "360005",
-      "area": "Kalawad Road",
-      "isTestAccount": true,
-      "shopName": "Modern LED Project Studio (Test 1)",
-      "status": "active",
-      "gstNumber": "24AABCP3001S1Z1",
-      "referenceId": "8866766827",
-      "businessType": "Commercial Lighting Studio",
-      "assignedSalesRepName": "Piyush S (Commercial Projects Executive)",
-      "assignedSalesRepId": "rep-3",
-      "assignedSalesRepMobile": "8866766827",
-      "isVerified": true,
-      "createdAt": "2026-09-30T16:21:30.355Z",
-      "username": "test_piyush1",
-      "passwordHash": "f4f63a71bd0db0031891a9e4ecc351ab46069c66f83ccf1f194bc336c3b909d0"
+      "referenceId": "8866766827"
     },
     {
-      "id": "test_piyush2",
-      "passwordHash": "a82c1717d935f24c4da9b6ddcd0b507b86f533d0a6e5a41672a926445b88fd4d",
-      "pincode": "361001",
-      "assignedSalesRepId": "rep-3",
-      "mobile": "9800030002",
-      "assignedSalesRepMobile": "8866766827",
-      "createdAt": "2026-09-30T16:21:30.355Z",
-      "city": "Jamnagar",
       "shopName": "Saurashtra Electrical Traders (Test 2)",
-      "businessType": "Industrial Hardware & Electricals",
       "gstNumber": "24AABCP3002S1Z2",
-      "assignedSalesRepName": "Piyush S (Commercial Projects Executive)",
-      "area": "Grain Market",
-      "username": "test_piyush2",
+      "status": "active",
+      "businessType": "Industrial Hardware & Electricals",
+      "createdAt": "2026-09-30T16:21:30.355Z",
       "address": "Shop 7, Grain Market Road",
+      "passwordHash": "a82c1717d935f24c4da9b6ddcd0b507b86f533d0a6e5a41672a926445b88fd4d",
+      "id": "test_piyush2",
+      "city": "Jamnagar",
       "email": "test_piyush2@hocclient.in",
-      "assignedSalesRepWhatsApp": "918866766827",
-      "isVerified": true,
       "isTestAccount": true,
+      "pincode": "361001",
+      "isVerified": true,
+      "assignedSalesRepName": "Piyush S (Commercial Projects Executive)",
+      "mobile": "9800030002",
+      "fullName": "Hiren Dave",
+      "area": "Grain Market",
+      "assignedSalesRepId": "rep-3",
+      "assignedSalesRepWhatsApp": "918866766827",
       "state": "Gujarat",
       "referenceId": "8866766827",
-      "status": "active",
-      "fullName": "Hiren Dave"
+      "username": "test_piyush2",
+      "assignedSalesRepMobile": "8866766827"
     },
     {
-      "username": "test_piyush3",
-      "state": "Gujarat",
-      "city": "Bhavnagar",
-      "assignedSalesRepMobile": "8866766827",
-      "gstNumber": "24AABCP3003S1Z3",
-      "shopName": "Bright Future Infra Lights (Test 3)",
-      "passwordHash": "9c5ec0f972dc23149d6ee45ff4b8849dea1989713ed2a4f9aed6cbc097ff8a93",
-      "mobile": "9800030003",
       "email": "test_piyush3@hocclient.in",
       "createdAt": "2026-09-30T16:21:30.355Z",
-      "assignedSalesRepName": "Piyush S (Commercial Projects Executive)",
-      "businessType": "Infrastructure Lighting Wholesaler",
-      "area": "Waghawadi",
       "assignedSalesRepId": "rep-3",
-      "isTestAccount": true,
-      "fullName": "Alpesh Joshi",
-      "address": "Plot 31, Waghawadi Road",
       "id": "test_piyush3",
-      "status": "active",
-      "referenceId": "8866766827",
-      "isVerified": true,
+      "gstNumber": "24AABCP3003S1Z3",
+      "passwordHash": "9c5ec0f972dc23149d6ee45ff4b8849dea1989713ed2a4f9aed6cbc097ff8a93",
       "pincode": "364001",
-      "assignedSalesRepWhatsApp": "918866766827"
-    },
-    {
-      "pincode": "362001",
-      "gstNumber": "24AABCP3004S1Z4",
-      "assignedSalesRepId": "rep-3",
-      "isVerified": true,
-      "id": "test_piyush4",
-      "passwordHash": "d185d3082213cf8df4281dd7e74e9f8a30c6b9d38036277326133bbc95b76a42",
-      "lastLogin": "2026-09-26T15:29:59.573Z",
-      "shopName": "Imperial Architectural Lights (Test 4)",
-      "businessType": "Architect & Interior Lighting Partner",
-      "username": "test_piyush4",
-      "createdAt": "2026-09-30T16:21:30.355Z",
-      "address": "Shop 18, Zanzarda Road Commercial Complex",
+      "fullName": "Alpesh Joshi",
+      "assignedSalesRepMobile": "8866766827",
+      "businessType": "Infrastructure Lighting Wholesaler",
+      "assignedSalesRepName": "Piyush S (Commercial Projects Executive)",
       "status": "active",
       "assignedSalesRepWhatsApp": "918866766827",
-      "mobile": "9800030004",
+      "area": "Waghawadi",
+      "username": "test_piyush3",
+      "shopName": "Bright Future Infra Lights (Test 3)",
       "state": "Gujarat",
-      "referenceId": "8866766827",
-      "city": "Junagadh",
+      "city": "Bhavnagar",
       "isTestAccount": true,
-      "email": "test_piyush4@hocclient.in",
-      "assignedSalesRepMobile": "8866766827",
-      "assignedSalesRepName": "Piyush S (Commercial Projects Executive)",
-      "area": "Zanzarda Road",
-      "fullName": "Chirag Rathod"
+      "referenceId": "8866766827",
+      "mobile": "9800030003",
+      "isVerified": true,
+      "address": "Plot 31, Waghawadi Road"
     },
     {
+      "assignedSalesRepWhatsApp": "918866766827",
+      "assignedSalesRepMobile": "8866766827",
+      "status": "active",
+      "shopName": "Imperial Architectural Lights (Test 4)",
       "createdAt": "2026-09-30T16:21:30.355Z",
-      "pincode": "395009",
+      "address": "Shop 18, Zanzarda Road Commercial Complex",
+      "gstNumber": "24AABCP3004S1Z4",
+      "area": "Zanzarda Road",
+      "state": "Gujarat",
+      "assignedSalesRepId": "rep-3",
+      "businessType": "Architect & Interior Lighting Partner",
+      "username": "test_piyush4",
+      "lastLogin": "2026-09-26T15:29:59.573Z",
+      "city": "Junagadh",
+      "isVerified": true,
+      "pincode": "362001",
+      "isTestAccount": true,
+      "email": "test_piyush4@hocclient.in",
+      "passwordHash": "d185d3082213cf8df4281dd7e74e9f8a30c6b9d38036277326133bbc95b76a42",
+      "assignedSalesRepName": "Piyush S (Commercial Projects Executive)",
+      "fullName": "Chirag Rathod",
+      "id": "test_piyush4",
+      "referenceId": "8866766827",
+      "mobile": "9800030004"
+    },
+    {
+      "isTestAccount": true,
+      "businessType": "Retail Showroom & Decor Dealer",
+      "assignedSalesRepName": "Supriya M (Sales Executive)",
       "mobile": "9800040001",
       "shopName": "Ambica Lighting & Fixtures (Test 1)",
-      "assignedSalesRepMobile": "7990101414",
-      "assignedSalesRepName": "Supriya M (Sales Executive)",
-      "gstNumber": "24AABCS4001M1Z1",
-      "address": "Shop 11, Adajan Galaxy Plaza, Anand Mahal Road",
-      "username": "test_supriya1",
-      "isTestAccount": true,
-      "assignedSalesRepWhatsApp": "917990101414",
-      "email": "test_supriya1@hocclient.in",
-      "businessType": "Retail Showroom & Decor Dealer",
-      "id": "test_supriya1",
-      "passwordHash": "e446e45a4e304fd8afd5f776eaee1b8fe8558c96af9f46d306f7e1dd5f5b27b1",
-      "city": "Surat",
-      "state": "Gujarat",
-      "referenceId": "7990101414",
-      "status": "active",
       "area": "Adajan",
-      "assignedSalesRepId": "rep-4",
+      "address": "Shop 11, Adajan Galaxy Plaza, Anand Mahal Road",
+      "assignedSalesRepMobile": "7990101414",
+      "passwordHash": "e446e45a4e304fd8afd5f776eaee1b8fe8558c96af9f46d306f7e1dd5f5b27b1",
+      "state": "Gujarat",
+      "assignedSalesRepWhatsApp": "917990101414",
+      "status": "active",
+      "gstNumber": "24AABCS4001M1Z1",
+      "city": "Surat",
+      "pincode": "395009",
       "isVerified": true,
+      "username": "test_supriya1",
+      "id": "test_supriya1",
+      "createdAt": "2026-09-30T16:21:30.355Z",
+      "email": "test_supriya1@hocclient.in",
+      "referenceId": "7990101414",
+      "assignedSalesRepId": "rep-4",
       "fullName": "Kalpesh Prajapati"
     },
     {
-      "referenceId": "7990101414",
       "assignedSalesRepName": "Supriya M (Sales Executive)",
-      "fullName": "Dhaval Soni",
       "address": "52, Station Road, Near Golden Bridge",
-      "status": "active",
-      "state": "Gujarat",
-      "assignedSalesRepId": "rep-4",
-      "pincode": "392001",
-      "email": "test_supriya2@hocclient.in",
-      "id": "test_supriya2",
+      "assignedSalesRepWhatsApp": "917990101414",
+      "fullName": "Dhaval Soni",
+      "mobile": "9800040002",
       "username": "test_supriya2",
+      "id": "test_supriya2",
+      "assignedSalesRepMobile": "7990101414",
+      "city": "Bharuch",
+      "email": "test_supriya2@hocclient.in",
+      "referenceId": "7990101414",
       "passwordHash": "4d44fe3df89accefad7ac5107daa31f01be40042d2a89f6185b1278b221a4338",
+      "status": "active",
+      "shopName": "Mahadev Electric & Hardware (Test 2)",
+      "assignedSalesRepId": "rep-4",
+      "isTestAccount": true,
+      "isVerified": true,
       "area": "Station Area",
       "createdAt": "2026-09-30T16:21:30.355Z",
-      "assignedSalesRepWhatsApp": "917990101414",
-      "isTestAccount": true,
-      "assignedSalesRepMobile": "7990101414",
+      "pincode": "392001",
+      "state": "Gujarat",
       "businessType": "Hardware & Electrical Wholesaler",
-      "shopName": "Mahadev Electric & Hardware (Test 2)",
-      "mobile": "9800040002",
-      "gstNumber": "24AABCS4002M1Z2",
-      "city": "Bharuch",
-      "isVerified": true
+      "gstNumber": "24AABCS4002M1Z2"
     },
     {
-      "assignedSalesRepWhatsApp": "917990101414",
-      "shopName": "Krishna Light World (Test 3)",
-      "address": "Shop 3, GIDC Commercial Center",
-      "status": "active",
-      "email": "test_supriya3@hocclient.in",
+      "mobile": "9800040003",
       "referenceId": "7990101414",
-      "isTestAccount": true,
-      "city": "Ankleshwar",
-      "state": "Gujarat",
-      "assignedSalesRepMobile": "7990101414",
-      "area": "GIDC",
-      "username": "test_supriya3",
-      "assignedSalesRepName": "Supriya M (Sales Executive)",
-      "pincode": "393002",
-      "passwordHash": "9a3bf6dbe4d25e52c2295f62aff4e8a0b6bd2e087a5904df5c5fc7a5d102bc24",
-      "id": "test_supriya3",
       "businessType": "Industrial Lighting Supplier",
-      "createdAt": "2026-09-30T16:21:30.355Z",
+      "shopName": "Krishna Light World (Test 3)",
+      "assignedSalesRepMobile": "7990101414",
       "isVerified": true,
-      "fullName": "Nilesh Solanki",
-      "gstNumber": "24AABCS4003M1Z3",
+      "area": "GIDC",
+      "assignedSalesRepName": "Supriya M (Sales Executive)",
+      "email": "test_supriya3@hocclient.in",
+      "id": "test_supriya3",
+      "address": "Shop 3, GIDC Commercial Center",
+      "passwordHash": "9a3bf6dbe4d25e52c2295f62aff4e8a0b6bd2e087a5904df5c5fc7a5d102bc24",
+      "pincode": "393002",
+      "state": "Gujarat",
       "assignedSalesRepId": "rep-4",
-      "mobile": "9800040003"
+      "isTestAccount": true,
+      "status": "active",
+      "fullName": "Nilesh Solanki",
+      "city": "Ankleshwar",
+      "createdAt": "2026-09-30T16:21:30.355Z",
+      "assignedSalesRepWhatsApp": "917990101414",
+      "gstNumber": "24AABCS4003M1Z3",
+      "username": "test_supriya3"
     },
     {
-      "assignedSalesRepWhatsApp": "917990101414",
-      "area": "Halar",
-      "shopName": "Sunrise Electric Enterprise (Test 4)",
-      "businessType": "B2B Electrical Distributor",
-      "assignedSalesRepId": "rep-4",
-      "email": "test_supriya4@hocclient.in",
       "passwordHash": "8cb26eb31c4153272e971ab7b7f4bdea97c6124942be490f22a13f50bb41d410",
-      "status": "active",
+      "gstNumber": "24AABCS4004M1Z4",
       "username": "test_supriya4",
-      "id": "test_supriya4",
-      "state": "Gujarat",
-      "city": "Valsad",
-      "isTestAccount": true,
-      "isVerified": true,
+      "area": "Halar",
       "createdAt": "2026-09-30T16:21:30.355Z",
-      "address": "Shop 15, Halar Road",
-      "mobile": "9800040004",
-      "assignedSalesRepName": "Supriya M (Sales Executive)",
-      "fullName": "Prakash Parmar",
+      "status": "active",
+      "email": "test_supriya4@hocclient.in",
       "pincode": "396001",
-      "referenceId": "7990101414",
       "assignedSalesRepMobile": "7990101414",
-      "gstNumber": "24AABCS4004M1Z4"
+      "fullName": "Prakash Parmar",
+      "businessType": "B2B Electrical Distributor",
+      "assignedSalesRepWhatsApp": "917990101414",
+      "mobile": "9800040004",
+      "state": "Gujarat",
+      "assignedSalesRepName": "Supriya M (Sales Executive)",
+      "address": "Shop 15, Halar Road",
+      "referenceId": "7990101414",
+      "assignedSalesRepId": "rep-4",
+      "isTestAccount": true,
+      "city": "Valsad",
+      "id": "test_supriya4",
+      "isVerified": true,
+      "shopName": "Sunrise Electric Enterprise (Test 4)"
     }
   ],
   "orders": [],
@@ -4678,112 +4678,112 @@
   "auditLogs": [],
   "members": [
     {
-      "memberId": "accounting",
-      "createdAt": "2026-09-28T07:29:10.334Z",
-      "passwordHash": "cfd9ae1c315376798e212827bfc5a2c6882a676aaca562795e58fa3d422a0203",
-      "email": "accounts@lactoenterprise.com",
-      "id": "member-acc-1",
-      "role": "ACCOUNTING",
-      "mobile": "9909922055",
       "status": "active",
+      "memberId": "accounting",
+      "role": "ACCOUNTING",
       "name": "Mehul Mehta (Accounts & Billing Manager)",
+      "mobile": "9909922055",
+      "email": "accounts@lactoenterprise.com",
+      "passwordHash": "cfd9ae1c315376798e212827bfc5a2c6882a676aaca562795e58fa3d422a0203",
+      "createdAt": "2026-09-28T07:29:10.334Z",
+      "id": "member-acc-1",
       "department": "Finance, PI & Commercial Billing"
     },
     {
       "createdAt": "2026-09-28T07:29:10.334Z",
-      "status": "active",
-      "memberId": "admin",
       "id": "member-admin-1",
+      "passwordHash": "3467fdb0b0f10064c2e6e55f5f78171ce22532a1b67d79cf0961a69548714cb8",
       "email": "lactoenterprise2016@gmail.com",
+      "mobile": "6356771469",
+      "memberId": "admin",
+      "department": "Executive Administration",
       "role": "MAIN_ADMIN",
       "name": "Main Administrator",
-      "passwordHash": "3467fdb0b0f10064c2e6e55f5f78171ce22532a1b67d79cf0961a69548714cb8",
-      "department": "Executive Administration",
-      "mobile": "6356771469"
+      "status": "active"
     },
     {
+      "memberId": "factory_mgr",
+      "passwordHash": "a0c5ca5d02be6529d09308196d781ea263609261b68a7581658b9b23db6ec8e5",
+      "email": "factory@lactoenterprise.com",
       "mobile": "9909922052",
+      "department": "Factory Operations & Assembly",
       "createdAt": "2026-09-28T07:29:10.334Z",
       "id": "member-factory-1",
-      "department": "Factory Operations & Assembly",
-      "memberId": "factory_mgr",
-      "name": "Kishore Patel (Factory Head)",
+      "status": "active",
       "role": "FACTORY_MANAGER",
-      "email": "factory@lactoenterprise.com",
-      "status": "active",
-      "passwordHash": "a0c5ca5d02be6529d09308196d781ea263609261b68a7581658b9b23db6ec8e5"
+      "name": "Kishore Patel (Factory Head)"
     },
     {
-      "id": "member-prod-1",
-      "mobile": "9909922054",
-      "role": "PRODUCTION_TEAM",
       "passwordHash": "6b431f2d5278a240e2857d5c3d812a805f81d87d9a079f2311c9c77993e049c7",
-      "department": "Manufacturing & QC Line",
       "status": "active",
-      "memberId": "production_team",
-      "name": "Gopal Verma (Production Supervisor)",
-      "email": "production@lactoenterprise.com",
-      "createdAt": "2026-09-28T07:29:10.334Z"
-    },
-    {
-      "id": "member-rep-1",
-      "email": "digital.lecto@gmail.com",
-      "name": "Paresh V (Head of Sales)",
-      "memberId": "9978771770",
-      "mobile": "9978771770",
-      "department": "Sales & Business Development",
-      "status": "active",
-      "passwordHash": "3de9f89b72d327d8447bbb8b74c98cc516f1302b005898b8a6394f587d4badf7",
-      "role": "SALES_REPRESENTATIVE",
-      "createdAt": "2026-09-28T07:29:10.334Z"
-    },
-    {
-      "passwordHash": "7b2b7fbec3be52ba723443246e5711f2b146cda282e139cc0dbd6b716fc4c76f",
-      "id": "member-rep-2",
-      "role": "SALES_REPRESENTATIVE",
-      "status": "active",
-      "department": "Sales & Distribution",
-      "memberId": "8347027229",
-      "mobile": "8347027229",
       "createdAt": "2026-09-28T07:29:10.334Z",
-      "name": "Dishant V (Senior Sales Manager)",
+      "mobile": "9909922054",
+      "id": "member-prod-1",
+      "department": "Manufacturing & QC Line",
+      "memberId": "production_team",
+      "role": "PRODUCTION_TEAM",
+      "name": "Gopal Verma (Production Supervisor)",
+      "email": "production@lactoenterprise.com"
+    },
+    {
+      "createdAt": "2026-09-28T07:29:10.334Z",
+      "id": "member-rep-1",
+      "department": "Sales & Business Development",
+      "memberId": "9978771770",
+      "passwordHash": "3de9f89b72d327d8447bbb8b74c98cc516f1302b005898b8a6394f587d4badf7",
+      "status": "active",
+      "mobile": "9978771770",
+      "role": "SALES_REPRESENTATIVE",
+      "name": "Paresh V (Head of Sales)",
       "email": "digital.lecto@gmail.com"
     },
     {
-      "name": "Piyush S (Commercial Projects Executive)",
-      "mobile": "8866766827",
-      "memberId": "8866766827",
-      "passwordHash": "7d8476b89efaa23d78d0049d0191fea446e67ae500e960356e539921aa448dd6",
-      "email": "lactoenterprise2016@gmail.com",
-      "id": "member-rep-3",
+      "mobile": "8347027229",
+      "memberId": "8347027229",
+      "id": "member-rep-2",
       "createdAt": "2026-09-28T07:29:10.334Z",
-      "department": "Project Sales",
-      "role": "SALES_REPRESENTATIVE",
-      "status": "active"
-    },
-    {
-      "createdAt": "2026-09-28T07:29:10.334Z",
-      "email": "lactoenterprise2016@gmail.com",
-      "name": "Supriya M (Sales Executive)",
-      "memberId": "7990101414",
-      "department": "Inside Sales",
+      "email": "digital.lecto@gmail.com",
       "status": "active",
-      "passwordHash": "027a685e65cb2281dfbeb4396528966e910c016205d3c492c30e8e82b7901b66",
+      "department": "Sales & Distribution",
+      "name": "Dishant V (Senior Sales Manager)",
       "role": "SALES_REPRESENTATIVE",
-      "mobile": "7990101414",
-      "id": "member-rep-4"
+      "passwordHash": "7b2b7fbec3be52ba723443246e5711f2b146cda282e139cc0dbd6b716fc4c76f"
     },
     {
-      "name": "Bhavin Shah (Store In-Charge)",
-      "mobile": "9909922053",
-      "passwordHash": "7ee566b9a653ee4763be0f14cc622609c2db4bc1fef67b023acb3c67ef6ec7bf",
+      "passwordHash": "7d8476b89efaa23d78d0049d0191fea446e67ae500e960356e539921aa448dd6",
+      "department": "Project Sales",
+      "status": "active",
+      "mobile": "8866766827",
+      "id": "member-rep-3",
+      "memberId": "8866766827",
       "createdAt": "2026-09-28T07:29:10.334Z",
-      "department": "Warehouse & SKD Inventory",
+      "name": "Piyush S (Commercial Projects Executive)",
+      "role": "SALES_REPRESENTATIVE",
+      "email": "lactoenterprise2016@gmail.com"
+    },
+    {
+      "department": "Inside Sales",
+      "email": "lactoenterprise2016@gmail.com",
+      "mobile": "7990101414",
+      "role": "SALES_REPRESENTATIVE",
+      "name": "Supriya M (Sales Executive)",
+      "status": "active",
+      "id": "member-rep-4",
+      "memberId": "7990101414",
+      "passwordHash": "027a685e65cb2281dfbeb4396528966e910c016205d3c492c30e8e82b7901b66",
+      "createdAt": "2026-09-28T07:29:10.334Z"
+    },
+    {
       "email": "store@lactoenterprise.com",
-      "id": "member-store-1",
+      "department": "Warehouse & SKD Inventory",
+      "name": "Bhavin Shah (Store In-Charge)",
       "role": "STORE_KEEPER_WAREHOUSE",
+      "mobile": "9909922053",
+      "status": "active",
+      "passwordHash": "7ee566b9a653ee4763be0f14cc622609c2db4bc1fef67b023acb3c67ef6ec7bf",
       "memberId": "store_keeper",
-      "status": "active"
+      "createdAt": "2026-09-28T07:29:10.334Z",
+      "id": "member-store-1"
     }
   ],
   "orderRequests": [],
@@ -4820,15 +4820,15 @@
         "modelNumber": "102",
         "allowedCcts": [
           "3K",
+          "6K",
           "4K",
           "5K",
-          "6K",
           "3 in 1",
           "SMART TUNEABLE"
         ],
         "isActive": true,
         "createdAt": "2026-10-03T05:37:07.130Z",
-        "updatedAt": "2026-10-03T05:37:07.130Z"
+        "updatedAt": "2026-10-03T21:25:37.617Z"
       },
       {
         "id": "rule-1791005750871-666",

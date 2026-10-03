@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { AlertOctagon, ArrowRight } from 'lucide-react';
 import { CatalogueProvider, useCatalogue } from './context/CatalogueContext';
 import { CustomerAuthProvider, useCustomerAuth } from './context/CustomerAuthContext';
 import { WishlistProvider } from './context/WishlistContext';
@@ -664,13 +665,129 @@ function CatalogueAppContent() {
   );
 }
 
+function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
+  const { memberRole } = useCustomerAuth();
+  const { isAdminAuthenticated } = useCatalogue();
+  const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
+  const [isAcknowledging, setIsAcknowledging] = useState<boolean>(false);
+
+  useEffect(() => {
+    // Determine current user's role for fetching alerts
+    const roleForAlerts = memberRole || (isAdminAuthenticated ? 'MAIN_ADMIN' : '');
+    if (!roleForAlerts) {
+      setActiveAlerts([]);
+      return;
+    }
+
+    const fetchAlerts = async () => {
+      try {
+        const res = await fetch(`/api/admin/alerts?role=${roleForAlerts}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            setActiveAlerts(data);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch dashboard alerts:', err);
+      }
+    };
+
+    // Initial fetch
+    fetchAlerts();
+
+    // Poll every 5 seconds for live real-time feel
+    const interval = setInterval(fetchAlerts, 5000);
+    return () => clearInterval(interval);
+  }, [memberRole, isAdminAuthenticated]);
+
+  const handleAcknowledgeAlert = async (alertId: string, orderId: string) => {
+    const roleForAlerts = memberRole || (isAdminAuthenticated ? 'MAIN_ADMIN' : '');
+    setIsAcknowledging(true);
+    try {
+      const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: roleForAlerts })
+      });
+      if (res.ok) {
+        // Clear locally immediately
+        setActiveAlerts(prev => prev.filter(a => a.id !== alertId));
+        // Redirect to order details instantly
+        window.location.hash = `order-detail/${orderId}`;
+      }
+    } catch (err) {
+      console.error('Failed to acknowledge alert:', err);
+    } finally {
+      setIsAcknowledging(false);
+    }
+  };
+
+  const currentAlert = activeAlerts[0];
+
+  return (
+    <>
+      {children}
+      {currentAlert && (
+        <div className="fixed inset-0 z-[99999] bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
+          <div className="max-w-md w-full bg-slate-900 border border-red-500/50 rounded-3xl p-8 shadow-2xl flex flex-col items-center space-y-6 animate-in fade-in zoom-in-95 duration-200">
+            {/* Big warning pulsing circle */}
+            <div className="w-20 h-20 rounded-full bg-red-950/80 flex items-center justify-center text-red-500 animate-pulse border-2 border-red-500/80">
+              <AlertOctagon className="w-10 h-10" />
+            </div>
+
+            <div className="space-y-2">
+              <h2 className="text-2xl sm:text-3xl font-black text-red-500 tracking-wider uppercase">
+                Order Changes!
+              </h2>
+              <h3 className="text-xl sm:text-2xl font-black text-amber-400 tracking-wide">
+                ઓર્ડર ચેન્જીસ
+              </h3>
+            </div>
+
+            <p className="text-slate-300 font-mono text-sm bg-slate-950 px-4 py-2 rounded-xl border border-slate-800">
+              Order ID / ઓર્ડર આઈડી: <strong className="text-white font-black">#{currentAlert.orderId}</strong>
+            </p>
+
+            <div className="text-xs text-slate-300 leading-relaxed font-semibold bg-red-950/20 p-4 border border-red-900/30 rounded-2xl">
+              અત્યારે આ ઓર્ડરમાં ચેન્જ કરવામાં આવ્યા છે. મહેરબાની કરીને ફેરફારો ચેક કરો. આગળ વધવા માટે 'OK' દબાવો.
+              <br />
+              <span className="block mt-2 text-[10px] text-slate-500 uppercase tracking-wider font-bold">
+                Admin has modified item specifications. You must acknowledge this alert to inspect the changes.
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleAcknowledgeAlert(currentAlert.id, currentAlert.orderId)}
+              disabled={isAcknowledging}
+              className="w-full py-4 bg-red-600 hover:bg-red-700 disabled:bg-red-800 text-white font-black text-sm tracking-widest rounded-2xl shadow-lg transition-all transform hover:scale-[1.02] active:scale-[0.98] cursor-pointer flex items-center justify-center gap-2"
+            >
+              {isAcknowledging ? (
+                <span>ACKNOWLEDGING...</span>
+              ) : (
+                <>
+                  <span>OK, ACCEPT & REVIEW / ઓકે</span>
+                  <ArrowRight className="w-4 h-4 animate-bounce-horizontal" />
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 export default function App() {
   return (
     <CatalogueProvider>
       <CustomerAuthProvider>
         <WishlistProvider>
           <DocumentViewerProvider>
-            <CatalogueAppContent />
+            <AlertsOverlayWrapper>
+              <CatalogueAppContent />
+            </AlertsOverlayWrapper>
           </DocumentViewerProvider>
         </WishlistProvider>
       </CustomerAuthProvider>

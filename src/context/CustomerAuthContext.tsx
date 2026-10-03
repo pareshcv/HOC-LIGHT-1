@@ -216,6 +216,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
 
       setIsAuthModalOpen(false);
+      window.location.hash = '';
       return { success: true, customer: cust };
     } catch (err: any) {
       setLoading(false);
@@ -250,6 +251,18 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       const cust = resData.customer;
       const rep = resData.assignedRep;
 
+      // Clean slate to prevent stale state overlap across roles
+      localStorage.removeItem('hoc_rep_token');
+      localStorage.removeItem('hoc_rep_user');
+      localStorage.removeItem('hoc_admin_token');
+      localStorage.removeItem('hoc_admin_user');
+      localStorage.removeItem('hoc_admin_custom_password');
+      localStorage.removeItem('hoc_member_token');
+      localStorage.removeItem('hoc_member_user');
+      localStorage.removeItem('hoc_member_role');
+      sessionStorage.removeItem('hoc_rep_token');
+      sessionStorage.removeItem('hoc_rep_user');
+
       setCurrentUser(cust);
       if (rep) setAssignedRep(rep);
 
@@ -262,6 +275,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       if (rep) sessionStorage.setItem('hoc_customer_rep', JSON.stringify(rep));
 
       setIsAuthModalOpen(false);
+      window.location.hash = '';
       return { success: true, customer: cust };
     } catch (err: any) {
       setLoading(false);
@@ -286,6 +300,21 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
 
       const rep = resData.rep;
+
+      // Clean slate to prevent stale state overlap across roles
+      localStorage.removeItem('hoc_customer_token');
+      localStorage.removeItem('hoc_customer_user');
+      localStorage.removeItem('hoc_customer_rep');
+      localStorage.removeItem('hoc_admin_token');
+      localStorage.removeItem('hoc_admin_user');
+      localStorage.removeItem('hoc_admin_custom_password');
+      localStorage.removeItem('hoc_member_token');
+      localStorage.removeItem('hoc_member_user');
+      localStorage.removeItem('hoc_member_role');
+      sessionStorage.removeItem('hoc_customer_token');
+      sessionStorage.removeItem('hoc_customer_user');
+      sessionStorage.removeItem('hoc_customer_rep');
+
       setSalesRepUser(rep);
       localStorage.setItem('hoc_rep_token', resData.token);
       localStorage.setItem('hoc_rep_user', JSON.stringify(rep));
@@ -317,6 +346,24 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
 
       const { role: mRole, member, token, rep } = resData;
 
+      // Clean slate to prevent stale state overlap across roles
+      localStorage.removeItem('hoc_customer_token');
+      localStorage.removeItem('hoc_customer_user');
+      localStorage.removeItem('hoc_customer_rep');
+      localStorage.removeItem('hoc_rep_token');
+      localStorage.removeItem('hoc_rep_user');
+      localStorage.removeItem('hoc_admin_token');
+      localStorage.removeItem('hoc_admin_user');
+      localStorage.removeItem('hoc_admin_custom_password');
+      localStorage.removeItem('hoc_member_token');
+      localStorage.removeItem('hoc_member_user');
+      localStorage.removeItem('hoc_member_role');
+      sessionStorage.removeItem('hoc_customer_token');
+      sessionStorage.removeItem('hoc_customer_user');
+      sessionStorage.removeItem('hoc_customer_rep');
+      sessionStorage.removeItem('hoc_rep_token');
+      sessionStorage.removeItem('hoc_rep_user');
+
       setMemberUser(member);
       setMemberRole(mRole);
       localStorage.setItem('hoc_member_token', token);
@@ -336,7 +383,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         sessionStorage.setItem('hoc_customer_user', JSON.stringify(cust));
         if (rep) sessionStorage.setItem('hoc_customer_rep', JSON.stringify(rep));
         localStorage.setItem('hoc_member_role', 'customer');
-        window.location.hash = '#customer-dashboard';
+        window.location.hash = '';
       } else if (mRole === 'MAIN_ADMIN') {
         localStorage.setItem('hoc_admin_token', token);
         localStorage.setItem('hoc_admin_user', JSON.stringify(member));
@@ -528,6 +575,8 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     setCurrentUser(null);
     setSalesRepUser(null);
     setAssignedRep(null);
+    setMemberUser(null);
+    setMemberRole(null);
 
     localStorage.removeItem('hoc_customer_token');
     localStorage.removeItem('hoc_customer_user');
@@ -540,6 +589,14 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     localStorage.removeItem('hoc_rep_user');
     sessionStorage.removeItem('hoc_rep_token');
     sessionStorage.removeItem('hoc_rep_user');
+
+    localStorage.removeItem('hoc_admin_token');
+    localStorage.removeItem('hoc_admin_user');
+    localStorage.removeItem('hoc_admin_custom_password');
+
+    localStorage.removeItem('hoc_member_token');
+    localStorage.removeItem('hoc_member_user');
+    localStorage.removeItem('hoc_member_role');
 
     // Do NOT open auth modal on silent eviction; smoothly reset to home
     window.location.hash = '';
@@ -574,13 +631,27 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       } catch (e) {
         // Network offline
       }
+    } else if (memberUser?.id || (memberUser as any)?.memberId) {
+      try {
+        const memberIdToCheck = memberUser?.id || (memberUser as any)?.memberId || '';
+        const res = await fetch(`/api/auth/validate-session?role=member&id=${encodeURIComponent(memberIdToCheck)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.valid === false) {
+            silentLogout();
+            return false;
+          }
+        }
+      } catch (e) {
+        // Network offline
+      }
     }
     return true;
   };
 
   // Automatic heartbeat check & tab focus check
   useEffect(() => {
-    if (!currentUser?.id && !salesRepUser?.id) return;
+    if (!currentUser?.id && !salesRepUser?.id && !memberUser?.id) return;
 
     // Check immediately on mount/user change
     validateCurrentSession();
@@ -600,7 +671,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearInterval(interval);
     };
-  }, [currentUser?.id, salesRepUser?.id]);
+  }, [currentUser?.id, salesRepUser?.id, memberUser?.id]);
 
   return (
     <CustomerAuthContext.Provider

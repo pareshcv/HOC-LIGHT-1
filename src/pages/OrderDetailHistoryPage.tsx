@@ -255,13 +255,50 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     );
   }
 
+  // Determine if SKD or Finished
+  const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD' || (order.items && order.items.some(i => i.itemType === 'SKD' || i.modelNumber === 'SKD'));
+  const orderTypeLabel = isSkd ? 'SKD ORDER' : 'FINISHED ORDER';
+
   // Calculate items summary (Active non-rejected items only)
   const totalOrderedQty = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected').reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
   const acceptedQty = order.acceptedQuantity !== undefined ? order.acceptedQuantity : totalOrderedQty;
   const balanceQty = order.balanceQuantity !== undefined ? order.balanceQuantity : 0;
 
-  // Pipeline milestone steps
-  const milestones = [
+  // Pipeline milestone steps (Separate for SKD vs Finished, with Billing stage between Packaging and Dispatch)
+  const milestones = isSkd ? [
+    { key: 'placed', label: 'Order Placed', done: true, date: `${order.date} ${order.time}` },
+    { 
+      key: 'pi', 
+      label: 'PI Commercials', 
+      done: order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED',
+      active: order.piRequired && (order.piStatus === 'PI_PENDING' || order.piStatus === 'PI_VERIFICATION_PENDING' || order.piStatus === 'PI_REVISION_REQUIRED'),
+      date: order.currentApprovedPi ? new Date(order.currentApprovedPi.createdAt).toLocaleDateString() : undefined
+    },
+    { 
+      key: 'material', 
+      label: 'Store Material Issue', 
+      done: order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED',
+      active: order.materialStatus === 'REQUESTED' || order.materialStatus === 'PENDING'
+    },
+    { 
+      key: 'packing', 
+      label: 'Packaging', 
+      done: order.factoryStage === 'billing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.billingStatus === 'BILLING_COMPLETED',
+      active: order.factoryStage === 'packing' || order.factoryStage === 'packed'
+    },
+    {
+      key: 'billing',
+      label: 'Billing',
+      done: order.billingStatus === 'BILLING_COMPLETED' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      active: order.factoryStage === 'billing'
+    },
+    { 
+      key: 'dispatch', 
+      label: 'Dispatched & Bilty', 
+      done: order.orderStatus === 'dispatched' || order.orderStatus === 'completed' || order.factoryStage === 'completed',
+      active: order.factoryStage === 'dispatch'
+    }
+  ] : [
     { key: 'placed', label: 'Order Placed', done: true, date: `${order.date} ${order.time}` },
     { 
       key: 'pi', 
@@ -291,20 +328,26 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     { 
       key: 'production', 
       label: 'Production Line', 
-      done: order.productionStatus === 'COMPLETED' || order.factoryStage === 'qc_inspection' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      done: order.productionStatus === 'COMPLETED' || order.factoryStage === 'qc_inspection' || order.factoryStage === 'packing' || order.factoryStage === 'billing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
       active: order.productionStatus === 'STARTED' || order.factoryStage === 'in_production'
     },
     { 
       key: 'qc', 
       label: 'QC Inspection', 
-      done: order.qcStatus === 'PASSED' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      done: order.qcStatus === 'PASSED' || order.factoryStage === 'packing' || order.factoryStage === 'billing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
       active: order.qcStatus === 'PENDING' || order.factoryStage === 'qc_inspection'
     },
     { 
       key: 'packing', 
       label: 'Packaging', 
-      done: order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      done: order.factoryStage === 'billing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.billingStatus === 'BILLING_COMPLETED',
       active: order.factoryStage === 'packing' || order.factoryStage === 'packed'
+    },
+    {
+      key: 'billing',
+      label: 'Billing',
+      done: order.billingStatus === 'BILLING_COMPLETED' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      active: order.factoryStage === 'billing'
     },
     { 
       key: 'dispatch', 
@@ -569,7 +612,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </p>
             )}
             <p className="text-xs text-slate-400">
-              Order Type: <strong className="text-amber-400 font-mono">{order.orderType || 'FINISHED'}</strong>
+              Order Type: <strong className="text-amber-400 font-mono">{orderTypeLabel}</strong>
             </p>
             <p className="text-xs text-slate-400">
               Placed On: <strong className="text-slate-200">{order.date} at {order.time}</strong>

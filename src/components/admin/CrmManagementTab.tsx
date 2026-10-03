@@ -29,7 +29,8 @@ import {
   Award,
   Bell,
   BellRing,
-  ExternalLink
+  ExternalLink,
+  Wrench
 } from 'lucide-react';
 import { EnquiryReminderModal } from '../EnquiryReminderModal';
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
@@ -162,6 +163,89 @@ export const CrmManagementTab: React.FC = () => {
       }
     } catch {
       alert('Network error deleting inquiry.');
+    }
+  };
+
+  // Admin Item-wise Editing State
+  const [modifyingOrder, setModifyingOrder] = useState<OrderRecord | null>(null);
+  const [modifiedItems, setModifiedItems] = useState<any[]>([]);
+  const [isModifyingSaving, setIsModifyingSaving] = useState(false);
+
+  const handleStartEditOrderItems = (order: OrderRecord) => {
+    setModifyingOrder(order);
+    setModifiedItems(
+      (order.items || []).map(i => ({
+        id: i.id || `item-${Date.now()}-${Math.random()}`,
+        productName: i.productName || '',
+        modelNumber: i.modelNumber || '',
+        variant: i.variant || '',
+        quantity: Number(i.quantity) || 1,
+        unit: i.unit || 'Pcs',
+        status: i.status || 'active',
+        isRejected: Boolean(i.isRejected || i.status === 'rejected')
+      }))
+    );
+  };
+
+  const handleAddModifiedItemRow = () => {
+    setModifiedItems(prev => [
+      ...prev,
+      {
+        id: `item-${Date.now()}-${Math.random()}`,
+        productName: 'Custom Luminaire Spec',
+        modelNumber: 'HOC-CUSTOM',
+        variant: '4000K Neutral White',
+        quantity: 50,
+        unit: 'Pcs',
+        status: 'active',
+        isRejected: false
+      }
+    ]);
+  };
+
+  const handleRemoveModifiedItemRow = (index: number) => {
+    setModifiedItems(prev => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleUpdateModifiedItemField = (index: number, field: string, value: any) => {
+    setModifiedItems(prev => {
+      const copy = [...prev];
+      copy[index] = { ...copy[index], [field]: value };
+      return copy;
+    });
+  };
+
+  const handleSaveModifiedItems = async () => {
+    if (!modifyingOrder) return;
+    const activeItems = modifiedItems.filter(i => !i.isRejected && i.status !== 'rejected');
+    if (activeItems.length === 0) {
+      alert('At least one active non-rejected item is required in the order.');
+      return;
+    }
+
+    setIsModifyingSaving(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${modifyingOrder.id}/modify-items`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: modifiedItems,
+          updatedBy: 'Admin (Master Editor)'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Failed to modify order items.');
+      } else {
+        alert('Order items modified successfully! Fullpage notification triggered on department dashboard.');
+        setModifyingOrder(null);
+        loadAllCrmData();
+      }
+    } catch {
+      alert('Network error saving modified order items.');
+    } finally {
+      setIsModifyingSaving(false);
     }
   };
 
@@ -1387,7 +1471,16 @@ export const CrmManagementTab: React.FC = () => {
                             Locked (Packing/Dispatch)
                           </span>
                         ) : (
-                          <div className="flex items-center justify-end gap-1.5">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditOrderItems(ord)}
+                              className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                              title="Admin: Modify individual item models and quantities"
+                            >
+                              <Wrench className="w-3 h-3" />
+                              <span>Modify Items</span>
+                            </button>
                             <a
                               href={`#order-detail/${ord.id}`}
                               onClick={(e) => {
@@ -1398,7 +1491,7 @@ export const CrmManagementTab: React.FC = () => {
                               title="Edit / View Details & Timeline"
                             >
                               <Edit className="w-3 h-3" />
-                              <span>Edit</span>
+                              <span>Timeline</span>
                             </a>
                             <button
                               type="button"
@@ -1904,6 +1997,181 @@ export const CrmManagementTab: React.FC = () => {
         onCompleteReminder={handleCompleteReminder}
         onClearReminder={handleClearReminder}
       />
+
+      {/* Admin: Edit Order Items Modal popup */}
+      {modifyingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-4xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="bg-slate-900 text-white p-4 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <Briefcase className="w-5 h-5 text-amber-400" />
+                <h3 className="font-bold text-sm sm:text-base">Admin: Modify Order Items & Trigger Alert</h3>
+              </div>
+              <button onClick={() => setModifyingOrder(null)} className="text-slate-400 hover:text-white p-1">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs flex flex-wrap justify-between gap-2">
+                <div>
+                  <span className="text-slate-500 block">Order ID</span>
+                  <strong className="text-slate-900 font-mono text-sm">#{modifyingOrder.masterOrderId || modifyingOrder.id}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Customer / Shop</span>
+                  <strong className="text-slate-900 text-sm">{modifyingOrder.shopName || modifyingOrder.customerShopName}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">City</span>
+                  <strong className="text-slate-900 text-sm">{modifyingOrder.customerCity || modifyingOrder.city || 'Surat'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Running Department / Division</span>
+                  <strong className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded text-[10px] uppercase font-black tracking-wide border border-amber-200">
+                    {modifyingOrder.factoryDivision || 'NOT ROUTED YET'}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-extrabold text-xs text-slate-800 uppercase tracking-wide">Order Line Items Specifications</h4>
+                  <button
+                    type="button"
+                    onClick={handleAddModifiedItemRow}
+                    className="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <span>+ Add New Row</span>
+                  </button>
+                </div>
+
+                <div className="border border-slate-200 rounded-xl overflow-hidden text-xs">
+                  <div className="bg-slate-50 p-2.5 border-b border-slate-200 grid grid-cols-12 gap-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                    <div className="col-span-1 text-center font-bold">#</div>
+                    <div className="col-span-2 font-bold">Model Number</div>
+                    <div className="col-span-3 font-bold">Product Name</div>
+                    <div className="col-span-3 font-bold">Variant / Specs</div>
+                    <div className="col-span-1.5 text-center font-bold">Quantity</div>
+                    <div className="col-span-1 font-bold">Unit</div>
+                    <div className="col-span-0.5 text-right font-bold">Del</div>
+                  </div>
+
+                  <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
+                    {modifiedItems.map((item, idx) => (
+                      <div key={item.id || idx} className="p-2.5 grid grid-cols-12 gap-2 items-center hover:bg-slate-50/50">
+                        <div className="col-span-1 text-center">
+                          <span className="w-5 h-5 rounded-md bg-slate-900 text-amber-400 font-mono font-bold text-[11px] inline-flex items-center justify-center">
+                            {idx + 1}
+                          </span>
+                        </div>
+                        <div className="col-span-2">
+                          <input
+                            type="text"
+                            value={item.modelNumber}
+                            onChange={(e) => handleUpdateModifiedItemField(idx, 'modelNumber', e.target.value)}
+                            placeholder="e.g. HOC-204"
+                            className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono font-bold text-xs"
+                          />
+                        </div>
+                        <div className="col-span-3">
+                          <input
+                            type="text"
+                            value={item.productName}
+                            onChange={(e) => handleUpdateModifiedItemField(idx, 'productName', e.target.value)}
+                            placeholder="e.g. 7W Slim Round"
+                            className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs"
+                          />
+                        </div>
+                        <div className="col-span-3">
+                          <input
+                            type="text"
+                            value={item.variant}
+                            onChange={(e) => handleUpdateModifiedItemField(idx, 'variant', e.target.value)}
+                            placeholder="e.g. 4000K Neutral White"
+                            className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold"
+                          />
+                        </div>
+                        <div className="col-span-1.5">
+                          <input
+                            type="number"
+                            min="1"
+                            value={item.quantity}
+                            onChange={(e) => handleUpdateModifiedItemField(idx, 'quantity', parseInt(e.target.value) || 1)}
+                            className="w-full text-center px-1 py-1 bg-white border border-slate-300 rounded text-xs font-mono font-bold"
+                          />
+                        </div>
+                        <div className="col-span-1">
+                          <select
+                            value={item.unit || 'Pcs'}
+                            onChange={(e) => handleUpdateModifiedItemField(idx, 'unit', e.target.value)}
+                            className="w-full px-1 py-1 bg-white border border-slate-300 rounded text-[11px] font-semibold cursor-pointer"
+                          >
+                            <option value="Pcs">Pcs</option>
+                            <option value="Mtrs">Mtrs</option>
+                            <option value="Sets">Sets</option>
+                            <option value="Kits">Kits</option>
+                            <option value="Boxes">Boxes</option>
+                            <option value="Rolls">Rolls</option>
+                          </select>
+                        </div>
+                        <div className="col-span-0.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveModifiedItemRow(idx)}
+                            className="p-1 hover:bg-rose-50 text-rose-600 rounded transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4 mx-auto" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs space-y-1 text-amber-900 font-semibold">
+                <p className="flex items-center gap-1.5 font-bold">
+                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                  <span>Important: Live Department Notification</span>
+                </p>
+                <p className="text-[11px] font-medium text-slate-700">
+                  Submitting these modifications will update the order immediately. A fullscreen blocking alert will overlay on the running department's dashboard. Work cannot continue until they accept and review the new item quantities.
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-4 border-t border-slate-200 flex justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setModifyingOrder(null)}
+                disabled={isModifyingSaving}
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveModifiedItems}
+                disabled={isModifyingSaving}
+                className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-xs rounded-xl shadow-md flex items-center gap-1.5 cursor-pointer transition-all"
+              >
+                {isModifyingSaving ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Save Specifications & Trigger Notification</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

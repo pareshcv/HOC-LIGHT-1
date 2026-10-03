@@ -744,7 +744,7 @@ export interface OrderRecord {
   piFileName?: string;
   inquiryPiFileUrl?: string;
   inquiryPiFileName?: string;
-  factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'dispatch' | 'completed';
+  factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'billing' | 'dispatch' | 'completed';
   factoryPhotos?: FactoryPhoto[];
   billingStatus?: 'BILLING_PENDING' | 'BILLING_COMPLETED';
   invoiceNumber?: string;

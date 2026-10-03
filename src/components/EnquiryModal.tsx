@@ -120,6 +120,13 @@ export const EnquiryModal: React.FC = () => {
     }
 
     // Build structured WhatsApp message
+    let cleanSpecs = selectedVariant || '';
+    cleanSpecs = cleanSpecs.replace(/Housing Only\s*\(Without LED\/Driver\)/gi, '');
+    cleanSpecs = cleanSpecs.replace(/Housing Only/gi, '');
+    cleanSpecs = cleanSpecs.replace(/\(Without LED\/Driver\)/gi, '');
+    cleanSpecs = cleanSpecs.replace(/Without LED\/Driver/gi, '');
+    cleanSpecs = cleanSpecs.split(/[·•]/).map(s => s.trim()).filter(Boolean).join(' · ');
+
     const lines: string[] = [
       `*Product Enquiry - Lacto Enterprise & HOC Light*`,
       `---------------------------------------`,
@@ -132,7 +139,7 @@ export const EnquiryModal: React.FC = () => {
       currentProduct 
         ? `*Model No:* ${currentProduct.modelNumber}\n*Product:* ${currentProduct.name}`
         : `*Interest:* General Products Catalogue`,
-      selectedVariant ? `*Specification:* ${selectedVariant}` : null,
+      cleanSpecs ? `*Specification:* ${cleanSpecs}` : null,
       `*Required Quantity:* ${cleanNumQty} pcs`,
       inquiryPiRequired ? `📑 *Estimate PI Requested:* Yes${inquiryPiInstructions ? `\n📝 *PI Terms / Instructions:* ${inquiryPiInstructions}` : ''}` : null,
       message ? `*Notes:* ${message}` : null,

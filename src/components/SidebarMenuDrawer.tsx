@@ -211,12 +211,16 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                     onClick={() => {
                       onClose();
                       if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
+                        window.location.hash = 'store-keeper';
                         setCurrentView('store-keeper');
                       } else if (memberRole === 'PRODUCTION_TEAM') {
+                        window.location.hash = 'production-manager';
                         setCurrentView('production-manager');
                       } else if (memberRole === 'ACCOUNTING') {
+                        window.location.hash = 'accounting';
                         setCurrentView('accounting-dashboard');
                       } else {
+                        window.location.hash = 'factory-manager';
                         setCurrentView('factory-manager');
                       }
                     }}
@@ -262,6 +266,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                   <button
                     onClick={() => {
                       onClose();
+                      window.location.hash = 'customer-dashboard';
                       setCurrentView('customer-dashboard');
                     }}
                     className="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors text-center"
@@ -306,6 +311,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                   <button
                     onClick={() => {
                       onClose();
+                      window.location.hash = 'rep-dashboard';
                       setCurrentView('rep-dashboard');
                     }}
                     className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors text-center"
