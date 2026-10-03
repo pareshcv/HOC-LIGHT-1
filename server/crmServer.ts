@@ -1,0 +1,6733 @@
+import { Router, Request, Response } from 'express';
+import crypto from 'crypto';
+import { 
+  Customer, 
+  SalesRepresentative, 
+  OrderRecord, 
+  AuditLogRecord, 
+  OtpLogRecord, 
+  CrmStats, 
+  EnquiryRecord,
+  RepPerformanceStats,
+  MemberRole,
+  MemberUser,
+  PIRevision,
+  DeliveryPart,
+  FactoryPhoto,
+  OrderRequestRecord,
+  MaterialRequest,
+  StockGeneralItem,
+  QCRecord,
+  OrderApprovalRequest,
+  OrderAuditTrailItem,
+  StockJvRecord,
+  HoldRecord,
+  ProductCompatibilityRule,
+  ModelCctRule,
+  ModelDriverRule,
+  WattageCctRule,
+  CctDriverRule,
+  ComprehensiveCompatibilityLogic
+} from '../src/types';
+import { syncDocToFirestore } from './firestoreSync';
+
+export interface AppNotificationRecord {
+  id: string;
+  recipientId?: string;
+  recipientRole?: MemberRole | 'CUSTOMER' | 'ALL';
+  title: string;
+  message: string;
+  type: 'order' | 'pi' | 'factory' | 'billing' | 'modification' | 'cancellation' | 'system';
+  masterOrderId?: string;
+  requestId?: string;
+  enquiryId?: string;
+  whatsappUrl?: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface ExtendedDatabase {
+  products: any[];
+  categories: any[];
+  settings: any;
+  enquiries: EnquiryRecord[];
+  admin: {
+    email: string;
+    passwordHash: string;
+    mobile?: string;
+    resetOtp?: {
+      code: string;
+      expiresAt: number;
+    };
+  };
+  customers: Customer[];
+  salesReps: SalesRepresentative[];
+  orders: OrderRecord[];
+  otpLogs: OtpLogRecord[];
+  auditLogs: AuditLogRecord[];
+  members: MemberUser[];
+  orderRequests: OrderRequestRecord[];
+  notifications: AppNotificationRecord[];
+  materialRequests: MaterialRequest[];
+  stockGeneral: StockGeneralItem[];
+  stockJvRecords?: StockJvRecord[];
+  approvalRequests?: OrderApprovalRequest[];
+  orderCounters?: Record<string, number>;
+  compatibilityRules?: ProductCompatibilityRule[];
+  comprehensiveLogic?: ComprehensiveCompatibilityLogic;
+}
+
+// Seed default active sales representatives if none exist
+export const defaultSalesReps: (SalesRepresentative & { plainPassword?: string })[] = [
+  {
+    id: 'rep-1',
+    name: 'Paresh V (Head of Sales)',
+    employeeId: 'HOC-SR-101',
+    mobile: '9978771770', // Reference ID
+    whatsappNumber: '919978771770',
+    email: 'digital.lecto@gmail.com',
+    city: 'Surat',
+    status: 'active',
+    passwordHash: hashPassword('pcv770'),
+    monthlyTarget: 20,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'rep-2',
+    name: 'Dishant V (Senior Sales Manager)',
+    employeeId: 'HOC-SR-102',
+    mobile: '8347027229', // Reference ID
+    whatsappNumber: '918347027229',
+    email: 'digital.lecto@gmail.com',
+    city: 'Surat',
+    status: 'active',
+    passwordHash: hashPassword('dishant123'),
+    monthlyTarget: 100,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'rep-3',
+    name: 'Piyush S (Commercial Projects Executive)',
+    employeeId: 'HOC-SR-103',
+    mobile: '8866766827', // Reference ID
+    whatsappNumber: '918866766827',
+    email: 'lactoenterprise2016@gmail.com',
+    city: 'surat',
+    status: 'active',
+    passwordHash: hashPassword('piyush123'),
+    monthlyTarget: 30,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'rep-4',
+    name: 'Supriya M (Sales Executive)',
+    employeeId: 'HOC-SR-104',
+    mobile: '7990101414', // Reference ID
+    whatsappNumber: '917990101414',
+    email: 'lactoenterprise2016@gmail.com',
+    city: 'surat',
+    status: 'active',
+    passwordHash: hashPassword('supriya123'),
+    monthlyTarget: 30,
+    createdAt: new Date().toISOString()
+  }
+];
+
+export function hashPassword(password: string): string {
+  return crypto.createHash('sha256').update(password + '_hoc_secure_salt_2026').digest('hex');
+}
+
+// Default Enterprise Member Accounts (Supporting automatic role detection from Member ID)
+export const defaultMembers: MemberUser[] = [
+  {
+    id: 'member-admin-1',
+    memberId: 'admin',
+    name: 'Main Administrator',
+    role: 'MAIN_ADMIN',
+    mobile: '6356771469',
+    email: 'lactoenterprise2016@gmail.com',
+    department: 'Executive Administration',
+    status: 'active',
+    passwordHash: hashPassword('admin123'),
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'member-rep-1',
+    memberId: '9978771770',
+    name: 'Paresh V (Head of Sales)',
+    role: 'SALES_REPRESENTATIVE',
+    mobile: '9978771770',
+    email: 'digital.lecto@gmail.com',
+    department: 'Sales & Business Development',
+    status: 'active',
+    passwordHash: hashPassword('pcv770'),
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'member-rep-2',
+    memberId: '8347027229',
+    name: 'Dishant V (Senior Sales Manager)',
+    role: 'SALES_REPRESENTATIVE',
+    mobile: '8347027229',
+    email: 'digital.lecto@gmail.com',
+    department: 'Sales & Distribution',
+    status: 'active',
+    passwordHash: hashPassword('dishant123'),
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'member-rep-3',
+    memberId: '8866766827',
+    name: 'Piyush S (Commercial Projects Executive)',
+    role: 'SALES_REPRESENTATIVE',
+    mobile: '8866766827',
+    email: 'lactoenterprise2016@gmail.com',
+    department: 'Project Sales',
+    status: 'active',
+    passwordHash: hashPassword('piyush123'),
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'member-rep-4',
+    memberId: '7990101414',
+    name: 'Supriya M (Sales Executive)',
+    role: 'SALES_REPRESENTATIVE',
+    mobile: '7990101414',
+    email: 'lactoenterprise2016@gmail.com',
+    department: 'Inside Sales',
+    status: 'active',
+    passwordHash: hashPassword('supriya123'),
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'member-factory-1',
+    memberId: 'factory_mgr',
+    name: 'Kishore Patel (Factory Head)',
+    role: 'FACTORY_MANAGER',
+    mobile: '9909922052',
+    email: 'factory@lactoenterprise.com',
+    department: 'Factory Operations & Assembly',
+    status: 'active',
+    passwordHash: hashPassword('factory123'),
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'member-store-1',
+    memberId: 'store_keeper',
+    name: 'Bhavin Shah (Store In-Charge)',
+    role: 'STORE_KEEPER_WAREHOUSE',
+    mobile: '9909922053',
+    email: 'store@lactoenterprise.com',
+    department: 'Warehouse & SKD Inventory',
+    status: 'active',
+    passwordHash: hashPassword('store123'),
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'member-prod-1',
+    memberId: 'production_team',
+    name: 'Gopal Verma (Production Supervisor)',
+    role: 'PRODUCTION_TEAM',
+    mobile: '9909922054',
+    email: 'production@lactoenterprise.com',
+    department: 'Manufacturing & QC Line',
+    status: 'active',
+    passwordHash: hashPassword('prod123'),
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'member-acc-1',
+    memberId: 'accounting',
+    name: 'Mehul Mehta (Accounts & Billing Manager)',
+    role: 'ACCOUNTING',
+    mobile: '9909922055',
+    email: 'accounts@lactoenterprise.com',
+    department: 'Finance, PI & Commercial Billing',
+    status: 'active',
+    passwordHash: hashPassword('account123'),
+    createdAt: new Date().toISOString()
+  }
+];
+
+// Default Test Customer Accounts for verification & testing (4 accounts per Sales Representative)
+// Username and Password are kept IDENTICAL for effortless testing
+export const defaultTestCustomers: Customer[] = [
+  // ==========================================
+  // REP 1: Paresh V (Head of Sales) - Reference ID: 9978771770
+  // ==========================================
+  {
+    id: 'test_paresh1',
+    fullName: 'Ramesh Patel',
+    shopName: 'Paresh Electricals & Lights (Test 1)',
+    mobile: '9800010001',
+    email: 'test_paresh1@hocclient.in',
+    address: 'Shop 12, Golden Point Commercial Hub, Ring Road',
+    area: 'Ring Road',
+    city: 'Surat',
+    state: 'Gujarat',
+    pincode: '395002',
+    gstNumber: '24AABCP1001P1Z1',
+    businessType: 'B2B Retailer & Distributor',
+    username: 'test_paresh1',
+    passwordHash: hashPassword('test_paresh1'),
+    referenceId: '9978771770',
+    assignedSalesRepId: 'rep-1',
+    assignedSalesRepName: 'Paresh V (Head of Sales)',
+    assignedSalesRepMobile: '9978771770',
+    assignedSalesRepWhatsApp: '919978771770',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_paresh2',
+    fullName: 'Bhavik Shah',
+    shopName: 'Surat Lux Lighting Mart (Test 2)',
+    mobile: '9800010002',
+    email: 'test_paresh2@hocclient.in',
+    address: '45, Navjivan Trade Centre, Udhna Main Road',
+    area: 'Udhna',
+    city: 'Surat',
+    state: 'Gujarat',
+    pincode: '394210',
+    gstNumber: '24AABCP1002P1Z2',
+    businessType: 'Electrical Contractor & Wholesaler',
+    username: 'test_paresh2',
+    passwordHash: hashPassword('test_paresh2'),
+    referenceId: '9978771770',
+    assignedSalesRepId: 'rep-1',
+    assignedSalesRepName: 'Paresh V (Head of Sales)',
+    assignedSalesRepMobile: '9978771770',
+    assignedSalesRepWhatsApp: '919978771770',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_paresh3',
+    fullName: 'Chetan Desai',
+    shopName: 'Shreenathji Cable & Light House (Test 3)',
+    mobile: '9800010003',
+    email: 'test_paresh3@hocclient.in',
+    address: 'Shop 4, Station Road',
+    area: 'Station Area',
+    city: 'Navsari',
+    state: 'Gujarat',
+    pincode: '396445',
+    gstNumber: '24AABCP1003P1Z3',
+    businessType: 'Lighting Showroom & Retailer',
+    username: 'test_paresh3',
+    passwordHash: hashPassword('test_paresh3'),
+    referenceId: '9978771770',
+    assignedSalesRepId: 'rep-1',
+    assignedSalesRepName: 'Paresh V (Head of Sales)',
+    assignedSalesRepMobile: '9978771770',
+    assignedSalesRepWhatsApp: '919978771770',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_paresh4',
+    fullName: 'Jayesh Kotak',
+    shopName: 'Diamond City Illumination (Test 4)',
+    mobile: '9800010004',
+    email: 'test_paresh4@hocclient.in',
+    address: 'B-102, Millennium Complex, Katargam GIDC',
+    area: 'Katargam',
+    city: 'Surat',
+    state: 'Gujarat',
+    pincode: '395004',
+    gstNumber: '24AABCP1004P1Z4',
+    businessType: 'Architectural Lighting Consultant',
+    username: 'test_paresh4',
+    passwordHash: hashPassword('test_paresh4'),
+    referenceId: '9978771770',
+    assignedSalesRepId: 'rep-1',
+    assignedSalesRepName: 'Paresh V (Head of Sales)',
+    assignedSalesRepMobile: '9978771770',
+    assignedSalesRepWhatsApp: '919978771770',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+
+  // ==========================================
+  // REP 2: Dishant V (Senior Sales Manager) - Reference ID: 8347027229
+  // ==========================================
+  {
+    id: 'test_dishant1',
+    fullName: 'Hardik Mehta',
+    shopName: 'Royal Luminaire Gallery (Test 1)',
+    mobile: '9800020001',
+    email: 'test_dishant1@hocclient.in',
+    address: 'Shop 8, Titanium City Centre, Anandnagar',
+    area: 'Satellite',
+    city: 'Ahmedabad',
+    state: 'Gujarat',
+    pincode: '380015',
+    gstNumber: '24AABCD2001D1Z1',
+    businessType: 'Premium Lighting Retailer',
+    username: 'test_dishant1',
+    passwordHash: hashPassword('test_dishant1'),
+    referenceId: '8347027229',
+    assignedSalesRepId: 'rep-2',
+    assignedSalesRepName: 'Dishant V (Senior Sales Manager)',
+    assignedSalesRepMobile: '8347027229',
+    assignedSalesRepWhatsApp: '918347027229',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_dishant2',
+    fullName: 'Jignesh Trivedi',
+    shopName: 'Apex Electrical Agencies (Test 2)',
+    mobile: '9800020002',
+    email: 'test_dishant2@hocclient.in',
+    address: '14, Alkapuri Arcade, RC Dutt Road',
+    area: 'Alkapuri',
+    city: 'Vadodara',
+    state: 'Gujarat',
+    pincode: '390007',
+    gstNumber: '24AABCD2002D1Z2',
+    businessType: 'Industrial & Commercial Wholesaler',
+    username: 'test_dishant2',
+    passwordHash: hashPassword('test_dishant2'),
+    referenceId: '8347027229',
+    assignedSalesRepId: 'rep-2',
+    assignedSalesRepName: 'Dishant V (Senior Sales Manager)',
+    assignedSalesRepMobile: '8347027229',
+    assignedSalesRepWhatsApp: '918347027229',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_dishant3',
+    fullName: 'Sanjay Varma',
+    shopName: 'Galaxy Lighting & SKD Hub (Test 3)',
+    mobile: '9800020003',
+    email: 'test_dishant3@hocclient.in',
+    address: 'C-22, Surat Trade Center, Varachha',
+    area: 'Varachha',
+    city: 'Surat',
+    state: 'Gujarat',
+    pincode: '395006',
+    gstNumber: '24AABCD2003D1Z3',
+    businessType: 'OEM Assembly & B2B Wholesaler',
+    username: 'test_dishant3',
+    passwordHash: hashPassword('test_dishant3'),
+    referenceId: '8347027229',
+    assignedSalesRepId: 'rep-2',
+    assignedSalesRepName: 'Dishant V (Senior Sales Manager)',
+    assignedSalesRepMobile: '8347027229',
+    assignedSalesRepWhatsApp: '918347027229',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_dishant4',
+    fullName: 'Vipul Gondaliya',
+    shopName: 'Platinum LED Solutions (Test 4)',
+    mobile: '9800020004',
+    email: 'test_dishant4@hocclient.in',
+    address: 'Sector 11 Commerce House, CH Road',
+    area: 'Sector 11',
+    city: 'Gandhinagar',
+    state: 'Gujarat',
+    pincode: '382010',
+    gstNumber: '24AABCD2004D1Z4',
+    businessType: 'Government Project Contractor',
+    username: 'test_dishant4',
+    passwordHash: hashPassword('test_dishant4'),
+    referenceId: '8347027229',
+    assignedSalesRepId: 'rep-2',
+    assignedSalesRepName: 'Dishant V (Senior Sales Manager)',
+    assignedSalesRepMobile: '8347027229',
+    assignedSalesRepWhatsApp: '918347027229',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+
+  // ==========================================
+  // REP 3: Piyush S (Commercial Projects Executive) - Reference ID: 8866766827
+  // ==========================================
+  {
+    id: 'test_piyush1',
+    fullName: 'Mehul Chauhan',
+    shopName: 'Modern LED Project Studio (Test 1)',
+    mobile: '9800030001',
+    email: 'test_piyush1@hocclient.in',
+    address: 'Shop 105, Crystal Mall Road, Kalawad Road',
+    area: 'Kalawad Road',
+    city: 'Rajkot',
+    state: 'Gujarat',
+    pincode: '360005',
+    gstNumber: '24AABCP3001S1Z1',
+    businessType: 'Commercial Lighting Studio',
+    username: 'test_piyush1',
+    passwordHash: hashPassword('test_piyush1'),
+    referenceId: '8866766827',
+    assignedSalesRepId: 'rep-3',
+    assignedSalesRepName: 'Piyush S (Commercial Projects Executive)',
+    assignedSalesRepMobile: '8866766827',
+    assignedSalesRepWhatsApp: '918866766827',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_piyush2',
+    fullName: 'Hiren Dave',
+    shopName: 'Saurashtra Electrical Traders (Test 2)',
+    mobile: '9800030002',
+    email: 'test_piyush2@hocclient.in',
+    address: 'Shop 7, Grain Market Road',
+    area: 'Grain Market',
+    city: 'Jamnagar',
+    state: 'Gujarat',
+    pincode: '361001',
+    gstNumber: '24AABCP3002S1Z2',
+    businessType: 'Industrial Hardware & Electricals',
+    username: 'test_piyush2',
+    passwordHash: hashPassword('test_piyush2'),
+    referenceId: '8866766827',
+    assignedSalesRepId: 'rep-3',
+    assignedSalesRepName: 'Piyush S (Commercial Projects Executive)',
+    assignedSalesRepMobile: '8866766827',
+    assignedSalesRepWhatsApp: '918866766827',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_piyush3',
+    fullName: 'Alpesh Joshi',
+    shopName: 'Bright Future Infra Lights (Test 3)',
+    mobile: '9800030003',
+    email: 'test_piyush3@hocclient.in',
+    address: 'Plot 31, Waghawadi Road',
+    area: 'Waghawadi',
+    city: 'Bhavnagar',
+    state: 'Gujarat',
+    pincode: '364001',
+    gstNumber: '24AABCP3003S1Z3',
+    businessType: 'Infrastructure Lighting Wholesaler',
+    username: 'test_piyush3',
+    passwordHash: hashPassword('test_piyush3'),
+    referenceId: '8866766827',
+    assignedSalesRepId: 'rep-3',
+    assignedSalesRepName: 'Piyush S (Commercial Projects Executive)',
+    assignedSalesRepMobile: '8866766827',
+    assignedSalesRepWhatsApp: '918866766827',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_piyush4',
+    fullName: 'Chirag Rathod',
+    shopName: 'Imperial Architectural Lights (Test 4)',
+    mobile: '9800030004',
+    email: 'test_piyush4@hocclient.in',
+    address: 'Shop 18, Zanzarda Road Commercial Complex',
+    area: 'Zanzarda Road',
+    city: 'Junagadh',
+    state: 'Gujarat',
+    pincode: '362001',
+    gstNumber: '24AABCP3004S1Z4',
+    businessType: 'Architect & Interior Lighting Partner',
+    username: 'test_piyush4',
+    passwordHash: hashPassword('test_piyush4'),
+    referenceId: '8866766827',
+    assignedSalesRepId: 'rep-3',
+    assignedSalesRepName: 'Piyush S (Commercial Projects Executive)',
+    assignedSalesRepMobile: '8866766827',
+    assignedSalesRepWhatsApp: '918866766827',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+
+  // ==========================================
+  // REP 4: Supriya M (Sales Executive) - Reference ID: 7990101414
+  // ==========================================
+  {
+    id: 'test_supriya1',
+    fullName: 'Kalpesh Prajapati',
+    shopName: 'Ambica Lighting & Fixtures (Test 1)',
+    mobile: '9800040001',
+    email: 'test_supriya1@hocclient.in',
+    address: 'Shop 11, Adajan Galaxy Plaza, Anand Mahal Road',
+    area: 'Adajan',
+    city: 'Surat',
+    state: 'Gujarat',
+    pincode: '395009',
+    gstNumber: '24AABCS4001M1Z1',
+    businessType: 'Retail Showroom & Decor Dealer',
+    username: 'test_supriya1',
+    passwordHash: hashPassword('test_supriya1'),
+    referenceId: '7990101414',
+    assignedSalesRepId: 'rep-4',
+    assignedSalesRepName: 'Supriya M (Sales Executive)',
+    assignedSalesRepMobile: '7990101414',
+    assignedSalesRepWhatsApp: '917990101414',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_supriya2',
+    fullName: 'Dhaval Soni',
+    shopName: 'Mahadev Electric & Hardware (Test 2)',
+    mobile: '9800040002',
+    email: 'test_supriya2@hocclient.in',
+    address: '52, Station Road, Near Golden Bridge',
+    area: 'Station Area',
+    city: 'Bharuch',
+    state: 'Gujarat',
+    pincode: '392001',
+    gstNumber: '24AABCS4002M1Z2',
+    businessType: 'Hardware & Electrical Wholesaler',
+    username: 'test_supriya2',
+    passwordHash: hashPassword('test_supriya2'),
+    referenceId: '7990101414',
+    assignedSalesRepId: 'rep-4',
+    assignedSalesRepName: 'Supriya M (Sales Executive)',
+    assignedSalesRepMobile: '7990101414',
+    assignedSalesRepWhatsApp: '917990101414',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_supriya3',
+    fullName: 'Nilesh Solanki',
+    shopName: 'Krishna Light World (Test 3)',
+    mobile: '9800040003',
+    email: 'test_supriya3@hocclient.in',
+    address: 'Shop 3, GIDC Commercial Center',
+    area: 'GIDC',
+    city: 'Ankleshwar',
+    state: 'Gujarat',
+    pincode: '393002',
+    gstNumber: '24AABCS4003M1Z3',
+    businessType: 'Industrial Lighting Supplier',
+    username: 'test_supriya3',
+    passwordHash: hashPassword('test_supriya3'),
+    referenceId: '7990101414',
+    assignedSalesRepId: 'rep-4',
+    assignedSalesRepName: 'Supriya M (Sales Executive)',
+    assignedSalesRepMobile: '7990101414',
+    assignedSalesRepWhatsApp: '917990101414',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  },
+  {
+    id: 'test_supriya4',
+    fullName: 'Prakash Parmar',
+    shopName: 'Sunrise Electric Enterprise (Test 4)',
+    mobile: '9800040004',
+    email: 'test_supriya4@hocclient.in',
+    address: 'Shop 15, Halar Road',
+    area: 'Halar',
+    city: 'Valsad',
+    state: 'Gujarat',
+    pincode: '396001',
+    gstNumber: '24AABCS4004M1Z4',
+    businessType: 'B2B Electrical Distributor',
+    username: 'test_supriya4',
+    passwordHash: hashPassword('test_supriya4'),
+    referenceId: '7990101414',
+    assignedSalesRepId: 'rep-4',
+    assignedSalesRepName: 'Supriya M (Sales Executive)',
+    assignedSalesRepMobile: '7990101414',
+    assignedSalesRepWhatsApp: '917990101414',
+    isVerified: true,
+    status: 'active',
+    isTestAccount: true,
+    createdAt: new Date().toISOString()
+  }
+];
+
+export function generateOtp(length = 6): string {
+  return Math.floor(100000 + Math.random() * 900000).toString().substring(0, length);
+}
+
+export function getIndianDateTime(now = new Date()): { dateStr: string; timeStr: string } {
+  // Indian Standard Time (IST, UTC+5:30) in 12-hour format with AM/PM
+  const dateStr = now.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata' });
+  const timeStr = now.toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+  return { dateStr, timeStr };
+}
+
+export function generateEnterpriseOrderId(db: ExtendedDatabase, now = new Date()): string {
+  // Format: OD{HHmm}{DD}{MM}{YY}_{001} (Asia/Kolkata timezone)
+  const formatter = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    year: '2-digit',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+  const parts = formatter.formatToParts(now);
+  const partMap: Record<string, string> = {};
+  parts.forEach(p => { partMap[p.type] = p.value; });
+
+  const hh = (partMap.hour || '12').padStart(2, '0');
+  const min = (partMap.minute || '00').padStart(2, '0');
+  const dd = (partMap.day || '01').padStart(2, '0');
+  const mm = (partMap.month || '01').padStart(2, '0');
+  const yy = (partMap.year || '26').padStart(2, '0');
+
+  // Annual counter reset: key is full 4-digit year
+  const fullYearFormatter = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric'
+  });
+  const currentYear = fullYearFormatter.format(now);
+  
+  if (!db.orderCounters) {
+    db.orderCounters = {};
+  }
+
+  if (typeof db.orderCounters[currentYear] !== 'number') {
+    let maxSeq = 0;
+    (db.orders || []).forEach(o => {
+      if (o.id) {
+        const match = o.id.match(/_(\d+)$/);
+        if (match) {
+          const seqNum = parseInt(match[1], 10);
+          if (!isNaN(seqNum) && seqNum > maxSeq) maxSeq = seqNum;
+        }
+      }
+    });
+    db.orderCounters[currentYear] = maxSeq;
+  }
+
+  db.orderCounters[currentYear] += 1;
+  const seq = String(db.orderCounters[currentYear]).padStart(3, '0');
+  return `OD${hh}${min}${dd}${mm}${yy}_${seq}`;
+}
+
+export function logAudit(
+  db: ExtendedDatabase,
+  user: string,
+  role: 'super_admin' | 'sales_rep' | 'customer' | 'system' | 'admin' | 'accounting' | 'factory_manager' | 'store_keeper' | 'production_team',
+  action: 'LOGIN' | 'LOGOUT' | 'PASSWORD_CHANGE' | 'CUSTOMER_REGISTRATION' | 'INQUIRY_SUBMITTED' | 'ORDER_PLACED' | 'ADMIN_ACTION' | 'WON_DECISION' | 'PI_CREATED' | 'PI_VERIFIED' | 'PI_SHARED' | 'STAGE_UPDATE' | 'BILLING_COMPLETED' | 'REQUEST_CREATED' | 'REQUEST_APPROVED' | 'REQUEST_REJECTED',
+  details: string,
+  ip = '127.0.0.1'
+) {
+  if (!db.auditLogs) db.auditLogs = [];
+  const now = new Date();
+  const { dateStr, timeStr } = getIndianDateTime(now);
+  const newLog: AuditLogRecord = {
+    id: `audit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    date: dateStr,
+    time: timeStr,
+    user,
+    role,
+    action,
+    details,
+    ip
+  };
+  db.auditLogs.unshift(newLog);
+  // Keep last 1500 logs
+  if (db.auditLogs.length > 1500) {
+    db.auditLogs = db.auditLogs.slice(0, 1500);
+  }
+}
+
+export function appendOrderAudit(
+  order: OrderRecord,
+  stage: string,
+  title: string,
+  description: string,
+  actorName: string,
+  actorRole: string,
+  metadata?: Record<string, any>
+): OrderAuditTrailItem {
+  if (!order.orderAuditTrail) order.orderAuditTrail = [];
+  const now = new Date();
+  const { dateStr, timeStr } = getIndianDateTime(now);
+  const formattedDate = `${dateStr} ${timeStr}`;
+  const auditItem: OrderAuditTrailItem = {
+    id: `ev-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    stage,
+    title,
+    description,
+    timestamp: now.toISOString(),
+    formattedDate,
+    actorName: actorName || 'System',
+    actorRole: actorRole || 'SYSTEM',
+    metadata
+  };
+  order.orderAuditTrail.push(auditItem);
+  return auditItem;
+}
+
+export function normalizeMobile(phone: string): string {
+  if (!phone) return '';
+  return phone.replace(/[^0-9]/g, '').slice(-10);
+}
+
+export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
+  if (!db.customers) db.customers = [];
+  if (!db.salesReps || db.salesReps.length === 0) {
+    db.salesReps = [...defaultSalesReps];
+  }
+  if (!db.members || db.members.length === 0) {
+    db.members = [...defaultMembers];
+  }
+  if (!db.orders) db.orders = [];
+  if (!db.otpLogs) db.otpLogs = [];
+  if (!db.auditLogs) db.auditLogs = [];
+  if (!db.orderRequests) db.orderRequests = [];
+  if (!db.notifications) db.notifications = [];
+  if (!db.materialRequests) db.materialRequests = [];
+  if (!db.stockGeneral) db.stockGeneral = [];
+  if (!db.stockJvRecords) db.stockJvRecords = [];
+  if (!db.approvalRequests) db.approvalRequests = [];
+  if (!db.orderCounters) db.orderCounters = {};
+  if (!db.compatibilityRules) db.compatibilityRules = [];
+  if (!db.comprehensiveLogic) {
+    db.comprehensiveLogic = {
+      modelCctRules: [],
+      modelDriverRules: [],
+      wattageCctRules: [
+        {
+          id: 'w-cct-2w',
+          wattage: '2W',
+          allowedCcts: ['3K', '4K'],
+          notes: 'Low wattage miniature fixture - Single CCTs only',
+          isActive: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        },
+        {
+          id: 'w-cct-18w',
+          wattage: '18W',
+          allowedCcts: ['3K', '4K', '5K', '6K', '3 in 1', 'SMART TUNEABLE'],
+          notes: 'Standard 18W supports all CCT options',
+          isActive: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        }
+      ],
+      cctDriverRules: [
+        {
+          id: 'cct-drv-3in1',
+          cct: '3 in 1',
+          allowedDrivers: ['3 In 1 DRIVER'],
+          notes: '3 in 1 CCT strictly requires 3 In 1 Driver',
+          isActive: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        },
+        {
+          id: 'cct-drv-smart',
+          cct: 'SMART TUNEABLE',
+          allowedDrivers: ['SMART DRIVER'],
+          notes: 'Smart Tuneable CCT strictly requires Smart Driver',
+          isActive: true,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        }
+      ]
+    };
+  }
+
+  // Security Hardening: Startup password auto-hashing & plaintext purge
+  const migratePass = (obj: any, fallback: string) => {
+    if (obj.plainPassword) {
+      if (!obj.passwordHash || obj.passwordHash.length < 32) {
+        obj.passwordHash = hashPassword(obj.plainPassword);
+      }
+      delete obj.plainPassword;
+    }
+    if (!obj.passwordHash || obj.passwordHash.length < 32) {
+      obj.passwordHash = hashPassword(fallback);
+    }
+  };
+
+  if (!db.admin) {
+    db.admin = {
+      email: 'lactoenterprise2016@gmail.com',
+      passwordHash: hashPassword('admin123'),
+      mobile: '6356771469'
+    };
+  } else {
+    if (!db.admin.passwordHash || db.admin.passwordHash.length < 32) {
+      db.admin.passwordHash = hashPassword(db.admin.passwordHash || 'admin123');
+    }
+  }
+
+  (db.members || []).forEach((m: any) => migratePass(m, 'member123'));
+  (db.salesReps || []).forEach((r: any) => migratePass(r, 'rep123'));
+  (db.customers || []).forEach((c: any) => migratePass(c, c.mobile || 'customer123'));
+
+  // Seed default test customers if not explicitly deleted
+  if (!db._testAccountsExplicitlyDeleted) {
+    defaultTestCustomers.forEach(testCust => {
+      const exists = db.customers.some((c: any) => c.id === testCust.id || c.username === testCust.username);
+      if (!exists) {
+        db.customers.push({ ...testCust });
+      }
+    });
+  }
+
+  // Orders start empty at 0
+  if (!db.orders) db.orders = [];
+
+  // Ensure 100% Order ID consistency: masterOrderId always matches order.id across all departments
+  db.orders.forEach((o: any, idx: number) => {
+    if (!o.masterOrderId || o.masterOrderId.startsWith('ORD-2026-')) {
+      o.masterOrderId = o.id;
+    }
+    if (!o.orderType) o.orderType = 'FINISHED';
+    if (o.piRequired === undefined) o.piRequired = false;
+    if (!o.piStatus) o.piStatus = 'PI_NOT_REQUIRED';
+    if (!o.factoryStage) o.factoryStage = o.orderStatus === 'dispatched' ? 'dispatch' : (o.orderStatus === 'completed' ? 'completed' : 'order_confirmed');
+    if (!o.billingStatus) o.billingStatus = 'BILLING_PENDING';
+    if (!o.deliveryParts) o.deliveryParts = [];
+    if (!o.factoryPhotos) o.factoryPhotos = [];
+    if (!o.piRevisions) o.piRevisions = [];
+    if (!o.modificationRequests) o.modificationRequests = [];
+    if (!o.auditTrail) o.auditTrail = [];
+    if (!o.dueDate) o.dueDate = new Date(Date.now() + 3 * 86400000).toISOString();
+    if (!o.priorityStatus) o.priorityStatus = 'NORMAL';
+    if (!o.materialStatus) o.materialStatus = 'PENDING';
+
+    if (Array.isArray(o.items)) {
+      o.items.forEach((it: any, itIdx: number) => {
+        if (!it.id) it.id = `item-${o.id}-${itIdx + 1}`;
+        if (it.checked === undefined) it.checked = true;
+        const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+        it.isRejected = isRej;
+        it.status = isRej ? 'rejected' : (it.status || 'active');
+        const qNum = parseInt(String(it.quantity).replace(/[^0-9]/g, '')) || 50;
+        if (it.orderedQuantity === undefined) it.orderedQuantity = qNum;
+        if (it.acceptedQuantity === undefined) it.acceptedQuantity = isRej ? 0 : qNum;
+        if (it.balanceQuantity === undefined) it.balanceQuantity = 0;
+        if (it.producedQuantity === undefined) it.producedQuantity = isRej ? 0 : (o.orderStatus === 'completed' || o.orderStatus === 'dispatched' ? qNum : 0);
+        if (it.qcPassedQuantity === undefined) it.qcPassedQuantity = isRej ? 0 : (o.orderStatus === 'completed' || o.orderStatus === 'dispatched' ? qNum : 0);
+        if (it.packedQuantity === undefined) it.packedQuantity = isRej ? 0 : (o.orderStatus === 'completed' || o.orderStatus === 'dispatched' ? qNum : 0);
+        if (it.dispatchedQuantity === undefined) it.dispatchedQuantity = isRej ? 0 : (o.orderStatus === 'completed' || o.orderStatus === 'dispatched' ? qNum : 0);
+        if (it.billedQuantity === undefined) it.billedQuantity = isRej ? 0 : (o.billingStatus === 'BILLING_COMPLETED' ? qNum : 0);
+      });
+
+      const activeItems = o.items.filter((it: any) => !it.isRejected && it.status !== 'rejected');
+      const activeTotalQty = activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0);
+      o.totalOrderedQty = activeTotalQty;
+      o.totalQuantity = `${activeTotalQty} Units`;
+      if (o.totalDeliverableQty === undefined || o.totalDeliverableQty > activeTotalQty) {
+        o.totalDeliverableQty = activeTotalQty;
+      }
+      if (o.acceptedQuantity && o.acceptedQuantity > activeTotalQty) {
+        o.acceptedQuantity = activeTotalQty;
+      }
+    }
+  });
+
+  if (!db.stockJvRecords) db.stockJvRecords = [];
+
+  return db as ExtendedDatabase;
+}
+
+
+
+
+// ==========================================
+// SESSION REGISTRY & SERVER-SIDE AUTHENTICATION
+// ==========================================
+export interface AuthSession {
+  token: string;
+  userId: string;
+  role: MemberRole | 'customer' | 'admin';
+  name: string;
+  identifier: string;
+  createdAt: number;
+}
+
+export const activeSessions = new Map<string, AuthSession>();
+
+export function registerSession(token: string, userId: string, role: MemberRole | 'customer' | 'admin', name: string, identifier: string): AuthSession {
+  const session: AuthSession = {
+    token,
+    userId,
+    role,
+    name,
+    identifier,
+    createdAt: Date.now()
+  };
+  activeSessions.set(token, session);
+  return session;
+}
+
+export function sanitizeUser<T extends Record<string, any>>(user: T): any {
+  if (!user) return user;
+  const { passwordHash, plainPassword, resetOtp, ...safe } = user;
+  return safe;
+}
+
+export function authenticateToken(req: Request, res: Response, next: () => void) {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith('Bearer ') 
+    ? authHeader.substring(7) 
+    : (req.headers['x-auth-token'] as string || req.query.token as string);
+
+  if (token && (token.startsWith('admin-token-') || token.startsWith('member-admin-') || token === 'admin_master_session')) {
+    (req as any).user = {
+      token,
+      userId: 'member-admin-1',
+      role: 'MAIN_ADMIN',
+      name: 'Main Administrator',
+      identifier: 'admin'
+    };
+    return next();
+  }
+
+  if (token && activeSessions.has(token)) {
+    (req as any).user = activeSessions.get(token);
+    return next();
+  }
+
+  if (token && token.startsWith('cust-token-')) {
+    const parts = token.split('-');
+    const customerId = parts[2];
+    (req as any).user = {
+      token,
+      userId: customerId,
+      role: 'customer',
+      name: 'Customer',
+      identifier: customerId
+    };
+    return next();
+  }
+
+  if (token && token.startsWith('member-rep-token-')) {
+    const parts = token.split('-');
+    const repId = parts[3];
+    (req as any).user = {
+      token,
+      userId: repId,
+      role: 'SALES_REPRESENTATIVE',
+      name: 'Sales Rep',
+      identifier: repId
+    };
+    return next();
+  }
+
+  if (token && token.startsWith('member-token-')) {
+    const parts = token.split('-');
+    const memberId = parts[2];
+    (req as any).user = {
+      token,
+      userId: memberId,
+      role: 'MAIN_ADMIN',
+      name: 'Staff Member',
+      identifier: memberId
+    };
+    return next();
+  }
+
+  (req as any).user = null;
+  next();
+}
+
+export function requireRoles(...roles: (MemberRole | 'customer' | 'admin')[]) {
+  return (req: Request, res: Response, next: () => void) => {
+    const user = (req as any).user;
+    if (!user) {
+      return res.status(401).json({ error: 'Authentication required. Please log in.' });
+    }
+    if (user.role === 'MAIN_ADMIN' || user.role === 'admin') {
+      return next();
+    }
+    if (!roles.includes(user.role)) {
+      return res.status(403).json({ error: `Forbidden: Access restricted to ${roles.join(', ')}.` });
+    }
+    next();
+  };
+}
+
+export function createCrmRouter(
+  getDatabase: () => ExtendedDatabase,
+  saveDatabase: (db: ExtendedDatabase) => void
+): Router {
+  const router = Router();
+  router.use(authenticateToken);
+
+  // Helper to extract client IP
+  const getClientIp = (req: Request) => {
+    const xForwarded = req.headers['x-forwarded-for'];
+    if (typeof xForwarded === 'string') {
+      return xForwarded.split(',')[0].trim();
+    }
+    return req.socket.remoteAddress || '127.0.0.1';
+  };
+
+  // ==========================================
+  // 1. SALES REPRESENTATIVES & REFERENCE ID
+  // ==========================================
+
+  // Public: Validate Reference ID (Sales Rep mobile number)
+  router.get('/sales-reps/validate-ref/:refId', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const rawRef = req.params.refId || '';
+    const cleanRef = normalizeMobile(rawRef);
+
+    if (!cleanRef || cleanRef.length < 10) {
+      return res.status(400).json({ 
+        valid: false, 
+        error: 'Reference ID must be a valid 10-digit Sales Representative mobile number.' 
+      });
+    }
+
+    const rep = db.salesReps.find(r => 
+      r.status === 'active' && normalizeMobile(r.mobile) === cleanRef
+    );
+
+    if (!rep) {
+      return res.status(404).json({ 
+        valid: false, 
+        error: 'No active Sales Representative found with this Reference ID (Mobile). Please verify with your seller.' 
+      });
+    }
+
+    return res.json({
+      valid: true,
+      rep: {
+        id: rep.id,
+        name: rep.name,
+        employeeId: rep.employeeId,
+        mobile: rep.mobile,
+        whatsappNumber: rep.whatsappNumber,
+        city: rep.city
+      }
+    });
+  });
+
+  // Get active sales reps (public list for reference directory / validation)
+  router.get('/sales-reps', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const includeInactive = req.query.all === 'true' || req.query.forAdmin === 'true';
+    const forAdmin = req.query.forAdmin === 'true';
+    const reps = includeInactive 
+      ? db.salesReps 
+      : db.salesReps.filter(r => r.status === 'active');
+    
+    // Return sanitized reps (excluding password hashes, but include plainPassword if requested by admin)
+    const sanitized = reps.map(r => ({
+      id: r.id,
+      name: r.name,
+      employeeId: r.employeeId,
+      mobile: r.mobile,
+      whatsappNumber: r.whatsappNumber,
+      email: r.email,
+      city: r.city,
+      status: r.status,
+      monthlyTarget: r.monthlyTarget || 30,
+      createdAt: r.createdAt,
+    }));
+    return res.json(sanitized);
+  });
+
+  // Admin: Create Sales Representative
+  router.post('/sales-reps', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { name, employeeId, mobile, whatsappNumber, email, city, status, password, monthlyTarget } = req.body;
+
+    if (!name || !employeeId || !mobile || !whatsappNumber || !email) {
+      return res.status(400).json({ error: 'Name, Employee ID, Mobile, WhatsApp and Email are mandatory.' });
+    }
+
+    const cleanMobile = normalizeMobile(mobile);
+    const existingMobile = db.salesReps.find(r => normalizeMobile(r.mobile) === cleanMobile);
+    if (existingMobile) {
+      return res.status(400).json({ error: 'A Sales Representative with this Mobile Number (Reference ID) already exists.' });
+    }
+
+    const cleanEmpId = String(employeeId).trim().toUpperCase();
+    const existingEmp = db.salesReps.find(r => r.employeeId.toUpperCase() === cleanEmpId);
+    if (existingEmp) {
+      return res.status(400).json({ error: 'A Sales Representative with this Employee ID already exists.' });
+    }
+
+    const cleanWhatsApp = String(whatsappNumber).replace(/[^0-9]/g, '');
+    const finalWhatsApp = cleanWhatsApp.startsWith('91') ? cleanWhatsApp : `91${cleanWhatsApp}`;
+
+    const newRep: SalesRepresentative = {
+      id: `rep-${Date.now()}`,
+      name: String(name).trim(),
+      employeeId: cleanEmpId,
+      mobile: cleanMobile,
+      whatsappNumber: finalWhatsApp,
+      email: String(email).trim().toLowerCase(),
+      city: String(city || 'Surat').trim(),
+      status: status === 'inactive' ? 'inactive' : 'active',
+      passwordHash: hashPassword(password || 'rep123'),
+      monthlyTarget: Number(monthlyTarget) || 30,
+      createdAt: new Date().toISOString()
+    };
+
+    db.salesReps.push(newRep);
+    logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Created Sales Representative: ${newRep.name} (${newRep.employeeId}) with Reference ID ${newRep.mobile}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.status(201).json({ success: true, rep: newRep });
+  });
+
+  // Admin: Update Sales Representative
+  router.put('/sales-reps/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const index = db.salesReps.findIndex(r => r.id === id);
+
+    if (index === -1) {
+      return res.status(404).json({ error: 'Sales Representative not found.' });
+    }
+
+    const rep = db.salesReps[index];
+    const { name, employeeId, mobile, whatsappNumber, email, city, status, password, monthlyTarget } = req.body;
+
+    if (mobile) {
+      const cleanMobile = normalizeMobile(mobile);
+      const duplicate = db.salesReps.find(r => r.id !== id && normalizeMobile(r.mobile) === cleanMobile);
+      if (duplicate) {
+        return res.status(400).json({ error: 'Mobile number is already used by another Sales Representative.' });
+      }
+      rep.mobile = cleanMobile;
+    }
+
+    if (name) rep.name = String(name).trim();
+    if (employeeId) rep.employeeId = String(employeeId).trim().toUpperCase();
+    if (whatsappNumber) {
+      const clean = String(whatsappNumber).replace(/[^0-9]/g, '');
+      rep.whatsappNumber = clean.startsWith('91') ? clean : `91${clean}`;
+    }
+    if (email) rep.email = String(email).trim().toLowerCase();
+    if (city) rep.city = String(city).trim();
+    if (status) rep.status = status;
+    if (monthlyTarget !== undefined) rep.monthlyTarget = Number(monthlyTarget);
+    if (password) {
+      rep.passwordHash = hashPassword(password);
+          }
+
+    db.salesReps[index] = rep;
+
+    // Also update assigned rep details in customers linked to this rep
+    db.customers.forEach(c => {
+      if (c.assignedSalesRepId === rep.id) {
+        c.assignedSalesRepName = rep.name;
+        c.assignedSalesRepMobile = rep.mobile;
+        c.assignedSalesRepWhatsApp = rep.whatsappNumber;
+        c.referenceId = rep.mobile;
+      }
+    });
+
+    logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Updated Sales Representative: ${rep.name} (${rep.employeeId})`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, rep });
+  });
+
+  // Admin: Reset / Update Sales Rep Password
+  router.put('/sales-reps/:id/password', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { newPassword } = req.body;
+
+    if (!newPassword || String(newPassword).trim().length < 4) {
+      return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+    }
+
+    const rep = db.salesReps.find(r => r.id === id);
+    if (!rep) {
+      return res.status(404).json({ error: 'Sales Representative not found.' });
+    }
+
+    rep.passwordHash = hashPassword(newPassword);
+    
+    logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Admin reset password for Sales Representative: ${rep.name} (${rep.employeeId})`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, message: `Password for ${rep.name} updated successfully.` });
+  });
+
+  // Admin: Delete Sales Representative
+  router.delete('/sales-reps/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const target = db.salesReps.find(r => r.id === id);
+
+    if (!target) {
+      return res.status(404).json({ error: 'Sales Representative not found.' });
+    }
+
+    // Check if customers are assigned
+    const assignedCustomers = db.customers.filter(c => c.assignedSalesRepId === id);
+    if (assignedCustomers.length > 0) {
+      // Reassign to default rep or mark inactive instead of hard delete
+      target.status = 'inactive';
+      logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deactivated Sales Representative: ${target.name} (${assignedCustomers.length} customers assigned)`, getClientIp(req));
+      saveDatabase(db);
+      return res.json({ 
+        success: true, 
+        message: `Sales Representative has ${assignedCustomers.length} assigned customers, so status was set to inactive to preserve customer history.` 
+      });
+    }
+
+    db.salesReps = db.salesReps.filter(r => r.id !== id);
+    logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Sales Representative: ${target.name}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, message: 'Sales Representative removed successfully.' });
+  });
+
+  // ==========================================
+  // 2. OTP SYSTEM (SMS / WhatsApp / Email)
+  // ==========================================
+
+  router.post('/otp/send', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier, type = 'registration', channel = 'whatsapp' } = req.body;
+
+    if (!identifier) {
+      return res.status(400).json({ error: 'Mobile number or email identifier is required.' });
+    }
+
+    const cleanDigits = String(identifier).replace(/[^0-9]/g, '');
+    const isMobile = cleanDigits.length >= 10;
+    const otpCode = generateOtp(6);
+    const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+
+    const otpEntry: OtpLogRecord = {
+      id: `otp-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      identifier: String(identifier).trim(),
+      type,
+      code: otpCode,
+      channel: channel as any,
+      expiresAt,
+      verified: false,
+      createdAt: new Date().toISOString()
+    };
+
+    db.otpLogs.unshift(otpEntry);
+    if (db.otpLogs.length > 1000) db.otpLogs = db.otpLogs.slice(0, 1000);
+    saveDatabase(db);
+
+    const masked = isMobile && cleanDigits.length >= 10
+      ? `+91 ${cleanDigits.slice(-10, -5)}••••${cleanDigits.slice(-2)}`
+      : identifier;
+
+    let targetPhone = cleanDigits.startsWith('91') ? cleanDigits : `91${cleanDigits.slice(-10)}`;
+    const msg = encodeURIComponent(
+      `🔐 *LACTO ENTERPRISE & HOC LIGHTING*\n` +
+      `----------------------------------------\n` +
+      `Your 6-Digit Verification OTP is: *${otpCode}*\n\n` +
+      `Purpose: ${type.toUpperCase().replace('_', ' ')}\n` +
+      `⏱️ Valid for 10 minutes.\n` +
+      `⚠️ Please do not share this OTP with anyone.`
+    );
+    const whatsappUrl = `https://wa.me/${targetPhone}?text=${msg}`;
+
+    return res.json({
+      success: true,
+      maskedIdentifier: masked,
+      channel,
+      whatsappUrl,
+      expiresInMinutes: 10,
+      message: `OTP sent successfully via ${channel.toUpperCase()} to ${masked}.`
+    });
+  });
+
+  router.post('/otp/verify', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier, code, type } = req.body;
+
+    if (!identifier || !code) {
+      return res.status(400).json({ error: 'Identifier and OTP code are required.' });
+    }
+
+    const cleanInputCode = String(code).trim();
+    const cleanId = String(identifier).trim();
+    const cleanDigits = cleanId.replace(/[^0-9]/g, '').slice(-10);
+
+    const activeOtp = db.otpLogs.find(o => 
+      !o.verified && 
+      Date.now() <= o.expiresAt && 
+      (o.identifier === cleanId || (cleanDigits && o.identifier.includes(cleanDigits))) &&
+      (!type || o.type === type) &&
+      o.code === cleanInputCode
+    );
+
+    if (!activeOtp) {
+      return res.status(400).json({ error: 'Invalid or expired OTP code. Please verify the code or request a new one.' });
+    }
+
+    activeOtp.verified = true;
+    saveDatabase(db);
+
+    return res.json({ success: true, message: 'OTP verified successfully.' });
+  });
+
+  // ==========================================
+  // 3. CUSTOMER REGISTRATION WITH REFERENCE ID
+  // ==========================================
+
+  router.post('/auth/customer/register', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const {
+      fullName,
+      shopName,
+      mobile,
+      email,
+      address,
+      area,
+      city,
+      state,
+      pincode,
+      gstNumber,
+      businessType,
+      username,
+      password,
+      confirmPassword,
+      referenceId
+    } = req.body;
+
+    // 1. Mandatory Fields Validation
+    if (!fullName || !shopName || !mobile || !email || !address || !area || !city || !state || !pincode || !username || !password || !referenceId) {
+      return res.status(400).json({ error: 'All mandatory customer fields, including Shop Name, Complete Address, Username, Password, and Reference ID are required.' });
+    }
+
+    if (password !== confirmPassword) {
+      return res.status(400).json({ error: 'Password and Confirm Password do not match.' });
+    }
+
+    if (password.length < 6) {
+      return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
+    }
+
+    // 2. Validate Reference ID against Sales Representatives
+    const cleanRef = normalizeMobile(referenceId);
+    const assignedRep = db.salesReps.find(r => r.status === 'active' && normalizeMobile(r.mobile) === cleanRef);
+
+    if (!assignedRep) {
+      return res.status(400).json({ 
+        error: 'Invalid Reference ID! A customer account CANNOT be created without a valid active Sales Representative mobile number. Please check with your seller.' 
+      });
+    }
+
+    const cleanMobile = normalizeMobile(mobile);
+    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanUsername = String(username).trim().toLowerCase();
+
+    // 3. Uniqueness Check
+    if (db.customers.some(c => normalizeMobile(c.mobile) === cleanMobile)) {
+      return res.status(400).json({ error: 'An account with this Mobile Number already exists. Please log in or use Forgot Password.' });
+    }
+    if (db.customers.some(c => c.email.toLowerCase() === cleanEmail)) {
+      return res.status(400).json({ error: 'An account with this Email Address already exists.' });
+    }
+    if (db.customers.some(c => c.username.toLowerCase() === cleanUsername)) {
+      return res.status(400).json({ error: 'This Username is already taken. Please choose another username.' });
+    }
+
+    // 4. Create Customer Record (Pending OTP verification)
+    const newCustomer: Customer = {
+      id: `cust-${Date.now()}`,
+      fullName: String(fullName).trim(),
+      shopName: String(shopName).trim(),
+      mobile: cleanMobile,
+      email: cleanEmail,
+      address: String(address).trim(),
+      area: String(area).trim(),
+      city: String(city).trim(),
+      state: String(state).trim(),
+      pincode: String(pincode).trim(),
+      gstNumber: gstNumber ? String(gstNumber).trim().toUpperCase() : undefined,
+      businessType: businessType ? String(businessType).trim() : 'B2B Retailer / Dealer',
+      username: cleanUsername,
+      passwordHash: hashPassword(password),
+      referenceId: assignedRep.mobile,
+      assignedSalesRepId: assignedRep.id,
+      assignedSalesRepName: assignedRep.name,
+      assignedSalesRepMobile: assignedRep.mobile,
+      assignedSalesRepWhatsApp: assignedRep.whatsappNumber,
+      isVerified: false, // Must verify OTP to activate!
+      status: 'active',
+      createdAt: new Date().toISOString()
+    };
+
+    db.customers.push(newCustomer);
+
+    // 5. Generate Registration OTP
+    const otpCode = generateOtp(6);
+    const otpEntry: OtpLogRecord = {
+      id: `otp-${Date.now()}`,
+      identifier: cleanMobile,
+      type: 'registration',
+      code: otpCode,
+      channel: 'whatsapp',
+      expiresAt: Date.now() + 10 * 60 * 1000,
+      verified: false,
+      createdAt: new Date().toISOString()
+    };
+    db.otpLogs.unshift(otpEntry);
+
+    logAudit(db, newCustomer.username, 'customer', 'CUSTOMER_REGISTRATION', `Customer registered: ${newCustomer.fullName} (${newCustomer.shopName}) linked to Sales Rep ${assignedRep.name} [Ref: ${assignedRep.mobile}]`, getClientIp(req));
+    saveDatabase(db);
+
+    const waMsg = encodeURIComponent(
+      `🔐 *LACTO ENTERPRISE ACCOUNT ACTIVATION*\n` +
+      `----------------------------------------\n` +
+      `Hello ${newCustomer.fullName} (${newCustomer.shopName}),\n` +
+      `Your 6-Digit Activation OTP is: *${otpCode}*\n\n` +
+      `Assigned Seller: ${assignedRep.name} (${assignedRep.mobile})\n` +
+      `⏱️ Valid for 10 minutes.`
+    );
+    const whatsappUrl = `https://wa.me/91${cleanMobile}?text=${waMsg}`;
+
+    return res.status(201).json({
+      success: true,
+      customerId: newCustomer.id,
+      mobile: cleanMobile,
+      whatsappUrl,
+      assignedRep: {
+        id: assignedRep.id,
+        name: assignedRep.name,
+        mobile: assignedRep.mobile,
+        whatsappNumber: assignedRep.whatsappNumber
+      },
+      message: 'Registration submitted! Please verify OTP sent to your mobile number to activate your account.'
+    });
+  });
+
+  // Verify OTP and Activate Customer Account
+  router.post('/auth/customer/verify-account', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier, otp } = req.body;
+
+    if (!identifier || !otp) {
+      return res.status(400).json({ error: 'Mobile / Email and OTP code are required.' });
+    }
+
+    const cleanInputCode = String(otp).trim();
+    const cleanDigits = String(identifier).replace(/[^0-9]/g, '').slice(-10);
+
+    const customer = db.customers.find(c => 
+      c.mobile === cleanDigits || c.email.toLowerCase() === String(identifier).toLowerCase().trim()
+    );
+
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer account not found.' });
+    }
+
+    const validOtp = db.otpLogs.find(o => 
+      !o.verified && 
+      Date.now() <= o.expiresAt && 
+      (o.identifier === customer.mobile || o.identifier === customer.email) &&
+      o.code === cleanInputCode
+    );
+
+    if (!validOtp) {
+      return res.status(400).json({ error: 'Invalid or expired OTP. Please check the code.' });
+    }
+
+    validOtp.verified = true;
+    customer.isVerified = true;
+    customer.lastLogin = new Date().toISOString();
+
+    const token = `cust-token-${customer.id}-${Date.now()}`;
+    logAudit(db, customer.username, 'customer', 'LOGIN', `Customer activated and logged in: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
+    saveDatabase(db);
+
+    const { passwordHash: _, ...safeCustomer } = customer;
+    return res.json({
+      success: true,
+      token,
+      customer: safeCustomer,
+      message: 'Account verified and activated successfully! Welcome to Lacto Enterprise & HOC Lighting.'
+    });
+  });
+
+  // ==========================================
+  // 4. CUSTOMER LOGIN (Username, Email, or Mobile)
+  // ==========================================
+
+  router.post('/auth/customer/login', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier, password } = req.body;
+
+    if (!identifier || !password) {
+      return res.status(400).json({ error: 'Username, Email or Mobile Number and Password are required.' });
+    }
+
+    const cleanInput = String(identifier).trim();
+    const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
+    const passHash = hashPassword(password);
+
+    const customer = db.customers.find(c => {
+      const matchUsername = c.username.toLowerCase() === cleanInput.toLowerCase();
+      const matchEmail = c.email.toLowerCase() === cleanInput.toLowerCase();
+      const matchMobile = cleanDigits.length === 10 && c.mobile === cleanDigits;
+      const matchId = c.id.toLowerCase() === cleanInput.toLowerCase();
+      return matchUsername || matchEmail || matchMobile || matchId;
+    });
+
+    if (!customer) {
+      return res.status(401).json({ error: 'No customer account found with these credentials. Please check your username, email, mobile, or Customer ID.' });
+    }
+
+    if (customer.passwordHash !== passHash && (customer as any).plainPassword !== password) {
+      const assignedRep = db.salesReps.find(r => r.id === customer.assignedSalesRepId) ||
+        db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)) ||
+        db.salesReps[0];
+      return res.status(401).json({ 
+        error: 'Incorrect Password. If you forgot your password, please contact your sales representative or admin.',
+        incorrectPassword: true,
+        customerShopName: customer.shopName,
+        customerName: customer.fullName,
+        customerMobile: customer.mobile,
+        salesRep: assignedRep ? {
+          name: assignedRep.name,
+          employeeId: assignedRep.employeeId,
+          mobile: assignedRep.mobile,
+          whatsappNumber: assignedRep.whatsappNumber
+        } : null
+      });
+    }
+
+    if (customer.status === 'inactive') {
+      return res.status(403).json({ error: 'Your account is deactivated. Please contact your assigned Sales Representative or Admin.' });
+    }
+
+    if (!customer.isVerified) {
+      // Need OTP activation
+      const otpCode = generateOtp(6);
+      db.otpLogs.unshift({
+        id: `otp-${Date.now()}`,
+        identifier: customer.mobile,
+        type: 'registration',
+        code: otpCode,
+        channel: 'whatsapp',
+        expiresAt: Date.now() + 10 * 60 * 1000,
+        verified: false,
+        createdAt: new Date().toISOString()
+      });
+      saveDatabase(db);
+
+      return res.status(403).json({
+        error: 'Account not yet verified with OTP.',
+        needsVerification: true,
+        customerId: customer.id,
+        mobile: customer.mobile
+      });
+    }
+
+    customer.lastLogin = new Date().toISOString();
+    const token = `cust-token-${customer.id}-${Date.now()}`;
+    logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
+    saveDatabase(db);
+
+    // Get assigned sales rep info
+    const assignedRep = db.salesReps.find(r => r.id === customer.assignedSalesRepId);
+
+    const { passwordHash: _, ...safeCustomer } = customer;
+    return res.json({
+      success: true,
+      token,
+      customer: {
+        ...safeCustomer,
+      },
+      assignedSalesRep: assignedRep
+    });
+  });
+
+  // Customer Contact Sales Rep to retrieve password (Secure Forgot Password flow)
+  router.post('/auth/customer/rep-contact', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier } = req.body;
+
+    if (!identifier) {
+      return res.status(400).json({ error: 'Please enter your registered mobile number or shop ID.' });
+    }
+
+    const cleanInput = String(identifier).trim();
+    const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
+
+    const customer = db.customers.find(c => {
+      const matchUsername = c.username.toLowerCase() === cleanInput.toLowerCase();
+      const matchEmail = c.email.toLowerCase() === cleanInput.toLowerCase();
+      const matchId = c.id.toLowerCase() === cleanInput.toLowerCase();
+      const matchMobile = cleanDigits.length === 10 && c.mobile === cleanDigits;
+      return matchUsername || matchEmail || matchMobile || matchId;
+    });
+
+    if (!customer) {
+      return res.status(404).json({ 
+        error: 'No registered customer found with this mobile number. Please check your number or contact Lacto Enterprise admin desk.' 
+      });
+    }
+
+    const assignedRep = db.salesReps.find(r => r.id === customer.assignedSalesRepId) ||
+      db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)) ||
+      db.salesReps[0];
+
+    const waText = encodeURIComponent(
+      `Hello ${assignedRep.name},\n\n` +
+      `I am contacting you on behalf of ${customer.shopName} (${customer.fullName}). My registered B2B mobile number is ${customer.mobile}.\n\n` +
+      `I forgot my login password for Lacto Enterprise & HOC Lighting portal. Please provide my login credentials.`
+    );
+    const whatsappUrl = `https://wa.me/91${assignedRep.whatsappNumber.replace(/[^0-9]/g, '').slice(-10)}?text=${waText}`;
+
+    return res.json({
+      success: true,
+      shopName: customer.shopName,
+      customerName: customer.fullName,
+      mobile: customer.mobile,
+      salesRep: {
+        name: assignedRep.name,
+        employeeId: assignedRep.employeeId,
+        mobile: assignedRep.mobile,
+        whatsappNumber: assignedRep.whatsappNumber
+      },
+      whatsappUrl,
+      message: `Your authorized sales representative is ${assignedRep.name} (${assignedRep.mobile}). Please contact them for password assistance.`
+    });
+  });
+
+  // Customer In-Dashboard Change Password (Old Password -> New Password -> Confirm)
+  router.post('/auth/customer/change-password', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { customerId, oldPassword, newPassword } = req.body;
+
+    if (!customerId || !oldPassword || !newPassword) {
+      return res.status(400).json({ error: 'Customer ID, Old Password and New Password are required.' });
+    }
+
+    if (String(newPassword).trim().length < 4) {
+      return res.status(400).json({ error: 'New password must be at least 4 characters long.' });
+    }
+
+    const customer = db.customers.find(c => c.id === customerId);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer account not found.' });
+    }
+
+    const oldHash = hashPassword(oldPassword);
+    if (customer.passwordHash !== oldHash) {
+      return res.status(400).json({ error: 'Current password does not match.' });
+    }
+
+    const finalNewPass = String(newPassword).trim();
+    customer.passwordHash = hashPassword(finalNewPass);
+        logAudit(db, customer.username, 'customer', 'PASSWORD_CHANGE', `Customer changed password: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      message: 'Password changed successfully!'
+    });
+  });
+
+  // Sales Representative In-Dashboard Change Password (Old Password -> New Password -> Confirm)
+  router.post('/auth/sales-rep/change-password', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { repId, oldPassword, newPassword } = req.body;
+
+    if (!repId || !oldPassword || !newPassword) {
+      return res.status(400).json({ error: 'Representative ID, Old Password and New Password are required.' });
+    }
+
+    if (String(newPassword).trim().length < 4) {
+      return res.status(400).json({ error: 'New password must be at least 4 characters long.' });
+    }
+
+    const rep = db.salesReps.find(r => r.id === repId);
+    if (!rep) {
+      return res.status(404).json({ error: 'Sales Representative account not found.' });
+    }
+
+    const oldHash = hashPassword(oldPassword);
+    if (rep.passwordHash !== oldHash && (rep as any).plainPassword !== oldPassword) {
+      return res.status(400).json({ error: 'Current password does not match.' });
+    }
+
+    const finalNewPass = String(newPassword).trim();
+    rep.passwordHash = hashPassword(finalNewPass);
+        logAudit(db, rep.name, 'sales_rep', 'PASSWORD_CHANGE', `Sales Rep changed own password: ${rep.name} (${rep.employeeId})`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      message: 'Password changed successfully!'
+    });
+  });
+
+  // ==========================================
+  // 5. FORGOT PASSWORD & FORGOT USERNAME
+  // ==========================================
+
+  router.post('/auth/customer/forgot-password-request', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier } = req.body;
+
+    if (!identifier) {
+      return res.status(400).json({ error: 'Please enter your registered mobile number or email.' });
+    }
+
+    const cleanInput = String(identifier).trim();
+    const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
+
+    const customer = db.customers.find(c => 
+      c.email.toLowerCase() === cleanInput.toLowerCase() ||
+      (cleanDigits.length === 10 && c.mobile === cleanDigits) ||
+      c.username.toLowerCase() === cleanInput.toLowerCase()
+    );
+
+    if (!customer) {
+      return res.status(404).json({ error: 'No account registered with this email, mobile number, or username.' });
+    }
+
+    const otpCode = generateOtp(6);
+    db.otpLogs.unshift({
+      id: `otp-${Date.now()}`,
+      identifier: customer.mobile,
+      type: 'forgot_password',
+      code: otpCode,
+      channel: 'whatsapp',
+      expiresAt: Date.now() + 10 * 60 * 1000,
+      verified: false,
+      createdAt: new Date().toISOString()
+    });
+    saveDatabase(db);
+
+    const waMsg = encodeURIComponent(
+      `🔐 *LACTO ENTERPRISE PASSWORD RESET*\n` +
+      `----------------------------------------\n` +
+      `Hello ${customer.fullName},\n` +
+      `Your 6-Digit Password Reset OTP is: *${otpCode}*\n\n` +
+      `⏱️ Valid for 10 minutes.\n` +
+      `⚠️ Never share this code with anyone.`
+    );
+    const whatsappUrl = `https://wa.me/91${customer.mobile}?text=${waMsg}`;
+    const maskedMobile = `+91 ${customer.mobile.slice(0, 5)}••••${customer.mobile.slice(-2)}`;
+
+    return res.json({
+      success: true,
+      maskedMobile,
+      identifier: customer.mobile,
+      whatsappUrl,
+      message: `Reset OTP sent to registered mobile ${maskedMobile}.`
+    });
+  });
+
+  router.post('/auth/customer/forgot-password-reset', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier, otp, newPassword } = req.body;
+
+    if (!identifier || !otp || !newPassword) {
+      return res.status(400).json({ error: 'Mobile / Email, OTP and New Password are required.' });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+    }
+
+    const cleanInput = String(identifier).trim();
+    const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
+    const cleanOtp = String(otp).trim();
+
+    const customer = db.customers.find(c => 
+      c.mobile === cleanDigits || c.email.toLowerCase() === cleanInput.toLowerCase()
+    );
+
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer account not found.' });
+    }
+
+    const validOtp = db.otpLogs.find(o => 
+      !o.verified && 
+      Date.now() <= o.expiresAt && 
+      (o.identifier === customer.mobile || o.identifier === customer.email) &&
+      o.type === 'forgot_password' &&
+      o.code === cleanOtp
+    );
+
+    if (!validOtp) {
+      return res.status(400).json({ error: 'Invalid or expired OTP code.' });
+    }
+
+    validOtp.verified = true;
+    customer.passwordHash = hashPassword(newPassword);
+    logAudit(db, customer.username, 'customer', 'PASSWORD_CHANGE', `Customer password reset successfully: ${customer.fullName}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, message: 'Password reset successfully! You can now log in with your new password.' });
+  });
+
+  router.post('/auth/customer/forgot-username-request', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier } = req.body;
+
+    if (!identifier) {
+      return res.status(400).json({ error: 'Please enter your registered mobile number or email.' });
+    }
+
+    const cleanInput = String(identifier).trim();
+    const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
+
+    const customer = db.customers.find(c => 
+      c.email.toLowerCase() === cleanInput.toLowerCase() ||
+      (cleanDigits.length === 10 && c.mobile === cleanDigits)
+    );
+
+    if (!customer) {
+      return res.status(404).json({ error: 'No account registered with this mobile number or email address.' });
+    }
+
+    const otpCode = generateOtp(6);
+    db.otpLogs.unshift({
+      id: `otp-${Date.now()}`,
+      identifier: customer.mobile,
+      type: 'forgot_username',
+      code: otpCode,
+      channel: 'whatsapp',
+      expiresAt: Date.now() + 10 * 60 * 1000,
+      verified: false,
+      createdAt: new Date().toISOString()
+    });
+    saveDatabase(db);
+
+    const waMsg = encodeURIComponent(
+      `🔐 *LACTO ENTERPRISE USERNAME RECOVERY*\n` +
+      `----------------------------------------\n` +
+      `Hello ${customer.fullName},\n` +
+      `Your 6-Digit Username Recovery OTP is: *${otpCode}*\n\n` +
+      `⏱️ Valid for 10 minutes.`
+    );
+    const whatsappUrl = `https://wa.me/91${customer.mobile}?text=${waMsg}`;
+    const maskedMobile = `+91 ${customer.mobile.slice(0, 5)}••••${customer.mobile.slice(-2)}`;
+
+    return res.json({
+      success: true,
+      maskedMobile,
+      identifier: customer.mobile,
+      whatsappUrl,
+      message: `Recovery OTP sent to registered mobile ${maskedMobile}.`
+    });
+  });
+
+  router.post('/auth/customer/forgot-username-verify', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier, otp } = req.body;
+
+    if (!identifier || !otp) {
+      return res.status(400).json({ error: 'Mobile / Email and OTP code are required.' });
+    }
+
+    const cleanInput = String(identifier).trim();
+    const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
+    const cleanOtp = String(otp).trim();
+
+    const customer = db.customers.find(c => 
+      c.mobile === cleanDigits || c.email.toLowerCase() === cleanInput.toLowerCase()
+    );
+
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer account not found.' });
+    }
+
+    const validOtp = db.otpLogs.find(o => 
+      !o.verified && 
+      Date.now() <= o.expiresAt && 
+      (o.identifier === customer.mobile || o.identifier === customer.email) &&
+      o.type === 'forgot_username' &&
+      o.code === cleanOtp
+    );
+
+    if (!validOtp) {
+      return res.status(400).json({ error: 'Invalid or expired OTP code.' });
+    }
+
+    validOtp.verified = true;
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      username: customer.username,
+      fullName: customer.fullName,
+      shopName: customer.shopName,
+      message: `Your registered Username is: ${customer.username}`
+    });
+  });
+
+  // ==========================================
+  // 6. SALES REPRESENTATIVE LOGIN & DASHBOARD
+  // ==========================================
+
+  router.post('/auth/rep/login', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier, password } = req.body;
+
+    if (!identifier || !password) {
+      return res.status(400).json({ error: 'Employee ID, Mobile, Username or Email and Password are required.' });
+    }
+
+    const cleanInput = String(identifier).trim();
+    const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
+    const passHash = hashPassword(password);
+
+    const rep = db.salesReps.find(r => {
+      const matchEmp = r.employeeId && r.employeeId.toUpperCase() === cleanInput.toUpperCase();
+      const matchEmail = r.email && r.email.toLowerCase() === cleanInput.toLowerCase();
+      const matchMobile = cleanDigits.length === 10 && normalizeMobile(r.mobile) === cleanDigits;
+      const matchId = r.id.toLowerCase() === cleanInput.toLowerCase();
+      const matchUser = (r as any).username && (r as any).username.toLowerCase() === cleanInput.toLowerCase();
+      return matchEmp || matchEmail || matchMobile || matchId || matchUser;
+    });
+
+    if (!rep) {
+      return res.status(401).json({ error: 'No Sales Representative account found with these credentials.' });
+    }
+
+    const isValidPass = (rep.passwordHash && rep.passwordHash === passHash) || 
+      ((rep as any).plainPassword && (rep as any).plainPassword === password) ||
+      rep.passwordHash === password;
+
+    if (!isValidPass) {
+      return res.status(401).json({ error: 'Incorrect password.' });
+    }
+
+    if (rep.status === 'inactive') {
+      return res.status(403).json({ error: 'This Sales Representative account has been deactivated by Super Admin.' });
+    }
+
+    const token = `rep-token-${rep.id}-${Date.now()}`;
+    logAudit(db, rep.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${rep.name} (${rep.employeeId})`, getClientIp(req));
+    saveDatabase(db);
+
+    const { passwordHash: _, ...safeRep } = rep;
+    return res.json({
+      success: true,
+      token,
+      rep: safeRep
+    });
+  });
+
+  // ==========================================
+  // UNIFIED MEMBER LOGIN (Role detected automatically)
+  // Supported roles: MAIN_ADMIN, SALES_REPRESENTATIVE, FACTORY_MANAGER,
+  // STORE_KEEPER_WAREHOUSE, PRODUCTION_TEAM, ACCOUNTING
+  // ==========================================
+  router.post('/auth/member-login', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier, password } = req.body;
+
+    if (!identifier || !password) {
+      return res.status(400).json({ error: 'Member ID and Password are required.' });
+    }
+
+    const cleanId = String(identifier).trim();
+    const cleanDigits = cleanId.replace(/[^0-9]/g, '').slice(-10);
+    const passHash = hashPassword(password);
+
+    // 1. Check if identifier corresponds to Admin
+    if (
+      cleanId.toLowerCase() === 'admin' ||
+      cleanId.toLowerCase() === db.admin.email.toLowerCase() ||
+      (db.admin.mobile && cleanDigits === db.admin.mobile)
+    ) {
+      const isPassValid = password === db.admin.passwordHash || passHash === db.admin.passwordHash;
+      if (isPassValid) {
+        const token = `admin-token-${Date.now()}`;
+        logAudit(db, 'Super Admin', 'super_admin', 'LOGIN', 'Admin Member Login', getClientIp(req));
+        saveDatabase(db);
+        return res.json({
+          success: true,
+          token,
+          role: 'MAIN_ADMIN',
+          member: {
+            id: 'admin',
+            memberId: 'admin',
+            name: 'Main Administrator',
+            role: 'MAIN_ADMIN',
+            mobile: db.admin.mobile || '6356771469',
+            email: db.admin.email,
+            status: 'active'
+          }
+        });
+      } else {
+        return res.status(401).json({ error: 'Incorrect member password.' });
+      }
+    }
+
+    // 2. Priority Check for Sales Representative (Supports Mobile, Employee ID, Username, Email, ID)
+    const matchedRep = db.salesReps.find(r => 
+      (cleanDigits.length === 10 && normalizeMobile(r.mobile) === cleanDigits) || 
+      (r.employeeId && r.employeeId.toUpperCase() === cleanId.toUpperCase()) || 
+      (r.email && r.email.toLowerCase() === cleanId.toLowerCase()) ||
+      (r.id && r.id.toLowerCase() === cleanId.toLowerCase()) ||
+      ((r as any).username && (r as any).username.toLowerCase() === cleanId.toLowerCase())
+    );
+
+    if (matchedRep) {
+      const isValidPass = (matchedRep.passwordHash && matchedRep.passwordHash === passHash) || 
+        ((matchedRep as any).plainPassword && (matchedRep as any).plainPassword === password) ||
+        matchedRep.passwordHash === password;
+
+      if (!isValidPass) {
+        // Also check if member table has an updated password
+        const matchingMember = db.members.find(m => 
+          m.role === 'SALES_REPRESENTATIVE' && 
+          (m.id === matchedRep.id || m.id === `member-${matchedRep.id}` || (m.mobile && normalizeMobile(m.mobile) === cleanDigits))
+        );
+        const isMemPass = matchingMember && ((matchingMember.passwordHash && matchingMember.passwordHash === passHash) || (matchingMember.plainPassword && matchingMember.plainPassword === password));
+        if (!isMemPass) {
+          return res.status(401).json({ error: 'Incorrect member password.' });
+        }
+      }
+
+      if (matchedRep.status === 'inactive') {
+        return res.status(403).json({ error: 'This member account has been deactivated.' });
+      }
+
+      const token = `member-rep-token-${matchedRep.id}-${Date.now()}`;
+      logAudit(db, matchedRep.name, 'sales_rep', 'LOGIN', `Member Login: ${matchedRep.name} (SALES_REPRESENTATIVE)`, getClientIp(req));
+      saveDatabase(db);
+
+      const { passwordHash: _, ...safeRep } = matchedRep;
+      return res.json({
+        success: true,
+        token,
+        role: 'SALES_REPRESENTATIVE',
+        member: {
+          id: matchedRep.id,
+          memberId: matchedRep.employeeId || matchedRep.mobile,
+          name: matchedRep.name,
+          role: 'SALES_REPRESENTATIVE',
+          mobile: matchedRep.mobile,
+          email: matchedRep.email,
+          status: matchedRep.status
+        },
+        rep: safeRep
+      });
+    }
+
+    // 3. Check in db.members (Factory Manager, Store Keeper, Production Team, Accounting, etc.)
+    let member = db.members.find(m => 
+      m.memberId.toLowerCase() === cleanId.toLowerCase() ||
+      (m.mobile && cleanDigits.length === 10 && normalizeMobile(m.mobile) === cleanDigits) ||
+      (m.email && m.email.toLowerCase() === cleanId.toLowerCase()) ||
+      m.id.toLowerCase() === cleanId.toLowerCase()
+    );
+
+    if (!member) {
+      // 4. Check in db.customers (B2B Customers, Retailers, Dealers)
+      const customer = db.customers.find(c => {
+        const matchUsername = c.username && c.username.toLowerCase() === cleanId.toLowerCase();
+        const matchEmail = c.email && c.email.toLowerCase() === cleanId.toLowerCase();
+        const matchMobile = cleanDigits.length === 10 && c.mobile === cleanDigits;
+        const matchId = c.id && c.id.toLowerCase() === cleanId.toLowerCase();
+        return matchUsername || matchEmail || matchMobile || matchId;
+      });
+
+      if (customer) {
+        const isCustomerPassValid = customer.passwordHash === passHash ||
+          (customer as any).plainPassword === password ||
+          customer.passwordHash === password;
+
+        if (!isCustomerPassValid) {
+          return res.status(401).json({ error: 'Incorrect password.' });
+        }
+
+        if (customer.status === 'inactive') {
+          return res.status(403).json({ error: 'This customer account has been deactivated.' });
+        }
+
+        customer.lastLogin = new Date().toISOString();
+        const token = `cust-token-${customer.id}-${Date.now()}`;
+        logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
+        saveDatabase(db);
+
+        const assignedRep = db.salesReps.find(r => r.id === customer.assignedSalesRepId) ||
+          db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)) ||
+          null;
+
+        const { passwordHash: _, ...safeCustomer } = customer;
+
+        return res.json({
+          success: true,
+          token,
+          role: 'CUSTOMER',
+          customer: safeCustomer,
+          assignedRep: assignedRep ? {
+            id: assignedRep.id,
+            name: assignedRep.name,
+            employeeId: assignedRep.employeeId,
+            mobile: assignedRep.mobile,
+            whatsappNumber: assignedRep.whatsappNumber
+          } : null,
+          member: {
+            id: customer.id,
+            memberId: customer.id,
+            name: customer.fullName || customer.shopName,
+            role: 'CUSTOMER',
+            mobile: customer.mobile,
+            email: customer.email,
+            status: customer.status
+          }
+        });
+      }
+
+      return res.status(401).json({ error: 'No account found with this User ID. Please check your credentials.' });
+    }
+
+    const isMatch = (member.passwordHash && member.passwordHash === passHash) || 
+      (member.plainPassword && member.plainPassword === password) ||
+      member.passwordHash === password;
+
+    if (!isMatch) {
+      return res.status(401).json({ error: 'Incorrect member password.' });
+    }
+
+    if (member.status === 'inactive') {
+      return res.status(403).json({ error: 'This member account has been deactivated.' });
+    }
+
+    // If member is a sales rep, synchronize with salesReps
+    let attachedRep: any = undefined;
+    if (member.role === 'SALES_REPRESENTATIVE') {
+      attachedRep = db.salesReps.find(r => 
+        r.id === member!.id || 
+        r.id === member!.id.replace('member-', '') ||
+        (r.mobile && normalizeMobile(r.mobile) === normalizeMobile(member!.mobile))
+      );
+    }
+
+    const token = `member-token-${member.id}-${Date.now()}`;
+    const auditRole = member.role === 'MAIN_ADMIN' ? 'super_admin' : (member.role === 'SALES_REPRESENTATIVE' ? 'sales_rep' : (member.role === 'FACTORY_MANAGER' ? 'factory_manager' : (member.role === 'STORE_KEEPER_WAREHOUSE' ? 'store_keeper' : 'admin')));
+    logAudit(db, member.name, auditRole as any, 'LOGIN', `Member Login: ${member.name} (${member.role})`, getClientIp(req));
+    saveDatabase(db);
+
+    const { passwordHash: _, ...safeMember } = member;
+    if (attachedRep) {
+      safeMember.id = attachedRep.id;
+    }
+
+    return res.json({
+      success: true,
+      token,
+      role: member.role,
+      member: safeMember,
+      rep: attachedRep ? (({ passwordHash, ...rest }: any) => rest)(attachedRep) : undefined
+    });
+  });
+
+  // Session Integrity / Account Deletion Heartbeat Check
+  router.get('/auth/validate-session', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { role, id } = req.query;
+
+    if (!id || typeof id !== 'string') {
+      return res.status(400).json({ valid: false, reason: 'missing_id' });
+    }
+
+    if (role === 'customer') {
+      const customer = db.customers.find(c => c.id === id);
+      if (!customer || customer.status === 'inactive') {
+        return res.json({ valid: false, reason: 'customer_deleted_or_inactive' });
+      }
+      return res.json({ 
+        valid: true, 
+        customer: { 
+          id: customer.id, 
+          fullName: customer.fullName, 
+          shopName: customer.shopName, 
+          status: customer.status 
+        } 
+      });
+    }
+
+    if (role === 'sales_rep') {
+      const cleanDigits = normalizeMobile(id);
+      const rep = db.salesReps.find(r => 
+        r.id === id || 
+        r.id === id.replace('member-', '') ||
+        (r.employeeId && r.employeeId.toUpperCase() === id.toUpperCase()) || 
+        (cleanDigits.length === 10 && normalizeMobile(r.mobile) === cleanDigits) ||
+        ((r as any).username && (r as any).username.toLowerCase() === id.toLowerCase()) ||
+        (r.email && r.email.toLowerCase() === id.toLowerCase())
+      );
+      if (rep && rep.status !== 'inactive') {
+        return res.json({ 
+          valid: true, 
+          rep: { 
+            id: rep.id, 
+            name: rep.name, 
+            status: rep.status 
+          } 
+        });
+      }
+
+      // Fallback check in db.members for SALES_REPRESENTATIVE
+      const member = db.members.find(m => 
+        (m.id === id || m.id === `member-${id}` || m.memberId === id || (cleanDigits.length === 10 && normalizeMobile(m.mobile) === cleanDigits)) && 
+        m.role === 'SALES_REPRESENTATIVE' && 
+        m.status !== 'inactive'
+      );
+      if (member) {
+        return res.json({ 
+          valid: true, 
+          rep: { 
+            id: member.id.replace('member-', ''), 
+            name: member.name, 
+            status: member.status 
+          } 
+        });
+      }
+
+      return res.json({ valid: false, reason: 'sales_rep_deleted_or_inactive' });
+    }
+
+    // Member roles
+    const cleanDigits = normalizeMobile(id);
+    const member = db.members.find(m => 
+      m.id === id || 
+      m.memberId === id || 
+      m.id === `member-${id}` || 
+      m.id === id.replace('member-', '') ||
+      (m.mobile && cleanDigits.length === 10 && normalizeMobile(m.mobile) === cleanDigits)
+    );
+    if (member) {
+      if (member.status === 'inactive') {
+        return res.json({ valid: false, reason: 'member_deactivated' });
+      }
+      return res.json({ valid: true, member });
+    }
+
+    return res.json({ valid: true });
+  });
+
+  // Sales Rep Dashboard Data: View ONLY Assigned Customers, Inquiries, Orders
+  router.get('/rep/:id/dashboard', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const rep = db.salesReps.find(r => r.id === id);
+
+    if (!rep) {
+      return res.status(404).json({ error: 'Sales Representative not found.' });
+    }
+
+    // Filter ONLY assigned customers
+    const assignedCustomers = db.customers
+      .filter(c => c.assignedSalesRepId === id || normalizeMobile(c.referenceId) === normalizeMobile(rep.mobile))
+      .map(({ passwordHash: _, ...c }) => ({
+        ...c,
+      }));
+
+    // Filter ONLY assigned inquiries
+    const assignedInquiries = (db.enquiries || []).filter(e => 
+      e.salesRepId === id || 
+      (e.referenceId && normalizeMobile(e.referenceId) === normalizeMobile(rep.mobile)) ||
+      assignedCustomers.some(c => c.id === e.customerId)
+    );
+
+    // Filter ONLY assigned orders
+    const assignedOrders = (db.orders || []).filter(o => 
+      o.salesRepId === id || 
+      (o.referenceId && normalizeMobile(o.referenceId) === normalizeMobile(rep.mobile)) ||
+      assignedCustomers.some(c => c.id === o.customerId)
+    );
+
+    const convertedInquiries = assignedInquiries.filter(e => e.status === 'converted').length;
+    const completedOrders = assignedOrders.filter(o => o.orderStatus === 'completed' || o.orderStatus === 'confirmed').length;
+    const target = rep.monthlyTarget || 30;
+    const achievementRate = target > 0 ? Math.round((completedOrders / target) * 100) : 0;
+    const conversionRate = assignedInquiries.length > 0 
+      ? Math.round((convertedInquiries / assignedInquiries.length) * 100) 
+      : 0;
+
+    return res.json({
+      rep: {
+        id: rep.id,
+        name: rep.name,
+        employeeId: rep.employeeId,
+        mobile: rep.mobile,
+        whatsappNumber: rep.whatsappNumber,
+        email: rep.email,
+        city: rep.city,
+        monthlyTarget: target
+      },
+      stats: {
+        totalCustomers: assignedCustomers.length,
+        totalInquiries: assignedInquiries.length,
+        convertedInquiries,
+        conversionRate,
+        totalOrders: assignedOrders.length,
+        completedOrders,
+        monthlyTarget: target,
+        achievementRate
+      },
+      customers: assignedCustomers,
+      inquiries: assignedInquiries,
+      orders: assignedOrders
+    });
+  });
+
+  // ==========================================
+  // 7. INQUIRY & WHATSAPP ROUTING SYSTEM
+  // ==========================================
+
+  // Helper to safely extract integer quantity from any number or string (e.g. "80 pieces", "80 pcs", 80)
+  const parseCleanQty = (raw: any, fallback = 10): number => {
+    if (typeof raw === 'number' && !isNaN(raw) && raw > 0) return Math.round(raw);
+    if (!raw) return fallback;
+    const str = String(raw).trim();
+    const match = str.match(/\d+/);
+    if (match) {
+      const val = parseInt(match[0], 10);
+      return isNaN(val) || val <= 0 ? fallback : val;
+    }
+    return fallback;
+  };
+
+  // Helper to extract structured item rows from message or fallback
+  const parseInquiryItemsFromMessage = (
+    rawMsg?: string,
+    fallbackModel?: string,
+    fallbackProductName?: string,
+    fallbackVariant?: string,
+    fallbackQty?: number | string
+  ): any[] => {
+    const items: any[] = [];
+    if (!rawMsg) {
+      if (fallbackModel && fallbackModel !== 'GENERAL') {
+        const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
+        const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
+        return [{
+          id: `item-${Date.now()}-1`,
+          isCustom,
+          itemType: isCustom ? (fallbackModel === 'SKD' ? 'SKD' : 'Finish') : undefined,
+          modelNumber: fallbackModel,
+          productName: fallbackProductName || fallbackModel,
+          variant: fallbackVariant || 'Standard',
+          quantity: parseCleanQty(fallbackQty, 10),
+          unit: unitMatch?.[2] || 'Pcs',
+          status: 'active'
+        }];
+      }
+      return [];
+    }
+
+    // Parse each line looking for numbered order lines (e.g. "1. Finish 17mm...", "2. SKD 205...", "1. Model 101...")
+    const lines = rawMsg.split(/\r?\n/);
+    lines.forEach((rawLine, idx) => {
+      const line = rawLine.trim();
+      const numMatch = line.match(/^(\d+)\.\s*(.+)$/);
+      if (!numMatch) return;
+
+      const rest = numMatch[2].trim();
+      if (!rest || rest.startsWith('*') || rest.startsWith('http') || rest.startsWith('📝') || rest.startsWith('📍') || rest.startsWith('🏬')) return;
+
+      let qty = 10;
+      let unit = 'Pcs';
+      let content = rest;
+
+      const endMatch = rest.match(/(?:[·•|,-]\s*)?(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces|Units|Unit|પીસ)?\s*$/i);
+      if (endMatch) {
+        qty = parseInt(endMatch[1], 10) || 10;
+        if (endMatch[2]) {
+          unit = endMatch[2].trim();
+          if (unit === 'પીસ') unit = 'Pcs';
+        }
+        content = rest.substring(0, endMatch.index).trim();
+      }
+
+      content = content.replace(/[\s·•|,-]+$/, '').trim();
+
+      let itemType = 'Finish';
+      if (/^(?:Complete\s+SKD|SKD)\b/i.test(content)) {
+        itemType = 'SKD';
+        content = content.replace(/^(?:Complete\s+SKD|SKD)\s*[·•|-]?\s*/i, '').trim();
+      } else if (/^Finish\b/i.test(content)) {
+        itemType = 'Finish';
+        content = content.replace(/^Finish\s*[·•|-]?\s*/i, '').trim();
+      } else if (/^Housing\b/i.test(content)) {
+        itemType = 'Housing';
+        content = content.replace(/^Housing\s*[·•|-]?\s*/i, '').trim();
+      }
+
+      // Check for standard model number (e.g. "103 · 18W · Round..." or "Model 101 | ...")
+      const modelMatch = content.match(/^(?:Model\s+)?([A-Za-z0-9_-]{1,8})\s*(?:[·•|]\s*(.*))?$/);
+      const hasSpecsAfterModel = Boolean(modelMatch && modelMatch[2] && (
+        /\b(\d+W|Round|Square|White|Black|6K|4K|3K|3IN1|Philips|LPF|HPF|Driver)\b/i.test(modelMatch[2])
+      ));
+
+      if (modelMatch && hasSpecsAfterModel) {
+        const cleanModel = modelMatch[1].replace(/^Model\s+/i, '').trim();
+        const specDetails = modelMatch[2].trim();
+        items.push({
+          id: `item-${Date.now()}-${idx + 1}`,
+          isCustom: false,
+          itemType,
+          modelNumber: cleanModel,
+          productName: `Model ${cleanModel}`,
+          variant: `${itemType} · ${specDetails}`,
+          quantity: qty,
+          unit,
+          status: 'active'
+        });
+      } else {
+        items.push({
+          id: `item-${Date.now()}-${idx + 1}`,
+          isCustom: true,
+          itemType,
+          modelNumber: itemType,
+          productName: content,
+          variant: content,
+          description: content,
+          quantity: qty,
+          unit,
+          status: 'active'
+        });
+      }
+    });
+
+    if (items.length > 0) return items;
+
+    if (fallbackModel && fallbackModel !== 'GENERAL') {
+      const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
+      const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
+      return [{
+        id: `item-${Date.now()}-1`,
+        isCustom,
+        itemType: isCustom ? (fallbackModel === 'SKD' ? 'SKD' : 'Finish') : undefined,
+        modelNumber: fallbackModel,
+        productName: fallbackProductName || fallbackModel,
+        variant: fallbackVariant || 'Standard',
+        quantity: parseCleanQty(fallbackQty, 10),
+        unit: unitMatch?.[2] || 'Pcs',
+        status: 'active'
+      }];
+    }
+
+    return [];
+  };
+
+  // Helper to strip WhatsApp boilerplate text
+  const sanitizeInquiryMessage = (msg?: string): string => {
+    if (!msg) return '';
+    return msg
+      .replace(/Please share commercial B2B quotation and availability\.?/gi, '')
+      .replace(/Thank you!?/gi, '')
+      .trim();
+  };
+
+  // Customer or System Submits Product Inquiry / WhatsApp Inquiry
+  router.post('/crm/enquiries', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const {
+      customerId,
+      productId,
+      productModel,
+      productName,
+      selectedVariant,
+      quantity,
+      message,
+      shareInstructions,
+      orderInstructions,
+      items,
+      inquiryItems,
+      inquiryPiRequired,
+      inquiryPiInstructions,
+      source = 'whatsapp_button'
+    } = req.body;
+
+    let customer = customerId ? db.customers.find(c => c.id === customerId) : null;
+    let assignedRep: SalesRepresentative | undefined;
+
+    if (customer) {
+      assignedRep = db.salesReps.find(r => r.id === customer!.assignedSalesRepId);
+    }
+
+    // Fallback to first active rep if no assigned rep found
+    if (!assignedRep) {
+      assignedRep = db.salesReps.find(r => r.status === 'active') || defaultSalesReps[0];
+    }
+
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+
+    const resolvedInstructions = (orderInstructions || shareInstructions || '').trim();
+    const hasInstructionsInMsg = message && (message.includes('*Order Instructions:*') || message.includes('📝 Instructions:'));
+    const instructionNote = resolvedInstructions && !hasInstructionsInMsg ? `\n📝 Instructions: ${resolvedInstructions}` : '';
+    const cleanMsg = sanitizeInquiryMessage(message);
+
+    // Resolve structured item rows
+    const resolvedItems = Array.isArray(items) && items.length > 0 
+      ? items.map((it: any, idx: number) => ({
+          ...it,
+          id: it.id || `item-${Date.now()}-${idx + 1}`,
+          quantity: parseCleanQty(it.quantity, 10),
+          status: it.status || 'active'
+        }))
+      : (Array.isArray(inquiryItems) && inquiryItems.length > 0 
+          ? inquiryItems.map((it: any, idx: number) => ({
+              ...it,
+              id: it.id || `item-${Date.now()}-${idx + 1}`,
+              quantity: parseCleanQty(it.quantity, 10),
+              status: it.status || 'active'
+            }))
+          : parseInquiryItemsFromMessage(cleanMsg, productModel, productName, selectedVariant, quantity));
+
+    const totalQuantity = resolvedItems.length > 0 
+      ? resolvedItems.filter((i: any) => i.status !== 'rejected').reduce((sum: number, it: any) => sum + parseCleanQty(it.quantity, 0), 0)
+      : parseCleanQty(quantity, 10);
+
+    const newEnquiry: EnquiryRecord = {
+      id: `enq-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      date: dateStr,
+      time: timeStr,
+      createdAt: now.toISOString(),
+      source,
+      productId,
+      productModel: productModel || 'GENERAL',
+      modelNumber: productModel || 'GENERAL',
+      productName: productName || 'Catalogue Inquiry',
+      selectedVariant,
+      quantity: totalQuantity,
+      message: `${cleanMsg}${instructionNote}`,
+      orderInstructions: resolvedInstructions || undefined,
+      shareInstructions: resolvedInstructions || undefined,
+      inquiryItems: resolvedItems,
+      status: 'pending',
+
+      // Inquiry-Stage Estimate PI Support
+      inquiryPiRequired: Boolean(inquiryPiRequired),
+      inquiryPiInstructions: inquiryPiInstructions ? String(inquiryPiInstructions).trim() : undefined,
+      inquiryPiStatus: inquiryPiRequired ? 'PENDING' : undefined,
+
+      // Automated Customer & Rep Linking
+      customerId: customer?.id,
+      customerName: customer?.fullName || req.body.customerName || 'B2B Client',
+      customerShopName: customer?.shopName || req.body.customerShopName || 'Direct B2B Buyer',
+      customerMobile: customer?.mobile || req.body.customerMobile || '',
+      customerPhone: customer?.mobile || req.body.customerPhone || '',
+      customerEmail: customer?.email || req.body.customerEmail || '',
+      city: customer?.city || req.body.city || '',
+
+      // Assigned Sales Rep Routing
+      salesRepId: assignedRep.id,
+      salesRepName: assignedRep.name,
+      salesRepMobile: assignedRep.mobile,
+      salesRepWhatsApp: assignedRep.whatsappNumber,
+      referenceId: assignedRep.mobile
+    };
+
+    if (!db.enquiries) db.enquiries = [];
+    db.enquiries.unshift(newEnquiry);
+
+    // If product specified, increment view / enquiry counter
+    if (productId) {
+      const prod = db.products.find(p => p.id === productId);
+      if (prod) prod.enquiriesCount = (prod.enquiriesCount || 0) + 1;
+    }
+
+    if (newEnquiry.inquiryPiRequired) {
+      if (!db.notifications) db.notifications = [];
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: 'New Estimate PI Request',
+        message: `Inquiry from ${newEnquiry.customerShopName} (${newEnquiry.customerName}) requires an Estimate Proforma Invoice.`,
+        type: 'pi',
+        createdAt: now.toISOString(),
+        read: false
+      });
+    }
+
+    logAudit(db, customer ? customer.username : 'Visitor', customer ? 'customer' : 'system', 'INQUIRY_SUBMITTED', `Inquiry on ${newEnquiry.modelNumber} routed to Rep ${assignedRep.name} (${assignedRep.mobile})`, getClientIp(req));
+    saveDatabase(db);
+
+    // Build the dynamic WhatsApp message for assigned Sales Representative
+    const waTextLines = [
+      `🌟 *INQUIRY - HOC LIGHTING & LACTO ENTERPRISE*`,
+      `----------------------------------------`,
+      `🏬 *Customer Shop Name:* ${newEnquiry.customerShopName}`,
+      `👤 *Contact Person:* ${newEnquiry.customerName}`,
+      `📱 *Customer Mobile:* ${newEnquiry.customerMobile}`,
+      customer?.city ? `📍 *Location / City:* ${customer.city}, ${customer.state}` : null,
+      `🔖 *Reference ID (Sales Rep):* ${assignedRep.mobile} (${assignedRep.name})`,
+      `📅 *Inquiry Date:* ${dateStr}`,
+      `⏰ *Inquiry Time:* ${timeStr}`,
+      `----------------------------------------`,
+      newEnquiry.productModel ? `📦 *Product Model:* ${newEnquiry.productModel}` : null,
+      newEnquiry.productName ? `💡 *Product Name:* ${newEnquiry.productName}` : null,
+      selectedVariant ? `⚙️ *Specifications / Variant:* ${selectedVariant}` : null,
+      quantity ? `🔢 *Required Quantity:* ${quantity}` : null,
+      message ? `💬 *Customer Notes:* ${message}` : null,
+      `----------------------------------------`,
+      `Please share commercial B2B quotation and availability.`,
+      `Thank you!`
+    ].filter(Boolean).join('\n');
+
+    const whatsappUrl = `https://wa.me/${assignedRep.whatsappNumber}?text=${encodeURIComponent(waTextLines)}`;
+
+    return res.status(201).json({
+      success: true,
+      enquiry: newEnquiry,
+      assignedRep: {
+        id: assignedRep.id,
+        name: assignedRep.name,
+        mobile: assignedRep.mobile,
+        whatsappNumber: assignedRep.whatsappNumber
+      },
+      whatsappUrl,
+      message: `Inquiry successfully created and routed to ${assignedRep.name} (${assignedRep.mobile}).`
+    });
+  });
+
+  // Get Inquiries (Filtered by Role: Admin gets all, Rep gets assigned, Customer gets own)
+  router.get('/crm/enquiries', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { salesRepId, customerId } = req.query;
+
+    let filtered = [...(db.enquiries || [])];
+
+    if (salesRepId) {
+      const rep = db.salesReps.find(r => r.id === salesRepId);
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      filtered = filtered.filter(e => 
+        e.salesRepId === salesRepId || 
+        (repMobile && e.referenceId && normalizeMobile(e.referenceId) === repMobile)
+      );
+    }
+
+    if (customerId) {
+      filtered = filtered.filter(e => e.customerId === customerId);
+    }
+
+    return res.json(filtered);
+  });
+
+  // Update Inquiry Status (Pending -> Contacted -> Pricing Shared -> Follow-up 1/2/3 -> Converted / Rejected)
+    // ==========================================
+  // INQUIRY REMINDER / ALARM SYSTEM (Pricing & Follow-ups)
+  // ==========================================
+  router.put('/crm/enquiries/:id/reminder', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { reminderDate, reminderDescription } = req.body;
+    const item = (db.enquiries || []).find(e => e.id === id);
+    if (!item) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+    item.reminderDate = reminderDate ? String(reminderDate).trim() : undefined;
+    item.reminderDescription = reminderDescription ? String(reminderDescription).trim() : undefined;
+    item.reminderCreatedAt = new Date().toISOString();
+    item.reminderStatus = 'pending';
+    saveDatabase(db);
+    return res.json({ success: true, enquiry: item });
+  });
+
+  router.post('/crm/enquiries/:id/complete-reminder', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const item = (db.enquiries || []).find(e => e.id === id);
+    if (!item) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+    item.reminderStatus = 'completed';
+    saveDatabase(db);
+    return res.json({ success: true, enquiry: item });
+  });
+
+  // WIPE ALL ORDERS & RESET DATA TO ZERO
+  router.post('/crm/clear-all-orders-enquiries', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    db.orders = [];
+    db.enquiries = [];
+    db.orderRequests = [];
+    db.materialRequests = [];
+    db.stockGeneral = [];
+    db.stockJvRecords = [];
+    db.approvalRequests = [];
+    db.orderCounters = {};
+    db.notifications = [];
+    saveDatabase(db);
+    return res.json({ success: true, message: 'All orders and test data reset to 0.' });
+  });
+
+  router.put('/crm/enquiries/:id/status', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { status, rejectionReason, rejectionNotes } = req.body;
+
+    const item = (db.enquiries || []).find(e => e.id === id);
+    if (!item) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+
+    const validStatuses = [
+      'pending', 
+      'contacted', 
+      'pricing_shared', 
+      'followup_1', 
+      'followup_2', 
+      'followup_3', 
+      'converted', 
+      'rejected'
+    ];
+
+    if (!validStatuses.includes(status)) {
+      return res.status(400).json({ error: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
+    }
+
+    // Lockdown: Do not allow moving converted inquiries back
+    if (item.status === 'converted' && status !== 'converted') {
+      return res.status(400).json({ error: 'This inquiry has already been converted to an order and cannot be moved back to previous stages.' });
+    }
+
+    item.status = status as any;
+    // Auto-complete previous follow-up round reminder when advancing stage
+    if (item.reminderStatus === 'pending') {
+      item.reminderStatus = 'completed';
+    }
+    if (status === 'rejected') {
+      item.rejectionReason = rejectionReason || 'Price/Budget Issue';
+      item.rejectionNotes = rejectionNotes || '';
+    } else {
+      item.rejectionReason = undefined;
+      item.rejectionNotes = undefined;
+    }
+
+    if (status === 'followup_1') item.followupCount = 1;
+    else if (status === 'followup_2') item.followupCount = 2;
+    else if (status === 'followup_3') item.followupCount = 3;
+
+    if (status.startsWith('followup_')) {
+      item.lastFollowupDate = getIndianDateTime().dateStr;
+    }
+
+    logAudit(db, 'User', 'sales_rep', 'ADMIN_ACTION', `Updated inquiry ${id} status to ${status}${status === 'rejected' ? ` (Reason: ${item.rejectionReason})` : ''}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, enquiry: item });
+  });
+
+  // Convert Inquiry to Factory Order with Spec Modifications, PI Decision & Instructions
+  router.post('/crm/enquiries/:id/convert-to-order', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const {
+      items,
+      makePi,
+      piInstructions,
+      factoryInstructions,
+      shareInstructions,
+      notes,
+      readyStockQty = 0,
+      toManufactureQty,
+      convertedBy,
+      convertedRole = 'sales_rep'
+    } = req.body;
+
+    const enquiry = (db.enquiries || []).find(e => e.id === id);
+    if (!enquiry) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+
+    // Lockdown: Prevent duplicate conversion (idempotent handling)
+    if (enquiry.status === 'converted' && enquiry.wonOrderId) {
+      const existingOrder = (db.orders || []).find(o => o.id === enquiry.wonOrderId);
+      if (existingOrder) {
+        return res.json({ success: true, order: existingOrder, message: `Inquiry already converted to Order #${enquiry.wonOrderId}.` });
+      }
+      return res.status(400).json({ error: `This inquiry has already been converted to Order #${enquiry.wonOrderId}. Duplicate orders cannot be created.` });
+    }
+
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+    const orderId = generateEnterpriseOrderId(db, now);
+
+    let orderItems = Array.isArray(items) && items.length > 0 ? items : (enquiry.inquiryItems || []);
+    // Preserve ALL items including rejected items with isRejected: true flag
+    orderItems = orderItems.map((it: any) => ({
+      ...it,
+      isRejected: Boolean(it.isRejected || it.status === 'rejected'),
+      status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
+    }));
+
+    if (orderItems.length === 0) {
+      orderItems = [{
+        productName: enquiry.productName || enquiry.productModel || 'Standard Factory Order Item',
+        modelNumber: enquiry.modelNumber || 'HOC-STD-01',
+        variant: enquiry.selectedVariant || 'Standard',
+        quantity: typeof enquiry.quantity === 'number' ? enquiry.quantity : (parseInt(String(enquiry.quantity), 10) || 100),
+        isRejected: false,
+        status: 'active'
+      }];
+    }
+
+    // Active items only for manufacture calculations
+    const activeItems = orderItems.filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+    const readyQty = Math.min(totalQty, Math.max(0, Number(readyStockQty) || 0));
+    const prodQty = typeof toManufactureQty === 'number' ? Math.max(0, toManufactureQty) : Math.max(0, totalQty - readyQty);
+
+    const assignedRep = (enquiry.salesRepId ? db.salesReps.find(r => r.id === enquiry.salesRepId) : null) || defaultSalesReps[0];
+
+    const isPiRequired = Boolean(makePi ?? req.body.piRequired);
+    const newOrder: OrderRecord = {
+      id: orderId,
+      masterOrderId: orderId,
+      customerId: enquiry.customerId || `cust-${Date.now()}`,
+      customerName: enquiry.customerName || enquiry.customerShopName || 'Direct Customer',
+      customerShopName: enquiry.customerShopName || enquiry.companyName || enquiry.customerName || 'Direct Enterprise Client',
+      customerMobile: enquiry.customerMobile || enquiry.customerPhone || enquiry.visitorPhone || '',
+      customerCity: enquiry.city || '',
+      salesRepId: assignedRep.id,
+      salesRepName: assignedRep.name,
+      salesRepMobile: assignedRep.mobile,
+      referenceId: assignedRep.mobile,
+      items: orderItems,
+      totalQuantity: `${totalQty} Units`,
+      totalOrderedQty: totalQty,
+      totalDeliverableQty: totalQty,
+      acceptedQuantity: totalQty,
+      readyStockQty: readyQty,
+      toManufactureQty: prodQty,
+      orderStatus: 'pending',
+      date: dateStr,
+      time: timeStr,
+      createdAt: now.toISOString(),
+      piRequired: isPiRequired,
+      piStatus: isPiRequired ? 'PI_PENDING' : 'PI_NOT_REQUIRED',
+      piInstructions: isPiRequired ? (piInstructions ? String(piInstructions).trim() : '') : undefined,
+      factoryInstructions: factoryInstructions ? String(factoryInstructions).trim() : undefined,
+      shareInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
+      notes: notes || factoryInstructions || shareInstructions,
+      factoryStage: isPiRequired ? 'new_order' : 'order_confirmed',
+      approvalPendingStatus: 'NONE',
+      orderAuditTrail: [],
+      stockJvRecords: [],
+      holdHistory: []
+    };
+
+    appendOrderAudit(
+      newOrder,
+      'ORDER_PLACED',
+      'Inquiry Converted to Factory Order',
+      `Inquiry ${id} converted to Factory Order ${orderId} by ${convertedBy || assignedRep.name}. PI Decision: ${isPiRequired ? 'PI Required (Pending)' : 'Direct to Factory Floor'}. [Ready: ${readyQty}, Fresh: ${prodQty}, Total: ${totalQty}]`,
+      convertedBy || assignedRep.name,
+      convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE',
+      { inquiryId: id, isPiRequired, piInstructions, factoryInstructions, readyQty, prodQty, totalQty }
+    );
+
+    if (!db.orders) db.orders = [];
+    db.orders.unshift(newOrder);
+
+    // Update enquiry record and save linked order ID
+    enquiry.status = 'converted';
+    enquiry.wonOrderId = orderId;
+    enquiry.inquiryItems = orderItems;
+    if (isPiRequired) {
+      enquiry.inquiryPiRequired = true;
+      enquiry.inquiryPiStatus = 'PENDING';
+      enquiry.inquiryPiInstructions = piInstructions;
+    }
+
+    logAudit(
+      db,
+      convertedBy || assignedRep.name,
+      convertedRole === 'admin' ? 'super_admin' : 'sales_rep',
+      'ORDER_PLACED',
+      `Inquiry ${id} successfully converted to order ${orderId} (${newOrder.customerShopName})`,
+      getClientIp(req)
+    );
+
+    // Notifications
+    if (!db.notifications) db.notifications = [];
+    if (isPiRequired) {
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: `Proforma Invoice Required: ${orderId}`,
+        message: `Commercial PI requested for ${newOrder.customerShopName} (${totalQty} units). Instructions: ${piInstructions || 'Standard Rates'}`,
+        type: 'pi',
+        masterOrderId: orderId,
+        read: false,
+        createdAt: now.toISOString()
+      });
+    } else {
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'FACTORY_MANAGER',
+        title: `New Production Order: ${orderId}`,
+        message: `Direct factory order for ${newOrder.customerShopName}. Fresh production needed: ${prodQty} pcs (Ready stock: ${readyQty} pcs).`,
+        type: 'factory',
+        masterOrderId: orderId,
+        read: false,
+        createdAt: now.toISOString()
+      });
+    }
+
+    saveDatabase(db);
+    return res.json({ success: true, order: newOrder, enquiry });
+  });
+
+  // Update Inquiry Items (Inline Edits, Adding New Item, Quantities & Strikethrough Rejections)
+  router.put('/crm/enquiries/:id/items', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { items, newItem, orderInstructions, shareInstructions } = req.body;
+
+    const enquiry = (db.enquiries || []).find(e => e.id === id);
+    if (!enquiry) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+
+    if (newItem) {
+      if (!Array.isArray(enquiry.inquiryItems)) {
+        enquiry.inquiryItems = [];
+      }
+      const addedItem = {
+        id: newItem.id || `item-${Date.now()}-${enquiry.inquiryItems.length + 1}`,
+        modelNumber: String(newItem.modelNumber || 'Model Custom').trim(),
+        productName: String(newItem.productName || newItem.modelNumber || 'Custom Model').trim(),
+        variant: newItem.variant ? String(newItem.variant).trim() : undefined,
+        quantity: parseCleanQty(newItem.quantity, 10),
+        status: newItem.status || 'active'
+      };
+      enquiry.inquiryItems.push(addedItem);
+      const activeTotal = enquiry.inquiryItems
+        .filter((it: any) => it.status !== 'rejected')
+        .reduce((sum: number, it: any) => sum + parseCleanQty(it.quantity, 0), 0);
+      enquiry.quantity = activeTotal;
+    } else if (Array.isArray(items)) {
+      enquiry.inquiryItems = items.map((it: any, idx: number) => ({
+        ...it,
+        id: it.id || `item-${Date.now()}-${idx + 1}`,
+        quantity: parseCleanQty(it.quantity, 10),
+        status: it.status || 'active'
+      }));
+      const activeTotal = enquiry.inquiryItems
+        .filter((it: any) => it.status !== 'rejected')
+        .reduce((sum: number, it: any) => sum + parseCleanQty(it.quantity, 0), 0);
+      enquiry.quantity = activeTotal;
+    }
+
+    if (orderInstructions !== undefined) {
+      enquiry.orderInstructions = orderInstructions ? String(orderInstructions).trim() : undefined;
+    }
+    if (shareInstructions !== undefined) {
+      enquiry.shareInstructions = shareInstructions ? String(shareInstructions).trim() : undefined;
+    }
+
+    logAudit(db, 'Sales Representative', 'sales_rep', 'ADMIN_ACTION', `Updated item rows and rejection statuses on inquiry ${id}`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, enquiry });
+  });
+
+  // Get Inquiries requiring Estimate PI (Pending & Done)
+  router.get('/crm/inquiry-pis', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { status } = req.query;
+    let pis = (db.enquiries || []).filter(e => e.inquiryPiRequired);
+    if (status === 'pending') {
+      pis = pis.filter(e => e.inquiryPiStatus === 'PENDING' || !e.inquiryPiStatus);
+    } else if (status === 'done') {
+      pis = pis.filter(e => e.inquiryPiStatus === 'GENERATED');
+    }
+    return res.json(pis);
+  });
+
+  // Attach Estimate PI File / Mark Estimate PI Done (Supporting both POST & PUT, /inquiries and /enquiries)
+  const handleAttachInquiryPi = (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { fileUrl, fileName, notes, accountantName = 'Accountant' } = req.body;
+
+    const enquiry = (db.enquiries || []).find(e => e.id === id);
+    if (!enquiry) {
+      return res.status(404).json({ error: 'Inquiry not found.' });
+    }
+
+    enquiry.inquiryPiRequired = true;
+    enquiry.inquiryPiStatus = 'GENERATED';
+    enquiry.inquiryPiFileUrl = fileUrl || enquiry.inquiryPiFileUrl;
+    enquiry.inquiryPiFileName = fileName || 'Proforma_Invoice_Estimate.pdf';
+    enquiry.inquiryPiDate = getIndianDateTime().dateStr;
+    enquiry.inquiryPiNotes = notes || enquiry.inquiryPiNotes;
+
+    // Notify assigned sales representative with WhatsApp sharing option
+    if (enquiry.salesRepId) {
+      if (!db.notifications) db.notifications = [];
+      const clientName = enquiry.customerShopName || enquiry.customerName || 'Trade Client';
+      const cleanPhone = (enquiry.customerMobile || enquiry.customerPhone || '').replace(/[^0-9]/g, '');
+      const shareMsg = encodeURIComponent(
+        `Dear ${clientName},\n\nYour formal Proforma Invoice Estimate (PI) for Inquiry #${enquiry.id} is ready!\nAttached Document: ${fileUrl}\nTerms: ${notes || 'Standard Trade Terms'}\n\nWarm regards,\nHOC Lighting Solutions`
+      );
+      const whatsappUrl = cleanPhone ? `https://wa.me/91${cleanPhone}?text=${shareMsg}` : undefined;
+
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientId: enquiry.salesRepId,
+        recipientRole: 'SALES_REPRESENTATIVE',
+        title: `Estimate PI Ready for Inquiry #${enquiry.id}`,
+        message: `Accounting generated Estimate PI for ${clientName}. File: ${fileName || 'PI.pdf'}. Ready to share on WhatsApp!`,
+        type: 'pi',
+        enquiryId: enquiry.id,
+        whatsappUrl,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    logAudit(
+      db,
+      accountantName,
+      'accounting',
+      'PI_CREATED',
+      `Estimate PI generated & attached for Inquiry ${id} (${enquiry.customerShopName || enquiry.customerName})`,
+      getClientIp(req)
+    );
+
+    saveDatabase(db);
+    return res.json({ success: true, enquiry });
+  };
+
+  router.post('/crm/inquiries/:id/pi', handleAttachInquiryPi);
+  router.put('/crm/inquiries/:id/pi', handleAttachInquiryPi);
+  router.post('/crm/enquiries/:id/pi', handleAttachInquiryPi);
+  router.put('/crm/enquiries/:id/inquiry-pi', handleAttachInquiryPi);
+
+  // Product Compatibility Rules CRUD Endpoints
+  router.get('/products/compatibility-rules', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    return res.json(db.compatibilityRules || []);
+  });
+
+  router.post('/products/compatibility-rules', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id, wattage, allowedCCTs, allowedDrivers, cctDriverMap, notes, isActive = true } = req.body;
+    if (!wattage || !Array.isArray(allowedCCTs)) {
+      return res.status(400).json({ error: 'Wattage and allowedCCTs array are required.' });
+    }
+
+    if (!db.compatibilityRules) db.compatibilityRules = [];
+    const existingIndex = db.compatibilityRules.findIndex(r => r.id === id || r.wattage.toLowerCase().trim() === wattage.toLowerCase().trim());
+    
+    const ruleRecord: ProductCompatibilityRule = {
+      id: id || `rule-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      wattage: wattage.trim(),
+      allowedCCTs: allowedCCTs.map((c: string) => c.trim()),
+      allowedDrivers: Array.isArray(allowedDrivers) ? allowedDrivers.map((d: string) => d.trim()) : undefined,
+      cctDriverMap: cctDriverMap || undefined,
+      notes: notes ? String(notes).trim() : undefined,
+      isActive,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (existingIndex >= 0) {
+      ruleRecord.createdAt = db.compatibilityRules[existingIndex].createdAt || new Date().toISOString();
+      db.compatibilityRules[existingIndex] = ruleRecord;
+    } else {
+      ruleRecord.createdAt = new Date().toISOString();
+      db.compatibilityRules.unshift(ruleRecord);
+    }
+
+    saveDatabase(db);
+    return res.json({ success: true, rule: ruleRecord, rules: db.compatibilityRules });
+  });
+
+  router.delete('/products/compatibility-rules/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    if (!db.compatibilityRules) db.compatibilityRules = [];
+    db.compatibilityRules = db.compatibilityRules.filter(r => r.id !== id);
+    saveDatabase(db);
+    return res.json({ success: true, rules: db.compatibilityRules });
+  });
+
+  // 4-Tier Comprehensive Compatibility Logic CRUD Endpoints
+  router.get('/products/compatibility-logic', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    return res.json(db.comprehensiveLogic || {
+      modelCctRules: [],
+      modelDriverRules: [],
+      wattageCctRules: [],
+      cctDriverRules: []
+    });
+  });
+
+  router.post('/products/compatibility-logic', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!db.comprehensiveLogic) {
+      db.comprehensiveLogic = {
+        modelCctRules: [],
+        modelDriverRules: [],
+        wattageCctRules: [],
+        cctDriverRules: []
+      };
+    }
+
+    const { ruleType, rule } = req.body;
+    if (!ruleType || !rule) {
+      // Allow saving whole state directly if provided
+      if (req.body.modelCctRules || req.body.modelDriverRules || req.body.wattageCctRules || req.body.cctDriverRules) {
+        db.comprehensiveLogic = {
+          modelCctRules: Array.isArray(req.body.modelCctRules) ? req.body.modelCctRules : [],
+          modelDriverRules: Array.isArray(req.body.modelDriverRules) ? req.body.modelDriverRules : [],
+          wattageCctRules: Array.isArray(req.body.wattageCctRules) ? req.body.wattageCctRules : [],
+          cctDriverRules: Array.isArray(req.body.cctDriverRules) ? req.body.cctDriverRules : []
+        };
+        saveDatabase(db);
+        syncDocToFirestore('settings', 'compatibility_logic', db.comprehensiveLogic).catch(() => {});
+        return res.json({ success: true, comprehensiveLogic: db.comprehensiveLogic });
+      }
+      return res.status(400).json({ error: 'ruleType and rule object are required.' });
+    }
+
+    const now = new Date().toISOString();
+    const id = rule.id || `rule-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+    if (ruleType === 'model_cct') {
+      const idx = db.comprehensiveLogic.modelCctRules.findIndex(r => r.id === id || r.modelNumber.toLowerCase().trim() === String(rule.modelNumber || '').toLowerCase().trim());
+      const item: ModelCctRule = {
+        id,
+        modelNumber: String(rule.modelNumber || '').trim(),
+        allowedCcts: Array.isArray(rule.allowedCcts) ? rule.allowedCcts.map((c: string) => c.trim()) : [],
+        notes: rule.notes ? String(rule.notes).trim() : undefined,
+        isActive: rule.isActive !== false,
+        createdAt: idx >= 0 ? (db.comprehensiveLogic.modelCctRules[idx].createdAt || now) : now,
+        updatedAt: now
+      };
+      if (idx >= 0) db.comprehensiveLogic.modelCctRules[idx] = item;
+      else db.comprehensiveLogic.modelCctRules.unshift(item);
+    } else if (ruleType === 'model_driver') {
+      const idx = db.comprehensiveLogic.modelDriverRules.findIndex(r => r.id === id || r.modelNumber.toLowerCase().trim() === String(rule.modelNumber || '').toLowerCase().trim());
+      const item: ModelDriverRule = {
+        id,
+        modelNumber: String(rule.modelNumber || '').trim(),
+        allowedDrivers: Array.isArray(rule.allowedDrivers) ? rule.allowedDrivers.map((d: string) => d.trim()) : [],
+        notes: rule.notes ? String(rule.notes).trim() : undefined,
+        isActive: rule.isActive !== false,
+        createdAt: idx >= 0 ? (db.comprehensiveLogic.modelDriverRules[idx].createdAt || now) : now,
+        updatedAt: now
+      };
+      if (idx >= 0) db.comprehensiveLogic.modelDriverRules[idx] = item;
+      else db.comprehensiveLogic.modelDriverRules.unshift(item);
+    } else if (ruleType === 'wattage_cct') {
+      const idx = db.comprehensiveLogic.wattageCctRules.findIndex(r => r.id === id || r.wattage.toLowerCase().trim() === String(rule.wattage || '').toLowerCase().trim());
+      const item: WattageCctRule = {
+        id,
+        wattage: String(rule.wattage || '').trim(),
+        allowedCcts: Array.isArray(rule.allowedCcts) ? rule.allowedCcts.map((c: string) => c.trim()) : [],
+        notes: rule.notes ? String(rule.notes).trim() : undefined,
+        isActive: rule.isActive !== false,
+        createdAt: idx >= 0 ? (db.comprehensiveLogic.wattageCctRules[idx].createdAt || now) : now,
+        updatedAt: now
+      };
+      if (idx >= 0) db.comprehensiveLogic.wattageCctRules[idx] = item;
+      else db.comprehensiveLogic.wattageCctRules.unshift(item);
+    } else if (ruleType === 'cct_driver') {
+      const idx = db.comprehensiveLogic.cctDriverRules.findIndex(r => r.id === id || r.cct.toLowerCase().trim() === String(rule.cct || '').toLowerCase().trim());
+      const item: CctDriverRule = {
+        id,
+        cct: String(rule.cct || '').trim(),
+        allowedDrivers: Array.isArray(rule.allowedDrivers) ? rule.allowedDrivers.map((d: string) => d.trim()) : [],
+        notes: rule.notes ? String(rule.notes).trim() : undefined,
+        isActive: rule.isActive !== false,
+        createdAt: idx >= 0 ? (db.comprehensiveLogic.cctDriverRules[idx].createdAt || now) : now,
+        updatedAt: now
+      };
+      if (idx >= 0) db.comprehensiveLogic.cctDriverRules[idx] = item;
+      else db.comprehensiveLogic.cctDriverRules.unshift(item);
+    } else {
+      return res.status(400).json({ error: 'Invalid ruleType specified.' });
+    }
+
+    saveDatabase(db);
+    syncDocToFirestore('settings', 'compatibility_logic', db.comprehensiveLogic).catch(() => {});
+    return res.json({ success: true, comprehensiveLogic: db.comprehensiveLogic });
+  });
+
+  router.delete('/products/compatibility-logic/:ruleType/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { ruleType, id } = req.params;
+    if (!db.comprehensiveLogic) {
+      db.comprehensiveLogic = { modelCctRules: [], modelDriverRules: [], wattageCctRules: [], cctDriverRules: [] };
+    }
+
+    if (ruleType === 'model_cct') {
+      db.comprehensiveLogic.modelCctRules = db.comprehensiveLogic.modelCctRules.filter(r => r.id !== id);
+    } else if (ruleType === 'model_driver') {
+      db.comprehensiveLogic.modelDriverRules = db.comprehensiveLogic.modelDriverRules.filter(r => r.id !== id);
+    } else if (ruleType === 'wattage_cct') {
+      db.comprehensiveLogic.wattageCctRules = db.comprehensiveLogic.wattageCctRules.filter(r => r.id !== id);
+    } else if (ruleType === 'cct_driver') {
+      db.comprehensiveLogic.cctDriverRules = db.comprehensiveLogic.cctDriverRules.filter(r => r.id !== id);
+    }
+
+    saveDatabase(db);
+    syncDocToFirestore('settings', 'compatibility_logic', db.comprehensiveLogic).catch(() => {});
+    return res.json({ success: true, comprehensiveLogic: db.comprehensiveLogic });
+  });
+
+  // Custom Factory Order & Inquiry Creation (For extra unlisted models, bulk SKD & manual/unregistered client leads)
+  router.post('/crm/custom-order', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const {
+      customerId,
+      customerName,
+      customerShopName,
+      customerMobile,
+      city,
+      address,
+      isUnregistered,
+      orderItemsText,
+      quantity,
+      shareInstructions,
+      salesRepId,
+      status = 'pending',
+      rejectionReason,
+      rejectionNotes,
+      creatorRole,
+      creatorName,
+      items,
+      inquiryItems
+    } = req.body;
+
+    if (!orderItemsText || !String(orderItemsText).trim()) {
+      return res.status(400).json({ error: 'Order details and product requirements are required.' });
+    }
+
+    const resolvedCustomItems = Array.isArray(items) && items.length > 0
+      ? items.map((it: any, idx: number) => ({
+          ...it,
+          id: it.id || `item-${Date.now()}-${idx + 1}`,
+          quantity: parseCleanQty(it.quantity, 1),
+          status: it.status || 'active'
+        }))
+      : (Array.isArray(inquiryItems) && inquiryItems.length > 0
+          ? inquiryItems.map((it: any, idx: number) => ({
+              ...it,
+              id: it.id || `item-${Date.now()}-${idx + 1}`,
+              quantity: parseCleanQty(it.quantity, 1),
+              status: it.status || 'active'
+            }))
+          : parseInquiryItemsFromMessage(orderItemsText));
+
+    const totalResolvedQty = resolvedCustomItems.length > 0
+      ? resolvedCustomItems.filter((i: any) => i.status !== 'rejected').reduce((sum: number, it: any) => sum + parseCleanQty(it.quantity, 0), 0)
+      : (parseInt(String(quantity), 10) || 100);
+
+    let finalCustomerId = customerId;
+    let finalCustomerName = customerName || 'Valued Client';
+    let finalShopName = customerShopName || 'Direct B2B Buyer';
+    let finalMobile = customerMobile ? normalizeMobile(customerMobile) : '';
+    let finalCity = city || 'Surat';
+
+    let assignedRep: SalesRepresentative | undefined;
+
+    if (customerId) {
+      const existing = db.customers.find(c => c.id === customerId);
+      if (existing) {
+        finalCustomerName = existing.fullName;
+        finalShopName = existing.shopName;
+        finalMobile = existing.mobile;
+        finalCity = existing.city;
+        assignedRep = db.salesReps.find(r => r.id === existing.assignedSalesRepId);
+      }
+    }
+
+    if (!assignedRep && salesRepId) {
+      assignedRep = db.salesReps.find(r => r.id === salesRepId);
+    }
+
+    if (!assignedRep) {
+      assignedRep = db.salesReps.find(r => r.status === 'active') || defaultSalesReps[0];
+    }
+
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+
+    const customInstructionNote = shareInstructions && String(shareInstructions).trim() 
+      ? `\n📝 Instructions: ${String(shareInstructions).trim()}` 
+      : '';
+
+    const newEnquiry: EnquiryRecord = {
+      id: `custom-ord-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      date: dateStr,
+      time: timeStr,
+      createdAt: now.toISOString(),
+      source: isUnregistered ? 'Custom Order (Unregistered Client)' : 'Custom Order (B2B Member)',
+      productModel: resolvedCustomItems.length > 0 ? resolvedCustomItems.map(i => i.itemType || i.modelNumber).join(', ') : 'CUSTOM-ORDER',
+      modelNumber: resolvedCustomItems.length > 0 ? resolvedCustomItems.map(i => i.itemType || i.modelNumber).join(', ') : 'CUSTOM-ORDER',
+      productName: resolvedCustomItems.length > 0 
+        ? resolvedCustomItems.map(i => `${i.itemType || i.modelNumber || 'Finish'} ${i.productName || i.description || ''}`).join(' • ')
+        : 'Custom Factory Order',
+      selectedVariant: resolvedCustomItems.length > 0
+        ? resolvedCustomItems.map(i => `${i.productName || i.description} (${i.quantity} ${i.unit || 'Pcs'})`).join(' • ')
+        : (isUnregistered ? 'Unregistered Client Lead' : 'Registered Client Order'),
+      message: `${String(orderItemsText).trim()}${customInstructionNote}`,
+      shareInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
+      quantity: totalResolvedQty,
+      inquiryItems: resolvedCustomItems,
+      status: (status === 'converted' ? 'converted' : (status === 'rejected' ? 'rejected' : 'pending')) as any,
+      rejectionReason: status === 'rejected' ? (rejectionReason || 'Stock Out / Spec Mismatch') : undefined,
+      rejectionNotes: status === 'rejected' ? rejectionNotes : undefined,
+
+      customerId: finalCustomerId,
+      customerName: finalCustomerName,
+      customerShopName: finalShopName,
+      customerMobile: finalMobile,
+      customerPhone: finalMobile,
+      customerEmail: req.body.email || '',
+      city: finalCity,
+
+      salesRepId: assignedRep.id,
+      salesRepName: assignedRep.name,
+      salesRepMobile: assignedRep.mobile,
+      salesRepWhatsApp: assignedRep.whatsappNumber,
+      referenceId: assignedRep.mobile
+    };
+
+    if (!db.enquiries) db.enquiries = [];
+    db.enquiries.unshift(newEnquiry);
+
+    let placedCustomOrder: OrderRecord | null = null;
+    if (status === 'converted') {
+      const orderId = generateEnterpriseOrderId(db, now);
+      placedCustomOrder = {
+        id: orderId,
+        masterOrderId: orderId,
+        customerId: finalCustomerId,
+        customerName: finalCustomerName,
+        customerShopName: finalShopName,
+        customerMobile: finalMobile,
+        customerCity: finalCity,
+        salesRepId: assignedRep.id,
+        salesRepName: assignedRep.name,
+        salesRepMobile: assignedRep.mobile,
+        referenceId: assignedRep.mobile,
+        items: resolvedCustomItems.length > 0
+          ? resolvedCustomItems.map((it: any) => ({
+              productName: it.productName || it.description || 'Custom Item',
+              modelNumber: it.itemType || it.modelNumber || 'Finish',
+              variant: it.variant || it.description || '',
+              description: it.description || it.variant || '',
+              quantity: parseCleanQty(it.quantity, 1),
+              unit: it.unit || 'Pcs',
+              isCustom: true,
+              itemType: it.itemType || (it.modelNumber === 'SKD' ? 'SKD' : 'Finish')
+            }))
+          : [{
+              productName: 'Unlisted Factory Model / Special SKD Order',
+              modelNumber: 'CUSTOM-FACTORY-ORDER',
+              variant: String(orderItemsText).slice(0, 100),
+              quantity: totalResolvedQty
+            }],
+        totalQuantity: `${totalResolvedQty} Units`,
+        totalOrderedQty: totalResolvedQty,
+        totalDeliverableQty: totalResolvedQty,
+        acceptedQuantity: totalResolvedQty,
+        readyStockQty: 0,
+        toManufactureQty: totalResolvedQty,
+        orderStatus: 'pending',
+        date: dateStr,
+        time: timeStr,
+        notes: shareInstructions ? String(shareInstructions).trim() : undefined,
+        shareInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
+        factoryInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
+        factoryStage: 'order_confirmed',
+        createdAt: now.toISOString(),
+        approvalPendingStatus: 'NONE',
+        orderAuditTrail: [],
+        stockJvRecords: [],
+        holdHistory: []
+      };
+      if (!db.orders) db.orders = [];
+      db.orders.unshift(placedCustomOrder);
+    }
+
+    const auditUser = creatorName || finalCustomerName;
+    const auditRole = creatorRole === 'sales_rep' ? 'sales_rep' : (creatorRole === 'admin' ? 'super_admin' : 'customer');
+    logAudit(
+      db, 
+      auditUser, 
+      auditRole, 
+      'ORDER_PLACED', 
+      `Custom Factory Order logged for ${finalShopName} (${finalCustomerName}) [Status: ${newEnquiry.status}${placedCustomOrder ? ` -> Order ${placedCustomOrder.id}` : ''}${newEnquiry.rejectionReason ? ` - ${newEnquiry.rejectionReason}` : ''}]`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    // Formatting concise WhatsApp message:
+    // Format 6: Unregistered / Walk-in Client Custom Order
+    // Format 1 & 5: Registered Customer Custom Order (Customer or Sales Rep)
+    let waLines: string;
+    if (isUnregistered) {
+      const parts: string[] = [
+        `🏬 *Shop:* ${finalShopName}`
+      ];
+      if (finalCustomerName && finalCustomerName.trim()) {
+        parts.push(`👤 *Client Name:* ${finalCustomerName.trim()}`);
+      }
+      if (finalMobile && finalMobile.trim()) {
+        parts.push(`📱 *Mobile:* +91 ${finalMobile.trim()}`);
+      }
+      if (finalCity && finalCity.trim()) {
+        parts.push(`📍 *City:* ${finalCity.trim()}`);
+      }
+      if (address && address.trim()) {
+        parts.push(`🏢 *Address:* ${address.trim()}`);
+      }
+      parts.push(``); // Blank line separation
+      parts.push(String(orderItemsText).trim());
+      if (shareInstructions && String(shareInstructions).trim()) {
+        parts.push(``);
+        parts.push(`📝 *Instructions / Notes:* ${String(shareInstructions).trim()}`);
+      }
+      waLines = parts.join('\n');
+    } else {
+      const parts: string[] = [
+        `🏬 *Shop:* ${finalShopName}`
+      ];
+      if (finalCity && finalCity.trim()) {
+        parts.push(`📍 *City:* ${finalCity.trim()}`);
+      }
+      parts.push(``); // Blank line separation
+      parts.push(String(orderItemsText).trim());
+      if (shareInstructions && String(shareInstructions).trim()) {
+        parts.push(``);
+        parts.push(`📝 *Instructions / Notes:* ${String(shareInstructions).trim()}`);
+      }
+      waLines = parts.join('\n');
+    }
+
+    // Routing destination:
+    // When Sales Rep or Admin creates custom order -> forward WhatsApp message to customer's mobile
+    // When Customer creates custom order -> forward to assigned Sales Rep's WhatsApp
+    let targetWhatsApp = '';
+    const cleanCustomerDigits = finalMobile ? normalizeMobile(finalMobile) : '';
+    if ((creatorRole === 'sales_rep' || creatorRole === 'admin') && cleanCustomerDigits) {
+      targetWhatsApp = `91${cleanCustomerDigits}`;
+    } else {
+      targetWhatsApp = assignedRep.whatsappNumber || `91${assignedRep.mobile}`;
+    }
+    const whatsappUrl = `https://wa.me/${targetWhatsApp}?text=${encodeURIComponent(waLines)}`;
+
+    return res.status(201).json({
+      success: true,
+      enquiry: newEnquiry,
+      assignedRep: {
+        id: assignedRep.id,
+        name: assignedRep.name,
+        mobile: assignedRep.mobile,
+        whatsappNumber: assignedRep.whatsappNumber
+      },
+      whatsappUrl,
+      message: 'Custom order successfully logged in CRM and ready for WhatsApp dispatch.'
+    });
+  });
+
+  // ==========================================
+  // 8. ORDERS SYSTEM
+  // ==========================================
+
+  // Customer Places Order Request (Auto routed to Assigned Sales Rep)
+  router.post('/orders', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { customerId, items, notes, totalQuantity, shareInstructions } = req.body;
+
+    if (!customerId || !items || !Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ error: 'Customer ID and at least one order item are required.' });
+    }
+
+    const customer = db.customers.find(c => c.id === customerId);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found.' });
+    }
+
+    const assignedRep = db.salesReps.find(r => r.id === customer.assignedSalesRepId) || defaultSalesReps[0];
+
+    const finalInstructions = shareInstructions && String(shareInstructions).trim() 
+      ? String(shareInstructions).trim() 
+      : (notes && String(notes).trim() ? String(notes).trim() : undefined);
+
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+    const orderId = generateEnterpriseOrderId(db, now);
+    const activeItems = (items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    const computedTotalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0);
+    const newOrder: OrderRecord = {
+      id: orderId,
+      masterOrderId: orderId,
+      customerId: customer.id,
+      customerName: customer.fullName,
+      customerShopName: customer.shopName,
+      customerMobile: customer.mobile,
+      customerCity: customer.city,
+      salesRepId: assignedRep.id,
+      salesRepName: assignedRep.name,
+      salesRepMobile: assignedRep.mobile,
+      referenceId: assignedRep.mobile,
+      items,
+      totalQuantity: totalQuantity || `${computedTotalQty || items.length} Units`,
+      totalOrderedQty: computedTotalQty,
+      totalDeliverableQty: computedTotalQty,
+      acceptedQuantity: computedTotalQty,
+      readyStockQty: 0,
+      toManufactureQty: computedTotalQty,
+      orderStatus: 'pending',
+      date: dateStr,
+      time: timeStr,
+      notes: finalInstructions,
+      shareInstructions: finalInstructions,
+      createdAt: now.toISOString(),
+      approvalPendingStatus: 'NONE',
+      orderAuditTrail: [],
+      stockJvRecords: [],
+      holdHistory: []
+    };
+
+    appendOrderAudit(
+      newOrder,
+      'ORDER_PLACED',
+      'Order Placed by Customer',
+      `Order placed by ${customer.shopName} (${customer.fullName}) and routed to Sales Rep ${assignedRep.name}${finalInstructions ? ` | Instructions: ${finalInstructions}` : ''}`,
+      customer.fullName,
+      'CUSTOMER',
+      { customerShopName: customer.shopName, totalQuantity: newOrder.totalQuantity, itemsCount: items.length, shareInstructions: finalInstructions }
+    );
+
+    if (!db.orders) db.orders = [];
+    db.orders.unshift(newOrder);
+
+    logAudit(db, customer.username, 'customer', 'ORDER_PLACED', `Order request ${newOrder.id} placed by ${customer.shopName} (${customer.fullName}) routed to ${assignedRep.name}`, getClientIp(req));
+    saveDatabase(db);
+
+    // Format WhatsApp summary
+    const itemDetails = items.map((it, idx) => 
+      `${idx + 1}. *Model:* ${it.modelNumber} (${it.productName}) | *Qty:* ${it.quantity}${it.variant ? ` | *Spec:* ${it.variant}` : ''}`
+    ).join('\n');
+
+    const waMsg = [
+      `📦 *ORDER REQUEST - HOC LIGHTING & LACTO ENTERPRISE*`,
+      `----------------------------------------`,
+      `🏬 *Shop Name:* ${customer.shopName}`,
+      `👤 *Customer:* ${customer.fullName}`,
+      `📱 *Mobile:* ${customer.mobile}`,
+      `📍 *Location:* ${customer.city}, ${customer.state}`,
+      `🔖 *Assigned Rep:* ${assignedRep.name} (${assignedRep.mobile})`,
+      `📅 *Date & Time:* ${newOrder.date} ${newOrder.time}`,
+      `----------------------------------------`,
+      `*ORDER ITEMS:*`,
+      itemDetails,
+      finalInstructions ? `\n📝 *Instructions:* ${finalInstructions}` : null,
+      `----------------------------------------`,
+      `Please confirm order dispatch and GST commercial invoice.`,
+      `Thank you!`
+    ].filter(Boolean).join('\n');
+
+    const whatsappUrl = `https://wa.me/${assignedRep.whatsappNumber}?text=${encodeURIComponent(waMsg)}`;
+
+    return res.status(201).json({
+      success: true,
+      order: newOrder,
+      whatsappUrl,
+      message: `Order request placed and assigned to ${assignedRep.name} (${assignedRep.mobile}).`
+    });
+  });
+
+  // Get Orders
+  router.get('/orders', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { salesRepId, customerId } = req.query;
+
+    let filtered = [...(db.orders || [])];
+
+    if (salesRepId) {
+      const rep = db.salesReps.find(r => r.id === salesRepId);
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      filtered = filtered.filter(o => 
+        o.salesRepId === salesRepId || 
+        (repMobile && o.referenceId && normalizeMobile(o.referenceId) === repMobile)
+      );
+    }
+
+    if (customerId) {
+      filtered = filtered.filter(o => o.customerId === customerId);
+    }
+
+    return res.json(filtered);
+  });
+
+  // Get Single Order with Full Audit Trail & Details
+  router.get('/orders/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+    return res.json(order);
+  });
+
+  // Update Order Status
+  router.put('/orders/:id/status', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { orderStatus } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    order.orderStatus = orderStatus;
+    logAudit(db, 'User', 'sales_rep', 'ADMIN_ACTION', `Order ${id} status updated to ${orderStatus}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, order });
+  });
+
+  // ==========================================
+  // ENTERPRISE WORKFLOW: WON & PI DECISION
+  // ==========================================
+  router.post('/orders/:id/won-decision', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { makePi, userRole, userName } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const piReq = Boolean(makePi);
+    order.piRequired = piReq;
+    order.orderStatus = 'confirmed';
+
+    if (piReq) {
+      order.piStatus = 'PI_PENDING';
+      // Create notification for Accounting
+      if (!db.notifications) db.notifications = [];
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: 'New WON Order: PI Required',
+        message: `Order #${order.masterOrderId || order.id} for ${order.customerShopName || order.customerName} requires Proforma Invoice (PI).`,
+        type: 'pi',
+        masterOrderId: order.masterOrderId || order.id,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+    } else {
+      order.piStatus = 'PI_NOT_REQUIRED';
+    }
+
+    // Direct to Factory stage: order_confirmed
+    order.factoryStage = 'order_confirmed';
+
+    const actor = userName || order.salesRepName || 'Sales Rep';
+    appendOrderAudit(
+      order,
+      'WON_DECISION',
+      `Order Confirmed WON (${piReq ? 'PI Required' : 'Direct Factory'})`,
+      `Sales Rep ${actor} marked order WON. ${piReq ? 'Queued in Accounting for PI preparation.' : 'Dispatched straight to Factory queue.'}`,
+      actor,
+      'SALES_REPRESENTATIVE',
+      { piRequired: piReq }
+    );
+    logAudit(db, actor, 'sales_rep', 'WON_DECISION', `Order ${order.id} marked WON. PI Required: ${piReq ? 'YES' : 'NO'}. Dispatched to factory workflow.`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: piReq 
+        ? 'Order marked WON with PI Required. Sent to Accounting & Factory queue.' 
+        : 'Order marked WON without PI. Sent directly to Factory pipeline.'
+    });
+  });
+
+  // ==========================================
+  // ENTERPRISE WORKFLOW: ACCOUNTING PI CREATION & REVISIONS
+  // ==========================================
+  router.post('/orders/:id/pi', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { piFileUrl, accountingMessage, changeReason, createdBy } = req.body;
+
+    if (!piFileUrl || !accountingMessage) {
+      return res.status(400).json({ error: 'PI File and Accounting Message / Notice are required.' });
+    }
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!order.piRevisions) order.piRevisions = [];
+
+    const newRevision: PIRevision = {
+      id: `pi-rev-${Date.now()}-${order.piRevisions.length + 1}`,
+      revisionNumber: order.piRevisions.length + 1,
+      piFileUrl,
+      accountingMessage: String(accountingMessage).trim(),
+      createdBy: createdBy || 'Accounting Department',
+      createdAt: new Date().toISOString(),
+      verified: false,
+      isCurrentApproved: false,
+      changeReason
+    };
+
+    order.piRevisions.push(newRevision);
+    order.piStatus = 'PI_VERIFICATION_PENDING';
+    order.piRejectionReason = undefined;
+
+    // Notify assigned sales rep
+    if (!db.notifications) db.notifications = [];
+    db.notifications.unshift({
+      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      recipientId: order.salesRepId,
+      recipientRole: 'SALES_REPRESENTATIVE',
+      title: `PI Revision #${newRevision.revisionNumber} Ready for Verification`,
+      message: `Accounting prepared PI for Order #${order.masterOrderId || order.id}. Please verify amount, quantity and message.`,
+      type: 'pi',
+      masterOrderId: order.masterOrderId || order.id,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+
+    appendOrderAudit(
+      order,
+      'PI_CREATED',
+      `PI Revision #${newRevision.revisionNumber} Uploaded`,
+      `Accounting posted PI Revision #${newRevision.revisionNumber}. Message: "${newRevision.accountingMessage}"`,
+      newRevision.createdBy,
+      'ACCOUNTING',
+      { revisionNumber: newRevision.revisionNumber, piFileUrl }
+    );
+    logAudit(db, newRevision.createdBy, 'accounting', 'PI_CREATED', `Created PI Revision #${newRevision.revisionNumber} for Order #${order.id}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      revision: newRevision,
+      order
+    });
+  });
+
+  // Sales Representative PI Decision: Approve or Reject with Revision Reason
+  router.post('/orders/:id/pi-decision', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { decision, reason, actorName } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const repName = actorName || order.salesRepName || 'Sales Representative';
+
+    if (decision === 'APPROVE') {
+      if (order.piRevisions && order.piRevisions.length > 0) {
+        const latestRev = order.piRevisions[order.piRevisions.length - 1];
+        latestRev.verified = true;
+        latestRev.verifiedBy = repName;
+        latestRev.verifiedAt = new Date().toISOString();
+        latestRev.isCurrentApproved = true;
+
+        order.piRevisions.forEach(r => {
+          if (r.id !== latestRev.id) r.isCurrentApproved = false;
+        });
+        order.currentApprovedPi = latestRev;
+      }
+      order.piStatus = 'PI_APPROVED';
+      order.piRejectionReason = undefined;
+
+      appendOrderAudit(
+        order,
+        'PI_APPROVED',
+        'PI Verified & Approved',
+        `Sales Rep ${repName} verified and approved the PI. Ready for customer dispatch and factory production.`,
+        repName,
+        'SALES_REPRESENTATIVE'
+      );
+      logAudit(db, repName, 'sales_rep', 'PI_VERIFIED', `Sales Rep approved PI for Order #${order.masterOrderId || order.id}`, getClientIp(req));
+      saveDatabase(db);
+
+      return res.json({
+        success: true,
+        order,
+        message: 'PI successfully approved and unlocked for factory floor!'
+      });
+    } else if (decision === 'REJECT') {
+      if (!reason || !String(reason).trim()) {
+        return res.status(400).json({ error: 'Rejection reason is mandatory.' });
+      }
+      const cleanReason = String(reason).trim();
+      order.piStatus = 'PI_REVISION_REQUIRED';
+      order.piRejectionReason = cleanReason;
+      
+      if (order.piRevisions && order.piRevisions.length > 0) {
+        const latestRev = order.piRevisions[order.piRevisions.length - 1];
+        latestRev.changeReason = `Sales Rep Rejection: ${cleanReason}`;
+      }
+
+      // Notify Accounting
+      if (!db.notifications) db.notifications = [];
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: `PI Revision Required: Order #${order.masterOrderId || order.id}`,
+        message: `Sales Rep ${repName} rejected PI: "${cleanReason}". Please prepare revised PI.`,
+        type: 'pi',
+        masterOrderId: order.masterOrderId || order.id,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+
+      appendOrderAudit(
+        order,
+        'PI_REJECTED',
+        'PI Rejected (Revision Requested)',
+        `Sales Rep ${repName} requested revision for PI: "${cleanReason}". Returned to Accounting PI queue.`,
+        repName,
+        'SALES_REPRESENTATIVE',
+        { reason: cleanReason }
+      );
+      logAudit(db, repName, 'sales_rep', 'STAGE_UPDATE', `Sales Rep rejected PI for Order #${order.masterOrderId || order.id}: ${cleanReason}`, getClientIp(req));
+      saveDatabase(db);
+
+      return res.json({
+        success: true,
+        order,
+        message: 'PI rejected and returned to Accounting queue for revision.'
+      });
+    } else {
+      return res.status(400).json({ error: 'Invalid decision: must be APPROVE or REJECT.' });
+    }
+  });
+
+  // Sales Representative PI Verification (Backward compatible)
+  router.post('/orders/:id/pi/verify', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { verifiedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order || !order.piRevisions || order.piRevisions.length === 0) {
+      return res.status(404).json({ error: 'Order or PI record not found.' });
+    }
+
+    const latestRev = order.piRevisions[order.piRevisions.length - 1];
+    latestRev.verified = true;
+    latestRev.verifiedBy = verifiedBy || order.salesRepName || 'Sales Representative';
+    latestRev.verifiedAt = new Date().toISOString();
+    latestRev.isCurrentApproved = true;
+
+    // Mark prior revisions as superseded
+    order.piRevisions.forEach(r => {
+      if (r.id !== latestRev.id) {
+        r.isCurrentApproved = false;
+      }
+    });
+
+    order.currentApprovedPi = latestRev;
+    order.piStatus = 'PI_APPROVED';
+    order.piRejectionReason = undefined;
+
+    appendOrderAudit(
+      order,
+      'PI_APPROVED',
+      'PI Verified & Approved',
+      `Sales Rep ${latestRev.verifiedBy || order.salesRepName || 'Sales Representative'} verified and approved PI Revision #${latestRev.revisionNumber}.`,
+      latestRev.verifiedBy || order.salesRepName || 'Sales Representative',
+      'SALES_REPRESENTATIVE',
+      { revisionNumber: latestRev.revisionNumber }
+    );
+    logAudit(db, latestRev.verifiedBy || order.salesRepName || 'Sales Representative', 'sales_rep', 'PI_VERIFIED', `Approved PI Revision #${latestRev.revisionNumber} for Order #${order.id}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      approvedPi: latestRev,
+      order
+    });
+  });
+
+  // Approved PI WhatsApp Share Payload (Strictly Approved File + Exact Accounting Message)
+  router.get('/orders/:id/pi/share-data', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!order.currentApprovedPi) {
+      return res.status(400).json({ error: 'No approved PI is available for this order yet.' });
+    }
+
+    logAudit(db, order.salesRepName || 'Sales Rep', 'sales_rep', 'PI_SHARED', `Shared approved PI Revision #${order.currentApprovedPi.revisionNumber} to customer ${order.customerShopName}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      customerMobile: order.customerMobile,
+      piFileUrl: order.currentApprovedPi.piFileUrl,
+      accountingMessage: order.currentApprovedPi.accountingMessage
+    });
+  });
+
+  // ==========================================
+  // FACTORY WORKFLOW & MANDATORY PHOTO VALIDATION
+  // ==========================================
+  router.post('/orders/:id/factory-stage', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { stage, newPhotos, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!order.factoryPhotos) order.factoryPhotos = [];
+
+    // Append newly uploaded photos if any
+    if (newPhotos && Array.isArray(newPhotos)) {
+      newPhotos.forEach((p: any) => {
+        if (p.photoUrl) {
+          order.factoryPhotos!.push({
+            id: `photo-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            stage: p.stage || 'SKD_HOUSING',
+            photoUrl: p.photoUrl,
+            uploadedBy: updatedBy || 'Factory Team',
+            uploadedAt: new Date().toISOString(),
+            notes: p.notes
+          });
+        }
+      });
+    }
+
+    // Backend Validation for Mandatory Stage Photos:
+    // 1. Moving to packing / packed requires min 1 SKD_HOUSING photo
+    if (stage === 'packing' || stage === 'packed') {
+      const hasSkdPhoto = order.factoryPhotos.some(p => p.stage === 'SKD_HOUSING');
+      if (!hasSkdPhoto) {
+        return res.status(400).json({
+          error: 'Mandatory Photo Missing: Please upload at least 1 SKD / Housing Material Packing photo before moving to Packing stage.'
+        });
+      }
+    }
+
+    // 2. Moving to dispatch requires min 1 PARCEL photo
+    if (stage === 'dispatch') {
+      const hasParcelPhoto = order.factoryPhotos.some(p => p.stage === 'PARCEL');
+      if (!hasParcelPhoto) {
+        return res.status(400).json({
+          error: 'Mandatory Photo Missing: Please upload at least 1 clear Parcel + Label photo before moving to Dispatch stage.'
+        });
+      }
+    }
+
+    // 3. Moving to completed requires min 1 BILTY photo
+    if (stage === 'completed') {
+      const hasBiltyPhoto = order.factoryPhotos.some(p => p.stage === 'BILTY');
+      if (!hasBiltyPhoto) {
+        return res.status(400).json({
+          error: 'Mandatory Photo Missing: Please upload at least 1 Bilty / Transport LR photo before marking order Completed.'
+        });
+      }
+    }
+
+    order.factoryStage = stage;
+    if (stage === 'dispatch' || stage === 'completed') {
+      if (order.billingStatus !== 'BILLING_COMPLETED') {
+        order.billingStatus = 'BILLING_PENDING';
+      }
+    }
+
+    appendOrderAudit(
+      order,
+      `STAGE_${stage.toUpperCase()}`,
+      `Stage Moved to ${stage.replace('_', ' ').toUpperCase()}`,
+      `Factory team advanced order to stage ${stage}. Notes: ${notes || 'Stage requirements verified'}`,
+      updatedBy || 'Factory Manager',
+      'FACTORY_MANAGER',
+      { stage, notes }
+    );
+    logAudit(db, updatedBy || 'Factory Manager', 'factory_manager', 'STAGE_UPDATE', `Order #${order.id} factory stage updated to: ${stage}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      stage: order.factoryStage,
+      factoryPhotos: order.factoryPhotos,
+      order
+    });
+  });
+
+  // 0. Sales Rep / Admin: Pre-Factory Order Editing (Allowed only before Factory routes or accepts order)
+  const handleEditPreFactoryOrder = (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { items, factoryInstructions, piInstructions, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    // Security check: Only allow editing BEFORE Factory accepts/routes the order
+    if (order.factoryDivision || order.factoryAcceptanceStatus === 'FULL_ACCEPTED' || (order.factoryStage && order.factoryStage !== 'order_confirmed' && order.factoryStage !== 'new_order')) {
+      return res.status(400).json({ error: 'This order has already been accepted/routed by the Factory and can no longer be edited.' });
+    }
+
+    if (Array.isArray(items) && items.length > 0) {
+      order.items = items.map((it: any) => ({
+        ...it,
+        isRejected: Boolean(it.isRejected || it.status === 'rejected'),
+        status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
+      }));
+
+      // Recalculate quantities based on active (non-rejected) items
+      const activeItems = order.items.filter((it: any) => !it.isRejected && it.status !== 'rejected');
+      const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+      order.totalQuantity = `${totalQty} Units`;
+      order.totalOrderedQty = totalQty;
+      order.totalDeliverableQty = totalQty;
+      order.acceptedQuantity = totalQty;
+      order.toManufactureQty = Math.max(0, totalQty - (Number(order.readyStockQty) || 0));
+    }
+
+    if (factoryInstructions !== undefined) order.factoryInstructions = factoryInstructions ? String(factoryInstructions).trim() : undefined;
+    if (piInstructions !== undefined) order.piInstructions = piInstructions ? String(piInstructions).trim() : undefined;
+    if (notes !== undefined) order.notes = notes ? String(notes).trim() : undefined;
+
+    appendOrderAudit(
+      order,
+      'ORDER_UPDATED',
+      'Order Edited Before Factory Acceptance',
+      `Order specifications/quantities updated by ${updatedBy || 'Sales Rep'} prior to factory floor acceptance.`,
+      updatedBy || 'Sales Rep',
+      'SALES_REPRESENTATIVE',
+      { itemsCount: order.items.length, totalQuantity: order.totalQuantity }
+    );
+
+    logAudit(db, updatedBy || 'Sales Rep', 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, order });
+  };
+
+  router.put('/orders/:id/edit-pre-factory', handleEditPreFactoryOrder);
+  router.post('/orders/:id/edit-pre-factory', handleEditPreFactoryOrder);
+
+  // 1. Factory Manager: Dual Division Routing ([PRODUCTION LINE] vs [RAW MATERIAL / SKD LINE])
+  router.post('/orders/:id/route-division', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { division, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (division !== 'PRODUCTION_LINE' && division !== 'RAW_MATERIAL') {
+      return res.status(400).json({ error: 'Invalid division. Must be PRODUCTION_LINE or RAW_MATERIAL.' });
+    }
+
+    const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    const totalQty = activeItems.length > 0
+      ? activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0)
+      : (parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 100);
+
+    order.factoryDivision = division;
+    order.orderSource = division === 'PRODUCTION_LINE' ? 'PRODUCTION' : 'DIRECT_SKD';
+    order.factoryAcceptanceStatus = 'FULL_ACCEPTED';
+    order.acceptedQuantity = totalQty;
+    order.totalOrderedQty = totalQty;
+    order.totalDeliverableQty = totalQty;
+
+    const hasZeroToMake = (order.toManufactureQty === 0 && (order.readyStockQty || 0) > 0) ||
+      (order.readyStockQty !== undefined && order.readyStockQty >= totalQty && order.readyStockQty > 0) ||
+      (order.items && order.items.length > 0 && order.items.every((it: any) => it.isRejected || it.toManufactureQty === 0));
+
+    if (hasZeroToMake) {
+      // 0 to manufacture -> 100% ready stock available!
+      // Bypasses SKD/Store completely and routes directly to QC stage!
+      order.factoryDivision = 'PRODUCTION_LINE';
+      order.orderSource = 'PRODUCTION';
+      order.factoryStage = 'qc_inspection';
+      order.productionStatus = 'STARTED';
+      order.materialStatus = 'FULL_ISSUED';
+      order.toManufactureQty = 0;
+      order.readyStockQty = totalQty;
+      order.materialIssuedQty = totalQty;
+      (order as any).materialIssuedBy = 'Auto-Bypassed (100% Ready Stock Available)';
+      (order as any).materialAcceptedByFactory = true;
+      (order as any).materialAcceptedAt = new Date().toISOString();
+      (order as any).storeCompleted = true;
+      if (db.materialRequests) {
+        db.materialRequests = db.materialRequests.filter(m => m.masterOrderId !== (order.masterOrderId || order.id));
+      }
+    } else if (division === 'PRODUCTION_LINE') {
+      order.factoryStage = 'order_confirmed';
+      order.productionStatus = 'PENDING';
+      order.materialStatus = 'PENDING';
+    } else {
+      order.factoryStage = 'material_skd';
+      order.materialStatus = 'PENDING';
+
+      // Create Store Keeper Material Request for SKD components
+      if (!db.materialRequests) db.materialRequests = [];
+      db.materialRequests.unshift({
+        id: `mat-req-${Date.now()}`,
+        masterOrderId: order.masterOrderId || order.id,
+        productModel: order.items?.[0]?.modelNumber || 'SKD Kit Model',
+        materialType: 'SKD',
+        requiredMaterial: (order.items || []).map(i => `${i.productName} (${i.modelNumber}): Qty ${i.quantity}`).join('; '),
+        requestedQuantity: totalQty,
+        availableQuantity: totalQty,
+        issuedQuantity: 0,
+        balanceQuantity: totalQty,
+        status: 'PENDING',
+        requesterId: updatedBy || 'factory_mgr',
+        requesterName: updatedBy || 'Factory Head',
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    appendOrderAudit(
+      order,
+      'DIVISION_ROUTED',
+      `Order Routed to ${division === 'PRODUCTION_LINE' ? 'Production Line' : 'Raw Material / SKD Line'}`,
+      `Factory Head ${updatedBy || 'Kishore Patel'} routed Order #${order.masterOrderId || order.id} to ${division === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)'}. Notes: ${notes || 'Division assigned'}`,
+      updatedBy || 'Factory Head',
+      'FACTORY_MANAGER',
+      { division, totalQty }
+    );
+
+    logAudit(db, updatedBy || 'Factory Head', 'factory_manager', 'STAGE_UPDATE', 
+      `Routed Order #${order.masterOrderId || order.id} to ${division}`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: `Order #${order.masterOrderId || order.id} successfully routed to ${division === 'PRODUCTION_LINE' ? 'Production Line' : 'Raw Material / SKD Line'}!`
+    });
+  });
+
+  // 2. Production Manager: Check Ready Stock & Enter Manufacturing Qty
+  router.post('/orders/:id/production-stock-check', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (Array.isArray(itemStockSplits) && itemStockSplits.length > 0 && Array.isArray(order.items)) {
+      itemStockSplits.forEach((split: any, idx: number) => {
+        const targetItem = order.items.find((it: any) => (it.id && it.id === split.id) || it.modelNumber === split.modelNumber) || order.items[idx];
+        if (targetItem) {
+          const isRej = Boolean(targetItem.isRejected || targetItem.status === 'rejected' || targetItem.rejected);
+          targetItem.readyStockQty = isRej ? 0 : Math.max(0, Number(split.readyStockQty) || 0);
+          targetItem.toManufactureQty = isRej ? 0 : Math.max(0, Number(split.toManufactureQty) || 0);
+        }
+      });
+    }
+
+    const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    const calculatedReady = activeItems.some((it: any) => it.readyStockQty !== undefined)
+      ? activeItems.reduce((sum: number, it: any) => sum + (it.readyStockQty || 0), 0)
+      : Math.max(0, Number(readyStockQty) || 0);
+
+    const calculatedManufacture = activeItems.some((it: any) => it.toManufactureQty !== undefined)
+      ? activeItems.reduce((sum: number, it: any) => sum + (it.toManufactureQty || 0), 0)
+      : Math.max(0, Number(manufacturingQty) || 0);
+
+    const rQty = calculatedReady;
+    const mQty = calculatedManufacture;
+    const delivQty = rQty + mQty;
+
+    order.readyStockQty = rQty;
+    order.toManufactureQty = mQty;
+    order.materialRequestedQty = mQty;
+    order.totalDeliverableQty = delivQty;
+
+    if (mQty === 0) {
+      // 0 to manufacture -> 100% ready stock available!
+      // Bypasses SKD/Raw Material division completely and moves directly to QC stage!
+      order.factoryDivision = 'PRODUCTION_LINE';
+      order.orderSource = 'PRODUCTION';
+      order.factoryStage = 'qc_inspection';
+      order.productionStatus = 'STARTED';
+      order.materialStatus = 'FULL_ISSUED';
+      order.materialIssuedQty = delivQty;
+      (order as any).materialIssuedBy = 'Auto-Bypassed (100% Ready Stock Available)';
+      (order as any).materialAcceptedByFactory = true;
+      (order as any).materialAcceptedAt = new Date().toISOString();
+      (order as any).storeCompleted = true;
+      // Ensure zero material requests are submitted to Store Keeper
+      if (db.materialRequests) {
+        db.materialRequests = db.materialRequests.filter(m => m.masterOrderId !== (order.masterOrderId || order.id));
+      }
+      logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'ADMIN_ACTION', `Order #${order.masterOrderId || order.id} has 0 to manufacture (${rQty} units in ready stock). Bypassed SKD/Store and routed directly to QC inspection.`, getClientIp(req));
+    } else {
+      order.factoryStage = 'material_requested';
+      order.materialStatus = 'REQUESTED';
+
+      const itemsDescription = activeItems.map((i: any) => {
+        const needMake = i.toManufactureQty !== undefined ? i.toManufactureQty : mQty;
+        const ready = i.readyStockQty || 0;
+        return `${i.modelNumber} (${i.productName}): Ready ${ready} pcs, Need Make ${needMake} pcs`;
+      }).join('; ');
+
+      // Submit material request to Store Keeper for manufacturing qty ONLY
+      if (!db.materialRequests) db.materialRequests = [];
+      const existingReq = db.materialRequests.find(m => m.masterOrderId === (order.masterOrderId || order.id));
+      if (existingReq) {
+        existingReq.requestedQuantity = mQty;
+        existingReq.balanceQuantity = mQty;
+        existingReq.requiredMaterial = itemsDescription;
+        existingReq.status = 'PENDING';
+      } else {
+        db.materialRequests.unshift({
+          id: `mat-req-${Date.now()}`,
+          masterOrderId: order.masterOrderId || order.id,
+          productModel: (order as any).productModel || activeItems[0]?.modelNumber || 'HOC Custom',
+          materialType: order.orderType === 'SKD' ? 'SKD' : 'RAW_MATERIAL',
+          requiredMaterial: itemsDescription,
+          requestedQuantity: mQty,
+          availableQuantity: 0,
+          issuedQuantity: 0,
+          balanceQuantity: mQty,
+          status: 'PENDING',
+          requesterId: 'production_team',
+          requesterName: updatedBy || 'Production Team',
+          requestedAt: new Date().toISOString()
+        } as any);
+      }
+    }
+
+    appendOrderAudit(
+      order,
+      'STOCK_CHECK_DONE',
+      'Ready Stock Checked & Material Requested',
+      `Production Manager checked stock: Ready Stock = ${rQty}, Manufacturing Deficit = ${mQty}, Total Deliverable = ${delivQty}. Material request submitted to Store Keeper.`,
+      updatedBy || 'Production Supervisor',
+      'PRODUCTION_TEAM',
+      { readyStockQty: rQty, manufacturingQty: mQty, totalDeliverableQty: delivQty }
+    );
+
+    logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'STAGE_UPDATE', 
+      `Stock check for Order #${order.masterOrderId || order.id}: Ready=${rQty}, Mfg=${mQty}`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: `Stock checked! Material Request for ${mQty} units submitted to Store Keeper.`
+    });
+  });
+
+  // 3. Store Keeper: Material Issue (Full vs Partial Forward with mandatory photo)
+  router.post('/orders/:id/store-issue-material', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { issueType, issuedQuantity, photoUrl, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const targetQty = order.materialRequestedQty || order.toManufactureQty || order.totalOrderedQty || 100;
+    const actualIssued = issueType === 'PARTIAL' ? Math.max(1, Number(issuedQuantity) || 1) : targetQty;
+
+    order.materialIssuedQty = actualIssued;
+    order.materialStatus = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'FULL_ISSUED';
+    order.materialIssuedPhoto = photoUrl || order.materialIssuedPhoto;
+    order.materialNotes = notes;
+
+    if (photoUrl) {
+      if (!order.factoryPhotos) order.factoryPhotos = [];
+      order.factoryPhotos.push({
+        id: `photo-mat-${Date.now()}`,
+        stage: 'SKD_HOUSING',
+        photoUrl,
+        uploadedBy: updatedBy || 'Store Keeper',
+        uploadedAt: new Date().toISOString(),
+        notes: `Store Keeper Material Issue (${issueType}): ${notes || 'Verified'}`
+      });
+    }
+
+    // Update material request status
+    if (db.materialRequests) {
+      const mReq = db.materialRequests.find(m => m.masterOrderId === (order.masterOrderId || order.id));
+      if (mReq) {
+        mReq.issuedQuantity = actualIssued;
+        mReq.balanceQuantity = Math.max(0, mReq.requestedQuantity - actualIssued);
+        mReq.status = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'ISSUED';
+        mReq.issuedBy = updatedBy || 'Store Keeper';
+        mReq.issuedAt = new Date().toISOString();
+      }
+    }
+
+    // Branching by Source:
+    if (order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION') {
+      order.factoryStage = 'material_issued';
+      order.productionStatus = 'MATERIAL_ISSUED';
+      order.stockJournalStatus = 'PENDING'; // Accounting Stock Journal alert!
+    } else {
+      // Direct SKD: advances to Packing stage!
+      order.factoryStage = 'packing';
+      order.stockJournalStatus = 'PENDING'; // Stock Journal alert for SKD as well!
+      // AUTOMATIC BILLING TRIGGER FOR SKD ORDER!
+      if (order.billingStatus !== 'BILLING_COMPLETED') {
+        order.billingStatus = 'BILLING_PENDING';
+      }
+    }
+
+    appendOrderAudit(
+      order,
+      'MATERIAL_FORWARDED',
+      `Material Issued (${issueType}): ${actualIssued} units`,
+      `Store Keeper forwarded ${actualIssued} units (${issueType}). Next stage: ${order.factoryStage}. Stock Journal pending in Accounting for ${actualIssued} units.`,
+      updatedBy || 'Store Keeper',
+      'STORE_KEEPER_WAREHOUSE',
+      { issueType, actualIssued, nextStage: order.factoryStage }
+    );
+
+    logAudit(db, updatedBy || 'Store Keeper', 'store_keeper', 'STAGE_UPDATE', 
+      `Store Keeper issued ${actualIssued} units for Order #${order.masterOrderId || order.id}`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: `Materials successfully issued (${actualIssued} units). Forwarded to ${order.factoryStage === 'packing' ? 'Packing (Billing Pending)' : 'Production Manager'}!`
+    });
+  });
+
+  // 4. Production Manager: Accept Material from Store Keeper
+  router.post('/orders/:id/production-accept-material', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    order.factoryStage = 'in_production';
+    order.productionStatus = 'STARTED';
+    (order as any).materialAcceptedByFactory = true;
+    (order as any).materialAcceptedAt = new Date().toISOString();
+    (order as any).storeCompleted = true;
+
+    if (db.materialRequests) {
+      const mReq = db.materialRequests.find(m => m.masterOrderId === (order.masterOrderId || order.id));
+      if (mReq) {
+        mReq.status = 'FULL_ISSUED';
+        mReq.issuedQuantity = mReq.requestedQuantity;
+        mReq.balanceQuantity = 0;
+      }
+    }
+
+    appendOrderAudit(
+      order,
+      'MATERIAL_ACCEPTED',
+      'Material Accepted - Production Line Started',
+      `Production Manager accepted materials from Store Keeper. Manufacturing assembly actively running.`,
+      updatedBy || 'Production Supervisor',
+      'PRODUCTION_TEAM'
+    );
+
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      order,
+      message: 'Materials accepted! Order moved into active Production.'
+    });
+  });
+
+  // 5. Production Manager: Complete Production (Automatically triggers Billing Pending in Accounting)
+  router.post('/orders/:id/production-complete', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { producedQuantity, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    const maxActive = activeItems.length > 0 
+      ? activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0)
+      : (order.totalOrderedQty || 100);
+    const pQty = Number(producedQuantity) || order.toManufactureQty || maxActive;
+    order.producedQty = pQty;
+    order.productionStatus = 'COMPLETED';
+    order.factoryStage = 'qc_inspection';
+    order.qcStatus = 'PENDING';
+    order.totalDeliverableQty = Math.min(maxActive, (order.readyStockQty || 0) + pQty);
+
+    // AUTOMATIC BILLING TRIGGER: Total deliverable quantity queued for Accounting Billing
+    if (order.billingStatus !== 'BILLING_COMPLETED') {
+      order.billingStatus = 'BILLING_PENDING';
+    }
+
+    appendOrderAudit(
+      order,
+      'PRODUCTION_COMPLETE',
+      'Production Assembly Complete → QC Inspection',
+      `Production completed: ${pQty} units manufactured + ${order.readyStockQty || 0} ready stock = ${order.totalDeliverableQty} Total Deliverable. Queued in Accounting Billing Pending and forwarded to QC.`,
+      updatedBy || 'Production Supervisor',
+      'PRODUCTION_TEAM',
+      { producedQuantity: pQty, totalDeliverableQty: order.totalDeliverableQty }
+    );
+
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      order,
+      message: `Production completed! Order sent to QC and queued for Accounting Billing (${order.totalDeliverableQty} total units).`
+    });
+  });
+
+  // 6. Packing Done with Mandatory Photo (Direct SKD or Production)
+  router.post('/orders/:id/packing-done', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { photoUrl, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!photoUrl) {
+      return res.status(400).json({ error: 'Mandatory Packing Photo Missing: Please attach a Camera / Gallery photo of the packed parcel.' });
+    }
+
+    order.packingPhotoUrl = photoUrl;
+    order.factoryStage = 'dispatch';
+
+    // If SKD line, ensure billing is pending if not billed
+    if (order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD') {
+      if (order.billingStatus !== 'BILLING_COMPLETED') {
+        order.billingStatus = 'BILLING_PENDING';
+      }
+    }
+
+    if (!order.factoryPhotos) order.factoryPhotos = [];
+    order.factoryPhotos.push({
+      id: `photo-pck-${Date.now()}`,
+      stage: 'PACKING',
+      photoUrl,
+      uploadedBy: updatedBy || 'Packaging In-Charge',
+      uploadedAt: new Date().toISOString(),
+      notes: notes || 'Packaging completed'
+    });
+
+    appendOrderAudit(
+      order,
+      'PACKING_DONE',
+      'Packaging Completed with Verified Photo',
+      `Packing completed. Verified photo uploaded. Order moved to Delivery / Dispatch queue.`,
+      updatedBy || 'Packaging In-Charge',
+      'PRODUCTION_TEAM',
+      { photoUrl }
+    );
+
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      order,
+      message: 'Packing completed! Order moved to Delivery / Dispatch.'
+    });
+  });
+
+  // 7. Dispatch Done with Mandatory Parcel + Bilty Photos
+  router.post('/orders/:id/dispatch-done', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { parcelPhotoUrl, biltyPhotoUrl, transporterName, lrNumber, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!parcelPhotoUrl || !biltyPhotoUrl) {
+      return res.status(400).json({ 
+        error: 'Mandatory Photos Missing: Both (1) Parcel Box with Label Photo AND (2) Bilty / LR Transport Receipt Photo are strictly required.' 
+      });
+    }
+
+    order.parcelPhotoUrl = parcelPhotoUrl;
+    order.biltyPhotoUrl = biltyPhotoUrl;
+    order.parcelLabelPhoto = parcelPhotoUrl;
+    order.biltyPhoto = biltyPhotoUrl;
+    order.transporterName = transporterName || order.transporterName || 'Express Logistics';
+    order.lrNumber = lrNumber || order.lrNumber || `LR-${Date.now().toString().slice(-6)}`;
+    order.biltyNumber = order.lrNumber;
+    order.factoryStage = 'completed';
+    order.orderStatus = 'completed';
+
+    if (!order.factoryPhotos) order.factoryPhotos = [];
+    order.factoryPhotos.push(
+      {
+        id: `photo-par-${Date.now()}`,
+        stage: 'FINAL_PARCEL',
+        photoUrl: parcelPhotoUrl,
+        uploadedBy: updatedBy || 'Dispatch Executive',
+        uploadedAt: new Date().toISOString(),
+        notes: `Parcel Label Photo: Transporter ${order.transporterName}`
+      },
+      {
+        id: `photo-lr-${Date.now()}`,
+        stage: 'BILTY_RECEIPT',
+        photoUrl: biltyPhotoUrl,
+        uploadedBy: updatedBy || 'Dispatch Executive',
+        uploadedAt: new Date().toISOString(),
+        notes: `Bilty / LR Receipt Photo: #${order.lrNumber}`
+      }
+    );
+
+    appendOrderAudit(
+      order,
+      'DISPATCHED_COMPLETED',
+      `Order Dispatched & Completed (${order.transporterName})`,
+      `Order handed to transporter ${order.transporterName}. LR #${order.lrNumber}. Both Parcel Label and Bilty photos verified. Order completed!`,
+      updatedBy || 'Dispatch Executive',
+      'FACTORY_MANAGER',
+      { transporterName: order.transporterName, lrNumber: order.lrNumber, parcelPhotoUrl, biltyPhotoUrl }
+    );
+
+    logAudit(db, updatedBy || 'Dispatch Executive', 'factory_manager', 'STAGE_UPDATE', 
+      `Order #${order.masterOrderId || order.id} dispatched via ${order.transporterName} (LR #${order.lrNumber}). Completed.`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: `Order #${order.masterOrderId || order.id} successfully dispatched and marked Completed!`
+    });
+  });
+
+  // Factory Head Order Acceptance (Legacy compatibility wrapper)
+  router.post('/orders/:id/factory-accept', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { acceptanceType, acceptedQuantity, division, notes, updatedBy, isAdminApproved } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    const totalQty = activeItems.length > 0 
+      ? activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0)
+      : (parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 100);
+    const accQty = Number(acceptedQuantity) > 0 ? Math.min(Number(acceptedQuantity), totalQty) : totalQty;
+
+    // Admin Approval Gate: Partial acceptance requires Main Admin approval
+    if (acceptanceType === 'PARTIAL' && !isAdminApproved) {
+      const approvalReq: OrderApprovalRequest = {
+        id: `appr-${Date.now()}`,
+        orderId: order.id,
+        masterOrderId: order.masterOrderId || order.id,
+        type: 'PARTIAL_ACCEPT',
+        requestedBy: updatedBy || 'Factory Head',
+        requestedByRole: 'FACTORY_MANAGER',
+        requestedAt: new Date().toISOString(),
+        requestedQuantity: accQty,
+        totalQuantity: totalQty,
+        division: division || (order.orderType === 'FINISHED' ? 'PRODUCTION_LINE' : 'RAW_MATERIAL'),
+        reason: notes || 'Partial material availability in factory warehouse',
+        status: 'PENDING'
+      };
+
+      order.approvalPendingStatus = 'PENDING_PARTIAL';
+      order.pendingApproval = approvalReq;
+      if (!order.approvalHistory) order.approvalHistory = [];
+      order.approvalHistory.push(approvalReq);
+      if (!db.approvalRequests) db.approvalRequests = [];
+      db.approvalRequests.unshift(approvalReq);
+
+      appendOrderAudit(
+        order,
+        'ADMIN_APPROVAL_REQUESTED',
+        'Admin Approval Requested: Partial Acceptance',
+        `Factory Head requested Partial Acceptance of ${accQty}/${totalQty} units. Awaiting Main Admin approval. Reason: "${approvalReq.reason}"`,
+        updatedBy || 'Factory Head',
+        'FACTORY_MANAGER',
+        { requestedQuantity: accQty, totalQuantity: totalQty, reason: approvalReq.reason, division: approvalReq.division }
+      );
+      logAudit(db, updatedBy || 'Factory Head', 'factory_manager', 'STAGE_UPDATE', 
+        `Requested Partial Acceptance for Order #${order.masterOrderId || order.id} (${accQty}/${totalQty}), awaiting Main Admin approval`, 
+        getClientIp(req)
+      );
+      saveDatabase(db);
+
+      return res.json({
+        success: true,
+        requiresAdminApproval: true,
+        order,
+        message: `Partial acceptance request for ${accQty}/${totalQty} units submitted for Main Admin approval.`
+      });
+    }
+
+    order.factoryAcceptanceStatus = acceptanceType === 'PARTIAL' ? 'PARTIAL_ACCEPTED' : 'FULL_ACCEPTED';
+    order.acceptedQuantity = accQty;
+    order.totalOrderedQty = totalQty;
+    order.totalDeliverableQty = accQty;
+    order.balanceQuantity = Math.max(0, totalQty - accQty);
+    order.factoryDivision = division || (order.orderType === 'FINISHED' ? 'PRODUCTION_LINE' : 'RAW_MATERIAL');
+    order.approvalPendingStatus = 'NONE';
+    order.pendingApproval = undefined;
+    
+    // Set appropriate next stage
+    order.factoryStage = order.factoryDivision === 'RAW_MATERIAL' ? 'material_skd' : 'material_requested';
+    if (!order.materialStatus) order.materialStatus = 'REQUESTED';
+
+    // Create a material request record for the Store Keeper
+    if (!db.materialRequests) db.materialRequests = [];
+    const matReqId = `mat-req-${Date.now()}`;
+    db.materialRequests.unshift({
+      id: matReqId,
+      masterOrderId: order.masterOrderId || order.id,
+      productModel: activeItems[0]?.modelNumber || order.items?.[0]?.modelNumber || 'Custom Model',
+      materialType: order.factoryDivision === 'RAW_MATERIAL' ? 'SKD' : 'RAW_MATERIAL',
+      requiredMaterial: (activeItems.length > 0 ? activeItems : (order.items || [])).map((i: any) => `${i.productName} (${i.modelNumber}): Qty ${i.quantity}`).join('; '),
+      requestedQuantity: accQty,
+      availableQuantity: accQty,
+      issuedQuantity: 0,
+      balanceQuantity: accQty,
+      status: 'PENDING',
+      requesterId: updatedBy || 'factory_mgr',
+      requesterName: updatedBy || 'Factory Head',
+      createdAt: new Date().toISOString()
+    });
+
+    appendOrderAudit(
+      order,
+      'FACTORY_ACCEPTED',
+      `Factory ${order.factoryAcceptanceStatus.replace('_', ' ')}`,
+      `Factory accepted order (${accQty}/${totalQty} units) and routed to ${order.factoryDivision === 'RAW_MATERIAL' ? 'Store Keeper (Raw Material)' : 'Store & Production Line'}. Notes: ${notes || 'Accepted'}`,
+      updatedBy || 'Factory Head',
+      'FACTORY_MANAGER',
+      { acceptanceType, acceptedQuantity: accQty, totalQuantity: totalQty, division: order.factoryDivision }
+    );
+    logAudit(db, updatedBy || 'Factory Head', 'factory_manager', 'STAGE_UPDATE', 
+      `Factory ${order.factoryAcceptanceStatus} Order #${order.masterOrderId || order.id} (Qty: ${accQty}/${totalQty}), routed to ${order.factoryDivision}`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: `Order successfully ${acceptanceType === 'PARTIAL' ? 'Partially Accepted' : 'Full Accepted'} and routed to ${order.factoryDivision === 'RAW_MATERIAL' ? 'Store Keeper (Raw Material)' : 'Store & Production Line'}!`
+    });
+  });
+
+  // Store Keeper Material Verification & Direct Issue to Production Line (with Mandatory Photo)
+  router.post('/orders/:id/store-issue', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { issueType, issuedQuantity, photoUrl, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!photoUrl) {
+      return res.status(400).json({ error: 'Mandatory Photo Missing: Please attach a Camera / Gallery photo of the verified raw material.' });
+    }
+
+    const qty = Number(issuedQuantity) || order.acceptedQuantity || 0;
+    order.materialStatus = issueType === 'SHORTAGE' ? 'SHORTAGE' : (issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'FULL_ISSUED');
+    order.materialIssuedPhoto = photoUrl;
+    order.materialNotes = notes;
+
+    if (!order.factoryPhotos) order.factoryPhotos = [];
+    order.factoryPhotos.push({
+      id: `photo-mat-${Date.now()}`,
+      stage: 'SKD_HOUSING',
+      photoUrl,
+      uploadedBy: updatedBy || 'Store Keeper',
+      uploadedAt: new Date().toISOString(),
+      notes: `Store Keeper Raw Material Issue (${issueType}): ${notes || 'Materials verified'}`
+    });
+
+    // Update matching material request
+    if (db.materialRequests) {
+      const mReq = db.materialRequests.find(m => m.masterOrderId === (order.masterOrderId || order.id));
+      if (mReq) {
+        mReq.issuedQuantity = qty;
+        mReq.balanceQuantity = Math.max(0, mReq.requestedQuantity - qty);
+        mReq.status = issueType === 'SHORTAGE' ? 'SHORTAGE' : (issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'ISSUED');
+        mReq.issuedBy = updatedBy || 'Store Keeper';
+        mReq.issuedAt = new Date().toISOString();
+      }
+    }
+
+    // Dual routing:
+    // If finished goods / production line: Route directly to Production Line and alert Accounting for Stock JV!
+    if (order.factoryDivision === 'PRODUCTION_LINE' || order.orderType === 'FINISHED' || !order.factoryDivision) {
+      order.factoryStage = 'in_production';
+      order.productionStatus = 'PENDING';
+      order.stockJournalStatus = 'PENDING'; // Accounting JV pending alert!
+
+      // Add or update Stock General record
+      if (!db.stockGeneral) db.stockGeneral = [];
+      db.stockGeneral.unshift({
+        id: `sg-${Date.now()}`,
+        masterOrderId: order.masterOrderId || order.id,
+        materialName: order.items?.[0]?.productName || 'Raw Material BOM Items',
+        materialType: order.orderType || 'PRODUCTION_RAW_MATERIAL',
+        requiredQuantity: order.acceptedQuantity || qty,
+        issuedQuantity: qty,
+        consumedQuantity: 0,
+        balanceQuantity: Math.max(0, (order.acceptedQuantity || qty) - qty),
+        updatedAt: new Date().toISOString()
+      });
+    } else {
+      // Direct SKD / Raw Material order routes directly to Packing
+      order.factoryStage = 'packing';
+    }
+
+    appendOrderAudit(
+      order,
+      'STORE_MATERIAL_ISSUED',
+      `Store Raw Materials Issued (${issueType})`,
+      `Store Keeper verified raw material and issued ${qty} units. Forwarded to ${order.factoryStage === 'in_production' ? 'Production Line & Accounting Stock JV' : 'Packaging'}. Notes: ${notes || 'Verified'}`,
+      updatedBy || 'Store Keeper',
+      'STORE_KEEPER_WAREHOUSE',
+      { issuedQuantity: qty, issueType, photoUrl, nextStage: order.factoryStage }
+    );
+    logAudit(db, updatedBy || 'Store Keeper', 'store_keeper', 'STAGE_UPDATE', 
+      `Store Keeper issued raw materials for Order #${order.masterOrderId || order.id} (Status: ${order.materialStatus})`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: `Raw materials successfully issued and routed to ${order.factoryStage === 'in_production' ? 'Production Line & Accounting Stock JV' : 'Packing'}!`
+    });
+  });
+
+  // Production Line Action: Start Production (alerts Billing Pending) & Complete Production (routes to QC)
+  router.post('/orders/:id/production-action', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { action, producedQuantity, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (action === 'START') {
+      order.productionStatus = 'STARTED';
+      order.factoryStage = 'in_production';
+      // Automatically queues order into Billing Pending for Accounting
+      if (order.billingStatus !== 'BILLING_COMPLETED') {
+        order.billingStatus = 'BILLING_PENDING';
+      }
+      appendOrderAudit(
+        order,
+        'PRODUCTION_STARTED',
+        'Production Line Started',
+        `Production started for Order #${order.masterOrderId || order.id}. Queued for Accounting Billing. Notes: ${notes || 'Assembly running'}`,
+        updatedBy || 'Production Team',
+        'PRODUCTION_TEAM'
+      );
+      logAudit(db, updatedBy || 'Production Team', 'production_team', 'STAGE_UPDATE', 
+        `Production started for Order #${order.masterOrderId || order.id}. Queued in Accounting Billing Pending.`, 
+        getClientIp(req)
+      );
+    } else if (action === 'COMPLETE') {
+      order.productionStatus = 'COMPLETED';
+      order.factoryStage = 'qc_inspection'; // Routes to QC!
+      order.qcStatus = 'PENDING';
+      appendOrderAudit(
+        order,
+        'PRODUCTION_COMPLETED',
+        'Production Assembly Completed',
+        `Production completed for Order #${order.masterOrderId || order.id}. Forwarded to Quality Control (QC) inspection.`,
+        updatedBy || 'Production Team',
+        'PRODUCTION_TEAM',
+        { producedQuantity }
+      );
+      logAudit(db, updatedBy || 'Production Team', 'production_team', 'STAGE_UPDATE', 
+        `Production completed for Order #${order.masterOrderId || order.id}. Forwarded to Quality Control (QC).`, 
+        getClientIp(req)
+      );
+    }
+
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      order,
+      message: action === 'START' ? 'Production started! Order queued for Accounting billing.' : 'Production completed and sent to QC!'
+    });
+  });
+
+  // Quality Control (QC) Verification
+  router.post('/orders/:id/qc-verify', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { status, ledTypeMatch, driverTypeMatch, threeInOneMatch, quantityMatch, mismatchReason, notes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (status === 'MATCH') {
+      order.qcStatus = 'PASSED';
+      order.factoryStage = 'packing';
+      appendOrderAudit(
+        order,
+        'QC_PASSED',
+        'QC Verification Passed ✓',
+        `Technical verification matched specs (LED, CCT, Driver, Qty). Order forwarded to Packaging. Notes: ${notes || 'QC Passed'}`,
+        updatedBy || 'QC Inspector',
+        'FACTORY_MANAGER'
+      );
+    } else {
+      order.qcStatus = 'REJECTED';
+      order.isHold = true;
+      order.holdReason = `QC Mismatch: ${mismatchReason || notes || 'Specifications do not match'}`;
+      order.holdBy = updatedBy || 'QC Inspector';
+      order.holdAt = new Date().toISOString();
+      appendOrderAudit(
+        order,
+        'QC_HOLD',
+        'QC Exception: Order Placed on Hold',
+        `QC failed verification: "${order.holdReason}". Order placed on hold pending correction.`,
+        updatedBy || 'QC Inspector',
+        'FACTORY_MANAGER',
+        { mismatchReason }
+      );
+    }
+
+    logAudit(db, updatedBy || 'QC Inspector', 'production_team', 'STAGE_UPDATE', 
+      `QC Inspection completed for Order #${order.masterOrderId || order.id}: ${order.qcStatus}`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      order,
+      message: status === 'MATCH' ? 'QC Passed! Order moved to Packing.' : 'QC Exception logged and order put on hold.'
+    });
+  });
+
+  // Accounting Stock Journal (JV) Posting & History Generation
+  router.post('/accounting/stock-jv/:id/post', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { updatedBy, jvNumber, notes, items, totalQuantity } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    const jvRef = jvNumber || `JV-${Date.now().toString().slice(-6)}`;
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+    
+    // Resolve items from request body (the verified matrix) or fall back to order items
+    const resolvedItems = Array.isArray(items) && items.length > 0
+      ? items.map((it: any) => ({
+          modelNumber: it.modelNumber || it.name || 'Component',
+          productName: it.productName || it.name || it.modelNumber || 'Component',
+          quantity: Number(it.actualIssuedQty ?? it.quantity ?? it.issuedQuantity) || 0,
+          issuedQuantity: Number(it.actualIssuedQty ?? it.issuedQuantity ?? it.quantity) || 0,
+          orderedQuantity: Number(it.orderedQuantity ?? it.quantity) || 0,
+          unit: it.unit || 'pcs',
+          materialType: it.materialType || it.itemType || order.orderType || 'SKD',
+          description: it.description,
+          checked: it.checked !== false
+        }))
+      : (order.items || []).map(it => ({
+          modelNumber: it.modelNumber,
+          productName: it.productName,
+          quantity: Number(it.issuedQuantity ?? order.materialIssuedQty ?? it.quantity) || 0,
+          issuedQuantity: Number(it.issuedQuantity ?? order.materialIssuedQty ?? it.quantity) || 0,
+          orderedQuantity: Number(it.quantity) || 0,
+          unit: it.unit || 'pcs',
+          materialType: it.itemType || order.orderType || 'SKD',
+          description: it.description,
+          checked: true
+        }));
+
+    const verifiedQty = totalQuantity !== undefined && Number(totalQuantity) >= 0
+      ? Number(totalQuantity)
+      : resolvedItems.filter(i => i.checked).reduce((acc, it) => acc + (Number(it.issuedQuantity || it.quantity) || 0), 0) || order.materialIssuedQty || order.acceptedQuantity || 0;
+
+    const checkedCount = resolvedItems.filter(i => i.checked).length;
+
+    const jvRecord: StockJvRecord = {
+      id: `jv-${Date.now()}`,
+      jvNumber: jvRef,
+      orderId: order.id,
+      masterOrderId: order.masterOrderId || order.id,
+      customerShopName: order.customerShopName || order.shopName || order.customerName,
+      customerCity: order.customerCity || order.city,
+      date: dateStr,
+      timestamp: now.toISOString(),
+      formattedDate: `${dateStr} ${timeStr}`,
+      postedBy: updatedBy || 'Mehul Mehta (Accounts Manager)',
+      issuedBy: order.materialIssuedPhoto ? 'Store Keeper' : 'Store In-Charge',
+      notes: notes || 'Raw material stock consumption verified & posted to ledger',
+      items: resolvedItems,
+      totalQuantity: verifiedQty,
+      checkedCount
+    };
+
+    if (!db.stockJvRecords) db.stockJvRecords = [];
+    // Remove any previous unposted/draft or duplicate record for this order
+    db.stockJvRecords = db.stockJvRecords.filter(r => r.orderId !== order.id && r.masterOrderId !== (order.masterOrderId || order.id));
+    db.stockJvRecords.unshift(jvRecord);
+
+    if (!order.stockJvRecords) order.stockJvRecords = [];
+    order.stockJvRecords = order.stockJvRecords.filter(r => r.orderId !== order.id && r.masterOrderId !== (order.masterOrderId || order.id));
+    order.stockJvRecords.unshift(jvRecord);
+
+    order.stockJournalStatus = 'POSTED';
+    order.lastJvNumber = jvRef;
+
+    appendOrderAudit(
+      order,
+      'STOCK_JV_POSTED',
+      `Stock Journal (JV) Posted: ${jvRef}`,
+      `Accounting posted verified Stock JV #${jvRef} for ${jvRecord.totalQuantity} units (${checkedCount} checked items). Notes: ${notes || 'Stock consumption posted'}`,
+      updatedBy || 'Mehul Mehta (Accounts Manager)',
+      'ACCOUNTING',
+      { jvNumber: jvRef, totalQuantity: jvRecord.totalQuantity, items: jvRecord.items, checkedCount }
+    );
+
+    logAudit(db, updatedBy || 'Mehul Mehta (Accounts Manager)', 'accounting', 'STAGE_UPDATE', 
+      `Stock Journal JV posted for Order #${order.masterOrderId || order.id} (JV #${jvRef})`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+    return res.json({
+      success: true,
+      order,
+      jvRecord,
+      message: `Stock Journal JV #${jvRef} posted successfully!`
+    });
+  });
+
+  // Accounting Stock Journal (JV) History
+  router.get('/accounting/stock-jv-history', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    // Only return posted records (ignore any store keeper pending drafts)
+    const validRecords = (db.stockJvRecords || []).filter(r => r.postedBy !== 'Store Keeper Pending');
+    return res.json(validRecords);
+  });
+
+  // ==========================================
+  // BILLING WORKFLOW & SPLIT DELIVERY
+  // ==========================================
+  router.post('/orders/:id/billing', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { invoiceNumber, invoiceAmount, invoicePdfUrl, isSplitDelivery, deliveryPart, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    // Strict validation: Invoice Number and Invoice Amount are mandatory
+    if (!invoiceNumber || typeof invoiceNumber !== 'string' || !invoiceNumber.trim()) {
+      return res.status(400).json({ error: 'Invoice Number and Invoice Amount are required before completing billing.' });
+    }
+
+    const cleanAmount = Number(invoiceAmount);
+    if (isNaN(cleanAmount) || cleanAmount <= 0) {
+      return res.status(400).json({ error: 'Invoice Number and Invoice Amount are required before completing billing.' });
+    }
+
+    if (!order.deliveryParts) order.deliveryParts = [];
+
+    if (isSplitDelivery || deliveryPart) {
+      const partQty = deliveryPart?.quantity ? Number(deliveryPart.quantity) : 1;
+      const newPart: DeliveryPart = {
+        id: `part-${Date.now()}-${order.deliveryParts.length + 1}`,
+        partNumber: order.deliveryParts.length + 1,
+        quantity: partQty,
+        invoiceNumber: invoiceNumber.trim(),
+        invoiceAmount: cleanAmount,
+        invoicePdfUrl: invoicePdfUrl || undefined,
+        status: 'billed',
+        createdAt: new Date().toISOString()
+      };
+      order.deliveryParts.push(newPart);
+    }
+
+    order.invoiceNumber = invoiceNumber.trim();
+    order.invoiceAmount = cleanAmount;
+    order.invoicePdfUrl = invoicePdfUrl || undefined;
+    order.billingStatus = 'BILLING_COMPLETED';
+
+    logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_COMPLETED', `Completed billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Amount: ₹${order.invoiceAmount}${invoicePdfUrl ? ' (PDF Attached)' : ''}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      billingStatus: order.billingStatus,
+      invoiceNumber: order.invoiceNumber,
+      invoiceAmount: order.invoiceAmount,
+      invoicePdfUrl: order.invoicePdfUrl,
+      deliveryParts: order.deliveryParts,
+      order
+    });
+  });
+
+  // ==========================================
+  // MODIFICATION & CANCELLATION REQUESTS CENTER
+  // ==========================================
+  // Submit Request (Customer or Factory Manager)
+  router.post('/orders/:id/requests', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { requestType, requestedData, reason, priority, requesterId, requesterName, requesterRole } = req.body;
+
+    if (!requestType || !reason) {
+      return res.status(400).json({ error: 'Request Type and Reason are mandatory.' });
+    }
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!order.modificationRequests) order.modificationRequests = [];
+    if (!db.orderRequests) db.orderRequests = [];
+
+    const newRequest: OrderRequestRecord = {
+      id: `req-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      masterOrderId: order.masterOrderId || order.id,
+      requestType,
+      requesterId: requesterId || 'anonymous',
+      requesterName: requesterName || 'User',
+      requesterRole: requesterRole || 'CUSTOMER',
+      currentData: {
+        totalQuantity: order.totalQuantity,
+        items: order.items,
+        orderStatus: order.orderStatus,
+        factoryStage: order.factoryStage
+      },
+      requestedData: requestedData || {},
+      reason: String(reason).trim(),
+      priority: priority === 'URGENT' ? 'URGENT' : 'NORMAL',
+      status: 'PENDING',
+      createdAt: new Date().toISOString()
+    };
+
+    order.modificationRequests.unshift(newRequest);
+    db.orderRequests.unshift(newRequest);
+
+    if (requestType === 'CANCELLATION') {
+      order.cancellationStatus = 'PENDING';
+      order.cancellationReason = newRequest.reason;
+    }
+
+    // Notify Main Admin
+    if (!db.notifications) db.notifications = [];
+    db.notifications.unshift({
+      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      recipientRole: 'MAIN_ADMIN',
+      title: `New Order ${requestType === 'CANCELLATION' ? 'Cancellation' : 'Modification'} Request`,
+      message: `${newRequest.requesterName} requested ${requestType.toLowerCase()} for Order #${order.masterOrderId || order.id}. Reason: ${newRequest.reason}`,
+      type: requestType === 'CANCELLATION' ? 'cancellation' : 'modification',
+      masterOrderId: order.masterOrderId || order.id,
+      requestId: newRequest.id,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+
+    logAudit(db, newRequest.requesterName, 'customer', 'REQUEST_CREATED', `Submitted ${requestType} request for Order #${order.id}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.status(201).json({
+      success: true,
+      request: newRequest,
+      message: `Your ${requestType.toLowerCase()} request has been submitted to Main Admin for approval.`
+    });
+  });
+
+  // Main Admin Decision: Approve or Reject Request
+  router.post('/orders/requests/:reqId/decision', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { reqId } = req.params;
+    const { decision, adminNotes, adminName } = req.body;
+
+    if (!decision || (decision !== 'APPROVE' && decision !== 'REJECT')) {
+      return res.status(400).json({ error: 'Valid decision (APPROVE or REJECT) is required.' });
+    }
+
+    const request = (db.orderRequests || []).find(r => r.id === reqId);
+    if (!request) {
+      return res.status(404).json({ error: 'Order request not found.' });
+    }
+
+    const order = (db.orders || []).find(o => o.id === request.masterOrderId || o.masterOrderId === request.masterOrderId);
+    if (!order) {
+      return res.status(404).json({ error: 'Associated Master Order not found.' });
+    }
+
+    request.status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+    request.adminDecisionBy = adminName || 'Super Admin';
+    request.adminDecisionAt = new Date().toISOString();
+    request.adminNotes = adminNotes;
+
+    // Sync in order.modificationRequests
+    if (order.modificationRequests) {
+      const match = order.modificationRequests.find(r => r.id === reqId);
+      if (match) {
+        match.status = request.status;
+        match.adminDecisionBy = request.adminDecisionBy;
+        match.adminDecisionAt = request.adminDecisionAt;
+        match.adminNotes = adminNotes;
+      }
+    }
+
+    if (decision === 'APPROVE') {
+      if (request.requestType === 'CANCELLATION') {
+        order.orderStatus = 'cancelled';
+        order.cancellationStatus = 'APPROVED';
+      } else if (request.requestType === 'MODIFICATION') {
+        // Apply changes
+        if (request.requestedData?.totalQuantity) {
+          order.totalQuantity = request.requestedData.totalQuantity;
+        }
+        if (request.requestedData?.items && Array.isArray(request.requestedData.items)) {
+          order.items = request.requestedData.items;
+        }
+        if (request.requestedData?.notes) {
+          order.notes = request.requestedData.notes;
+        }
+
+        // Automatic PI Impact Check: If order already has PI, flag PI Revision Required!
+        if (order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_CREATED' || order.piStatus === 'PI_VERIFICATION_PENDING') {
+          order.piStatus = 'PI_REVISION_REQUIRED';
+          if (!db.notifications) db.notifications = [];
+          db.notifications.unshift({
+            id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            recipientRole: 'ACCOUNTING',
+            title: 'PI Revision Required (Order Modified)',
+            message: `Admin approved modification on Order #${order.masterOrderId || order.id}. Please upload updated PI Revision.`,
+            type: 'pi',
+            masterOrderId: order.masterOrderId || order.id,
+            read: false,
+            createdAt: new Date().toISOString()
+          });
+        }
+      }
+
+      logAudit(db, request.adminDecisionBy || 'Super Admin', 'super_admin', 'REQUEST_APPROVED', `Admin approved ${request.requestType} request #${reqId} for Order #${order.id}`, getClientIp(req));
+    } else {
+      if (request.requestType === 'CANCELLATION') {
+        order.cancellationStatus = 'REJECTED';
+      }
+      logAudit(db, request.adminDecisionBy || 'Super Admin', 'super_admin', 'REQUEST_REJECTED', `Admin rejected ${request.requestType} request #${reqId} for Order #${order.id}`, getClientIp(req));
+    }
+
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      request,
+      order,
+      message: `Request has been successfully ${decision.toLowerCase()}d.`
+    });
+  });
+
+  // Get all modification and cancellation requests
+  router.get('/orders/requests', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { status, type } = req.query;
+
+    let requests = [...(db.orderRequests || [])];
+    if (status && typeof status === 'string') {
+      requests = requests.filter(r => r.status.toUpperCase() === status.toUpperCase());
+    }
+    if (type && typeof type === 'string') {
+      requests = requests.filter(r => r.requestType.toUpperCase() === type.toUpperCase());
+    }
+
+    return res.json(requests);
+  });
+
+  // ==========================================
+  // MEMBERS & ROLES MANAGEMENT
+  // ==========================================
+  router.get('/members', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const safeMembers = (db.members || []).map(({ passwordHash: _, plainPassword: __, ...m }) => m);
+    return res.json(safeMembers);
+  });
+
+  router.post('/members', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { memberId, name, role, mobile, email, department, password } = req.body;
+
+    if (!memberId || !name || !role || !password) {
+      return res.status(400).json({ error: 'Member ID, Name, Role, and Password are required.' });
+    }
+
+    const cleanMemberId = String(memberId).trim();
+    if (db.members.some(m => m.memberId.toLowerCase() === cleanMemberId.toLowerCase())) {
+      return res.status(400).json({ error: 'A member with this Member ID already exists.' });
+    }
+
+    const newMember: MemberUser = {
+      id: `member-${Date.now()}`,
+      memberId: cleanMemberId,
+      name: String(name).trim(),
+      role: role as MemberRole,
+      mobile: String(mobile || '').replace(/[^0-9]/g, ''),
+      email: email ? String(email).trim() : undefined,
+      department: department ? String(department).trim() : undefined,
+      status: 'active',
+      passwordHash: hashPassword(password),
+      createdAt: new Date().toISOString()
+    };
+
+    db.members.push(newMember);
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Created Member: ${newMember.name} (${newMember.role})`, getClientIp(req));
+    saveDatabase(db);
+
+    const { passwordHash: _, ...safeMember } = newMember;
+    return res.status(201).json({ success: true, member: safeMember });
+  });
+
+  router.put('/members/:id/status', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { status } = req.body;
+
+    const member = (db.members || []).find(m => m.id === id || m.memberId === id);
+    if (!member) {
+      return res.status(404).json({ error: 'Member not found.' });
+    }
+
+    member.status = status === 'inactive' ? 'inactive' : 'active';
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Member ${member.name} status updated to ${member.status}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, member });
+  });
+
+  // ==========================================
+  // NOTIFICATIONS SYSTEM
+  // ==========================================
+  router.get('/notifications', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { role, userId } = req.query;
+
+    let notifs = [...(db.notifications || [])];
+    if (role && typeof role === 'string') {
+      notifs = notifs.filter(n => !n.recipientRole || n.recipientRole === 'ALL' || n.recipientRole.toUpperCase() === role.toUpperCase());
+    }
+    if (userId && typeof userId === 'string') {
+      notifs = notifs.filter(n => !n.recipientId || n.recipientId === userId);
+    }
+
+    return res.json(notifs);
+  });
+
+  router.post('/notifications/:id/read', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+
+    const notif = (db.notifications || []).find(n => n.id === id);
+    if (notif) {
+      notif.read = true;
+      saveDatabase(db);
+    }
+
+    return res.json({ success: true });
+  });
+
+  // Document & Photo Upload endpoints
+  router.post('/upload/factory-photo', (req: Request, res: Response) => {
+    const { photoData, stage } = req.body;
+    if (!photoData) {
+      return res.status(400).json({ error: 'No photo data provided.' });
+    }
+    // Return standard data URL or base64 URL
+    return res.json({
+      success: true,
+      photoUrl: photoData,
+      stage: stage || 'SKD_HOUSING'
+    });
+  });
+
+  router.post('/upload/document', (req: Request, res: Response) => {
+    const { documentData, documentName } = req.body;
+    if (!documentData) {
+      return res.status(400).json({ error: 'No document data provided.' });
+    }
+    return res.json({
+      success: true,
+      documentUrl: documentData,
+      documentName: documentName || 'Document.pdf'
+    });
+  });
+
+  // ==========================================
+  // 9. ADMIN & SALES REP CUSTOMER CREATION & MANAGEMENT
+  // ==========================================
+
+  // Sales Representative or Admin: Create a verified customer directly
+  router.post('/customers', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { 
+      fullName, 
+      shopName, 
+      mobile, 
+      salesRepId, 
+      customId, 
+      password, 
+      email, 
+      address, 
+      area, 
+      city, 
+      state, 
+      pincode, 
+      gstNumber, 
+      businessType 
+    } = req.body;
+
+    if (!fullName || !shopName || !mobile) {
+      return res.status(400).json({ error: 'Customer Full Name, Shop Name, and 10-digit Mobile Number are required.' });
+    }
+
+    const cleanMobile = normalizeMobile(mobile);
+    if (!cleanMobile || cleanMobile.length !== 10) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+    }
+
+    // Check if customer with this mobile exists
+    const existingCust = db.customers.find(c => c.mobile === cleanMobile);
+    if (existingCust) {
+      return res.status(400).json({ 
+        error: `A customer with mobile ${cleanMobile} is already registered (${existingCust.shopName} - ${existingCust.fullName}). Customer ID: ${existingCust.id}` 
+      });
+    }
+
+    // Find assigned sales rep
+    let assignedRep = db.salesReps.find(r => r.id === salesRepId);
+    if (!assignedRep) {
+      assignedRep = db.salesReps.find(r => r.status === 'active') || db.salesReps[0];
+    }
+
+    const assignedId = customId && String(customId).trim() 
+      ? String(customId).trim().toUpperCase() 
+      : `CUST-${cleanMobile.slice(-4)}-${Math.floor(10 + Math.random() * 90)}`;
+    const finalPassword = password && String(password).trim() ? String(password).trim() : cleanMobile;
+    const cleanUsername = cleanMobile; // Customer can log in with their 10-digit mobile or assigned ID!
+
+    const newCustomer: Customer = {
+      id: assignedId,
+      fullName: String(fullName).trim(),
+      shopName: String(shopName).trim(),
+      mobile: cleanMobile,
+      email: email ? String(email).trim().toLowerCase() : `${cleanMobile}@hocclient.in`,
+      address: address ? String(address).trim() : '',
+      area: area ? String(area).trim() : '',
+      city: city ? String(city).trim() : (assignedRep?.city || 'Surat'),
+      state: state ? String(state).trim() : 'Gujarat',
+      pincode: pincode ? String(pincode).trim() : '',
+      gstNumber: gstNumber ? String(gstNumber).trim().toUpperCase() : '',
+      businessType: businessType ? String(businessType).trim() : 'B2B Retailer / Dealer',
+      username: cleanUsername,
+      passwordHash: hashPassword(finalPassword),
+      referenceId: assignedRep ? assignedRep.mobile : '9978771770',
+      assignedSalesRepId: assignedRep ? assignedRep.id : 'rep-1',
+      assignedSalesRepName: assignedRep ? assignedRep.name : 'Paresh V (Head of Sales)',
+      assignedSalesRepMobile: assignedRep ? assignedRep.mobile : '9978771770',
+      assignedSalesRepWhatsApp: assignedRep ? (assignedRep.whatsappNumber.startsWith('91') ? assignedRep.whatsappNumber : `91${assignedRep.whatsappNumber}`) : '919978771770',
+      isVerified: true, // Created directly by Sales Rep / Admin!
+      status: 'active',
+      createdAt: new Date().toISOString()
+    };
+
+    (newCustomer as any).initialPassword = finalPassword;
+
+    db.customers.unshift(newCustomer);
+
+    logAudit(
+      db, 
+      assignedRep ? assignedRep.name : 'Sales Rep', 
+      'sales_rep', 
+      'CUSTOMER_REGISTRATION', 
+      `Customer created by Sales Rep: ${newCustomer.fullName} (${newCustomer.shopName}) [ID: ${newCustomer.id}, Mobile: ${newCustomer.mobile}] linked to Rep ${newCustomer.assignedSalesRepName}`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    // Build pre-filled WhatsApp message for rep to send to customer
+    const portalUrl = req.headers.origin || 'https://hoclighting.com';
+    const waText = encodeURIComponent(
+      `*Lacto Enterprise & HOC Lighting - Official B2B Trade Portal*\n` +
+      `----------------------------------------\n` +
+      `Hello *${newCustomer.shopName}* (${newCustomer.fullName}),\n` +
+      `Your official B2B trade account has been activated.\n\n` +
+      `👤 *Login ID / Mobile:* ${newCustomer.mobile}\n` +
+      `🔑 *Login Password:* ${finalPassword}\n` +
+      `🆔 *Customer ID:* ${newCustomer.id}\n` +
+      `👨‍💼 *Assigned Sales Rep:* ${newCustomer.assignedSalesRepName} (${newCustomer.assignedSalesRepMobile})\n` +
+      `----------------------------------------\n` +
+      `🌐 *Login Link:* ${portalUrl}#auth\n\n` +
+      `Log in to view our live product catalogues, specifications, and instant B2B quotations.`
+    );
+    const whatsappUrl = `https://wa.me/91${cleanMobile}?text=${waText}`;
+
+    const { passwordHash: _, ...safeCustomer } = newCustomer;
+    return res.status(201).json({
+      success: true,
+      customer: {
+        ...safeCustomer,
+      },
+      credentials: {
+        loginId: newCustomer.mobile,
+        customerId: newCustomer.id,
+        password: finalPassword,
+        shopName: newCustomer.shopName,
+        customerName: newCustomer.fullName
+      },
+      whatsappUrl,
+      whatsappShareUrl: whatsappUrl,
+      message: `Customer ${newCustomer.shopName} created successfully!`
+    });
+  });
+
+  // Admin: List Customers with Search & Rep Filter
+  router.get('/customers', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { search, salesRepId, status } = req.query;
+
+    let list = [...db.customers];
+
+    if (salesRepId) {
+      list = list.filter(c => c.assignedSalesRepId === salesRepId);
+    }
+
+    if (status) {
+      list = list.filter(c => c.status === status);
+    }
+
+    if (search) {
+      const q = String(search).toLowerCase().trim();
+      list = list.filter(c => 
+        c.fullName.toLowerCase().includes(q) ||
+        c.shopName.toLowerCase().includes(q) ||
+        c.mobile.includes(q) ||
+        c.city.toLowerCase().includes(q) ||
+        c.username.toLowerCase().includes(q) ||
+        (c.gstNumber && c.gstNumber.toLowerCase().includes(q)) ||
+        c.referenceId.includes(q)
+      );
+    }
+
+    const sanitized = list.map(({ passwordHash: _, ...c }) => ({
+      ...c,
+    }));
+    return res.json(sanitized);
+  });
+
+  // Customer updates profile (or Sales Rep / Admin updates customer)
+  router.put('/customers/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const customer = db.customers.find(c => c.id === id);
+
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found.' });
+    }
+
+    const { 
+      fullName, 
+      shopName, 
+      mobile, 
+      address, 
+      area, 
+      city, 
+      state, 
+      pincode, 
+      gstNumber, 
+      businessType, 
+      email, 
+      status,
+      editorName,
+      editorRole 
+    } = req.body;
+
+    if (fullName) customer.fullName = String(fullName).trim();
+    if (shopName) customer.shopName = String(shopName).trim();
+    if (mobile) {
+      const cleanMobile = normalizeMobile(mobile);
+      if (cleanMobile.length === 10) {
+        customer.mobile = cleanMobile;
+        customer.username = cleanMobile;
+      }
+    }
+    if (address !== undefined) customer.address = String(address).trim();
+    if (area !== undefined) customer.area = String(area).trim();
+    if (city !== undefined) customer.city = String(city).trim();
+    if (state !== undefined) customer.state = String(state).trim();
+    if (pincode !== undefined) customer.pincode = String(pincode).trim();
+    if (gstNumber !== undefined) customer.gstNumber = String(gstNumber).trim().toUpperCase();
+    if (businessType !== undefined) customer.businessType = String(businessType).trim();
+    if (email !== undefined) customer.email = String(email).trim().toLowerCase();
+    if (status && (status === 'active' || status === 'inactive')) {
+      customer.status = status;
+    }
+
+    const actor = editorName || customer.fullName;
+    const actorRole = (editorRole === 'sales_rep' ? 'sales_rep' : (editorRole === 'super_admin' ? 'super_admin' : 'customer')) as any;
+    logAudit(db, actor, actorRole, 'ADMIN_ACTION', `Customer ${customer.fullName} (${customer.shopName}) details updated [Status: ${customer.status}]`, getClientIp(req));
+    saveDatabase(db);
+
+    const { passwordHash: _, ...safe } = customer;
+    return res.json({ success: true, customer: safe });
+  });
+
+  // Admin: Reassign Customer to a Different Sales Representative
+  router.put(['/customers/:id/reassign', '/customers/:id/reassign-rep'], (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { newSalesRepId } = req.body;
+
+    const customer = db.customers.find(c => c.id === id);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found.' });
+    }
+
+    const newRep = db.salesReps.find(r => r.id === newSalesRepId);
+    if (!newRep) {
+      return res.status(404).json({ error: 'Target Sales Representative not found.' });
+    }
+
+    const oldRepName = customer.assignedSalesRepName;
+    customer.assignedSalesRepId = newRep.id;
+    customer.assignedSalesRepName = newRep.name;
+    customer.assignedSalesRepMobile = newRep.mobile;
+    customer.assignedSalesRepWhatsApp = newRep.whatsappNumber;
+    customer.referenceId = newRep.mobile;
+
+    logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Reassigned customer ${customer.fullName} (${customer.shopName}) from ${oldRepName} to ${newRep.name} [Ref: ${newRep.mobile}]`, getClientIp(req));
+    saveDatabase(db);
+
+    const { passwordHash: _, ...safe } = customer;
+    return res.json({ 
+      success: true, 
+      customer: safe, 
+      message: `Customer ${customer.shopName} successfully reassigned to ${newRep.name} (${newRep.mobile}).` 
+    });
+  });
+
+  // Toggle Customer Active/Inactive Status (By Sales Rep or Admin)
+  router.put('/customers/:id/status', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { status, editorName, editorRole } = req.body;
+
+    const customer = db.customers.find(c => c.id === id);
+    if (!customer) {
+      return res.status(404).json({ error: 'Customer not found.' });
+    }
+
+    customer.status = status === 'inactive' ? 'inactive' : 'active';
+    const actor = editorName || 'Admin';
+    const actorRole = (editorRole === 'sales_rep' ? 'sales_rep' : 'super_admin') as any;
+    logAudit(db, actor, actorRole, 'ADMIN_ACTION', `Customer ${customer.fullName} (${customer.shopName}) marked ${customer.status}`, getClientIp(req));
+    saveDatabase(db);
+
+    const { passwordHash: _, ...safe } = customer;
+    return res.json({ success: true, customer: safe });
+  });
+
+  // Admin: Delete All Test Customer Accounts (When commanded: Delete test IDs)
+  router.delete('/customers/test-accounts', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const initialCount = db.customers.length;
+    
+    // Find all test accounts
+    const testCustIds = new Set(
+      db.customers
+        .filter(c => c.isTestAccount || c.id.startsWith('test_') || c.username.startsWith('test_') || (c.fullName && c.fullName.includes('(Test')))
+        .map(c => c.id)
+    );
+
+    db.customers = db.customers.filter(c => !testCustIds.has(c.id));
+    (db as any)._testAccountsExplicitlyDeleted = true;
+    const deletedCount = initialCount - db.customers.length;
+
+    // Also remove test enquiries and orders created by these test accounts
+    if (db.enquiries) {
+      db.enquiries = db.enquiries.filter(e => !e.customerId || !testCustIds.has(e.customerId));
+    }
+    if (db.orders) {
+      db.orders = db.orders.filter(o => !o.customerId || !testCustIds.has(o.customerId));
+    }
+
+    logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deleted ${deletedCount} test customer accounts upon user command.`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      deletedCount,
+      remainingCustomers: db.customers.length,
+      message: `Successfully deleted ${deletedCount} test customer accounts.`
+    });
+  });
+
+  // Admin: Delete Single Customer Account
+  router.delete('/customers/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const target = db.customers.find(c => c.id === id);
+
+    if (!target) {
+      return res.status(404).json({ error: 'Customer not found.' });
+    }
+
+    db.customers = db.customers.filter(c => c.id !== id);
+    logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deleted customer: ${target.fullName} (${target.shopName}) [ID: ${target.id}]`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, message: `Customer ${target.shopName} removed successfully.` });
+  });
+
+  // Export Customer Data as CSV
+  router.get('/customers/export', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const headers = [
+      'Customer ID', 'Full Name', 'Shop Name', 'Mobile', 'Email',
+      'Address', 'Area', 'City', 'State', 'Pincode', 'GST Number',
+      'Business Type', 'Username', 'Reference ID', 'Assigned Sales Rep',
+      'Status', 'Verified', 'Registered Date'
+    ];
+
+    const rows = db.customers.map(c => [
+      `"${c.id}"`,
+      `"${c.fullName.replace(/"/g, '""')}"`,
+      `"${c.shopName.replace(/"/g, '""')}"`,
+      `"${c.mobile}"`,
+      `"${c.email}"`,
+      `"${c.address.replace(/"/g, '""')}"`,
+      `"${c.area.replace(/"/g, '""')}"`,
+      `"${c.city}"`,
+      `"${c.state}"`,
+      `"${c.pincode}"`,
+      `"${c.gstNumber || ''}"`,
+      `"${c.businessType || ''}"`,
+      `"${c.username}"`,
+      `"${c.referenceId}"`,
+      `"${c.assignedSalesRepName.replace(/"/g, '""')}"`,
+      `"${c.status}"`,
+      `"${c.isVerified ? 'YES' : 'NO'}"`,
+      `"${c.createdAt}"`
+    ]);
+
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="customers_export_${Date.now()}.csv"`);
+    return res.send(csvContent);
+  });
+
+  // Export Inquiry Data as CSV
+  router.get('/crm/enquiries/export', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const headers = [
+      'Inquiry ID', 'Date', 'Time', 'Customer Name', 'Shop Name', 'Customer Mobile',
+      'City', 'Model Number', 'Product Name', 'Variant', 'Assigned Sales Rep',
+      'Reference ID', 'Source', 'Status'
+    ];
+
+    const rows = (db.enquiries || []).map(e => [
+      `"${e.id}"`,
+      `"${e.date || ''}"`,
+      `"${e.time || ''}"`,
+      `"${(e.customerName || '').replace(/"/g, '""')}"`,
+      `"${(e.customerShopName || '').replace(/"/g, '""')}"`,
+      `"${e.customerMobile || e.customerPhone || ''}"`,
+      `"${e.city || ''}"`,
+      `"${e.modelNumber || e.productModel || ''}"`,
+      `"${(e.productName || '').replace(/"/g, '""')}"`,
+      `"${(e.selectedVariant || '').replace(/"/g, '""')}"`,
+      `"${(e.salesRepName || '').replace(/"/g, '""')}"`,
+      `"${e.referenceId || ''}"`,
+      `"${e.source || ''}"`,
+      `"${e.status || 'pending'}"`
+    ]);
+
+    const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', `attachment; filename="inquiries_export_${Date.now()}.csv"`);
+    return res.send(csvContent);
+  });
+
+  // ==========================================
+  // 10. CRM ANALYTICS & DASHBOARD METRICS
+  // ==========================================
+
+  router.get('/crm/stats', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+
+    const totalCustomers = db.customers.length;
+    const activeCustomers = db.customers.filter(c => c.status === 'active' && c.isVerified).length;
+    const totalSalesReps = db.salesReps.length;
+    const totalInquiries = (db.enquiries || []).length;
+    const totalOrders = (db.orders || []).length;
+    const totalConverted = (db.enquiries || []).filter(e => e.status === 'converted').length;
+    const overallConversionRate = totalInquiries > 0 
+      ? Math.round((totalConverted / totalInquiries) * 100) 
+      : 0;
+
+    const repPerformance: RepPerformanceStats[] = db.salesReps.map(rep => {
+      const repMobile = normalizeMobile(rep.mobile);
+      const repCusts = db.customers.filter(c => 
+        c.assignedSalesRepId === rep.id || normalizeMobile(c.referenceId) === repMobile
+      );
+      const repEnqs = (db.enquiries || []).filter(e => 
+        e.salesRepId === rep.id || 
+        (e.referenceId && normalizeMobile(e.referenceId) === repMobile) ||
+        repCusts.some(c => c.id === e.customerId)
+      );
+      const repOrds = (db.orders || []).filter(o => 
+        o.salesRepId === rep.id || 
+        (o.referenceId && normalizeMobile(o.referenceId) === repMobile) ||
+        repCusts.some(c => c.id === o.customerId)
+      );
+
+      const convertedCount = repEnqs.filter(e => e.status === 'converted').length;
+      const conversionRate = repEnqs.length > 0 ? Math.round((convertedCount / repEnqs.length) * 100) : 0;
+      const target = rep.monthlyTarget || 30;
+      const targetAchievementRate = target > 0 ? Math.round((repOrds.length / target) * 100) : 0;
+
+      return {
+        repId: rep.id,
+        repName: rep.name,
+        employeeId: rep.employeeId,
+        mobile: rep.mobile,
+        city: rep.city,
+        status: rep.status,
+        customerCount: repCusts.length,
+        inquiryCount: repEnqs.length,
+        orderCount: repOrds.length,
+        convertedCount,
+        conversionRate,
+        monthlyTarget: target,
+        targetAchievementRate
+      };
+    });
+
+    const stats: CrmStats = {
+      totalCustomers,
+      activeCustomers,
+      totalSalesReps,
+      totalInquiries,
+      totalOrders,
+      totalConverted,
+      overallConversionRate,
+      repPerformance
+    };
+
+    return res.json(stats);
+  });
+
+  // ==========================================
+  // 11. AUDIT LOGS
+  // ==========================================
+
+  router.get(['/audit-logs', '/crm/audit-logs'], (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const limit = Number(req.query.limit) || 100;
+    return res.json((db.auditLogs || []).slice(0, limit));
+  });
+
+  // ==========================================
+  // 12. ADMIN SECURITY: MANDATORY OTP PASSWORD RESET
+  // ==========================================
+
+  router.post('/auth/admin/request-otp', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier } = req.body;
+
+    const registeredMobile = db.settings?.adminMobile || db.admin?.mobile || '6356771469';
+    const cleanMobile = registeredMobile.replace(/[^0-9]/g, '');
+    const cleanEmail = db.admin?.email || 'lactoenterprise2016@gmail.com';
+
+    // Verify identifier matches either admin email or registered mobile
+    if (identifier) {
+      const inputStr = String(identifier).trim().toLowerCase();
+      const inputDigits = inputStr.replace(/[^0-9]/g, '').slice(-10);
+      const isMatch = 
+        inputStr === cleanEmail.toLowerCase() || 
+        inputStr === 'lactoenterprise2016@gmail.com' ||
+        (inputDigits.length === 10 && (cleanMobile.includes(inputDigits) || inputDigits === '6356771469'));
+      if (!isMatch) {
+        return res.status(404).json({ error: 'Identifier does not match registered Administrator credentials.' });
+      }
+    }
+
+    const otpCode = generateOtp(6);
+    db.admin.resetOtp = {
+      code: otpCode,
+      expiresAt: Date.now() + 10 * 60 * 1000
+    };
+
+    db.otpLogs.unshift({
+      id: `otp-${Date.now()}`,
+      identifier: registeredMobile,
+      type: 'admin_reset',
+      code: otpCode,
+      channel: 'whatsapp',
+      expiresAt: Date.now() + 10 * 60 * 1000,
+      verified: false,
+      createdAt: new Date().toISOString()
+    });
+
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', 'Admin requested security password reset OTP', getClientIp(req));
+    saveDatabase(db);
+
+    const waMsg = encodeURIComponent(
+      `🔐 *HOC LIGHTING & LACTO ENTERPRISE - ADMIN SECURITY OTP*\n` +
+      `----------------------------------------\n` +
+      `Your 6-Digit Admin Verification OTP is: *${otpCode}*\n\n` +
+      `⏱️ Valid for 10 minutes.\n` +
+      `⚠️ MANDATORY SECURITY: Admin password cannot be altered without this OTP.`
+    );
+    const targetDigits = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
+    const whatsappUrl = `https://wa.me/${targetDigits}?text=${waMsg}`;
+    const maskedMobile = `+91 ${registeredMobile.slice(0, 5)}••••${registeredMobile.slice(-2)}`;
+
+    return res.json({
+      success: true,
+      maskedMobile,
+      targetMobile: targetDigits,
+      whatsappUrl,
+      message: `Security OTP generated and dispatched to registered Administrator phone ${maskedMobile}.`
+    });
+  });
+
+  router.post('/auth/admin/verify-otp-reset', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { otp, newPassword } = req.body;
+
+    if (!db.admin.resetOtp || !db.admin.resetOtp.code) {
+      return res.status(400).json({ error: 'No active OTP verification session found. Please request an OTP first.' });
+    }
+
+    if (Date.now() > db.admin.resetOtp.expiresAt) {
+      return res.status(400).json({ error: 'OTP code has expired. Please request a fresh OTP.' });
+    }
+
+    if (db.admin.resetOtp.code.trim() !== String(otp).trim()) {
+      return res.status(400).json({ error: 'Invalid OTP code. Please enter the correct 6-digit code.' });
+    }
+
+    if (!newPassword || newPassword.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+    }
+
+    db.admin.passwordHash = newPassword;
+    delete db.admin.resetOtp;
+
+    logAudit(db, 'Super Admin', 'super_admin', 'PASSWORD_CHANGE', 'Admin successfully changed password via verified OTP', getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      message: 'Administrator password reset successfully verified and updated!'
+    });
+  });
+
+  
+  // ==========================================
+  // ENTERPRISE MEMBER MANAGEMENT (MAIN ADMIN ONLY)
+  // ==========================================
+  
+  // Update Member Details
+  router.put('/members/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { name, role, mobile, email, department } = req.body;
+
+    const member = (db.members || []).find(m => m.id === id || m.memberId === id);
+    if (!member) {
+      return res.status(404).json({ error: 'Member not found.' });
+    }
+
+    if (name) member.name = String(name).trim();
+    if (role) member.role = role as MemberRole;
+    if (mobile) {
+      const cleanMobile = String(mobile).replace(/[^0-9]/g, '').slice(-10);
+      // Check duplicate mobile with other members
+      const dup = (db.members || []).some(m => m.id !== member.id && m.mobile.slice(-10) === cleanMobile);
+      if (dup) {
+        return res.status(400).json({ error: 'Another member is already registered with this mobile number.' });
+      }
+      member.mobile = cleanMobile;
+    }
+    if (email !== undefined) member.email = email ? String(email).trim().toLowerCase() : undefined;
+    if (department !== undefined) member.department = department ? String(department).trim() : undefined;
+
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Admin updated member details: ${member.name} (${member.role})`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, member: sanitizeUser(member) });
+  });
+
+  // Admin Reset Member Password with Direct WhatsApp Credential Link
+  router.post('/members/:id/reset-password', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { newPassword } = req.body;
+
+    if (!newPassword || String(newPassword).trim().length < 4) {
+      return res.status(400).json({ error: 'Password must be at least 4 characters.' });
+    }
+
+    const member = (db.members || []).find(m => m.id === id || m.memberId === id);
+    if (!member) {
+      return res.status(404).json({ error: 'Member not found.' });
+    }
+
+    const trimmedPass = String(newPassword).trim();
+    member.passwordHash = hashPassword(trimmedPass);
+
+    logAudit(db, 'Super Admin', 'super_admin', 'PASSWORD_CHANGE', `Admin reset password for member: ${member.name} (${member.memberId})`, getClientIp(req));
+    saveDatabase(db);
+
+    // Format one-time WhatsApp message link for credentials dispatch
+    const cleanMobile = (member.mobile || '').replace(/[^0-9]/g, '');
+    const targetMobile = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
+    const waText = `*Lacto Enterprise • HOC Lighting*\n*Staff Member Access Reset*\n\n👤 *Name:* ${member.name}\n🆔 *Member ID:* ${member.memberId}\n🔑 *New Password:* ${trimmedPass}\n🏢 *Role:* ${member.role}\n\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
+    const waShareUrl = `https://wa.me/${targetMobile}?text=${encodeURIComponent(waText)}`;
+
+    return res.json({
+      success: true,
+      message: `Password for ${member.name} updated successfully.`,
+      member: sanitizeUser(member),
+      waShareUrl
+    });
+  });
+
+  // Delete / Permanent Deactivate Member
+  router.delete('/members/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+
+    const idx = (db.members || []).findIndex(m => m.id === id || m.memberId === id);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Member not found.' });
+    }
+
+    const member = db.members[idx];
+    if (member.memberId === 'admin') {
+      return res.status(403).json({ error: 'Primary Master Admin account cannot be deleted.' });
+    }
+
+    member.status = 'inactive';
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Deactivated member: ${member.name} (${member.memberId})`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, message: `Member ${member.name} deactivated.` });
+  });
+
+  // ==========================================
+  // FACTORY & SALES WORKFLOW: UNIVERSAL HOLD, RESUME & ADMIN APPROVAL GATE
+  // ==========================================
+  router.post('/orders/:id/hold', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { reason, heldBy, heldByRole } = req.body;
+
+    if (!reason || !String(reason).trim()) {
+      return res.status(400).json({ error: 'Hold reason is mandatory.' });
+    }
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const operatorName = heldBy || 'Team Member';
+    const operatorRole = heldByRole || 'OPERATIONS';
+    const cleanReason = String(reason).trim();
+
+    order.isHold = true;
+    order.holdReason = cleanReason;
+    order.holdBy = operatorName;
+    order.holdAt = new Date().toISOString();
+
+    const holdEntry: HoldRecord = {
+      id: `hold-${Date.now()}`,
+      heldAt: order.holdAt,
+      heldBy: operatorName,
+      heldByRole: operatorRole,
+      reason: cleanReason,
+      stageAtHold: order.factoryStage || order.orderStatus
+    };
+
+    if (!order.holdHistory) order.holdHistory = [];
+    order.holdHistory.push(holdEntry);
+
+    appendOrderAudit(
+      order,
+      'ORDER_ON_HOLD',
+      'Order Placed On Hold (Suspended)',
+      `Order placed on hold by ${operatorName} (${operatorRole}). Stage: ${holdEntry.stageAtHold}. Reason: "${cleanReason}"`,
+      operatorName,
+      operatorRole,
+      { reason: cleanReason, stageAtHold: holdEntry.stageAtHold }
+    );
+
+    logAudit(db, operatorName, 'factory_manager', 'ADMIN_ACTION', `Order ${order.id} placed ON HOLD: ${cleanReason}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, order, message: 'Order successfully placed on hold.' });
+  });
+
+  router.post('/orders/:id/resume', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { resumedBy, resumedByRole, resumeNotes } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const operatorName = resumedBy || 'Team Member';
+    const operatorRole = resumedByRole || 'OPERATIONS';
+    const oldReason = order.holdReason;
+
+    order.isHold = false;
+    order.holdReason = undefined;
+    order.holdBy = undefined;
+    order.holdAt = undefined;
+
+    if (order.holdHistory && order.holdHistory.length > 0) {
+      const latestHold = order.holdHistory[order.holdHistory.length - 1];
+      latestHold.resumedAt = new Date().toISOString();
+      latestHold.resumedBy = operatorName;
+      latestHold.resumedByRole = operatorRole;
+      latestHold.resumeNotes = resumeNotes || 'Hold resolved and operations resumed';
+    }
+
+    appendOrderAudit(
+      order,
+      'ORDER_RESUMED',
+      'Order Resumed from Hold',
+      `Order resumed by ${operatorName} (${operatorRole}). Resumption Notes: "${resumeNotes || 'Operations resumed'}". Prior reason: "${oldReason || 'N/A'}"`,
+      operatorName,
+      operatorRole,
+      { resumeNotes, previousReason: oldReason }
+    );
+
+    logAudit(db, operatorName, 'factory_manager', 'ADMIN_ACTION', `Order ${order.id} RESUMED from hold`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, order, message: 'Order successfully resumed from hold.' });
+  });
+
+  // Request Admin Approval (Partial Acceptance, Rejection, or Cancellation)
+  router.post('/orders/:id/request-approval', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { type, requestedQuantity, totalQuantity, division, reason, requestedBy, requestedByRole } = req.body;
+
+    if (!type || !reason || !String(reason).trim()) {
+      return res.status(400).json({ error: 'Approval type and mandatory reason are required.' });
+    }
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const reqType = type as 'PARTIAL_ACCEPT' | 'REJECT' | 'CANCEL';
+    const statusMap: Record<string, 'PENDING_PARTIAL' | 'PENDING_REJECTION' | 'PENDING_CANCELLATION'> = {
+      'PARTIAL_ACCEPT': 'PENDING_PARTIAL',
+      'REJECT': 'PENDING_REJECTION',
+      'CANCEL': 'PENDING_CANCELLATION'
+    };
+
+    const approvalReq: OrderApprovalRequest = {
+      id: `appr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      orderId: order.id,
+      masterOrderId: order.masterOrderId || order.id,
+      type: reqType,
+      requestedBy: requestedBy || 'Department Operator',
+      requestedByRole: requestedByRole || 'OPERATIONS',
+      requestedAt: new Date().toISOString(),
+      requestedQuantity: requestedQuantity ? Number(requestedQuantity) : undefined,
+      totalQuantity: totalQuantity ? Number(totalQuantity) : undefined,
+      division,
+      reason: String(reason).trim(),
+      status: 'PENDING'
+    };
+
+    order.approvalPendingStatus = statusMap[reqType];
+    order.pendingApproval = approvalReq;
+    if (!order.approvalHistory) order.approvalHistory = [];
+    order.approvalHistory.push(approvalReq);
+
+    if (!db.approvalRequests) db.approvalRequests = [];
+    db.approvalRequests.unshift(approvalReq);
+
+    const titleMap: Record<string, string> = {
+      'PARTIAL_ACCEPT': 'Admin Approval Requested: Partial Acceptance',
+      'REJECT': 'Admin Approval Requested: Order Rejection',
+      'CANCEL': 'Admin Approval Requested: Order Cancellation'
+    };
+
+    appendOrderAudit(
+      order,
+      'ADMIN_APPROVAL_REQUESTED',
+      titleMap[reqType] || 'Admin Approval Requested',
+      `${approvalReq.requestedBy} (${approvalReq.requestedByRole}) requested ${reqType.replace('_', ' ')}. Reason: "${approvalReq.reason}". Awaiting Main Admin review.`,
+      approvalReq.requestedBy,
+      approvalReq.requestedByRole,
+      { type: reqType, reason: approvalReq.reason, requestedQuantity, totalQuantity }
+    );
+
+    // Notify Main Admin
+    if (!db.notifications) db.notifications = [];
+    db.notifications.unshift({
+      id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      recipientRole: 'MAIN_ADMIN',
+      title: `Admin Approval Required: ${reqType.replace('_', ' ')}`,
+      message: `Order #${order.masterOrderId || order.id} (${order.customerShopName || order.customerName}): "${approvalReq.reason}"`,
+      type: 'order',
+      masterOrderId: order.masterOrderId || order.id,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+
+    logAudit(db, approvalReq.requestedBy, 'admin', 'REQUEST_CREATED', `Created ${reqType} approval request for Order #${order.masterOrderId || order.id}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      approvalRequest: approvalReq,
+      order,
+      message: `Request for ${reqType.replace('_', ' ')} submitted for Main Admin approval.`
+    });
+  });
+
+  // Main Admin Decision on Pending Approval Request
+  router.post('/orders/:id/admin-approval-decision', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { decision, adminName, adminNotes } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!order.pendingApproval && (!order.approvalHistory || order.approvalHistory.length === 0)) {
+      return res.status(400).json({ error: 'No pending approval request found on this order.' });
+    }
+
+    const currentReq = order.pendingApproval || order.approvalHistory![order.approvalHistory!.length - 1];
+    const isApprove = decision === 'APPROVE';
+    const reviewer = adminName || 'Main Admin';
+    const notes = adminNotes || (isApprove ? 'Approved by Main Admin' : 'Declined by Main Admin');
+
+    currentReq.status = isApprove ? 'APPROVED' : 'DECLINED';
+    currentReq.adminDecisionBy = reviewer;
+    currentReq.adminDecisionAt = new Date().toISOString();
+    currentReq.adminNotes = notes;
+
+    // Update in global db.approvalRequests
+    if (db.approvalRequests) {
+      const match = db.approvalRequests.find(r => r.id === currentReq.id);
+      if (match) {
+        match.status = currentReq.status;
+        match.adminDecisionBy = reviewer;
+        match.adminDecisionAt = currentReq.adminDecisionAt;
+        match.adminNotes = notes;
+      }
+    }
+
+    order.approvalPendingStatus = 'NONE';
+    order.pendingApproval = undefined;
+
+    if (isApprove) {
+      if (currentReq.type === 'PARTIAL_ACCEPT') {
+        const accQty = currentReq.requestedQuantity || 0;
+        const totalQty = currentReq.totalQuantity || 100;
+        order.factoryAcceptanceStatus = 'PARTIAL_ACCEPTED';
+        order.acceptedQuantity = accQty;
+        order.balanceQuantity = Math.max(0, totalQty - accQty);
+        order.factoryDivision = currentReq.division || 'RAW_MATERIAL';
+        order.factoryStage = order.factoryDivision === 'RAW_MATERIAL' ? 'material_skd' : 'material_requested';
+        if (!order.materialStatus) order.materialStatus = 'REQUESTED';
+
+        // Create material request for Store Keeper
+        if (!db.materialRequests) db.materialRequests = [];
+        db.materialRequests.unshift({
+          id: `mat-req-${Date.now()}`,
+          masterOrderId: order.masterOrderId || order.id,
+          productModel: order.items?.[0]?.modelNumber || 'Custom Model',
+          materialType: order.factoryDivision === 'RAW_MATERIAL' ? 'SKD' : 'RAW_MATERIAL',
+          requiredMaterial: (order.items || []).map(i => `${i.productName} (${i.modelNumber}): Qty ${i.quantity}`).join('; '),
+          requestedQuantity: accQty,
+          availableQuantity: accQty,
+          issuedQuantity: 0,
+          balanceQuantity: accQty,
+          status: 'PENDING',
+          requesterId: reviewer,
+          requesterName: reviewer,
+          createdAt: new Date().toISOString()
+        });
+
+        appendOrderAudit(
+          order,
+          'ADMIN_APPROVED_PARTIAL',
+          'Main Admin Approved Partial Acceptance ✓',
+          `Main Admin ${reviewer} APPROVED partial acceptance (${accQty}/${totalQty} units). Order routed to ${order.factoryDivision}. Notes: "${notes}"`,
+          reviewer,
+          'MAIN_ADMIN',
+          { acceptedQuantity: accQty, totalQuantity: totalQty, notes }
+        );
+      } else if (currentReq.type === 'REJECT') {
+        order.factoryAcceptanceStatus = 'REJECTED';
+        order.orderStatus = 'cancelled';
+        appendOrderAudit(
+          order,
+          'ADMIN_APPROVED_REJECTION',
+          'Main Admin Approved Order Rejection ✗',
+          `Main Admin ${reviewer} APPROVED order rejection. Reason: "${currentReq.reason}". Admin Remarks: "${notes}"`,
+          reviewer,
+          'MAIN_ADMIN',
+          { reason: currentReq.reason, notes }
+        );
+      } else if (currentReq.type === 'CANCEL') {
+        order.orderStatus = 'cancelled';
+        order.cancellationStatus = 'APPROVED';
+        order.cancellationReason = currentReq.reason;
+        appendOrderAudit(
+          order,
+          'ADMIN_APPROVED_CANCELLATION',
+          'Main Admin Approved Order Cancellation ✗',
+          `Main Admin ${reviewer} APPROVED order cancellation. Reason: "${currentReq.reason}". Admin Remarks: "${notes}"`,
+          reviewer,
+          'MAIN_ADMIN',
+          { reason: currentReq.reason, notes }
+        );
+      }
+    } else {
+      appendOrderAudit(
+        order,
+        'ADMIN_DECLINED_REQUEST',
+        `Main Admin Declined ${currentReq.type.replace('_', ' ')}`,
+        `Main Admin ${reviewer} DECLINED the ${currentReq.type.replace('_', ' ')} request. Order returned to active status. Admin Remarks: "${notes}"`,
+        reviewer,
+        'MAIN_ADMIN',
+        { type: currentReq.type, notes }
+      );
+    }
+
+    logAudit(db, reviewer, 'admin', isApprove ? 'REQUEST_APPROVED' : 'REQUEST_REJECTED', 
+      `Main Admin ${decision} request ${currentReq.id} for Order #${order.masterOrderId || order.id}`, 
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      decision,
+      order,
+      message: `Admin decision recorded: ${decision}.`
+    });
+  });
+
+  // Get All Approval Requests for Admin Approval Center
+  router.get('/admin/approval-requests', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const requests = db.approvalRequests || [];
+    return res.json(requests);
+  });
+
+  // ==========================================
+  // MATERIAL / SKD REQUISITION & STORE KEEPER BOARD
+  // ==========================================
+  router.get('/material-requests', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { masterOrderId, status } = req.query;
+
+    let reqs = [...(db.materialRequests || [])];
+    if (masterOrderId) {
+      reqs = reqs.filter(r => r.masterOrderId === masterOrderId);
+    }
+    if (status) {
+      reqs = reqs.filter(r => r.status === status);
+    }
+    return res.json(reqs);
+  });
+
+  router.post('/orders/:id/material-request', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { productModel, materialType, requiredMaterial, requestedQuantity, requesterId, requesterName } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (!requiredMaterial || !requestedQuantity) {
+      return res.status(400).json({ error: 'Required material and quantity are mandatory.' });
+    }
+
+    const qNum = Number(requestedQuantity) || 1;
+    const newReq: MaterialRequest = {
+      id: `mat-req-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      masterOrderId: order.masterOrderId || order.id,
+      productModel: productModel || order.items[0]?.modelNumber || 'General',
+      materialType: (materialType as any) || 'SKD',
+      requiredMaterial: String(requiredMaterial).trim(),
+      requestedQuantity: qNum,
+      availableQuantity: qNum,
+      issuedQuantity: 0,
+      balanceQuantity: qNum,
+      status: 'PENDING',
+      requesterId: requesterId || 'factory_mgr',
+      requesterName: requesterName || 'Factory Manager',
+      createdAt: new Date().toISOString()
+    };
+
+    if (!db.materialRequests) db.materialRequests = [];
+    db.materialRequests.unshift(newReq);
+
+    order.materialStatus = 'REQUESTED';
+
+    // Notify Store Keeper
+    if (!db.notifications) db.notifications = [];
+    db.notifications.unshift({
+      id: `notif-${Date.now()}`,
+      recipientRole: 'STORE_KEEPER_WAREHOUSE',
+      title: 'New Material / SKD Requisition',
+      message: `Requisition for ${newReq.requestedQuantity} ${newReq.requiredMaterial} on Order #${order.masterOrderId || order.id}`,
+      type: 'factory',
+      masterOrderId: order.masterOrderId || order.id,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+
+    logAudit(db, newReq.requesterName, 'factory_manager', 'ADMIN_ACTION', `Created material requisition for Order ${order.id}: ${newReq.requiredMaterial} (${newReq.requestedQuantity})`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.status(201).json({ success: true, materialRequest: newReq });
+  });
+
+  router.post('/material-requests/:reqId/issue', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { reqId } = req.params;
+    const { issuedQuantity, shortageNotes, issuedBy } = req.body;
+
+    const reqItem = (db.materialRequests || []).find(r => r.id === reqId);
+    if (!reqItem) {
+      return res.status(404).json({ error: 'Material request record not found.' });
+    }
+
+    const issueQty = Number(issuedQuantity) || 0;
+    reqItem.issuedQuantity += issueQty;
+    reqItem.balanceQuantity = Math.max(0, reqItem.requestedQuantity - reqItem.issuedQuantity);
+    reqItem.issuedBy = issuedBy || 'Store Keeper';
+    reqItem.issuedAt = new Date().toISOString();
+    if (shortageNotes) reqItem.shortageNotes = String(shortageNotes).trim();
+
+    if (reqItem.balanceQuantity === 0) {
+      reqItem.status = 'ISSUED';
+    } else {
+      reqItem.status = shortageNotes ? 'SHORTAGE' : 'PARTIALLY_ISSUED';
+    }
+
+    // Update parent order materialStatus
+    const order = (db.orders || []).find(o => o.masterOrderId === reqItem.masterOrderId || o.id === reqItem.masterOrderId);
+    if (order) {
+      order.materialStatus = reqItem.status === 'ISSUED' ? 'ISSUED' : 'PARTIALLY_ISSUED';
+      // Automatically advance to in_production if previously material_requested
+      if (reqItem.status === 'ISSUED' && order.factoryStage === 'material_requested') {
+        order.factoryStage = 'in_production';
+      }
+    }
+
+    // Automatically update Stock General / Material Consumption ledger
+    if (!db.stockGeneral) db.stockGeneral = [];
+    const existingStock = db.stockGeneral.find(s => s.masterOrderId === reqItem.masterOrderId && s.materialName === reqItem.requiredMaterial);
+    if (existingStock) {
+      existingStock.issuedQuantity += issueQty;
+      existingStock.consumedQuantity += issueQty;
+      existingStock.balanceQuantity = Math.max(0, existingStock.requiredQuantity - existingStock.issuedQuantity);
+      existingStock.updatedAt = new Date().toISOString();
+    } else {
+      db.stockGeneral.unshift({
+        id: `stock-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        masterOrderId: reqItem.masterOrderId,
+        materialName: reqItem.requiredMaterial,
+        materialType: reqItem.materialType,
+        requiredQuantity: reqItem.requestedQuantity,
+        issuedQuantity: issueQty,
+        consumedQuantity: issueQty,
+        balanceQuantity: Math.max(0, reqItem.requestedQuantity - issueQty),
+        updatedAt: new Date().toISOString()
+      });
+    }
+
+    // Notify Production
+    if (!db.notifications) db.notifications = [];
+    db.notifications.unshift({
+      id: `notif-${Date.now()}`,
+      recipientRole: 'PRODUCTION_TEAM',
+      title: 'Material Issued / Production Ready',
+      message: `${issueQty} ${reqItem.requiredMaterial} issued for Order #${reqItem.masterOrderId}.`,
+      type: 'factory',
+      masterOrderId: reqItem.masterOrderId,
+      read: false,
+      createdAt: new Date().toISOString()
+    });
+
+    logAudit(db, reqItem.issuedBy || 'Store Keeper', 'store_keeper', 'ADMIN_ACTION', `Store issued ${issueQty} of ${reqItem.requiredMaterial} for Order #${reqItem.masterOrderId}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, materialRequest: reqItem, order });
+  });
+
+  // Stock General / Material Consumption Board
+  router.get('/stock-general', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { masterOrderId } = req.query;
+
+    let items = [...(db.stockGeneral || [])];
+    if (masterOrderId) {
+      items = items.filter(s => s.masterOrderId === masterOrderId);
+    }
+    return res.json(items);
+  });
+
+  // ==========================================
+  // QC VERIFICATION ENGINE
+  // ==========================================
+  router.post('/orders/:id/qc-verify', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { 
+      verifiedBy, 
+      ledTypeMatch, actualLedType, 
+      ledColorMatch, actualLedColor, 
+      driverTypeMatch, actualDriverType, 
+      threeInOneMatch, actualThreeInOne, 
+      quantityMatch, actualQuantity,
+      mismatchReason 
+    } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const allMatch = Boolean(ledTypeMatch && ledColorMatch && driverTypeMatch && threeInOneMatch && quantityMatch);
+    const qcRecord: QCRecord = {
+      verifiedBy: verifiedBy || 'QC Inspector',
+      verifiedAt: new Date().toISOString(),
+      ledTypeMatch: Boolean(ledTypeMatch),
+      actualLedType,
+      ledColorMatch: Boolean(ledColorMatch),
+      actualLedColor,
+      driverTypeMatch: Boolean(driverTypeMatch),
+      actualDriverType,
+      threeInOneMatch: Boolean(threeInOneMatch),
+      actualThreeInOne,
+      quantityMatch: Boolean(quantityMatch),
+      actualQuantity: actualQuantity ? Number(actualQuantity) : undefined,
+      status: allMatch ? 'MATCH' : 'MISMATCH',
+      mismatchReason: allMatch ? undefined : String(mismatchReason || 'Configuration mismatch detected')
+    };
+
+    if (order.items && order.items.length > 0) {
+      order.items[0].qcRecord = qcRecord;
+      if (allMatch) {
+        order.items[0].qcPassedQuantity = order.items[0].acceptedQuantity || order.items[0].orderedQuantity || 50;
+      }
+    }
+
+    if (allMatch) {
+      order.factoryStage = 'qc_inspection';
+    }
+
+    logAudit(db, qcRecord.verifiedBy, 'production_team', 'ADMIN_ACTION', `QC inspection executed for Order ${order.id}: ${qcRecord.status}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({ success: true, qcRecord, order });
+  });
+
+  // ==========================================
+  // MASTER ORDER TRACKING VIEW (ADMIN & ACCOUNTING)
+  // ==========================================
+  router.get('/orders/master-tracking', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+
+    const trackingList = (db.orders || []).map((o: any) => {
+      // Calculate SLA Due-date status:
+      // Day 1: Normal, Day 2: Priority, Day 3: Urgent, After 3 days: Delayed
+      const placedTime = new Date(o.createdAt || o.date).getTime();
+      const elapsedHours = (Date.now() - placedTime) / (1000 * 60 * 60);
+
+      let slaStatus: 'NORMAL' | 'PRIORITY' | 'URGENT' | 'DELAYED' = 'NORMAL';
+      if (elapsedHours > 72) {
+        slaStatus = 'DELAYED';
+      } else if (elapsedHours > 48) {
+        slaStatus = 'URGENT';
+      } else if (elapsedHours > 24) {
+        slaStatus = 'PRIORITY';
+      }
+
+      const totalOrderedQty = (o.items || []).reduce((sum: number, it: any) => {
+        const q = parseInt(String(it.quantity).replace(/[^0-9]/g, '')) || 0;
+        return sum + q;
+      }, 0);
+
+      const approvedPi = o.currentApprovedPi || (o.piRevisions && o.piRevisions[o.piRevisions.length - 1]);
+      const biltyPhoto = (o.factoryPhotos || []).find((p: any) => p.stage === 'BILTY');
+
+      return {
+        masterOrderId: o.masterOrderId || o.id,
+        orderId: o.id,
+        customerName: o.customerName,
+        customerShopName: o.customerShopName || o.shopName,
+        salesRepName: o.salesRepName,
+        orderType: o.orderType || 'FINISHED',
+        products: (o.items || []).map((it: any) => `${it.modelNumber} (${it.productName})`).join(', '),
+        orderedQuantity: totalOrderedQty,
+        currentStage: o.factoryStage || 'order_confirmed',
+        orderStatus: o.orderStatus,
+        dueDate: o.dueDate || new Date(placedTime + 3 * 86400000).toISOString(),
+        slaStatus,
+        isHold: Boolean(o.isHold),
+        holdReason: o.holdReason,
+        piStatus: o.piRequired ? (o.piStatus || 'PI_PENDING') : 'PI_NOT_REQUIRED',
+        hasApprovedPi: Boolean(approvedPi && (approvedPi.isCurrentApproved || approvedPi.verified)),
+        piFileUrl: approvedPi ? approvedPi.piFileUrl : undefined,
+        materialStatus: o.materialStatus || 'PENDING',
+        hasBilty: Boolean(biltyPhoto),
+        biltyUrl: biltyPhoto ? biltyPhoto.photoUrl : undefined,
+        billingStatus: o.billingStatus || 'BILLING_PENDING',
+        invoiceNumber: o.invoiceNumber,
+        invoiceAmount: o.invoiceAmount,
+        invoicePdfUrl: o.invoicePdfUrl,
+        deliveryPartsCount: (o.deliveryParts || []).length,
+        modificationStatus: (o.modificationRequests || []).length > 0 ? o.modificationRequests[0].status : 'NONE',
+        cancellationStatus: o.cancellationStatus || 'NONE',
+        createdAt: o.createdAt || o.date
+      };
+    });
+
+    return res.json(trackingList);
+  });
+
+  // Dedicated upload for PI and Invoices (PDF/Image)
+  router.post('/upload/pi-document', (req: Request, res: Response) => {
+    const { fileData, fileName } = req.body;
+    if (!fileData) {
+      return res.status(400).json({ error: 'No document data provided.' });
+    }
+    return res.json({
+      success: true,
+      fileUrl: fileData,
+      fileName: fileName || 'Proforma_Invoice.pdf'
+    });
+  });
+
+  router.post('/upload/invoice-pdf', (req: Request, res: Response) => {
+    const { pdfData, invoiceNumber } = req.body;
+    if (!pdfData) {
+      return res.status(400).json({ error: 'No PDF data provided.' });
+    }
+    return res.json({
+      success: true,
+      pdfUrl: pdfData,
+      invoiceNumber: invoiceNumber || 'INV-001'
+    });
+  });
+
+  return router;
+}

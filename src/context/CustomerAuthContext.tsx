@@ -1,0 +1,655 @@
+import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { Customer, SalesRepresentative, AdminUser, MemberRole, MemberUser } from '../types';
+
+interface RegisterData {
+  fullName: string;
+  shopName: string;
+  mobile: string;
+  email: string;
+  address: string;
+  area: string;
+  city: string;
+  state: string;
+  pincode: string;
+  gstNumber?: string;
+  businessType?: string;
+  username: string;
+  password: string;
+  confirmPassword: string;
+  referenceId: string;
+}
+
+interface CustomerAuthContextType {
+  // Current user info
+  currentUser: Customer | null;
+  salesRepUser: SalesRepresentative | null;
+  currentRep: SalesRepresentative | null;
+  memberUser: MemberUser | null;
+  memberRole: MemberRole | null;
+  currentRole: 'customer' | 'sales_rep' | 'admin' | MemberRole | null;
+  role: 'customer' | 'sales_rep' | 'admin' | MemberRole | null;
+  isAuthenticated: boolean;
+  isCustomerAuthenticated: boolean;
+  isRepAuthenticated: boolean;
+  isMemberAuthenticated: boolean;
+  assignedRep: SalesRepresentative | null;
+  loading: boolean;
+  isLoading: boolean;
+
+  // Modals & Navigation triggers
+  isAuthModalOpen: boolean;
+  authModalInitialTab: 'login' | 'register' | 'rep_login' | 'admin_login' | 'member_login';
+  openAuthModal: (tab?: 'login' | 'register' | 'rep_login' | 'admin_login' | 'member_login') => void;
+  closeAuthModal: () => void;
+
+  // Actions
+  validateReferenceId: (refId: string) => Promise<{ valid: boolean; rep?: Partial<SalesRepresentative>; error?: string }>;
+  registerCustomer: (data: RegisterData) => Promise<{ success: boolean; customerId?: string; mobile?: string; whatsappUrl?: string; error?: string }>;
+  verifyCustomerAccount: (identifier: string, otp: string) => Promise<{ success: boolean; customer?: Customer; error?: string }>;
+  loginCustomer: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; customer?: Customer; needsVerification?: boolean; mobile?: string; error?: string }>;
+  loginSalesRep: (identifier: string, password: string) => Promise<{ success: boolean; rep?: SalesRepresentative; error?: string }>;
+  loginMember: (identifier: string, password: string) => Promise<{ success: boolean; role?: MemberRole | 'CUSTOMER'; member?: MemberUser; customer?: Customer; error?: string }>;
+  loginUnified: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; role?: string; member?: any; customer?: any; rep?: any; error?: string }>;
+  logout: () => void;
+
+  // Password / Username Recovery
+  requestCustomerForgotOtp: (identifier: string) => Promise<{ success: boolean; maskedMobile?: string; whatsappUrl?: string; error?: string }>;
+  resetCustomerPassword: (identifier: string, otp: string, newPass: string) => Promise<{ success: boolean; error?: string }>;
+  requestCustomerUsernameOtp: (identifier: string) => Promise<{ success: boolean; maskedMobile?: string; whatsappUrl?: string; error?: string }>;
+  verifyCustomerUsernameRecovery: (identifier: string, otp: string) => Promise<{ success: boolean; username?: string; fullName?: string; shopName?: string; error?: string }>;
+
+  // Profile update
+  updateCustomerProfile: (updates: Partial<Customer>) => Promise<{ success: boolean; customer?: Customer; error?: string }>;
+  refreshAuth: () => Promise<void>;
+  validateCurrentSession: () => Promise<boolean>;
+  silentLogout: () => void;
+}
+
+const CustomerAuthContext = createContext<CustomerAuthContextType | undefined>(undefined);
+
+export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [currentUser, setCurrentUser] = useState<Customer | null>(() => {
+    const saved = localStorage.getItem('hoc_customer_user') || sessionStorage.getItem('hoc_customer_user');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+    }
+    return null;
+  });
+
+  const [salesRepUser, setSalesRepUser] = useState<SalesRepresentative | null>(() => {
+    const saved = localStorage.getItem('hoc_rep_user') || sessionStorage.getItem('hoc_rep_user');
+    if (saved) {
+      try { 
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed.id === 'string' && parsed.id.startsWith('member-rep-')) {
+          parsed.id = parsed.id.replace('member-', '');
+        }
+        return parsed;
+      } catch (e) { /* ignore */ }
+    }
+    return null;
+  });
+
+  const [assignedRep, setAssignedRep] = useState<SalesRepresentative | null>(() => {
+    const saved = localStorage.getItem('hoc_customer_rep') || sessionStorage.getItem('hoc_customer_rep');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+    }
+    return null;
+  });
+
+  const [memberUser, setMemberUser] = useState<MemberUser | null>(() => {
+    const saved = localStorage.getItem('hoc_member_user') || sessionStorage.getItem('hoc_member_user');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
+    }
+    return null;
+  });
+
+  const [memberRole, setMemberRole] = useState<MemberRole | null>(() => {
+    const saved = localStorage.getItem('hoc_member_role') as MemberRole;
+    return saved || null;
+  });
+
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalInitialTab, setAuthModalInitialTab] = useState<'login' | 'register' | 'rep_login' | 'admin_login' | 'member_login'>('login');
+  const [loading, setLoading] = useState(false);
+
+  // Check admin token if any
+  const adminToken = typeof window !== 'undefined' ? localStorage.getItem('hoc_admin_token') : null;
+
+  const currentRole: 'customer' | 'sales_rep' | 'admin' | MemberRole | null = 
+    currentUser ? 'customer' :
+    salesRepUser ? 'sales_rep' :
+    memberRole ? memberRole :
+    adminToken ? 'admin' : null;
+
+  const isAuthenticated = !!(currentUser || salesRepUser || adminToken || memberUser);
+  const isMemberAuthenticated = !!memberUser;
+
+  const openAuthModal = (tab: 'login' | 'register' | 'rep_login' | 'admin_login' | 'member_login' = 'login') => {
+    setAuthModalInitialTab(tab);
+    setIsAuthModalOpen(true);
+  };
+
+  const closeAuthModal = () => {
+    setIsAuthModalOpen(false);
+  };
+
+  // Live validate Reference ID
+  const validateReferenceId = async (refId: string) => {
+    try {
+      const clean = refId.replace(/[^0-9]/g, '').slice(-10);
+      if (clean.length < 10) {
+        return { valid: false, error: 'Please enter a 10-digit mobile number' };
+      }
+      const res = await fetch(`/api/sales-reps/validate-ref/${clean}`);
+      const data = await res.json();
+      if (!res.ok || !data.valid) {
+        return { valid: false, error: data.error || 'Invalid Reference ID' };
+      }
+      return { valid: true, rep: data.rep };
+    } catch (err: any) {
+      return { valid: false, error: 'Network error validating Reference ID' };
+    }
+  };
+
+  // Register Customer
+  const registerCustomer = async (data: RegisterData) => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/customer/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+      const resData = await res.json();
+      setLoading(false);
+      if (!res.ok) {
+        return { success: false, error: resData.error || 'Registration failed' };
+      }
+      return {
+        success: true,
+        customerId: resData.customerId,
+        mobile: resData.mobile,
+        whatsappUrl: resData.whatsappUrl
+      };
+    } catch (err: any) {
+      setLoading(false);
+      return { success: false, error: 'Network error during registration' };
+    }
+  };
+
+  // Verify OTP and Activate Account
+  const verifyCustomerAccount = async (identifier: string, otp: string) => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/customer/verify-account', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, otp })
+      });
+      const resData = await res.json();
+      setLoading(false);
+      if (!res.ok) {
+        return { success: false, error: resData.error || 'Verification failed' };
+      }
+
+      const cust = resData.customer;
+      setCurrentUser(cust);
+      localStorage.setItem('hoc_customer_token', resData.token);
+      localStorage.setItem('hoc_customer_user', JSON.stringify(cust));
+
+      // Fetch assigned sales rep details
+      if (cust.assignedSalesRepId) {
+        try {
+          const repsRes = await fetch('/api/sales-reps?all=true');
+          if (repsRes.ok) {
+            const allReps = await repsRes.json();
+            const rep = allReps.find((r: any) => r.id === cust.assignedSalesRepId);
+            if (rep) {
+              setAssignedRep(rep);
+              localStorage.setItem('hoc_customer_rep', JSON.stringify(rep));
+            }
+          }
+        } catch (e) { /* ignore */ }
+      }
+
+      setIsAuthModalOpen(false);
+      return { success: true, customer: cust };
+    } catch (err: any) {
+      setLoading(false);
+      return { success: false, error: 'Network error during OTP verification' };
+    }
+  };
+
+  // Customer Login
+  const loginCustomer = async (identifier: string, password: string, rememberMe = true) => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/customer/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, password })
+      });
+      const resData = await res.json();
+      setLoading(false);
+
+      if (!res.ok) {
+        if (resData.needsVerification) {
+          return {
+            success: false,
+            needsVerification: true,
+            mobile: resData.mobile,
+            error: resData.error
+          };
+        }
+        return { success: false, error: resData.error || 'Login failed' };
+      }
+
+      const cust = resData.customer;
+      const rep = resData.assignedRep;
+
+      setCurrentUser(cust);
+      if (rep) setAssignedRep(rep);
+
+      // Always persist in localStorage so customer session persists across browser reloads until explicit logout
+      localStorage.setItem('hoc_customer_token', resData.token);
+      localStorage.setItem('hoc_customer_user', JSON.stringify(cust));
+      if (rep) localStorage.setItem('hoc_customer_rep', JSON.stringify(rep));
+      sessionStorage.setItem('hoc_customer_token', resData.token);
+      sessionStorage.setItem('hoc_customer_user', JSON.stringify(cust));
+      if (rep) sessionStorage.setItem('hoc_customer_rep', JSON.stringify(rep));
+
+      setIsAuthModalOpen(false);
+      return { success: true, customer: cust };
+    } catch (err: any) {
+      setLoading(false);
+      return { success: false, error: 'Network error during login' };
+    }
+  };
+
+  // Sales Representative Login
+  const loginSalesRep = async (identifier: string, password: string) => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/rep/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, password })
+      });
+      const resData = await res.json();
+      setLoading(false);
+
+      if (!res.ok) {
+        return { success: false, error: resData.error || 'Login failed' };
+      }
+
+      const rep = resData.rep;
+      setSalesRepUser(rep);
+      localStorage.setItem('hoc_rep_token', resData.token);
+      localStorage.setItem('hoc_rep_user', JSON.stringify(rep));
+
+      setIsAuthModalOpen(false);
+      window.location.hash = '#rep-dashboard';
+      return { success: true, rep };
+    } catch (err: any) {
+      setLoading(false);
+      return { success: false, error: 'Network error during representative login' };
+    }
+  };
+
+  // Unified Member Login (Auto detects role across MAIN_ADMIN, SALES_REPRESENTATIVE, FACTORY_MANAGER, etc.)
+  const loginMember = async (identifier: string, password: string) => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/member-login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, password })
+      });
+      const resData = await res.json();
+      setLoading(false);
+
+      if (!res.ok || !resData.success) {
+        return { success: false, error: resData.error || 'Member login failed' };
+      }
+
+      const { role: mRole, member, token, rep } = resData;
+
+      setMemberUser(member);
+      setMemberRole(mRole);
+      localStorage.setItem('hoc_member_token', token);
+      localStorage.setItem('hoc_member_user', JSON.stringify(member));
+      localStorage.setItem('hoc_member_role', mRole);
+
+      // Role-specific sync
+      if (mRole === 'CUSTOMER' || resData.customer) {
+        const cust = resData.customer || member;
+        const rep = resData.assignedRep;
+        setCurrentUser(cust);
+        if (rep) setAssignedRep(rep);
+        localStorage.setItem('hoc_customer_token', token);
+        localStorage.setItem('hoc_customer_user', JSON.stringify(cust));
+        if (rep) localStorage.setItem('hoc_customer_rep', JSON.stringify(rep));
+        sessionStorage.setItem('hoc_customer_token', token);
+        sessionStorage.setItem('hoc_customer_user', JSON.stringify(cust));
+        if (rep) sessionStorage.setItem('hoc_customer_rep', JSON.stringify(rep));
+        localStorage.setItem('hoc_member_role', 'customer');
+        window.location.hash = '#customer-dashboard';
+      } else if (mRole === 'MAIN_ADMIN') {
+        localStorage.setItem('hoc_admin_token', token);
+        localStorage.setItem('hoc_admin_user', JSON.stringify(member));
+        window.location.hash = '#admin';
+      } else if (mRole === 'SALES_REPRESENTATIVE') {
+        const repData = rep || {
+          id: member.id,
+          employeeId: member.memberId,
+          name: member.name,
+          mobile: member.mobile,
+          email: member.email || '',
+          city: 'Surat',
+          status: 'active'
+        };
+        setSalesRepUser(repData);
+        localStorage.setItem('hoc_rep_token', token);
+        localStorage.setItem('hoc_rep_user', JSON.stringify(repData));
+        window.location.hash = '#rep-dashboard';
+      } else if (mRole === 'FACTORY_MANAGER') {
+        window.location.hash = '#factory-manager';
+      } else if (mRole === 'STORE_KEEPER_WAREHOUSE') {
+        window.location.hash = '#store-keeper';
+      } else if (mRole === 'PRODUCTION_TEAM') {
+        window.location.hash = '#production-manager';
+      } else if (mRole === 'ACCOUNTING') {
+        window.location.hash = '#accounting-dashboard';
+      }
+
+      setIsAuthModalOpen(false);
+      return { success: true, role: mRole, member, customer: resData.customer };
+    } catch (err: any) {
+      setLoading(false);
+      return { success: false, error: 'Network error during login' };
+    }
+  };
+
+  // Single Universal Login (Auto-routes to the user's specific dashboard based on role)
+  const loginUnified = async (identifier: string, password: string, rememberMe = true) => {
+    return loginMember(identifier, password);
+  };
+
+  // Logout
+  const logout = () => {
+    setCurrentUser(null);
+    setSalesRepUser(null);
+    setAssignedRep(null);
+    setMemberUser(null);
+    setMemberRole(null);
+
+    localStorage.removeItem('hoc_customer_token');
+    localStorage.removeItem('hoc_customer_user');
+    localStorage.removeItem('hoc_customer_rep');
+    sessionStorage.removeItem('hoc_customer_token');
+    sessionStorage.removeItem('hoc_customer_user');
+    sessionStorage.removeItem('hoc_customer_rep');
+
+    localStorage.removeItem('hoc_rep_token');
+    localStorage.removeItem('hoc_rep_user');
+    sessionStorage.removeItem('hoc_rep_token');
+    sessionStorage.removeItem('hoc_rep_user');
+
+    localStorage.removeItem('hoc_admin_token');
+    localStorage.removeItem('hoc_admin_user');
+
+    localStorage.removeItem('hoc_member_token');
+    localStorage.removeItem('hoc_member_user');
+    localStorage.removeItem('hoc_member_role');
+
+    window.location.hash = '';
+    setIsAuthModalOpen(true);
+  };
+
+  // Request Customer Forgot Password OTP
+  const requestCustomerForgotOtp = async (identifier: string) => {
+    try {
+      const res = await fetch('/api/auth/customer/forgot-password-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier })
+      });
+      const resData = await res.json();
+      if (!res.ok) return { success: false, error: resData.error || 'Request failed' };
+      return {
+        success: true,
+        maskedMobile: resData.maskedMobile,
+        whatsappUrl: resData.whatsappUrl
+      };
+    } catch (err: any) {
+      return { success: false, error: 'Network error requesting OTP' };
+    }
+  };
+
+  // Reset Customer Password with OTP
+  const resetCustomerPassword = async (identifier: string, otp: string, newPass: string) => {
+    try {
+      const res = await fetch('/api/auth/customer/forgot-password-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, otp, newPassword: newPass })
+      });
+      const resData = await res.json();
+      if (!res.ok) return { success: false, error: resData.error || 'Password reset failed' };
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, error: 'Network error resetting password' };
+    }
+  };
+
+  // Request Customer Forgot Username OTP
+  const requestCustomerUsernameOtp = async (identifier: string) => {
+    try {
+      const res = await fetch('/api/auth/customer/forgot-username-request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier })
+      });
+      const resData = await res.json();
+      if (!res.ok) return { success: false, error: resData.error || 'Request failed' };
+      return {
+        success: true,
+        maskedMobile: resData.maskedMobile,
+        whatsappUrl: resData.whatsappUrl
+      };
+    } catch (err: any) {
+      return { success: false, error: 'Network error requesting OTP' };
+    }
+  };
+
+  // Verify Customer Username Recovery OTP
+  const verifyCustomerUsernameRecovery = async (identifier: string, otp: string) => {
+    try {
+      const res = await fetch('/api/auth/customer/forgot-username-verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier, otp })
+      });
+      const resData = await res.json();
+      if (!res.ok) return { success: false, error: resData.error || 'Verification failed' };
+      return {
+        success: true,
+        username: resData.username,
+        fullName: resData.fullName,
+        shopName: resData.shopName
+      };
+    } catch (err: any) {
+      return { success: false, error: 'Network error verifying recovery OTP' };
+    }
+  };
+
+  // Update Customer Profile
+  const updateCustomerProfile = async (updates: Partial<Customer>) => {
+    if (!currentUser) return { success: false, error: 'Not logged in' };
+    try {
+      const res = await fetch(`/api/customers/${currentUser.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates)
+      });
+      const resData = await res.json();
+      if (!res.ok) return { success: false, error: resData.error || 'Update failed' };
+
+      const updated = resData.customer;
+      setCurrentUser(updated);
+      localStorage.setItem('hoc_customer_user', JSON.stringify(updated));
+      return { success: true, customer: updated };
+    } catch (err: any) {
+      return { success: false, error: 'Network error updating profile' };
+    }
+  };
+
+  const refreshAuth = async () => {
+    if (currentUser?.id) {
+      try {
+        const res = await fetch(`/api/customers?search=${currentUser.mobile}`);
+        if (res.ok) {
+          const list = await res.json();
+          const found = list.find((c: any) => c.id === currentUser.id);
+          if (found) {
+            setCurrentUser(found);
+            localStorage.setItem('hoc_customer_user', JSON.stringify(found));
+          }
+        }
+      } catch (e) { /* ignore */ }
+    }
+  };
+
+  // Silent Logout (Triggered automatically when an account is deleted/deactivated by admin/sales rep)
+  const silentLogout = () => {
+    setCurrentUser(null);
+    setSalesRepUser(null);
+    setAssignedRep(null);
+
+    localStorage.removeItem('hoc_customer_token');
+    localStorage.removeItem('hoc_customer_user');
+    localStorage.removeItem('hoc_customer_rep');
+    sessionStorage.removeItem('hoc_customer_token');
+    sessionStorage.removeItem('hoc_customer_user');
+    sessionStorage.removeItem('hoc_customer_rep');
+
+    localStorage.removeItem('hoc_rep_token');
+    localStorage.removeItem('hoc_rep_user');
+    sessionStorage.removeItem('hoc_rep_token');
+    sessionStorage.removeItem('hoc_rep_user');
+
+    // Do NOT open auth modal on silent eviction; smoothly reset to home
+    window.location.hash = '';
+  };
+
+  // Real-time Session Integrity Check
+  const validateCurrentSession = async (): Promise<boolean> => {
+    if (currentUser?.id) {
+      try {
+        const res = await fetch(`/api/auth/validate-session?role=customer&id=${encodeURIComponent(currentUser.id)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.valid === false) {
+            // Account was deleted or deactivated on server!
+            silentLogout();
+            return false;
+          }
+        }
+      } catch (e) {
+        // Network offline / momentary hiccup - don't logout immediately
+      }
+    } else if (salesRepUser?.id) {
+      try {
+        const res = await fetch(`/api/auth/validate-session?role=sales_rep&id=${encodeURIComponent(salesRepUser.id)}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.valid === false) {
+            silentLogout();
+            return false;
+          }
+        }
+      } catch (e) {
+        // Network offline
+      }
+    }
+    return true;
+  };
+
+  // Automatic heartbeat check & tab focus check
+  useEffect(() => {
+    if (!currentUser?.id && !salesRepUser?.id) return;
+
+    // Check immediately on mount/user change
+    validateCurrentSession();
+
+    // Check when user switches back to this tab
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        validateCurrentSession();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    // 10-second heartbeat to detect deletion while user is browsing
+    const interval = setInterval(validateCurrentSession, 10000);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      clearInterval(interval);
+    };
+  }, [currentUser?.id, salesRepUser?.id]);
+
+  return (
+    <CustomerAuthContext.Provider
+      value={{
+        currentUser,
+        salesRepUser,
+        currentRep: salesRepUser,
+        memberUser,
+        memberRole,
+        currentRole,
+        role: currentRole,
+        isAuthenticated,
+        isCustomerAuthenticated: !!currentUser,
+        isRepAuthenticated: !!salesRepUser,
+        isMemberAuthenticated,
+        assignedRep,
+        loading,
+        isLoading: loading,
+        isAuthModalOpen,
+        authModalInitialTab,
+        openAuthModal,
+        closeAuthModal,
+        validateReferenceId,
+        registerCustomer,
+        verifyCustomerAccount,
+        loginCustomer,
+        loginSalesRep,
+        loginMember,
+        loginUnified,
+        logout,
+        silentLogout,
+        validateCurrentSession,
+        requestCustomerForgotOtp,
+        resetCustomerPassword,
+        requestCustomerUsernameOtp,
+        verifyCustomerUsernameRecovery,
+        updateCustomerProfile,
+        refreshAuth
+      }}
+    >
+      {children}
+    </CustomerAuthContext.Provider>
+  );
+};
+
+export const useCustomerAuth = (): CustomerAuthContextType => {
+  const context = useContext(CustomerAuthContext);
+  if (!context) {
+    throw new Error('useCustomerAuth must be used within a CustomerAuthProvider');
+  }
+  return context;
+};

@@ -1,0 +1,1319 @@
+import React, { useState, useEffect } from 'react';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { useCatalogue } from '../context/CatalogueContext';
+import { useDocumentViewer } from '../context/DocumentViewerContext';
+import { EnquiryRecord, OrderRecord, Product } from '../types';
+import { 
+  User, 
+  Store, 
+  Phone, 
+  Mail, 
+  MapPin, 
+  Building2, 
+  Hash, 
+  ShieldCheck, 
+  MessageSquare, 
+  Briefcase, 
+  Package, 
+  Clock, 
+  CheckCircle2, 
+  AlertCircle, 
+  ShoppingBag, 
+  Plus, 
+  ExternalLink, 
+  Send,
+  Edit,
+  Save,
+  ArrowRight,
+  FileText,
+  Key,
+  Lock,
+  Eye,
+  EyeOff,
+  Truck,
+  Check,
+  Download
+} from 'lucide-react';
+
+export interface CustomerDashboardPageProps {
+  setCurrentView?: (view: string, slug?: string) => void;
+}
+
+export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ setCurrentView }) => {
+  const { currentUser, assignedRep, updateCustomerProfile, logout } = useCustomerAuth();
+  const { products, openEnquiryModal } = useCatalogue();
+  const { openDocumentViewer } = useDocumentViewer();
+
+  const [activeTab, setActiveTab] = useState<'profile' | 'inquiries' | 'orders' | 'new_order' | 'password'>('inquiries');
+  const [inquiries, setInquiries] = useState<EnquiryRecord[]>([]);
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // Change Password Form State
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showOldPass, setShowOldPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
+  const [passLoading, setPassLoading] = useState(false);
+  const [passSuccess, setPassSuccess] = useState('');
+  const [passError, setPassError] = useState('');
+
+  // Edit Profile Form State
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    fullName: currentUser?.fullName || '',
+    shopName: currentUser?.shopName || '',
+    email: currentUser?.email || '',
+    address: currentUser?.address || '',
+    area: currentUser?.area || '',
+    city: currentUser?.city || '',
+    state: currentUser?.state || '',
+    pincode: currentUser?.pincode || '',
+    gstNumber: currentUser?.gstNumber || '',
+    businessType: currentUser?.businessType || ''
+  });
+  const [profileSuccess, setProfileSuccess] = useState('');
+
+  // Quick Order Request Form State
+  const [selectedProductId, setSelectedProductId] = useState(products[0]?.id || '');
+  const [orderQuantity, setOrderQuantity] = useState('50 pieces');
+  const [orderNotes, setOrderNotes] = useState('');
+  const [orderSubmitting, setOrderSubmitting] = useState(false);
+  const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
+
+  // Cancellation Request State
+  const [cancelOrderId, setCancelOrderId] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelSubmitting, setCancelSubmitting] = useState(false);
+  const [cancelFeedback, setCancelFeedback] = useState<string | null>(null);
+
+  const handleRequestCancellation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!cancelOrderId || !cancelReason.trim()) return;
+    setCancelSubmitting(true);
+    try {
+      const res = await fetch(`/api/orders/${cancelOrderId}/requests`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requestType: 'CANCELLATION',
+          requesterId: currentUser?.id || currentUser?.mobile || 'customer',
+          requesterName: currentUser?.fullName || currentUser?.shopName || 'Valued Customer',
+          requesterRole: 'CUSTOMER',
+          reason: cancelReason.trim(),
+          priority: 'NORMAL'
+        })
+      });
+      const data = await res.json();
+      setCancelSubmitting(false);
+      if (res.ok && data.success) {
+        setCancelFeedback(`Cancellation request submitted for Order #${cancelOrderId}. Admin review pending.`);
+        setCancelOrderId(null);
+        setCancelReason('');
+        fetchUserData();
+        setTimeout(() => setCancelFeedback(null), 5000);
+      } else {
+        alert(data.error || 'Failed to submit cancellation request');
+      }
+    } catch {
+      setCancelSubmitting(false);
+      alert('Network error submitting cancellation request');
+    }
+  };
+
+  useEffect(() => {
+    if (currentUser) {
+      setProfileForm({
+        fullName: currentUser.fullName,
+        shopName: currentUser.shopName,
+        email: currentUser.email,
+        address: currentUser.address,
+        area: currentUser.area,
+        city: currentUser.city,
+        state: currentUser.state,
+        pincode: currentUser.pincode,
+        gstNumber: currentUser.gstNumber || '',
+        businessType: currentUser.businessType || ''
+      });
+      fetchUserData();
+    }
+  }, [currentUser]);
+
+  const fetchUserData = async () => {
+    if (!currentUser) return;
+    setLoading(true);
+    try {
+      const safeJson = async (res: Response) => {
+        if (!res.ok) return null;
+        const ct = res.headers.get('content-type');
+        if (ct && ct.includes('application/json')) {
+          try { return await res.json(); } catch { return null; }
+        }
+        return null;
+      };
+
+      const [inqRes, ordRes] = await Promise.all([
+        fetch(`/api/crm/enquiries?customerId=${currentUser.id}`).catch(() => null),
+        fetch(`/api/orders?customerId=${currentUser.id}`).catch(() => null)
+      ]);
+      if (inqRes) {
+        const d = await safeJson(inqRes);
+        if (d) setInquiries(d);
+      }
+      if (ordRes) {
+        const d = await safeJson(ordRes);
+        if (d) setOrders(d);
+      }
+    } catch (e) {
+      console.error('Error fetching customer data:', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleProfileSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await updateCustomerProfile(profileForm);
+    if (res.success) {
+      setIsEditingProfile(false);
+      setProfileSuccess('Profile details successfully updated!');
+      setTimeout(() => setProfileSuccess(''), 4000);
+    } else {
+      alert(res.error || 'Failed to update profile');
+    }
+  };
+
+  const handleCreateOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser) return;
+    setOrderSubmitting(true);
+
+    const product = products.find(p => p.id === selectedProductId) || products[0];
+
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerId: currentUser.id,
+          items: [
+            {
+              productId: product?.id,
+              productName: product?.name || 'LED Luminaire',
+              modelNumber: product?.modelNumber || '101',
+              quantity: orderQuantity,
+              notes: orderNotes
+            }
+          ],
+          totalQuantity: orderQuantity,
+          notes: orderNotes
+        })
+      });
+
+      const data = await res.json();
+      setOrderSubmitting(false);
+
+      if (res.ok) {
+        setOrderSuccess(data.whatsappUrl || null);
+        fetchUserData();
+        if (data.whatsappUrl) {
+          window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer');
+        }
+      } else {
+        alert(data.error || 'Failed to submit order');
+      }
+    } catch (err) {
+      setOrderSubmitting(false);
+      alert('Network error submitting order');
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPassError('');
+    setPassSuccess('');
+
+    if (!oldPassword.trim()) {
+      setPassError('Please enter your current password.');
+      return;
+    }
+    if (newPassword.trim().length < 4) {
+      setPassError('New password must be at least 4 characters long.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPassError('New password and confirm password do not match.');
+      return;
+    }
+
+    setPassLoading(true);
+    try {
+      const res = await fetch('/api/auth/customer/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerId: currentUser?.id,
+          oldPassword: oldPassword.trim(),
+          newPassword: newPassword.trim()
+        })
+      });
+      const data = await res.json();
+      setPassLoading(false);
+
+      if (res.ok) {
+        setPassSuccess('Your password has been changed successfully! Please use this new password on your next login.');
+        setOldPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+      } else {
+        setPassError(data.error || 'Failed to change password. Please verify your current password.');
+      }
+    } catch (e) {
+      setPassLoading(false);
+      setPassError('Network error while changing password. Please try again.');
+    }
+  };
+
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="text-center">
+          <p className="text-slate-600">Please sign in to view your Customer Dashboard.</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Active Sales Rep WhatsApp link
+  const repRaw = assignedRep?.whatsappNumber || assignedRep?.mobile || currentUser.assignedSalesRepWhatsApp || currentUser.assignedSalesRepMobile || '917990101414';
+  const cleanRepDigits = repRaw.replace(/[^0-9]/g, '').slice(-10);
+  const repWhatsApp = `91${cleanRepDigits}`;
+  const directRepWhatsAppMsg = encodeURIComponent(
+    `Hello ${assignedRep?.name || currentUser.assignedSalesRepName}!\n\n` +
+    `I am ${currentUser.fullName} from *${currentUser.shopName}* (City: ${currentUser.city}).\n` +
+    `My Registered Reference ID is: ${currentUser.referenceId}.\n\n` +
+    `I would like to inquire about HOC lighting models and current B2B project rates.`
+  );
+  const repWhatsAppUrl = `https://wa.me/${repWhatsApp}?text=${directRepWhatsAppMsg}`;
+
+  return (
+    <div className="min-h-screen bg-slate-100 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-6xl mx-auto space-y-6">
+
+        {/* Top Header Card */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600">
+              <Store className="w-7 h-7" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl font-bold text-slate-900">{currentUser.shopName}</h1>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                  Active B2B Member
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Contact: <strong className="text-slate-800">{currentUser.fullName}</strong> • Mobile: +91 {currentUser.mobile} • City: {currentUser.city}, {currentUser.state}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => {
+                if (setCurrentView) setCurrentView('home');
+                window.location.hash = '';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <Package className="w-4 h-4" />
+              <span>Explore Categories / Home</span>
+            </button>
+            <button
+              onClick={logout}
+              className="px-3.5 py-2 border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-xs rounded-xl transition-colors"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
+
+        {/* Assigned Sales Representative Card (Mandatory Routing Highlight) */}
+        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-amber-950 text-white rounded-2xl p-6 shadow-md border border-slate-700">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <Briefcase className="w-5 h-5 text-amber-400" />
+                <span className="text-xs uppercase font-bold tracking-wider text-amber-400">
+                  Your Dedicated Sales Representative
+                </span>
+              </div>
+              <h2 className="text-xl font-bold text-white">
+                {assignedRep?.name || currentUser.assignedSalesRepName}
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-300">
+                <span>Employee ID: <strong className="text-white font-mono">{assignedRep?.employeeId || 'HOC-SR-101'}</strong></span>
+                <span>Reference ID (Mobile): <strong className="text-amber-300 font-mono">+91 {currentUser.referenceId}</strong></span>
+                <span>Location: <strong className="text-white">{assignedRep?.city || currentUser.city}</strong></span>
+              </div>
+              <p className="text-xs text-slate-300">
+                ✨ Any enquiry or quote you submit is routed directly to this representative's dashboard & WhatsApp.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 shrink-0">
+              <a
+                href={repWhatsAppUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs rounded-xl shadow-lg shadow-emerald-500/30 flex items-center gap-2 transition-all hover:scale-105 active:scale-95"
+              >
+                <MessageSquare className="w-4 h-4 fill-white" />
+                <span>Chat on WhatsApp</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+
+              <a
+                href={`tel:+91${currentUser.referenceId}`}
+                className="px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-xl border border-slate-600 flex items-center gap-2 transition-colors"
+              >
+                <Phone className="w-4 h-4 text-amber-400" />
+                <span>Call Representative</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Tabs - Horizontally scrollable on mobile */}
+        <div className="flex border-b border-slate-200 bg-white rounded-t-xl px-4 pt-2 gap-2 text-xs sm:text-sm font-semibold overflow-x-auto scrollbar-thin">
+          <button
+            onClick={() => setActiveTab('inquiries')}
+            className={`py-3 px-4 border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'inquiries'
+                ? 'border-amber-500 text-amber-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <MessageSquare className="w-4 h-4" />
+            <span>My Inquiries ({inquiries.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('orders')}
+            className={`py-3 px-4 border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'orders'
+                ? 'border-amber-500 text-amber-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <ShoppingBag className="w-4 h-4" />
+            <span>Order Requests ({orders.length})</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('new_order')}
+            className={`py-3 px-4 border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'new_order'
+                ? 'border-amber-500 text-amber-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Plus className="w-4 h-4" />
+            <span>Quick Order / Quote</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('profile')}
+            className={`py-3 px-4 border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'profile'
+                ? 'border-amber-500 text-amber-600'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <User className="w-4 h-4" />
+            <span>Shop Profile</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveTab('password');
+              setPassError('');
+              setPassSuccess('');
+            }}
+            className={`py-3 px-4 border-b-2 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === 'password'
+                ? 'border-amber-500 text-amber-600 font-bold'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Key className="w-4 h-4 text-amber-600" />
+            <span>Change Password</span>
+          </button>
+        </div>
+
+        {/* Tab Content Panels */}
+        <div className="bg-white rounded-b-xl shadow-sm border border-t-0 border-slate-200 p-6">
+
+          {/* TAB 1: MY INQUIRIES */}
+          {activeTab === 'inquiries' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base">Inquiries History</h3>
+                  <p className="text-xs text-slate-500">
+                    All inquiries automatically linked to your seller: {assignedRep?.name || currentUser.assignedSalesRepName}
+                  </p>
+                </div>
+                <button
+                  onClick={() => openEnquiryModal(null)}
+                  className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>New Inquiry</span>
+                </button>
+              </div>
+
+              {inquiries.length === 0 ? (
+                <div className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                  <MessageSquare className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                  <p className="text-sm font-semibold text-slate-700">No inquiries placed yet</p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Explore products in our catalog and click "Inquire on WhatsApp" or "Request Quote".
+                  </p>
+                  <button
+                    onClick={() => {
+                      if (setCurrentView) {
+                        setCurrentView('home');
+                      }
+                      window.location.hash = '';
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="mt-4 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow cursor-pointer transition-colors"
+                  >
+                    Explore Categories Now →
+                  </button>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {inquiries.map((inq) => (
+                    <div key={inq.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm text-slate-900">
+                            Model {inq.modelNumber || inq.productModel}: {inq.productName}
+                          </span>
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            inq.status === 'converted'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : inq.status === 'contacted'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {inq.status}
+                          </span>
+                        </div>
+                        {inq.selectedVariant && (
+                          <p className="text-xs text-slate-600">
+                            <strong>Specification:</strong> {inq.selectedVariant}
+                          </p>
+                        )}
+                        {inq.message && (
+                          <p className="text-xs text-slate-500 italic">
+                            "{inq.message}"
+                          </p>
+                        )}
+                        <div className="flex items-center gap-3 text-[11px] text-slate-400 pt-0.5">
+                          <span>Date: {inq.date || inq.createdAt?.slice(0, 10)} {inq.time}</span>
+                          <span>•</span>
+                          <span>Assigned Seller: {inq.salesRepName || currentUser.assignedSalesRepName}</span>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0">
+                        <a
+                          href={repWhatsAppUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-lg text-xs font-semibold flex items-center gap-1.5"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          <span>Chat with Seller</span>
+                        </a>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: MY ORDERS */}
+          {activeTab === 'orders' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base">Order Requests History</h3>
+                  <p className="text-xs text-slate-500">
+                    Commercial orders submitted directly to your assigned sales representative.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setActiveTab('new_order')}
+                  className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Place Order Request</span>
+                </button>
+              </div>
+
+              {cancelFeedback && (
+                <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs rounded-xl flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{cancelFeedback}</span>
+                </div>
+              )}
+
+              {orders.length === 0 ? (
+                <div className="text-center py-12 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                  <ShoppingBag className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                  <p className="text-sm font-semibold text-slate-700">No order requests placed yet</p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Ready to place a project or stock requirement? Use our Quick Order form.
+                  </p>
+                  <button
+                    onClick={() => setActiveTab('new_order')}
+                    className="mt-4 px-4 py-2 bg-amber-500 text-slate-950 font-bold text-xs rounded-lg shadow cursor-pointer"
+                  >
+                    Create Quick Order Request →
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {orders.map((ord) => {
+                    const approvedPi = ord.currentApprovedPi || ord.piRevisions?.find(r => r.isCurrentApproved || r.verified);
+                    const pendingCancelReq = ord.modificationRequests?.find(r => r.requestType === 'CANCELLATION' && r.status === 'PENDING') || (ord.cancellationStatus === 'PENDING');
+                    const biltyPhoto = ord.factoryPhotos?.find(p => p.stage === 'BILTY');
+
+                    return (
+                      <div key={ord.id} className="p-4 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold text-sm text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
+                              Order #{ord.id}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                              ord.orderStatus === 'completed'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : ord.orderStatus === 'dispatched'
+                                ? 'bg-indigo-100 text-indigo-800'
+                                : ord.orderStatus === 'confirmed'
+                                ? 'bg-blue-100 text-blue-800'
+                                : ord.orderStatus === 'cancelled'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {ord.orderStatus}
+                            </span>
+                            {pendingCancelReq && (
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse">
+                                Cancellation Requested
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-400">
+                            Placed: {ord.date} {ord.time}
+                          </div>
+                        </div>
+
+                        {/* Items */}
+                        <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5 border border-slate-200">
+                          {ord.items.map((it, idx) => (
+                            <div key={idx} className="flex justify-between text-slate-700">
+                              <span className="flex items-center gap-1.5 flex-wrap">
+                                {(() => {
+                                  const isCustom = Boolean(
+                                    it.isCustom || 
+                                    it.itemType || 
+                                    it.modelNumber === 'Finish' || 
+                                    it.modelNumber === 'SKD' || 
+                                    it.modelNumber?.toUpperCase().startsWith('CUSTOM-')
+                                  );
+                                  const customType = it.itemType || (it.modelNumber === 'SKD' ? 'SKD' : 'Finish');
+                                  let displayDesc = it.productName || it.description || it.variant || '';
+                                  if (displayDesc === 'Finish' || displayDesc === 'SKD' || displayDesc === 'CUSTOM-FACTORY-ORDER' || displayDesc.startsWith('Model custom')) {
+                                    displayDesc = it.description || it.variant || '';
+                                  }
+                                  displayDesc = displayDesc.replace(/^(?:Finish|SKD)\s*[·•|-]?\s*/i, '').replace(/^Model\s+custom-\d+\s*[·•|-]?\s*/i, '').trim();
+                                  if (!displayDesc) displayDesc = 'Custom Item';
+
+                                  if (isCustom) {
+                                    return (
+                                      <>
+                                        <span className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider shrink-0 ${
+                                          customType === 'SKD'
+                                            ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                                            : 'bg-amber-100 text-amber-900 border border-amber-300'
+                                        }`}>
+                                          {customType}
+                                        </span>
+                                        <strong className="text-slate-900">{displayDesc}</strong>
+                                      </>
+                                    );
+                                  }
+
+                                  return (
+                                    <>
+                                      <strong>Model {it.modelNumber}</strong> ({it.productName})
+                                      {it.variant && ` [${it.variant}]`}
+                                    </>
+                                  );
+                                })()}
+                              </span>
+                              <span className="font-bold text-slate-900">Qty: {it.quantity}{it.unit ? ` ${it.unit}` : ''}</span>
+                            </div>
+                          ))}
+                        </div>
+
+                        {ord.notes && (
+                          <p className="text-xs text-slate-500 italic">Notes: "{ord.notes}"</p>
+                        )}
+
+                        {/* Factory Manufacturing & Dispatch Pipeline */}
+                        <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/90 space-y-3">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                              <Package className="w-3.5 h-3.5 text-amber-600" />
+                              Manufacturing & Delivery Pipeline:
+                            </span>
+                            <span className="font-bold uppercase text-[10px] tracking-wide text-amber-800 bg-amber-100 border border-amber-200/70 px-2 py-0.5 rounded-md">
+                              {ord.factoryStage?.replace(/_/g, ' ') || 'Order Confirmed'}
+                            </span>
+                          </div>
+
+                          {/* 5-Step Visual Stepper */}
+                          {(() => {
+                            const stage = ord.factoryStage || 'new_order';
+                            const status = ord.orderStatus || 'pending';
+                            let activeStep = 0; // 0: Placed
+                            if (status === 'completed' || stage === 'completed') activeStep = 4;
+                            else if (status === 'dispatched' || stage === 'dispatch' || stage === 'parcel_packed' || stage === 'packed') activeStep = 4;
+                            else if (stage === 'qc' || stage === 'qc_inspection' || stage === 'packing') activeStep = 3;
+                            else if (stage === 'in_production' || stage === 'material_skd' || stage === 'material_requested') activeStep = 2;
+                            else if (ord.piStatus === 'PI_APPROVED' || ord.piStatus === 'PI_NOT_REQUIRED' || stage === 'order_confirmed') activeStep = 1;
+
+                            const stepLabels = [
+                              { title: 'Placed', desc: 'Received' },
+                              { title: 'Confirmed', desc: ord.piRequired ? 'PI Verified' : 'Confirmed' },
+                              { title: 'Production', desc: 'In Assembly' },
+                              { title: 'QC & Pack', desc: 'Inspection' },
+                              { title: 'Dispatched', desc: ord.lrNumber ? `LR #${ord.lrNumber}` : 'Handed to Courier' }
+                            ];
+
+                            return (
+                              <div className="py-1">
+                                <div className="grid grid-cols-5 gap-1 relative">
+                                  {stepLabels.map((st, sIdx) => {
+                                    const isDone = sIdx < activeStep;
+                                    const isCurrent = sIdx === activeStep;
+                                    return (
+                                      <div key={sIdx} className="flex flex-col items-center text-center">
+                                        <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border transition-all ${
+                                          isDone 
+                                            ? 'bg-emerald-600 border-emerald-600 text-white' 
+                                            : isCurrent 
+                                            ? 'bg-amber-500 border-amber-600 text-slate-950 ring-2 ring-amber-200 animate-pulse' 
+                                            : 'bg-white border-slate-300 text-slate-400'
+                                        }`}>
+                                          {isDone ? <Check className="w-3 h-3 stroke-[3]" /> : sIdx + 1}
+                                        </div>
+                                        <span className={`text-[10px] mt-1 font-bold truncate max-w-full ${
+                                          isCurrent ? 'text-amber-700' : isDone ? 'text-slate-800' : 'text-slate-400'
+                                        }`}>
+                                          {st.title}
+                                        </span>
+                                        <span className="text-[9px] text-slate-400 hidden sm:block truncate max-w-full">
+                                          {st.desc}
+                                        </span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })()}
+
+                          {biltyPhoto && (
+                            <div className="pt-1.5 border-t border-slate-200 flex items-center justify-between text-xs">
+                              <span className="text-slate-600 font-medium">Transport Bilty / LR Slip:</span>
+                              <button
+                                type="button"
+                                onClick={() => openDocumentViewer({
+                                  url: biltyPhoto.photoUrl,
+                                  title: 'Transport Bilty / LR Slip',
+                                  orderId: ord.id,
+                                  customerName: currentUser?.fullName || currentUser?.shopName || ord.customerName,
+                                  documentType: 'BILTY'
+                                })}
+                                className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer"
+                              >
+                                <FileText className="w-3 h-3" />
+                                <span>View Bilty Slip</span>
+                                <ExternalLink className="w-2.5 h-2.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Approved PI & Accounting Terms (if available) */}
+                        {approvedPi && (
+                          <div className="p-3 bg-blue-50/60 border border-blue-200 rounded-xl text-xs space-y-1.5">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-blue-950 flex items-center gap-1.5">
+                                <FileText className="w-3.5 h-3.5 text-blue-600" />
+                                Approved Proforma Invoice (PI Revision #{approvedPi.revisionNumber}):
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => openDocumentViewer({
+                                  url: approvedPi.piFileUrl,
+                                  title: `Approved Proforma Invoice Rev #${approvedPi.revisionNumber}`,
+                                  orderId: ord.id,
+                                  customerName: currentUser?.fullName || currentUser?.shopName || ord.customerName,
+                                  documentType: 'PI'
+                                })}
+                                className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg flex items-center gap-1 shadow-2xs cursor-pointer"
+                              >
+                                <span>View PI Document</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </button>
+                            </div>
+                            {approvedPi.accountingMessage && (
+                              <p className="text-slate-700 italic bg-white p-2 rounded border border-blue-100 mt-1">
+                                "{approvedPi.accountingMessage}"
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Billing & Invoice Details */}
+                        {ord.deliveryParts && ord.deliveryParts.length > 0 ? (
+                          <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl text-xs space-y-1.5">
+                            <span className="font-bold text-indigo-950 block">Commercial Invoices ({ord.deliveryParts.length} Deliveries):</span>
+                            <div className="space-y-1">
+                              {ord.deliveryParts.map((dp, pIdx) => (
+                                <div key={pIdx} className="flex justify-between items-center bg-white p-2 rounded border border-indigo-100">
+                                  <span>Part #{dp.partNumber}: Inv <strong>#{dp.invoiceNumber}</strong> (Qty {dp.quantity})</span>
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-bold text-slate-900">₹{dp.invoiceAmount?.toLocaleString('en-IN')}</span>
+                                    {dp.invoicePdfUrl && (
+                                      <a href={dp.invoicePdfUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
+                                        <ExternalLink className="w-3 h-3" />
+                                      </a>
+                                    )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        ) : ord.invoiceNumber ? (
+                          <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl text-xs flex items-center justify-between">
+                            <span>Commercial Invoice: <strong>#{ord.invoiceNumber}</strong> (₹{ord.invoiceAmount?.toLocaleString('en-IN')})</span>
+                            {ord.invoicePdfUrl && (
+                              <a
+                                href={ord.invoicePdfUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg flex items-center gap-1 shadow-2xs"
+                              >
+                                <span>Download Invoice PDF</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                        ) : null}
+
+                        {/* Order Actions (Cancel Request) */}
+                        <div className="flex justify-end pt-1">
+                          {ord.orderStatus !== 'cancelled' && ord.orderStatus !== 'dispatched' && ord.orderStatus !== 'completed' && !pendingCancelReq && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCancelOrderId(ord.id);
+                                setCancelReason('');
+                              }}
+                              className="px-3 py-1.5 bg-slate-100 hover:bg-rose-50 text-slate-600 hover:text-rose-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer border border-slate-200"
+                            >
+                              Request Order Cancellation
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Cancellation Request Modal */}
+              {cancelOrderId && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
+                  <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 border border-slate-200 shadow-2xl">
+                    <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                      <h4 className="font-bold text-slate-900 text-sm">
+                        Request Order Cancellation (Order #{cancelOrderId})
+                      </h4>
+                      <button
+                        onClick={() => setCancelOrderId(null)}
+                        className="text-slate-400 hover:text-slate-600 p-1"
+                      >
+                        ✕
+                      </button>
+                    </div>
+
+                    <form onSubmit={handleRequestCancellation} className="space-y-3 text-xs">
+                      <p className="text-slate-600">
+                        Please specify the reason for cancelling this order. This request will be forwarded to the Main Administrator for authorization.
+                      </p>
+                      <div>
+                        <label className="font-semibold text-slate-700 block mb-1">
+                          Cancellation Reason *
+                        </label>
+                        <textarea
+                          required
+                          rows={3}
+                          value={cancelReason}
+                          onChange={(e) => setCancelReason(e.target.value)}
+                          placeholder="e.g., Client cancelled site work / Quantity specification altered / Placed by mistake"
+                          className="w-full px-3 py-2 border border-slate-300 rounded-xl outline-none text-slate-800 focus:border-amber-500"
+                        />
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setCancelOrderId(null)}
+                          className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl"
+                        >
+                          Keep Order
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={cancelSubmitting}
+                          className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
+                        >
+                          {cancelSubmitting ? 'Submitting...' : 'Submit Cancellation Request'}
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: NEW QUICK ORDER */}
+          {activeTab === 'new_order' && (
+            <div className="max-w-xl mx-auto space-y-4">
+              <div>
+                <h3 className="font-bold text-slate-900 text-base">Submit Quick Order Request</h3>
+                <p className="text-xs text-slate-500">
+                  This request will be automatically dispatched to {assignedRep?.name || currentUser.assignedSalesRepName} with full commercial shop details.
+                </p>
+              </div>
+
+              {orderSuccess && (
+                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2">
+                  <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                    <span>Order Request Successfully Submitted to {assignedRep?.name || currentUser.assignedSalesRepName}!</span>
+                  </div>
+                  <p className="text-xs text-emerald-700">
+                    A WhatsApp window has been launched with your complete order message. You can also re-open the WhatsApp conversation below:
+                  </p>
+                  <a
+                    href={orderSuccess}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>Open WhatsApp Chat</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              )}
+
+              <form onSubmit={handleCreateOrder} className="space-y-4 text-xs">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Select Product Model *
+                  </label>
+                  <select
+                    value={selectedProductId}
+                    onChange={(e) => setSelectedProductId(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none bg-white text-sm"
+                  >
+                    {products.map(p => (
+                      <option key={p.id} value={p.id}>
+                        Model {p.modelNumber} - {p.name} ({p.wattage || p.categoryName})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Required Quantity *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. 100 units / 50 pieces / 20 master cartons"
+                    value={orderQuantity}
+                    onChange={(e) => setOrderQuantity(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Specifications & Project Notes (Optional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    placeholder="Specify preferred CCT (3000K/4000K/6500K), driver type (HPF/LPF), or delivery timeline..."
+                    value={orderNotes}
+                    onChange={(e) => setOrderNotes(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none text-sm"
+                  />
+                </div>
+
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-1">
+                  <p className="font-bold text-amber-900 text-xs">Dynamic Routing Guarantee:</p>
+                  <p className="text-[11px] text-amber-800">
+                    Your shop ({currentUser.shopName}) is permanently linked to Sales Rep <strong>{assignedRep?.name || currentUser.assignedSalesRepName}</strong> ({currentUser.referenceId}). This order will route directly to their WhatsApp and CRM dashboard.
+                  </p>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={orderSubmitting}
+                  className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg shadow transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
+                >
+                  <Send className="w-4 h-4" />
+                  <span>{orderSubmitting ? 'Routing Order...' : 'Submit Commercial Order Request'}</span>
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* TAB 4: SHOP PROFILE */}
+          {activeTab === 'profile' && (
+            <div className="max-w-2xl mx-auto space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base">Shop & Contact Profile</h3>
+                  <p className="text-xs text-slate-500">
+                    Update your business registration and delivery address.
+                  </p>
+                </div>
+                {!isEditingProfile ? (
+                  <button
+                    onClick={() => setIsEditingProfile(true)}
+                    className="px-3.5 py-1.5 bg-slate-900 text-amber-400 hover:bg-slate-800 text-xs font-bold rounded-lg flex items-center gap-1.5 transition-colors"
+                  >
+                    <Edit className="w-3.5 h-3.5" />
+                    <span>Edit Profile</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setIsEditingProfile(false)}
+                    className="px-3 py-1.5 border border-slate-300 text-slate-600 hover:bg-slate-50 text-xs font-semibold rounded-lg"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+
+              {profileSuccess && (
+                <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-lg flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  <span>{profileSuccess}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleProfileSave} className="space-y-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Full Name</label>
+                    <input
+                      type="text"
+                      disabled={!isEditingProfile}
+                      value={profileForm.fullName}
+                      onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Shop / Business Name</label>
+                    <input
+                      type="text"
+                      disabled={!isEditingProfile}
+                      value={profileForm.shopName}
+                      onChange={(e) => setProfileForm({ ...profileForm, shopName: e.target.value })}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Registered Mobile Number</label>
+                    <input
+                      type="text"
+                      disabled
+                      value={`+91 ${currentUser.mobile} (Permanent ID)`}
+                      className="w-full px-3 py-1.5 border border-slate-200 rounded-lg bg-slate-100 text-slate-500 font-mono text-xs cursor-not-allowed"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Email Address</label>
+                    <input
+                      type="email"
+                      disabled={!isEditingProfile}
+                      value={profileForm.email}
+                      onChange={(e) => setProfileForm({ ...profileForm, email: e.target.value })}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Complete Address</label>
+                  <input
+                    type="text"
+                    disabled={!isEditingProfile}
+                    value={profileForm.address}
+                    onChange={(e) => setProfileForm({ ...profileForm, address: e.target.value })}
+                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Area</label>
+                    <input
+                      type="text"
+                      disabled={!isEditingProfile}
+                      value={profileForm.area}
+                      onChange={(e) => setProfileForm({ ...profileForm, area: e.target.value })}
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">City</label>
+                    <input
+                      type="text"
+                      disabled={!isEditingProfile}
+                      value={profileForm.city}
+                      onChange={(e) => setProfileForm({ ...profileForm, city: e.target.value })}
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">State</label>
+                    <input
+                      type="text"
+                      disabled={!isEditingProfile}
+                      value={profileForm.state}
+                      onChange={(e) => setProfileForm({ ...profileForm, state: e.target.value })}
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Pincode</label>
+                    <input
+                      type="text"
+                      disabled={!isEditingProfile}
+                      value={profileForm.pincode}
+                      onChange={(e) => setProfileForm({ ...profileForm, pincode: e.target.value })}
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">GST Number</label>
+                    <input
+                      type="text"
+                      disabled={!isEditingProfile}
+                      value={profileForm.gstNumber}
+                      onChange={(e) => setProfileForm({ ...profileForm, gstNumber: e.target.value.toUpperCase() })}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none uppercase font-mono disabled:bg-slate-50 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">Business Type</label>
+                    <input
+                      type="text"
+                      disabled={!isEditingProfile}
+                      value={profileForm.businessType}
+                      onChange={(e) => setProfileForm({ ...profileForm, businessType: e.target.value })}
+                      className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none disabled:bg-slate-50 text-sm"
+                    />
+                  </div>
+                </div>
+
+                {isEditingProfile && (
+                  <button
+                    type="submit"
+                    className="py-2.5 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-lg shadow transition-all cursor-pointer flex items-center gap-2 text-sm"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>Save Profile Changes</span>
+                  </button>
+                )}
+              </form>
+            </div>
+          )}
+
+          {/* TAB 5: CHANGE PASSWORD */}
+          {activeTab === 'password' && (
+            <div className="max-w-xl mx-auto space-y-5">
+              <div className="border-b border-slate-100 pb-3">
+                <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                  <Key className="w-5 h-5 text-amber-500" />
+                  <span>Change Account Password</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Update your personal login password. Keep your login credentials safe and secure.
+                </p>
+              </div>
+
+              {/* User Account Info Chip */}
+              <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Registered Login ID</span>
+                  <span className="font-mono font-bold text-slate-900 text-sm">{currentUser.mobile}</span>
+                  {currentUser.username && (
+                    <span className="text-xs text-slate-500 ml-2">({currentUser.username})</span>
+                  )}
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Business Account</span>
+                  <span className="font-semibold text-slate-800">{currentUser.shopName}</span>
+                </div>
+              </div>
+
+              {passSuccess && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-start gap-2.5 animate-in fade-in">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <span>{passSuccess}</span>
+                </div>
+              )}
+
+              {passError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-start gap-2.5 animate-in fade-in">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+                  <span>{passError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleChangePassword} className="space-y-4 text-xs" autoComplete="off">
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">
+                    Current Password *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showOldPass ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      placeholder="Enter your current password"
+                      value={oldPassword}
+                      onChange={(e) => setOldPassword(e.target.value)}
+                      className="w-full px-3 py-2.5 pr-10 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs font-medium"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowOldPass(p => !p)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      {showOldPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">
+                    New Password *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showNewPass ? 'text' : 'password'}
+                      required
+                      autoComplete="new-password"
+                      placeholder="Minimum 4 characters"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full px-3 py-2.5 pr-10 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs font-medium"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPass(p => !p)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      {showNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-bold text-slate-700 block mb-1">
+                    Confirm New Password *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showConfirmPass ? 'text' : 'password'}
+                      required
+                      autoComplete="new-password"
+                      placeholder="Re-enter your new password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      className="w-full px-3 py-2.5 pr-10 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs font-medium"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPass(p => !p)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    >
+                      {showConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={passLoading}
+                    className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 text-xs disabled:opacity-50"
+                  >
+                    <Lock className="w-4 h-4" />
+                    <span>{passLoading ? 'Updating Password...' : 'Update Password'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+        </div>
+
+      </div>
+    </div>
+  );
+};

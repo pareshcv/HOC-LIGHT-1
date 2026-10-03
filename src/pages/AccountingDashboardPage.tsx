@@ -1,0 +1,2210 @@
+import React, { useState, useEffect } from 'react';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
+import { 
+  FileText, 
+  Receipt, 
+  CheckCircle2, 
+  Clock, 
+  AlertCircle, 
+  Search, 
+  Upload, 
+  ExternalLink, 
+  Plus, 
+  RefreshCw, 
+  Layers, 
+  DollarSign, 
+  Package, 
+  Send, 
+  Eye, 
+  ShieldCheck, 
+  ChevronRight, 
+  Filter, 
+  Paperclip, 
+  Check, 
+  Boxes, 
+  Printer, 
+  Calendar, 
+  Building2, 
+  Download, 
+  ArrowUpRight, 
+  FileDown,
+  Truck,
+  X,
+  Camera
+} from 'lucide-react';
+import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
+import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
+import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
+import { compressImageFile } from '../utils/imageCompression';
+import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoiceMatrixView';
+import { useDocumentViewer } from '../context/DocumentViewerContext';
+
+export interface AccountingDashboardPageProps {
+  setCurrentView?: (view: string, slug?: string) => void;
+  embeddedInAdmin?: boolean;
+}
+
+export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = ({ 
+  setCurrentView,
+  embeddedInAdmin = false
+}) => {
+  const { memberUser, logout } = useCustomerAuth();
+  const { openDocumentViewer } = useDocumentViewer();
+
+  const [activeNavTab, setActiveNavTab] = useState<string>('order_pi');
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [inquiryPis, setInquiryPis] = useState<EnquiryRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [syncing, setSyncing] = useState(false);
+
+  // Tab 1: Inquiry PI State
+  const [selectedInquiryForPi, setSelectedInquiryForPi] = useState<EnquiryRecord | null>(null);
+  const [inquiryPiFile, setInquiryPiFile] = useState<string>('');
+  const [inquiryPiFileName, setInquiryPiFileName] = useState<string>('');
+  const [inquiryPiNotes, setInquiryPiNotes] = useState<string>('');
+  const [inquiryPiSubmitting, setInquiryPiSubmitting] = useState<boolean>(false);
+  const [inquiryPiSuccess, setInquiryPiSuccess] = useState<string>('');
+
+  // Tab 2: Order PI Creation State
+  const [selectedOrderForPi, setSelectedOrderForPi] = useState<OrderRecord | null>(null);
+  const [piFileUrl, setPiFileUrl] = useState('');
+  const [piFileName, setPiFileName] = useState('');
+  const [accountingMessage, setAccountingMessage] = useState('');
+  const [piChangeReason, setPiChangeReason] = useState('');
+  const [piSubmitting, setPiSubmitting] = useState(false);
+  const [piSuccessMessage, setPiSuccessMessage] = useState('');
+  const [piErrorMessage, setPiErrorMessage] = useState('');
+
+  // Tab 3: Stock Journal (JV) State & Verification Modal
+  const [selectedOrderForJvPosting, setSelectedOrderForJvPosting] = useState<OrderRecord | null>(null);
+  const [jvVerifiedItems, setJvVerifiedItems] = useState<{
+    id?: string;
+    modelNumber: string;
+    productName: string;
+    description?: string;
+    itemType?: string;
+    category?: string;
+    orderedQuantity: number;
+    actualIssuedQty: number;
+    unit: string;
+    checked: boolean;
+  }[]>([]);
+  const [jvNumberInput, setJvNumberInput] = useState<string>('');
+  const [jvNotesInput, setJvNotesInput] = useState<string>('Raw material stock consumption verified & posted to ledger');
+  const [jvSuccessMessage, setJvSuccessMessage] = useState<string>('');
+  const [jvErrorMessage, setJvErrorMessage] = useState<string>('');
+  const [jvPostingId, setJvPostingId] = useState<string | null>(null);
+  const [jvSubmitting, setJvSubmitting] = useState(false);
+
+  // Tab 4: Billing Submission State
+  const [selectedOrderForBilling, setSelectedOrderForBilling] = useState<OrderRecord | null>(null);
+  const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [invoiceAmount, setInvoiceAmount] = useState('');
+  const [orderReferenceAmount, setOrderReferenceAmount] = useState<number>(0);
+  const [invoicePdfUrl, setInvoicePdfUrl] = useState('');
+  const [invoiceFileName, setInvoiceFileName] = useState('');
+  const [isSplitDelivery, setIsSplitDelivery] = useState(false);
+  const [splitQuantity, setSplitQuantity] = useState('');
+  const [billingSubmitting, setBillingSubmitting] = useState(false);
+  const [billingSuccessMessage, setBillingSuccessMessage] = useState('');
+  const [billingErrorMessage, setBillingErrorMessage] = useState('');
+
+  // Tab 5: PI Revision Chain Drawer
+  const [viewingRevisionOrder, setViewingRevisionOrder] = useState<OrderRecord | null>(null);
+
+  // Tab 6: Stock JV History State
+  const [jvHistoryList, setJvHistoryList] = useState<StockJvRecord[]>([]);
+  const [jvHistoryLoading, setJvHistoryLoading] = useState(false);
+  const [jvDateFilter, setJvDateFilter] = useState('');
+  const [jvModelFilter, setJvModelFilter] = useState('');
+  const [selectedJvForVoucher, setSelectedJvForVoucher] = useState<StockJvRecord | null>(null);
+
+  // General Order Inspect Modal
+  const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      // 1. Fetch Orders
+      try {
+        const ordersRes = await fetch('/api/orders');
+        if (ordersRes.ok) {
+          const oData = await ordersRes.json();
+          if (Array.isArray(oData)) setOrders(oData);
+        }
+      } catch (err) {
+        console.warn('Orders fetch warning in accounting:', err);
+      }
+
+      // 2. Fetch Inquiry PIs
+      try {
+        const inqRes = await fetch('/api/crm/inquiry-pis');
+        if (inqRes.ok) {
+          const inqData = await inqRes.json();
+          if (Array.isArray(inqData)) setInquiryPis(inqData);
+        }
+      } catch (err) {
+        console.warn('Inquiry PIs fetch warning in accounting:', err);
+      }
+
+      // 3. Fetch Stock JV History
+      try {
+        const jvRes = await fetch('/api/accounting/stock-jv-history');
+        if (jvRes.ok) {
+          const jvData = await jvRes.json();
+          if (Array.isArray(jvData)) setJvHistoryList(jvData);
+        }
+      } catch (err) {
+        console.warn('Stock JV history fetch warning in accounting:', err);
+      }
+    } catch (err) {
+      console.warn('Accounting data loading notice:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+    const interval = setInterval(loadData, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleSyncData = async () => {
+    setSyncing(true);
+    await loadData();
+    setSyncing(false);
+  };
+
+  // Helper file upload to local stream proxy /api/upload
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, onUploaded: (url: string, name: string) => void) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      if (file.type.startsWith('image/')) {
+        const compressed = await compressImageFile(file, { maxDimension: 1080, quality: 0.82 });
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dataUrl: compressed.dataUrl, name: file.name })
+        });
+        const d = await res.json();
+        if (d.url) onUploaded(d.url, file.name);
+        return;
+      }
+
+      // Non-image document (PDF, etc.)
+      const reader = new FileReader();
+      reader.onload = async () => {
+        if (reader.result) {
+          const res = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ dataUrl: reader.result, name: file.name })
+          });
+          const d = await res.json();
+          if (d.url) onUploaded(d.url, file.name);
+        }
+      };
+      reader.readAsDataURL(file);
+    } catch (err: any) {
+      alert('Error uploading document: ' + (err.message || 'Network error'));
+    }
+  };
+
+  // Dataset calculations
+  const pendingInquiryPis = inquiryPis.filter(i => i.inquiryPiStatus === 'PENDING' || !i.inquiryPiStatus || i.inquiryPiStatus === 'NONE');
+  const doneInquiryPis = inquiryPis.filter(i => i.inquiryPiStatus === 'GENERATED');
+  
+  const orderPiPendingOrders = orders.filter(o => {
+    // If order already has an uploaded PI or revision, it moves out of pending into PI History unless a new revision is requested
+    const hasPi = Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0);
+    if (hasPi) {
+      return o.piStatus === 'PI_REVISION_REQUIRED';
+    }
+    return o.piStatus === 'PI_PENDING' || (o.piRequired && o.piStatus !== 'PI_APPROVED' && o.piStatus !== 'PI_NOT_REQUIRED');
+  });
+
+  const stockJvPendingOrders = orders.filter(o => 
+    o.stockJournalStatus !== 'POSTED' &&
+    (
+      o.stockJournalStatus === 'PENDING' || 
+      o.materialStatus === 'PARTIAL_ISSUED' || 
+      o.materialStatus === 'FULL_ISSUED' ||
+      o.materialStatus === 'ISSUED' ||
+      Boolean(o.materialIssuedQty)
+    )
+  );
+
+  const billingPendingOrders = orders.filter(o => 
+    o.billingStatus !== 'BILLING_COMPLETED' && 
+    !o.invoiceNumber &&
+    (
+      o.billingStatus === 'BILLING_PENDING' || 
+      o.factoryStage === 'qc_inspection' ||
+      (o.factoryStage === 'packing' && (o.orderType === 'SKD' || o.factoryDivision === 'RAW_MATERIAL')) ||
+      o.orderStatus === 'dispatched'
+    )
+  );
+
+  const completedBillingOrders = orders.filter(o => 
+    o.billingStatus === 'BILLING_COMPLETED' || Boolean(o.invoiceNumber)
+  );
+
+  const ordersWithRevisions = orders.filter(o => Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0));
+
+  const dispatchOrders = orders.filter(o => 
+    o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed'
+  );
+
+  // Distribution KPI Cards matching Screenshot 2
+  const distributionCards: DistributionCardItem[] = [
+    { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length, colorClass: 'text-amber-600' },
+    { id: 'order_pi', label: '2. Order PI Pending', count: orderPiPendingOrders.length, colorClass: 'text-orange-600' },
+    { id: 'stock_jv', label: '3. Stock JV Pending', count: stockJvPendingOrders.length, colorClass: 'text-cyan-600' },
+    { id: 'billing', label: '4. Billing Pending', count: billingPendingOrders.length, colorClass: 'text-blue-600' },
+    { id: 'completed_billing', label: '5. Billed Invoices', count: completedBillingOrders.length, colorClass: 'text-emerald-600' },
+    { id: 'jv_history', label: '6. Stock JV History', count: jvHistoryList.length, colorClass: 'text-purple-600' },
+    { id: 'pi_revisions', label: '7. PI Revisions', count: ordersWithRevisions.length, colorClass: 'text-indigo-600' },
+    { id: 'delivery_dispatch', label: '8. Dispatch Oversight', count: dispatchOrders.length, colorClass: 'text-rose-600' }
+  ];
+
+  // Pipeline Stage Tabs (7 tabs conforming to Implementation Plan)
+  const stageTabs: PipelineStageTabItem[] = [
+    { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length },
+    { id: 'order_pi', label: '2. Order PI Pending', count: orderPiPendingOrders.length },
+    { id: 'stock_jv', label: '3. Stock Journal Pending', count: stockJvPendingOrders.length },
+    { id: 'billing', label: '4. Billing Pending', count: billingPendingOrders.length },
+    { id: 'pi_revisions', label: '5. PI Revision History', count: ordersWithRevisions.length },
+    { id: 'jv_history', label: '6. Stock Journal History', count: jvHistoryList.length },
+    { id: 'delivery_dispatch', label: '7. Delivery & Dispatch', count: dispatchOrders.length }
+  ];
+
+  // Sidebar Nav Items (Exact Sales Rep CRM Layout)
+  const navItems: NavItem[] = [
+    { id: 'inquiry_pi', label: 'Inquiry PI Pending', icon: FileText, badge: pendingInquiryPis.length || undefined },
+    { id: 'order_pi', label: 'Order PI Pending', icon: Receipt, badge: orderPiPendingOrders.length || undefined },
+    { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: stockJvPendingOrders.length || undefined },
+    { id: 'billing', label: 'Billing Pending', icon: DollarSign, badge: billingPendingOrders.length || undefined },
+    { id: 'pi_revisions', label: 'PI Revision Chains', icon: Layers, badge: ordersWithRevisions.length || undefined },
+    { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: jvHistoryList.length || undefined },
+    { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: dispatchOrders.length || undefined }
+  ];
+
+  // Action: Handle Submit Inquiry PI
+  const handleSubmitInquiryPi = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedInquiryForPi) return;
+    if (!inquiryPiFile) {
+      alert('Please upload a Proforma Invoice PDF or document first.');
+      return;
+    }
+
+    setInquiryPiSubmitting(true);
+    try {
+      const res = await fetch(`/api/crm/inquiries/${selectedInquiryForPi.id}/pi`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fileUrl: inquiryPiFile,
+          fileName: inquiryPiFileName || 'Estimate_PI.pdf',
+          notes: inquiryPiNotes,
+          accountantName: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setInquiryPiSuccess('Inquiry Estimate PI successfully generated and attached!');
+        setTimeout(() => {
+          setSelectedInquiryForPi(null);
+          setInquiryPiFile('');
+          setInquiryPiFileName('');
+          setInquiryPiNotes('');
+          setInquiryPiSuccess('');
+          loadData();
+        }, 1200);
+      } else {
+        alert(data.error || 'Failed to update Inquiry PI');
+      }
+    } catch {
+      alert('Network error submitting Inquiry PI');
+    } finally {
+      setInquiryPiSubmitting(false);
+    }
+  };
+
+  // Action: Open Stock Journal (JV) Verification Modal
+  const handleOpenJvModal = (order: OrderRecord) => {
+    setSelectedOrderForJvPosting(order);
+    setJvNumberInput(order.lastJvNumber || `JV-${Date.now().toString().slice(-6)}`);
+    setJvNotesInput(`Raw material stock consumption verified for Order #${order.masterOrderId || order.id}`);
+    setJvErrorMessage('');
+    setJvSuccessMessage('');
+
+    const orderItems = order.items && order.items.length > 0 ? order.items : [];
+    if (orderItems.length > 0) {
+      const verified = orderItems.map((it, idx) => {
+        const ordQty = Number(it.quantity) || 1;
+        const actualIss = Number(it.issuedQuantity ?? it.actualQuantity ?? it.producedQuantity ?? order.materialIssuedQty ?? it.quantity) || ordQty;
+        return {
+          id: it.id || `item-${idx}`,
+          modelNumber: it.modelNumber || 'Item',
+          productName: it.productName || it.name || it.modelNumber || 'Component',
+          description: it.description || (it as any).formattedLine || '',
+          itemType: it.itemType || (it.isCustom ? 'Custom' : 'Standard'),
+          category: (it as any).category || (it as any).categoryId || order.factoryDivision || 'Components',
+          orderedQuantity: ordQty,
+          actualIssuedQty: actualIss,
+          unit: it.unit || 'pcs',
+          checked: true
+        };
+      });
+      setJvVerifiedItems(verified);
+    } else {
+      const totalQty = order.materialIssuedQty || order.acceptedQuantity || parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 100;
+      setJvVerifiedItems([
+        {
+          id: `order-${order.id}-item-1`,
+          modelNumber: order.modelNumber || order.orderType || 'Assembly',
+          productName: order.customerProductTitle || order.shopName || `${order.orderType || 'SKD'} Component Assembly Kit`,
+          description: order.materialNotes || 'Production components and materials issued by warehouse storekeeper',
+          itemType: order.orderType || 'SKD',
+          category: order.factoryDivision || 'Production',
+          orderedQuantity: totalQty,
+          actualIssuedQty: totalQty,
+          unit: 'units',
+          checked: true
+        }
+      ]);
+    }
+  };
+
+  const handleToggleJvItem = (index: number) => {
+    setJvVerifiedItems(prev => prev.map((item, i) => i === index ? { ...item, checked: !item.checked } : item));
+  };
+
+  const handleToggleAllJvItems = (checked: boolean) => {
+    setJvVerifiedItems(prev => prev.map(item => ({ ...item, checked })));
+  };
+
+  // Action: Submit Verified Stock Journal (JV Done)
+  const handleExecuteStockJv = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrderForJvPosting) return;
+
+    const checkedItems = jvVerifiedItems.filter(i => i.checked);
+    if (checkedItems.length === 0) {
+      setJvErrorMessage('Please select and check at least one item row in the matrix before posting.');
+      return;
+    }
+
+    setJvSubmitting(true);
+    setJvErrorMessage('');
+    setJvSuccessMessage('');
+
+    const totalVerifiedQty = checkedItems.reduce((acc, it) => acc + (Number(it.actualIssuedQty) || 0), 0);
+    const jvRef = jvNumberInput.trim() || `JV-${Date.now().toString().slice(-6)}`;
+
+    try {
+      const res = await fetch(`/api/accounting/stock-jv/${selectedOrderForJvPosting.id}/post`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          jvNumber: jvRef,
+          notes: jvNotesInput.trim(),
+          items: jvVerifiedItems,
+          totalQuantity: totalVerifiedQty,
+          updatedBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setJvErrorMessage(data.error || 'Failed to post stock JV.');
+      } else {
+        setJvSuccessMessage(`Stock Journal JV #${jvRef} posted! Order verified and moved to Stock Journal History.`);
+        // Optimistically update orders list so it immediately leaves pending and shows posted
+        setOrders(prev => prev.map(o => o.id === selectedOrderForJvPosting.id ? { 
+          ...o, 
+          stockJournalStatus: 'POSTED', 
+          lastJvNumber: jvRef 
+        } : o));
+
+        setTimeout(() => {
+          setSelectedOrderForJvPosting(null);
+          setJvSuccessMessage('');
+          loadData();
+        }, 1200);
+      }
+    } catch {
+      setJvErrorMessage('Network error posting Stock JV.');
+    } finally {
+      setJvSubmitting(false);
+    }
+  };
+
+  // Fallback direct quick post
+  const handlePostStockJv = async (orderId: string) => {
+    const ord = orders.find(o => o.id === orderId);
+    if (ord) {
+      handleOpenJvModal(ord);
+      return;
+    }
+  };
+
+  // Action: Create Immutable Order PI Revision
+  const handleCreatePiRevision = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrderForPi) return;
+    setPiErrorMessage('');
+    setPiSuccessMessage('');
+
+    if (!piFileUrl.trim() || !accountingMessage.trim()) {
+      setPiErrorMessage('PI File and Payment Terms / Accounting Message are mandatory.');
+      return;
+    }
+
+    setPiSubmitting(true);
+    try {
+      const res = await fetch(`/api/orders/${selectedOrderForPi.id}/pi`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          piFileUrl: piFileUrl.trim(),
+          accountingMessage: accountingMessage.trim(),
+          changeReason: piChangeReason.trim() || undefined,
+          createdBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setPiErrorMessage(data.error || 'Failed to submit PI revision.');
+      } else {
+        setPiSuccessMessage(`PI Revision #${data.revision.revisionNumber} generated and notified to Sales Rep!`);
+        setTimeout(() => {
+          setSelectedOrderForPi(null);
+          setPiFileUrl('');
+          setPiFileName('');
+          setAccountingMessage('');
+          setPiChangeReason('');
+          setPiSuccessMessage('');
+          loadData();
+        }, 1500);
+      }
+    } catch {
+      setPiErrorMessage('Network error submitting PI revision.');
+    } finally {
+      setPiSubmitting(false);
+    }
+  };
+
+  // Action: Execute Formal Tax Billing
+  const handleExecuteBilling = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedOrderForBilling) return;
+    setBillingErrorMessage('');
+    setBillingSuccessMessage('');
+
+    if (!invoiceNumber.trim()) {
+      setBillingErrorMessage('Invoice Number is strictly mandatory.');
+      return;
+    }
+
+    const numAmt = Number(invoiceAmount);
+    if (isNaN(numAmt) || numAmt <= 0) {
+      setBillingErrorMessage('Please enter a valid positive numeric Invoice Amount.');
+      return;
+    }
+
+    setBillingSubmitting(true);
+    try {
+      const res = await fetch(`/api/orders/${selectedOrderForBilling.id}/billing`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          invoiceNumber: invoiceNumber.trim(),
+          invoiceAmount: numAmt,
+          invoicePdfUrl: invoicePdfUrl.trim() || undefined,
+          isSplitDelivery,
+          deliveryPart: isSplitDelivery ? {
+            partNumber: (selectedOrderForBilling.deliveryParts?.length || 0) + 1,
+            dispatchedQuantity: Number(splitQuantity) || 1,
+            invoiceNumber: invoiceNumber.trim(),
+            invoiceAmount: numAmt,
+            invoicePdfUrl: invoicePdfUrl.trim() || undefined,
+            status: 'billed',
+            createdAt: new Date().toISOString()
+          } : undefined,
+          updatedBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setBillingErrorMessage(data.error || 'Failed to record invoice.');
+      } else {
+        setBillingSuccessMessage(`Invoice #${invoiceNumber} recorded! Order cleared for dispatch release.`);
+        // Optimistically update order in state
+        setOrders(prev => prev.map(o => o.id === selectedOrderForBilling.id ? {
+          ...o,
+          billingStatus: 'BILLING_COMPLETED',
+          invoiceNumber: invoiceNumber.trim(),
+          invoiceAmount: numAmt,
+          invoicePdfUrl: invoicePdfUrl.trim() || undefined
+        } : o));
+
+        setTimeout(() => {
+          setSelectedOrderForBilling(null);
+          setInvoiceNumber('');
+          setInvoiceAmount('');
+          setInvoicePdfUrl('');
+          setInvoiceFileName('');
+          setIsSplitDelivery(false);
+          setSplitQuantity('');
+          setBillingSuccessMessage('');
+          loadData();
+        }, 1200);
+      }
+    } catch {
+      setBillingErrorMessage('Network error submitting billing details.');
+    } finally {
+      setBillingSubmitting(false);
+    }
+  };
+
+  // Filter datasets by search query
+  const matchesSearch = (str?: string) => {
+    if (!searchQuery.trim()) return true;
+    return (str || '').toLowerCase().includes(searchQuery.toLowerCase());
+  };
+
+  return (
+    <OperationalDashboardLayout
+      departmentTitle="Accounting & Billing Hub"
+      departmentCode="HOC-ACC-101"
+      userName={memberUser?.name || 'Mehul Mehta'}
+      userEmployeeId="HOC-ACC-101"
+      userMobile="9909922055"
+      navItems={navItems}
+      activeNavTab={activeNavTab}
+      onSelectNavTab={setActiveNavTab}
+      onSyncData={handleSyncData}
+      onLogout={logout}
+      syncing={syncing}
+      embeddedInAdmin={embeddedInAdmin}
+    >
+      <div className="space-y-3 sm:space-y-6">
+        {/* Top Summary Header Banner (Optimized for 1-2mm mobile screen margins) */}
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-5 md:p-6 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold">
+              <Receipt className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
+                  Accounting & Commercial Billing Hub
+                </h1>
+                <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500 text-slate-950 rounded-full uppercase tracking-wider">
+                  Live Operations
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 font-medium mt-0.5">
+                Proforma Invoices, Immutable PI Revisions, Stock Journal Deductions, GST Tax Invoices & Delivery Oversight
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 md:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search order, customer, invoice..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-800"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 1. Colorful Metric Distribution Cards (Exact Screenshot 2 style) */}
+        <PipelineDistributionCards
+          cards={distributionCards}
+          onSelectCard={(id) => {
+            if (id === 'completed_billing') setActiveNavTab('billing');
+            else setActiveNavTab(id);
+          }}
+        />
+
+        {/* 2. Main Action Card with Horizontal Pipeline Tabs */}
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+          {/* Pipeline Stage Bar */}
+          <div className="p-2 sm:p-5 border-b border-slate-100">
+            <PipelineStageTabs
+              title="Accounting & Commercial Billing Pipelines"
+              totalCount={orders.length}
+              stages={stageTabs}
+              activeStageId={activeNavTab}
+              onSelectStage={(tabId) => setActiveNavTab(tabId)}
+            />
+          </div>
+
+          {/* Tab 1: Inquiry PI Pending */}
+          {activeNavTab === 'inquiry_pi' && (
+            <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h2 className="font-bold text-sm text-slate-900">Lead Inquiries Awaiting Estimate PI</h2>
+                  <p className="text-xs text-slate-500">Attach proforma invoices for pending commercial inquiries before master order creation</p>
+                </div>
+                <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold">
+                  {pendingInquiryPis.length} Inquiries Pending
+                </span>
+              </div>
+
+              {pendingInquiryPis.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 text-sm">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                  All customer inquiries currently have approved estimate PIs.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {pendingInquiryPis
+                    .filter(i => matchesSearch(i.customerName) || matchesSearch(i.companyName) || matchesSearch(i.city))
+                    .map((inq) => (
+                      <div key={inq.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-slate-900">{inq.customerName || inq.companyName}</span>
+                            <span className="text-[11px] text-slate-500 font-mono">📍 {inq.city || 'Surat'}</span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                              {inq.source === 'whatsapp' ? 'WhatsApp Lead' : 'Trade Enquiry'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-600 line-clamp-1">{inq.message || inq.inquiryPiNotes || 'Product enquiry pending quote'}</p>
+                          <span className="text-[10px] text-slate-400">Assigned Rep: {inq.salesRepName || 'Head of Sales'}</span>
+                        </div>
+
+                        <button
+                          onClick={() => {
+                            setSelectedInquiryForPi(inq);
+                            setInquiryPiFile('');
+                            setInquiryPiFileName('');
+                            setInquiryPiNotes('');
+                          }}
+                          className="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Upload & Issue Estimate PI</span>
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 2: Order PI Pending */}
+          {activeNavTab === 'order_pi' && (
+            <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h2 className="font-bold text-sm text-slate-900">Official Master Orders Awaiting Initial / Revised PI</h2>
+                  <p className="text-xs text-slate-500">Issue official commercial Proforma Invoices with payment terms to Sales Representatives</p>
+                </div>
+                <span className="px-2.5 py-1 bg-orange-50 text-orange-800 border border-orange-200 rounded-full text-xs font-bold">
+                  {orderPiPendingOrders.length} Orders Pending
+                </span>
+              </div>
+
+              {orderPiPendingOrders.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 text-sm">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                  All active orders currently have valid approved Proforma Invoices.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {orderPiPendingOrders
+                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
+                    .map((order) => {
+                      const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+                      const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
+                      const totalQty = activeItems.length > 0 
+                        ? activeItems.reduce((a, b) => a + (Number(b.quantity) || 0), 0) 
+                        : (order.totalOrderedQty || 100);
+
+                      return (
+                        <div key={order.id} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                          <div className="space-y-1.5 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-bold font-mono text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md">
+                                #{order.masterOrderId || order.id}
+                              </span>
+                              <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
+                              <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                                {order.piRevisions && order.piRevisions.length > 0 ? `Rev #${order.piRevisions.length}` : 'New PI Required'}
+                              </span>
+                            </div>
+
+                            <div className="text-xs text-slate-600 flex flex-wrap items-center gap-1.5 pt-0.5">
+                              <span className="font-semibold text-slate-800">Items: </span>
+                              {(order.items || []).map((i, idx) => {
+                                const isRej = Boolean(i.isRejected || i.status === 'rejected' || i.rejected);
+                                return (
+                                  <span 
+                                    key={idx}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors ${
+                                      isRej 
+                                        ? 'line-through opacity-65 bg-rose-50 text-slate-400 border border-rose-200 decoration-rose-500 decoration-2' 
+                                        : 'bg-slate-100 text-slate-800 border border-slate-200/80'
+                                    }`}
+                                  >
+                                    <span>{i.productName || i.modelNumber} ({i.quantity} pcs)</span>
+                                    {isRej && (
+                                      <span className="no-underline px-1 py-0.2 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider">
+                                        REJECTED
+                                      </span>
+                                    )}
+                                  </span>
+                                );
+                              })}
+                            </div>
+
+                            <div className="flex items-center gap-4 text-xs font-medium text-slate-500 flex-wrap">
+                              <span>Deliverable Qty: <strong className="text-slate-900 font-mono font-bold">{totalQty} pcs</strong></span>
+                              {rejectedItems.length > 0 && (
+                                <span className="text-rose-600 font-medium">({rejectedItems.length} rejected excluded)</span>
+                              )}
+                              <span>Order Type: <strong className="text-slate-900 font-mono">{order.orderType || 'SKD'}</strong></span>
+                              <span>Sales Rep: <strong className="text-slate-900">{order.salesRepName || 'Paresh V'}</strong></span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {order.piRevisions && order.piRevisions.length > 0 && (
+                              <button
+                                onClick={() => setViewingRevisionOrder(order)}
+                                className="px-3 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl cursor-pointer flex items-center gap-1"
+                              >
+                                <Layers className="w-3.5 h-3.5" />
+                                <span>Revisions ({order.piRevisions.length})</span>
+                              </button>
+                            )}
+
+                            <button
+                              onClick={() => {
+                                setSelectedOrderForPi(order);
+                                setPiFileUrl('');
+                                setPiFileName('');
+                                setAccountingMessage('50% Advance with Order Confirmation, Balance Before Dispatch.');
+                                setPiChangeReason('');
+                                setPiErrorMessage('');
+                                setPiSuccessMessage('');
+                              }}
+                              className="px-4 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>{order.piRevisions && order.piRevisions.length > 0 ? 'Create PI Revision' : 'Generate Master Order PI'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 3: Stock Journal Pending */}
+          {activeNavTab === 'stock_jv' && (
+            <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h2 className="font-bold text-sm text-slate-900">Inventory Stock Journal (JV) Consumption Queue</h2>
+                  <p className="text-xs text-slate-500">Orders with components issued by Store Keeper awaiting formal stock ledger deduction</p>
+                </div>
+                <span className="px-2.5 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold">
+                  {stockJvPendingOrders.length} Postings Pending
+                </span>
+              </div>
+
+              {stockJvPendingOrders.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 text-sm">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                  All material issuances have been posted to the permanent Stock Journal History.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {stockJvPendingOrders
+                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
+                    .map((order) => {
+                      const issuedQty = order.materialIssuedQty || order.totalOrderedQty || 100;
+                      return (
+                        <div key={order.id} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                          <div className="space-y-1.5 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md">
+                                #{order.masterOrderId || order.id}
+                              </span>
+                              <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
+                              <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
+                                Actual Issued: {issuedQty} units
+                              </span>
+                            </div>
+
+                            <p className="text-xs text-slate-600">
+                              Issued for: {(order.items || []).map(i => `${i.productName} (${i.modelNumber})`).join('; ') || 'Production assembly components'}
+                            </p>
+
+                            <div className="text-xs text-cyan-800 bg-cyan-50/60 p-2 rounded-xl border border-cyan-200/60 flex items-center justify-between">
+                              <span>Store In-Charge: <strong>Bhavin Shah</strong></span>
+                              <span>Target Quantity for Stock Ledger: <strong className="font-mono font-black">{issuedQty} units</strong></span>
+                            </div>
+                          </div>
+
+                          <button
+                            onClick={() => handleOpenJvModal(order)}
+                            disabled={jvSubmitting && jvPostingId === order.id}
+                            className="px-4 py-2.5 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+                          >
+                            <Boxes className="w-3.5 h-3.5" />
+                            <span>Post Stock Journal (JV)</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 4: Billing Pending */}
+          {activeNavTab === 'billing' && (
+            <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h2 className="font-bold text-sm text-slate-900">Commercial Tax Billing & Invoice Clearance Queue</h2>
+                  <p className="text-xs text-slate-500">Auto-triggered from Production Line (QC Inspection) and Raw Material SKD Line (Packing)</p>
+                </div>
+                <span className="px-2.5 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full text-xs font-bold">
+                  {billingPendingOrders.length} Invoices Pending
+                </span>
+              </div>
+
+              {billingPendingOrders.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 text-sm">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                  No orders currently awaiting tax invoices.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {billingPendingOrders
+                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
+                    .map((order) => {
+                      const deliverableQty = order.totalDeliverableQty || ((order.readyStockQty || 0) + (order.producedQty || 0)) || order.totalOrderedQty || 100;
+                      return (
+                        <div key={order.id} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                          <div className="space-y-1.5 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md">
+                                #{order.masterOrderId || order.id}
+                              </span>
+                              <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
+                              <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
+                                Billing Required for Clearance
+                              </span>
+                            </div>
+
+                            <p className="text-xs text-slate-600">
+                              {(order.items || []).map(i => `${i.productName} (${i.quantity} pcs)`).join(', ') || 'Assembly models'}
+                            </p>
+
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 font-medium">
+                              <div>Source: <strong className="text-slate-900">{order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD' ? 'SKD Line (Packing)' : 'Production Line (QC)'}</strong></div>
+                              <div>Ready Stock: <strong className="text-blue-700">{order.readyStockQty || 0}</strong></div>
+                              <div>Produced: <strong className="text-purple-700">{order.producedQty || 0}</strong></div>
+                              <div>Deliverable: <strong className="text-amber-900 font-bold">{deliverableQty} units</strong></div>
+                            </div>
+                          </div>
+
+                          <button
+                            onClick={() => {
+                              setSelectedOrderForBilling(order);
+                              setInvoiceNumber('');
+                              setInvoiceAmount('');
+                              setOrderReferenceAmount(deliverableQty * 450);
+                              setInvoicePdfUrl('');
+                              setInvoiceFileName('');
+                              setIsSplitDelivery(false);
+                              setSplitQuantity(deliverableQty.toString());
+                              setBillingErrorMessage('');
+                              setBillingSuccessMessage('');
+                            }}
+                            className="px-4 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 shrink-0"
+                          >
+                            <DollarSign className="w-3.5 h-3.5" />
+                            <span>View Matrix & Add Invoice (બિલિંગ)</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 5: PI Revision History */}
+          {activeNavTab === 'pi_revisions' && (
+            <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h2 className="font-bold text-sm text-slate-900">Immutable Proforma Invoice Version Chains</h2>
+                  <p className="text-xs text-slate-500">Audit trail of all issued PIs with revision authors, timestamps, and downloadable estimates</p>
+                </div>
+                <span className="px-2.5 py-1 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-full text-xs font-bold">
+                  {ordersWithRevisions.length} Active Chains
+                </span>
+              </div>
+
+              {ordersWithRevisions.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 text-sm">
+                  <Layers className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  No PI revisions have been recorded yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {ordersWithRevisions
+                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
+                    .map((order) => (
+                      <div key={order.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md">
+                              #{order.masterOrderId || order.id}
+                            </span>
+                            <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
+                            <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
+                          </div>
+                          <p className="text-xs text-slate-600">
+                            Current Active: <strong>Revision #{order.piRevisions?.length || 1}</strong> | Total Chain: {order.piRevisions?.length} revisions
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <button
+                            onClick={() => {
+                              setSelectedOrderForPi(order);
+                              setPiFileUrl('');
+                              setPiFileName('');
+                              setAccountingMessage(order.piInstructions || 'Standard Trade Terms: Advance with Order, Balance before Dispatch');
+                              setPiChangeReason('');
+                            }}
+                            className="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                            title="Upload new updated PI revision for this order"
+                          >
+                            <Plus className="w-3.5 h-3.5 text-slate-950" />
+                            <span>+ Upload New Revision</span>
+                          </button>
+                          <button
+                            onClick={() => setViewingRevisionOrder(order)}
+                            className="px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                          >
+                            <Layers className="w-3.5 h-3.5" />
+                            <span>View Full Revision Chain</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 6: Stock Journal History (The Permanent Ledger) */}
+          {activeNavTab === 'jv_history' && (
+            <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h2 className="font-bold text-sm text-slate-900">Permanent Stock Journal (JV) Consumption Ledger</h2>
+                  <p className="text-xs text-slate-500">Official accounting record of inventory materials issued to production lines</p>
+                </div>
+
+                {/* Date & Model Sub-Filters */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="date"
+                    value={jvDateFilter}
+                    onChange={(e) => setJvDateFilter(e.target.value)}
+                    className="px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl text-slate-800"
+                  />
+                  {jvDateFilter && (
+                    <button onClick={() => setJvDateFilter('')} className="text-xs text-slate-400 hover:text-slate-600">Clear</button>
+                  )}
+                </div>
+              </div>
+
+              {jvHistoryList.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 text-sm">
+                  <CheckCircle2 className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  No stock journal entries posted in ledger yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {jvHistoryList
+                    .filter(jv => {
+                      if (jvDateFilter && !jv.date?.includes(jvDateFilter)) return false;
+                      if (!matchesSearch(jv.jvNumber) && !matchesSearch(jv.masterOrderId) && !matchesSearch(jv.customerShopName)) return false;
+                      return true;
+                    })
+                    .map((jv) => (
+                      <div key={jv.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold font-mono text-purple-800 bg-purple-50 border border-purple-200/80 px-2 py-0.5 rounded-md">
+                              {jv.jvNumber}
+                            </span>
+                            <span className="text-xs font-bold text-slate-900">Order #{jv.masterOrderId}</span>
+                            <span className="text-[11px] text-slate-500">{jv.customerShopName} ({jv.customerCity || 'Surat'})</span>
+                          </div>
+                          <p className="text-xs text-slate-600">{jv.notes || 'Raw materials issued to production assembly'}</p>
+                          <div className="flex items-center gap-3 text-[11px] text-slate-400 font-mono">
+                            <span>Posted: {jv.formattedDate || jv.date}</span>
+                            <span>By: {jv.postedBy}</span>
+                            <span>Total Units: <strong className="text-slate-800">{jv.totalQuantity} pcs</strong></span>
+                          </div>
+                        </div>
+
+                        <button
+                          onClick={() => setSelectedJvForVoucher(jv)}
+                          className="px-3.5 py-2 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl cursor-pointer flex items-center gap-1.5"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>View JV Voucher</span>
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 7: Delivery & Dispatch */}
+          {activeNavTab === 'delivery_dispatch' && (
+            <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h2 className="font-bold text-sm text-slate-900">Commercial Transport & Dispatch Audit</h2>
+                  <p className="text-xs text-slate-500">Monitor invoice clearance, transporter receipts (Bilty / LR), and parcel verification</p>
+                </div>
+                <span className="px-2.5 py-1 bg-rose-50 text-rose-800 border border-rose-200 rounded-full text-xs font-bold">
+                  {dispatchOrders.length} Shipments Monitored
+                </span>
+              </div>
+
+              {dispatchOrders.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 text-sm">
+                  <Truck className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  No shipments currently in dispatch transit.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {dispatchOrders
+                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
+                    .map((order) => (
+                      <div key={order.id} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="space-y-1.5 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-bold font-mono text-rose-800 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md">
+                              #{order.masterOrderId || order.id}
+                            </span>
+                            <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
+                            <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
+                            {order.invoiceNumber ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                Invoice #{order.invoiceNumber} (₹{order.invoiceAmount?.toLocaleString('en-IN')})
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                                Pending Formal Invoice
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-4 text-xs text-slate-600 font-medium">
+                            <span>Transporter: <strong className="text-slate-900">{order.transporterName || 'Express Logistics'}</strong></span>
+                            <span>LR Number: <strong className="text-slate-900 font-mono">{order.lrNumber || 'LR-Pending'}</strong></span>
+                            <span>Status: <strong className="text-slate-900">{order.factoryStage === 'completed' ? 'Delivered ✓' : 'In Transit'}</strong></span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {order.biltyPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: order.biltyPhoto!,
+                                title: 'Transport Bilty / LR Document',
+                                orderId: order.id,
+                                customerName: order.customerShopName || order.customerName,
+                                documentType: 'BILTY'
+                              })}
+                              className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>View Bilty</span>
+                            </button>
+                          )}
+                          {order.parcelLabelPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: order.parcelLabelPhoto!,
+                                title: 'Dispatch Parcel Box Label',
+                                orderId: order.id,
+                                customerName: order.customerShopName || order.customerName,
+                                documentType: 'PARCEL'
+                              })}
+                              className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>View Parcel</span>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => setInspectingOrder(order)}
+                            className="px-3 py-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-xl flex items-center gap-1 cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Details</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ========================================================
+          MODAL 1: Upload Inquiry Estimate PI
+          ======================================================== */}
+      {selectedInquiryForPi && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh] flex flex-col">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2">
+                <FileText className="w-5 h-5 text-amber-400" />
+                <div>
+                  <h3 className="font-bold text-sm text-white">Generate Inquiry Estimate PI</h3>
+                  <p className="text-[10px] text-amber-400 font-mono">Lead: {selectedInquiryForPi.customerName}</p>
+                </div>
+              </div>
+              <button onClick={() => setSelectedInquiryForPi(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+              {/* Production Line Aligned Master Order Item Matrix View */}
+              <ProformaInvoiceMatrixView
+                title="Master Order Product Matrix"
+                referenceId={selectedInquiryForPi.id}
+                customerName={selectedInquiryForPi.customerName}
+                customerShopName={selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName}
+                customerCity={selectedInquiryForPi.city}
+                customerMobile={selectedInquiryForPi.customerMobile || selectedInquiryForPi.customerPhone}
+                salesRepName={selectedInquiryForPi.salesRepName}
+                date={selectedInquiryForPi.date}
+                time={selectedInquiryForPi.time}
+                statusBadge={selectedInquiryForPi.inquiryPiStatus || 'ESTIMATE PI PENDING'}
+                items={
+                  selectedInquiryForPi.inquiryItems && selectedInquiryForPi.inquiryItems.length > 0
+                    ? selectedInquiryForPi.inquiryItems
+                    : [{
+                        productName: selectedInquiryForPi.productName || selectedInquiryForPi.productModel || 'Standard Fitting',
+                        modelNumber: selectedInquiryForPi.modelNumber || 'HOC-SPEC-01',
+                        variant: selectedInquiryForPi.selectedVariant || 'Standard',
+                        quantity: typeof selectedInquiryForPi.quantity === 'number' ? selectedInquiryForPi.quantity : 50,
+                        isRejected: false
+                      }]
+                }
+                terms={inquiryPiNotes || selectedInquiryForPi.inquiryPiInstructions}
+              />
+
+              <form onSubmit={handleSubmitInquiryPi} className="space-y-4 pt-2 border-t border-slate-100">
+                {inquiryPiSuccess && (
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold">
+                    {inquiryPiSuccess}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Upload PI Document (PDF / Scan) *</label>
+                  <input
+                    type="file"
+                    accept="application/pdf,image/*"
+                    onChange={(e) => handleFileUpload(e, (url, name) => {
+                      setInquiryPiFile(url);
+                      setInquiryPiFileName(name);
+                    })}
+                    className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-slate-950 cursor-pointer"
+                  />
+                  {inquiryPiFileName && (
+                    <span className="text-[11px] text-emerald-700 font-bold block mt-1">✓ Attached: {inquiryPiFileName}</span>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Notes / Terms</label>
+                  <textarea
+                    rows={2}
+                    value={inquiryPiNotes}
+                    onChange={(e) => setInquiryPiNotes(e.target.value)}
+                    placeholder="e.g. Valid for 15 days, GST extra at 18%"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedInquiryForPi(null)}
+                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={inquiryPiSubmitting || !inquiryPiFile}
+                    className="px-5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
+                  >
+                    {inquiryPiSubmitting ? 'Uploading...' : 'Confirm & Save Estimate PI'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          MODAL 2: Create Master Order PI / Immutable Revision
+          ======================================================== */}
+      {selectedOrderForPi && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh] flex flex-col">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2">
+                <Plus className="w-5 h-5 text-orange-400" />
+                <div>
+                  <h3 className="font-bold text-sm text-white">Master Order Product Matrix</h3>
+                  <p className="text-[10px] text-orange-400 font-mono">Order #{selectedOrderForPi.masterOrderId || selectedOrderForPi.id}</p>
+                </div>
+              </div>
+              <button onClick={() => setSelectedOrderForPi(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+              {/* Production Line Aligned Master Order Item Matrix View */}
+              <ProformaInvoiceMatrixView
+                title="Master Order Product Matrix"
+                referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
+                customerName={selectedOrderForPi.customerName}
+                customerShopName={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName}
+                customerCity={selectedOrderForPi.customerCity || selectedOrderForPi.city}
+                customerMobile={selectedOrderForPi.customerMobile}
+                salesRepName={selectedOrderForPi.salesRepName}
+                date={selectedOrderForPi.date}
+                time={selectedOrderForPi.time}
+                statusBadge={selectedOrderForPi.piStatus || 'PI IN PROGRESS'}
+                items={selectedOrderForPi.items || []}
+                terms={accountingMessage || selectedOrderForPi.piInstructions}
+              />
+
+              <form onSubmit={handleCreatePiRevision} className="space-y-4 pt-2 border-t border-slate-100">
+                {piSuccessMessage && (
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold">
+                    {piSuccessMessage}
+                  </div>
+                )}
+                {piErrorMessage && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl font-bold">
+                    {piErrorMessage}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Upload PI Document (PDF / Scan) *</label>
+                  <input
+                    type="file"
+                    accept="application/pdf,image/*"
+                    onChange={(e) => handleFileUpload(e, (url, name) => {
+                      setPiFileUrl(url);
+                      setPiFileName(name);
+                    })}
+                    className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-orange-600 file:text-white cursor-pointer"
+                  />
+                  {piFileName && (
+                    <span className="text-[11px] text-emerald-700 font-bold block mt-1">✓ Attached: {piFileName}</span>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Payment Terms & Message *</label>
+                  <textarea
+                    rows={2}
+                    value={accountingMessage}
+                    onChange={(e) => setAccountingMessage(e.target.value)}
+                    placeholder="e.g. 50% Advance with Order Confirmation, Balance Before Dispatch"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Revision Reason / Remarks (Optional)</label>
+                  <input
+                    type="text"
+                    value={piChangeReason}
+                    onChange={(e) => setPiChangeReason(e.target.value)}
+                    placeholder="e.g. Revised tax rate / Updated freight charges"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrderForPi(null)}
+                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={piSubmitting || !piFileUrl}
+                    className="px-5 py-2 text-xs font-bold bg-orange-600 hover:bg-orange-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
+                  >
+                    {piSubmitting ? 'Submitting...' : 'Issue Proforma Invoice'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          MODAL 3: Formal Tax Billing & Clearance Modal with Production Matrix
+          ======================================================== */}
+      {selectedOrderForBilling && (() => {
+        const deliverableQty = selectedOrderForBilling.totalDeliverableQty || 
+          ((selectedOrderForBilling.readyStockQty || 0) + (selectedOrderForBilling.producedQty || 0)) || 
+          selectedOrderForBilling.totalOrderedQty || 100;
+        const billingItems = selectedOrderForBilling.items && selectedOrderForBilling.items.length > 0 
+          ? selectedOrderForBilling.items 
+          : [{
+              modelNumber: selectedOrderForBilling.modelNumber || 'Assembly',
+              productName: selectedOrderForBilling.customerProductTitle || `${selectedOrderForBilling.orderType || 'SKD'} Assembly Units`,
+              itemType: selectedOrderForBilling.orderType || 'SKD',
+              quantity: deliverableQty,
+              producedQuantity: deliverableQty,
+              unit: 'pcs'
+            }];
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+            <div className="bg-white w-full max-w-2xl sm:max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-6">
+              <div className="bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400">
+                    <DollarSign className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm sm:text-base text-white">Commercial Tax Billing & Invoice Clearance</h3>
+                    <p className="text-[11px] text-blue-400 font-mono">
+                      Order #{selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id} • {selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName} ({selectedOrderForBilling.city || 'Surat'})
+                    </p>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setSelectedOrderForBilling(null)} 
+                  className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleExecuteBilling} className="p-4 sm:p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+                {billingSuccessMessage && (
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>{billingSuccessMessage}</span>
+                  </div>
+                )}
+                {billingErrorMessage && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl font-bold flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{billingErrorMessage}</span>
+                  </div>
+                )}
+
+                {/* Order Production Status Summary */}
+                <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="space-y-0.5">
+                    <div className="font-bold text-blue-950 flex items-center gap-1.5">
+                      <span>Source Division:</span>
+                      <span className="font-semibold text-slate-800">
+                        {selectedOrderForBilling.factoryDivision === 'RAW_MATERIAL' || selectedOrderForBilling.orderType === 'SKD' ? 'SKD Packing Floor' : 'Production Line (QC Passed)'}
+                      </span>
+                    </div>
+                    <div className="text-slate-600">
+                      Customer: <strong className="text-blue-900">{selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName}</strong>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Deliverable Finished Qty</span>
+                    <span className="text-sm font-mono font-black text-blue-900 bg-white px-2.5 py-0.5 rounded-lg border border-blue-200">
+                      {deliverableQty} units
+                    </span>
+                  </div>
+                </div>
+
+                {/* Production Items Matrix View */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <span>Production Item Matrix (એક્ચ્યુઅલ પ્રોડક્શન લિસ્ટ)</span>
+                      <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                        {billingItems.length} Items
+                      </span>
+                    </label>
+                    <span className="text-[11px] text-slate-500">
+                      Ready: <strong className="text-blue-700">{selectedOrderForBilling.readyStockQty || 0}</strong> • Produced: <strong className="text-purple-700">{selectedOrderForBilling.producedQty || 0}</strong>
+                    </span>
+                  </div>
+
+                  <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+                    <div className="overflow-x-auto max-h-56">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 font-bold border-b border-slate-200 shadow-xs">
+                          <tr>
+                            <th className="py-2.5 px-3 w-10 text-slate-500 text-center">#</th>
+                            <th className="py-2.5 px-3">Item Specification / Product Name</th>
+                            <th className="py-2.5 px-2">Line / Type</th>
+                            <th className="py-2.5 px-3 text-right">Ordered Qty</th>
+                            <th className="py-2.5 px-3 text-right bg-blue-100/60 text-blue-950 font-bold">
+                              Actual Produced Qty
+                            </th>
+                            <th className="py-2.5 px-2 text-center">Unit</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 bg-white">
+                          {billingItems.map((it: any, idx: number) => {
+                            const ordQty = Number(it.quantity) || 1;
+                            const prodQty = Number(it.producedQuantity ?? it.qcPassedQuantity ?? it.actualQuantity ?? selectedOrderForBilling.producedQty ?? it.quantity) || ordQty;
+                            return (
+                              <tr key={it.id || idx} className="hover:bg-blue-50/30 transition-colors">
+                                <td className="py-2 px-3 text-center text-slate-400 font-mono font-bold">
+                                  #{idx + 1}
+                                </td>
+                                <td className="py-2 px-3">
+                                  <div className="font-bold text-slate-900">{it.productName || it.name || it.modelNumber}</div>
+                                  {it.description && (
+                                    <div className="text-[11px] text-slate-500 font-normal mt-0.5 line-clamp-1">{it.description}</div>
+                                  )}
+                                  <div className="text-[10px] text-slate-400 font-mono mt-0.5">Model: {it.modelNumber}</div>
+                                </td>
+                                <td className="py-2 px-2">
+                                  <span className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded-md ${
+                                    it.itemType === 'SKD' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
+                                  }`}>
+                                    {it.itemType || selectedOrderForBilling.orderType || 'Standard'}
+                                  </span>
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono text-slate-600">
+                                  {ordQty}
+                                </td>
+                                <td className="py-2 px-3 text-right bg-blue-50/30 font-mono font-bold text-blue-900">
+                                  <span className="px-2 py-0.5 bg-blue-100 text-blue-900 rounded-md border border-blue-200">
+                                    {prodQty}
+                                  </span>
+                                </td>
+                                <td className="py-2 px-2 text-center text-slate-500 font-medium">
+                                  {it.unit || 'pcs'}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Mandatory Billing Input Fields */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Add Invoice Number <span className="text-rose-500">* (Mandatory)</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={invoiceNumber}
+                      onChange={(e) => setInvoiceNumber(e.target.value)}
+                      placeholder="e.g. GST/26-27/0842 (from Tally)"
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono font-bold focus:bg-white focus:border-blue-500 outline-none"
+                    />
+                    <span className="text-[10px] text-slate-500 block mt-1">Official Tally GST Tax Invoice Reference</span>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Add Invoice Amount (₹) <span className="text-rose-500">* (Mandatory)</span>
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      value={invoiceAmount}
+                      onChange={(e) => setInvoiceAmount(e.target.value)}
+                      placeholder="Enter billed amount (₹)"
+                      className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono font-bold focus:bg-white focus:border-blue-500 outline-none"
+                    />
+                    {orderReferenceAmount > 0 && (
+                      <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md inline-block mt-1">
+                        Order Reference: ₹{orderReferenceAmount.toLocaleString('en-IN')}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Optional File Upload */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Choose Invoice File <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    {invoiceFileName && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInvoiceFileName('');
+                          setInvoicePdfUrl('');
+                        }}
+                        className="text-[11px] text-rose-600 hover:text-rose-700 font-semibold cursor-pointer"
+                      >
+                        Remove Attached File
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="file"
+                    accept="application/pdf,image/*"
+                    onChange={(e) => {
+                      const fName = e.target.files?.[0]?.name || '';
+                      setInvoiceFileName(fName);
+                      handleFileUpload(e, (url, name) => {
+                        setInvoicePdfUrl(url);
+                        if (name) setInvoiceFileName(name);
+                      });
+                    }}
+                    className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white cursor-pointer"
+                  />
+                  {invoiceFileName && (
+                    <div className="mt-2 flex items-center justify-between p-2 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 font-medium">
+                      <div className="flex items-center gap-2 truncate">
+                        <FileText className="w-4 h-4 text-blue-600 shrink-0" />
+                        <span className="truncate">{invoiceFileName}</span>
+                      </div>
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Attached</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={isSplitDelivery}
+                      onChange={(e) => setIsSplitDelivery(e.target.checked)}
+                      className="w-4 h-4 text-blue-600 rounded-sm"
+                    />
+                    <span>Split Delivery Billing (Partial Shipment Clearance)</span>
+                  </label>
+                  {isSplitDelivery && (
+                    <div className="mt-2 pt-2 border-t border-slate-200">
+                      <label className="block text-xs text-slate-600 mb-1">Dispatched Quantity for this Invoice Part:</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={splitQuantity}
+                        onChange={(e) => setSplitQuantity(e.target.value)}
+                        className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-xl font-bold font-mono"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrderForBilling(null)}
+                    className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={billingSubmitting}
+                    className="px-6 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{billingSubmitting ? 'Recording...' : 'Billing Done (બિલિંગ ડન)'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ========================================================
+          MODAL 3.5: Stock Journal (JV) Verification & Item Matrix Modal
+          ======================================================== */}
+      {selectedOrderForJvPosting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-6">
+            <div className="bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+                  <Boxes className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm sm:text-base text-white">Stock Journal (JV) Verification & Item Matrix</h3>
+                  <p className="text-[11px] text-cyan-400 font-mono">
+                    Order #{selectedOrderForJvPosting.masterOrderId || selectedOrderForJvPosting.id} • {selectedOrderForJvPosting.customerShopName || selectedOrderForJvPosting.customerName}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedOrderForJvPosting(null)}
+                className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleExecuteStockJv} className="p-4 sm:p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+              {/* Order Overview Banner */}
+              <div className="p-3 bg-cyan-50/70 border border-cyan-200/80 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="space-y-0.5">
+                  <div className="font-bold text-cyan-950 flex items-center gap-1.5">
+                    <span>Customer:</span>
+                    <span className="font-normal text-slate-800">{selectedOrderForJvPosting.customerShopName || selectedOrderForJvPosting.customerName} ({selectedOrderForJvPosting.city || 'Surat'})</span>
+                  </div>
+                  <div className="text-slate-600">
+                    Storekeeper: <strong className="text-cyan-900">{selectedOrderForJvPosting.materialIssuedPhoto ? 'Store Keeper' : 'Bhavin Shah (Store In-Charge)'}</strong> • Status: <strong className="text-cyan-900">{selectedOrderForJvPosting.materialStatus || 'FULL_ISSUED'}</strong>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Issued Quantity</span>
+                  <span className="text-sm font-mono font-black text-cyan-900 bg-white px-2.5 py-0.5 rounded-lg border border-cyan-200">
+                    {selectedOrderForJvPosting.materialIssuedQty || selectedOrderForJvPosting.totalOrderedQty || 100} units
+                  </span>
+                </div>
+              </div>
+
+              {jvSuccessMessage && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>{jvSuccessMessage}</span>
+                </div>
+              )}
+              {jvErrorMessage && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl font-bold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{jvErrorMessage}</span>
+                </div>
+              )}
+
+              {/* Item Matrix Table */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <span>Item-Wise Production Matrix & Material Checklist</span>
+                    <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                      {jvVerifiedItems.filter(i => i.checked).length} of {jvVerifiedItems.length} checked
+                    </span>
+                  </label>
+                  <div className="flex items-center gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleAllJvItems(true)}
+                      className="text-[11px] font-bold text-cyan-700 hover:text-cyan-900 cursor-pointer underline"
+                    >
+                      Check All
+                    </button>
+                    <span className="text-slate-300">|</span>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleAllJvItems(false)}
+                      className="text-[11px] font-bold text-slate-500 hover:text-slate-700 cursor-pointer underline"
+                    >
+                      Uncheck All
+                    </button>
+                  </div>
+                </div>
+
+                <div className="border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
+                  <div className="overflow-x-auto max-h-56">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700 font-bold border-b border-slate-200 shadow-xs">
+                        <tr>
+                          <th className="py-2.5 px-3 w-10 text-center">
+                            <input
+                              type="checkbox"
+                              checked={jvVerifiedItems.length > 0 && jvVerifiedItems.every(i => i.checked)}
+                              onChange={(e) => handleToggleAllJvItems(e.target.checked)}
+                              className="w-4 h-4 text-cyan-600 rounded cursor-pointer"
+                              title="Toggle all items"
+                            />
+                          </th>
+                          <th className="py-2.5 px-2 w-12 text-slate-500">#</th>
+                          <th className="py-2.5 px-3">Item Specification / Product Name</th>
+                          <th className="py-2.5 px-2">Type / Division</th>
+                          <th className="py-2.5 px-2 text-right">Ordered Qty</th>
+                          <th className="py-2.5 px-3 text-right bg-cyan-100/60 text-cyan-950 font-bold">
+                            Actual Issued Qty
+                          </th>
+                          <th className="py-2.5 px-2 text-center">Unit</th>
+                          <th className="py-2.5 px-3 text-center">JV Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 bg-white">
+                        {jvVerifiedItems.map((item, idx) => (
+                          <tr
+                            key={item.id || idx}
+                            onClick={() => handleToggleJvItem(idx)}
+                            className={`hover:bg-cyan-50/40 transition-colors cursor-pointer ${
+                              item.checked ? 'bg-cyan-50/20' : 'bg-slate-50/50 opacity-75'
+                            }`}
+                          >
+                            <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                              <input
+                                type="checkbox"
+                                checked={item.checked}
+                                onChange={() => handleToggleJvItem(idx)}
+                                className="w-4 h-4 text-cyan-600 rounded cursor-pointer"
+                              />
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-500 font-mono font-bold">
+                              #{idx + 1}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <div className="font-bold text-slate-900">{item.productName}</div>
+                              {item.description && (
+                                <div className="text-[11px] text-slate-500 font-normal mt-0.5 line-clamp-1">{item.description}</div>
+                              )}
+                              <div className="text-[10px] text-slate-400 font-mono mt-0.5">Model: {item.modelNumber}</div>
+                            </td>
+                            <td className="py-2.5 px-2">
+                              <span className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded-md ${
+                                item.itemType === 'SKD' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
+                              }`}>
+                                {item.itemType || 'Finish'}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-2 text-right font-mono text-slate-600">
+                              {item.orderedQuantity}
+                            </td>
+                            <td className="py-2.5 px-3 text-right bg-cyan-50/40 font-mono font-bold text-cyan-900">
+                              <span className="px-2 py-0.5 bg-cyan-100/90 rounded-md border border-cyan-200">
+                                {item.actualIssuedQty}
+                              </span>
+                            </td>
+                            <td className="py-2.5 px-2 text-center text-slate-500 font-medium">
+                              {item.unit || 'pcs'}
+                            </td>
+                            <td className="py-2.5 px-3 text-center">
+                              {item.checked ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">
+                                  <Check className="w-3 h-3" />
+                                  Verified
+                                </span>
+                              ) : (
+                                <span className="inline-block px-2 py-0.5 bg-slate-100 text-slate-500 rounded-full text-[10px] font-medium">
+                                  Pending Check
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              {/* Form controls: JV Number & Notes */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Stock JV Voucher Number *</label>
+                  <input
+                    type="text"
+                    required
+                    value={jvNumberInput}
+                    onChange={(e) => setJvNumberInput(e.target.value)}
+                    placeholder="e.g. JV-948210"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono font-bold focus:bg-white focus:border-cyan-500 outline-none"
+                  />
+                  <span className="text-[10px] text-slate-500 block mt-1">Unique Stock Journal Voucher identifier</span>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Journal Remarks / Notes</label>
+                  <input
+                    type="text"
+                    value={jvNotesInput}
+                    onChange={(e) => setJvNotesInput(e.target.value)}
+                    placeholder="Stock consumption remarks..."
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900 focus:bg-white focus:border-cyan-500 outline-none"
+                  />
+                  <span className="text-[10px] text-slate-500 block mt-1">Audit ledger notation</span>
+                </div>
+              </div>
+
+              {/* Verification Summary Banner */}
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-center justify-between text-xs">
+                <div>
+                  <span className="text-slate-600">Checked Items: </span>
+                  <strong className="text-slate-900">
+                    {jvVerifiedItems.filter(i => i.checked).length} of {jvVerifiedItems.length}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-600">Total Verified Issued Units: </span>
+                  <strong className="text-cyan-900 font-mono font-black text-sm">
+                    {jvVerifiedItems.filter(i => i.checked).reduce((acc, it) => acc + (Number(it.actualIssuedQty) || 0), 0)} units
+                  </strong>
+                </div>
+              </div>
+
+              {/* Modal Actions */}
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setSelectedOrderForJvPosting(null)}
+                  className="px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={jvSubmitting}
+                  className="px-6 py-2.5 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{jvSubmitting ? 'Posting JV...' : 'JV Done / Post Stock Journal (જેવી ડન)'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          MODAL 4: PI Revision History Chain Drawer
+          ======================================================== */}
+      {viewingRevisionOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <Layers className="w-5 h-5 text-indigo-400" />
+                <div>
+                  <h3 className="font-bold text-sm text-white">Proforma Invoice Revision History</h3>
+                  <p className="text-[10px] text-indigo-400 font-mono">Order #{viewingRevisionOrder.masterOrderId || viewingRevisionOrder.id}</p>
+                </div>
+              </div>
+              <button onClick={() => setViewingRevisionOrder(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 max-h-[70vh] overflow-y-auto">
+              {(viewingRevisionOrder.piRevisions || []).map((rev, idx) => (
+                <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
+                      Revision #{rev.revisionNumber} {idx === (viewingRevisionOrder.piRevisions?.length || 1) - 1 ? '(Current Active)' : '(Superseded)'}
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-mono">{rev.createdAt?.slice(0, 10)}</span>
+                  </div>
+
+                  <p className="text-xs text-slate-700"><strong>Terms:</strong> {rev.accountingMessage || 'Standard Terms'}</p>
+                  {rev.changeReason && (
+                    <p className="text-xs text-slate-500"><strong>Revision Reason:</strong> {rev.changeReason}</p>
+                  )}
+                  <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500">
+                    <span>Issued By: {rev.createdBy}</span>
+                    {rev.piFileUrl && (
+                      <a
+                        href={rev.piFileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1"
+                      >
+                        <Download className="w-3 h-3" />
+                        <span>Download PI Document</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ord = viewingRevisionOrder;
+                    setViewingRevisionOrder(null);
+                    setSelectedOrderForPi(ord);
+                    setPiFileUrl('');
+                    setPiFileName('');
+                    setAccountingMessage(ord.piInstructions || 'Standard Trade Terms: Advance with Order, Balance before Dispatch');
+                    setPiChangeReason('');
+                  }}
+                  className="px-4 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl cursor-pointer flex items-center gap-1.5 shadow-xs"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Upload New Revision</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewingRevisionOrder(null)}
+                  className="px-5 py-2 text-xs font-bold bg-slate-900 text-white rounded-xl cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          MODAL 5: Stock JV Printable / Viewable Voucher
+          ======================================================== */}
+      {selectedJvForVoucher && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <Printer className="w-5 h-5 text-purple-400" />
+                <div>
+                  <h3 className="font-bold text-sm text-white">Stock Journal (JV) Consumption Voucher</h3>
+                  <p className="text-[10px] text-purple-400 font-mono">Voucher #{selectedJvForVoucher.jvNumber}</p>
+                </div>
+              </div>
+              <button onClick={() => setSelectedJvForVoucher(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="p-3 bg-purple-50 rounded-2xl border border-purple-200/80 text-xs space-y-1">
+                <div className="flex justify-between font-bold text-purple-950">
+                  <span>Order Reference:</span>
+                  <span>#{selectedJvForVoucher.masterOrderId}</span>
+                </div>
+                <div className="flex justify-between text-purple-900">
+                  <span>Customer Shop:</span>
+                  <span>{selectedJvForVoucher.customerShopName} ({selectedJvForVoucher.customerCity || 'Surat'})</span>
+                </div>
+                <div className="flex justify-between text-purple-900">
+                  <span>Posting Date:</span>
+                  <span>{selectedJvForVoucher.formattedDate || selectedJvForVoucher.date}</span>
+                </div>
+                <div className="flex justify-between text-purple-900">
+                  <span>Posted By:</span>
+                  <span className="font-semibold">{selectedJvForVoucher.postedBy || 'Accounting Manager'}</span>
+                </div>
+                {selectedJvForVoucher.notes && (
+                  <div className="pt-1 border-t border-purple-200/60 text-purple-950 font-medium">
+                    <span>Notes: {selectedJvForVoucher.notes}</span>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <span className="text-xs font-bold text-slate-900 block mb-1">Deducted Raw Materials & Verified Components:</span>
+                <div className="border border-slate-200 rounded-2xl overflow-hidden text-xs">
+                  <div className="bg-slate-100 p-2.5 font-bold text-slate-700 flex justify-between items-center">
+                    <span>Item / Spec</span>
+                    <span>Actual Issued Qty</span>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {(selectedJvForVoucher.items || []).map((it, idx) => (
+                      <div key={idx} className="p-2.5 flex justify-between items-center gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {it.checked !== false ? (
+                            <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0" title="Verified">
+                              <Check className="w-2.5 h-2.5" />
+                            </span>
+                          ) : (
+                            <span className="w-4 h-4 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
+                              -
+                            </span>
+                          )}
+                          <div className="truncate">
+                            <span className="font-medium text-slate-800 block truncate">{it.productName || it.modelNumber}</span>
+                            {it.description && (
+                              <span className="text-[10px] text-slate-400 block truncate">{it.description}</span>
+                            )}
+                          </div>
+                        </div>
+                        <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md shrink-0">
+                          {it.issuedQuantity || it.quantity} {it.unit || 'units'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-xs flex justify-between items-center font-bold">
+                <span>Total Materials Issued & Accounted:</span>
+                <span className="text-sm font-mono text-purple-950 font-black">{selectedJvForVoucher.totalQuantity} units</span>
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  onClick={() => setSelectedJvForVoucher(null)}
+                  className="px-5 py-2 text-xs font-bold bg-slate-900 text-white rounded-xl cursor-pointer"
+                >
+                  Close Voucher
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          MODAL 6: General Order Details Inspector
+          ======================================================== */}
+      {inspectingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white w-full max-w-2xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2">
+                <FileText className="w-5 h-5 text-amber-400" />
+                <div>
+                  <h3 className="font-bold text-sm text-white">Commercial Order Details</h3>
+                  <p className="text-[10px] text-amber-400 font-mono">#{inspectingOrder.masterOrderId || inspectingOrder.id}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.hash = `order-detail/${inspectingOrder.id}`;
+                  }}
+                  className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
+                  title="Open full timeline history page"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span>Timeline Page</span>
+                </button>
+                <button onClick={() => setInspectingOrder(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs touch-pan-x touch-pan-y">
+              <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
+                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
+                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Customer</span>
+                  <span className="font-bold text-slate-900 block truncate">{inspectingOrder.customerShopName || inspectingOrder.customerName}</span>
+                  <span className="text-slate-500 block text-[11px] mt-0.5">{inspectingOrder.city || 'Surat'}</span>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
+                  <span className="text-[10px] font-bold text-slate-400 block uppercase">Billing Status</span>
+                  <span className="font-bold text-slate-900 block">{inspectingOrder.billingStatus || 'Pending'}</span>
+                  <span className="text-slate-500 block text-[11px] mt-0.5">Inv: {inspectingOrder.invoiceNumber || 'None'}</span>
+                </div>
+              </div>
+
+              <div>
+                <span className="text-xs font-bold text-slate-900 block mb-1">Products Ordered</span>
+                <div className="border border-slate-200 rounded-2xl overflow-x-auto scrollbar-thin touch-pan-x text-xs divide-y divide-slate-100 bg-white">
+                  {(inspectingOrder.items || []).map((it, idx) => (
+                    <div key={idx} className="p-3 flex justify-between items-center gap-2">
+                      <div className="min-w-0">
+                        <span className="font-bold text-slate-900 block break-words">{it.modelNumber}</span>
+                        <span className="text-slate-500 text-[11px] block break-words">{it.productName} {it.variant ? `(${it.variant})` : ''}</span>
+                      </div>
+                      <span className="font-mono font-bold text-slate-900 shrink-0 bg-slate-100 px-2 py-1 rounded-lg">{it.quantity} pcs</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {(inspectingOrder.shareInstructions || inspectingOrder.notes) && (
+                <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
+                  <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
+                    Order Remarks & Instructions
+                  </span>
+                  <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
+                    {inspectingOrder.shareInstructions || inspectingOrder.notes}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="bg-slate-50 p-3 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.hash = `order-detail/${inspectingOrder.id}`;
+                }}
+                className="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer transition-all"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open Full Timeline History Page</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setInspectingOrder(null)}
+                className="px-5 py-2 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-xl cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </OperationalDashboardLayout>
+  );
+};

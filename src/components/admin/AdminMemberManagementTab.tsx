@@ -1,0 +1,909 @@
+import React, { useState, useEffect } from 'react';
+import { MemberUser, MemberRole } from '../../types';
+import { 
+  Users, 
+  UserPlus, 
+  Search, 
+  Filter, 
+  CheckCircle2, 
+  XCircle, 
+  RefreshCw, 
+  Edit2, 
+  Key, 
+  MessageSquare, 
+  ShieldCheck, 
+  Briefcase, 
+  Factory, 
+  Package, 
+  Wrench, 
+  FileText, 
+  ExternalLink, 
+  Lock, 
+  Eye, 
+  EyeOff, 
+  AlertTriangle,
+  X,
+  Phone,
+  Mail,
+  Building
+} from 'lucide-react';
+
+const ROLE_INFO: Record<MemberRole, { label: string; icon: any; color: string; bg: string }> = {
+  MAIN_ADMIN: { label: 'Main Admin', icon: ShieldCheck, color: 'text-amber-400', bg: 'bg-amber-500/15 border-amber-500/30' },
+  SALES_REPRESENTATIVE: { label: 'Sales Representative', icon: Briefcase, color: 'text-blue-400', bg: 'bg-blue-500/15 border-blue-500/30' },
+  FACTORY_MANAGER: { label: 'Factory Manager', icon: Factory, color: 'text-purple-400', bg: 'bg-purple-500/15 border-purple-500/30' },
+  STORE_KEEPER_WAREHOUSE: { label: 'Store Keeper / Warehouse', icon: Package, color: 'text-cyan-400', bg: 'bg-cyan-500/15 border-cyan-500/30' },
+  PRODUCTION_TEAM: { label: 'Production Team', icon: Wrench, color: 'text-orange-400', bg: 'bg-orange-500/15 border-orange-500/30' },
+  ACCOUNTING: { label: 'Accounting & Finance', icon: FileText, color: 'text-emerald-400', bg: 'bg-emerald-500/15 border-emerald-500/30' },
+};
+
+export const AdminMemberManagementTab: React.FC = () => {
+  const [members, setMembers] = useState<MemberUser[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'active' | 'inactive'>('ALL');
+
+  // Modal States
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingMember, setEditingMember] = useState<MemberUser | null>(null);
+  const [resettingMember, setResettingMember] = useState<MemberUser | null>(null);
+
+  // Form States
+  const [formData, setFormData] = useState({
+    memberId: '',
+    name: '',
+    role: 'SALES_REPRESENTATIVE' as MemberRole,
+    mobile: '',
+    email: '',
+    department: '',
+    password: '',
+  });
+  const [newPassword, setNewPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [formSuccess, setFormSuccess] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  // One-time credential WhatsApp share modal
+  const [credentialDispatch, setCredentialDispatch] = useState<{
+    name: string;
+    memberId: string;
+    password?: string;
+    role: string;
+    waShareUrl: string;
+  } | null>(null);
+
+  const fetchMembers = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/members');
+      if (res.ok) {
+        const data = await res.json();
+        setMembers(data);
+      }
+    } catch (err) {
+      console.error('Failed to load members:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMembers();
+  }, []);
+
+  const handleOpenAdd = () => {
+    setFormData({
+      memberId: '',
+      name: '',
+      role: 'SALES_REPRESENTATIVE',
+      mobile: '',
+      email: '',
+      department: '',
+      password: '',
+    });
+    setFormError('');
+    setIsAddModalOpen(true);
+  };
+
+  const handleCreateMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    if (!formData.memberId.trim() || !formData.name.trim() || !formData.password.trim()) {
+      setFormError('Member ID, Full Name, and Initial Password are required.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/members', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData)
+      });
+      const data = await res.json();
+      setSubmitting(false);
+
+      if (!res.ok || !data.success) {
+        setFormError(data.error || 'Failed to create member.');
+      } else {
+        setIsAddModalOpen(false);
+        fetchMembers();
+
+        // Create clean WhatsApp share link for admin
+        const cleanMobile = formData.mobile.replace(/[^0-9]/g, '');
+        const targetNumber = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
+        const roleLabel = ROLE_INFO[formData.role]?.label || formData.role;
+        const msg = `*Lacto Enterprise • HOC Lighting*\n*Staff Member Access*\n\n👤 *Name:* ${formData.name}\n🆔 *Member ID:* ${formData.memberId}\n🔑 *Password:* ${formData.password}\n🏢 *Role:* ${roleLabel}\n\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
+        const waShareUrl = `https://wa.me/${targetNumber}?text=${encodeURIComponent(msg)}`;
+
+        setCredentialDispatch({
+          name: formData.name,
+          memberId: formData.memberId,
+          password: formData.password,
+          role: roleLabel,
+          waShareUrl
+        });
+      }
+    } catch {
+      setSubmitting(false);
+      setFormError('Network error creating member.');
+    }
+  };
+
+  const handleOpenEdit = (member: MemberUser) => {
+    setEditingMember(member);
+    setFormData({
+      memberId: member.memberId,
+      name: member.name,
+      role: member.role,
+      mobile: member.mobile || '',
+      email: member.email || '',
+      department: member.department || '',
+      password: '',
+    });
+    setFormError('');
+  };
+
+  const handleUpdateMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingMember) return;
+    setFormError('');
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/members/${editingMember.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: formData.name,
+          role: formData.role,
+          mobile: formData.mobile,
+          email: formData.email,
+          department: formData.department
+        })
+      });
+      const data = await res.json();
+      setSubmitting(false);
+
+      if (!res.ok || !data.success) {
+        setFormError(data.error || 'Failed to update member.');
+      } else {
+        setEditingMember(null);
+        fetchMembers();
+      }
+    } catch {
+      setSubmitting(false);
+      setFormError('Network error updating member.');
+    }
+  };
+
+  const handleToggleStatus = async (member: MemberUser) => {
+    const newStatus = member.status === 'active' ? 'inactive' : 'active';
+    try {
+      const res = await fetch(`/api/members/${member.id}/status`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus })
+      });
+      if (res.ok) {
+        setMembers(prev => prev.map(m => m.id === member.id ? { ...m, status: newStatus } : m));
+      } else {
+        alert('Failed to update status.');
+      }
+    } catch {
+      alert('Network error updating status.');
+    }
+  };
+
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resettingMember || !newPassword.trim()) return;
+    setFormError('');
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/members/${resettingMember.id}/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPassword: newPassword.trim() })
+      });
+      const data = await res.json();
+      setSubmitting(false);
+
+      if (!res.ok || !data.success) {
+        setFormError(data.error || 'Failed to reset password.');
+      } else {
+        const mem = resettingMember;
+        setResettingMember(null);
+        setNewPassword('');
+
+        if (data.waShareUrl) {
+          setCredentialDispatch({
+            name: mem.name,
+            memberId: mem.memberId,
+            password: newPassword,
+            role: ROLE_INFO[mem.role]?.label || mem.role,
+            waShareUrl: data.waShareUrl
+          });
+        }
+      }
+    } catch {
+      setSubmitting(false);
+      setFormError('Network error resetting password.');
+    }
+  };
+
+  // Filtered members list
+  const filteredMembers = members.filter(m => {
+    if (roleFilter !== 'ALL' && m.role !== roleFilter) return false;
+    if (statusFilter !== 'ALL' && m.status !== statusFilter) return false;
+    const q = searchQuery.toLowerCase();
+    return (
+      m.name.toLowerCase().includes(q) ||
+      m.memberId.toLowerCase().includes(q) ||
+      (m.mobile && m.mobile.includes(q)) ||
+      (m.email && m.email.toLowerCase().includes(q))
+    );
+  });
+
+  return (
+    <div className="space-y-6">
+      {/* Top Banner */}
+      <div className="bg-slate-900 text-white p-5 rounded-3xl border border-slate-800 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h2 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
+              <Users className="w-5 h-5 text-amber-400" />
+              <span>Staff & Member Management</span>
+            </h2>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+              {members.length} Total Accounts
+            </span>
+          </div>
+          <p className="text-xs text-slate-400 mt-1">
+            Universal authority for all 6 enterprise roles. Passwords are securely hashed and credentials can be dispatched via WhatsApp.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={fetchMembers}
+            className="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+            title="Refresh member list"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenAdd}
+            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer flex-1 sm:flex-none justify-center"
+          >
+            <UserPlus className="w-4 h-4" />
+            <span>Create New Member</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Role Counts Summary Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        {(Object.keys(ROLE_INFO) as MemberRole[]).map(roleKey => {
+          const info = ROLE_INFO[roleKey];
+          const Icon = info.icon;
+          const count = members.filter(m => m.role === roleKey).length;
+          const isSelected = roleFilter === roleKey;
+
+          return (
+            <div
+              key={roleKey}
+              onClick={() => setRoleFilter(isSelected ? 'ALL' : roleKey)}
+              className={`p-3 rounded-2xl border transition-all cursor-pointer select-none ${
+                isSelected 
+                  ? 'bg-slate-900 border-amber-400 shadow-xs' 
+                  : 'bg-white border-slate-200 hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <Icon className={`w-4 h-4 ${isSelected ? 'text-amber-400' : 'text-slate-500'}`} />
+                <span className={`text-xs font-black px-1.5 py-0.5 rounded ${
+                  isSelected ? 'bg-amber-500 text-slate-950' : 'bg-slate-100 text-slate-700'
+                }`}>
+                  {count}
+                </span>
+              </div>
+              <h4 className={`text-xs font-bold mt-2 truncate ${isSelected ? 'text-white' : 'text-slate-900'}`}>
+                {info.label}
+              </h4>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by name, ID, or mobile..."
+            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-amber-500 focus:bg-white transition-colors"
+          />
+        </div>
+
+        <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
+          <span className="text-xs text-slate-400 flex items-center gap-1 shrink-0">
+            <Filter className="w-3.5 h-3.5" /> Filter:
+          </span>
+          <select
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className="text-xs font-semibold px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+          >
+            <option value="ALL">All Roles</option>
+            {(Object.keys(ROLE_INFO) as MemberRole[]).map(r => (
+              <option key={r} value={r}>{ROLE_INFO[r].label}</option>
+            ))}
+          </select>
+
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as any)}
+            className="text-xs font-semibold px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl outline-none"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="active">Active Only</option>
+            <option value="inactive">Inactive Only</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Members Table */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        {filteredMembers.length === 0 ? (
+          <div className="text-center py-12 text-slate-400 text-xs">
+            No member accounts match the current filter or search criteria.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase tracking-wider text-[10px]">
+                <tr>
+                  <th className="py-3 px-4 font-bold">Member & Identifier</th>
+                  <th className="py-3 px-4 font-bold">Assigned Role</th>
+                  <th className="py-3 px-4 font-bold">Contact Details</th>
+                  <th className="py-3 px-4 font-bold">Status</th>
+                  <th className="py-3 px-4 font-bold text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredMembers.map((member) => {
+                  const info = ROLE_INFO[member.role] || { label: member.role, icon: Users, color: 'text-slate-500', bg: 'bg-slate-100 border-slate-200' };
+                  const Icon = info.icon;
+
+                  return (
+                    <tr key={member.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-3">
+                          <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-slate-700 shrink-0">
+                            {member.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-900 text-sm">
+                              {member.name}
+                            </div>
+                            <div className="font-mono text-[11px] text-amber-600 font-semibold flex items-center gap-1">
+                              <span>ID: {member.memberId}</span>
+                            </div>
+                            {member.department && (
+                              <div className="text-[10px] text-slate-400">
+                                Dept: {member.department}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border ${info.bg} ${info.color}`}>
+                          <Icon className="w-3.5 h-3.5" />
+                          <span>{info.label}</span>
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-slate-600">
+                        <div className="space-y-0.5">
+                          <div className="flex items-center gap-1 font-mono">
+                            <Phone className="w-3 h-3 text-slate-400" />
+                            <span>+91 {member.mobile || 'N/A'}</span>
+                          </div>
+                          {member.email && (
+                            <div className="flex items-center gap-1 text-[11px] text-slate-400">
+                              <Mail className="w-3 h-3" />
+                              <span className="truncate max-w-[150px]">{member.email}</span>
+                            </div>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 px-4">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStatus(member)}
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase transition-all cursor-pointer ${
+                            member.status === 'active'
+                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                              : 'bg-rose-100 text-rose-800 hover:bg-rose-200'
+                          }`}
+                          title="Click to toggle status"
+                        >
+                          {member.status}
+                        </button>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Edit Details */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(member)}
+                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                            title="Edit details"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+
+                          {/* Reset Password */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResettingMember(member);
+                              setNewPassword('');
+                              setFormError('');
+                            }}
+                            className="px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold flex items-center gap-1 transition-colors"
+                            title="Reset password and generate WhatsApp share link"
+                          >
+                            <Key className="w-3.5 h-3.5" />
+                            <span>Reset Pass</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* CREATE MEMBER MODAL */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 border border-slate-200 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                <UserPlus className="w-5 h-5 text-amber-500" />
+                <span>Create New Staff Member</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {formError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleCreateMember} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Member ID / Login Code *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. factory_mgr / 9909922050"
+                    value={formData.memberId}
+                    onChange={(e) => setFormData({ ...formData, memberId: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 font-mono text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Enterprise Role *
+                  </label>
+                  <select
+                    value={formData.role}
+                    onChange={(e) => setFormData({ ...formData, role: e.target.value as MemberRole })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs font-semibold cursor-pointer"
+                  >
+                    {(Object.keys(ROLE_INFO) as MemberRole[]).map(r => (
+                      <option key={r} value={r}>{ROLE_INFO[r].label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Rahul Sharma"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Mobile Number (10 digits) *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="e.g. 9876543210"
+                    value={formData.mobile}
+                    onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 font-mono text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Email Address (Optional)
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="e.g. staff@lactoenterprise.com"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Department / Floor (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. SKD Assembly Floor"
+                    value={formData.department}
+                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Initial Password *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      placeholder="Minimum 4 characters"
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs pr-8"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    >
+                      {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsAddModalOpen(false)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
+                >
+                  {submitting ? 'Creating...' : 'Create Member Account'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT MEMBER MODAL */}
+      {editingMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 border border-slate-200 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                <Edit2 className="w-5 h-5 text-blue-500" />
+                <span>Edit Member Details ({editingMember.memberId})</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEditingMember(null)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {formError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleUpdateMember} className="space-y-3 text-xs">
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">
+                  Full Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Role *
+                  </label>
+                  <select
+                    value={formData.role}
+                    onChange={(e) => setFormData({ ...formData, role: e.target.value as MemberRole })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs font-semibold cursor-pointer"
+                  >
+                    {(Object.keys(ROLE_INFO) as MemberRole[]).map(r => (
+                      <option key={r} value={r}>{ROLE_INFO[r].label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Mobile Number *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={formData.mobile}
+                    onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 font-mono text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Department
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.department}
+                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingMember(null)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
+                >
+                  {submitting ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* RESET PASSWORD MODAL */}
+      {resettingMember && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 border border-slate-200 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
+                <Key className="w-5 h-5 text-amber-500" />
+                <span>Reset Password: {resettingMember.name}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setResettingMember(null)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {formError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleResetPassword} className="space-y-3 text-xs">
+              <p className="text-slate-600">
+                Enter a new password for member <strong>{resettingMember.name}</strong> ({resettingMember.memberId}). Once saved, a direct WhatsApp sharing link will be generated.
+              </p>
+
+              <div>
+                <label className="font-semibold text-slate-700 block mb-1">
+                  New Password *
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    placeholder="Enter new password (min 4 chars)"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs pr-8"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  >
+                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setResettingMember(null)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
+                >
+                  {submitting ? 'Resetting...' : 'Save & Generate WhatsApp Link'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ONE-TIME CREDENTIAL WHATSAPP DISPATCH MODAL */}
+      {credentialDispatch && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 border border-slate-200 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                <h3 className="font-bold text-slate-900 text-base">
+                  Member Credentials Ready
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCredentialDispatch(null)}
+                className="text-slate-400 hover:text-slate-600 p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-600">
+              Account has been securely updated. You can send login credentials directly to the staff member's WhatsApp now:
+            </p>
+
+            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 font-mono text-xs text-slate-800">
+              <div>👤 <strong>Name:</strong> {credentialDispatch.name}</div>
+              <div>🆔 <strong>Member ID:</strong> {credentialDispatch.memberId}</div>
+              <div>🔑 <strong>Password:</strong> {credentialDispatch.password}</div>
+              <div>🏢 <strong>Role:</strong> {credentialDispatch.role}</div>
+            </div>
+
+            <div className="flex justify-between items-center gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCredentialDispatch(null)}
+                className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs"
+              >
+                Dismiss
+              </button>
+
+              <a
+                href={credentialDispatch.waShareUrl}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => setCredentialDispatch(null)}
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-xs flex items-center gap-1.5"
+              >
+                <MessageSquare className="w-4 h-4" />
+                <span>Send on WhatsApp</span>
+                <ExternalLink className="w-3.5 h-3.5 ml-0.5" />
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

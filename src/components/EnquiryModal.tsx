@@ -1,0 +1,546 @@
+import React, { useState, useEffect } from 'react';
+import { useCatalogue } from '../context/CatalogueContext';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { X, MessageSquare, Send, CheckCircle2, Phone, Mail, Building, MapPin, Hash, FileText } from 'lucide-react';
+
+export const EnquiryModal: React.FC = () => {
+  const { 
+    isEnquiryModalOpen, 
+    closeEnquiryModal, 
+    selectedEnquiryProduct, 
+    selectedVariantText, 
+    products,
+    settings,
+    recordEnquiry 
+  } = useCatalogue();
+
+  const { currentUser, assignedRep } = useCustomerAuth();
+
+  const [selectedProductId, setSelectedProductId] = useState<string>('');
+  const [name, setName] = useState(currentUser?.fullName || '');
+  const [phone, setPhone] = useState(currentUser?.mobile || '');
+  const [email, setEmail] = useState(currentUser?.email || '');
+  const [company, setCompany] = useState(currentUser?.shopName || '');
+  const [city, setCity] = useState(currentUser?.city || '');
+  const [quantity, setQuantity] = useState('');
+  const [message, setMessage] = useState('');
+  const [selectedVariant, setSelectedVariant] = useState(selectedVariantText || '');
+  const [inquiryPiRequired, setInquiryPiRequired] = useState(false);
+  const [inquiryPiInstructions, setInquiryPiInstructions] = useState('');
+  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (currentUser) {
+      setName(currentUser.fullName);
+      setPhone(currentUser.mobile);
+      setEmail(currentUser.email);
+      setCompany(currentUser.shopName);
+      setCity(currentUser.city);
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (selectedEnquiryProduct) {
+      setSelectedProductId(selectedEnquiryProduct.id);
+    } else {
+      setSelectedProductId('');
+    }
+  }, [selectedEnquiryProduct, isEnquiryModalOpen]);
+
+  useEffect(() => {
+    if (selectedVariantText) {
+      setSelectedVariant(selectedVariantText);
+      const matchQty = selectedVariantText.match(/(\d+)\s*(pieces|units|pcs)/i);
+      if (matchQty) {
+        setQuantity(`${matchQty[1]} pieces`);
+      }
+    }
+  }, [selectedVariantText, isEnquiryModalOpen]);
+
+  if (!isEnquiryModalOpen) return null;
+
+  // Active product: either from dropdown selection or initial prop
+  const currentProduct = products.find(p => p.id === selectedProductId) || selectedEnquiryProduct || null;
+
+  // Target routing seller
+  const isDirectAdmin = !currentUser || !currentUser.referenceId;
+  const routingRepName = isDirectAdmin 
+    ? 'Super Admin / Central Factory Sales Desk' 
+    : (assignedRep?.name || currentUser?.assignedSalesRepName || 'Sales Desk');
+  const routingRepMobile = isDirectAdmin
+    ? (settings.whatsappNumber || '919727477761')
+    : (assignedRep?.whatsappNumber || currentUser?.assignedSalesRepWhatsApp || settings.whatsappNumber || '919727477761');
+  const cleanPhone = routingRepMobile.replace(/[^0-9]/g, '');
+
+  const handleWhatsAppSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+
+    const matchQty = String(quantity).match(/\d+/);
+    const cleanNumQty = matchQty ? parseInt(matchQty[0], 10) : 10;
+    const modelNum = currentProduct ? currentProduct.modelNumber : 'GENERAL';
+    const prodTitle = currentProduct ? currentProduct.name : 'General Enquiry';
+
+    // Record in database via CRM router
+    try {
+      await fetch('/api/crm/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerId: currentUser?.id,
+          name: name || currentUser?.fullName || 'B2B Client',
+          shopName: company || currentUser?.shopName || 'Shop Partner',
+          phone: phone || currentUser?.mobile || '',
+          email: email || currentUser?.email || '',
+          city: city || currentUser?.city || '',
+          productName: prodTitle,
+          modelNumber: modelNum,
+          productId: currentProduct?.id,
+          selectedVariant: selectedVariant || undefined,
+          quantity: cleanNumQty,
+          items: [{
+            id: `item-${Date.now()}-1`,
+            modelNumber: modelNum,
+            productName: prodTitle,
+            variant: selectedVariant || undefined,
+            quantity: cleanNumQty,
+            status: 'active'
+          }],
+          message,
+          inquiryPiRequired,
+          inquiryPiInstructions: inquiryPiRequired ? inquiryPiInstructions : undefined,
+          source: isDirectAdmin ? 'Direct Admin Circular Button' : 'WhatsApp Modal',
+          destination: isDirectAdmin ? 'Direct Admin' : `Assigned Seller: ${routingRepName}`,
+          isDirectAdmin
+        })
+      });
+    } catch (e) {
+      console.error('Failed to record CRM enquiry:', e);
+    }
+
+    // Build structured WhatsApp message
+    const lines: string[] = [
+      `*Product Enquiry - Lacto Enterprise & HOC Light*`,
+      `---------------------------------------`,
+      company ? `*Shop / Firm:* ${company}` : null,
+      name ? `*Customer Name:* ${name}` : null,
+      phone ? `*Mobile Number:* +91 ${phone}` : null,
+      city ? `*City / Location:* ${city}` : null,
+      currentUser?.referenceId ? `*Client Ref:* ${currentUser.referenceId}` : null,
+      `---------------------------------------`,
+      currentProduct 
+        ? `*Model No:* ${currentProduct.modelNumber}\n*Product:* ${currentProduct.name}`
+        : `*Interest:* General Products Catalogue`,
+      selectedVariant ? `*Specification:* ${selectedVariant}` : null,
+      `*Required Quantity:* ${cleanNumQty} pcs`,
+      inquiryPiRequired ? `📑 *Estimate PI Requested:* Yes${inquiryPiInstructions ? `\n📝 *PI Terms / Instructions:* ${inquiryPiInstructions}` : ''}` : null,
+      message ? `*Notes:* ${message}` : null,
+      `---------------------------------------`,
+      `Please provide best commercial quotation, B2B price, and availability.`
+    ].filter(Boolean) as string[];
+
+    const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(lines.join('\n'))}`;
+    
+    setSubmitting(false);
+    setSubmitted(true);
+
+    // Open WhatsApp in new tab
+    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    setTimeout(() => {
+      closeEnquiryModal();
+      setSubmitted(false);
+    }, 1200);
+  };
+
+  const handleOnlineSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+
+    const matchQty = String(quantity).match(/\d+/);
+    const cleanNumQty = matchQty ? parseInt(matchQty[0], 10) : 10;
+    const modelNum = currentProduct ? currentProduct.modelNumber : 'GENERAL';
+    const prodTitle = currentProduct ? currentProduct.name : 'General Enquiry';
+
+    try {
+      await fetch('/api/crm/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerId: currentUser?.id,
+          name: name || currentUser?.fullName || 'B2B Client',
+          shopName: company || currentUser?.shopName || 'Shop Partner',
+          phone: phone || currentUser?.mobile || '',
+          email: email || currentUser?.email || '',
+          city: city || currentUser?.city || '',
+          productName: prodTitle,
+          modelNumber: modelNum,
+          productId: currentProduct?.id,
+          selectedVariant: selectedVariant || undefined,
+          quantity: cleanNumQty,
+          items: [{
+            id: `item-${Date.now()}-1`,
+            modelNumber: modelNum,
+            productName: prodTitle,
+            variant: selectedVariant || undefined,
+            quantity: cleanNumQty,
+            status: 'active'
+          }],
+          message,
+          inquiryPiRequired,
+          inquiryPiInstructions: inquiryPiRequired ? inquiryPiInstructions : undefined,
+          source: 'Online Form'
+        })
+      });
+    } catch (e) {
+      console.error('Failed to record CRM enquiry:', e);
+    }
+
+    setSubmitting(false);
+    setSubmitted(true);
+    setTimeout(() => {
+      closeEnquiryModal();
+      setSubmitted(false);
+    }, 1200);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-200">
+      <div 
+        className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 animate-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col"
+        onClick={(e) => e.stopPropagation()}
+        id="enquiry-modal"
+      >
+        {/* Modal Header */}
+        <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+              <MessageSquare className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-bold text-sm sm:text-base text-white">
+                {currentProduct ? `Enquire for Model ${currentProduct.modelNumber}` : 'B2B Lighting & SKD Enquiry'}
+              </h3>
+              <p className="text-[11px] text-slate-400">
+                Direct quotation & spec sheet request
+              </p>
+            </div>
+          </div>
+
+          <button
+            onClick={closeEnquiryModal}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            id="close-enquiry-modal"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Modal Body */}
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-4">
+          {submitted ? (
+            <div className="text-center py-8 space-y-3">
+              <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-10 h-10" />
+              </div>
+              <h4 className="text-lg font-bold text-slate-900">Enquiry Recorded Successfully!</h4>
+              <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
+                Thank you for your enquiry. Our engineering & quotation desk at HOC Lighting Solution has received your specifications and will respond shortly via WhatsApp / Email.
+              </p>
+              <div className="pt-4">
+                <button
+                  onClick={() => {
+                    setSubmitted(false);
+                    closeEnquiryModal();
+                  }}
+                  className="px-5 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors"
+                >
+                  Close Window
+                </button>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleWhatsAppSubmit} className="space-y-4">
+              {/* Dynamic Model Number Selector */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Model Number:
+                </label>
+                <select
+                  value={selectedProductId}
+                  onChange={(e) => {
+                    setSelectedProductId(e.target.value);
+                    setSelectedVariant('');
+                  }}
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:border-amber-500 focus:outline-hidden font-semibold text-slate-900 cursor-pointer"
+                  id="enquiry-model-select"
+                >
+                  <option value="">-- General Inquiry / All Products --</option>
+                  {products
+                    .filter(p => p.status !== 'hidden')
+                    .map((p) => (
+                      <option key={p.id} value={p.id}>
+                        Model {p.modelNumber} - {p.name} {p.wattage ? `(${p.wattage})` : ''}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              {/* Product Info Preview */}
+              {currentProduct && (
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center gap-3">
+                  <img
+                    src={currentProduct.mainImage}
+                    alt={currentProduct.name}
+                    className="w-14 h-14 object-contain bg-white rounded-lg border border-slate-200 p-1 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="bg-amber-100 text-amber-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
+                        Model: {currentProduct.modelNumber}
+                      </span>
+                      <span className="text-[11px] text-slate-500 truncate">{currentProduct.categoryName}</span>
+                    </div>
+                    <div className="text-xs font-bold text-slate-900 truncate mt-0.5">
+                      {currentProduct.name}
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      {currentProduct.wattage} {currentProduct.brightness ? `• ${currentProduct.brightness}` : ''}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Variant Selector (if product has multiple variants) */}
+              {currentProduct?.variants && currentProduct.variants.length > 0 && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Select Preferred Model Variant / Wattage:
+                  </label>
+                  <select
+                    value={selectedVariant}
+                    onChange={(e) => setSelectedVariant(e.target.value)}
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                  >
+                    <option value="">-- Any / All Variants in Catalogue --</option>
+                    {currentProduct.variants.map((v, idx) => {
+                      const label = [
+                        v.watt ? `Watt: ${v.watt}` : '',
+                        v.voltage ? `Volt: ${v.voltage}` : '',
+                        v.cutout ? `Cutout: ${v.cutout}` : '',
+                        v.cct ? `CCT: ${v.cct}` : ''
+                      ].filter(Boolean).join(' | ');
+                      return (
+                        <option key={idx} value={label}>
+                          Variant #{idx + 1}: {label}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
+
+              {/* Contact Fields */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Full Name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                    id="enquiry-name-input"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    WhatsApp Phone Number *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    placeholder="WhatsApp Phone Number"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                    id="enquiry-phone-input"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Company / Firm Name
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Company / Firm Name"
+                    value={company}
+                    onChange={(e) => setCompany(e.target.value)}
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    City / Location
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="City / Location"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Email Address
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="Email Address"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Required Quantity
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Required Quantity"
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Specific Project Requirements (Optional):
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Specific requirements, CCT, driver preference, etc..."
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                />
+              </div>
+
+              {/* Estimate PI Checkbox Panel */}
+              <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl space-y-2">
+                <label className="flex items-center gap-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={inquiryPiRequired}
+                    onChange={(e) => setInquiryPiRequired(e.target.checked)}
+                    className="w-4 h-4 text-amber-600 rounded border-gray-300 focus:ring-amber-500"
+                  />
+                  <div>
+                    <span className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-amber-600" />
+                      Request Estimate Proforma Invoice
+                    </span>
+                    <span className="text-[11px] text-slate-500 block">
+                      Routes directly to Accounting Hub for official PDF quotation and rate approval.
+                    </span>
+                  </div>
+                </label>
+
+                {inquiryPiRequired && (
+                  <div className="pt-2 space-y-2">
+                    <div className="bg-white rounded-lg border border-amber-300 overflow-hidden text-xs">
+                      <div className="bg-amber-100/70 p-2 font-bold text-amber-950 flex items-center justify-between text-[11px]">
+                        <span>Estimate PI Item Row Specification</span>
+                        <span>1 Line Item</span>
+                      </div>
+                      <table className="w-full text-left">
+                        <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-500 border-b border-slate-200">
+                          <tr>
+                            <th className="p-2">Model</th>
+                            <th className="p-2">Item Description</th>
+                            <th className="p-2">Specifications</th>
+                            <th className="p-2 text-right">Quantity</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr className="border-b border-slate-100">
+                            <td className="p-2 font-mono font-bold text-amber-800">
+                              {currentProduct?.modelNumber || 'HOC-SPEC-01'}
+                            </td>
+                            <td className="p-2 font-medium text-slate-800">
+                              {currentProduct?.name || 'Commercial LED Fitting'}
+                            </td>
+                            <td className="p-2 text-slate-600 text-[11px]">
+                              {selectedVariant || currentProduct?.wattage || 'Standard Specification'}
+                            </td>
+                            <td className="p-2 text-right font-mono font-bold text-slate-900">
+                              {quantity} Pcs
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <textarea
+                      rows={2}
+                      placeholder="Special PI instructions (e.g. custom rate breakdown, GST billing details, payment milestones)..."
+                      value={inquiryPiInstructions}
+                      onChange={(e) => setInquiryPiInstructions(e.target.value)}
+                      className="w-full text-xs p-2 bg-white border border-amber-300 rounded-lg focus:ring-1 focus:ring-amber-500 outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="pt-2 space-y-2">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer"
+                  id="submit-whatsapp-enquiry-btn"
+                >
+                  <MessageSquare className="w-4 h-4 fill-white" />
+                  <span>Send Inquiry on WhatsApp</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOnlineSubmit}
+                  disabled={submitting}
+                  className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                  id="submit-online-quote-btn"
+                >
+                  <Send className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Send Inquiry</span>
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* Modal Footer */}
+        <div className="bg-slate-50 p-3 px-6 border-t border-slate-100 text-[11px] text-slate-500 flex items-center justify-between shrink-0">
+          <span>HOC Lighting Solution • B2B Desk</span>
+          <span>Response time: under 1 hour</span>
+        </div>
+      </div>
+    </div>
+  );
+};

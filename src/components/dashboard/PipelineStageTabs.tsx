@@ -1,0 +1,87 @@
+import React from 'react';
+import { RefreshCw } from 'lucide-react';
+
+export interface PipelineStageTabItem {
+  id: string;
+  label: string;
+  count: number;
+  color?: string;
+}
+
+export interface PipelineStageTabsProps {
+  title: string;
+  totalCount: number;
+  stages: PipelineStageTabItem[];
+  activeStageId: string;
+  onSelectStage: (stageId: string) => void;
+  countSuffix?: string;
+  onSyncData?: () => void;
+  syncing?: boolean;
+}
+
+export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
+  title,
+  totalCount,
+  stages,
+  activeStageId,
+  onSelectStage,
+  countSuffix = 'Orders',
+  onSyncData,
+  syncing = false
+}) => {
+  return (
+    <div className="space-y-2 sm:space-y-3">
+      {/* Title & Count Row with Live Sync Button */}
+      <div className="flex items-center justify-between border-b border-slate-200/80 pb-2 sm:pb-2.5 px-0.5 gap-2 flex-wrap">
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+          <h3 className="text-sm sm:text-lg font-bold text-slate-900 tracking-tight font-sans">
+            {title}
+          </h3>
+          <span className="text-[11px] sm:text-xs font-semibold text-slate-500">
+            Total: <strong className="text-slate-900 font-mono">{totalCount}</strong> {countSuffix}
+          </span>
+        </div>
+
+        {onSyncData && (
+          <button
+            type="button"
+            onClick={onSyncData}
+            disabled={syncing}
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-50 shrink-0"
+            title="Synchronize Live Orders & CRM Data"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-slate-950 ${syncing ? 'animate-spin' : ''}`} />
+            <span>{syncing ? 'Syncing...' : 'Sync Live Data'}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Horizontal Scrollable Tabs */}
+      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 sm:pb-2 scrollbar-thin scrollbar-thumb-slate-300">
+        {stages.map((stage) => {
+          const isActive = activeStageId === stage.id;
+          return (
+            <button
+              key={stage.id}
+              onClick={() => onSelectStage(stage.id)}
+              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${
+                isActive
+                  ? 'bg-slate-950 text-white font-black border-slate-950 shadow-xs'
+                  : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200 shadow-2xs'
+              }`}
+            >
+              <span>{stage.label}</span>
+              <span className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-black ${
+                isActive
+                  ? 'bg-amber-400 text-slate-950 font-black'
+                  : 'bg-slate-100 text-slate-600'
+              }`}>
+                {stage.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

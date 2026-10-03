@@ -1,0 +1,455 @@
+import React, { useState } from 'react';
+import { EnquiryRecord, OrderItem } from '../types';
+import { 
+  X, 
+  CheckCircle2, 
+  FileText, 
+  Factory, 
+  AlertCircle, 
+  Plus, 
+  Trash2, 
+  Edit3, 
+  Package, 
+  Sliders, 
+  Truck,
+  RotateCcw
+} from 'lucide-react';
+
+interface ConvertInquiryModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  enquiry: EnquiryRecord | null;
+  onConverted: (order: any) => void;
+  userRole?: 'sales_rep' | 'admin' | 'super_admin';
+  userName?: string;
+}
+
+interface EditableInquiryItem extends OrderItem {
+  isRejected?: boolean;
+  rejectionReason?: string;
+}
+
+export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
+  isOpen,
+  onClose,
+  enquiry,
+  onConverted,
+  userRole = 'sales_rep',
+  userName = 'Sales Representative'
+}) => {
+  if (!isOpen || !enquiry) return null;
+
+  // Parse or initialize items
+  const initialItems: EditableInquiryItem[] = React.useMemo(() => {
+    if (enquiry.inquiryItems && enquiry.inquiryItems.length > 0) {
+      return enquiry.inquiryItems.map((it: any) => ({ 
+        ...it,
+        isRejected: it.status === 'rejected' || it.rejected || it.isRejected || false
+      }));
+    }
+
+    const defaultQty = typeof enquiry.quantity === 'number' 
+      ? enquiry.quantity 
+      : (parseInt(String(enquiry.quantity), 10) || 50);
+
+    return [{
+      productName: enquiry.productName || enquiry.productModel || 'Standard Commercial LED Fitting',
+      modelNumber: enquiry.modelNumber || 'HOC-SPEC-01',
+      variant: enquiry.selectedVariant || '4000K Neutral White | HPF Driver',
+      quantity: defaultQty,
+      isRejected: false
+    }];
+  }, [enquiry]);
+
+  const [items, setItems] = useState<EditableInquiryItem[]>(initialItems);
+  const [makePi, setMakePi] = useState<boolean>(false);
+  const [piInstructions, setPiInstructions] = useState<string>(enquiry.inquiryPiInstructions || '');
+  const [factoryInstructions, setFactoryInstructions] = useState<string>(enquiry.shareInstructions || '');
+  const [readyStockQty, setReadyStockQty] = useState<number>(0);
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Active items calculation (excluding rejected items from manufacturing count)
+  const activeItems = items.filter(it => !it.isRejected);
+  const totalOrderedQty = activeItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0);
+  const toManufactureQty = Math.max(0, totalOrderedQty - (Number(readyStockQty) || 0));
+
+  const handleUpdateItem = (index: number, field: keyof EditableInquiryItem, value: any) => {
+    setItems(prev => {
+      const copy = [...prev];
+      copy[index] = { ...copy[index], [field]: value };
+      return copy;
+    });
+  };
+
+  const handleToggleReject = (index: number) => {
+    setItems(prev => {
+      const copy = [...prev];
+      const current = copy[index];
+      const willReject = !current.isRejected;
+      copy[index] = {
+        ...current,
+        isRejected: willReject,
+        rejectionReason: willReject ? 'Client requested removal / spec out of scope' : undefined
+      };
+      return copy;
+    });
+  };
+
+  const handleAddItem = () => {
+    setItems(prev => [
+      ...prev,
+      {
+        productName: 'Additional Custom Fitting',
+        modelNumber: 'HOC-SPEC-NEW',
+        variant: '4000K Neutral White',
+        quantity: 50,
+        isRejected: false
+      }
+    ]);
+  };
+
+  const handleRemoveItem = (index: number) => {
+    if (items.length <= 1) return;
+    setItems(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (activeItems.length === 0) {
+      setError('At least one active item is required to convert to order.');
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+
+    try {
+      const payload = {
+        items: items.map(it => ({
+          productName: it.productName,
+          modelNumber: it.modelNumber,
+          variant: it.variant,
+          quantity: Number(it.quantity) || 1,
+          isRejected: !!it.isRejected,
+          status: it.isRejected ? 'rejected' : 'active',
+          rejectionReason: it.rejectionReason
+        })),
+        makePi,
+        piInstructions: makePi ? piInstructions : undefined,
+        factoryInstructions,
+        shareInstructions: factoryInstructions,
+        readyStockQty: Number(readyStockQty) || 0,
+        toManufactureQty,
+        totalOrderedQty,
+        convertedBy: userName,
+        convertedRole: userRole === 'admin' || userRole === 'super_admin' ? 'admin' : 'sales_rep'
+      };
+
+      const res = await fetch(`/api/crm/enquiries/${enquiry.id}/convert-to-order`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to convert inquiry to order');
+      }
+
+      onConverted(data.order);
+      onClose();
+    } catch (err: any) {
+      setError(err.message || 'Error converting inquiry');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-gray-200 overflow-hidden my-6 max-h-[92vh] flex flex-col">
+        {/* Header */}
+        <div className="px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-700 text-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-white/20 rounded-xl">
+              <CheckCircle2 className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold">Convert Inquiry to Factory Order</h2>
+              <p className="text-xs text-emerald-100">
+                Inquiry #{enquiry.id} • {enquiry.customerShopName || enquiry.customerName}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-2 hover:bg-white/20 rounded-lg transition-colors text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Content Body */}
+        <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1 space-y-6">
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Client & Inquiry Info Card */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 bg-gray-50 rounded-xl border border-gray-200 text-sm">
+            <div>
+              <span className="text-xs text-gray-500 block">Client / Shop</span>
+              <span className="font-semibold text-gray-800">{enquiry.customerShopName || enquiry.customerName}</span>
+            </div>
+            <div>
+              <span className="text-xs text-gray-500 block">Mobile Phone</span>
+              <span className="font-semibold text-gray-800">{enquiry.customerMobile || enquiry.customerPhone || 'N/A'}</span>
+            </div>
+            <div>
+              <span className="text-xs text-gray-500 block">City / Location</span>
+              <span className="font-semibold text-gray-800">{enquiry.city || 'N/A'}</span>
+            </div>
+            <div>
+              <span className="text-xs text-gray-500 block">Sales Representative</span>
+              <span className="font-semibold text-gray-800">{enquiry.salesRepName || userName}</span>
+            </div>
+          </div>
+
+          {/* Item Specification Review & Modifications */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-gray-900 flex items-center gap-2">
+                  <Sliders className="w-4 h-4 text-emerald-600" />
+                  Order Items & Technical Specifications
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Review and customize product model, wattage, CCT, driver, and quantity before placing to factory.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddItem}
+                className="px-3 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-semibold flex items-center gap-1.5 border border-emerald-200 transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Item
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {items.map((item, idx) => (
+                <div 
+                  key={idx} 
+                  className={`p-4 rounded-xl border transition-all ${
+                    item.isRejected 
+                      ? 'bg-gray-100 border-gray-300 opacity-60' 
+                      : 'bg-white border-gray-200 shadow-sm hover:border-emerald-300'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3 mb-3">
+                    <span className="px-2 py-0.5 bg-gray-200 text-gray-700 text-xs font-bold rounded">
+                      Item #{idx + 1}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleReject(idx)}
+                        className={`text-xs px-2.5 py-1 rounded-md font-medium transition-colors ${
+                          item.isRejected 
+                            ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' 
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                      >
+                        {item.isRejected ? <RotateCcw className="w-3 h-3 inline mr-1" /> : null}
+                        {item.isRejected ? 'Restore Item' : 'Mark Rejected'}
+                      </button>
+                      {items.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItem(idx)}
+                          className="p-1 text-gray-400 hover:text-red-600 transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="md:col-span-2 space-y-1">
+                      <label className="text-xs text-gray-600 font-medium">Product Name / Model</label>
+                      <input
+                        type="text"
+                        value={item.productName}
+                        disabled={item.isRejected}
+                        onChange={(e) => handleUpdateItem(idx, 'productName', e.target.value)}
+                        className={`w-full px-3 py-1.5 border rounded-lg text-sm ${
+                          item.isRejected ? 'line-through bg-gray-200' : 'bg-white border-gray-300 focus:ring-1 focus:ring-emerald-500'
+                        }`}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs text-gray-600 font-medium">Quantity (Pcs)</label>
+                      <input
+                        type="number"
+                        min="1"
+                        value={item.quantity}
+                        disabled={item.isRejected}
+                        onChange={(e) => handleUpdateItem(idx, 'quantity', parseInt(e.target.value, 10) || 1)}
+                        className={`w-full px-3 py-1.5 border rounded-lg text-sm font-semibold ${
+                          item.isRejected ? 'line-through bg-gray-200' : 'bg-white border-gray-300 focus:ring-1 focus:ring-emerald-500'
+                        }`}
+                      />
+                    </div>
+                    <div className="md:col-span-3 space-y-1">
+                      <label className="text-xs text-gray-600 font-medium">Specification Details (CCT, Driver, Cutout, Housing Color)</label>
+                      <input
+                        type="text"
+                        value={item.variant || ''}
+                        disabled={item.isRejected}
+                        placeholder="e.g. 4000K Neutral White | Philips HPF Driver | White Body"
+                        onChange={(e) => handleUpdateItem(idx, 'variant', e.target.value)}
+                        className={`w-full px-3 py-1.5 border rounded-lg text-sm ${
+                          item.isRejected ? 'line-through bg-gray-200' : 'bg-white border-gray-300 focus:ring-1 focus:ring-emerald-500'
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  {item.isRejected && (
+                    <div className="mt-2 text-xs text-red-600 bg-red-50 p-2 rounded border border-red-100 flex items-center gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5" />
+                      <span>Item Rejected: {item.rejectionReason} (Will not be produced)</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Commercial Proforma Invoice (PI) Decision Panel */}
+          <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={makePi}
+                  onChange={(e) => setMakePi(e.target.checked)}
+                  className="w-4 h-4 text-emerald-600 rounded border-gray-300 focus:ring-emerald-500"
+                />
+                <div>
+                  <span className="font-bold text-gray-900 text-sm flex items-center gap-2">
+                    <FileText className="w-4 h-4 text-amber-600" />
+                    Make Commercial Proforma Invoice (PI)
+                  </span>
+                  <span className="text-xs text-gray-600 block">
+                    {makePi 
+                      ? 'Route to Accounting Hub for rate verification and PI creation before final dispatch.'
+                      : 'Unchecked: Order routes directly to the Factory production queue immediately.'}
+                  </span>
+                </div>
+              </label>
+            </div>
+
+            {makePi && (
+              <div className="mt-3 space-y-1.5 pt-2 border-t border-amber-200">
+                <label className="text-xs font-semibold text-amber-900 block">
+                  PI Instructions (Special rates, GST, and payment terms):
+                </label>
+                <textarea
+                  rows={2}
+                  value={piInstructions}
+                  onChange={(e) => setPiInstructions(e.target.value)}
+                  placeholder="Specify custom rates per model, payment advance %, credit terms, or GST billing notes..."
+                  className="w-full p-2.5 text-sm bg-white border border-amber-300 rounded-lg focus:ring-2 focus:ring-amber-500 outline-none"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Factory Production & Dispatch Instructions */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-gray-800 flex items-center gap-1.5">
+              <Factory className="w-4 h-4 text-emerald-600" />
+              Factory Instructions (Production, transport and packing notes):
+            </label>
+            <textarea
+              rows={3}
+              value={factoryInstructions}
+              onChange={(e) => setFactoryInstructions(e.target.value)}
+              placeholder="e.g. Urgent dispatch needed by 5th. Transport via Madhur Courier. Bubble wrap + corner guards required. Standard HOC warranty labels."
+              className="w-full p-3 text-sm bg-white border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none"
+            />
+          </div>
+
+          {/* Ready Stock vs Fresh Manufacturing Split Summary */}
+          <div className="p-4 bg-teal-50 border border-teal-200 rounded-xl space-y-2">
+            <div className="flex items-center justify-between text-xs text-teal-900 font-bold uppercase tracking-wider">
+              <span className="flex items-center gap-1">
+                <Package className="w-4 h-4 text-teal-700" />
+                Factory Stock & Production Allocation Preview
+              </span>
+              <span>Total: {totalOrderedQty} Units</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
+              <div className="bg-white p-2.5 rounded-lg border border-teal-100">
+                <span className="text-xs text-gray-500 block">Total Order</span>
+                <span className="text-lg font-bold text-gray-900">{totalOrderedQty} Pcs</span>
+              </div>
+              <div className="bg-white p-2.5 rounded-lg border border-teal-100">
+                <label className="text-xs text-gray-500 block">Ready Stock in Store (Pcs)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max={totalOrderedQty}
+                  value={readyStockQty}
+                  onChange={(e) => setReadyStockQty(Math.min(totalOrderedQty, Math.max(0, parseInt(e.target.value, 10) || 0)))}
+                  className="w-full font-bold text-emerald-700 text-base border-b border-dashed border-teal-400 focus:outline-none"
+                />
+              </div>
+              <div className="bg-white p-2.5 rounded-lg border border-teal-100">
+                <span className="text-xs text-gray-500 block">Fresh Production Needed</span>
+                <span className="text-lg font-bold text-amber-700">{toManufactureQty} Pcs</span>
+              </div>
+            </div>
+            <p className="text-[11px] text-teal-800">
+              ℹ️ Factory Raw Material requisition and Assembly JV will only issue components for {toManufactureQty} pcs. Dispatch will verify full {totalOrderedQty} pcs.
+            </p>
+          </div>
+        </form>
+
+        {/* Footer Actions */}
+        <div className="px-6 py-4 bg-gray-50 border-t border-gray-200 flex items-center justify-between">
+          <div className="text-xs text-gray-500">
+            Order ID format: <span className="font-mono font-semibold text-gray-700">OD{'{Time}{Date}_{Seq}'}</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={onClose}
+              className="px-4 py-2 text-sm font-semibold text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-xl transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handleSubmit}
+              className="px-6 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white font-bold text-sm rounded-xl shadow-md hover:shadow-lg transition-all flex items-center gap-2 disabled:opacity-50"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              {submitting ? 'Converting...' : 'Confirm & Place Factory Order'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

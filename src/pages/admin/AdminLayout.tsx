@@ -1,0 +1,180 @@
+import React, { useState } from 'react';
+import { useCatalogue } from '../../context/CatalogueContext';
+import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
+import { 
+  LayoutDashboard, 
+  Layers, 
+  Package, 
+  MessageSquare, 
+  Settings, 
+  LogOut, 
+  Globe, 
+  Zap, 
+  Menu, 
+  X, 
+  ShieldCheck,
+  Factory,
+  Briefcase,
+  FileText,
+  Users,
+  Boxes,
+  Wrench
+} from 'lucide-react';
+
+interface AdminLayoutProps {
+  children: React.ReactNode;
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  onExitAdmin: () => void;
+}
+
+export const AdminLayout: React.FC<AdminLayoutProps> = ({
+  children,
+  activeTab,
+  setActiveTab,
+  onExitAdmin
+}) => {
+  const { logoutAdmin, enquiries, products, settings } = useCatalogue();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const pendingEnquiries = enquiries.filter(e => e.status === 'pending').length;
+
+  const navItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'members', label: 'Member Management', icon: Users },
+    { id: 'order_requests', label: 'Order Approvals & Requests', icon: ShieldCheck },
+    { id: 'crm', label: 'CRM & Sales Reps', icon: Briefcase },
+    { id: 'accounting_hub', label: 'Accounting & PI Hub', icon: FileText },
+    { id: 'factory_production_pipeline', label: 'Factory Operations Pipeline', icon: Factory },
+    { id: 'production_manager_pipeline', label: 'Production Line Pipeline', icon: Wrench },
+    { id: 'store_keeper_pipeline', label: 'Store Keeper Pipeline', icon: Boxes },
+    { id: 'products', label: 'All Products', icon: Package, badge: products.length },
+    { id: 'categories', label: 'Categories', icon: Layers },
+    { id: 'enquiries', label: 'WhatsApp Enquiries', icon: MessageSquare, badge: pendingEnquiries > 0 ? pendingEnquiries : undefined },
+    { id: 'settings', label: 'Website Settings', icon: Settings },
+  ];
+
+  const handleNavClick = (tabId: string) => {
+    setActiveTab(tabId);
+    setMobileMenuOpen(false);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex flex-col md:flex-row text-slate-900 w-full max-w-full overflow-x-hidden" id="admin-layout">
+      {/* Mobile Top Header */}
+      <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800">
+        <div className="flex items-center gap-2">
+          <div className="bg-white px-2 py-1 rounded-lg flex items-center gap-1.5">
+            <DynamicBrandLogo type="hoc" className="h-5 w-auto max-w-[80px]" />
+            <span className="text-[10px] text-slate-400">/</span>
+            <DynamicBrandLogo type="lacto" className="h-4 w-auto max-w-[80px]" showSubtitle={false} />
+          </div>
+          <span className="font-bold text-xs text-slate-200">CMS</span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onExitAdmin}
+            className="px-2.5 py-1 text-xs bg-slate-800 text-slate-300 rounded-lg hover:text-white"
+          >
+            Live Site
+          </button>
+          <button
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white"
+          >
+            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Sidebar Navigation */}
+      <aside className={`
+        ${mobileMenuOpen ? 'block' : 'hidden'} 
+        md:block w-full md:w-64 bg-slate-950 text-white flex flex-col justify-between shrink-0 border-r border-slate-800 z-30
+      `}>
+        <div>
+          {/* Logo Brand Header */}
+          <div className="p-4 border-b border-slate-800/80 hidden md:block space-y-2">
+            <div className="bg-white p-2 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[44px]">
+              <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[100px]" />
+              <div className="h-5 w-px bg-slate-200" />
+              <DynamicBrandLogo type="lacto" className="h-5 w-auto max-w-[100px]" showSubtitle={false} />
+            </div>
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">
+                B2B Master CMS
+              </span>
+              <span className="text-[10px] text-slate-500">
+                {settings.locationCity || 'Surat, GJ'}
+              </span>
+            </div>
+          </div>
+
+          {/* Navigation Links */}
+          <nav className="p-4 space-y-1.5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => handleNavClick(item.id)}
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                  }`}
+                  id={`admin-nav-${item.id}`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Icon className="w-4 h-4" />
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && (
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      isActive ? 'bg-slate-950 text-white' : 'bg-slate-800 text-amber-400'
+                    }`}>
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Bottom Sidebar Action Items */}
+        <div className="p-4 border-t border-slate-800/80 space-y-2">
+          <button
+            onClick={onExitAdmin}
+            className="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-900 transition-colors cursor-pointer"
+          >
+            <Globe className="w-4 h-4 text-emerald-400" />
+            <span>View Live Website</span>
+          </button>
+
+          <button
+            onClick={() => {
+              logoutAdmin();
+              onExitAdmin();
+            }}
+            className="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>Sign Out</span>
+          </button>
+
+          <div className="pt-2 text-[10px] text-slate-500 px-3">
+            HOC Admin CMS v2.0 • Secured
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Admin Content Container */}
+      <main className="flex-1 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-3.5 sm:p-8 min-h-screen">
+        {children}
+      </main>
+    </div>
+  );
+};

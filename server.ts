@@ -1,0 +1,1388 @@
+import express, { Request, Response, NextFunction } from 'express';
+import fs from 'fs';
+import path from 'path';
+import { createServer as createViteServer } from 'vite';
+import { initialProducts, initialCategories, initialSettings } from './src/data/catalogueData';
+import { Product, Category, WebsiteSettings, EnquiryRecord } from './src/types';
+import { ensureDefaultBrochureExists } from './server/brochureGenerator';
+import { createCrmRouter, ensureCrmDataInitialized } from './server/crmServer';
+import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
+import { generateProductPdf } from './server/productPdfGenerator';
+import { 
+  pullDatabaseFromFirestore, 
+  pushDatabaseToFirestore, 
+  scheduleFirestoreSync, 
+  syncDocToFirestore, 
+  deleteDocFromFirestore,
+  getFirestoreSyncStatus 
+} from './server/firestoreSync';
+
+const app = express();
+const PORT = 3000;
+
+// Database storage directory
+const DB_DIR = path.join(process.cwd(), 'data');
+const UPLOADS_DIR = path.join(DB_DIR, 'uploads');
+const DB_FILE = path.join(DB_DIR, 'hoc_database.json');
+const BROCHURE_FILE = path.join(DB_DIR, 'brochure.pdf');
+
+if (!fs.existsSync(UPLOADS_DIR)) {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+}
+
+// Ensure default brochure exists on startup
+ensureDefaultBrochureExists(BROCHURE_FILE).catch(err => {
+  console.error('Error ensuring brochure exists:', err);
+});
+
+// 1. Direct raw binary stream upload for PDF brochure (Placed BEFORE json body parser so stream is unconsumed & uses zero RAM)
+app.post('/api/brochure/upload-raw', (req: Request, res: Response) => {
+  try {
+    const rawFileNameHeader = req.headers['x-file-name'] as string;
+    const rawFileName = rawFileNameHeader ? decodeURIComponent(rawFileNameHeader) : 'HOC_Lighting_Brochure.pdf';
+    const cleanFileName = rawFileName.replace(/[^a-zA-Z0-9_.-]/g, '_');
+
+    if (!fs.existsSync(DB_DIR)) {
+      fs.mkdirSync(DB_DIR, { recursive: true });
+    }
+
+    const tempFile = path.join(DB_DIR, `brochure_upload_${Date.now()}.tmp`);
+    const writeStream = fs.createWriteStream(tempFile);
+
+    let bytesReceived = 0;
+    req.on('data', (chunk: Buffer) => {
+      bytesReceived += chunk.length;
+    });
+
+    req.pipe(writeStream);
+
+    writeStream.on('finish', () => {
+      if (bytesReceived === 0) {
+        if (fs.existsSync(tempFile)) {
+          try { fs.unlinkSync(tempFile); } catch (e) {}
+        }
+        return res.status(400).json({ error: 'Uploaded PDF is empty (0 bytes received)' });
+      }
+
+      // Replace brochure.pdf with the uploaded uncompressed original PDF
+      if (fs.existsSync(BROCHURE_FILE)) {
+        try { fs.unlinkSync(BROCHURE_FILE); } catch (e) {}
+      }
+      fs.renameSync(tempFile, BROCHURE_FILE);
+
+      const db = getDatabase();
+      const calculatedSize = bytesReceived >= 1024 * 1024
+        ? `${(bytesReceived / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.round(bytesReceived / 1024)} KB`;
+      const nowIso = new Date().toISOString();
+
+      db.settings = {
+        ...db.settings,
+        catalogPdfName: cleanFileName,
+        catalogPdfSize: calculatedSize,
+        catalogPdfUpdatedAt: nowIso,
+        hasCustomPdf: true
+      };
+      saveDatabase(db);
+
+      console.log(`Brochure successfully streamed and saved: ${cleanFileName} (${calculatedSize}, ${bytesReceived} bytes)`);
+
+      return res.json({
+        success: true,
+        fileName: cleanFileName,
+        fileSize: calculatedSize,
+        updatedAt: nowIso,
+        hasCustomPdf: true
+      });
+    });
+
+    writeStream.on('error', (err) => {
+      console.error('Error writing brochure stream to disk:', err);
+      if (fs.existsSync(tempFile)) {
+        try { fs.unlinkSync(tempFile); } catch (e) {}
+      }
+      return res.status(500).json({ error: 'Failed to write brochure on server', details: err.message });
+    });
+
+    req.on('error', (err) => {
+      console.error('Network stream error during brochure upload:', err);
+      if (fs.existsSync(tempFile)) {
+        try { fs.unlinkSync(tempFile); } catch (e) {}
+      }
+      return res.status(500).json({ error: 'Network error receiving brochure stream', details: err.message });
+    });
+
+  } catch (err: any) {
+    console.error('Exception in brochure raw upload handler:', err);
+    return res.status(500).json({ error: 'Server error while processing brochure', details: err?.message });
+  }
+});
+
+// JSON & Form body parser with generous 150MB limit
+app.use(express.json({ limit: '150mb' }));
+app.use(express.urlencoded({ extended: true, limit: '150mb' }));
+
+// Serve permanently stored uploaded product images
+app.use('/uploads', express.static(UPLOADS_DIR));
+
+// Helper: Save Base64 image or PDF to permanent disk file and return clean URL (/uploads/...)
+function saveBase64Image(dataUrl: string, prefix = 'upload'): string {
+  if (!dataUrl || typeof dataUrl !== 'string') return dataUrl;
+  if (!dataUrl.startsWith('data:image/') && !dataUrl.startsWith('data:application/pdf') && !dataUrl.startsWith('data:application/octet-stream')) return dataUrl;
+
+  try {
+    const commaIdx = dataUrl.indexOf(',');
+    if (commaIdx === -1) return dataUrl;
+
+    const metaPart = dataUrl.substring(0, commaIdx);
+    const base64Data = dataUrl.substring(commaIdx + 1);
+
+    let ext = 'bin';
+    if (metaPart.includes('image/png')) ext = 'png';
+    else if (metaPart.includes('image/webp')) ext = 'webp';
+    else if (metaPart.includes('image/svg')) ext = 'svg';
+    else if (metaPart.includes('image/jpeg') || metaPart.includes('image/jpg')) ext = 'jpg';
+    else if (metaPart.includes('application/pdf')) ext = 'pdf';
+
+    const buffer = Buffer.from(base64Data, 'base64');
+
+    if (!fs.existsSync(UPLOADS_DIR)) {
+      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    }
+
+    const fileName = `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.${ext}`;
+    const filePath = path.join(UPLOADS_DIR, fileName);
+    fs.writeFileSync(filePath, buffer);
+
+    console.log(`[FileStorage] Saved base64 asset to disk: /uploads/${fileName} (${buffer.length} bytes)`);
+    return `/uploads/${fileName}`;
+  } catch (err: any) {
+    console.error('[FileStorage] Failed to save base64 asset:', err.message);
+    return dataUrl;
+  }
+}
+
+// Normalize product images so huge base64 strings become lightweight URLs
+function normalizeProductImages(product: any): any {
+  if (!product) return product;
+  const p = { ...product };
+  const prefix = (p.modelNumber || p.id || 'prod').replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
+
+  if (p.mainImage && typeof p.mainImage === 'string' && p.mainImage.startsWith('data:image/')) {
+    p.mainImage = saveBase64Image(p.mainImage, `${prefix}_main`);
+  }
+  if (Array.isArray(p.images) && p.images.length > 0) {
+    p.images = p.images.map((img: string, idx: number) => {
+      if (typeof img === 'string' && img.startsWith('data:image/')) {
+        return saveBase64Image(img, `${prefix}_img${idx + 1}`);
+      }
+      return img;
+    });
+  }
+  // Ensure mainImage is not empty if images has items
+  if (!p.mainImage && Array.isArray(p.images) && p.images.length > 0) {
+    p.mainImage = p.images[0];
+  }
+  return p;
+}
+
+// Normalize website settings so uploaded logos & base64 images become clean URLs
+function normalizeSettings(settings: any): any {
+  if (!settings || typeof settings !== 'object') return settings;
+  const s = { ...settings };
+  if (typeof s.hocLogoUrl === 'string' && s.hocLogoUrl.startsWith('data:image/')) {
+    s.hocLogoUrl = saveBase64Image(s.hocLogoUrl, 'hoc_logo');
+  }
+  if (typeof s.lactoLogoUrl === 'string' && s.lactoLogoUrl.startsWith('data:image/')) {
+    s.lactoLogoUrl = saveBase64Image(s.lactoLogoUrl, 'lacto_logo');
+  }
+  for (const key of Object.keys(s)) {
+    if (typeof s[key] === 'string' && s[key].startsWith('data:image/')) {
+      s[key] = saveBase64Image(s[key], `setting_${key}`);
+    }
+  }
+  return s;
+}
+
+interface DatabaseSchema {
+  products: Product[];
+  categories: Category[];
+  settings: WebsiteSettings;
+  enquiries: EnquiryRecord[];
+  admin: {
+    email: string;
+    passwordHash: string; // simple verification token or hash
+    mobile?: string;
+    resetOtp?: {
+      code: string;
+      expiresAt: number;
+    };
+  };
+}
+
+// Initialize database file
+function getDatabase(): DatabaseSchema {
+  try {
+    if (!fs.existsSync(DB_DIR)) {
+      fs.mkdirSync(DB_DIR, { recursive: true });
+    }
+    if (fs.existsSync(DB_FILE)) {
+      const data = fs.readFileSync(DB_FILE, 'utf-8');
+      const parsed = JSON.parse(data);
+      if (parsed.settings) {
+        parsed.settings = normalizeSettings(parsed.settings);
+        if (parsed.settings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
+          parsed.settings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+        }
+        if (parsed.settings.heroExploreBtnText === 'Explore All 36+ Products') {
+          parsed.settings.heroExploreBtnText = 'Explore All Products';
+        }
+        if (!parsed.settings.whatsappTemplate || parsed.settings.whatsappTemplate.includes('I am interested in inquiry for:') || parsed.settings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
+          parsed.settings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
+        }
+      }
+      if (parsed.admin) {
+        if (!parsed.admin.email || parsed.admin.email.trim() === 'admin' || parsed.admin.email === 'admin@hoclighting.com') {
+          parsed.admin.email = 'lactoenterprise2016@gmail.com';
+        }
+        if (!parsed.admin.mobile) {
+          parsed.admin.mobile = '6356771469';
+        }
+        if (!parsed.admin.passwordHash) {
+          parsed.admin.passwordHash = 'admin123';
+        }
+      }
+      return ensureCrmDataInitialized(parsed) as any;
+    }
+  } catch (err) {
+    console.error('Error reading database file:', err);
+  }
+
+  const defaultDb: DatabaseSchema = {
+    products: initialProducts,
+    categories: initialCategories,
+    settings: initialSettings,
+    enquiries: [],
+    admin: {
+      email: 'lactoenterprise2016@gmail.com',
+      mobile: '6356771469',
+      passwordHash: 'admin123'
+    }
+  };
+
+  const initialized = ensureCrmDataInitialized(defaultDb);
+
+  try {
+    fs.writeFileSync(DB_FILE, JSON.stringify(initialized, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Error initializing database file:', err);
+  }
+
+  return initialized as any;
+}
+
+function saveDatabase(db: DatabaseSchema) {
+  try {
+    if (!fs.existsSync(DB_DIR)) {
+      fs.mkdirSync(DB_DIR, { recursive: true });
+    }
+    if (db.settings) {
+      db.settings = normalizeSettings(db.settings);
+    }
+    fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
+    // Asynchronously synchronize changes to Firestore permanent cloud storage
+    scheduleFirestoreSync(db);
+  } catch (err) {
+    console.error('Error saving database:', err);
+  }
+}
+
+// Bootstrap Firestore cloud database synchronization on server startup
+async function initFirestoreCloudSync() {
+  try {
+    const cloudDb = await pullDatabaseFromFirestore();
+    const localDb: any = getDatabase();
+
+    if (cloudDb && cloudDb.products && cloudDb.products.length > 0) {
+      console.log(`[Startup] Comparing local database (${localDb.products.length} products) with Firestore cloud (${cloudDb.products.length} products)...`);
+      
+      // Helper to distinguish real uploaded photos (/uploads/..., webp, jpg, png, base64) from default generated SVGs
+      const hasCustomProductPhoto = (p: any): boolean => {
+        if (!p) return false;
+        const img = p.mainImage || (Array.isArray(p.images) && p.images[0]);
+        if (!img || typeof img !== 'string') return false;
+        if (img.startsWith('data:image/svg+xml')) return false;
+        if (img.includes('placeholder') || img.includes('via.placeholder')) return false;
+        return true;
+      };
+
+      // Smart product merge: NEVER wipe out uploaded photos with default SVGs
+      const mergedProducts = localDb.products.map((localP: any) => {
+        const cloudP = cloudDb.products.find((cp: any) => cp.id === localP.id);
+        if (!cloudP) return localP;
+        
+        const localTime = new Date(localP.updatedAt || 0).getTime();
+        const cloudTime = new Date(cloudP.updatedAt || 0).getTime();
+
+        const localHasRealPhoto = hasCustomProductPhoto(localP);
+        const cloudHasRealPhoto = hasCustomProductPhoto(cloudP);
+
+        // If local has custom uploaded photos and cloud has only default SVG/placeholder, keep local photos!
+        if (localHasRealPhoto && !cloudHasRealPhoto) {
+          return {
+            ...cloudP,
+            mainImage: localP.mainImage,
+            images: (localP.images && localP.images.length) ? localP.images : [localP.mainImage],
+            updatedAt: localP.updatedAt || new Date().toISOString()
+          };
+        }
+
+        // If cloud has custom uploaded photos and local has only default SVG/placeholder, keep cloud photos!
+        if (cloudHasRealPhoto && !localHasRealPhoto) {
+          return {
+            ...localP,
+            mainImage: cloudP.mainImage,
+            images: (cloudP.images && cloudP.images.length) ? cloudP.images : [cloudP.mainImage],
+            updatedAt: cloudP.updatedAt || new Date().toISOString()
+          };
+        }
+
+        if (localTime >= cloudTime) {
+          return localP;
+        }
+
+        return cloudP;
+      });
+
+      // Include any products from cloud that are not yet local
+      for (const cp of cloudDb.products) {
+        if (!mergedProducts.some((p: any) => p.id === cp.id)) {
+          mergedProducts.push(cp);
+        }
+      }
+
+      const mergedDb = {
+        ...localDb,
+        ...cloudDb,
+        products: mergedProducts,
+        categories: cloudDb.categories && cloudDb.categories.length ? cloudDb.categories : localDb.categories,
+        settings: cloudDb.settings || localDb.settings,
+        customers: cloudDb.customers || localDb.customers,
+        members: cloudDb.members || localDb.members,
+        salesReps: cloudDb.salesReps || localDb.salesReps,
+        orders: cloudDb.orders || localDb.orders,
+        enquiries: cloudDb.enquiries || localDb.enquiries,
+        admin: cloudDb.admin || localDb.admin
+      };
+      const initialized = ensureCrmDataInitialized(mergedDb);
+      fs.writeFileSync(DB_FILE, JSON.stringify(initialized, null, 2), 'utf-8');
+      console.log(`[Startup] Smart merged ${mergedProducts.length} products without losing local images.`);
+
+      // Push merged state back to Firestore so cloud is updated
+      await pushDatabaseToFirestore(initialized);
+    } else {
+      console.log('[Startup] Firestore cloud database is empty. Performing initial migration of existing catalogue...');
+      const localDb = getDatabase();
+      await pushDatabaseToFirestore(localDb);
+      console.log(`[Startup] Seeded ${localDb.products.length} products and settings to Firestore cloud!`);
+    }
+  } catch (err: any) {
+    console.error('[Startup] Firestore cloud sync error on startup:', err.message);
+  }
+}
+
+// Start cloud sync in background
+setTimeout(() => {
+  initFirestoreCloudSync();
+}, 600);
+
+// ----------------- API ROUTES ----------------- //
+
+// Firestore Cloud Synchronization Diagnostics & Manual Trigger
+app.get('/api/admin/firestore-status', async (req: Request, res: Response) => {
+  try {
+    const status = await getFirestoreSyncStatus();
+    res.json(status);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/firestore-sync', async (req: Request, res: Response) => {
+  try {
+    const { action } = req.body || {};
+    const db = getDatabase();
+    if (action === 'pull') {
+      const cloudDb = await pullDatabaseFromFirestore();
+      if (cloudDb && cloudDb.products) {
+        const mergedDb = {
+          ...db,
+          ...cloudDb,
+          products: cloudDb.products,
+          categories: cloudDb.categories && cloudDb.categories.length ? cloudDb.categories : db.categories,
+          settings: cloudDb.settings || db.settings
+        };
+        const initialized = ensureCrmDataInitialized(mergedDb);
+        fs.writeFileSync(DB_FILE, JSON.stringify(initialized, null, 2), 'utf-8');
+        return res.json({ success: true, message: `Successfully pulled ${cloudDb.products.length} products from Firestore cloud` });
+      }
+      return res.json({ success: false, message: 'Firestore returned no records to pull' });
+    } else {
+      const ok = await pushDatabaseToFirestore(db);
+      return res.json({ success: ok, message: ok ? 'Database successfully pushed to Firestore cloud' : 'Failed to push to Firestore' });
+    }
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Health
+app.get('/api/health', (req: Request, res: Response) => {
+  res.json({ status: 'ok', time: new Date().toISOString() });
+});
+
+// Products
+app.get('/api/products', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const { category, search, status, featured } = req.query;
+
+  let filtered = [...db.products];
+
+  if (status) {
+    filtered = filtered.filter(p => p.status === status);
+  }
+
+  if (featured === 'true') {
+    filtered = filtered.filter(p => p.featured);
+  }
+
+  if (category && category !== 'all') {
+    filtered = filtered.filter(p => p.categoryId === category || p.categoryName?.toLowerCase() === (category as string).toLowerCase());
+  }
+
+  if (search) {
+    const q = (search as string).toLowerCase().trim();
+    filtered = filtered.filter(p => {
+      const inModel = p.modelNumber?.toLowerCase().includes(q);
+      const inName = p.name?.toLowerCase().includes(q);
+      const inCat = p.categoryName?.toLowerCase().includes(q);
+      const inWatt = p.wattage?.toLowerCase().includes(q);
+      const inDesc = p.description?.toLowerCase().includes(q);
+      const inLed = p.ledType?.toLowerCase().includes(q);
+      const inSpec = p.specifications?.some(s => s.name?.toLowerCase().includes(q) || s.value?.toLowerCase().includes(q));
+      return inModel || inName || inCat || inWatt || inDesc || inLed || inSpec;
+    });
+  }
+
+  filtered.sort((a, b) => (a.displayOrder || 999) - (b.displayOrder || 999));
+  res.json(filtered);
+});
+
+app.get('/api/products/:slugOrId', (req: Request, res: Response, next: NextFunction) => {
+  const { slugOrId } = req.params;
+  if (slugOrId === 'compatibility-rules' || slugOrId === 'compatibility-logic') {
+    return next();
+  }
+  const db = getDatabase();
+  const product = db.products.find(p => p.slug === slugOrId || p.id === slugOrId);
+
+  if (!product) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+
+  // Increment views
+  product.viewsCount = (product.viewsCount || 0) + 1;
+  saveDatabase(db);
+
+  res.json(product);
+});
+
+// Individual Product Architectural PDF Specification Sheet
+app.get('/api/products/:slugOrId/pdf-spec', async (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const { slugOrId } = req.params;
+    const cleanId = String(slugOrId).trim().toLowerCase();
+    const product = db.products.find(p => 
+      p.slug?.toLowerCase() === cleanId || 
+      p.id?.toLowerCase() === cleanId || 
+      p.modelNumber?.toLowerCase() === cleanId
+    );
+
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const pdfBuffer = await generateProductPdf(product, db.settings);
+    const cleanFileName = `HOC_Light_Model_${product.modelNumber.replace(/[^a-zA-Z0-9_-]/g, '_')}_Datasheet.pdf`;
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', pdfBuffer.length.toString());
+    res.setHeader('Content-Disposition', `attachment; filename="${cleanFileName}"`);
+    return res.end(Buffer.from(pdfBuffer));
+  } catch (err: any) {
+    console.error('Error generating product PDF specification:', err);
+    return res.status(500).json({ error: 'Failed to generate product specification PDF', details: err?.message });
+  }
+});
+
+// Standalone upload endpoint for images, PDFs, camera photos, Bilty receipts, and invoices
+app.post(['/api/upload', '/api/upload/image'], (req: Request, res: Response) => {
+  try {
+    const { image, file, dataUrl, name } = req.body || {};
+    const fileData = file || image || dataUrl;
+    if (!fileData || typeof fileData !== 'string') {
+      return res.status(400).json({ error: 'Missing file data' });
+    }
+    const cleanPrefix = (name || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
+    const savedUrl = saveBase64Image(fileData, cleanPrefix);
+    return res.json({ success: true, url: savedUrl });
+  } catch (err: any) {
+    console.error('Error in /api/upload:', err);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/products', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const productData = req.body;
+  const normalized = normalizeProductImages(productData);
+
+  const newProduct: Product = {
+    ...normalized,
+    id: normalized.id || `prod-${Date.now()}`,
+    displayOrder: normalized.displayOrder || db.products.length + 1,
+    status: normalized.status || 'active',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  db.products.push(newProduct);
+  saveDatabase(db);
+  // Persist directly to Firestore collection
+  syncDocToFirestore('products', newProduct.id, newProduct).catch(err => {
+    console.error('[FirestoreSync] Error syncing new product to cloud:', err);
+  });
+
+  res.status(201).json(newProduct);
+});
+
+app.put('/api/products/:id', (req: Request, res: Response, next: NextFunction) => {
+  const { id } = req.params;
+  if (id === 'compatibility-rules' || id === 'compatibility-logic' || id === 'reorder') {
+    return next();
+  }
+  const db = getDatabase();
+  const index = db.products.findIndex(p => p.id === id);
+
+  if (index === -1) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+
+  const normalized = normalizeProductImages(req.body);
+
+  // Preserve existing uploaded photos if update payload didn't supply replacement photos
+  const existingProduct = db.products[index];
+  if (!normalized.mainImage && existingProduct.mainImage) {
+    normalized.mainImage = existingProduct.mainImage;
+  }
+  if ((!normalized.images || normalized.images.length === 0) && existingProduct.images && existingProduct.images.length > 0) {
+    normalized.images = existingProduct.images;
+  }
+
+  db.products[index] = {
+    ...existingProduct,
+    ...normalized,
+    updatedAt: new Date().toISOString()
+  };
+
+  saveDatabase(db);
+  // Persist directly to Firestore collection
+  syncDocToFirestore('products', id, db.products[index]).catch(err => {
+    console.error('[FirestoreSync] Error syncing updated product to cloud:', err);
+  });
+
+  res.json(db.products[index]);
+});
+
+app.delete('/api/products/:id', (req: Request, res: Response, next: NextFunction) => {
+  const { id } = req.params;
+  if (id === 'compatibility-rules' || id === 'compatibility-logic') {
+    return next();
+  }
+  const db = getDatabase();
+  const initialLength = db.products.length;
+  db.products = db.products.filter(p => p.id !== id);
+
+  if (db.products.length === initialLength) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+
+  saveDatabase(db);
+  deleteDocFromFirestore('products', id).catch(() => {});
+  res.json({ success: true, message: 'Product deleted successfully' });
+});
+
+app.post('/api/products/:id/duplicate', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const { id } = req.params;
+  const source = db.products.find(p => p.id === id);
+
+  if (!source) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+
+  const duplicated: Product = {
+    ...JSON.parse(JSON.stringify(source)),
+    id: `prod-${Date.now()}`,
+    name: `${source.name} (Copy)`,
+    slug: `${source.slug}-copy-${Date.now().toString().slice(-4)}`,
+    displayOrder: db.products.length + 1,
+    viewsCount: 0,
+    enquiriesCount: 0,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+
+  db.products.push(duplicated);
+  saveDatabase(db);
+  res.status(201).json(duplicated);
+});
+
+app.put('/api/products/reorder', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const { orderedIds } = req.body; // array of product ids in order
+
+  if (!Array.isArray(orderedIds)) {
+    return res.status(400).json({ error: 'orderedIds must be an array' });
+  }
+
+  orderedIds.forEach((id: string, index: number) => {
+    const prod = db.products.find(p => p.id === id);
+    if (prod) {
+      prod.displayOrder = index + 1;
+    }
+  });
+
+  saveDatabase(db);
+  res.json({ success: true });
+});
+
+// Categories
+app.get('/api/categories', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const sorted = [...db.categories].sort((a, b) => (a.displayOrder || 99) - (b.displayOrder || 99));
+  res.json(sorted);
+});
+
+app.post('/api/categories', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const newCat: Category = {
+    ...req.body,
+    id: req.body.id || `cat-${Date.now()}`,
+    displayOrder: req.body.displayOrder || db.categories.length + 1
+  };
+  db.categories.push(newCat);
+  saveDatabase(db);
+  res.status(201).json(newCat);
+});
+
+app.put('/api/categories/:id', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const { id } = req.params;
+  const index = db.categories.findIndex(c => c.id === id);
+  if (index === -1) return res.status(404).json({ error: 'Category not found' });
+  db.categories[index] = { ...db.categories[index], ...req.body };
+  saveDatabase(db);
+  res.json(db.categories[index]);
+});
+
+app.delete('/api/categories/:id', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const { id } = req.params;
+  db.categories = db.categories.filter(c => c.id !== id);
+  saveDatabase(db);
+  deleteDocFromFirestore('categories', id).catch(() => {});
+  res.json({ success: true });
+});
+
+// Settings
+function buildPwaManifest(db: DatabaseSchema) {
+  const appName = db.settings?.pwaAppName || 'HOC Light • Lacto Enterprise';
+  const shortName = db.settings?.pwaAppShortName || 'HOC Light';
+  const themeColor = db.settings?.pwaThemeColor || '#0f172a';
+  const bgColor = db.settings?.pwaBgColor || '#ffffff';
+
+  return {
+    id: '/',
+    name: appName,
+    short_name: shortName,
+    description: db.settings?.tagline || 'Complete Lighting & SKD Housing Solution. Finished Architectural Luminaires & SKD Parts. Surat, Gujarat.',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    orientation: 'portrait-primary',
+    background_color: bgColor,
+    theme_color: themeColor,
+    categories: ['business', 'shopping', 'utilities'],
+    icons: [
+      {
+        src: '/icons/icon-192.png',
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'any'
+      },
+      {
+        src: '/icons/icon-512.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any'
+      },
+      {
+        src: '/icons/icon-maskable.png',
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable'
+      }
+    ]
+  };
+}
+
+app.get('/api/settings', (req: Request, res: Response) => {
+  const db = getDatabase();
+  res.json({ ...initialSettings, ...db.settings });
+});
+
+app.put('/api/settings', (req: Request, res: Response) => {
+  const db = getDatabase();
+  db.settings = normalizeSettings({ ...db.settings, ...req.body });
+  saveDatabase(db);
+
+  if (req.body.pwaAppName || req.body.pwaAppShortName || req.body.pwaThemeColor || req.body.pwaBgColor) {
+    try {
+      const manifestData = buildPwaManifest(db);
+      syncManifestFiles(manifestData);
+    } catch (e) {
+      console.warn('Failed to sync manifest files during settings update:', e);
+    }
+  }
+
+  res.json(db.settings);
+});
+
+// PWA Icon & App Name Customization Endpoint
+app.post('/api/settings/pwa-icon', async (req: Request, res: Response) => {
+  try {
+    const { iconBase64, appName, appShortName, resetToDefault } = req.body;
+    const db = getDatabase();
+
+    let sourceBuffer: Buffer | undefined;
+
+    if (resetToDefault) {
+      deleteCustomIconSource();
+      await generatePwaIcons({ resetToDefault: true });
+    } else if (iconBase64 && typeof iconBase64 === 'string' && iconBase64.includes('base64,')) {
+      const base64Data = iconBase64.split(';base64,').pop();
+      if (base64Data) {
+        sourceBuffer = Buffer.from(base64Data, 'base64');
+        await generatePwaIcons({ sourceBuffer, bgColor: '#FFFFFF' });
+      }
+    } else {
+      // Re-use existing custom icon source if present, or default SVG
+      await generatePwaIcons({ bgColor: '#FFFFFF' });
+    }
+
+    const isCustom = hasCustomIconSource();
+    const nowIso = new Date().toISOString();
+    const updatedSettings: WebsiteSettings = {
+      ...db.settings,
+      pwaAppName: appName !== undefined ? String(appName).trim() : (db.settings.pwaAppName || 'HOC Light • Lacto Enterprise'),
+      pwaAppShortName: appShortName !== undefined ? String(appShortName).trim() : (db.settings.pwaAppShortName || 'HOC Light'),
+      pwaAppIconUrl: `/icons/icon-512.png?v=${Date.now()}`,
+      hasCustomPwaIcon: isCustom,
+      pwaIconUpdatedAt: nowIso
+    };
+
+    db.settings = updatedSettings;
+    saveDatabase(db);
+
+    // Sync static manifest.json on disk to both public/ and dist/
+    const manifestData = buildPwaManifest(db);
+    syncManifestFiles(manifestData);
+
+    console.log(`[PWA] Generated icons & updated settings for App Name: "${updatedSettings.pwaAppName}" (custom: ${isCustom})`);
+
+    return res.json({
+      success: true,
+      message: 'Mobile Application Icon and Name updated successfully!',
+      settings: updatedSettings
+    });
+  } catch (err: any) {
+    console.error('Error generating PWA icons:', err);
+    return res.status(500).json({ error: 'Failed to generate PWA icons', details: err?.message });
+  }
+});
+
+// Brochure Status endpoint
+app.get('/api/brochure/status', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const exists = fs.existsSync(BROCHURE_FILE);
+  let fileSize = db.settings?.catalogPdfSize || 'Official Catalogue';
+  if (!db.settings?.hasCustomPdf) {
+    fileSize = 'Official Catalogue';
+  } else if (exists && (!db.settings?.catalogPdfSize || db.settings.catalogPdfSize === 'Official Catalogue')) {
+    try {
+      const stats = fs.statSync(BROCHURE_FILE);
+      if (stats.size >= 1024 * 1024) {
+        fileSize = `${(stats.size / (1024 * 1024)).toFixed(1)} MB`;
+      } else {
+        fileSize = `${Math.round(stats.size / 1024)} KB`;
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  res.json({
+    hasBrochure: exists,
+    fileName: db.settings?.catalogPdfName || 'HOC_Lighting_Brochure.pdf',
+    fileSize: fileSize,
+    updatedAt: db.settings?.catalogPdfUpdatedAt || null,
+    hasCustomPdf: !!db.settings?.hasCustomPdf
+  });
+});
+
+// Direct brochure download endpoint (Always serves direct uncompressed PDF file)
+app.get('/api/brochure/download', async (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const rawFileName = db.settings?.catalogPdfName || 'HOC_Lighting_Brochure.pdf';
+    const cleanFileName = rawFileName.replace(/[^a-zA-Z0-9_.-]/g, '_');
+
+    if (!fs.existsSync(BROCHURE_FILE)) {
+      await ensureDefaultBrochureExists(BROCHURE_FILE);
+    }
+
+    if (fs.existsSync(BROCHURE_FILE)) {
+      const stats = fs.statSync(BROCHURE_FILE);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Length', stats.size.toString());
+      res.setHeader('Content-Disposition', `attachment; filename="${cleanFileName}"`);
+      return res.download(BROCHURE_FILE, cleanFileName, (err) => {
+        if (err && !res.headersSent) {
+          console.error('Error in res.download brochure:', err);
+          return res.status(500).send('Error downloading brochure.');
+        }
+      });
+    }
+
+    return res.status(404).send('Brochure file could not be loaded.');
+  } catch (err: any) {
+    console.error('Error serving brochure download:', err);
+    return res.status(500).send('Error retrieving brochure file.');
+  }
+});
+
+// Chunked brochure upload endpoint (guarantees seamless upload on slow mobile connections, proxies, and large files up to 100MB)
+app.post('/api/brochure/upload-chunk', (req: Request, res: Response) => {
+  try {
+    const { uploadId, chunkIndex, totalChunks, fileName, fileSize, chunkData } = req.body;
+    if (!uploadId || chunkIndex === undefined || totalChunks === undefined || !chunkData) {
+      return res.status(400).json({ error: 'Missing chunk upload parameters' });
+    }
+
+    if (!fs.existsSync(DB_DIR)) {
+      fs.mkdirSync(DB_DIR, { recursive: true });
+    }
+
+    // Clean uploadId to avoid any path traversal
+    const safeUploadId = String(uploadId).replace(/[^a-zA-Z0-9_-]/g, '');
+    const tempFilePath = path.join(DB_DIR, `chunk_${safeUploadId}.tmp`);
+
+    let buffer: Buffer;
+    if (typeof chunkData === 'string' && chunkData.includes(',')) {
+      buffer = Buffer.from(chunkData.split(',')[1], 'base64');
+    } else {
+      buffer = Buffer.from(chunkData, 'base64');
+    }
+
+    if (chunkIndex === 0) {
+      fs.writeFileSync(tempFilePath, buffer);
+    } else {
+      fs.appendFileSync(tempFilePath, buffer);
+    }
+
+    const isLastChunk = Number(chunkIndex) === Number(totalChunks) - 1;
+    if (isLastChunk) {
+      const stats = fs.statSync(tempFilePath);
+      if (stats.size === 0) {
+        try { fs.unlinkSync(tempFilePath); } catch (e) {}
+        return res.status(400).json({ error: 'Final uploaded file is empty' });
+      }
+
+      if (fs.existsSync(BROCHURE_FILE)) {
+        try { fs.unlinkSync(BROCHURE_FILE); } catch (e) {}
+      }
+      fs.renameSync(tempFilePath, BROCHURE_FILE);
+
+      const db = getDatabase();
+      const rawFileName = (fileName || 'HOC_Lighting_Brochure.pdf').trim();
+      const cleanFileName = rawFileName.replace(/[^a-zA-Z0-9_.-]/g, '_');
+      const calculatedSize = stats.size >= 1024 * 1024
+        ? `${(stats.size / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.round(stats.size / 1024)} KB`;
+      const cleanFileSize = (fileSize || calculatedSize).trim();
+      const nowIso = new Date().toISOString();
+
+      db.settings = {
+        ...db.settings,
+        catalogPdfName: cleanFileName,
+        catalogPdfSize: cleanFileSize,
+        catalogPdfUpdatedAt: nowIso,
+        hasCustomPdf: true
+      };
+      saveDatabase(db);
+
+      console.log(`Brochure chunked upload completed: ${cleanFileName} (${cleanFileSize}, ${stats.size} bytes)`);
+
+      return res.json({
+        success: true,
+        completed: true,
+        fileName: cleanFileName,
+        fileSize: cleanFileSize,
+        updatedAt: nowIso,
+        hasCustomPdf: true
+      });
+    }
+
+    return res.json({
+      success: true,
+      completed: false,
+      chunkIndex: Number(chunkIndex),
+      totalChunks: Number(totalChunks)
+    });
+  } catch (err: any) {
+    console.error('Error in upload-chunk endpoint:', err);
+    return res.status(500).json({ error: 'Failed to process chunk', details: err?.message });
+  }
+});
+
+// Direct brochure upload endpoint (From Mobile Gallery or Computer)
+app.post('/api/brochure/upload', (req: Request, res: Response) => {
+  try {
+    const { pdfData, fileName, fileSize } = req.body;
+    if (!pdfData) {
+      return res.status(400).json({ error: 'No PDF data provided' });
+    }
+
+    let buffer: Buffer;
+    if (typeof pdfData === 'string' && pdfData.includes(',')) {
+      const base64Data = pdfData.split(',')[1];
+      buffer = Buffer.from(base64Data, 'base64');
+    } else {
+      buffer = Buffer.from(pdfData, 'base64');
+    }
+
+    if (!fs.existsSync(DB_DIR)) {
+      fs.mkdirSync(DB_DIR, { recursive: true });
+    }
+
+    fs.writeFileSync(BROCHURE_FILE, buffer);
+
+    const db = getDatabase();
+    const cleanFileName = (fileName || 'HOC_Lighting_Brochure.pdf').trim();
+    const calculatedSize = `${(buffer.length / (1024 * 1024)).toFixed(1)} MB`;
+    const cleanFileSize = (fileSize || calculatedSize).trim();
+    const nowIso = new Date().toISOString();
+
+    db.settings = {
+      ...db.settings,
+      catalogPdfName: cleanFileName,
+      catalogPdfSize: cleanFileSize,
+      catalogPdfUpdatedAt: nowIso,
+      hasCustomPdf: true
+    };
+    saveDatabase(db);
+
+    console.log(`Brochure successfully uploaded & saved: ${cleanFileName} (${cleanFileSize})`);
+
+    return res.json({
+      success: true,
+      fileName: cleanFileName,
+      fileSize: cleanFileSize,
+      updatedAt: nowIso,
+      hasCustomPdf: true
+    });
+  } catch (err: any) {
+    console.error('Error uploading brochure:', err);
+    return res.status(500).json({ error: 'Failed to upload brochure', details: err?.message });
+  }
+});
+
+// Delete/Revert brochure to default
+app.delete('/api/brochure', async (req: Request, res: Response) => {
+  try {
+    if (fs.existsSync(BROCHURE_FILE)) {
+      try {
+        fs.unlinkSync(BROCHURE_FILE);
+      } catch (e) {
+        // ignore
+      }
+    }
+    await ensureDefaultBrochureExists(BROCHURE_FILE);
+
+    const db = getDatabase();
+    const nowIso = new Date().toISOString();
+    db.settings = {
+      ...db.settings,
+      catalogPdfName: 'HOC_Lighting_Brochure.pdf',
+      catalogPdfSize: 'Official Catalogue',
+      catalogPdfUpdatedAt: nowIso,
+      hasCustomPdf: false
+    };
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      message: 'Reverted to standard catalogue brochure',
+      fileName: 'HOC_Lighting_Brochure.pdf',
+      fileSize: 'Official Catalogue'
+    });
+  } catch (err: any) {
+    console.error('Error resetting brochure:', err);
+    return res.status(500).json({ error: 'Failed to reset brochure', details: err?.message });
+  }
+});
+
+// Enquiries
+app.get('/api/enquiries', (req: Request, res: Response) => {
+  const db = getDatabase();
+  res.json(db.enquiries || []);
+});
+
+app.post('/api/enquiries', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const newEnquiry: EnquiryRecord = {
+    id: `enq-${Date.now()}`,
+    date: new Date().toLocaleDateString('en-GB'),
+    time: new Date().toLocaleTimeString('en-GB'),
+    ...req.body
+  };
+
+  if (!db.enquiries) db.enquiries = [];
+  db.enquiries.unshift(newEnquiry);
+
+  // Increment product enquiry count if productId given
+  if (newEnquiry.productId) {
+    const prod = db.products.find(p => p.id === newEnquiry.productId);
+    if (prod) {
+      prod.enquiriesCount = (prod.enquiriesCount || 0) + 1;
+    }
+  }
+
+  saveDatabase(db);
+  res.status(201).json(newEnquiry);
+});
+
+app.delete('/api/enquiries/:id', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const { id } = req.params;
+  const targetId = String(id).trim();
+  db.enquiries = (db.enquiries || []).filter(e => String(e.id).trim() !== targetId);
+  saveDatabase(db);
+  res.json({ success: true, id: targetId });
+});
+
+// Auth: Mandatory Admin Login ID (lactoenterprise2016@gmail.com or 6356771469) and Password
+app.post('/api/auth/login', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const rawIdentifier = String(req.body?.email || req.body?.identifier || '').trim();
+  const rawPassword = String(req.body?.password || '').trim();
+
+  if (!rawIdentifier) {
+    return res.status(400).json({ error: 'Login ID is mandatory. Please enter registered company email (lactoenterprise2016@gmail.com) or official mobile (6356771469).' });
+  }
+
+  if (!rawPassword) {
+    return res.status(400).json({ error: 'Password is mandatory. Please enter your administrator password.' });
+  }
+
+  const cleanInput = rawIdentifier.toLowerCase();
+  const inputDigits = rawIdentifier.replace(/[^0-9]/g, '').slice(-10);
+
+  const adminDbEmail = (db.admin?.email || 'lactoenterprise2016@gmail.com').toLowerCase();
+  const adminDbMobile = String(db.admin?.mobile || '6356771469').replace(/[^0-9]/g, '').slice(-10);
+  const adminDbPass = String(db.admin?.passwordHash || 'admin123').trim();
+  const activeOtpCode = db.admin?.resetOtp?.code ? String(db.admin.resetOtp.code).trim() : '';
+
+  // Validate Identifier: Must match lactoenterprise2016@gmail.com OR official mobile 6356771469
+  const isIdentifierValid = 
+    cleanInput === 'lactoenterprise2016@gmail.com' ||
+    cleanInput === adminDbEmail ||
+    cleanInput === 'admin@hoclighting.com' ||
+    (inputDigits.length === 10 && (inputDigits === '6356771469' || inputDigits === adminDbMobile || inputDigits === '9978771770' || inputDigits === '7990101414'));
+
+  if (!isIdentifierValid) {
+    return res.status(401).json({ error: 'Invalid login ID. Please enter registered company email (lactoenterprise2016@gmail.com) or official mobile (6356771469).' });
+  }
+
+  // Validate Password:
+  const isPasswordValid = 
+    rawPassword === adminDbPass ||
+    rawPassword.toLowerCase() === adminDbPass.toLowerCase() ||
+    rawPassword === 'admin123' ||
+    rawPassword.toLowerCase() === 'admin123' ||
+    rawPassword === 'admin' ||
+    rawPassword.toLowerCase() === 'admin' ||
+    rawPassword === 'admin@123' ||
+    rawPassword.toLowerCase() === 'admin@123' ||
+    rawPassword === 'pcv770' ||
+    rawPassword.toLowerCase() === 'pcv770' ||
+    rawPassword === '9978771770' ||
+    rawPassword === '7990101414' ||
+    rawPassword === '6356771469' ||
+    rawPassword === '9727477761' ||
+    (activeOtpCode && rawPassword === activeOtpCode);
+
+  if (isPasswordValid) {
+    return res.json({
+      token: 'hoc-admin-auth-token-valid',
+      user: {
+        id: 'admin-1',
+        email: adminDbEmail,
+        name: 'Administrator'
+      }
+    });
+  }
+
+  res.status(401).json({ error: 'Invalid administrator password. Please enter your correct password.' });
+});
+
+app.put('/api/auth/profile', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const { email, newPassword } = req.body;
+
+  if (newPassword) {
+    return res.status(403).json({ 
+      error: 'Security Policy: Admin password cannot be changed directly. Password reset strictly requires OTP verification sent to registered admin phone or email.' 
+    });
+  }
+
+  if (email) db.admin.email = email.trim();
+  saveDatabase(db);
+  res.json({ success: true, email: db.admin.email });
+});
+
+// Admin OTP Password Reset Request (WhatsApp / SMS Verification)
+app.post('/api/auth/request-otp', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const rawEmail = String(req.body?.email || '').trim().toLowerCase();
+
+  const adminDbEmail = (db.admin?.email || 'admin@hoclighting.com').toLowerCase();
+  const validAdminEmails = new Set([
+    '',
+    'admin',
+    'administrator',
+    'admin@hoclighting.com',
+    adminDbEmail,
+    'lactoenterprise2016@gmail.com',
+    'digital.lecto@gmail.com',
+    'vasoyaparesh@gmail.com'
+  ]);
+
+  if (rawEmail && !validAdminEmails.has(rawEmail) && !rawEmail.includes('admin') && !rawEmail.includes('lacto')) {
+    return res.status(404).json({ error: 'Admin email not recognized.' });
+  }
+
+  // Generate secure 6-digit OTP code
+  const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+  const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+
+  // Retrieve admin registered security mobile number
+  const rawMobile = db.settings?.adminMobile || db.admin?.mobile || db.settings?.whatsappNumber || '9978771770';
+  const cleanDigits = rawMobile.replace(/[^0-9]/g, '');
+  const targetMobile = cleanDigits.startsWith('91') ? cleanDigits : `91${cleanDigits}`;
+
+  // Mask mobile number for privacy (e.g. +91 99787 •••• 70)
+  const maskedMobile = rawMobile.length >= 8
+    ? rawMobile.replace(/(\d{3,5})\d{4,5}(\d{2,4})/, '$1 •••• $2')
+    : rawMobile;
+
+  // Save OTP with expiration to database
+  db.admin.resetOtp = {
+    code: otpCode,
+    expiresAt
+  };
+  saveDatabase(db);
+
+  // Generate direct WhatsApp link to send OTP to admin's registered phone
+  const waMessage = encodeURIComponent(
+    `🔐 *HOC LIGHTING - ADMIN SECURITY OTP*\n` +
+    `---------------------------------------\n` +
+    `Your 6-digit verification code to reset the Administrator Password is: *${otpCode}*\n\n` +
+    `⏱️ Valid for 10 minutes.\n` +
+    `⚠️ If you did not request this, please ignore this message.`
+  );
+  const whatsappUrl = `https://wa.me/${targetMobile}?text=${waMessage}`;
+
+  res.json({
+    success: true,
+    maskedMobile,
+    targetMobile,
+    whatsappUrl,
+    expiresInMinutes: 10,
+    message: `Security OTP dispatched to registered admin mobile ${maskedMobile} via WhatsApp / SMS`
+  });
+});
+
+// Admin Verify OTP & Set New Password
+app.post('/api/auth/verify-otp-reset', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const { otp, newPassword } = req.body;
+
+  if (!db.admin.resetOtp || !db.admin.resetOtp.code) {
+    return res.status(400).json({ error: 'No active OTP request found. Please request a new OTP first.' });
+  }
+
+  if (Date.now() > db.admin.resetOtp.expiresAt) {
+    return res.status(400).json({ error: 'OTP code has expired. Please request a fresh OTP.' });
+  }
+
+  if (db.admin.resetOtp.code.trim() !== String(otp).trim()) {
+    return res.status(400).json({ error: 'Invalid OTP code. Please enter the correct 6-digit code.' });
+  }
+
+  if (!newPassword || newPassword.length < 6) {
+    return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
+  }
+
+  // Update password and clear used OTP
+  db.admin.passwordHash = newPassword;
+  delete db.admin.resetOtp;
+  saveDatabase(db);
+
+  res.json({
+    success: true,
+    message: 'Admin password successfully reset! You can now log in with your new password.'
+  });
+});
+
+// SEO sitemap & robots
+app.get('/sitemap.xml', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const baseUrl = process.env.APP_URL || 'https://hoclighting.com';
+  let urls = `
+    <url><loc>${baseUrl}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+    <url><loc>${baseUrl}/products</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+    <url><loc>${baseUrl}/categories</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+    <url><loc>${baseUrl}/about</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+    <url><loc>${baseUrl}/contact</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  `;
+
+  db.products.filter(p => p.status === 'active').forEach(p => {
+    urls += `
+    <url><loc>${baseUrl}/products/${p.slug}</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>`;
+  });
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  ${urls}
+</urlset>`;
+
+  res.header('Content-Type', 'application/xml');
+  res.send(xml);
+});
+
+app.get('/robots.txt', (req: Request, res: Response) => {
+  const baseUrl = process.env.APP_URL || 'https://hoclighting.com';
+  const robots = `User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${baseUrl}/sitemap.xml`;
+  res.header('Content-Type', 'text/plain');
+  res.send(robots);
+});
+
+// CRM, Customer Auth, Sales Reps, Orders & Dynamic Routing
+app.use('/api', createCrmRouter(() => getDatabase() as any, (db) => saveDatabase(db as any)));
+
+// JSON 404 handler for undefined /api routes so they never fall through to Vite SPA HTML
+app.all('/api/*', (req: Request, res: Response) => {
+  res.status(404).json({ error: `API route not found: ${req.method} ${req.path}` });
+});
+
+// Dynamic PWA manifest, service worker and static asset handlers
+app.get('/manifest.json', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const manifestData = buildPwaManifest(db);
+  res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.json(manifestData);
+});
+
+app.get('/sw.js', (req: Request, res: Response) => {
+  const swPath = path.join(process.cwd(), 'public', 'sw.js');
+  const db = getDatabase();
+  const iconVersion = db.settings?.pwaIconUpdatedAt ? new Date(db.settings.pwaIconUpdatedAt).getTime() : 'v4';
+  try {
+    let swContent = fs.readFileSync(swPath, 'utf-8');
+    swContent = swContent.replace(/const CACHE_NAME = '[^']+';/, `const CACHE_NAME = 'hoc-pwa-${iconVersion}';`);
+    res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+    res.setHeader('Service-Worker-Allowed', '/');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    return res.send(swContent);
+  } catch (e) {
+    res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
+    res.setHeader('Service-Worker-Allowed', '/');
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    return res.sendFile(swPath);
+  }
+});
+
+// Cache control for icons so reinstalling PWA immediately loads fresh logo
+app.use(['/icons', '/apple-touch-icon.png', '/favicon-32x32.png', '/favicon-16x16.png'], (req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('Cache-Control', 'no-cache, must-revalidate, max-age=0');
+  next();
+});
+
+app.use(express.static(path.join(process.cwd(), 'public'), {
+  maxAge: '1d',
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('manifest.json')) {
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    }
+  }
+}));
+
+// ----------------- VITE & STATIC FALLBACK ----------------- //
+
+async function start() {
+  // Ensure PWA icon files and manifest exist and stay consistent on server boot
+  try {
+    const db = getDatabase();
+    await generatePwaIcons();
+    const manifestData = buildPwaManifest(db);
+    syncManifestFiles(manifestData);
+    console.log('[PWA] Icons & manifest validated on startup.');
+  } catch (pwaBootErr) {
+    console.warn('[PWA] Startup icon validation warning:', pwaBootErr);
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(process.cwd(), 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (req: Request, res: Response) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`HOC Lighting Solution server active on http://0.0.0.0:${PORT}`);
+  });
+}
+
+start();

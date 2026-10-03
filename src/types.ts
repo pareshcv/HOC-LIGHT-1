@@ -1,0 +1,1101 @@
+export interface ProductSpec {
+  name: string;
+  value: string;
+  order?: number;
+}
+
+export interface ProductVariant {
+  watt?: string;
+  cct?: string;
+  outer?: string;
+  cutout?: string;
+  height?: string;
+  length?: string;
+  voltage?: string;
+  vdc?: string;
+  pf?: string;
+  cc?: string;
+  surge?: string;
+  amp?: string;
+  smd?: string;
+  ledCount?: string;
+  size?: string;
+  color?: string;
+}
+
+export interface ProductCustomBlock {
+  id: string;
+  title: string;
+  content: string;
+  type?: 'card' | 'badge' | 'notice' | 'button';
+  buttonUrl?: string;
+  buttonLabel?: string;
+  visible?: boolean;
+}
+
+export interface Product {
+  id: string;
+  modelNumber: string;
+  name: string;
+  slug: string;
+  categoryId: string;
+  categoryName: string;
+  shortDescription: string;
+  description: string;
+  mainImage: string;
+  images: string[];
+  status: 'active' | 'inactive' | 'hidden';
+  featured: boolean;
+  displayOrder: number;
+  
+  // Highlight specs for listing badges
+  wattage: string;
+  cct?: string;
+  beamAngle?: string;
+  brightness?: string;
+  shape?: string;
+  ledType?: string;
+  bodyColor?: string;
+  reflectorColor?: string;
+  cri?: string;
+  driverOption?: string;
+  bodyMaterial?: string;
+  
+  // Tabular variants if applicable
+  variants?: ProductVariant[];
+  variantColumns?: { key: string; label: string }[];
+  
+  // Driver / Strip specific fields
+  features?: string[];
+  applications?: string[];
+  remoteControl?: string;
+  mobileApp?: string;
+  pairingTechnology?: string;
+  functionDesc?: string;
+  settingDesc?: string;
+
+  // Flexible key-value specifications
+  specifications: ProductSpec[];
+
+  // Configurable options for Product Variant Generator & Customer Dropdown Selection
+  showShapeOption?: boolean;
+  showBodyColorOption?: boolean;
+  showReflectorOption?: boolean;
+  showWattageOption?: boolean;
+  showCctOption?: boolean;
+  showDriverOption?: boolean;
+  availableShapes?: string[];
+  availableBodyColors?: string[];
+  availableReflectorColors?: string[];
+  availableWattages?: string[];
+  availableCcts?: string[];
+  availableDrivers?: string[];
+  generatedVariantsCount?: number;
+
+  // Dual Division & Manufacturing Supply Fields (HOC Light Finished vs Lacto Enterprise SKD & Housing)
+  division?: 'all' | 'finished' | 'skd' | 'both';
+  hasFinishedLight?: boolean;
+  hasSkdKit?: boolean;
+  hasHousingOnly?: boolean;
+  skdComponents?: string[];
+  housingComponents?: string[];
+  skdMoq?: string;
+  housingMoq?: string;
+  finishedMoq?: string;
+  skdPriceNote?: string;
+  housingPriceNote?: string;
+  isTopSearched?: boolean;
+  isCustomerPick?: boolean;
+  isTopInquired?: boolean;
+  isTopMoving?: boolean;
+  highlightBadge?: string;
+  
+  // Product Page Visibility & Description Controls (Admin Panel Product Page Settings)
+  showShortDescription?: boolean;
+  showDescription?: boolean;
+  descriptionTitle?: string;
+  showFullDescription?: boolean;
+  showSpecBadges?: boolean;
+  showQualitySeals?: boolean;
+  showHighlightsCards?: boolean;
+  
+  // Detailed 2 Panels under Product Image (130 Lumens & 4KV Surge panels)
+  showQualitySeal1?: boolean;
+  qualitySealText1?: string;
+  qualitySealSubtext1?: string;
+  qualitySealIcon1?: string;
+  showQualitySeal2?: boolean;
+  qualitySealText2?: string;
+  qualitySealSubtext2?: string;
+  qualitySealIcon2?: string;
+
+  showVariantCustomizer?: boolean;
+  showQuantitySelector?: boolean;
+  showWhatsAppButton?: boolean;
+  showDirectPhoneButton?: boolean;
+  showEmailQuoteButton?: boolean;
+  whatsAppButtonText?: string;
+  directPhoneButtonText?: string;
+  emailQuoteButtonText?: string;
+
+  showFeatures?: boolean;
+  featuresTitle?: string;
+  showApplications?: boolean;
+  applicationsTitle?: string;
+  showVariantsTable?: boolean;
+  variantsTableTitle?: string;
+  variantsTableSubtitle?: string;
+  showSpecificationsTable?: boolean;
+  showTechSpecsTable?: boolean;
+  techSpecsTitle?: string;
+  showFactorySupplyNotice?: boolean;
+  factorySupplyNoticeTitle?: string;
+  factorySupplyNoticeText?: string;
+  showSkdNotice?: boolean;
+  skdNoticeTitle?: string;
+  skdNoticeText?: string;
+  showRelatedProducts?: boolean;
+  relatedProductsTitle?: string;
+  customBlocks?: ProductCustomBlock[];
+  
+  // SEO
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
+  
+  viewsCount?: number;
+  enquiriesCount?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  iconName?: string;
+  displayOrder: number;
+}
+
+export type ProductCategory = Category;
+
+export interface WhyChooseFeatureItem {
+  id: string;
+  title: string;
+  badge?: string;
+  description: string;
+  highlight?: string;
+  icon?: string;
+  visible?: boolean;
+}
+
+export interface AdvantageCardItem {
+  id: string;
+  title: string;
+  description: string;
+  icon?: string;
+  visible?: boolean;
+}
+
+export interface ValueHighlightItem {
+  id: string;
+  title: string;
+  description: string;
+  icon?: string;
+  visible?: boolean;
+}
+
+export interface FooterCustomLink {
+  id: string;
+  label: string;
+  url: string;
+  isExternal?: boolean;
+  visible?: boolean;
+}
+
+export interface WebsiteSettings {
+  companyName: string;
+  tagline: string;
+  subTagline?: string;
+  hocBrandName?: string;
+  hocBrandTagline?: string;
+  hocLogoUrl?: string;
+  lactoBrandName?: string;
+  lactoBrandTagline?: string;
+  lactoLogoUrl?: string;
+  phone: string;
+  phoneAlt?: string;
+  whatsappNumber: string;
+  whatsappTemplate: string;
+  email: string;
+  emailAlt?: string;
+  address: string;
+  gstNumber?: string;
+  establishedYear?: string;
+  locationCity?: string;
+  googleMapsUrl: string;
+  googleMapsLink?: string;
+  adminPassword?: string;
+  adminMobile?: string;
+  businessHours: string;
+  showBusinessHours?: boolean;
+  catalogPdfUrl?: string;
+  catalogPdfData?: string; // base64 encoded PDF data or URL
+  catalogPdfName?: string; // e.g., 'HOC_Lighting_Brochure_2026.pdf'
+  catalogPdfSize?: string; // e.g., '2.4 MB'
+  catalogPdfUpdatedAt?: string;
+  hasCustomPdf?: boolean;
+  facebookUrl?: string;
+  instagramUrl?: string;
+  linkedinUrl?: string;
+  youtubeUrl?: string;
+  logoText: string;
+  footerText: string;
+
+  // Header Customization & Visibility Controls (Header Customization & Rights)
+  // 1. Top Announcement Bar
+  headerShowTopBar?: boolean;
+  headerShowTopBarText1?: boolean;
+  headerTopBarText1?: string;
+  headerShowTopBarText2?: boolean;
+  headerTopBarText2?: string;
+  headerShowTopBarLocation?: boolean;
+  headerTopBarLocation?: string;
+  headerShowTopBarPhone?: boolean;
+  headerTopBarPhone?: string;
+  headerShowTopBarEmail?: boolean;
+  headerTopBarEmail?: string;
+  headerShowTopBarBrochure?: boolean;
+  headerBrochureBtnText?: string;
+  headerShowBrochureSize?: boolean;
+
+  // 2. Main Navigation Bar & Brand Division
+  headerShowHocLogo?: boolean;
+  headerShowHocTagline?: boolean;
+  headerShowLactoLogo?: boolean;
+  headerShowLactoTagline?: boolean;
+  headerShowSearch?: boolean;
+  headerSearchPlaceholder?: string;
+
+  // 3. Navigation Menu Links & Labels
+  headerShowNavHome?: boolean;
+  headerNavHomeLabel?: string;
+  headerShowNavProducts?: boolean;
+  headerNavProductsLabel?: string;
+  headerShowNavCategories?: boolean;
+  headerNavCategoriesLabel?: string;
+  headerShowNavAbout?: boolean;
+  headerNavAboutLabel?: string;
+  headerShowNavContact?: boolean;
+  headerNavContactLabel?: string;
+
+  // 4. WhatsApp CTA Button
+  headerShowWhatsApp?: boolean;
+  headerWhatsAppText?: string;
+  headerWhatsAppMobileText?: string;
+
+  // 5. Mobile Drawer Specifics
+  headerShowMobileCategories?: boolean;
+  headerShowMobileContact?: boolean;
+  headerMobilePhoneText?: string;
+  headerMobileEmailText?: string;
+  headerMobileAddressText?: string;
+
+  // Customizable Homepage Text Content
+  // Hero section
+  heroTitle?: string;
+  heroHighlightText?: string;
+  heroDescription?: string;
+  heroExploreBtnText?: string;
+  heroSkdSolutionText?: string;
+  heroSkdPoint1?: string;
+  heroSkdPoint2?: string;
+
+  // Dual brand section intro
+  dualBrandBadge?: string;
+  dualBrandTitle?: string;
+  dualBrandDescription?: string;
+
+  // HOC division card
+  hocDivisionTitle?: string;
+  hocDivisionDescription?: string;
+  hocDivisionPoint1?: string;
+  hocDivisionPoint2?: string;
+  hocDivisionPoint3?: string;
+
+  // Lacto division card
+  lactoDivisionTitle?: string;
+  lactoDivisionDescription?: string;
+  lactoDivisionPoint1?: string;
+  lactoDivisionPoint2?: string;
+  lactoDivisionPoint3?: string;
+
+  // Why Choose Us / Advantage section (Screenshots 1, 2, 3)
+  advantageBadge?: string;
+  advantageTitle?: string;
+  advantageDescription?: string;
+
+  // Advantage Feature Card 1
+  feat1Title?: string;
+  feat1Desc?: string;
+
+  // Advantage Feature Card 2
+  feat2Title?: string;
+  feat2Desc?: string;
+
+  // Advantage Feature Card 3
+  feat3Title?: string;
+  feat3Desc?: string;
+
+  // Quick B2B Banner (Screenshot 4)
+  bannerTitle?: string;
+  bannerSubtitle?: string;
+
+  // Value highlight badges (Screenshot 4 & Footer top bar)
+  highlight1Title?: string;
+  highlight1Desc?: string;
+  highlight2Title?: string;
+  highlight2Desc?: string;
+  highlight3Title?: string;
+  highlight3Desc?: string;
+
+  // Homepage Section Visibility & Content Toggles (Section Check/Uncheck Controls)
+  homeShowHero?: boolean;
+  homeShowHeroTagline?: boolean;
+  homeShowHeroExploreBtn?: boolean;
+  homeShowHeroSkdOem?: boolean;
+
+  // Homepage Layout Version for Safe One-Time Clean Migration
+  homepageLayoutVersion?: number;
+
+  // New Amazon / Flipkart Style Top Highlight Product Slider Carousel
+  homeShowHeroCarousel?: boolean;
+  homeShowHeroThumbnails?: boolean;
+  homeCarouselAutoPlay?: boolean;
+  homeCarouselInterval?: number;
+  homeCarouselBadge?: string;
+  homeCarouselTitle?: string;
+  
+  homeShowDualBrand?: boolean;
+  homeShowHocCard?: boolean;
+  homeShowLactoCard?: boolean;
+
+  homeShowCategories?: boolean;
+  homeCategoriesBadge?: string;
+  homeCategoriesTitle?: string;
+
+  homeShowFeaturedProducts?: boolean;
+  homeFeaturedBadge?: string;
+  homeFeaturedTitle?: string;
+
+  homeShowAdvantage?: boolean;
+
+  homeShowB2BBanner?: boolean;
+  bannerWhatsappBtnText?: string;
+  bannerShowWhatsappBtn?: boolean;
+  bannerCallBtnText?: string;
+  bannerShowCallBtn?: boolean;
+  bannerExtraNote?: string;
+
+  // Why Customer Choose Lacto Enterprise Section Customization
+  showWhyChooseSection?: boolean;
+  whyChooseBadge?: string;
+  whyChooseTitle?: string;
+  whyChooseHighlight?: string;
+  whyChooseDescription?: string;
+  whyChooseFeatures?: WhyChooseFeatureItem[];
+
+  // Customer Transport Arrangement & Sales Desk Strip Customization
+  showTransportCallout?: boolean;
+  transportCalloutText?: string;
+  transportCalloutExtraText?: string;
+  transportCalloutBtnText?: string;
+
+  // Technical Engineering / Quality Manufacturing & SKD Advantage Customization
+  advantageCards?: AdvantageCardItem[];
+
+  // Value highlight badges (3-bar strip: OEM SKD, 130 Lumens/Watt, WhatsApp Quotations)
+  footerShowValueHighlights?: boolean;
+  valueHighlightItems?: ValueHighlightItem[];
+
+  // Footer & Bottom Section Customization (Website Bottom Section Controls)
+  footerShowCompanyProfile?: boolean;
+  footerShowLogos?: boolean;
+  footerShowTagline?: boolean;
+  footerShowAboutText?: boolean;
+  footerCustomAboutText?: string;
+  footerShowWhatsAppBtn?: boolean;
+  footerWhatsAppBtnText?: string;
+
+  footerShowCategories?: boolean;
+  footerCategoriesTitle?: string;
+  footerCategoriesCount?: number;
+
+  footerShowNavigation?: boolean;
+  footerNavTitle?: string;
+  footerNavShowHome?: boolean;
+  footerNavShowProducts?: boolean;
+  footerNavShowBrochure?: boolean;
+  footerNavShowCategories?: boolean;
+  footerNavShowAbout?: boolean;
+  footerNavShowContact?: boolean;
+  footerNavShowPrivacy?: boolean;
+  footerNavShowTerms?: boolean;
+  footerCustomLinks?: FooterCustomLink[];
+
+  footerShowContactCol?: boolean;
+  footerContactTitle?: string;
+  footerShowAddress?: boolean;
+  footerShowGoogleMaps?: boolean;
+  footerShowPhone?: boolean;
+  footerShowWhatsApp?: boolean;
+  footerShowEmail?: boolean;
+  footerShowBusinessHours?: boolean;
+  footerCustomContactNotes?: string;
+
+  footerShowCopyright?: boolean;
+  footerCustomCopyright?: string;
+  footerShowAdminBtn?: boolean;
+
+  // Global Product Detail Page Display Controls (Website Settings - Product Page Controls)
+  productPageShowQualitySeals?: boolean;
+  productPageDefaultSeal1Text?: string;
+  productPageDefaultSeal1Subtext?: string;
+  productPageDefaultSeal2Text?: string;
+  productPageDefaultSeal2Subtext?: string;
+  productPageShowVariantCustomizer?: boolean;
+  productPageShowQuantitySelector?: boolean;
+  productPageShowWhatsAppBtn?: boolean;
+  productPageShowPhoneBtn?: boolean;
+  productPageShowQuoteBtn?: boolean;
+  productPageShowDescription?: boolean;
+  productPageShowFactoryNotice?: boolean;
+  productPageShowTechSpecs?: boolean;
+  productPageShowVariantsTable?: boolean;
+  productPageShowRelatedProducts?: boolean;
+
+  // Dual Manufacturing & Supply System Card Customization
+  productPageShowSupplySystem?: boolean;
+  supplySystemTitle?: string;
+  supplySystemSubtitle?: string;
+  supplyShowFinishedOption?: boolean;
+  supplyFinishedTitle?: string;
+  supplyFinishedDesc?: string;
+  supplyFinishedMoq?: string;
+  supplyShowSkdOption?: boolean;
+  supplySkdTitle?: string;
+  supplySkdDesc?: string;
+  supplySkdMoq?: string;
+  supplyShowHousingOption?: boolean;
+  supplyHousingTitle?: string;
+  supplyHousingDesc?: string;
+  supplyHousingMoq?: string;
+
+  // Mobile App (PWA) & Icon Customization Settings
+  pwaAppName?: string;
+  pwaAppShortName?: string;
+  pwaAppIconUrl?: string;
+  hasCustomPwaIcon?: boolean;
+  pwaIconUpdatedAt?: string;
+  pwaThemeColor?: string;
+  pwaBgColor?: string;
+}
+
+export type EnquiryStatus = 
+  | 'pending'           // New / Pending
+  | 'contacted'         // 1st Contact Made
+  | 'pricing_shared'    // Discussion & Pricing / Catalogue Shared
+  | 'followup_1'        // Follow-up 1
+  | 'followup_2'        // Follow-up 2
+  | 'followup_3'        // Follow-up 3
+  | 'converted'         // Converted to Order
+  | 'rejected';         // Rejected / Lost
+
+export interface EnquiryRecord {
+  id: string;
+  productId?: string;
+  productModel?: string;
+  modelNumber?: string;
+  productName?: string;
+  selectedVariant?: string;
+  date?: string;
+  time?: string;
+  createdAt: string;
+  source: string; // 'whatsapp_button' | 'quote_form' | 'contact_page' | 'order_request'
+  device?: string; // 'mobile' | 'desktop' | 'tablet'
+  visitorName?: string;
+  customerName?: string;
+  name?: string;
+  customerShopName?: string;
+  shopName?: string;
+  visitorPhone?: string;
+  customerPhone?: string;
+  customerMobile?: string;
+  phone?: string;
+  visitorEmail?: string;
+  customerEmail?: string;
+  companyName?: string;
+  city?: string;
+  message?: string;
+  quantity?: string | number;
+  status: EnquiryStatus;
+  rejectionReason?: string;
+  rejectionNotes?: string;
+  followupCount?: number;
+  lastFollowupDate?: string;
+  shareInstructions?: string;
+  inquiryPiRequired?: boolean;
+  inquiryPiInstructions?: string;
+  inquiryPiStatus?: 'NONE' | 'PENDING' | 'GENERATED';
+  inquiryPiFileUrl?: string;
+  inquiryPiFileName?: string;
+  inquiryPiDate?: string;
+  inquiryPiNotes?: string;
+  orderInstructions?: string;
+  inquiryItems?: (OrderItem | InquiryItemRow)[];
+  
+  // Routing & Assignment Fields
+  customerId?: string;
+  salesRepId?: string;
+  salesRepName?: string;
+  salesRepMobile?: string;
+  salesRepWhatsApp?: string;
+  referenceId?: string;
+  wonOrderId?: string;
+
+  // Follow-up Alarm & Scheduled Reminder Fields
+  reminderDate?: string; // YYYY-MM-DD
+  reminderDescription?: string; // Details of conversation and instructions
+  reminderCreatedAt?: string;
+  reminderStatus?: 'pending' | 'completed' | 'dismissed';
+}
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+  token?: string;
+  role?: 'super_admin';
+}
+
+export interface SalesRepresentative {
+  id: string;
+  name: string;
+  employeeId: string;
+  mobile: string; // Used as the Reference ID
+  whatsappNumber: string;
+  email: string;
+  city: string;
+  status: 'active' | 'inactive';
+  passwordHash?: string;
+  monthlyTarget: number;
+  createdAt: string;
+}
+
+export interface Customer {
+  id: string;
+  fullName: string;
+  shopName: string;
+  mobile: string;
+  email: string;
+  address: string;
+  area: string;
+  city: string;
+  state: string;
+  pincode: string;
+  gstNumber?: string;
+  businessType?: string;
+  username: string;
+  passwordHash: string;
+  referenceId: string; // Sales Rep's mobile
+  assignedSalesRepId: string;
+  assignedSalesRepName: string;
+  assignedSalesRepMobile: string;
+  assignedSalesRepWhatsApp: string;
+  isVerified: boolean;
+  status: 'active' | 'inactive';
+  createdAt: string;
+  lastLogin?: string;
+  isTestAccount?: boolean;
+  plainPassword?: string;
+}
+
+export type OrderType = 'FINISHED' | 'SKD' | 'HOUSING';
+
+export interface QCRecord {
+  verifiedBy: string;
+  verifiedAt: string;
+  ledTypeMatch: boolean;
+  actualLedType?: string;
+  ledColorMatch: boolean;
+  actualLedColor?: string;
+  driverTypeMatch: boolean;
+  actualDriverType?: string;
+  threeInOneMatch: boolean;
+  actualThreeInOne?: string;
+  quantityMatch: boolean;
+  actualQuantity?: number;
+  status: 'MATCH' | 'MISMATCH';
+  mismatchReason?: string;
+}
+
+export interface OrderItem {
+  id?: string;
+  productId?: string;
+  productName: string;
+  name?: string;
+  modelNumber: string;
+  variant?: string;
+  description?: string;
+  isCustom?: boolean;
+  itemType?: 'Finish' | 'SKD' | string;
+  quantity: string | number;
+  unit?: string;
+  notes?: string;
+  // Item-Level Checklists & Quantity Ledger
+  checked?: boolean;
+  onHold?: boolean;
+  holdReason?: string;
+  currentStage?: string;
+  orderedQuantity?: number;
+  issuedQuantity?: number;
+  actualQuantity?: number;
+  readyStockQty?: number;
+  toManufactureQty?: number;
+  acceptedQuantity?: number;
+  producedQuantity?: number;
+  qcPassedQuantity?: number;
+  packedQuantity?: number;
+  dispatchedQuantity?: number;
+  billedQuantity?: number;
+  balanceQuantity?: number;
+  qcRecord?: QCRecord;
+  isRejected?: boolean;
+  rejected?: boolean;
+  originalQty?: number;
+  status?: 'active' | 'rejected' | string;
+  rejectionReason?: string;
+}
+
+export interface InquiryItemRow {
+  id: string;
+  modelNumber: string;
+  productName?: string;
+  variant?: string;
+  description?: string;
+  isCustom?: boolean;
+  itemType?: 'Finish' | 'SKD' | string;
+  quantity: number | string;
+  unit?: string;
+  status?: 'active' | 'rejected';
+  rejected?: boolean;
+  rejectionReason?: string;
+  notes?: string;
+}
+
+export interface OrderRecord {
+  id: string;
+  customerId: string;
+  customerName: string;
+  customerShopName: string;
+  shopName?: string;
+  customerMobile: string;
+  customerCity?: string;
+  city?: string;
+  salesRepId: string;
+  salesRepName: string;
+  salesRepMobile?: string;
+  referenceId: string;
+  items: OrderItem[];
+  totalQuantity?: string;
+  orderStatus: 'pending' | 'confirmed' | 'dispatched' | 'completed' | 'cancelled' | 'HOLD';
+  date: string;
+  time: string;
+  notes?: string;
+  shareInstructions?: string;
+  piInstructions?: string;
+  factoryInstructions?: string;
+  totalOrderedQty?: number;
+  readyStockQty?: number;
+  toManufactureQty?: number;
+  materialRequestedQty?: number;
+  materialIssuedQty?: number;
+  producedQty?: number;
+  totalDeliverableQty?: number;
+  packingPhotoUrl?: string;
+  parcelPhotoUrl?: string;
+  biltyPhotoUrl?: string;
+  biltyNumber?: string;
+  orderSource?: 'PRODUCTION' | 'DIRECT_SKD';
+  createdAt: string;
+
+  // Enterprise Workflow Extensions
+  masterOrderId?: string;
+  orderType?: OrderType;
+  amount?: number;
+  piRequired?: boolean;
+  piStatus?: 'PI_NOT_REQUIRED' | 'PI_PENDING' | 'PI_CREATED' | 'PI_VERIFICATION_PENDING' | 'PI_APPROVED' | 'PI_REVISION_REQUIRED' | 'PI_SUPERSEDED';
+  piRevisions?: PIRevision[];
+  currentApprovedPi?: PIRevision;
+  piFileUrl?: string;
+  piFileName?: string;
+  factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'dispatch' | 'completed';
+  factoryPhotos?: FactoryPhoto[];
+  billingStatus?: 'BILLING_PENDING' | 'BILLING_COMPLETED';
+  invoiceNumber?: string;
+  invoiceAmount?: number;
+  invoicePdfUrl?: string;
+  deliveryParts?: DeliveryPart[];
+  cancellationStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  cancellationReason?: string;
+  modificationRequests?: OrderRequestRecord[];
+  auditTrail?: AuditLogRecord[];
+  
+  // Hold & SLA Priority Tracking
+  isHold?: boolean;
+  holdStatus?: 'ACTIVE' | 'ON_HOLD' | 'RESUMED';
+  holdReason?: string;
+  holdBy?: string;
+  heldBy?: string;
+  holdAt?: string;
+  heldAt?: string;
+  dueDate?: string;
+  priorityStatus?: 'NORMAL' | 'PRIORITY' | 'URGENT' | 'DELAYED';
+  materialStatus?: 'PENDING' | 'REQUESTED' | 'PARTIALLY_ISSUED' | 'PARTIAL_ISSUED' | 'ISSUED' | 'FULL_ISSUED' | 'SHORTAGE';
+
+  // Multi-Division Factory Workflow Fields
+  factoryDivision?: 'RAW_MATERIAL' | 'PRODUCTION_LINE';
+  factoryAcceptanceStatus?: 'PENDING' | 'FULL_ACCEPTED' | 'PARTIAL_ACCEPTED' | 'REJECTED';
+  acceptedQuantity?: number;
+  balanceQuantity?: number;
+  materialIssuedPhoto?: string;
+  materialNotes?: string;
+  productionStatus?: 'PENDING' | 'STARTED' | 'COMPLETED' | 'MATERIAL_ISSUED';
+  qcStatus?: 'PENDING' | 'PASSED' | 'REJECTED';
+  stockJournalStatus?: 'PENDING' | 'POSTED';
+  parcelLabelPhoto?: string;
+  biltyPhoto?: string;
+  lrNumber?: string;
+  transporterName?: string;
+
+  // Governance, Admin Approvals & Audit Trail
+  approvalPendingStatus?: 'NONE' | 'PENDING_PARTIAL' | 'PENDING_REJECTION' | 'PENDING_CANCELLATION';
+  pendingApproval?: OrderApprovalRequest;
+  approvalHistory?: OrderApprovalRequest[];
+  orderAuditTrail?: OrderAuditTrailItem[];
+  holdHistory?: HoldRecord[];
+  stockJvRecords?: StockJvRecord[];
+  lastJvNumber?: string;
+  modelNumber?: string;
+  customerProductTitle?: string;
+  piRevisionNotes?: string;
+  piRejectionReason?: string;
+}
+
+export interface OrderApprovalRequest {
+  id: string;
+  orderId: string;
+  masterOrderId?: string;
+  type: 'PARTIAL_ACCEPT' | 'REJECT' | 'CANCEL';
+  requestedBy: string;
+  requestedByRole: string;
+  requestedAt: string;
+  requestedQuantity?: number;
+  totalQuantity?: number;
+  division?: 'RAW_MATERIAL' | 'PRODUCTION_LINE';
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'REJECTED';
+  adminDecisionBy?: string;
+  adminDecisionAt?: string;
+  adminNotes?: string;
+}
+
+export interface OrderAuditTrailItem {
+  id: string;
+  stage: string;
+  title: string;
+  description: string;
+  timestamp: string;
+  formattedDate: string;
+  actorName: string;
+  actorRole: string;
+  metadata?: Record<string, any>;
+}
+
+export interface StockJvRecord {
+  id: string;
+  jvNumber: string;
+  orderId: string;
+  masterOrderId: string;
+  customerShopName: string;
+  customerCity?: string;
+  date: string;
+  timestamp: string;
+  formattedDate: string;
+  postedBy: string;
+  issuedBy?: string;
+  notes?: string;
+  items: {
+    modelNumber: string;
+    productName: string;
+    quantity: number;
+    orderedQuantity?: number;
+    issuedQuantity?: number;
+    unit?: string;
+    materialType?: string;
+    description?: string;
+    checked?: boolean;
+  }[];
+  totalQuantity: number;
+  checkedCount?: number;
+}
+
+export interface HoldRecord {
+  id: string;
+  heldAt: string;
+  heldBy: string;
+  heldByRole?: string;
+  reason: string;
+  stageAtHold?: string;
+  resumedAt?: string;
+  resumedBy?: string;
+  resumedByRole?: string;
+  resumeNotes?: string;
+}
+
+export interface MaterialRequest {
+  id: string;
+  masterOrderId: string;
+  productModel: string;
+  materialType: 'SKD' | 'HOUSING' | 'RAW_MATERIAL';
+  requiredMaterial: string;
+  requestedQuantity: number;
+  availableQuantity: number;
+  issuedQuantity: number;
+  balanceQuantity: number;
+  status: 'PENDING' | 'PARTIALLY_ISSUED' | 'PARTIAL_ISSUED' | 'ISSUED' | 'FULL_ISSUED' | 'SHORTAGE';
+  requesterId: string;
+  requesterName: string;
+  issuedBy?: string;
+  issuedAt?: string;
+  shortageNotes?: string;
+  createdAt: string;
+}
+
+export interface StockGeneralItem {
+  id: string;
+  masterOrderId: string;
+  materialName: string;
+  materialType: string;
+  requiredQuantity: number;
+  issuedQuantity: number;
+  consumedQuantity: number;
+  balanceQuantity: number;
+  updatedAt: string;
+}
+
+export type MemberRole = 
+  | 'MAIN_ADMIN' 
+  | 'SALES_REPRESENTATIVE' 
+  | 'FACTORY_MANAGER' 
+  | 'STORE_KEEPER_WAREHOUSE' 
+  | 'PRODUCTION_TEAM' 
+  | 'ACCOUNTING';
+
+export interface MemberUser {
+  id: string;
+  memberId: string; // Identifier used for login (mobile / username / code)
+  name: string;
+  role: MemberRole;
+  mobile: string;
+  email?: string;
+  department?: string;
+  status: 'active' | 'inactive';
+  passwordHash?: string;
+  plainPassword?: string;
+  createdAt: string;
+  lastLogin?: string;
+}
+
+export interface PIRevision {
+  id: string;
+  revisionNumber: number;
+  piFileUrl: string;
+  accountingMessage: string;
+  createdBy: string;
+  createdAt: string;
+  verified: boolean;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  isCurrentApproved: boolean;
+  changeReason?: string;
+}
+
+export interface DeliveryPart {
+  id: string;
+  partNumber: number;
+  quantity: number;
+  invoiceNumber: string;
+  invoiceAmount: number;
+  invoicePdfUrl?: string;
+  status: 'pending' | 'billed' | 'dispatched';
+  createdAt: string;
+}
+
+export interface FactoryPhoto {
+  id: string;
+  stage: 'SKD_HOUSING' | 'PARCEL' | 'BILTY' | 'BILTY_RECEIPT' | 'PACKING' | 'FINAL_PARCEL';
+  photoUrl: string;
+  uploadedBy: string;
+  uploadedAt: string;
+  notes?: string;
+}
+
+export interface OrderRequestRecord {
+  id: string;
+  masterOrderId: string;
+  requestType: 'MODIFICATION' | 'CANCELLATION';
+  requesterId: string;
+  requesterName: string;
+  requesterRole: MemberRole | 'CUSTOMER';
+  currentData: any;
+  requestedData: any;
+  reason: string;
+  priority: 'NORMAL' | 'URGENT';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  adminDecisionBy?: string;
+  adminDecisionAt?: string;
+  adminNotes?: string;
+  createdAt: string;
+}
+
+export interface AuditLogRecord {
+  id: string;
+  date: string;
+  time: string;
+  timestamp?: string;
+  user: string;
+  userName?: string;
+  role: 'super_admin' | 'sales_rep' | 'customer' | 'system' | 'admin' | 'accounting' | 'factory_manager' | 'store_keeper' | 'production_team';
+  action: 'LOGIN' | 'LOGOUT' | 'PASSWORD_CHANGE' | 'CUSTOMER_REGISTRATION' | 'INQUIRY_SUBMITTED' | 'ORDER_PLACED' | 'ADMIN_ACTION' | 'WON_DECISION' | 'PI_CREATED' | 'PI_VERIFIED' | 'PI_SHARED' | 'STAGE_UPDATE' | 'BILLING_COMPLETED' | 'REQUEST_CREATED' | 'REQUEST_APPROVED' | 'REQUEST_REJECTED';
+  details: string;
+  ip: string;
+  ipAddress?: string;
+  metadata?: any;
+}
+
+export interface OtpLogRecord {
+  id: string;
+  identifier: string; // mobile or email
+  type: 'registration' | 'forgot_password' | 'forgot_username' | 'admin_reset';
+  code: string;
+  channel: 'sms' | 'whatsapp' | 'email';
+  expiresAt: number;
+  verified: boolean;
+  createdAt: string;
+}
+
+export interface RepPerformanceStats {
+  repId: string;
+  repName: string;
+  employeeId: string;
+  mobile: string;
+  city: string;
+  status: 'active' | 'inactive';
+  customerCount: number;
+  inquiryCount: number;
+  orderCount: number;
+  convertedCount: number;
+  conversionRate: number;
+  monthlyTarget: number;
+  targetAchievementRate: number;
+}
+
+export interface CrmStats {
+  totalCustomers: number;
+  activeCustomers: number;
+  totalSalesReps: number;
+  totalInquiries: number;
+  totalOrders: number;
+  totalConverted: number;
+  totalConvertedInquiries?: number;
+  overallConversionRate: number;
+  repPerformance: RepPerformanceStats[];
+}
+
+export interface WishlistItem extends Product {
+  wishlistId?: string;
+  supplyMode?: 'finished' | 'skd' | 'housing';
+  supplyPrefix?: string; // 'Finish' | 'Complete SKD' | 'Housing'
+  orderQuantity?: number;
+  configSummary?: string;
+  formattedLine?: string;
+  selectedWattage?: string;
+  selectedShape?: string;
+  selectedBodyColor?: string;
+  selectedReflector?: string;
+  selectedCct?: string;
+  selectedDriver?: string;
+  customUnit?: string;
+}
+
+export interface ProductCompatibilityRule {
+  id: string;
+  wattage: string; // e.g. "18W" or "24W"
+  allowedCCTs: string[];
+  allowedDrivers?: string[];
+  cctDriverMap?: Record<string, string[]>;
+  notes?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ModelCctRule {
+  id: string;
+  modelNumber: string; // e.g. "101"
+  allowedCcts: string[]; // e.g. ["3K", "4K", "6K"]
+  notes?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ModelDriverRule {
+  id: string;
+  modelNumber: string; // e.g. "105"
+  allowedDrivers: string[]; // e.g. ["HPF Driver", "LPF Driver"]
+  notes?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface WattageCctRule {
+  id: string;
+  wattage: string; // e.g. "18W"
+  allowedCcts: string[]; // e.g. ["3K", "4K", "6K"]
+  notes?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CctDriverRule {
+  id: string;
+  cct: string; // e.g. "3 in 1"
+  allowedDrivers: string[]; // e.g. ["3 In 1 DRIVER"]
+  notes?: string;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ComprehensiveCompatibilityLogic {
+  modelCctRules: ModelCctRule[];
+  modelDriverRules: ModelDriverRule[];
+  wattageCctRules: WattageCctRule[];
+  cctDriverRules: CctDriverRule[];
+}
+

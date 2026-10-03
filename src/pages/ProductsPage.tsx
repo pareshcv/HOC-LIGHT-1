@@ -1,0 +1,661 @@
+import React, { useState, useMemo } from 'react';
+import { useCatalogue } from '../context/CatalogueContext';
+import { ProductCard } from '../components/ProductCard';
+import { 
+  Search, 
+  Filter, 
+  X, 
+  SlidersHorizontal, 
+  Grid, 
+  List, 
+  Zap, 
+  Check, 
+  Layers,
+  ArrowUpDown,
+  RotateCcw,
+  Factory,
+  Sparkles,
+  CheckCircle2,
+  Box,
+  Cpu
+} from 'lucide-react';
+
+interface ProductsPageProps {
+  onOpenProduct: (slugOrId: string) => void;
+  setCurrentView?: (view: string, slug?: string) => void;
+}
+
+export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCurrentView }) => {
+  const { 
+    products, 
+    categories, 
+    searchQuery, 
+    setSearchQuery, 
+    activeCategoryFilter, 
+    setActiveCategoryFilter,
+    activeDivisionFilter,
+    setActiveDivisionFilter,
+    openEnquiryModal 
+  } = useCatalogue();
+
+  // Filters State
+  const [selectedWattage, setSelectedWattage] = useState<string>('all');
+  const [selectedShape, setSelectedShape] = useState<string>('all');
+  const [selectedCct, setSelectedCct] = useState<string>('all');
+  const [selectedBodyColor, setSelectedBodyColor] = useState<string>('all');
+  const [selectedReflector, setSelectedReflector] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<string>('order'); // order, name, wattage, enquired
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+
+  // Extract unique filter options from active products
+  const activeProducts = useMemo(() => products.filter(p => p.status === 'active'), [products]);
+
+  const uniqueWattages = ['3W', '7W', '10W', '12W', '18W', '20W', '24W', '30W', '40W', '50W'];
+  const uniqueShapes = ['Round', 'Square', 'Rectangle'];
+  const uniqueCcts = ['3K', '4K', '5K', '6K', '3IN1', 'Tunable'];
+  const uniqueBodyColors = ['White', 'Black', 'Matt Black', 'Gun Black', 'Copper'];
+  const uniqueReflectors = ['Gun Black', 'Copper', 'Gold', 'Matt Black', 'White'];
+
+  // Filtered and Sorted products
+  const filteredProducts = useMemo(() => {
+    return activeProducts
+      .filter((p) => {
+        // Category Filter
+        if (activeCategoryFilter !== 'all' && p.categoryId !== activeCategoryFilter) {
+          return false;
+        }
+
+        // Search Query
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase().trim();
+          const inModel = p.modelNumber?.toLowerCase().includes(q);
+          const inName = p.name?.toLowerCase().includes(q);
+          const inCat = p.categoryName?.toLowerCase().includes(q);
+          const inWatt = p.wattage?.toLowerCase().includes(q);
+          const inDesc = p.description?.toLowerCase().includes(q);
+          const inSpecs = p.specifications?.some(s => s.value.toLowerCase().includes(q));
+          if (!inModel && !inName && !inCat && !inWatt && !inDesc && !inSpecs) {
+            return false;
+          }
+        }
+
+        // Wattage Filter
+        if (selectedWattage !== 'all') {
+          const hasWatt = p.wattage?.toUpperCase().includes(selectedWattage.toUpperCase()) ||
+            p.variants?.some(v => v.watt?.toUpperCase().includes(selectedWattage.toUpperCase()));
+          if (!hasWatt) return false;
+        }
+
+        // Shape Filter
+        if (selectedShape !== 'all') {
+          if (!p.shape?.toLowerCase().includes(selectedShape.toLowerCase())) {
+            return false;
+          }
+        }
+
+        // CCT Filter
+        if (selectedCct !== 'all') {
+          const hasCct = p.cct?.toUpperCase().includes(selectedCct.toUpperCase()) ||
+            p.variants?.some(v => v.cct?.toUpperCase().includes(selectedCct.toUpperCase()));
+          if (!hasCct) return false;
+        }
+
+        // Body Color Filter
+        if (selectedBodyColor !== 'all') {
+          if (!p.bodyColor?.toLowerCase().includes(selectedBodyColor.toLowerCase())) {
+            return false;
+          }
+        }
+
+        // Reflector Color Filter
+        if (selectedReflector !== 'all') {
+          if (!p.reflectorColor?.toLowerCase().includes(selectedReflector.toLowerCase())) {
+            return false;
+          }
+        }
+
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'name') return a.name.localeCompare(b.name);
+        if (sortBy === 'model') return a.modelNumber.localeCompare(b.modelNumber);
+        if (sortBy === 'enquired') return (b.enquiriesCount || 0) - (a.enquiriesCount || 0);
+        return (a.displayOrder || 99) - (b.displayOrder || 99);
+      });
+  }, [
+    activeProducts,
+    activeCategoryFilter,
+    searchQuery,
+    selectedWattage,
+    selectedShape,
+    selectedCct,
+    selectedBodyColor,
+    selectedReflector,
+    sortBy
+  ]);
+
+  const handleResetFilters = () => {
+    setActiveCategoryFilter('all');
+    setSelectedWattage('all');
+    setSelectedShape('all');
+    setSelectedCct('all');
+    setSelectedBodyColor('all');
+    setSelectedReflector('all');
+    setSearchQuery('');
+  };
+
+  const hasActiveFilters = 
+    activeCategoryFilter !== 'all' || 
+    selectedWattage !== 'all' || 
+    selectedShape !== 'all' || 
+    selectedCct !== 'all' || 
+    selectedBodyColor !== 'all' || 
+    selectedReflector !== 'all' || 
+    searchQuery !== '';
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 py-8 space-y-6" id="products-page">
+      {/* Page Header */}
+      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-10 border border-slate-800 shadow-xl relative overflow-hidden">
+        <div className="relative z-10 max-w-2xl space-y-3">
+          <span className="text-amber-400 font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5" />
+            <span>Master Catalogue Collection</span>
+          </span>
+          <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+            Explore All Products
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            Browse our complete range of architectural lighting fixtures, commercial downlights, cylinders, and SKD solutions. Every model is engineered in Surat and available in Finished Luminaire, Complete SKD Kit, or Aluminium Die-Casting Housing Only.
+          </p>
+        </div>
+      </div>
+
+      {/* Main Content Layout (Sidebar + Results) */}
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
+        {/* Left Filter Sidebar (Desktop) */}
+        <div className="hidden lg:block bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-6 sticky top-24">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
+              <SlidersHorizontal className="w-4 h-4 text-amber-600" />
+              <span>Filters</span>
+            </div>
+            {hasActiveFilters && (
+              <button
+                onClick={handleResetFilters}
+                className="text-xs text-amber-700 hover:text-amber-800 font-semibold flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Reset</span>
+              </button>
+            )}
+          </div>
+
+          {/* Categories */}
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+              Category
+            </label>
+            <div className="space-y-1 max-h-56 overflow-y-auto pr-1 text-xs">
+              <button
+                onClick={() => setActiveCategoryFilter('all')}
+                className={`w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between font-medium cursor-pointer ${
+                  activeCategoryFilter === 'all'
+                    ? 'bg-amber-100/80 text-amber-900 font-bold'
+                    : 'text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <span>All Categories</span>
+                <span className="text-[10px] text-slate-400">{activeProducts.length}</span>
+              </button>
+              {categories.map((cat) => {
+                const count = activeProducts.filter(p => p.categoryId === cat.id).length;
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => setActiveCategoryFilter(cat.id)}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between font-medium cursor-pointer ${
+                      activeCategoryFilter === cat.id
+                        ? 'bg-amber-100/80 text-amber-900 font-bold'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span className="truncate">{cat.name}</span>
+                    <span className="text-[10px] text-slate-400 ml-1">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Wattage Filter */}
+          <div className="space-y-2 pt-2 border-t border-slate-100">
+            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+              Wattage
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                onClick={() => setSelectedWattage('all')}
+                className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                  selectedWattage === 'all'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                All
+              </button>
+              {uniqueWattages.map(watt => (
+                <button
+                  key={watt}
+                  onClick={() => setSelectedWattage(watt === selectedWattage ? 'all' : watt)}
+                  className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                    selectedWattage === watt
+                      ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {watt}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Shape Filter */}
+          <div className="space-y-2 pt-2 border-t border-slate-100">
+            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+              Shape
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                onClick={() => setSelectedShape('all')}
+                className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                  selectedShape === 'all'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                All
+              </button>
+              {uniqueShapes.map(sh => (
+                <button
+                  key={sh}
+                  onClick={() => setSelectedShape(sh === selectedShape ? 'all' : sh)}
+                  className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                    selectedShape === sh
+                      ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {sh}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* CCT Filter */}
+          <div className="space-y-2 pt-2 border-t border-slate-100">
+            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+              Color Temperature (CCT)
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                onClick={() => setSelectedCct('all')}
+                className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                  selectedCct === 'all'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                All
+              </button>
+              {uniqueCcts.map(cct => (
+                <button
+                  key={cct}
+                  onClick={() => setSelectedCct(cct === selectedCct ? 'all' : cct)}
+                  className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                    selectedCct === cct
+                      ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {cct}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Reflector Color Filter */}
+          <div className="space-y-2 pt-2 border-t border-slate-100">
+            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+              Reflector Color
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                onClick={() => setSelectedReflector('all')}
+                className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                  selectedReflector === 'all'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                All
+              </button>
+              {uniqueReflectors.map(ref => (
+                <button
+                  key={ref}
+                  onClick={() => setSelectedReflector(ref === selectedReflector ? 'all' : ref)}
+                  className={`text-[11px] px-2 py-1 rounded-md border font-medium cursor-pointer ${
+                    selectedReflector === ref
+                      ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {ref}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Product Grid Area */}
+        <div className="lg:col-span-3 space-y-4">
+          {/* Top Control Bar */}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+            {/* Search Input */}
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search models, wattage, shape, CCT..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-hidden focus:border-amber-500"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Mobile Filter Toggle & Sort Selector */}
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setIsMobileFilterOpen(true)}
+                className="lg:hidden px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                id="mobile-filter-open-btn"
+              >
+                <Filter className="w-3.5 h-3.5" />
+                <span>Filters {hasActiveFilters && '•'}</span>
+              </button>
+
+              <div className="flex items-center gap-1 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1">
+                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400" />
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="bg-transparent text-xs font-semibold text-slate-800 outline-hidden cursor-pointer"
+                >
+                  <option value="order">Catalogue Order</option>
+                  <option value="name">Name (A-Z)</option>
+                  <option value="model">Model Number</option>
+                  <option value="enquired">Most Enquired</option>
+                </select>
+              </div>
+
+              {/* View toggle (Grid / List) */}
+              <div className="hidden sm:flex items-center bg-slate-100 p-0.5 rounded-xl border border-slate-200">
+                <button
+                  onClick={() => setViewMode('grid')}
+                  className={`p-1.5 rounded-lg ${viewMode === 'grid' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
+                  title="Grid View"
+                >
+                  <Grid className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setViewMode('list')}
+                  className={`p-1.5 rounded-lg ${viewMode === 'list' ? 'bg-white shadow-2xs text-slate-900' : 'text-slate-400 hover:text-slate-600'}`}
+                  title="List View"
+                >
+                  <List className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Results Count & Active Filter Pills */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs">
+            <div className="text-slate-600 font-medium">
+              Showing <strong className="text-slate-900 font-bold">{filteredProducts.length}</strong> of {activeProducts.length} products
+            </div>
+
+            {hasActiveFilters && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {activeCategoryFilter !== 'all' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-semibold">
+                    Category: {categories.find(c => c.id === activeCategoryFilter)?.name}
+                    <X className="w-3 h-3 cursor-pointer" onClick={() => setActiveCategoryFilter('all')} />
+                  </span>
+                )}
+                {selectedWattage !== 'all' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-semibold">
+                    Watt: {selectedWattage}
+                    <X className="w-3 h-3 cursor-pointer" onClick={() => setSelectedWattage('all')} />
+                  </span>
+                )}
+                {selectedShape !== 'all' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-semibold">
+                    Shape: {selectedShape}
+                    <X className="w-3 h-3 cursor-pointer" onClick={() => setSelectedShape('all')} />
+                  </span>
+                )}
+                {selectedCct !== 'all' && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-semibold">
+                    CCT: {selectedCct}
+                    <X className="w-3 h-3 cursor-pointer" onClick={() => setSelectedCct('all')} />
+                  </span>
+                )}
+                <button
+                  onClick={handleResetFilters}
+                  className="text-[11px] text-amber-700 hover:text-amber-800 font-bold ml-1 cursor-pointer"
+                >
+                  Clear All
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Products View */}
+          {filteredProducts.length === 0 ? (
+            <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 space-y-4">
+              <div className="w-16 h-16 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                <Search className="w-8 h-8" />
+              </div>
+              <h3 className="text-base font-bold text-slate-800">No products match your filter criteria</h3>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Try clearing selected filters, search terms, or explore our complete catalogue from the category menu.
+              </p>
+              <div>
+                <button
+                  onClick={handleResetFilters}
+                  className="px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  Reset All Filters
+                </button>
+              </div>
+            </div>
+          ) : viewMode === 'grid' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onOpenProduct={onOpenProduct}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredProducts.map((product) => (
+                <div
+                  key={product.id}
+                  onClick={() => onOpenProduct(product.slug)}
+                  className="bg-white rounded-2xl p-4 border border-slate-200 hover:border-amber-400 shadow-2xs hover:shadow-md transition-all flex flex-col sm:flex-row items-center justify-between gap-4 cursor-pointer"
+                >
+                  <div className="flex items-center gap-4 w-full sm:w-auto">
+                    <img
+                      src={product.mainImage}
+                      alt={product.name}
+                      className="w-20 h-20 object-contain bg-slate-50 rounded-xl border border-slate-100 p-1 shrink-0"
+                    />
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-extrabold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
+                          Model: {product.modelNumber}
+                        </span>
+                        <span className="text-xs text-slate-500">{product.categoryName}</span>
+                      </div>
+                      <h3 className="font-bold text-slate-900 text-base mt-1">
+                        {product.name}
+                      </h3>
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {product.wattage && (
+                          <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                            {product.wattage}
+                          </span>
+                        )}
+                        {product.shape && (
+                          <span className="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                            {product.shape}
+                          </span>
+                        )}
+                        {product.brightness && (
+                          <span className="text-[10px] bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded">
+                            {product.brightness}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openEnquiryModal(product);
+                      }}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer"
+                    >
+                      WhatsApp Enquiry
+                    </button>
+                    <button
+                      onClick={() => onOpenProduct(product.slug)}
+                      className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      Inspect Specs
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile Filters Slide-over Drawer */}
+      {isMobileFilterOpen && (
+        <div className="fixed inset-0 z-50 flex bg-slate-950/60 backdrop-blur-xs lg:hidden">
+          <div className="w-5/6 max-w-sm bg-white h-full overflow-y-auto p-5 space-y-6 shadow-2xl ml-auto animate-in slide-in-from-right duration-200">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="font-bold text-base text-slate-900 flex items-center gap-2">
+                <Filter className="w-4 h-4 text-amber-600" />
+                <span>Filter Products</span>
+              </div>
+              <button
+                onClick={() => setIsMobileFilterOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Mobile Categories */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                Category
+              </label>
+              <div className="space-y-1">
+                <button
+                  onClick={() => { setActiveCategoryFilter('all'); }}
+                  className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold ${
+                    activeCategoryFilter === 'all' ? 'bg-amber-100 text-amber-900' : 'text-slate-600'
+                  }`}
+                >
+                  All Categories
+                </button>
+                {categories.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => { setActiveCategoryFilter(c.id); }}
+                    className={`w-full text-left px-2.5 py-2 rounded-lg text-xs font-semibold ${
+                      activeCategoryFilter === c.id ? 'bg-amber-100 text-amber-900' : 'text-slate-600'
+                    }`}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Mobile Wattages */}
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                Wattage
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  onClick={() => setSelectedWattage('all')}
+                  className={`text-xs px-3 py-1.5 rounded-lg border ${selectedWattage === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700'}`}
+                >
+                  All
+                </button>
+                {uniqueWattages.map(w => (
+                  <button
+                    key={w}
+                    onClick={() => setSelectedWattage(w === selectedWattage ? 'all' : w)}
+                    className={`text-xs px-3 py-1.5 rounded-lg border ${selectedWattage === w ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-50 text-slate-700'}`}
+                  >
+                    {w}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="pt-6 border-t border-slate-100 space-y-2">
+              <button
+                onClick={() => setIsMobileFilterOpen(false)}
+                className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-md"
+              >
+                Apply Filters ({filteredProducts.length} Results)
+              </button>
+              <button
+                onClick={() => {
+                  handleResetFilters();
+                  setIsMobileFilterOpen(false);
+                }}
+                className="w-full py-2.5 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl"
+              >
+                Reset All Filters
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

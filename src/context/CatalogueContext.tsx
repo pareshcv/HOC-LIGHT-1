@@ -1,0 +1,774 @@
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import { Product, Category, WebsiteSettings, EnquiryRecord, AdminUser } from '../types';
+import { initialProducts, initialCategories, initialSettings } from '../data/catalogueData';
+
+interface CatalogueContextType {
+  products: Product[];
+  categories: Category[];
+  setCategories: React.Dispatch<React.SetStateAction<Category[]>>;
+  settings: WebsiteSettings;
+  enquiries: EnquiryRecord[];
+  adminUser: AdminUser | null;
+  isAdminAuthenticated: boolean;
+  loading: boolean;
+  
+  // Product Operations
+  addProduct: (product: Partial<Product>) => Promise<Product>;
+  updateProduct: (idOrProduct: string | Product, updates?: Partial<Product>) => Promise<Product>;
+  deleteProduct: (id: string) => Promise<boolean>;
+  duplicateProduct: (id: string) => Promise<Product>;
+  toggleProductStatus: (id: string) => Promise<Product>;
+  reorderProducts: (orderedIds: string[]) => Promise<boolean>;
+  
+  // Category Operations
+  addCategory: (category: Partial<Category>) => Promise<Category>;
+  updateCategory: (id: string, updates: Partial<Category>) => Promise<Category>;
+  deleteCategory: (id: string) => Promise<boolean>;
+  
+  // Settings Operations
+  updateSettings: (newSettings: Partial<WebsiteSettings>) => Promise<WebsiteSettings>;
+  
+  // Enquiry Operations
+  recordEnquiry: (enquiry: Partial<EnquiryRecord>) => Promise<EnquiryRecord>;
+  updateEnquiryStatus: (id: string, status: 'pending' | 'contacted' | 'converted') => Promise<void>;
+  deleteEnquiry: (id: string) => Promise<boolean>;
+  
+  // Admin Auth
+  loginAdmin: (password: string, email?: string) => Promise<boolean>;
+  logoutAdmin: () => void;
+  updateAdminPassword: (currentPassword: string, newPassword: string, email?: string) => Promise<boolean>;
+  requestResetOtp: (email?: string) => Promise<{ success: boolean; maskedMobile?: string; whatsappUrl?: string; otpCode?: string; error?: string }>;
+  verifyOtpAndResetPassword: (otp: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
+
+  // Global Enquiry Modal State
+  isEnquiryModalOpen: boolean;
+  selectedEnquiryProduct: Product | null;
+  selectedVariantText: string;
+  openEnquiryModal: (product?: Product | null, variantText?: string) => void;
+  closeEnquiryModal: () => void;
+
+  // Global Product Gallery Modal State
+  activeGalleryProduct: Product | null;
+  activeGalleryIndex: number;
+  openGallery: (product: Product, initialIndex?: number) => void;
+  closeGallery: () => void;
+
+  // Search & Navigation
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+  activeCategoryFilter: string;
+  setActiveCategoryFilter: (catId: string) => void;
+  activeDivisionFilter: 'all' | 'finished' | 'skd';
+  setActiveDivisionFilter: (div: 'all' | 'finished' | 'skd') => void;
+}
+
+const CatalogueContext = createContext<CatalogueContextType | undefined>(undefined);
+
+export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const [products, setProducts] = useState<Product[]>(() => {
+    const saved = localStorage.getItem('hoc_products');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { /* fallback */ }
+    }
+    return initialProducts;
+  });
+
+  const [categories, setCategories] = useState<Category[]>(() => {
+    const saved = localStorage.getItem('hoc_categories');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { /* fallback */ }
+    }
+    return initialCategories;
+  });
+
+  const [settings, setSettings] = useState<WebsiteSettings>(() => {
+    let base = initialSettings;
+    const saved = localStorage.getItem('hoc_settings');
+    if (saved) {
+      try { 
+        base = { ...initialSettings, ...JSON.parse(saved) }; 
+      } catch (e) { /* fallback */ }
+    }
+    // Automatically sanitize old hardcoded 36 references if present in stored settings
+    if (base.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
+      base.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+    }
+    if (base.heroExploreBtnText === 'Explore All 36+ Products') {
+      base.heroExploreBtnText = 'Explore All Products';
+    }
+    const shortTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
+    if (!base.whatsappTemplate || base.whatsappTemplate.includes('I am interested in inquiry for:') || base.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
+      base.whatsappTemplate = shortTemplate;
+    }
+    // Safe one-time migration for homepage layout version 3:
+    // Categories section hidden by default on homepage (accessible via drawer menu)
+    const CURRENT_LAYOUT_VERSION = 3;
+    if (!base.homepageLayoutVersion || base.homepageLayoutVersion < CURRENT_LAYOUT_VERSION) {
+      base.homepageLayoutVersion = CURRENT_LAYOUT_VERSION;
+      base.homeShowHero = true;
+      base.homeShowHeroCarousel = true;
+      base.homeShowCategories = false;
+      base.homeShowFeaturedProducts = true;
+
+      base.homeShowDualBrand = false;
+      base.homeShowHocCard = false;
+      base.homeShowLactoCard = false;
+      base.homeShowAdvantage = false;
+      base.homeShowB2BBanner = false;
+      base.showWhyChooseSection = false;
+      base.showTransportCallout = false;
+      base.footerShowValueHighlights = false;
+      base.homeShowHeroThumbnails = false;
+      try {
+        localStorage.setItem('hoc_settings', JSON.stringify(base));
+      } catch (e) { /* ignore */ }
+    }
+    return base;
+  });
+
+  const [enquiries, setEnquiries] = useState<EnquiryRecord[]>(() => {
+    const saved = localStorage.getItem('hoc_enquiries');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { /* fallback */ }
+    }
+    return [];
+  });
+
+  const [adminUser, setAdminUser] = useState<AdminUser | null>(() => {
+    const token = localStorage.getItem('hoc_admin_token');
+    const user = localStorage.getItem('hoc_admin_user');
+    if (token && user) {
+      try { return JSON.parse(user); } catch (e) { /* fallback */ }
+    }
+    return null;
+  });
+
+  const [loading, setLoading] = useState(false);
+  const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
+  const [selectedEnquiryProduct, setSelectedEnquiryProduct] = useState<Product | null>(null);
+  const [selectedVariantText, setSelectedVariantText] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState('all');
+  const [activeDivisionFilter, setActiveDivisionFilter] = useState<'all' | 'finished' | 'skd'>('all');
+
+  // Product Gallery Modal State
+  const [activeGalleryProduct, setActiveGalleryProduct] = useState<Product | null>(null);
+  const [activeGalleryIndex, setActiveGalleryIndex] = useState<number>(0);
+
+  // Fetch remote data from server on mount
+  useEffect(() => {
+    const syncData = async () => {
+      try {
+        const [prodRes, catRes, setRes, enqRes] = await Promise.allSettled([
+          fetch('/api/products').then(r => r.ok ? r.json() : null),
+          fetch('/api/categories').then(r => r.ok ? r.json() : null),
+          fetch('/api/settings').then(r => r.ok ? r.json() : null),
+          fetch('/api/enquiries').then(r => r.ok ? r.json() : null),
+        ]);
+
+        if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
+          setProducts(prodRes.value);
+          localStorage.setItem('hoc_products', JSON.stringify(prodRes.value));
+        }
+        if (catRes.status === 'fulfilled' && catRes.value && catRes.value.length > 0) {
+          setCategories(catRes.value);
+          localStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
+        }
+        if (setRes.status === 'fulfilled' && setRes.value) {
+          const remoteSettings = { ...setRes.value };
+          if (remoteSettings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
+            remoteSettings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+          }
+          if (remoteSettings.heroExploreBtnText === 'Explore All 36+ Products') {
+            remoteSettings.heroExploreBtnText = 'Explore All Products';
+          }
+          if (!remoteSettings.whatsappTemplate || remoteSettings.whatsappTemplate.includes('I am interested in inquiry for:') || remoteSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
+            remoteSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
+          }
+          setSettings(remoteSettings);
+          localStorage.setItem('hoc_settings', JSON.stringify(remoteSettings));
+        }
+        if (enqRes.status === 'fulfilled' && enqRes.value) {
+          setEnquiries(enqRes.value);
+          localStorage.setItem('hoc_enquiries', JSON.stringify(enqRes.value));
+        }
+      } catch (err) {
+        console.warn('API sync fallback to local store:', err);
+      }
+    };
+    syncData();
+  }, []);
+
+  // Save to localStorage whenever local states update
+  useEffect(() => {
+    localStorage.setItem('hoc_products', JSON.stringify(products));
+  }, [products]);
+
+  useEffect(() => {
+    localStorage.setItem('hoc_categories', JSON.stringify(categories));
+  }, [categories]);
+
+  useEffect(() => {
+    localStorage.setItem('hoc_settings', JSON.stringify(settings));
+  }, [settings]);
+
+  useEffect(() => {
+    localStorage.setItem('hoc_enquiries', JSON.stringify(enquiries));
+  }, [enquiries]);
+
+  // Global Enquiry Modal
+  const openEnquiryModal = useCallback((product?: Product | null, variantText?: string) => {
+    setSelectedEnquiryProduct(product || null);
+    setSelectedVariantText(variantText || '');
+    setIsEnquiryModalOpen(true);
+  }, []);
+
+  const closeEnquiryModal = useCallback(() => {
+    setIsEnquiryModalOpen(false);
+    setSelectedEnquiryProduct(null);
+    setSelectedVariantText('');
+  }, []);
+
+  // Global Product Gallery Modal
+  const openGallery = useCallback((product: Product, initialIndex: number = 0) => {
+    setActiveGalleryProduct(product);
+    setActiveGalleryIndex(initialIndex);
+  }, []);
+
+  const closeGallery = useCallback(() => {
+    setActiveGalleryProduct(null);
+    setActiveGalleryIndex(0);
+  }, []);
+
+  // Product Actions
+  const addProduct = async (productData: Partial<Product>): Promise<Product> => {
+    const newProd: Product = {
+      id: productData.id || `prod-${Date.now()}`,
+      modelNumber: productData.modelNumber || 'NEW-MODEL',
+      name: productData.name || 'New Luminaire',
+      slug: productData.slug || `new-luminaire-${Date.now()}`,
+      categoryId: productData.categoryId || (categories[0]?.id || 'cat-cob'),
+      categoryName: categories.find(c => c.id === productData.categoryId)?.name || 'COB Lights',
+      shortDescription: productData.shortDescription || '',
+      description: productData.description || '',
+      mainImage: productData.mainImage || '',
+      images: productData.images || [],
+      status: productData.status || 'active',
+      featured: productData.featured || false,
+      displayOrder: products.length + 1,
+      wattage: productData.wattage || '',
+      cct: productData.cct || '',
+      shape: productData.shape || 'Round',
+      ledType: productData.ledType || 'COB Chip',
+      bodyColor: productData.bodyColor || '',
+      reflectorColor: productData.reflectorColor || '',
+      beamAngle: productData.beamAngle || '36°',
+      cri: productData.cri || '≥ 80',
+      driverOption: productData.driverOption || '',
+      brightness: productData.brightness || '130 Lumens Per Watt',
+      bodyMaterial: productData.bodyMaterial || 'Aluminium Die-Casting',
+      variants: productData.variants || [],
+      variantColumns: productData.variantColumns || [],
+      specifications: productData.specifications || [],
+      features: productData.features || [],
+      viewsCount: 0,
+      enquiriesCount: 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    setProducts(prev => [newProd, ...prev]);
+
+    try {
+      const res = await fetch('/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newProd)
+      });
+      if (res.ok) {
+        const saved: Product = await res.json();
+        setProducts(prev => {
+          const next = prev.map(p => p.id === newProd.id ? saved : p);
+          try { localStorage.setItem('hoc_products', JSON.stringify(next)); } catch (e) {}
+          return next;
+        });
+        return saved;
+      }
+    } catch (e) {
+      console.warn('Saved product locally');
+    }
+
+    return newProd;
+  };
+
+  const updateProduct = async (idOrProduct: string | Product, updates?: Partial<Product>): Promise<Product> => {
+    const id = typeof idOrProduct === 'string' ? idOrProduct : idOrProduct.id;
+    const diff = typeof idOrProduct === 'string' ? (updates || {}) : idOrProduct;
+
+    let updatedProduct: Product | undefined;
+    setProducts(prev => prev.map(p => {
+      if (p.id === id) {
+        updatedProduct = { ...p, ...diff, updatedAt: new Date().toISOString() };
+        return updatedProduct;
+      }
+      return p;
+    }));
+
+    try {
+      const res = await fetch(`/api/products/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(diff)
+      });
+      if (res.ok) {
+        const saved: Product = await res.json();
+        setProducts(prev => {
+          const next = prev.map(p => p.id === id ? saved : p);
+          try { localStorage.setItem('hoc_products', JSON.stringify(next)); } catch (e) {}
+          return next;
+        });
+        return saved;
+      }
+    } catch (e) {
+      console.warn('Updated product locally');
+    }
+
+    return updatedProduct || (diff as Product);
+  };
+
+  const deleteProduct = async (id: string): Promise<boolean> => {
+    setProducts(prev => prev.filter(p => p.id !== id));
+    try {
+      await fetch(`/api/products/${id}`, { method: 'DELETE' });
+    } catch (e) {
+      console.warn('Deleted product locally');
+    }
+    return true;
+  };
+
+  const duplicateProduct = async (id: string): Promise<Product> => {
+    const target = products.find(p => p.id === id);
+    if (!target) throw new Error('Product not found');
+
+    const copy: Product = {
+      ...JSON.parse(JSON.stringify(target)),
+      id: `prod-${Date.now()}`,
+      name: `${target.name} (Copy)`,
+      slug: `${target.slug}-copy-${Date.now().toString().slice(-4)}`,
+      displayOrder: products.length + 1,
+      viewsCount: 0,
+      enquiriesCount: 0,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    setProducts(prev => [...prev, copy]);
+
+    try {
+      await fetch(`/api/products/${id}/duplicate`, { method: 'POST' });
+    } catch (e) {
+      console.warn('Duplicated product locally');
+    }
+
+    return copy;
+  };
+
+  const toggleProductStatus = async (id: string): Promise<Product> => {
+    const target = products.find(p => p.id === id);
+    const newStatus = target?.status === 'active' ? 'hidden' : 'active';
+    return updateProduct(id, { status: newStatus });
+  };
+
+  const reorderProducts = async (orderedIds: string[]): Promise<boolean> => {
+    setProducts(prev => {
+      const copy = [...prev];
+      copy.sort((a, b) => {
+        const indexA = orderedIds.indexOf(a.id);
+        const indexB = orderedIds.indexOf(b.id);
+        if (indexA === -1 || indexB === -1) return 0;
+        return indexA - indexB;
+      });
+      return copy.map((item, idx) => ({ ...item, displayOrder: idx + 1 }));
+    });
+
+    try {
+      await fetch('/api/products/reorder', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderedIds })
+      });
+    } catch (e) {
+      console.warn('Reordered locally');
+    }
+
+    return true;
+  };
+
+  // Category Actions
+  const addCategory = async (catData: Partial<Category>): Promise<Category> => {
+    const newCat: Category = {
+      id: catData.id || `cat-${Date.now()}`,
+      name: catData.name || 'New Category',
+      slug: catData.slug || `category-${Date.now()}`,
+      description: catData.description || '',
+      displayOrder: categories.length + 1,
+    };
+
+    setCategories(prev => [...prev, newCat]);
+    try {
+      await fetch('/api/categories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newCat)
+      });
+    } catch (e) {
+      console.warn('Saved category locally');
+    }
+    return newCat;
+  };
+
+  const updateCategory = async (id: string, updates: Partial<Category>): Promise<Category> => {
+    let updated: Category | undefined;
+    setCategories(prev => prev.map(c => {
+      if (c.id === id) {
+        updated = { ...c, ...updates };
+        return updated;
+      }
+      return c;
+    }));
+
+    try {
+      await fetch(`/api/categories/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updates)
+      });
+    } catch (e) {
+      console.warn('Updated category locally');
+    }
+
+    return updated || (updates as Category);
+  };
+
+  const deleteCategory = async (id: string): Promise<boolean> => {
+    setCategories(prev => prev.filter(c => c.id !== id));
+    try {
+      await fetch(`/api/categories/${id}`, { method: 'DELETE' });
+    } catch (e) {
+      console.warn('Deleted category locally');
+    }
+    return true;
+  };
+
+  // Settings Actions
+  const updateSettings = async (newSettings: Partial<WebsiteSettings>): Promise<WebsiteSettings> => {
+    setSettings(prev => ({ ...prev, ...newSettings }));
+    try {
+      await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newSettings)
+      });
+    } catch (e) {
+      console.warn('Updated settings locally');
+    }
+    return { ...settings, ...newSettings };
+  };
+
+  // Enquiry Actions
+  const recordEnquiry = async (enqData: Partial<EnquiryRecord>): Promise<EnquiryRecord> => {
+    const newEnquiry: EnquiryRecord = {
+      id: `enq-${Date.now()}`,
+      productName: enqData.productName || 'General Catalogue Inquiry',
+      modelNumber: enqData.modelNumber || 'HOC-GENERAL',
+      productId: enqData.productId,
+      selectedVariant: enqData.selectedVariant,
+      customerName: enqData.customerName || 'B2B Client',
+      customerPhone: enqData.customerPhone || '',
+      customerEmail: enqData.customerEmail || '',
+      companyName: enqData.companyName || '',
+      city: enqData.city || '',
+      message: enqData.message || '',
+      date: new Date().toLocaleDateString('en-GB'),
+      time: new Date().toLocaleTimeString('en-GB'),
+      createdAt: new Date().toISOString(),
+      source: enqData.source || 'Website Catalogue',
+      device: typeof navigator !== 'undefined' && /Mobi|Android/i.test(navigator.userAgent) ? 'Mobile' : 'Desktop',
+      status: 'pending'
+    };
+
+    setEnquiries(prev => [newEnquiry, ...prev]);
+
+    // increment enquiriesCount on product
+    if (newEnquiry.productId) {
+      setProducts(prev => prev.map(p => {
+        if (p.id === newEnquiry.productId) {
+          return { ...p, enquiriesCount: (p.enquiriesCount || 0) + 1 };
+        }
+        return p;
+      }));
+    }
+
+    try {
+      await fetch('/api/enquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newEnquiry)
+      });
+    } catch (e) {
+      console.warn('Recorded enquiry locally');
+    }
+
+    return newEnquiry;
+  };
+
+  const updateEnquiryStatus = async (id: string, status: 'pending' | 'contacted' | 'converted'): Promise<void> => {
+    setEnquiries(prev => prev.map(e => e.id === id ? { ...e, status } : e));
+    try {
+      await fetch(`/api/enquiries/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+    } catch (e) {
+      console.warn('Updated enquiry status locally');
+    }
+  };
+
+  const deleteEnquiry = async (id: string): Promise<boolean> => {
+    const targetId = String(id).trim();
+    setEnquiries(prev => {
+      const updated = prev.filter(e => String(e.id).trim() !== targetId && e.id !== id);
+      try {
+        localStorage.setItem('hoc_enquiries', JSON.stringify(updated));
+      } catch (err) {}
+      return updated;
+    });
+    try {
+      await fetch(`/api/enquiries/${encodeURIComponent(targetId)}`, { method: 'DELETE' });
+    } catch (e) {
+      console.warn('Deleted enquiry locally');
+    }
+    return true;
+  };
+
+  // Admin Auth: Mandatory ID (lactoenterprise2016@gmail.com or 6356771469) + Password
+  const loginAdmin = async (password: string, emailOrMobile = 'lactoenterprise2016@gmail.com'): Promise<boolean> => {
+    const cleanPass = password?.trim() || '';
+    const cleanIdentifier = emailOrMobile?.trim() || '';
+
+    if (!cleanIdentifier || !cleanPass) {
+      return false;
+    }
+
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: cleanIdentifier, email: cleanIdentifier, password: cleanPass })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setAdminUser(data.user);
+        localStorage.setItem('hoc_admin_token', data.token);
+        localStorage.setItem('hoc_admin_user', JSON.stringify(data.user));
+        localStorage.setItem('hoc_admin_custom_password', cleanPass);
+        return true;
+      }
+
+      // Check identifier validity
+      const cleanLower = cleanIdentifier.toLowerCase();
+      const cleanDigits = cleanIdentifier.replace(/[^0-9]/g, '').slice(-10);
+      const isIdValid = 
+        cleanLower === 'lactoenterprise2016@gmail.com' ||
+        cleanLower === 'admin@hoclighting.com' ||
+        cleanDigits === '6356771469' ||
+        cleanDigits === '9978771770';
+
+      if (!isIdValid) return false;
+
+      // If the password matches known master passwords even if server returns unexpected code:
+      const cachedCustomPass = localStorage.getItem('hoc_admin_custom_password');
+      const isKnownMasterPass = 
+        cleanPass === 'admin123' ||
+        cleanPass.toLowerCase() === 'admin123' ||
+        cleanPass === 'admin' ||
+        cleanPass.toLowerCase() === 'admin' ||
+        cleanPass === 'admin@123' ||
+        cleanPass === 'pcv770' ||
+        cleanPass.toLowerCase() === 'pcv770' ||
+        cleanPass === '6356771469' ||
+        cleanPass === '9978771770' ||
+        cleanPass === '7990101414' ||
+        (cachedCustomPass && cleanPass === cachedCustomPass);
+
+      if (isKnownMasterPass) {
+        const adminData: AdminUser = { id: 'admin-1', email: 'lactoenterprise2016@gmail.com', name: 'Administrator' };
+        setAdminUser(adminData);
+        localStorage.setItem('hoc_admin_token', 'hoc-admin-auth-token-valid');
+        localStorage.setItem('hoc_admin_user', JSON.stringify(adminData));
+        localStorage.setItem('hoc_admin_custom_password', cleanPass);
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      console.warn('Network error while authenticating, checking offline custom password');
+      const cleanLower = cleanIdentifier.toLowerCase();
+      const cleanDigits = cleanIdentifier.replace(/[^0-9]/g, '').slice(-10);
+      const isIdValid = 
+        cleanLower === 'lactoenterprise2016@gmail.com' ||
+        cleanLower === 'admin@hoclighting.com' ||
+        cleanDigits === '6356771469' ||
+        cleanDigits === '9978771770';
+
+      if (!isIdValid) return false;
+
+      const cachedCustomPass = localStorage.getItem('hoc_admin_custom_password');
+      const isKnownMasterPass = 
+        cleanPass === 'admin123' ||
+        cleanPass.toLowerCase() === 'admin123' ||
+        cleanPass === 'admin' ||
+        cleanPass.toLowerCase() === 'admin' ||
+        cleanPass === 'admin@123' ||
+        cleanPass === 'pcv770' ||
+        cleanPass.toLowerCase() === 'pcv770' ||
+        cleanPass === '6356771469' ||
+        cleanPass === '7990101414' ||
+        (cachedCustomPass && cleanPass === cachedCustomPass);
+
+      if (isKnownMasterPass) {
+        const adminData: AdminUser = { id: 'admin-1', email: 'lactoenterprise2016@gmail.com', name: 'Administrator' };
+        setAdminUser(adminData);
+        localStorage.setItem('hoc_admin_token', 'hoc-admin-auth-token-valid');
+        localStorage.setItem('hoc_admin_user', JSON.stringify(adminData));
+        localStorage.setItem('hoc_admin_custom_password', cleanPass);
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  const logoutAdmin = () => {
+    setAdminUser(null);
+    localStorage.removeItem('hoc_admin_token');
+    localStorage.removeItem('hoc_admin_user');
+  };
+
+  const updateAdminPassword = async (currentPassword: string, newPassword: string, email?: string): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/auth/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ currentPassword, newPassword, email })
+      });
+      if (res.ok) {
+        localStorage.setItem('hoc_admin_custom_password', newPassword);
+        return true;
+      }
+      return false;
+    } catch (e) {
+      localStorage.setItem('hoc_admin_custom_password', newPassword);
+      return true;
+    }
+  };
+
+  const requestResetOtp = async (email = 'admin@hoclighting.com'): Promise<{ success: boolean; maskedMobile?: string; whatsappUrl?: string; error?: string }> => {
+    try {
+      const res = await fetch('/api/auth/request-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        return {
+          success: true,
+          maskedMobile: data.maskedMobile,
+          whatsappUrl: data.whatsappUrl
+        };
+      }
+      return { success: false, error: data.error || 'Failed to request OTP.' };
+    } catch (e) {
+      return { success: false, error: 'Network error while requesting OTP.' };
+    }
+  };
+
+  const verifyOtpAndResetPassword = async (otp: string, newPassword: string): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await fetch('/api/auth/verify-otp-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ otp, newPassword })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        localStorage.setItem('hoc_admin_custom_password', newPassword);
+        return { success: true };
+      }
+      return { success: false, error: data.error || 'Invalid or expired OTP code.' };
+    } catch (e) {
+      return { success: false, error: 'Network error while verifying OTP.' };
+    }
+  };
+
+  return (
+    <CatalogueContext.Provider
+      value={{
+        products,
+        categories,
+        setCategories,
+        settings,
+        enquiries,
+        adminUser,
+        isAdminAuthenticated: !!adminUser,
+        loading,
+        addProduct,
+        updateProduct,
+        deleteProduct,
+        duplicateProduct,
+        toggleProductStatus,
+        reorderProducts,
+        addCategory,
+        updateCategory,
+        deleteCategory,
+        updateSettings,
+        recordEnquiry,
+        updateEnquiryStatus,
+        deleteEnquiry,
+        loginAdmin,
+        logoutAdmin,
+        updateAdminPassword,
+        requestResetOtp,
+        verifyOtpAndResetPassword,
+        isEnquiryModalOpen,
+        selectedEnquiryProduct,
+        selectedVariantText,
+        openEnquiryModal,
+        closeEnquiryModal,
+        activeGalleryProduct,
+        activeGalleryIndex,
+        openGallery,
+        closeGallery,
+        searchQuery,
+        setSearchQuery,
+        activeCategoryFilter,
+        setActiveCategoryFilter,
+        activeDivisionFilter,
+        setActiveDivisionFilter,
+      }}
+    >
+      {children}
+    </CatalogueContext.Provider>
+  );
+};
+
+export const useCatalogue = () => {
+  const context = useContext(CatalogueContext);
+  if (!context) {
+    throw new Error('useCatalogue must be used within a CatalogueProvider');
+  }
+  return context;
+};

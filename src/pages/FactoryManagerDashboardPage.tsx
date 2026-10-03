@@ -1,0 +1,960 @@
+import React, { useState, useEffect } from 'react';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { OrderRecord } from '../types';
+import { 
+  Factory, 
+  Layers, 
+  Boxes, 
+  CheckCircle2, 
+  Clock, 
+  Search, 
+  Truck, 
+  Eye, 
+  AlertCircle, 
+  Filter,
+  Check,
+  X,
+  FileText,
+  Package,
+  Wrench,
+  ShieldCheck,
+  ChevronRight,
+  ArrowRight,
+  Building2,
+  Phone,
+  ExternalLink
+} from 'lucide-react';
+import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
+import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
+import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
+
+export interface FactoryManagerDashboardPageProps {
+  setCurrentView?: (view: string, slug?: string) => void;
+  embeddedInAdmin?: boolean;
+}
+
+export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPageProps> = ({ 
+  setCurrentView,
+  embeddedInAdmin = false
+}) => {
+  const { memberUser, logout } = useCustomerAuth();
+
+  const [activeNavTab, setActiveNavTab] = useState<string>('new_orders');
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [syncing, setSyncing] = useState(false);
+
+  // Active stage filter within selected pipeline (default to first active step, not 'all')
+  const [activeProdStage, setActiveProdStage] = useState<string>('order_confirmed');
+  const [activeSkdStage, setActiveSkdStage] = useState<string>('material_skd');
+
+  // Routing Modal for New Orders ([PRODUCTION LINE] vs [RAW MATERIAL/SKD LINE])
+  const [routingOrder, setRoutingOrder] = useState<OrderRecord | null>(null);
+  const [selectedDivision, setSelectedDivision] = useState<'PRODUCTION_LINE' | 'RAW_MATERIAL'>('PRODUCTION_LINE');
+  const [routingNotes, setRoutingNotes] = useState('');
+  const [routingSubmitting, setRoutingSubmitting] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState('');
+
+  // Selected Order Detail Inspection Modal
+  const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
+
+  const fetchOrders = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch('/api/orders');
+      if (res.ok) {
+        const data = await res.json();
+        setOrders(data || []);
+      }
+    } catch (e) {
+      console.error('Error fetching factory orders:', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOrders();
+  }, []);
+
+  const handleSyncData = async () => {
+    setSyncing(true);
+    await fetchOrders();
+    setSyncing(false);
+  };
+
+  // Filter datasets
+  // Core Rule: Orders without factoryDivision or in new_order are "New Orders"
+  const newOrders = orders.filter(o => 
+    !o.factoryDivision || o.factoryStage === 'new_order'
+  );
+
+  const productionLineOrders = orders.filter(o => 
+    o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION'
+  );
+
+  const skdLineOrders = orders.filter(o => 
+    o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD'
+  );
+
+  const completedOrders = orders.filter(o => 
+    o.orderStatus === 'completed' || o.factoryStage === 'completed'
+  );
+
+  // Production Line Stages (all at the end)
+  const prodStages: PipelineStageTabItem[] = [
+    { id: 'order_confirmed', label: '1. Accepted', count: productionLineOrders.filter(o => o.factoryStage === 'order_confirmed').length },
+    { id: 'material_requested', label: '2. Ready Stock Check', count: productionLineOrders.filter(o => o.factoryStage === 'material_requested').length },
+    { id: 'material_issued', label: '3. Material Issued', count: productionLineOrders.filter(o => o.factoryStage === 'material_issued').length },
+    { id: 'in_production', label: '4. In Production', count: productionLineOrders.filter(o => o.factoryStage === 'in_production').length },
+    { id: 'qc_inspection', label: '5. QC Check', count: productionLineOrders.filter(o => o.factoryStage === 'qc_inspection').length },
+    { id: 'packing', label: '6. Packing', count: productionLineOrders.filter(o => o.factoryStage === 'packing').length },
+    { id: 'dispatch', label: '7. Delivery / Dispatch', count: productionLineOrders.filter(o => o.factoryStage === 'dispatch').length },
+    { id: 'completed', label: '8. Completed ✓', count: productionLineOrders.filter(o => o.factoryStage === 'completed').length },
+    { id: 'all', label: 'All Orders', count: productionLineOrders.length }
+  ];
+
+  // SKD Line Stages (all at the end)
+  const skdStages: PipelineStageTabItem[] = [
+    { id: 'material_skd', label: '1. Accepted', count: skdLineOrders.filter(o => o.factoryStage === 'material_skd').length },
+    { id: 'store_issue', label: '2. Material Issue', count: skdLineOrders.filter(o => o.materialStatus === 'PENDING' || o.factoryStage === 'material_skd').length },
+    { id: 'packing', label: '3. Packing', count: skdLineOrders.filter(o => o.factoryStage === 'packing').length },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', count: skdLineOrders.filter(o => o.factoryStage === 'dispatch').length },
+    { id: 'completed', label: '5. Completed ✓', count: skdLineOrders.filter(o => o.factoryStage === 'completed').length },
+    { id: 'all', label: 'All SKD', count: skdLineOrders.length }
+  ];
+
+  // Pipeline distribution cards matching Screenshot 2
+  const distributionCards: DistributionCardItem[] = [
+    { id: 'new', label: '1. New Orders', count: newOrders.length, colorClass: 'text-amber-600' },
+    { id: 'prod_active', label: '2. In Production', count: productionLineOrders.filter(o => o.factoryStage === 'in_production').length, colorClass: 'text-blue-600' },
+    { id: 'qc', label: '3. QC Inspection', count: productionLineOrders.filter(o => o.factoryStage === 'qc_inspection').length, colorClass: 'text-indigo-600' },
+    { id: 'skd_queue', label: '4. Store SKD Queue', count: skdLineOrders.filter(o => o.factoryStage === 'material_skd' || o.factoryStage === 'packing').length, colorClass: 'text-purple-600' },
+    { id: 'packing', label: '5. Packaging', count: orders.filter(o => o.factoryStage === 'packing').length, colorClass: 'text-pink-600' },
+    { id: 'dispatch', label: '6. Dispatch Ready', count: orders.filter(o => o.factoryStage === 'dispatch').length, colorClass: 'text-rose-600' },
+    { id: 'completed', label: '7. Delivered ✓', count: completedOrders.length, colorClass: 'text-emerald-600' },
+    { id: 'total', label: '8. Total Orders', count: orders.length, colorClass: 'text-slate-800' }
+  ];
+
+  // Sidebar Nav Items (First tab is always New Orders, All Orders is shifted to last)
+  const navItems: NavItem[] = [
+    { id: 'new_orders', label: '1. New Incoming Orders', icon: Clock, badge: newOrders.length > 0 ? newOrders.length : undefined },
+    { id: 'production_line', label: '2. Production Line Pipeline', icon: Factory, badge: productionLineOrders.length },
+    { id: 'skd_line', label: '3. Raw Material / SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
+    { id: 'completed', label: '4. Completed Deliveries', icon: CheckCircle2, badge: completedOrders.length },
+    { id: 'all_orders', label: '5. All Factory Orders', icon: Layers, badge: orders.length }
+  ];
+
+  // Execute Division Routing
+  const handleConfirmRouting = async () => {
+    if (!routingOrder) return;
+    setRoutingSubmitting(true);
+    setFeedbackMsg('');
+
+    try {
+      const res = await fetch(`/api/orders/${routingOrder.id}/route-division`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          division: selectedDivision,
+          notes: routingNotes,
+          updatedBy: memberUser?.name || 'Kishore Patel (Factory Head)'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to route order');
+
+      setFeedbackMsg(`Order successfully routed to ${selectedDivision === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)'}!`);
+      setRoutingOrder(null);
+      await fetchOrders();
+      setActiveNavTab(selectedDivision === 'PRODUCTION_LINE' ? 'production_line' : 'skd_line');
+    } catch (err: any) {
+      alert(err.message || 'Error routing order');
+    } finally {
+      setRoutingSubmitting(false);
+    }
+  };
+
+  // Determine which orders list to show based on active nav tab and stage filter
+  let displayedOrders: OrderRecord[] = [];
+  if (activeNavTab === 'new_orders') {
+    displayedOrders = newOrders;
+  } else if (activeNavTab === 'production_line') {
+    displayedOrders = activeProdStage === 'all' 
+      ? productionLineOrders 
+      : productionLineOrders.filter(o => o.factoryStage === activeProdStage);
+  } else if (activeNavTab === 'skd_line') {
+    displayedOrders = activeSkdStage === 'all'
+      ? skdLineOrders
+      : skdLineOrders.filter(o => o.factoryStage === activeSkdStage);
+  } else if (activeNavTab === 'completed') {
+    displayedOrders = completedOrders;
+  } else if (activeNavTab === 'all_orders') {
+    displayedOrders = orders;
+  }
+
+  if (searchQuery.trim()) {
+    const q = searchQuery.toLowerCase();
+    displayedOrders = displayedOrders.filter(o => 
+      (o.masterOrderId && o.masterOrderId.toLowerCase().includes(q)) ||
+      (o.customerShopName && o.customerShopName.toLowerCase().includes(q)) ||
+      (o.customerName && o.customerName.toLowerCase().includes(q)) ||
+      (o.customerCity && o.customerCity.toLowerCase().includes(q)) ||
+      (o.items && o.items.some(i => i.modelNumber.toLowerCase().includes(q) || i.productName.toLowerCase().includes(q)))
+    );
+  }
+
+  return (
+    <OperationalDashboardLayout
+      departmentTitle="Factory Operations"
+      departmentCode="HOC-FM-101"
+      userName={memberUser?.name || 'Kishore Patel (Factory Head)'}
+      userEmployeeId="HOC-FM-101"
+      userMobile="9909922052"
+      navItems={navItems}
+      activeNavTab={activeNavTab}
+      onSelectNavTab={(tab) => setActiveNavTab(tab)}
+      onSyncData={handleSyncData}
+      onLogout={logout}
+      syncing={syncing}
+      embeddedInAdmin={embeddedInAdmin}
+    >
+      {/* KPI Distribution Cards (Screenshot 2 Match) */}
+      <PipelineDistributionCards
+        title="Factory Pipeline Distribution"
+        cards={distributionCards}
+        onSelectCard={(id) => {
+          if (id === 'new') setActiveNavTab('new_orders');
+          else if (id === 'prod_active' || id === 'qc') setActiveNavTab('production_line');
+          else if (id === 'skd_queue') setActiveNavTab('skd_line');
+          else if (id === 'completed') setActiveNavTab('completed');
+          else setActiveNavTab('production_line');
+        }}
+      />
+
+      {/* Main Content Card (Optimized for 1-2mm mobile screen margins) */}
+      <div className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
+        {/* Pipeline Stage Bar */}
+        {activeNavTab === 'production_line' && (
+          <PipelineStageTabs
+            title="Production Line Pipeline"
+            totalCount={productionLineOrders.length}
+            stages={prodStages}
+            activeStageId={activeProdStage}
+            onSelectStage={(s) => setActiveProdStage(s)}
+          />
+        )}
+
+        {activeNavTab === 'skd_line' && (
+          <PipelineStageTabs
+            title="Raw Material / SKD Line Pipeline"
+            totalCount={skdLineOrders.length}
+            stages={skdStages}
+            activeStageId={activeSkdStage}
+            onSelectStage={(s) => setActiveSkdStage(s)}
+          />
+        )}
+
+        {activeNavTab === 'new_orders' && (
+          <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+            <div>
+              <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+                New Incoming Orders (Pending Route)
+              </h3>
+              <p className="text-xs text-amber-600 font-semibold mt-0.5">
+                Every WON order from Sales Reps requires routing to either Production Line or SKD Line.
+              </p>
+            </div>
+            <span className="text-xs font-semibold text-slate-500">
+              Total: <strong className="text-slate-900 font-mono">{newOrders.length}</strong> New
+            </span>
+          </div>
+        )}
+
+        {activeNavTab === 'completed' && (
+          <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+            <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+              Completed Deliveries & Archive
+            </h3>
+            <span className="text-xs font-semibold text-slate-500">
+              Total: <strong className="text-slate-900 font-mono">{completedOrders.length}</strong> Finished
+            </span>
+          </div>
+        )}
+
+        {activeNavTab === 'all_orders' && (
+          <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+            <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+              All Factory Operations Orders
+            </h3>
+            <span className="text-xs font-semibold text-slate-500">
+              Total: <strong className="text-slate-900 font-mono">{orders.length}</strong> Master Orders
+            </span>
+          </div>
+        )}
+
+        {/* Search & Filter Toolbar */}
+        <div className="flex items-center gap-3 pt-1">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search by Master Order #, Client, City, or Product Model..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:border-amber-400 focus:outline-hidden transition-all"
+            />
+          </div>
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+
+        {/* Orders List / Empty State */}
+        {displayedOrders.length === 0 ? (
+          <div className="border-2 border-dashed border-slate-200 rounded-2xl p-10 text-center space-y-2 bg-slate-50/50">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
+              <Package className="w-6 h-6" />
+            </div>
+            <p className="text-sm font-bold text-slate-700">No orders found in this view</p>
+            <p className="text-xs text-slate-400">
+              {activeNavTab === 'new_orders'
+                ? 'All incoming sales orders have been routed to their respective factory lines.'
+                : 'Orders will appear here as they advance through factory operations.'}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-3 pt-1">
+            {displayedOrders.map((order) => {
+              const masterId = order.id;
+              const isNew = !order.factoryDivision || activeNavTab === 'new_orders';
+
+              return (
+                <div
+                  key={order.id}
+                  className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3"
+                >
+                  {/* Top Bar: Order ID, Division Badge & Status */}
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-black text-sm text-amber-600 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                        #{masterId}
+                      </span>
+                      {(() => {
+                        const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD';
+                        const isProd = order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION';
+                        
+                        if (isSkd) {
+                          return (
+                            <span className="text-xs font-black uppercase px-3 py-0.5 rounded-full shadow-xs tracking-wider bg-blue-600 text-white">
+                              SKD
+                            </span>
+                          );
+                        } else if (isProd || order.factoryStage) {
+                          return (
+                            <span className="text-xs font-black uppercase px-3 py-0.5 rounded-full shadow-xs tracking-wider bg-red-600 text-white">
+                              Finish
+                            </span>
+                          );
+                        } else {
+                          return (
+                            <span className="text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                              Pending
+                            </span>
+                          );
+                        }
+                      })()}
+                      <span className="text-[10px] font-bold text-slate-400 font-mono">
+                        {order.date} {order.time}
+                      </span>
+                    </div>
+
+                    {/* Active & Rejected Items Calculations */}
+                    {(() => {
+                      const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+                      const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
+                      const activeOrderedQty = activeItems.length > 0 
+                        ? activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+                        : (order.totalOrderedQty || 100);
+
+                      return (
+                        <>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-black text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg">
+                              {activeOrderedQty} Units Deliverable {rejectedItems.length > 0 && <span className="text-rose-600 font-semibold">({rejectedItems.length} rejected)</span>}
+                            </span>
+                            <button
+                              onClick={() => setInspectingOrder(order)}
+                              className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95"
+                              title="View complete specifications and order line items"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>View Full Order Details</span>
+                            </button>
+                          </div>
+                        </>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Client Info & Sales Rep */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-2 text-xs bg-slate-50 p-2 sm:p-2.5 rounded-xl border border-slate-100">
+                    <div>
+                      <span className="text-[10px] text-slate-400 font-semibold block">Client / Shop</span>
+                      <strong className="text-slate-900">{order.customerShopName || order.customerName || 'Trade Buyer'}</strong>
+                      <span className="text-slate-500 block text-[11px]">{order.customerCity || 'Surat'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 font-semibold block">Sales Representative</span>
+                      <span className="text-slate-800 font-bold">{order.salesRepName || 'Head of Sales'}</span>
+                      <span className="text-slate-500 block text-[11px]">Ref: +91 {order.salesRepMobile || order.referenceId}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 font-semibold block">Operational Stage</span>
+                      <span className="inline-block text-xs font-bold text-amber-700">
+                        {order.factoryStage?.toUpperCase() || 'NEW ORDER'}
+                      </span>
+                      {order.billingStatus && (
+                        <span className={`block text-[10px] font-bold ${order.billingStatus === 'BILLING_COMPLETED' ? 'text-emerald-600' : 'text-amber-600'}`}>
+                          {order.billingStatus === 'BILLING_COMPLETED' ? '✓ Invoice Generated' : '⏳ Billing Pending'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Multi-Item Specifications Breakdown with Row Strike-Through */}
+                  {(() => {
+                    const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+                    const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
+                    const activeOrderedQty = activeItems.length > 0 
+                      ? activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+                      : (order.totalOrderedQty || 100);
+
+                    return (
+                      <>
+                        <div className="bg-slate-50/80 rounded-xl p-2 sm:p-2.5 border border-slate-200/70 space-y-1 sm:space-y-1.5">
+                          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+                            <span>Order Items & Models ({activeItems.length} active / {(order.items || []).length} total lines)</span>
+                            <span className="text-amber-900 font-mono font-black">Deliverable: {activeOrderedQty} units</span>
+                          </div>
+                          <div className="divide-y divide-slate-200/60 max-h-48 overflow-y-auto">
+                            {(order.items || []).map((it, itIdx) => {
+                              const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+                              return (
+                                <div 
+                                  key={it.id || itIdx} 
+                                  className={`py-1.5 px-2 rounded-lg flex items-center justify-between text-xs gap-2 transition-colors ${
+                                    isRej 
+                                      ? 'bg-rose-50/80 border border-rose-200 line-through decoration-rose-500 decoration-2 opacity-75 text-slate-400' 
+                                      : 'text-slate-800'
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <span className={`font-mono font-bold ${isRej ? 'text-slate-400 line-through' : 'text-amber-800'}`}>
+                                      {it.modelNumber}
+                                    </span>
+                                    <span className={`truncate ml-1.5 font-medium ${isRej ? 'text-slate-400 line-through' : 'text-slate-700'}`}>
+                                      {it.productName}
+                                    </span>
+                                    {it.variant && (
+                                      <span className={`text-[11px] ml-1 ${isRej ? 'text-slate-400 line-through' : 'text-slate-500'}`}>
+                                        ({it.variant})
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    {isRej ? (
+                                      <div className="flex items-center gap-1.5 no-underline">
+                                        <span className="font-mono font-bold text-slate-400 line-through text-xs">
+                                          {it.quantity} pcs
+                                        </span>
+                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider">
+                                          REJECTED (DO NOT DELIVER)
+                                        </span>
+                                      </div>
+                                    ) : (
+                                      <>
+                                        <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
+                                          {it.quantity} pcs
+                                        </span>
+                                        {it.readyStockQty !== undefined && (
+                                          <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">
+                                            Ready: {it.readyStockQty}
+                                          </span>
+                                        )}
+                                        {it.toManufactureQty !== undefined && (
+                                          <span className="text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">
+                                            Make: {it.toManufactureQty}
+                                          </span>
+                                        )}
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        {/* Quantity Breakdown Chips: Strictly Active Deliverable Units Only */}
+                        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap text-[11px] pt-1 border-t border-slate-100">
+                          <span className="bg-slate-100 px-2 py-0.5 rounded-md text-slate-700">
+                            Ordered (Active): <strong>{activeOrderedQty}</strong>
+                          </span>
+                          {order.readyStockQty !== undefined && (
+                            <span className="bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded-md border border-emerald-200">
+                              Ready Stock: <strong>{order.readyStockQty}</strong>
+                            </span>
+                          )}
+                          {order.toManufactureQty !== undefined && (
+                            <span className="bg-blue-50 text-blue-800 px-2 py-0.5 rounded-md border border-blue-200">
+                              Manufacturing Deficit: <strong>{order.toManufactureQty}</strong>
+                            </span>
+                          )}
+                          {order.materialIssuedQty !== undefined && (
+                            <span className="bg-purple-50 text-purple-800 px-2 py-0.5 rounded-md border border-purple-200">
+                              Material Issued: <strong>{order.materialIssuedQty}</strong>
+                            </span>
+                          )}
+                          <span className="bg-amber-50 text-amber-900 px-2.5 py-0.5 rounded-md border border-amber-300 font-bold">
+                            Deliverable Pieces: <strong>{activeOrderedQty}</strong>
+                          </span>
+                          {rejectedItems.length > 0 && (
+                            <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md border border-rose-200 font-bold">
+                              Excluded: {rejectedItems.reduce((s, r) => s + (Number(r.quantity) || 0), 0)} pcs (Rejected)
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    );
+                  })()}
+
+                  {/* Action Bar for Unrouted New Orders: Optimized Single-Line Horizontal Layout */}
+                  {!order.factoryDivision && (
+                    <div className="pt-2 border-t border-amber-200 bg-amber-50/70 p-2 sm:p-2.5 rounded-xl sm:rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-2.5">
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span className="text-xs font-black text-amber-900">Pipeline Routing:</span>
+                      </div>
+                      <div className="flex items-center gap-2 flex-1 justify-end flex-wrap sm:flex-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRoutingOrder(order);
+                            setSelectedDivision('PRODUCTION_LINE');
+                          }}
+                          className="flex-1 sm:flex-initial py-2 px-3.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
+                        >
+                          <Factory className="w-3.5 h-3.5" />
+                          <span>Factory Production Line</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRoutingOrder(order);
+                            setSelectedDivision('RAW_MATERIAL');
+                          }}
+                          className="flex-1 sm:flex-initial py-2 px-3.5 bg-purple-600 hover:bg-purple-700 active:scale-[0.99] text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
+                        >
+                          <Boxes className="w-3.5 h-3.5" />
+                          <span>Raw Material / SKD Line</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* If Order IS Diverted/Routed: The two big routing buttons are removed, and current department + edit button is shown */}
+                  {order.factoryDivision && (
+                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-slate-500 font-medium">Assigned Department:</span>
+                        <span className={`text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 ${
+                          order.factoryDivision === 'PRODUCTION_LINE'
+                            ? 'bg-blue-50 text-blue-800 border border-blue-200'
+                            : 'bg-purple-50 text-purple-800 border border-purple-200'
+                        }`}>
+                          {order.factoryDivision === 'PRODUCTION_LINE' ? (
+                            <>
+                              <Factory className="w-3.5 h-3.5 text-blue-600" />
+                              <span>🏭 Routed to Production Line</span>
+                            </>
+                          ) : (
+                            <>
+                              <Boxes className="w-3.5 h-3.5 text-purple-600" />
+                              <span>📦 Routed to Raw Material / SKD Line</span>
+                            </>
+                          )}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRoutingOrder(order);
+                          setSelectedDivision(order.factoryDivision === 'PRODUCTION_LINE' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
+                        }}
+                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1.5 cursor-pointer transition-colors"
+                        title="Transfer order to another department"
+                      >
+                        <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Edit Department / Transfer</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* MODAL 1: Factory Manager Routing Modal */}
+      {routingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Factory className="w-5 h-5 text-amber-400" />
+                <h3 className="font-bold text-sm">Route Order #{routingOrder.masterOrderId || routingOrder.id}</h3>
+              </div>
+              <button onClick={() => setRoutingOrder(null)} className="text-slate-400 hover:text-white p-1">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-slate-600">
+                Choose the operational pipeline that will receive and process this order. Only the selected pipeline receives the order.
+              </p>
+
+              {/* 2 Routing Choices */}
+              <div className="grid grid-cols-2 gap-3">
+                <div
+                  onClick={() => setSelectedDivision('PRODUCTION_LINE')}
+                  className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
+                    selectedDivision === 'PRODUCTION_LINE'
+                      ? 'border-blue-600 bg-blue-50/50 shadow-xs'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <Factory className={`w-6 h-6 mb-2 ${selectedDivision === 'PRODUCTION_LINE' ? 'text-blue-600' : 'text-slate-400'}`} />
+                  <h4 className="font-bold text-xs text-slate-900">PRODUCTION LINE</h4>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Assembly, Ready Stock Check, Technical QC, and Packaging.
+                  </p>
+                </div>
+
+                <div
+                  onClick={() => setSelectedDivision('RAW_MATERIAL')}
+                  className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
+                    selectedDivision === 'RAW_MATERIAL'
+                      ? 'border-purple-600 bg-purple-50/50 shadow-xs'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  <Boxes className={`w-6 h-6 mb-2 ${selectedDivision === 'RAW_MATERIAL' ? 'text-purple-600' : 'text-slate-400'}`} />
+                  <h4 className="font-bold text-xs text-slate-900">RAW MATERIAL / SKD</h4>
+                  <p className="text-[11px] text-slate-500 mt-1">
+                    Direct warehouse forwarding, Knocked-Down SKD kits, and housing supply.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 block mb-1">
+                  Routing Instructions / Notes (Optional)
+                </label>
+                <textarea
+                  value={routingNotes}
+                  onChange={(e) => setRoutingNotes(e.target.value)}
+                  placeholder="e.g. Expedite assembly, customer requested Friday delivery..."
+                  rows={2}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-hidden"
+                />
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-4 border-t border-slate-200 flex justify-end gap-2">
+              <button
+                onClick={() => setRoutingOrder(null)}
+                disabled={routingSubmitting}
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmRouting}
+                disabled={routingSubmitting}
+                className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl shadow-xs cursor-pointer active:scale-98 transition-all"
+              >
+                {routingSubmitting ? 'Routing...' : `Confirm Route to ${selectedDivision === 'PRODUCTION_LINE' ? 'Production' : 'SKD'}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: Full Order Inspector (Internally Scrollable & Mobile Optimized) */}
+      {inspectingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between shrink-0 border-b border-slate-800">
+              <div className="min-w-0 pr-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-bold text-sm text-white">Full Order Details: #{inspectingOrder.id}</h3>
+                  <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full shadow-xs tracking-wider ${
+                    inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-red-600 text-white'
+                  }`}>
+                    {inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD' ? 'SKD Line' : 'Production Finish'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-amber-400 font-mono mt-0.5 truncate">
+                  Client: {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.customerCity || 'Surat'})
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.location.hash = `order-detail/${inspectingOrder.id}`;
+                  }}
+                  className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
+                  title="Open full timeline history page"
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  <span>Timeline Page</span>
+                </button>
+                <button 
+                  onClick={() => setInspectingOrder(null)} 
+                  className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+                  aria-label="Close"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {(() => {
+              const activeItems = (inspectingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+              const rejectedItems = (inspectingOrder.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
+              const activeOrderedQty = activeItems.length > 0 
+                ? activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
+                : (inspectingOrder.totalOrderedQty || 100);
+
+              return (
+                <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs touch-pan-x touch-pan-y">
+                  {/* Summary Metric Cards */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-2xl border border-slate-200">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-bold uppercase">Ordered Qty (Active)</span>
+                      <strong className="text-base text-slate-900">{activeOrderedQty}</strong>
+                      {rejectedItems.length > 0 && (
+                        <span className="text-[10px] text-rose-600 block">({rejectedItems.length} rejected excluded)</span>
+                      )}
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-bold uppercase">Ready Stock</span>
+                      <strong className="text-base text-emerald-600">{inspectingOrder.readyStockQty ?? 0}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-bold uppercase">Manufacturing</span>
+                      <strong className="text-base text-blue-600">{inspectingOrder.toManufactureQty ?? '-'}</strong>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-400 block font-bold uppercase">Total Deliverable</span>
+                      <strong className="text-base text-amber-600">{activeOrderedQty}</strong>
+                    </div>
+                  </div>
+
+                  {/* Mobile Scroll Hint Banner */}
+                  <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 text-xs flex items-center justify-between text-amber-950 font-medium sm:hidden">
+                    <span className="flex items-center gap-1.5 font-bold text-[11px]">
+                      <span>↔</span>
+                      <span>Swipe Left / Right inside box below to view full specifications & descriptions</span>
+                    </span>
+                  </div>
+
+                  {/* Order Items Table (Production Line Aligned) */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between flex-wrap gap-1">
+                      <h4 className="font-bold text-slate-800 text-xs sm:text-sm">Production Specification Line Items</h4>
+                      <span className="text-slate-500 font-medium text-[11px]">
+                        {activeItems.length} Active / {(inspectingOrder.items || []).length} Total Lines
+                      </span>
+                    </div>
+
+                    {/* Table View (Internally Scrollable Left to Right) */}
+                    <div className="border border-slate-200 rounded-xl overflow-x-auto scrollbar-thin touch-pan-x w-full bg-white shadow-2xs">
+                      <table className="w-full min-w-[620px] text-left border-collapse">
+                        <thead className="bg-slate-100 text-[10px] uppercase font-bold text-slate-700 border-b border-slate-200">
+                          <tr>
+                            <th className="p-2.5 w-10 text-center">#</th>
+                            <th className="p-2.5 min-w-[130px]">Model</th>
+                            <th className="p-2.5 min-w-[220px]">Description & Specs</th>
+                            <th className="p-2.5 text-center min-w-[90px]">Quantity</th>
+                            <th className="p-2.5 text-right min-w-[120px]">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 text-xs">
+                          {(inspectingOrder.items || []).map((it, idx) => {
+                            const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+                            return (
+                              <tr 
+                                key={idx} 
+                                className={`transition-colors ${
+                                  isRej ? 'bg-rose-50/70 text-slate-400 line-through decoration-rose-500 decoration-2 opacity-75' : 'hover:bg-slate-50 text-slate-800'
+                                }`}
+                              >
+                                <td className="p-2.5 text-center font-mono text-slate-400 font-bold">{idx + 1}</td>
+                                <td className={`p-2.5 font-mono font-bold ${isRej ? 'text-slate-400 line-through' : 'text-amber-800'} break-words`}>
+                                  {it.modelNumber}
+                                </td>
+                                <td className="p-2.5 break-words whitespace-normal">
+                                  <span className={`font-semibold block ${isRej ? 'line-through text-slate-400' : 'text-slate-900'}`}>{it.productName}</span>
+                                  {it.variant && <span className={`text-[11px] block mt-0.5 ${isRej ? 'line-through text-slate-400' : 'text-slate-500'}`}>{it.variant}</span>}
+                                  {it.notes && <span className="text-[10px] block text-slate-400 italic mt-0.5">Note: {it.notes}</span>}
+                                </td>
+                                <td className="p-2.5 text-center font-bold font-mono">
+                                  <span className={isRej ? 'line-through text-slate-400' : 'text-slate-900'}>
+                                    {it.quantity} Pcs
+                                  </span>
+                                </td>
+                                <td className="p-2.5 text-right">
+                                  {isRej ? (
+                                    <span className="no-underline px-2 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider inline-block">
+                                      REJECTED
+                                    </span>
+                                  ) : (
+                                    <span className="no-underline px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase tracking-wide inline-block">
+                                      TO BE DELIVERED
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                        <tfoot className="bg-slate-50 border-t border-slate-200 font-bold text-xs">
+                          <tr>
+                            <td colSpan={3} className="p-2.5 text-slate-700">Total Active Deliverable:</td>
+                            <td className="p-2.5 text-center font-mono text-slate-900 font-black">{activeOrderedQty} Pcs</td>
+                            <td></td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+
+                    {/* Mobile Specific Stacked Card View */}
+                    <div className="sm:hidden space-y-2 pt-2">
+                      <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                        Mobile Card View (Complete Specifications)
+                      </div>
+                      {(inspectingOrder.items || []).map((it, idx) => {
+                        const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+                        return (
+                          <div 
+                            key={`m-card-${idx}`}
+                            className={`p-3 rounded-xl border ${
+                              isRej ? 'bg-rose-50/50 border-rose-200 opacity-75' : 'bg-slate-50/90 border-slate-200'
+                            } space-y-1.5`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono font-bold text-xs text-amber-800">
+                                #{idx + 1} {it.modelNumber}
+                              </span>
+                              {isRej ? (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase">
+                                  REJECTED
+                                </span>
+                              ) : (
+                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase">
+                                  TO DELIVER
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs font-semibold text-slate-900 break-words leading-snug">
+                              {it.productName}
+                            </div>
+                            {it.variant && (
+                              <div className="text-[11px] text-slate-500 break-words">
+                                Spec: {it.variant}
+                              </div>
+                            )}
+                            <div className="flex items-center justify-between pt-1">
+                              <span className="text-[10px] text-slate-400">Required Qty:</span>
+                              <strong className="font-mono text-xs text-slate-900">{it.quantity} Pcs</strong>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Instructions / Remarks */}
+                  {(inspectingOrder.factoryInstructions || inspectingOrder.shareInstructions || inspectingOrder.notes) && (
+                    <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
+                      <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
+                        Special Client & Factory Instructions
+                      </span>
+                      <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
+                        {inspectingOrder.factoryInstructions || inspectingOrder.shareInstructions || inspectingOrder.notes}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Photos Gallery */}
+                  {inspectingOrder.factoryPhotos && inspectingOrder.factoryPhotos.length > 0 && (
+                    <div>
+                      <h4 className="font-bold text-slate-800 mb-1.5 text-xs sm:text-sm">Attached Operations Photos</h4>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {inspectingOrder.factoryPhotos.map((p, idx) => (
+                          <div key={idx} className="rounded-xl overflow-hidden border border-slate-200 bg-slate-900 group relative">
+                            <img src={p.photoUrl} alt="Inspection" className="w-full h-28 object-contain" />
+                            <div className="p-1.5 bg-slate-950/80 text-[10px] text-slate-300 truncate">
+                              {p.stage}: {p.notes || 'Photo'}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* Modal Footer */}
+            <div className="bg-slate-50 p-3 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.hash = `order-detail/${inspectingOrder.id}`;
+                }}
+                className="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer transition-all"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open Full Timeline History Page</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setInspectingOrder(null)}
+                className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </OperationalDashboardLayout>
+  );
+};

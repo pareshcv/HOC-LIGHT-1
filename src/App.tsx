@@ -1,0 +1,679 @@
+import React, { useState, useEffect } from 'react';
+import { CatalogueProvider, useCatalogue } from './context/CatalogueContext';
+import { CustomerAuthProvider, useCustomerAuth } from './context/CustomerAuthContext';
+import { WishlistProvider } from './context/WishlistContext';
+import { DocumentViewerProvider } from './context/DocumentViewerContext';
+import { Header } from './components/Header';
+import { Footer } from './components/Footer';
+import { WhatsAppFloatingButton } from './components/WhatsAppFloatingButton';
+import { CustomOrderFloatingModal } from './components/CustomOrderFloatingModal';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { EnquiryModal } from './components/EnquiryModal';
+import { ProductGalleryModal } from './components/ProductGalleryModal';
+import { WishlistDrawer } from './components/WishlistDrawer';
+import { OfflineIndicator } from './components/OfflineIndicator';
+
+// Public & Catalogue Pages
+import { HomePage } from './pages/HomePage';
+import { ProductsPage } from './pages/ProductsPage';
+import { ProductDetailPage } from './pages/ProductDetailPage';
+import { CategoriesPage } from './pages/CategoriesPage';
+import { AboutPage } from './pages/AboutPage';
+import { ContactPage } from './pages/ContactPage';
+import { PrivacyPage } from './pages/PrivacyPage';
+import { TermsPage } from './pages/TermsPage';
+
+// CRM & Auth Pages
+import { AuthPortal } from './components/auth/AuthPortal';
+import { CustomerDashboardPage } from './pages/CustomerDashboardPage';
+import { SalesRepDashboardPage } from './pages/SalesRepDashboardPage';
+import { AccountingDashboardPage } from './pages/AccountingDashboardPage';
+import { FactoryManagerDashboardPage } from './pages/FactoryManagerDashboardPage';
+import { StoreKeeperDashboardPage } from './pages/StoreKeeperDashboardPage';
+import { ProductionManagerDashboardPage } from './pages/ProductionManagerDashboardPage';
+import { CrmManagementTab } from './components/admin/CrmManagementTab';
+import { AdminOrderRequestsTab } from './components/admin/AdminOrderRequestsTab';
+import { AdminMemberManagementTab } from './components/admin/AdminMemberManagementTab';
+import { OrderDetailHistoryPage } from './pages/OrderDetailHistoryPage';
+
+// Admin Pages
+import { AdminLayout } from './pages/admin/AdminLayout';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { AdminProductsPage } from './pages/admin/AdminProductsPage';
+import { AdminCategoriesPage } from './pages/admin/AdminCategoriesPage';
+import { AdminEnquiriesPage } from './pages/admin/AdminEnquiriesPage';
+import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
+
+function CatalogueAppContent() {
+  const { 
+    products, 
+    settings, 
+    isAdminAuthenticated, 
+    setActiveCategoryFilter,
+    activeGalleryProduct,
+    activeGalleryIndex,
+    closeGallery
+  } = useCatalogue();
+
+  const { 
+    currentUser, 
+    currentRep, 
+    memberUser,
+    memberRole,
+    role, 
+    isAuthenticated, 
+    isCustomerAuthenticated,
+    isRepAuthenticated,
+    isMemberAuthenticated,
+    isLoading: isAuthLoading,
+    isAuthModalOpen,
+    openAuthModal,
+    closeAuthModal,
+    authModalInitialTab
+  } = useCustomerAuth();
+
+  const [currentView, setCurrentView] = useState<string>('home');
+  const [activeProductSlug, setActiveProductSlug] = useState<string>('');
+  const [activeOrderId, setActiveOrderId] = useState<string>('');
+  const [adminActiveTab, setAdminActiveTab] = useState<string>('dashboard');
+  const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
+
+  // Parse URL hash on mount and listen for popstate
+  useEffect(() => {
+    const handleHashChange = () => {
+      const hash = window.location.hash.replace('#', '').trim();
+      
+      // If logged in as operational staff, prevent landing on live public website
+      if (memberRole === 'FACTORY_MANAGER') {
+        if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
+          setCurrentView('factory-manager');
+          return;
+        }
+      } else if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
+        if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
+          setCurrentView('store-keeper');
+          return;
+        }
+      } else if (memberRole === 'PRODUCTION_TEAM') {
+        if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
+          setCurrentView('production-manager');
+          return;
+        }
+      } else if (memberRole === 'ACCOUNTING') {
+        if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
+          setCurrentView('accounting-dashboard');
+          return;
+        }
+      }
+
+      if (!hash) {
+        if (isRepAuthenticated || role === 'sales_rep') {
+          setCurrentView('rep-dashboard');
+        } else {
+          setCurrentView('home');
+        }
+        return;
+      }
+
+      if (hash.startsWith('order-detail/')) {
+        const oid = hash.replace('order-detail/', '');
+        setActiveOrderId(oid);
+        setCurrentView('order-detail');
+      } else if (hash.startsWith('product/')) {
+        const slug = hash.replace('product/', '');
+        setActiveProductSlug(slug);
+        setCurrentView('product-detail');
+      } else if (hash === 'products') {
+        setCurrentView('products');
+      } else if (hash === 'categories') {
+        setCurrentView('categories');
+      } else if (hash === 'about') {
+        setCurrentView('about');
+      } else if (hash === 'contact') {
+        setCurrentView('contact');
+      } else if (hash === 'privacy') {
+        setCurrentView('privacy');
+      } else if (hash === 'admin') {
+        const storedAdminToken = localStorage.getItem('hoc_admin_token');
+        const storedAdminUser = localStorage.getItem('hoc_admin_user');
+        const isAuthed = isAdminAuthenticated || (Boolean(storedAdminToken) && Boolean(storedAdminUser));
+        if (isAuthed) {
+          setCurrentView('admin-panel');
+        } else {
+          setCurrentView('home');
+          openAuthModal('login');
+        }
+      } else if (hash === 'auth' || hash === 'login' || hash === 'register') {
+        setCurrentView('auth');
+      } else if (hash === 'customer-dashboard' || hash === 'account') {
+        setCurrentView('customer-dashboard');
+      } else if (hash === 'rep-dashboard' || hash === 'seller-crm') {
+        setCurrentView('rep-dashboard');
+      } else if (hash === 'factory-manager') {
+        setCurrentView('factory-manager');
+      } else if (hash === 'store-keeper') {
+        setCurrentView('store-keeper');
+      } else if (hash === 'production-manager') {
+        setCurrentView('production-manager');
+      } else if (hash === 'accounting-dashboard' || hash === 'accounting') {
+        setCurrentView('accounting-dashboard');
+      } else if (hash === 'factory-dashboard' || hash === 'factory') {
+        if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
+          setCurrentView('store-keeper');
+          window.location.hash = 'store-keeper';
+        } else if (memberRole === 'PRODUCTION_TEAM') {
+          setCurrentView('production-manager');
+          window.location.hash = 'production-manager';
+        } else {
+          setCurrentView('factory-manager');
+          window.location.hash = 'factory-manager';
+        }
+      }
+    };
+
+    handleHashChange();
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, [isAdminAuthenticated, isRepAuthenticated, role, memberRole]);
+
+  // Enforce Member Role Auto-Redirect to Respective Dashboard upon Login
+  useEffect(() => {
+    const hash = window.location.hash.replace('#', '').trim();
+    if (isRepAuthenticated || role === 'sales_rep') {
+      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
+        setCurrentView('rep-dashboard');
+        window.location.hash = 'rep-dashboard';
+      }
+    } else if (memberRole === 'FACTORY_MANAGER') {
+      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
+        setCurrentView('factory-manager');
+        window.location.hash = 'factory-manager';
+      }
+    } else if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
+      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
+        setCurrentView('store-keeper');
+        window.location.hash = 'store-keeper';
+      }
+    } else if (memberRole === 'PRODUCTION_TEAM') {
+      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
+        setCurrentView('production-manager');
+        window.location.hash = 'production-manager';
+      }
+    } else if (memberRole === 'ACCOUNTING') {
+      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
+        setCurrentView('accounting-dashboard');
+        window.location.hash = 'accounting';
+      }
+    }
+  }, [isRepAuthenticated, role, memberRole]);
+
+  // Update URL hash when state changes
+  const navigateTo = (view: string, slug?: string) => {
+    setCurrentView(view);
+    if (view === 'order-detail' && slug) {
+      setActiveOrderId(slug);
+      window.location.hash = `order-detail/${slug}`;
+    } else if (view === 'product-detail' && slug) {
+      setActiveProductSlug(slug);
+      window.location.hash = `product/${slug}`;
+    } else if (view === 'home') {
+      window.location.hash = '';
+    } else if (view === 'admin-panel') {
+      window.location.hash = 'admin';
+    } else {
+      window.location.hash = view;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleOpenProduct = (slugOrId: string) => {
+    navigateTo('product-detail', slugOrId);
+  };
+
+  // Dynamic Document Title
+  useEffect(() => {
+    if (currentView === 'product-detail' && activeProductSlug) {
+      const p = products.find(prod => prod.slug === activeProductSlug || prod.id === activeProductSlug);
+      if (p) {
+        document.title = `${p.modelNumber} - ${p.name} | ${settings.companyName}`;
+        return;
+      }
+    } else if (currentView === 'products') {
+      document.title = `Catalogue Collection | ${settings.companyName}`;
+      return;
+    } else if (currentView === 'categories') {
+      document.title = `Lighting Categories | ${settings.companyName}`;
+      return;
+    } else if (currentView === 'customer-dashboard') {
+      document.title = `Customer Trade Dashboard | ${settings.companyName}`;
+      return;
+    } else if (currentView === 'rep-dashboard') {
+      document.title = `Sales Representative CRM | ${settings.companyName}`;
+      return;
+    } else if (currentView === 'factory-manager') {
+      document.title = `Factory Operations Head | ${settings.companyName}`;
+      return;
+    } else if (currentView === 'store-keeper') {
+      document.title = `Warehouse & Store Keeper Hub | ${settings.companyName}`;
+      return;
+    } else if (currentView === 'production-manager') {
+      document.title = `Production Assembly Hub | ${settings.companyName}`;
+      return;
+    } else if (currentView === 'accounting-dashboard') {
+      document.title = `Accounting & Billing Hub | ${settings.companyName}`;
+      return;
+    } else if (currentView === 'auth') {
+      document.title = `Sign In | ${settings.companyName}`;
+      return;
+    } else if (currentView === 'admin-panel') {
+      document.title = `CMS Admin Panel | ${settings.companyName}`;
+      return;
+    }
+    document.title = `${settings.companyName} | ${settings.tagline}`;
+  }, [currentView, activeProductSlug, products, settings]);
+
+  // Initial Auth Loading Screen
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white space-y-4">
+        <div className="w-12 h-12 border-3 border-amber-500 border-t-transparent rounded-full animate-spin" />
+        <p className="text-xs text-slate-400 font-mono tracking-wider">
+          VERIFYING SECURE B2B ACCESS...
+        </p>
+      </div>
+    );
+  }
+
+  // 1. Admin Panel Routing
+  if (currentView === 'admin-panel') {
+    const storedAdminToken = localStorage.getItem('hoc_admin_token');
+    const storedAdminUser = localStorage.getItem('hoc_admin_user');
+    const isAuthed = isAdminAuthenticated || (Boolean(storedAdminToken) && Boolean(storedAdminUser));
+    if (!isAuthed) {
+      return (
+        <AuthPortal
+          onClose={() => navigateTo('home')}
+          onAuthSuccess={(roleFromAuth) => {
+            if (roleFromAuth === 'admin' || roleFromAuth === 'MAIN_ADMIN') {
+              navigateTo('admin-panel');
+            } else if (roleFromAuth === 'sales_rep' || roleFromAuth === 'SALES_REPRESENTATIVE') {
+              navigateTo('rep-dashboard');
+            } else if (roleFromAuth === 'ACCOUNTING') {
+              navigateTo('accounting-dashboard');
+            } else if (roleFromAuth === 'FACTORY_MANAGER') {
+              navigateTo('factory-manager');
+            } else if (roleFromAuth === 'STORE_KEEPER_WAREHOUSE') {
+              navigateTo('store-keeper');
+            } else if (roleFromAuth === 'PRODUCTION_TEAM') {
+              navigateTo('production-manager');
+            } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER') {
+              navigateTo('customer-dashboard');
+            }
+          }}
+        />
+      );
+    }
+
+    return (
+      <AdminLayout
+        activeTab={adminActiveTab}
+        setActiveTab={setAdminActiveTab}
+        onExitAdmin={() => navigateTo('home')}
+      >
+        {adminActiveTab === 'dashboard' && (
+          <AdminDashboardPage
+            setActiveTab={setAdminActiveTab}
+            onOpenAddProduct={() => {
+              setAdminActiveTab('products');
+              setIsAddModalOpen(true);
+            }}
+          />
+        )}
+        {adminActiveTab === 'members' && <AdminMemberManagementTab />}
+        {adminActiveTab === 'order_requests' && <AdminOrderRequestsTab />}
+        {adminActiveTab === 'accounting_hub' && <AccountingDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
+        {adminActiveTab === 'factory_production_pipeline' && <FactoryManagerDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
+        {adminActiveTab === 'production_manager_pipeline' && <ProductionManagerDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
+        {adminActiveTab === 'store_keeper_pipeline' && <StoreKeeperDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
+        {adminActiveTab === 'crm' && <CrmManagementTab />}
+        {adminActiveTab === 'products' && (
+          <AdminProductsPage
+            isAddModalOpenInitially={isAddModalOpen}
+            onModalClosed={() => setIsAddModalOpen(false)}
+          />
+        )}
+        {adminActiveTab === 'categories' && <AdminCategoriesPage />}
+        {adminActiveTab === 'enquiries' && <AdminEnquiriesPage />}
+        {adminActiveTab === 'settings' && <AdminSettingsPage />}
+      </AdminLayout>
+    );
+  }
+
+  // 2. Auth Portal View (Login / Register / Forgot Password)
+  if (currentView === 'auth') {
+    return (
+      <AuthPortal
+        onClose={() => navigateTo('home')}
+        onAuthSuccess={(roleFromAuth) => {
+          if (roleFromAuth === 'SALES_REPRESENTATIVE' || roleFromAuth === 'sales_rep' || isRepAuthenticated) {
+            navigateTo('rep-dashboard');
+          } else if (roleFromAuth === 'MAIN_ADMIN' || roleFromAuth === 'admin' || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'))) {
+            navigateTo('admin-panel');
+          } else if (roleFromAuth === 'ACCOUNTING') {
+            navigateTo('accounting-dashboard');
+          } else if (roleFromAuth === 'FACTORY_MANAGER') {
+            navigateTo('factory-manager');
+          } else if (roleFromAuth === 'STORE_KEEPER_WAREHOUSE') {
+            navigateTo('store-keeper');
+          } else if (roleFromAuth === 'PRODUCTION_TEAM') {
+            navigateTo('production-manager');
+          } else if (roleFromAuth === 'customer' || role === 'customer' || isCustomerAuthenticated) {
+            navigateTo('home');
+          } else {
+            navigateTo('home');
+          }
+        }}
+      />
+    );
+  }
+
+  // 3. Customer Dashboard View
+  if (currentView === 'customer-dashboard') {
+    if (!isCustomerAuthenticated || !currentUser) {
+      return (
+        <AuthPortal
+          initialTab="login"
+          onClose={() => navigateTo('home')}
+          onAuthSuccess={() => navigateTo('customer-dashboard')}
+        />
+      );
+    }
+    return <CustomerDashboardPage setCurrentView={navigateTo} />;
+  }
+
+  // 4. Sales Representative CRM Dashboard View
+  if (currentView === 'rep-dashboard') {
+    if (!isRepAuthenticated || !currentRep) {
+      return (
+        <AuthPortal
+          initialTab="member_login"
+          onClose={() => navigateTo('home')}
+          onAuthSuccess={() => navigateTo('rep-dashboard')}
+        />
+      );
+    }
+    return <SalesRepDashboardPage setCurrentView={navigateTo} />;
+  }
+
+  // 5. Accounting & PI Dashboard View
+  if (currentView === 'accounting-dashboard') {
+    const isAccountingOrAdmin = memberRole === 'ACCOUNTING' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    if (!isAccountingOrAdmin) {
+      return (
+        <AuthPortal
+          initialTab="member_login"
+          onClose={() => navigateTo('home')}
+          onAuthSuccess={() => navigateTo('accounting-dashboard')}
+        />
+      );
+    }
+    return <AccountingDashboardPage setCurrentView={navigateTo} />;
+  }
+
+  // 6. Factory Manager Operational Dashboard View
+  if (currentView === 'factory-manager') {
+    const isFMOrAdmin = memberRole === 'FACTORY_MANAGER' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    if (!isFMOrAdmin) {
+      return (
+        <AuthPortal
+          initialTab="member_login"
+          onClose={() => navigateTo('home')}
+          onAuthSuccess={() => navigateTo('factory-manager')}
+        />
+      );
+    }
+    return <FactoryManagerDashboardPage setCurrentView={navigateTo} />;
+  }
+
+  // 7. Store Keeper Operational Dashboard View
+  if (currentView === 'store-keeper') {
+    const isSKOrAdmin = memberRole === 'STORE_KEEPER_WAREHOUSE' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    if (!isSKOrAdmin) {
+      return (
+        <AuthPortal
+          initialTab="member_login"
+          onClose={() => navigateTo('home')}
+          onAuthSuccess={() => navigateTo('store-keeper')}
+        />
+      );
+    }
+    return <StoreKeeperDashboardPage setCurrentView={navigateTo} />;
+  }
+
+  // 8. Production Manager Operational Dashboard View
+  if (currentView === 'production-manager') {
+    const isPMOrAdmin = memberRole === 'PRODUCTION_TEAM' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    if (!isPMOrAdmin) {
+      return (
+        <AuthPortal
+          initialTab="member_login"
+          onClose={() => navigateTo('home')}
+          onAuthSuccess={() => navigateTo('production-manager')}
+        />
+      );
+    }
+    return <ProductionManagerDashboardPage setCurrentView={navigateTo} />;
+  }
+
+  // 9. Legacy / General Factory Operations Dashboard View - permanently routed to modern dedicated dashboards
+  if (currentView === 'factory-dashboard') {
+    if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
+      return <StoreKeeperDashboardPage setCurrentView={navigateTo} />;
+    } else if (memberRole === 'PRODUCTION_TEAM') {
+      return <ProductionManagerDashboardPage setCurrentView={navigateTo} />;
+    }
+    return <FactoryManagerDashboardPage setCurrentView={navigateTo} />;
+  }
+
+  // 10. Dedicated Full-Screen Order Detail & Audited Timeline Page
+  if (currentView === 'order-detail' && activeOrderId) {
+    return (
+      <OrderDetailHistoryPage
+        orderId={activeOrderId}
+        onBack={() => {
+          if (memberRole === 'FACTORY_MANAGER') {
+            navigateTo('factory-manager');
+          } else if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
+            navigateTo('store-keeper');
+          } else if (memberRole === 'PRODUCTION_TEAM') {
+            navigateTo('production-manager');
+          } else if (memberRole === 'ACCOUNTING') {
+            navigateTo('accounting-dashboard');
+          } else if (isRepAuthenticated || role === 'sales_rep') {
+            navigateTo('rep-dashboard');
+          } else if (isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'))) {
+            navigateTo('admin-panel');
+          } else if (isCustomerAuthenticated) {
+            navigateTo('customer-dashboard');
+          } else {
+            navigateTo('home');
+          }
+        }}
+        setCurrentView={navigateTo}
+      />
+    );
+  }
+
+  // 11. Explicit Auth Portal Page (when user clicks Sign In/Register)
+  if (currentView === 'auth' || currentView === 'login') {
+    return (
+      <AuthPortal
+        onClose={() => navigateTo('home')}
+        onAuthSuccess={(roleFromAuth) => {
+          if (roleFromAuth === 'sales_rep' || roleFromAuth === 'SALES_REPRESENTATIVE' || isRepAuthenticated) {
+            navigateTo('rep-dashboard');
+          } else if (roleFromAuth === 'admin' || roleFromAuth === 'MAIN_ADMIN' || isAdminAuthenticated) {
+            navigateTo('admin-panel');
+          } else if (roleFromAuth === 'ACCOUNTING' || memberRole === 'ACCOUNTING') {
+            navigateTo('accounting-dashboard');
+          } else if (roleFromAuth === 'FACTORY_MANAGER' || memberRole === 'FACTORY_MANAGER') {
+            navigateTo('factory-manager');
+          } else if (roleFromAuth === 'STORE_KEEPER_WAREHOUSE' || memberRole === 'STORE_KEEPER_WAREHOUSE') {
+            navigateTo('store-keeper');
+          } else if (roleFromAuth === 'PRODUCTION_TEAM' || memberRole === 'PRODUCTION_TEAM') {
+            navigateTo('production-manager');
+          } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER' || isCustomerAuthenticated) {
+            navigateTo('customer-dashboard');
+          } else {
+            navigateTo('home');
+          }
+        }}
+      />
+    );
+  }
+
+  // Operational Staff Access Restriction:
+  // Factory Head, Production Manager, Store Keeper, and Accounting Department have no access to live public website.
+  if (memberRole === 'FACTORY_MANAGER') {
+    return <FactoryManagerDashboardPage setCurrentView={navigateTo} />;
+  }
+  if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
+    return <StoreKeeperDashboardPage setCurrentView={navigateTo} />;
+  }
+  if (memberRole === 'PRODUCTION_TEAM') {
+    return <ProductionManagerDashboardPage setCurrentView={navigateTo} />;
+  }
+  if (memberRole === 'ACCOUNTING') {
+    return <AccountingDashboardPage setCurrentView={navigateTo} />;
+  }
+
+  // 6. Public Website & Catalogue Layout (Public Browsing Enabled)
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 selection:bg-amber-500 selection:text-slate-950 pb-16 md:pb-0">
+      {/* Header with Account & Rep Status */}
+      <Header
+        currentView={currentView}
+        setCurrentView={navigateTo}
+        onOpenProduct={handleOpenProduct}
+      />
+
+      {/* Main Public Content */}
+      <main className="flex-1">
+        {currentView === 'home' && (
+          <HomePage
+            onOpenProduct={handleOpenProduct}
+            setCurrentView={navigateTo}
+          />
+        )}
+
+        {currentView === 'products' && (
+          <ProductsPage
+            onOpenProduct={handleOpenProduct}
+            setCurrentView={navigateTo}
+          />
+        )}
+
+        {currentView === 'product-detail' && activeProductSlug && (
+          <ProductDetailPage
+            slugOrId={activeProductSlug}
+            onBack={() => navigateTo('products')}
+            onOpenProduct={handleOpenProduct}
+            setCurrentView={navigateTo}
+          />
+        )}
+
+        {currentView === 'categories' && (
+          <CategoriesPage
+            setCurrentView={navigateTo}
+            onOpenProduct={handleOpenProduct}
+          />
+        )}
+
+        {currentView === 'about' && (
+          <AboutPage
+            setCurrentView={navigateTo}
+          />
+        )}
+
+        {currentView === 'contact' && (
+          <ContactPage />
+        )}
+
+        {currentView === 'privacy' && (
+          <PrivacyPage />
+        )}
+
+        {currentView === 'terms' && (
+          <TermsPage />
+        )}
+      </main>
+
+      {/* Footer */}
+      <Footer
+        setCurrentView={navigateTo}
+      />
+
+      {/* Interactive Global Elements */}
+      <WhatsAppFloatingButton />
+      <CustomOrderFloatingModal />
+      <MobileBottomNav
+        currentView={currentView}
+        setCurrentView={navigateTo}
+      />
+      <EnquiryModal />
+      {activeGalleryProduct && (
+        <ProductGalleryModal
+          product={activeGalleryProduct}
+          initialIndex={activeGalleryIndex}
+          onClose={closeGallery}
+        />
+      )}
+
+      {/* Offline Status Alert */}
+      <OfflineIndicator />
+
+      {/* Global Product Wishlist Drawer */}
+      <WishlistDrawer onOpenProduct={handleOpenProduct} />
+
+      {/* Gated Action Auth Modal */}
+      {isAuthModalOpen && (
+        <AuthPortal
+          initialTab={authModalInitialTab || 'login'}
+          onClose={closeAuthModal}
+          onAuthSuccess={(authRole) => {
+            closeAuthModal();
+            if (authRole === 'sales_rep' || authRole === 'SALES_REPRESENTATIVE') {
+              navigateTo('rep-dashboard');
+            } else if (authRole === 'admin' || authRole === 'MAIN_ADMIN') {
+              navigateTo('admin-panel');
+            } else if (authRole === 'ACCOUNTING') {
+              navigateTo('accounting-dashboard');
+            } else if (authRole === 'FACTORY_MANAGER') {
+              navigateTo('factory-manager');
+            } else if (authRole === 'STORE_KEEPER_WAREHOUSE') {
+              navigateTo('store-keeper');
+            } else if (authRole === 'PRODUCTION_TEAM') {
+              navigateTo('production-manager');
+            } else if (authRole === 'customer' || authRole === 'CUSTOMER') {
+              navigateTo('customer-dashboard');
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <CatalogueProvider>
+      <CustomerAuthProvider>
+        <WishlistProvider>
+          <DocumentViewerProvider>
+            <CatalogueAppContent />
+          </DocumentViewerProvider>
+        </WishlistProvider>
+      </CustomerAuthProvider>
+    </CatalogueProvider>
+  );
+}
