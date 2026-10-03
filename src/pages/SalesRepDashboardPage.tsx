@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { Customer, EnquiryRecord, OrderRecord, EnquiryStatus } from '../types';
+import { CustomOrderFloatingModal } from '../components/CustomOrderFloatingModal';
 import { 
   Briefcase, 
   Users, 
@@ -3901,6 +3902,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
           <span>{copyToast}</span>
         </div>
       )}
+
+      {/* Floating Place Custom Order Modal for Sales Representative */}
+      <CustomOrderFloatingModal />
     </div>
   );
 };

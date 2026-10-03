@@ -28,7 +28,8 @@ import {
   X,
   Award,
   Bell,
-  BellRing
+  BellRing,
+  ExternalLink
 } from 'lucide-react';
 import { EnquiryReminderModal } from '../EnquiryReminderModal';
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
@@ -121,6 +122,174 @@ export const CrmManagementTab: React.FC = () => {
     } catch {
       alert('Network error advancing status');
     }
+  };
+
+  const isOrderLocked = (ord: OrderRecord) => {
+    const stage = ord.factoryStage || '';
+    const status = ord.orderStatus || '';
+    const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'];
+    return lockedStages.includes(stage) || status === 'dispatched' || status === 'completed';
+  };
+
+  const handleDeleteOrder = async (orderId: string) => {
+    if (!confirm(`Are you sure you want to delete order #${orderId}? This action cannot be undone.`)) return;
+    try {
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        setOrders(prev => prev.filter(o => o.id !== orderId));
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Failed to delete order.');
+      }
+    } catch {
+      alert('Network error deleting order.');
+    }
+  };
+
+  const handleDeleteInquiry = async (inquiryId: string) => {
+    if (!confirm(`Are you sure you want to delete inquiry #${inquiryId}? This action cannot be undone.`)) return;
+    try {
+      const res = await fetch(`/api/crm/enquiries/${inquiryId}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        setInquiries(prev => prev.filter(inq => inq.id !== inquiryId));
+      } else {
+        const data = await res.json();
+        alert(data.error || 'Failed to delete inquiry.');
+      }
+    } catch {
+      alert('Network error deleting inquiry.');
+    }
+  };
+
+  // Order Filters, Sorting & Search State
+  const [orderSearchQuery, setOrderSearchQuery] = useState('');
+  const [orderRepFilter, setOrderRepFilter] = useState('ALL');
+  const [orderCustomerFilter, setOrderCustomerFilter] = useState('ALL');
+  const [orderStatusFilter, setOrderStatusFilter] = useState('ALL');
+  const [orderSortBy, setOrderSortBy] = useState<'newest' | 'oldest' | 'customer_asc' | 'rep_asc' | 'qty_desc'>('newest');
+
+  // Extract unique customer/party list from orders
+  const uniqueOrderCustomers = React.useMemo(() => {
+    const custMap = new Map<string, { name: string; count: number }>();
+    orders.forEach(o => {
+      const name = o.customerShopName || o.shopName || o.customerName;
+      if (name) {
+        const existing = custMap.get(name);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          custMap.set(name, { name, count: 1 });
+        }
+      }
+    });
+    return Array.from(custMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [orders]);
+
+  // Extract unique sales rep list from orders
+  const uniqueOrderReps = React.useMemo(() => {
+    const repMap = new Map<string, { name: string; count: number }>();
+    orders.forEach(o => {
+      if (o.salesRepName) {
+        const existing = repMap.get(o.salesRepName);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          repMap.set(o.salesRepName, { name: o.salesRepName, count: 1 });
+        }
+      }
+    });
+    return Array.from(repMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [orders]);
+
+  // Compute Filtered and Sorted Orders List
+  const filteredOrders = React.useMemo(() => {
+    return orders.filter(ord => {
+      // 1. Search Query Filter (Order ID, Inquiry ID, Customer Shop, Customer Name, Mobile, Rep Name)
+      if (orderSearchQuery.trim()) {
+        const q = orderSearchQuery.toLowerCase().trim();
+        const masterId = (ord.masterOrderId || ord.id || '').toLowerCase();
+        const inqId = (ord.inquiryId || '').toLowerCase();
+        const shop = (ord.customerShopName || ord.shopName || '').toLowerCase();
+        const custName = (ord.customerName || '').toLowerCase();
+        const mobile = (ord.customerMobile || '').toLowerCase();
+        const rep = (ord.salesRepName || '').toLowerCase();
+
+        const matchesQuery = 
+          masterId.includes(q) ||
+          inqId.includes(q) ||
+          shop.includes(q) ||
+          custName.includes(q) ||
+          mobile.includes(q) ||
+          rep.includes(q);
+
+        if (!matchesQuery) return false;
+      }
+
+      // 2. Sales Representative Filter
+      if (orderRepFilter !== 'ALL') {
+        if (ord.salesRepName !== orderRepFilter && ord.salesRepId !== orderRepFilter) {
+          return false;
+        }
+      }
+
+      // 3. Customer / Party Filter
+      if (orderCustomerFilter !== 'ALL') {
+        const custName = ord.customerShopName || ord.shopName || ord.customerName;
+        if (custName !== orderCustomerFilter) return false;
+      }
+
+      // 4. Status / Stage Filter
+      if (orderStatusFilter !== 'ALL') {
+        if (orderStatusFilter === 'HOLD') {
+          if (!ord.isHold && ord.orderStatus !== 'HOLD' && ord.holdStatus !== 'ON_HOLD') return false;
+        } else if (orderStatusFilter === 'BILLING_PENDING') {
+          if (ord.billingStatus !== 'BILLING_PENDING') return false;
+        } else if (orderStatusFilter === 'BILLING_COMPLETED') {
+          if (ord.billingStatus !== 'BILLING_COMPLETED') return false;
+        } else {
+          const statusMatch = ord.orderStatus === orderStatusFilter;
+          const stageMatch = ord.factoryStage === orderStatusFilter;
+          if (!statusMatch && !stageMatch) return false;
+        }
+      }
+
+      return true;
+    }).sort((a, b) => {
+      if (orderSortBy === 'oldest') {
+        return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+      }
+      if (orderSortBy === 'customer_asc') {
+        const nameA = (a.customerShopName || a.shopName || '').toLowerCase();
+        const nameB = (b.customerShopName || b.shopName || '').toLowerCase();
+        return nameA.localeCompare(nameB);
+      }
+      if (orderSortBy === 'rep_asc') {
+        const repA = (a.salesRepName || '').toLowerCase();
+        const repB = (b.salesRepName || '').toLowerCase();
+        return repA.localeCompare(repB);
+      }
+      if (orderSortBy === 'qty_desc') {
+        const qtyA = a.totalOrderedQty || parseInt(String(a.totalQuantity), 10) || 0;
+        const qtyB = b.totalOrderedQty || parseInt(String(b.totalQuantity), 10) || 0;
+        return qtyB - qtyA;
+      }
+      // Default: newest
+      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+    });
+  }, [orders, orderSearchQuery, orderRepFilter, orderCustomerFilter, orderStatusFilter, orderSortBy]);
+
+  const hasActiveOrderFilters = orderSearchQuery.trim() !== '' || orderRepFilter !== 'ALL' || orderCustomerFilter !== 'ALL' || orderStatusFilter !== 'ALL' || orderSortBy !== 'newest';
+
+  const resetOrderFilters = () => {
+    setOrderSearchQuery('');
+    setOrderRepFilter('ALL');
+    setOrderCustomerFilter('ALL');
+    setOrderStatusFilter('ALL');
+    setOrderSortBy('newest');
   };
 
   // Rep Modal States
@@ -836,6 +1005,7 @@ export const CrmManagementTab: React.FC = () => {
                   <th className="p-3">Reference ID</th>
                   <th className="p-3">Status</th>
                   <th className="p-3">Follow-up Alarm</th>
+                  <th className="p-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -954,6 +1124,16 @@ export const CrmManagementTab: React.FC = () => {
                           <span className="text-slate-300 text-xs">—</span>
                         )}
                       </td>
+                      <td className="p-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteInquiry(inq.id)}
+                          className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors"
+                          title="Delete Inquiry"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
                     </tr>
                   ))
                 )}
@@ -965,8 +1145,164 @@ export const CrmManagementTab: React.FC = () => {
 
       {/* 4. ORDERS MODULE */}
       {subTab === 'orders' && (
-        <div className="space-y-4">
-          <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
+        <div className="space-y-3">
+          {/* Single-Row Search, Filter & Sort Control Bar */}
+          <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
+            <div className="flex items-center gap-2 overflow-x-auto scrollbar-thin pb-1 sm:pb-0 w-full">
+              {/* 1. Search Box (Order ID, Customer Name, Rep Name) */}
+              <div className="relative flex-1 min-w-[180px] sm:min-w-[220px] shrink-0 sm:shrink">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={orderSearchQuery}
+                  onChange={(e) => setOrderSearchQuery(e.target.value)}
+                  placeholder="Search Order ID, Customer, Rep..."
+                  className="w-full pl-8 pr-7 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-semibold outline-none focus:border-amber-500 focus:bg-white transition-all"
+                />
+                {orderSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setOrderSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 rounded-full"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              {/* 2. Sales Representative Filter */}
+              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
+                <Briefcase className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span className="text-slate-500 hidden xl:inline">Rep:</span>
+                <select
+                  value={orderRepFilter}
+                  onChange={(e) => setOrderRepFilter(e.target.value)}
+                  className="bg-transparent text-slate-900 font-bold outline-none cursor-pointer max-w-[125px] truncate text-[11px]"
+                >
+                  <option value="ALL">All Reps ({salesReps.length})</option>
+                  {uniqueOrderReps.map(r => (
+                    <option key={r.name} value={r.name}>
+                      {r.name} ({r.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 3. Customer / Party Name Filter */}
+              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
+                <Users className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                <span className="text-slate-500 hidden xl:inline">Party:</span>
+                <select
+                  value={orderCustomerFilter}
+                  onChange={(e) => setOrderCustomerFilter(e.target.value)}
+                  className="bg-transparent text-slate-900 font-bold outline-none cursor-pointer max-w-[135px] truncate text-[11px]"
+                >
+                  <option value="ALL">All Parties</option>
+                  {uniqueOrderCustomers.map(c => (
+                    <option key={c.name} value={c.name}>
+                      {c.name} ({c.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 4. Status / Stage Filter */}
+              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
+                <Filter className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                <span className="text-slate-500 hidden xl:inline">Status:</span>
+                <select
+                  value={orderStatusFilter}
+                  onChange={(e) => setOrderStatusFilter(e.target.value)}
+                  className="bg-transparent text-slate-900 font-bold outline-none cursor-pointer max-w-[120px] text-[11px]"
+                >
+                  <option value="ALL">All Statuses</option>
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="in_production">In Production</option>
+                  <option value="packing">Packing / Packed</option>
+                  <option value="dispatched">Dispatched</option>
+                  <option value="completed">Completed</option>
+                  <option value="HOLD">On Hold ⏸️</option>
+                  <option value="BILLING_PENDING">Billing Pending 💳</option>
+                  <option value="BILLING_COMPLETED">Billing Cleared ✅</option>
+                </select>
+              </div>
+
+              {/* 5. Sort By Dropdown */}
+              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
+                <span className="text-slate-500 hidden xl:inline">Sort:</span>
+                <select
+                  value={orderSortBy}
+                  onChange={(e) => setOrderSortBy(e.target.value as any)}
+                  className="bg-transparent text-slate-900 font-bold outline-none cursor-pointer max-w-[130px] text-[11px]"
+                >
+                  <option value="newest">Newest First</option>
+                  <option value="oldest">Oldest First</option>
+                  <option value="customer_asc">Party (A-Z)</option>
+                  <option value="rep_asc">Rep (A-Z)</option>
+                  <option value="qty_desc">Highest Qty</option>
+                </select>
+              </div>
+
+              {/* 6. Reserved Clear Filters Slot (Single-row alignment) */}
+              <div className="shrink-0 min-w-[68px]">
+                {hasActiveOrderFilters ? (
+                  <button
+                    type="button"
+                    onClick={resetOrderFilters}
+                    className="w-full px-2 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] rounded-xl flex items-center justify-center gap-1 transition-all cursor-pointer"
+                    title="Reset all filters"
+                  >
+                    <X className="w-3 h-3" />
+                    <span>Clear</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full px-2 py-1.5 bg-slate-100 text-slate-300 border border-slate-200/60 font-semibold text-[11px] rounded-xl flex items-center justify-center gap-1 opacity-50 cursor-not-allowed"
+                    title="No active filters"
+                  >
+                    <X className="w-3 h-3" />
+                    <span>Clear</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Filter Summary Strip */}
+            <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-100 flex-wrap gap-2">
+              <div className="flex items-center gap-2 flex-wrap font-semibold">
+                <span className="font-bold text-slate-900">
+                  Showing {filteredOrders.length} of {orders.length} Total Orders
+                </span>
+                {orderRepFilter !== 'ALL' && (
+                  <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-bold text-[10px]">
+                    Rep: {orderRepFilter}
+                  </span>
+                )}
+                {orderCustomerFilter !== 'ALL' && (
+                  <span className="bg-blue-100 text-blue-900 px-2 py-0.5 rounded font-bold text-[10px]">
+                    Party: {orderCustomerFilter}
+                  </span>
+                )}
+                {orderStatusFilter !== 'ALL' && (
+                  <span className="bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded font-bold text-[10px]">
+                    Status: {orderStatusFilter}
+                  </span>
+                )}
+              </div>
+
+              <div className="font-mono text-[11px] font-bold text-slate-700">
+                Filtered Total Quantity:{' '}
+                <span className="text-amber-600 font-black">
+                  {filteredOrders.reduce((sum, o) => sum + (o.totalOrderedQty || parseInt(String(o.totalQuantity), 10) || 0), 0)} Units
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-xs">
             <table className="w-full text-left text-xs min-w-[780px]">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
@@ -977,20 +1313,34 @@ export const CrmManagementTab: React.FC = () => {
                   <th className="p-3">Total Qty</th>
                   <th className="p-3">Assigned Sales Rep</th>
                   <th className="p-3">Status</th>
+                  <th className="p-3 text-right">Actions / Rights</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {orders.length === 0 ? (
+                {filteredOrders.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-6 text-center text-slate-400">
-                      No commercial orders submitted yet.
+                    <td colSpan={8} className="p-8 text-center text-slate-400 font-semibold">
+                      {hasActiveOrderFilters
+                        ? 'No commercial orders match your search and filter criteria.'
+                        : 'No commercial orders submitted yet.'}
                     </td>
                   </tr>
                 ) : (
-                  orders.map((ord) => (
+                  filteredOrders.map((ord) => (
                     <tr key={ord.id} className="hover:bg-slate-50/60 transition-colors">
                       <td className="p-3 font-mono font-bold text-slate-900">
-                        #{ord.id}
+                        <a
+                          href={`#order-detail/${ord.id}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            window.location.hash = `order-detail/${ord.id}`;
+                          }}
+                          className="text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer"
+                          title="Open full timeline, audit history and details"
+                        >
+                          <span>#{ord.masterOrderId || ord.id}</span>
+                          <ExternalLink className="w-3 h-3 text-blue-500 shrink-0" />
+                        </a>
                       </td>
                       <td className="p-3 text-[11px] text-slate-500">
                         {ord.date} {ord.time}
@@ -1030,6 +1380,36 @@ export const CrmManagementTab: React.FC = () => {
                         }`}>
                           {ord.orderStatus}
                         </span>
+                      </td>
+                      <td className="p-3 text-right">
+                        {isOrderLocked(ord) ? (
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 uppercase" title="Locked in Packing or Dispatch stage">
+                            Locked (Packing/Dispatch)
+                          </span>
+                        ) : (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <a
+                              href={`#order-detail/${ord.id}`}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                window.location.hash = `order-detail/${ord.id}`;
+                              }}
+                              className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              title="Edit / View Details & Timeline"
+                            >
+                              <Edit className="w-3 h-3" />
+                              <span>Edit</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteOrder(ord.id)}
+                              className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors"
+                              title="Delete Order"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))

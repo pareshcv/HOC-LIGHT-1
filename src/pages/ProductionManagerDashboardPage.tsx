@@ -508,49 +508,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       embeddedInAdmin={embeddedInAdmin}
     >
       <div className="space-y-3 sm:space-y-6">
-        {/* Top Summary Header Banner (Optimized for 1-2mm mobile screen margins) */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-5 md:p-6 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold">
-              <Factory className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
-                  Production Assembly Hub
-                </h1>
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500 text-slate-950 rounded-full uppercase tracking-wider">
-                  Live Operations
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Dedicated Production Line Pipeline: Stock Check → Store Request → In Production → QC → Packing → Dispatch
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1 md:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search order, customer, model..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-800"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
-                >
-                  ×
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
         {/* 1. Colorful Metric Distribution Cards (Screenshot 2 style) */}
         <PipelineDistributionCards
           cards={distributionCards}
@@ -588,21 +545,41 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
         {/* 2. Main Order Pipeline Card (rounded-2xl sm:rounded-3xl bg-white border) */}
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-          {/* Stage Tabs (Screenshot 2 Horizontal Pill Tabs) */}
-          {(activeNavTab === 'production_line' || activeNavTab === 'new_orders' || activeNavTab === 'all_orders') && (
-            <div className="p-2 sm:p-5 border-b border-slate-100">
-              <PipelineStageTabs
-                title="Production Line Assembly Pipeline"
-                totalCount={productionOrders.length}
-                stages={stageTabs}
-                activeStageId={activeStage}
-                onSelectStage={(s) => {
-                  setActiveStage(s);
-                  if (activeNavTab !== 'production_line') setActiveNavTab('production_line');
-                }}
+          {/* Stage Tabs with Live Data Sync */}
+          <div className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
+            <PipelineStageTabs
+              title="Production Line Assembly Pipeline"
+              totalCount={productionOrders.length}
+              stages={stageTabs}
+              activeStageId={activeStage}
+              onSelectStage={(s) => {
+                setActiveStage(s);
+                setActiveNavTab('production_line');
+              }}
+              onSyncData={handleSyncData}
+              syncing={syncing}
+            />
+
+            {/* Clean Inline Search Bar */}
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search order #, customer, model number, city..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:border-amber-400 focus:outline-hidden transition-all text-slate-800"
               />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+                >
+                  ×
+                </button>
+              )}
             </div>
-          )}
+          </div>
 
           {/* Section Header */}
           <div className="p-2.5 sm:p-4 md:p-5 border-b border-slate-100 flex items-center justify-between">
@@ -1779,61 +1756,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       })}
                     </tbody>
                   </table>
-                </div>
-
-                {/* Mobile Specific Stacked Card View */}
-                <div className="sm:hidden space-y-2 pt-2">
-                  <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    Mobile Card View (Complete Specifications)
-                  </div>
-                  {(inspectingOrder.items || []).map((it, idx) => {
-                    const isRej = Boolean(it.isRejected || it.status === 'rejected');
-                    return (
-                      <div 
-                        key={`m-card-${idx}`}
-                        className={`p-3 rounded-xl border ${
-                          isRej ? 'bg-rose-50/50 border-rose-200 opacity-75' : 'bg-slate-50/90 border-slate-200'
-                        } space-y-1.5`}
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-mono font-bold text-xs text-amber-800">
-                            #{idx + 1} {it.modelNumber}
-                          </span>
-                          {isRej ? (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase">
-                              REJECTED
-                            </span>
-                          ) : (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase">
-                              ACTIVE
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-xs font-semibold text-slate-900 break-words leading-snug">
-                          {it.productName}
-                        </div>
-                        {it.variant && (
-                          <div className="text-[11px] text-slate-500 break-words">
-                            Spec: {it.variant}
-                          </div>
-                        )}
-                        <div className="grid grid-cols-3 gap-1 pt-1 text-center font-mono text-xs">
-                          <div className="bg-white p-1 rounded border border-slate-200">
-                            <span className="text-[9px] text-slate-400 block font-sans">Qty</span>
-                            <strong className="text-slate-900">{it.quantity}</strong>
-                          </div>
-                          <div className="bg-white p-1 rounded border border-slate-200">
-                            <span className="text-[9px] text-slate-400 block font-sans">Ready</span>
-                            <strong className="text-emerald-700">{it.readyStockQty ?? '-'}</strong>
-                          </div>
-                          <div className="bg-white p-1 rounded border border-slate-200">
-                            <span className="text-[9px] text-slate-400 block font-sans">Make</span>
-                            <strong className="text-blue-700">{it.toManufactureQty ?? '-'}</strong>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
                 </div>
               </div>
 

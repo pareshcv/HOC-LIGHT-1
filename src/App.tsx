@@ -489,9 +489,9 @@ function CatalogueAppContent() {
             navigateTo('production-manager');
           } else if (memberRole === 'ACCOUNTING') {
             navigateTo('accounting-dashboard');
-          } else if (isRepAuthenticated || role === 'sales_rep') {
+          } else if (memberRole === 'SALES_REPRESENTATIVE' || isRepAuthenticated || role === 'sales_rep') {
             navigateTo('rep-dashboard');
-          } else if (isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'))) {
+          } else if (memberRole === 'MAIN_ADMIN' || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'))) {
             navigateTo('admin-panel');
           } else if (isCustomerAuthenticated) {
             navigateTo('customer-dashboard');

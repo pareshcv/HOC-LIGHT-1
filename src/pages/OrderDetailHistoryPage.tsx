@@ -334,6 +334,11 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <span className="font-mono font-black text-sm sm:text-base text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/30">
               #{order.masterOrderId || order.id}
             </span>
+            {order.inquiryId && (
+              <span className="font-mono font-bold text-xs text-blue-300 bg-blue-500/15 px-2 py-1 rounded-lg border border-blue-500/30" title="Connected Origin Inquiry ID">
+                INQ: #{order.inquiryId}
+              </span>
+            )}
             <span className="text-xs font-semibold text-slate-400 hidden md:inline">
               • {order.customerShopName || order.shopName}
             </span>
@@ -758,56 +763,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 })}
               </tbody>
             </table>
-          </div>
-
-          {/* Mobile Specific Stacked Card View (Ensures complete visibility on narrow mobile phones) */}
-          <div className="sm:hidden p-3 space-y-2 border-t border-slate-800 bg-slate-950/40">
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Item Details (Mobile Card View)
-            </div>
-            {(order.items || []).map((it, idx) => {
-              const isRej = Boolean(it.isRejected || it.status === 'rejected');
-              return (
-                <div 
-                  key={`m-history-card-${idx}`}
-                  className={`p-3 rounded-xl border ${
-                    isRej ? 'bg-rose-950/20 border-rose-800/40 opacity-70' : 'bg-slate-800/70 border-slate-700/60'
-                  } space-y-1.5`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-xs text-amber-400">
-                      #{idx + 1} {it.modelNumber}
-                    </span>
-                    {isRej ? (
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-500/20 text-rose-400 border border-rose-500/30 uppercase">
-                        REJECTED
-                      </span>
-                    ) : (
-                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 uppercase">
-                        {order.factoryStage ? order.factoryStage.replace('_', ' ') : 'ACTIVE'}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs font-semibold text-white break-words leading-snug">
-                    {it.productName}
-                  </div>
-                  {it.variant && (
-                    <div className="text-[11px] text-slate-300 break-words">
-                      Spec: {it.variant}
-                    </div>
-                  )}
-                  {it.notes && (
-                    <div className="text-[10px] text-slate-400 italic break-words">
-                      Note: {it.notes}
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between pt-1 border-t border-slate-700/40 text-xs">
-                    <span className="text-slate-400">Ordered Qty:</span>
-                    <strong className="font-mono font-bold text-white">{it.quantity} pcs</strong>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </div>
 

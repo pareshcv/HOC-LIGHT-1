@@ -236,34 +236,104 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
       {/* Main Content Card (Optimized for 1-2mm mobile screen margins) */}
       <div className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
-        {/* Pipeline Stage Bar */}
+        {/* Top Factory Operations Pipeline Navigation Bar with Live Data Sync */}
+        <PipelineStageTabs
+          title="Factory Operations Pipeline"
+          totalCount={orders.length}
+          stages={[
+            { id: 'new_orders', label: '1. New Incoming Orders', count: newOrders.length },
+            { id: 'production_line', label: '2. Production Line Pipeline', count: productionLineOrders.length },
+            { id: 'skd_line', label: '3. Raw Material / SKD Pipeline', count: skdLineOrders.length },
+            { id: 'completed', label: '4. Completed Deliveries', count: completedOrders.length },
+            { id: 'all_orders', label: '5. All Factory Orders', count: orders.length }
+          ]}
+          activeStageId={activeNavTab}
+          onSelectStage={(s) => setActiveNavTab(s)}
+          onSyncData={handleSyncData}
+          syncing={syncing}
+        />
+
+        {/* Sub-stage tabs for Production Line */}
         {activeNavTab === 'production_line' && (
-          <PipelineStageTabs
-            title="Production Line Pipeline"
-            totalCount={productionLineOrders.length}
-            stages={prodStages}
-            activeStageId={activeProdStage}
-            onSelectStage={(s) => setActiveProdStage(s)}
-          />
+          <div className="bg-slate-50 p-2.5 sm:p-3 rounded-xl border border-slate-200/80 space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                Production Line Assembly Stages
+              </span>
+              <span className="text-[10px] text-slate-500 font-semibold">
+                {productionLineOrders.length} in Assembly
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              {prodStages.map(s => {
+                const isActive = activeProdStage === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => setActiveProdStage(s.id)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all border ${
+                      isActive 
+                        ? 'bg-slate-900 text-amber-400 font-bold border-slate-900 shadow-xs' 
+                        : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200'
+                    }`}
+                  >
+                    <span>{s.label}</span>
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                      isActive ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      {s.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         )}
 
+        {/* Sub-stage tabs for SKD Line */}
         {activeNavTab === 'skd_line' && (
-          <PipelineStageTabs
-            title="Raw Material / SKD Line Pipeline"
-            totalCount={skdLineOrders.length}
-            stages={skdStages}
-            activeStageId={activeSkdStage}
-            onSelectStage={(s) => setActiveSkdStage(s)}
-          />
+          <div className="bg-slate-50 p-2.5 sm:p-3 rounded-xl border border-slate-200/80 space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wide">
+                Raw Material & SKD Stages
+              </span>
+              <span className="text-[10px] text-slate-500 font-semibold">
+                {skdLineOrders.length} in Store/SKD
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+              {skdStages.map(s => {
+                const isActive = activeSkdStage === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    onClick={() => setActiveSkdStage(s.id)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all border ${
+                      isActive 
+                        ? 'bg-slate-900 text-amber-400 font-bold border-slate-900 shadow-xs' 
+                        : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200'
+                    }`}
+                  >
+                    <span>{s.label}</span>
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                      isActive ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      {s.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         )}
 
         {activeNavTab === 'new_orders' && (
-          <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
+          <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
             <div>
-              <h3 className="text-lg font-bold text-slate-900 tracking-tight">
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
                 New Incoming Orders (Pending Route)
               </h3>
-              <p className="text-xs text-amber-600 font-semibold mt-0.5">
+              <p className="text-[11px] text-amber-600 font-semibold mt-0.5">
                 Every WON order from Sales Reps requires routing to either Production Line or SKD Line.
               </p>
             </div>
@@ -852,51 +922,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                           </tr>
                         </tfoot>
                       </table>
-                    </div>
-
-                    {/* Mobile Specific Stacked Card View */}
-                    <div className="sm:hidden space-y-2 pt-2">
-                      <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        Mobile Card View (Complete Specifications)
-                      </div>
-                      {(inspectingOrder.items || []).map((it, idx) => {
-                        const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
-                        return (
-                          <div 
-                            key={`m-card-${idx}`}
-                            className={`p-3 rounded-xl border ${
-                              isRej ? 'bg-rose-50/50 border-rose-200 opacity-75' : 'bg-slate-50/90 border-slate-200'
-                            } space-y-1.5`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="font-mono font-bold text-xs text-amber-800">
-                                #{idx + 1} {it.modelNumber}
-                              </span>
-                              {isRej ? (
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase">
-                                  REJECTED
-                                </span>
-                              ) : (
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase">
-                                  TO DELIVER
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-xs font-semibold text-slate-900 break-words leading-snug">
-                              {it.productName}
-                            </div>
-                            {it.variant && (
-                              <div className="text-[11px] text-slate-500 break-words">
-                                Spec: {it.variant}
-                              </div>
-                            )}
-                            <div className="flex items-center justify-between pt-1">
-                              <span className="text-[10px] text-slate-400">Required Qty:</span>
-                              <strong className="font-mono text-xs text-slate-900">{it.quantity} Pcs</strong>
-                            </div>
-                          </div>
-                        );
-                      })}
                     </div>
                   </div>
 

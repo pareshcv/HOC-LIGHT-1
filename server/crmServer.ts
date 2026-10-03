@@ -73,6 +73,7 @@ export interface ExtendedDatabase {
   stockJvRecords?: StockJvRecord[];
   approvalRequests?: OrderApprovalRequest[];
   orderCounters?: Record<string, number>;
+  inquiryCounters?: Record<string, number>;
   compatibilityRules?: ProductCompatibilityRule[];
   comprehensiveLogic?: ComprehensiveCompatibilityLogic;
 }
@@ -734,6 +735,56 @@ export function generateEnterpriseOrderId(db: ExtendedDatabase, now = new Date()
   db.orderCounters[currentYear] += 1;
   const seq = String(db.orderCounters[currentYear]).padStart(3, '0');
   return `OD${hh}${min}${dd}${mm}${yy}_${seq}`;
+}
+
+export function generateEnterpriseInquiryId(db: ExtendedDatabase, now = new Date()): string {
+  // Format: INQ{HHmm}{DD}{MM}{YY}_{001} (Asia/Kolkata timezone)
+  const formatter = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    year: '2-digit',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false
+  });
+  const parts = formatter.formatToParts(now);
+  const partMap: Record<string, string> = {};
+  parts.forEach(p => { partMap[p.type] = p.value; });
+
+  const hh = (partMap.hour || '12').padStart(2, '0');
+  const min = (partMap.minute || '00').padStart(2, '0');
+  const dd = (partMap.day || '01').padStart(2, '0');
+  const mm = (partMap.month || '01').padStart(2, '0');
+  const yy = (partMap.year || '26').padStart(2, '0');
+
+  const fullYearFormatter = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric'
+  });
+  const currentYear = fullYearFormatter.format(now);
+
+  if (!db.inquiryCounters) {
+    db.inquiryCounters = {};
+  }
+
+  if (typeof db.inquiryCounters[currentYear] !== 'number') {
+    let maxSeq = 0;
+    (db.enquiries || []).forEach(e => {
+      if (e.id) {
+        const match = e.id.match(/_(\d+)$/);
+        if (match) {
+          const seqNum = parseInt(match[1], 10);
+          if (!isNaN(seqNum) && seqNum > maxSeq) maxSeq = seqNum;
+        }
+      }
+    });
+    db.inquiryCounters[currentYear] = maxSeq;
+  }
+
+  db.inquiryCounters[currentYear] += 1;
+  const seq = String(db.inquiryCounters[currentYear]).padStart(3, '0');
+  return `INQ${hh}${min}${dd}${mm}${yy}_${seq}`;
 }
 
 export function logAudit(
@@ -2614,7 +2665,7 @@ export function createCrmRouter(
       : parseCleanQty(quantity, 10);
 
     const newEnquiry: EnquiryRecord = {
-      id: `enq-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: generateEnterpriseInquiryId(db, now),
       date: dateStr,
       time: timeStr,
       createdAt: now.toISOString(),
@@ -2910,6 +2961,7 @@ export function createCrmRouter(
     const newOrder: OrderRecord = {
       id: orderId,
       masterOrderId: orderId,
+      inquiryId: id,
       customerId: enquiry.customerId || `cust-${Date.now()}`,
       customerName: enquiry.customerName || enquiry.customerShopName || 'Direct Customer',
       customerShopName: enquiry.customerShopName || enquiry.companyName || enquiry.customerName || 'Direct Enterprise Client',
@@ -2935,13 +2987,25 @@ export function createCrmRouter(
       piInstructions: isPiRequired ? (piInstructions ? String(piInstructions).trim() : '') : undefined,
       factoryInstructions: factoryInstructions ? String(factoryInstructions).trim() : undefined,
       shareInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
-      notes: notes || factoryInstructions || shareInstructions,
+      notes: notes || factoryInstructions || shareInstructions || enquiry.message,
       factoryStage: isPiRequired ? 'new_order' : 'order_confirmed',
       approvalPendingStatus: 'NONE',
+      inquiryPiFileUrl: enquiry.inquiryPiFileUrl,
+      inquiryPiFileName: enquiry.inquiryPiFileName,
       orderAuditTrail: [],
       stockJvRecords: [],
       holdHistory: []
     };
+
+    // Prepend initial Inquiry audit record if present or create one
+    appendOrderAudit(
+      newOrder,
+      'INQUIRY_SUBMITTED',
+      'Original Inquiry Received',
+      `Inquiry ${id} received from ${enquiry.customerName || enquiry.customerShopName} (${enquiry.customerMobile || 'N/A'}). Note: ${enquiry.message || 'No additional message'}`,
+      enquiry.customerName || 'Customer',
+      'CUSTOMER'
+    );
 
     appendOrderAudit(
       newOrder,
@@ -3130,6 +3194,58 @@ export function createCrmRouter(
   router.put('/crm/inquiries/:id/pi', handleAttachInquiryPi);
   router.post('/crm/enquiries/:id/pi', handleAttachInquiryPi);
   router.put('/crm/enquiries/:id/inquiry-pi', handleAttachInquiryPi);
+
+  // Admin Edit Inquiry
+  router.put('/crm/enquiries/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { customerName, customerShopName, customerMobile, customerEmail, city, message, items, inquiryItems, status, orderInstructions, shareInstructions } = req.body;
+
+    const enquiry = (db.enquiries || []).find(e => e.id === id);
+    if (!enquiry) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+
+    if (customerName !== undefined) enquiry.customerName = customerName;
+    if (customerShopName !== undefined) enquiry.customerShopName = customerShopName;
+    if (customerMobile !== undefined) {
+      enquiry.customerMobile = customerMobile;
+      enquiry.customerPhone = customerMobile;
+    }
+    if (customerEmail !== undefined) enquiry.customerEmail = customerEmail;
+    if (city !== undefined) enquiry.city = city;
+    if (message !== undefined) enquiry.message = message;
+    if (status !== undefined) enquiry.status = status;
+    if (orderInstructions !== undefined) enquiry.orderInstructions = orderInstructions;
+    if (shareInstructions !== undefined) enquiry.shareInstructions = shareInstructions;
+
+    const resolvedItems = Array.isArray(items) ? items : (Array.isArray(inquiryItems) ? inquiryItems : null);
+    if (resolvedItems) {
+      enquiry.inquiryItems = resolvedItems;
+      const totalQuantity = resolvedItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0);
+      enquiry.quantity = totalQuantity;
+    }
+
+    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Edited Inquiry #${id} details`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, enquiry });
+  });
+
+  // Admin Delete Inquiry
+  router.delete('/crm/enquiries/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+
+    const enquiryIndex = (db.enquiries || []).findIndex(e => e.id === id);
+    if (enquiryIndex === -1) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+
+    const deleted = db.enquiries.splice(enquiryIndex, 1)[0];
+    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Inquiry #${id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, message: `Inquiry #${id} deleted successfully.` });
+  });
 
   // Product Compatibility Rules CRUD Endpoints
   router.get('/products/compatibility-rules', (req: Request, res: Response) => {
@@ -3723,6 +3839,64 @@ export function createCrmRouter(
     return res.json({ success: true, order });
   });
 
+  // Admin Full Edit Order
+  router.put('/orders/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { customerName, customerShopName, customerMobile, customerCity, items, orderStatus, factoryStage, piInstructions, factoryInstructions, notes } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    if (customerName !== undefined) order.customerName = customerName;
+    if (customerShopName !== undefined) order.customerShopName = customerShopName;
+    if (customerMobile !== undefined) order.customerMobile = customerMobile;
+    if (customerCity !== undefined) order.customerCity = customerCity;
+    if (orderStatus !== undefined) order.orderStatus = orderStatus;
+    if (factoryStage !== undefined) order.factoryStage = factoryStage;
+    if (piInstructions !== undefined) order.piInstructions = piInstructions;
+    if (factoryInstructions !== undefined) order.factoryInstructions = factoryInstructions;
+    if (notes !== undefined) order.notes = notes;
+
+    if (Array.isArray(items) && items.length > 0) {
+      order.items = items;
+      const totalQty = items.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+      order.totalQuantity = `${totalQty} Units`;
+      order.totalOrderedQty = totalQty;
+    }
+
+    appendOrderAudit(
+      order,
+      'STAGE_UPDATE',
+      'Admin Modified Order Specs',
+      `Order details modified by Main Admin.`,
+      'Main Admin',
+      'MAIN_ADMIN'
+    );
+
+    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Edited Order #${id} specs & details`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+
+  // Admin Delete Order
+  router.delete('/orders/:id', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+
+    const orderIndex = (db.orders || []).findIndex(o => o.id === id);
+    if (orderIndex === -1) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    const deleted = db.orders.splice(orderIndex, 1)[0];
+    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Order #${id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, message: `Order #${id} deleted successfully.` });
+  });
+
   // ==========================================
   // ENTERPRISE WORKFLOW: WON & PI DECISION
   // ==========================================
@@ -4275,14 +4449,23 @@ export function createCrmRouter(
       itemStockSplits.forEach((split: any, idx: number) => {
         const targetItem = order.items.find((it: any) => (it.id && it.id === split.id) || it.modelNumber === split.modelNumber) || order.items[idx];
         if (targetItem) {
-          const isRej = Boolean(targetItem.isRejected || targetItem.status === 'rejected' || targetItem.rejected);
-          targetItem.readyStockQty = isRej ? 0 : Math.max(0, Number(split.readyStockQty) || 0);
-          targetItem.toManufactureQty = isRej ? 0 : Math.max(0, Number(split.toManufactureQty) || 0);
+          const isRej = Boolean(split.isRejected || split.status === 'rejected' || targetItem.isRejected || targetItem.status === 'rejected' || targetItem.rejected);
+          if (isRej) {
+            targetItem.isRejected = true;
+            targetItem.status = 'rejected';
+            targetItem.rejected = true;
+            targetItem.readyStockQty = 0;
+            targetItem.toManufactureQty = 0;
+            targetItem.issuedQuantity = 0;
+          } else {
+            targetItem.readyStockQty = Math.max(0, Number(split.readyStockQty) || 0);
+            targetItem.toManufactureQty = Math.max(0, Number(split.toManufactureQty) || 0);
+          }
         }
       });
     }
 
-    const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
     const calculatedReady = activeItems.some((it: any) => it.readyStockQty !== undefined)
       ? activeItems.reduce((sum: number, it: any) => sum + (it.readyStockQty || 0), 0)
       : Math.max(0, Number(readyStockQty) || 0);
@@ -4389,13 +4572,44 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
-    const targetQty = order.materialRequestedQty || order.toManufactureQty || order.totalOrderedQty || 100;
+    const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
+    const activeItems = (order.items || []).filter((i: any) => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+    
+    // For Production Line: Target qty is ONLY the toManufactureQty (deficit material requested)!
+    // Ready stock is already finished goods and does NOT require raw material issue or stock JV!
+    const targetQty = isDirectSkd
+      ? (activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0) || order.totalOrderedQty || 100)
+      : (order.toManufactureQty !== undefined ? order.toManufactureQty : (order.materialRequestedQty !== undefined ? order.materialRequestedQty : activeItems.reduce((sum: number, it: any) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
+
     const actualIssued = issueType === 'PARTIAL' ? Math.max(1, Number(issuedQuantity) || 1) : targetQty;
 
     order.materialIssuedQty = actualIssued;
     order.materialStatus = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'FULL_ISSUED';
     order.materialIssuedPhoto = photoUrl || order.materialIssuedPhoto;
     order.materialNotes = notes;
+
+    // Update item-level issued quantities and preserve strike-through on rejected items
+    if (Array.isArray(order.items)) {
+      order.items.forEach((it: any) => {
+        const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+        if (isRej) {
+          it.isRejected = true;
+          it.status = 'rejected';
+          it.rejected = true;
+          it.issuedQuantity = 0;
+          it.actualIssuedQty = 0;
+        } else {
+          if (isDirectSkd) {
+            it.issuedQuantity = Number(it.quantity) || 0;
+            it.actualIssuedQty = it.issuedQuantity;
+          } else {
+            // For production line: only toManufactureQty is issued from store raw materials!
+            it.issuedQuantity = it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0);
+            it.actualIssuedQty = it.issuedQuantity;
+          }
+        }
+      });
+    }
 
     if (photoUrl) {
       if (!order.factoryPhotos) order.factoryPhotos = [];
@@ -5001,33 +5215,44 @@ export function createCrmRouter(
     const { dateStr, timeStr } = getIndianDateTime(now);
     
     // Resolve items from request body (the verified matrix) or fall back to order items
+    const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
     const resolvedItems = Array.isArray(items) && items.length > 0
-      ? items.map((it: any) => ({
-          modelNumber: it.modelNumber || it.name || 'Component',
-          productName: it.productName || it.name || it.modelNumber || 'Component',
-          quantity: Number(it.actualIssuedQty ?? it.quantity ?? it.issuedQuantity) || 0,
-          issuedQuantity: Number(it.actualIssuedQty ?? it.issuedQuantity ?? it.quantity) || 0,
-          orderedQuantity: Number(it.orderedQuantity ?? it.quantity) || 0,
-          unit: it.unit || 'pcs',
-          materialType: it.materialType || it.itemType || order.orderType || 'SKD',
-          description: it.description,
-          checked: it.checked !== false
-        }))
-      : (order.items || []).map(it => ({
-          modelNumber: it.modelNumber,
-          productName: it.productName,
-          quantity: Number(it.issuedQuantity ?? order.materialIssuedQty ?? it.quantity) || 0,
-          issuedQuantity: Number(it.issuedQuantity ?? order.materialIssuedQty ?? it.quantity) || 0,
-          orderedQuantity: Number(it.quantity) || 0,
-          unit: it.unit || 'pcs',
-          materialType: it.itemType || order.orderType || 'SKD',
-          description: it.description,
-          checked: true
-        }));
+      ? items.map((it: any) => {
+          const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+          return {
+            modelNumber: it.modelNumber || it.name || 'Component',
+            productName: it.productName || it.name || it.modelNumber || 'Component',
+            quantity: isRej ? 0 : (Number(it.actualIssuedQty ?? it.quantity ?? it.issuedQuantity) || 0),
+            issuedQuantity: isRej ? 0 : (Number(it.actualIssuedQty ?? it.issuedQuantity ?? it.quantity) || 0),
+            orderedQuantity: Number(it.orderedQuantity ?? it.quantity) || 0,
+            unit: it.unit || 'pcs',
+            materialType: it.materialType || it.itemType || order.orderType || 'SKD',
+            description: it.description,
+            isRejected: isRej,
+            checked: !isRej && it.checked !== false
+          };
+        })
+      : (order.items || []).map(it => {
+          const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+          const makeQty = it.toManufactureQty !== undefined ? it.toManufactureQty : (isDirectSkd ? (Number(it.quantity) || 0) : (order.toManufactureQty ?? (Number(it.quantity) || 0)));
+          const actualIss = isRej ? 0 : Number(it.issuedQuantity ?? (it as any).actualIssuedQty ?? makeQty);
+          return {
+            modelNumber: it.modelNumber,
+            productName: it.productName,
+            quantity: actualIss,
+            issuedQuantity: actualIss,
+            orderedQuantity: Number(it.quantity) || 0,
+            unit: it.unit || 'pcs',
+            materialType: it.itemType || order.orderType || 'SKD',
+            description: it.description,
+            isRejected: isRej,
+            checked: !isRej && actualIss > 0
+          };
+        });
 
     const verifiedQty = totalQuantity !== undefined && Number(totalQuantity) >= 0
       ? Number(totalQuantity)
-      : resolvedItems.filter(i => i.checked).reduce((acc, it) => acc + (Number(it.issuedQuantity || it.quantity) || 0), 0) || order.materialIssuedQty || order.acceptedQuantity || 0;
+      : resolvedItems.filter(i => i.checked && !i.isRejected).reduce((acc, it) => acc + (Number(it.issuedQuantity || it.quantity) || 0), 0) || order.materialIssuedQty || 0;
 
     const checkedCount = resolvedItems.filter(i => i.checked).length;
 
@@ -5380,11 +5605,37 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Member not found.' });
     }
 
+    if (member.role === 'MAIN_ADMIN' || member.memberId === 'admin') {
+      member.status = 'active';
+      saveDatabase(db);
+      return res.json({ success: true, member });
+    }
+
     member.status = status === 'inactive' ? 'inactive' : 'active';
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Member ${member.name} status updated to ${member.status}`, getClientIp(req));
     saveDatabase(db);
 
     return res.json({ success: true, member });
+  });
+
+  router.put('/members/bulk-status', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { status } = req.body;
+    const targetStatus = status === 'inactive' ? 'inactive' : 'active';
+
+    if (!db.members) db.members = [];
+    db.members.forEach((m: any) => {
+      if (m.role !== 'MAIN_ADMIN' && m.memberId !== 'admin') {
+        m.status = targetStatus;
+      } else {
+        m.status = 'active';
+      }
+    });
+
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `All staff members bulk status updated to ${targetStatus}`, getClientIp(req));
+    saveDatabase(db);
+    const safeMembers = db.members.map(({ passwordHash: _, plainPassword: __, ...m }: any) => m);
+    return res.json({ success: true, members: safeMembers });
   });
 
   // ==========================================

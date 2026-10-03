@@ -219,7 +219,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     setSubmittingIssue(true);
 
     try {
-      const targetQty = issuingOrder.materialRequestedQty || issuingOrder.toManufactureQty || issuingOrder.totalOrderedQty || 100;
+      const isDirectSkd = issuingOrder.orderSource === 'DIRECT_SKD' || issuingOrder.factoryDivision === 'RAW_MATERIAL';
+      const activeItems = (issuingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+      const targetQty = isDirectSkd
+        ? (activeItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0) || issuingOrder.totalOrderedQty || 100)
+        : (issuingOrder.toManufactureQty !== undefined ? issuingOrder.toManufactureQty : (issuingOrder.materialRequestedQty !== undefined ? issuingOrder.materialRequestedQty : activeItems.reduce((sum, it) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
       const actualQty = issueType === 'PARTIAL' ? Math.max(1, Number(issuedQuantity) || 1) : targetQty;
 
       const res = await fetch(`/api/orders/${issuingOrder.id}/store-issue-material`, {
@@ -389,13 +393,18 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
       {/* Main Action Card (Optimized for 1-2mm mobile screen margins) */}
       <div className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
-        {/* Pipeline Tabs - Single Unified Pipeline */}
+        {/* Pipeline Tabs - Single Unified Pipeline with Sync Live Data */}
         <PipelineStageTabs
           title="Warehouse Orders & SKD Pipeline"
           totalCount={displayedOrders.length}
           stages={storeStages}
           activeStageId={activeStage}
-          onSelectStage={(s) => setActiveStage(s)}
+          onSelectStage={(s) => {
+            setActiveStage(s);
+            setActiveNavTab(s);
+          }}
+          onSyncData={handleSyncData}
+          syncing={syncing}
         />
 
         {/* Search Input */}
@@ -454,20 +463,52 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     </div>
 
                     {(() => {
+                      const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
                       const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
-                      const activeQty = activeItems.length > 0 
-                        ? activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0)
-                        : (order.materialRequestedQty || order.toManufactureQty || order.totalOrderedQty || 100);
+                      const activeQty = activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
+                      
+                      // For Production orders: Store Keeper needs to know EXACTLY how much to issue (toManufactureQty / materialRequestedQty)
+                      const toIssueQty = isDirectSkd 
+                        ? activeQty 
+                        : (order.toManufactureQty !== undefined 
+                            ? order.toManufactureQty 
+                            : (order.materialRequestedQty !== undefined 
+                                ? order.materialRequestedQty 
+                                : activeItems.reduce((acc, it) => acc + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
 
                       return (
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-black text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg">
-                            {activeQty} Qty Deliverable {rejectedItems.length > 0 && <span className="text-rose-600 font-semibold">({rejectedItems.length} rejected)</span>}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {isDirectSkd ? (
+                            <span className="text-xs font-black text-slate-900 bg-blue-50 border border-blue-200 px-3 py-1 rounded-lg">
+                              Deliverable: {activeQty} pcs
+                            </span>
+                          ) : (
+                            <span className="text-xs font-black text-slate-950 bg-amber-400 border border-amber-500 px-3 py-1 rounded-lg shadow-xs flex items-center gap-1.5">
+                              <Boxes className="w-3.5 h-3.5 text-slate-950" />
+                              <span>To Issue (Material Requested): <strong className="font-mono text-sm underline">{toIssueQty} pcs</strong></span>
+                            </span>
+                          )}
+
+                          {order.readyStockQty !== undefined && order.readyStockQty > 0 && (
+                            <span className="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-lg">
+                              Ready: {order.readyStockQty} pcs
+                            </span>
+                          )}
+
+                          <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2 py-1 rounded-lg">
+                            Total: {activeQty} pcs
                           </span>
+
+                          {rejectedItems.length > 0 && (
+                            <span className="text-xs font-bold text-rose-600 bg-rose-50 border border-rose-200 px-2 py-1 rounded-lg">
+                              {rejectedItems.length} Rejected
+                            </span>
+                          )}
+
                           <button
                             onClick={() => setInspectingOrder(order)}
-                            className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95"
+                            className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 ml-auto"
                             title="View complete specifications and order line items"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -480,6 +521,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                   {/* Multi-Item Specifications Breakdown */}
                   {(() => {
+                    const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
                     const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                     const activeTotal = activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
 
@@ -513,26 +555,41 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                                         {it.quantity} pcs
                                       </span>
                                       <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider">
-                                        REJECTED
+                                        REJECTED (0 PCS)
                                       </span>
                                     </div>
-                                  ) : (
-                                    <>
-                                      <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
-                                        {it.quantity} pcs
-                                      </span>
-                                      {it.readyStockQty !== undefined && (
-                                        <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">
-                                          Ready: {it.readyStockQty}
-                                        </span>
-                                      )}
-                                      {it.toManufactureQty !== undefined && (
-                                        <span className="text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">
-                                          Make: {it.toManufactureQty}
-                                        </span>
-                                      )}
-                                    </>
-                                  )}
+                                  ) : (() => {
+                                    const makeQty = it.toManufactureQty !== undefined 
+                                      ? it.toManufactureQty 
+                                      : (it.readyStockQty !== undefined 
+                                          ? Math.max(0, (Number(it.quantity) || 0) - Number(it.readyStockQty)) 
+                                          : (order.toManufactureQty !== undefined && (order.items || []).length === 1 ? order.toManufactureQty : undefined));
+
+                                    return (
+                                      <>
+                                        {/* For Production Orders: StoreKeeper must see requested production quantity as MAIN issue quantity */}
+                                        {!isDirectSkd && makeQty !== undefined ? (
+                                          <span className="font-mono font-black text-slate-950 bg-amber-400 px-2.5 py-0.5 rounded-lg border border-amber-500 shadow-2xs">
+                                            Issue Material: {makeQty} pcs
+                                          </span>
+                                        ) : (
+                                          <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
+                                            {it.quantity} pcs
+                                          </span>
+                                        )}
+                                        {it.readyStockQty !== undefined && it.readyStockQty > 0 && (
+                                          <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">
+                                            Ready Stock: {it.readyStockQty}
+                                          </span>
+                                        )}
+                                        {!isDirectSkd && makeQty !== undefined && (
+                                          <span className="text-[10px] text-slate-500 font-mono font-semibold">
+                                            Total: {it.quantity}
+                                          </span>
+                                        )}
+                                      </>
+                                    );
+                                  })()}
                                 </div>
                               </div>
                             );
@@ -678,15 +735,30 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             </div>
 
             {(() => {
-              const activeIssueQty = (issuingOrder.items && issuingOrder.items.length > 0)
-                ? issuingOrder.items.filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected).reduce((sum, it) => sum + (Number(it.quantity) || 0), 0)
-                : (issuingOrder.materialRequestedQty || issuingOrder.toManufactureQty || issuingOrder.totalOrderedQty || 100);
+              const isDirectSkd = issuingOrder.orderSource === 'DIRECT_SKD' || issuingOrder.factoryDivision === 'RAW_MATERIAL';
+              const activeItems = (issuingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+              const activeIssueQty = isDirectSkd
+                ? (activeItems.reduce((sum, it) => sum + (Number(it.quantity) || 0), 0) || issuingOrder.totalOrderedQty || 100)
+                : (issuingOrder.toManufactureQty !== undefined 
+                    ? issuingOrder.toManufactureQty 
+                    : (issuingOrder.materialRequestedQty !== undefined 
+                      ? issuingOrder.materialRequestedQty 
+                      : activeItems.reduce((sum, it) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
 
               return (
                 <div className="p-5 space-y-4 text-xs">
-                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex justify-between items-center">
-                    <span>Requested Deliverable Quantity:</span>
-                    <strong className="text-sm font-black text-slate-900 font-mono">
+                  <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 flex justify-between items-center flex-wrap gap-2">
+                    <div>
+                      <span className="font-bold text-amber-900 block">
+                        {isDirectSkd ? 'Requested SKD Component Quantity:' : 'Production Material to Issue (Mfg Qty):'}
+                      </span>
+                      {!isDirectSkd && (issuingOrder.readyStockQty || 0) > 0 && (
+                        <span className="text-[11px] text-slate-500 font-medium">
+                          ({issuingOrder.readyStockQty} pcs in ready stock — no warehouse raw materials needed)
+                        </span>
+                      )}
+                    </div>
+                    <strong className="text-base font-black text-slate-900 font-mono bg-white px-3 py-1 rounded-lg border border-amber-300">
                       {activeIssueQty} Units
                     </strong>
                   </div>
@@ -707,7 +779,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     >
                       <Check className="w-5 h-5 mb-1 text-emerald-600" />
                       <span className="block text-xs font-black">FULL FORWARD</span>
-                      <span className="text-[10px] text-slate-500 font-normal">Issue 100% active stock ({activeIssueQty} pcs)</span>
+                      <span className="text-[10px] text-slate-500 font-normal">Issue 100% requested material ({activeIssueQty} pcs)</span>
                     </button>
 
                 <button
@@ -1151,61 +1223,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                           </tr>
                         </tfoot>
                       </table>
-                    </div>
-
-                    {/* Mobile Specific Stacked Card View (Ensures ZERO cut-offs even without swiping) */}
-                    <div className="sm:hidden space-y-2 pt-2">
-                      <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        Mobile Card View (Complete Specs)
-                      </div>
-                      {(inspectingOrder.items || []).map((it, idx) => {
-                        const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
-                        return (
-                          <div 
-                            key={`m-card-${idx}`}
-                            className={`p-3 rounded-xl border ${
-                              isRej ? 'bg-rose-50/50 border-rose-200 opacity-75' : 'bg-slate-50/90 border-slate-200'
-                            } space-y-1.5`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="font-mono font-bold text-xs text-amber-800">
-                                #{idx + 1} {it.modelNumber}
-                              </span>
-                              {isRej ? (
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase">
-                                  REJECTED
-                                </span>
-                              ) : (
-                                <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase">
-                                  ACTIVE
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-xs font-semibold text-slate-900 break-words leading-snug">
-                              {it.productName}
-                            </div>
-                            {it.variant && (
-                              <div className="text-[11px] text-slate-500 break-words">
-                                Spec: {it.variant}
-                              </div>
-                            )}
-                            <div className="grid grid-cols-3 gap-1 pt-1 text-center font-mono text-xs">
-                              <div className="bg-white p-1 rounded border border-slate-200">
-                                <span className="text-[9px] text-slate-400 block font-sans">Qty</span>
-                                <strong className="text-slate-900">{it.quantity}</strong>
-                              </div>
-                              <div className="bg-white p-1 rounded border border-slate-200">
-                                <span className="text-[9px] text-slate-400 block font-sans">Ready</span>
-                                <strong className="text-emerald-700">{it.readyStockQty ?? '-'}</strong>
-                              </div>
-                              <div className="bg-white p-1 rounded border border-slate-200">
-                                <span className="text-[9px] text-slate-400 block font-sans">Make</span>
-                                <strong className="text-blue-700">{it.toManufactureQty ?? '-'}</strong>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
                     </div>
                   </div>
 

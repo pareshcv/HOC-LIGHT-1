@@ -186,16 +186,6 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
       return;
     }
 
-    if ((activeTab === 'model_cct' || activeTab === 'wattage_cct') && selectedAllowedCcts.length === 0) {
-      setErrorMessage('Please select at least one allowed CCT option.');
-      return;
-    }
-
-    if ((activeTab === 'model_driver' || activeTab === 'cct_driver') && selectedAllowedDrivers.length === 0) {
-      setErrorMessage('Please select at least one allowed Driver option.');
-      return;
-    }
-
     setSubmitting(true);
     try {
       let payloadRule: any = {

@@ -49,8 +49,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const { 
     currentUser, 
     salesRepUser, 
+    memberRole,
     role, 
     isAuthenticated, 
+    isCustomerAuthenticated,
+    isRepAuthenticated,
+    isMemberAuthenticated,
     assignedRep,
     openAuthModal
   } = useCustomerAuth();
@@ -58,10 +62,10 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const { addToWishlist, addMultipleToWishlist, openWishlist, wishlist } = useWishlist();
 
   // Check role authorization
-  const isCustomerLoggedIn = Boolean(currentUser || role === 'customer');
-  const isRepLoggedIn = Boolean(salesRepUser || role === 'sales_rep');
-  const isAdminLoggedIn = Boolean(isAdminAuthenticated || adminUser || role === 'admin');
-  const isAnyUserLoggedIn = isCustomerLoggedIn || isRepLoggedIn || isAdminLoggedIn || Boolean(isAuthenticated);
+  const isCustomerLoggedIn = Boolean(currentUser || role === 'customer' || isCustomerAuthenticated);
+  const isRepLoggedIn = Boolean(salesRepUser || role === 'sales_rep' || memberRole === 'SALES_REPRESENTATIVE' || isRepAuthenticated || Boolean(localStorage.getItem('hoc_sales_rep_auth')) || Boolean(localStorage.getItem('hoc_rep_user')));
+  const isAdminLoggedIn = Boolean(isAdminAuthenticated || adminUser || role === 'admin' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token')));
+  const isAnyUserLoggedIn = isCustomerLoggedIn || isRepLoggedIn || isAdminLoggedIn || Boolean(isAuthenticated) || Boolean(isMemberAuthenticated);
 
   const [isOpen, setIsOpen] = useState(false);
   const [isCartMode, setIsCartMode] = useState(false);

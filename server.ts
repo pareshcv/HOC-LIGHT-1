@@ -480,7 +480,7 @@ app.get('/api/products', (req: Request, res: Response) => {
 
 app.get('/api/products/:slugOrId', (req: Request, res: Response, next: NextFunction) => {
   const { slugOrId } = req.params;
-  if (slugOrId === 'compatibility-rules' || slugOrId === 'compatibility-logic') {
+  if (slugOrId === 'compatibility-rules' || slugOrId === 'compatibility-logic' || slugOrId.startsWith('compatibility-logic/')) {
     return next();
   }
   const db = getDatabase();
@@ -569,7 +569,7 @@ app.post('/api/products', (req: Request, res: Response) => {
 
 app.put('/api/products/:id', (req: Request, res: Response, next: NextFunction) => {
   const { id } = req.params;
-  if (id === 'compatibility-rules' || id === 'compatibility-logic' || id === 'reorder') {
+  if (id === 'compatibility-rules' || id === 'compatibility-logic' || id.startsWith('compatibility-logic/') || id.includes('compatibility-logic')) {
     return next();
   }
   const db = getDatabase();
@@ -607,7 +607,7 @@ app.put('/api/products/:id', (req: Request, res: Response, next: NextFunction) =
 
 app.delete('/api/products/:id', (req: Request, res: Response, next: NextFunction) => {
   const { id } = req.params;
-  if (id === 'compatibility-rules' || id === 'compatibility-logic') {
+  if (id === 'compatibility-rules' || id === 'compatibility-logic' || id.startsWith('compatibility-logic/') || id.includes('compatibility-logic')) {
     return next();
   }
   const db = getDatabase();

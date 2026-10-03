@@ -199,6 +199,10 @@ export const AdminMemberManagementTab: React.FC = () => {
   };
 
   const handleToggleStatus = async (member: MemberUser) => {
+    if (member.role === 'MAIN_ADMIN' || member.memberId === 'admin') {
+      alert('Main Admin account must always remain active and cannot be deactivated.');
+      return;
+    }
     const newStatus = member.status === 'active' ? 'inactive' : 'active';
     try {
       const res = await fetch(`/api/members/${member.id}/status`, {
@@ -213,6 +217,24 @@ export const AdminMemberManagementTab: React.FC = () => {
       }
     } catch {
       alert('Network error updating status.');
+    }
+  };
+
+  const handleBulkStatus = async (targetStatus: 'active' | 'inactive') => {
+    if (!confirm(`Are you sure you want to set ALL staff members to ${targetStatus.toUpperCase()}? (Main Admin will remain Always Active).`)) return;
+    try {
+      const res = await fetch('/api/members/bulk-status', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: targetStatus })
+      });
+      if (res.ok) {
+        fetchMembers();
+      } else {
+        alert('Failed to update bulk status.');
+      }
+    } catch {
+      alert('Network error updating bulk status.');
     }
   };
 
@@ -285,7 +307,25 @@ export const AdminMemberManagementTab: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => handleBulkStatus('active')}
+            className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+            title="One-click activate all staff accounts"
+          >
+            <span>🟢 Activate All Staff</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleBulkStatus('inactive')}
+            className="px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
+            title="One-click deactivate all staff accounts"
+          >
+            <span>🔴 Inactive All Staff</span>
+          </button>
+
           <button
             type="button"
             onClick={fetchMembers}
@@ -449,18 +489,24 @@ export const AdminMemberManagementTab: React.FC = () => {
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleStatus(member)}
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase transition-all cursor-pointer ${
-                            member.status === 'active'
-                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                              : 'bg-rose-100 text-rose-800 hover:bg-rose-200'
-                          }`}
-                          title="Click to toggle status"
-                        >
-                          {member.status}
-                        </button>
+                        {member.role === 'MAIN_ADMIN' || member.memberId === 'admin' ? (
+                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300 tracking-wider inline-block">
+                            Always Active (Admin)
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStatus(member)}
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase transition-all cursor-pointer ${
+                              member.status === 'active'
+                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                : 'bg-rose-100 text-rose-800 hover:bg-rose-200'
+                            }`}
+                            title="Click to toggle status"
+                          >
+                            {member.status}
+                          </button>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 text-right">

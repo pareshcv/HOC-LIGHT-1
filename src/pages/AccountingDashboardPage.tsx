@@ -31,7 +31,8 @@ import {
   FileDown,
   Truck,
   X,
-  Camera
+  Camera,
+  Copy
 } from 'lucide-react';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
@@ -90,6 +91,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     actualIssuedQty: number;
     unit: string;
     checked: boolean;
+    isRejected?: boolean;
   }[]>([]);
   const [jvNumberInput, setJvNumberInput] = useState<string>('');
   const [jvNotesInput, setJvNotesInput] = useState<string>('Raw material stock consumption verified & posted to ledger');
@@ -344,11 +346,49 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     setJvErrorMessage('');
     setJvSuccessMessage('');
 
+    const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
     const orderItems = order.items && order.items.length > 0 ? order.items : [];
     if (orderItems.length > 0) {
       const verified = orderItems.map((it, idx) => {
+        const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
         const ordQty = Number(it.quantity) || 1;
-        const actualIss = Number(it.issuedQuantity ?? it.actualQuantity ?? it.producedQuantity ?? order.materialIssuedQty ?? it.quantity) || ordQty;
+
+        // If rejected, issued quantity MUST be 0, unchecked, and flagged as isRejected
+        if (isRej) {
+          return {
+            id: it.id || `item-${idx}`,
+            modelNumber: it.modelNumber || 'Item',
+            productName: it.productName || it.name || it.modelNumber || 'Component',
+            description: it.description || (it as any).formattedLine || '',
+            itemType: it.itemType || (it.isCustom ? 'Custom' : 'Standard'),
+            category: (it as any).category || (it as any).categoryId || order.factoryDivision || 'Components',
+            orderedQuantity: ordQty,
+            actualIssuedQty: 0,
+            unit: it.unit || 'pcs',
+            checked: false,
+            isRejected: true
+          };
+        }
+
+        // For non-rejected: ONLY the quantity of raw material issued / needed for production!
+        // Finished goods already in ready stock do NOT require raw material JV deduction!
+        let actualIss = 0;
+        if (it.issuedQuantity !== undefined && Number(it.issuedQuantity) >= 0) {
+          actualIss = Number(it.issuedQuantity);
+        } else if (isDirectSkd) {
+          actualIss = ordQty;
+        } else if (it.toManufactureQty !== undefined) {
+          actualIss = Number(it.toManufactureQty) || 0;
+        } else if (it.readyStockQty !== undefined) {
+          actualIss = Math.max(0, ordQty - Number(it.readyStockQty));
+        } else if (order.toManufactureQty !== undefined && orderItems.length === 1) {
+          actualIss = Number(order.toManufactureQty) || 0;
+        } else if (order.materialIssuedQty !== undefined && orderItems.length === 1) {
+          actualIss = Number(order.materialIssuedQty) || 0;
+        } else {
+          actualIss = ordQty;
+        }
+
         return {
           id: it.id || `item-${idx}`,
           modelNumber: it.modelNumber || 'Item',
@@ -359,12 +399,14 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           orderedQuantity: ordQty,
           actualIssuedQty: actualIss,
           unit: it.unit || 'pcs',
-          checked: true
+          checked: true,
+          isRejected: false
         };
       });
       setJvVerifiedItems(verified);
     } else {
-      const totalQty = order.materialIssuedQty || order.acceptedQuantity || parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 100;
+      const isRej = Boolean((order as any).isRejected || (order as any).status === 'rejected');
+      const totalQty = isRej ? 0 : (order.materialIssuedQty || order.toManufactureQty || order.acceptedQuantity || parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 100);
       setJvVerifiedItems([
         {
           id: `order-${order.id}-item-1`,
@@ -376,18 +418,28 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           orderedQuantity: totalQty,
           actualIssuedQty: totalQty,
           unit: 'units',
-          checked: true
+          checked: !isRej,
+          isRejected: isRej
         }
       ]);
     }
   };
 
   const handleToggleJvItem = (index: number) => {
-    setJvVerifiedItems(prev => prev.map((item, i) => i === index ? { ...item, checked: !item.checked } : item));
+    setJvVerifiedItems(prev => prev.map((item, i) => {
+      if (i === index) {
+        if (item.isRejected) return item; // Cannot check rejected items
+        return { ...item, checked: !item.checked };
+      }
+      return item;
+    }));
   };
 
   const handleToggleAllJvItems = (checked: boolean) => {
-    setJvVerifiedItems(prev => prev.map(item => ({ ...item, checked })));
+    setJvVerifiedItems(prev => prev.map(item => {
+      if (item.isRejected) return { ...item, checked: false }; // Never check rejected items
+      return { ...item, checked };
+    }));
   };
 
   // Action: Submit Verified Stock Journal (JV Done)
@@ -395,9 +447,9 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     e.preventDefault();
     if (!selectedOrderForJvPosting) return;
 
-    const checkedItems = jvVerifiedItems.filter(i => i.checked);
+    const checkedItems = jvVerifiedItems.filter(i => i.checked && !i.isRejected);
     if (checkedItems.length === 0) {
-      setJvErrorMessage('Please select and check at least one item row in the matrix before posting.');
+      setJvErrorMessage('Please select and check at least one valid item row in the matrix before posting.');
       return;
     }
 
@@ -598,50 +650,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
       embeddedInAdmin={embeddedInAdmin}
     >
       <div className="space-y-3 sm:space-y-6">
-        {/* Top Summary Header Banner (Optimized for 1-2mm mobile screen margins) */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-3 sm:p-5 md:p-6 border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold">
-              <Receipt className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight">
-                  Accounting & Commercial Billing Hub
-                </h1>
-                <span className="px-2 py-0.5 text-[10px] font-bold bg-amber-500 text-slate-950 rounded-full uppercase tracking-wider">
-                  Live Operations
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Proforma Invoices, Immutable PI Revisions, Stock Journal Deductions, GST Tax Invoices & Delivery Oversight
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="relative flex-1 md:w-64">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search order, customer, invoice..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-800"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold"
-                >
-                  ×
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* 1. Colorful Metric Distribution Cards (Exact Screenshot 2 style) */}
+        {/* 1. Colorful Metric Distribution Cards */}
         <PipelineDistributionCards
           cards={distributionCards}
           onSelectCard={(id) => {
@@ -653,14 +662,36 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
         {/* 2. Main Action Card with Horizontal Pipeline Tabs */}
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Pipeline Stage Bar */}
-          <div className="p-2 sm:p-5 border-b border-slate-100">
+          <div className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
             <PipelineStageTabs
               title="Accounting & Commercial Billing Pipelines"
               totalCount={orders.length}
               stages={stageTabs}
               activeStageId={activeNavTab}
               onSelectStage={(tabId) => setActiveNavTab(tabId)}
+              onSyncData={handleSyncData}
+              syncing={syncing}
             />
+
+            {/* Clean Inline Search Bar */}
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder="Search order #, customer shop, invoice, city, or product SKU..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:border-amber-400 focus:outline-hidden transition-all text-slate-800"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+                >
+                  ×
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Tab 1: Inquiry PI Pending */}
@@ -853,7 +884,16 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   {stockJvPendingOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
                     .map((order) => {
-                      const issuedQty = order.materialIssuedQty || order.totalOrderedQty || 100;
+                      const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+                      const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
+                      const issuedQty = order.materialIssuedQty !== undefined
+                        ? order.materialIssuedQty
+                        : (order.toManufactureQty !== undefined
+                            ? order.toManufactureQty
+                            : (activeItems.length > 0
+                                ? activeItems.reduce((sum, it) => sum + (it.issuedQuantity !== undefined ? it.issuedQuantity : (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0))), 0)
+                                : (order.totalOrderedQty || 100)));
+
                       return (
                         <div key={order.id} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-1.5 flex-1">
@@ -864,13 +904,39 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
                               <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800">
-                                Actual Issued: {issuedQty} units
+                                Issued Material to Account: {issuedQty} units
                               </span>
+                              {rejectedItems.length > 0 && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                                  {rejectedItems.length} Rejected Excluded
+                                </span>
+                              )}
                             </div>
 
-                            <p className="text-xs text-slate-600">
-                              Issued for: {(order.items || []).map(i => `${i.productName} (${i.modelNumber})`).join('; ') || 'Production assembly components'}
-                            </p>
+                            <div className="text-xs text-slate-600 flex flex-wrap items-center gap-1.5 pt-0.5">
+                              <span className="font-semibold text-slate-800">Issued Materials: </span>
+                              {(order.items || []).map((i, idx) => {
+                                const isRej = Boolean(i.isRejected || i.status === 'rejected' || i.rejected);
+                                const itemQty = isRej ? 0 : (i.issuedQuantity ?? i.toManufactureQty ?? i.quantity);
+                                return (
+                                  <span 
+                                    key={idx}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors ${
+                                      isRej 
+                                        ? 'line-through opacity-65 bg-rose-50 text-slate-400 border border-rose-200 decoration-rose-500 decoration-2' 
+                                        : 'bg-cyan-50 text-cyan-900 border border-cyan-200'
+                                    }`}
+                                  >
+                                    <span>{i.productName || i.modelNumber} ({itemQty} pcs)</span>
+                                    {isRej && (
+                                      <span className="no-underline px-1 py-0.2 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider">
+                                        REJECTED
+                                      </span>
+                                    )}
+                                  </span>
+                                );
+                              })}
+                            </div>
 
                             <div className="text-xs text-cyan-800 bg-cyan-50/60 p-2 rounded-xl border border-cyan-200/60 flex items-center justify-between">
                               <span>Store In-Charge: <strong>Bhavin Shah</strong></span>
@@ -917,7 +983,13 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   {billingPendingOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
                     .map((order) => {
-                      const deliverableQty = order.totalDeliverableQty || ((order.readyStockQty || 0) + (order.producedQty || 0)) || order.totalOrderedQty || 100;
+                      const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+                      const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
+                      const deliverableQty = order.totalDeliverableQty || 
+                        (activeItems.length > 0 
+                          ? activeItems.reduce((acc, it) => acc + (Number(it.producedQuantity ?? it.qcPassedQuantity ?? it.actualQuantity ?? it.quantity) || 0), 0)
+                          : (((order.readyStockQty || 0) + (order.producedQty || 0)) || order.totalOrderedQty || 100));
+
                       return (
                         <div key={order.id} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-1.5 flex-1">
@@ -930,11 +1002,36 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
                                 Billing Required for Clearance
                               </span>
+                              {rejectedItems.length > 0 && (
+                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                                  {rejectedItems.length} Rejected Excluded
+                                </span>
+                              )}
                             </div>
 
-                            <p className="text-xs text-slate-600">
-                              {(order.items || []).map(i => `${i.productName} (${i.quantity} pcs)`).join(', ') || 'Assembly models'}
-                            </p>
+                            <div className="text-xs text-slate-600 flex flex-wrap items-center gap-1.5 pt-0.5">
+                              <span className="font-semibold text-slate-800">Items: </span>
+                              {(order.items || []).map((i, idx) => {
+                                const isRej = Boolean(i.isRejected || i.status === 'rejected' || i.rejected);
+                                return (
+                                  <span 
+                                    key={idx}
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors ${
+                                      isRej 
+                                        ? 'line-through opacity-65 bg-rose-50 text-slate-400 border border-rose-200 decoration-rose-500 decoration-2' 
+                                        : 'bg-blue-50 text-blue-900 border border-blue-200'
+                                    }`}
+                                  >
+                                    <span>{i.productName || i.modelNumber} ({i.quantity} pcs)</span>
+                                    {isRej && (
+                                      <span className="no-underline px-1 py-0.2 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider">
+                                        REJECTED
+                                      </span>
+                                    )}
+                                  </span>
+                                );
+                              })}
+                            </div>
 
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-200/60 font-medium">
                               <div>Source: <strong className="text-slate-900">{order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD' ? 'SKD Line (Packing)' : 'Production Line (QC)'}</strong></div>
@@ -1418,9 +1515,13 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           MODAL 3: Formal Tax Billing & Clearance Modal with Production Matrix
           ======================================================== */}
       {selectedOrderForBilling && (() => {
+        const activeBillingItems = (selectedOrderForBilling.items || []).filter(
+          (i: any) => !i.isRejected && i.status !== 'rejected' && !i.rejected
+        );
         const deliverableQty = selectedOrderForBilling.totalDeliverableQty || 
-          ((selectedOrderForBilling.readyStockQty || 0) + (selectedOrderForBilling.producedQty || 0)) || 
-          selectedOrderForBilling.totalOrderedQty || 100;
+          (activeBillingItems.length > 0 
+            ? activeBillingItems.reduce((acc, it) => acc + (Number(it.producedQuantity ?? it.qcPassedQuantity ?? it.actualQuantity ?? it.quantity) || 0), 0)
+            : (((selectedOrderForBilling.readyStockQty || 0) + (selectedOrderForBilling.producedQty || 0)) || selectedOrderForBilling.totalOrderedQty || 100));
         const billingItems = selectedOrderForBilling.items && selectedOrderForBilling.items.length > 0 
           ? selectedOrderForBilling.items 
           : [{
@@ -1442,9 +1543,25 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
                   <div>
                     <h3 className="font-bold text-sm sm:text-base text-white">Commercial Tax Billing & Invoice Clearance</h3>
-                    <p className="text-[11px] text-blue-400 font-mono">
-                      Order #{selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id} • {selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName} ({selectedOrderForBilling.city || 'Surat'})
-                    </p>
+                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                      <span className="text-[11px] text-blue-400 font-mono">
+                        Order #{selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id} • {selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName} ({selectedOrderForBilling.city || 'Surat'})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const oid = selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id;
+                          navigator.clipboard.writeText(String(oid));
+                          setBillingSuccessMessage(`Order ID #${oid} copied to clipboard for Tally reference!`);
+                          setTimeout(() => setBillingSuccessMessage(''), 3000);
+                        }}
+                        className="px-2.5 py-0.5 bg-blue-500/25 hover:bg-blue-500/40 text-blue-300 rounded-md text-[10px] font-bold border border-blue-500/40 cursor-pointer flex items-center gap-1 transition-colors"
+                        title="Copy Order ID for Tally reference"
+                      >
+                        <Copy className="w-3 h-3 text-blue-300" />
+                        <span>Copy Order ID</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <button 
@@ -1521,17 +1638,25 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         </thead>
                         <tbody className="divide-y divide-slate-100 bg-white">
                           {billingItems.map((it: any, idx: number) => {
+                            const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
                             const ordQty = Number(it.quantity) || 1;
-                            const prodQty = Number(it.producedQuantity ?? it.qcPassedQuantity ?? it.actualQuantity ?? selectedOrderForBilling.producedQty ?? it.quantity) || ordQty;
+                            const prodQty = isRej ? 0 : (Number(it.producedQuantity ?? it.qcPassedQuantity ?? it.actualQuantity ?? selectedOrderForBilling.producedQty ?? it.quantity) || ordQty);
                             return (
-                              <tr key={it.id || idx} className="hover:bg-blue-50/30 transition-colors">
+                              <tr 
+                                key={it.id || idx} 
+                                className={`transition-colors ${
+                                  isRej ? 'bg-rose-50/70 text-slate-400 line-through decoration-rose-500 opacity-75' : 'hover:bg-blue-50/30'
+                                }`}
+                              >
                                 <td className="py-2 px-3 text-center text-slate-400 font-mono font-bold">
                                   #{idx + 1}
                                 </td>
                                 <td className="py-2 px-3">
-                                  <div className="font-bold text-slate-900">{it.productName || it.name || it.modelNumber}</div>
+                                  <div className={`font-bold ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
+                                    {it.productName || it.name || it.modelNumber}
+                                  </div>
                                   {it.description && (
-                                    <div className="text-[11px] text-slate-500 font-normal mt-0.5 line-clamp-1">{it.description}</div>
+                                    <div className="text-[11px] text-slate-400 font-normal mt-0.5 line-clamp-1">{it.description}</div>
                                   )}
                                   <div className="text-[10px] text-slate-400 font-mono mt-0.5">Model: {it.modelNumber}</div>
                                 </td>
@@ -1543,12 +1668,18 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                                   </span>
                                 </td>
                                 <td className="py-2 px-3 text-right font-mono text-slate-600">
-                                  {ordQty}
+                                  {isRej ? <span className="line-through text-slate-400">{ordQty}</span> : ordQty}
                                 </td>
                                 <td className="py-2 px-3 text-right bg-blue-50/30 font-mono font-bold text-blue-900">
-                                  <span className="px-2 py-0.5 bg-blue-100 text-blue-900 rounded-md border border-blue-200">
-                                    {prodQty}
-                                  </span>
+                                  {isRej ? (
+                                    <span className="no-underline px-2 py-0.5 bg-rose-100 text-rose-700 rounded-md border border-rose-200 font-black">
+                                      REJECTED (0 PCS)
+                                    </span>
+                                  ) : (
+                                    <span className="px-2 py-0.5 bg-blue-100 text-blue-900 rounded-md border border-blue-200">
+                                      {prodQty}
+                                    </span>
+                                  )}
                                 </td>
                                 <td className="py-2 px-2 text-center text-slate-500 font-medium">
                                   {it.unit || 'pcs'}
@@ -1591,11 +1722,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                       placeholder="Enter billed amount (₹)"
                       className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-mono font-bold focus:bg-white focus:border-blue-500 outline-none"
                     />
-                    {orderReferenceAmount > 0 && (
-                      <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md inline-block mt-1">
-                        Order Reference: ₹{orderReferenceAmount.toLocaleString('en-IN')}
-                      </span>
-                    )}
                   </div>
                 </div>
 
@@ -1641,6 +1767,79 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     </div>
                   )}
                 </div>
+
+                {/* Attached Proforma Invoices (Enquiry & Order PI) for Billing Verification */}
+                {(() => {
+                  const ordAny: any = selectedOrderForBilling;
+                  const hasInquiryPi = Boolean(ordAny.inquiryPiFileUrl);
+                  const hasOrderPi = Boolean(ordAny.piFileUrl);
+                  const hasRevisions = Array.isArray(ordAny.piRevisions) && ordAny.piRevisions.length > 0;
+                  if (!hasInquiryPi && !hasOrderPi && !hasRevisions) return null;
+
+                  return (
+                    <div className="p-3.5 bg-amber-50/80 border border-amber-300 rounded-2xl space-y-2">
+                      <div className="flex items-center gap-2 text-amber-900 font-extrabold text-xs">
+                        <FileText className="w-4 h-4 text-amber-600" />
+                        <span>Attached Proforma Invoices (PI - Enquiry & Order) for Billing Reference:</span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {hasInquiryPi && (
+                          <div className="flex items-center justify-between p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
+                            <div className="flex items-center gap-2 truncate">
+                              <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded font-bold text-[10px] border border-amber-300">Enquiry PI</span>
+                              <span className="font-semibold text-slate-800 truncate">{ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI.pdf'}</span>
+                            </div>
+                            <a
+                              href={ordAny.inquiryPiFileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>View Enquiry PI</span>
+                            </a>
+                          </div>
+                        )}
+
+                        {hasOrderPi && (
+                          <div className="flex items-center justify-between p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
+                            <div className="flex items-center gap-2 truncate">
+                              <span className="px-2 py-0.5 bg-orange-100 text-orange-900 rounded font-bold text-[10px] border border-orange-300">Order PI</span>
+                              <span className="font-semibold text-slate-800 truncate">{ordAny.piFileName || 'Order_Proforma_Invoice.pdf'}</span>
+                            </div>
+                            <a
+                              href={ordAny.piFileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>View Order PI</span>
+                            </a>
+                          </div>
+                        )}
+
+                        {hasRevisions && ordAny.piRevisions.map((rev: any, rIdx: number) => (
+                          <div key={rev.id || rIdx} className="flex items-center justify-between p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
+                            <div className="flex items-center gap-2 truncate">
+                              <span className="px-2 py-0.5 bg-orange-100 text-orange-900 rounded font-bold text-[10px] border border-orange-300">PI Rev #{rev.revisionNumber}</span>
+                              <span className="font-semibold text-slate-800 truncate">Proforma Invoice Revision #{rev.revisionNumber}</span>
+                            </div>
+                            <a
+                              href={rev.piFileUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>View PI Rev #{rev.revisionNumber}</span>
+                            </a>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80">
                   <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-800">
@@ -1784,10 +1983,10 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                           <th className="py-2.5 px-3 w-10 text-center">
                             <input
                               type="checkbox"
-                              checked={jvVerifiedItems.length > 0 && jvVerifiedItems.every(i => i.checked)}
+                              checked={jvVerifiedItems.length > 0 && jvVerifiedItems.filter(i => !i.isRejected).length > 0 && jvVerifiedItems.filter(i => !i.isRejected).every(i => i.checked)}
                               onChange={(e) => handleToggleAllJvItems(e.target.checked)}
                               className="w-4 h-4 text-cyan-600 rounded cursor-pointer"
-                              title="Toggle all items"
+                              title="Toggle all valid items"
                             />
                           </th>
                           <th className="py-2.5 px-2 w-12 text-slate-500">#</th>
@@ -1802,64 +2001,82 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 bg-white">
-                        {jvVerifiedItems.map((item, idx) => (
-                          <tr
-                            key={item.id || idx}
-                            onClick={() => handleToggleJvItem(idx)}
-                            className={`hover:bg-cyan-50/40 transition-colors cursor-pointer ${
-                              item.checked ? 'bg-cyan-50/20' : 'bg-slate-50/50 opacity-75'
-                            }`}
-                          >
-                            <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                              <input
-                                type="checkbox"
-                                checked={item.checked}
-                                onChange={() => handleToggleJvItem(idx)}
-                                className="w-4 h-4 text-cyan-600 rounded cursor-pointer"
-                              />
-                            </td>
-                            <td className="py-2.5 px-2 text-slate-500 font-mono font-bold">
-                              #{idx + 1}
-                            </td>
-                            <td className="py-2.5 px-3">
-                              <div className="font-bold text-slate-900">{item.productName}</div>
-                              {item.description && (
-                                <div className="text-[11px] text-slate-500 font-normal mt-0.5 line-clamp-1">{item.description}</div>
-                              )}
-                              <div className="text-[10px] text-slate-400 font-mono mt-0.5">Model: {item.modelNumber}</div>
-                            </td>
-                            <td className="py-2.5 px-2">
-                              <span className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded-md ${
-                                item.itemType === 'SKD' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
-                              }`}>
-                                {item.itemType || 'Finish'}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-2 text-right font-mono text-slate-600">
-                              {item.orderedQuantity}
-                            </td>
-                            <td className="py-2.5 px-3 text-right bg-cyan-50/40 font-mono font-bold text-cyan-900">
-                              <span className="px-2 py-0.5 bg-cyan-100/90 rounded-md border border-cyan-200">
-                                {item.actualIssuedQty}
-                              </span>
-                            </td>
-                            <td className="py-2.5 px-2 text-center text-slate-500 font-medium">
-                              {item.unit || 'pcs'}
-                            </td>
-                            <td className="py-2.5 px-3 text-center">
-                              {item.checked ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">
-                                  <Check className="w-3 h-3" />
-                                  Verified
+                        {jvVerifiedItems.map((item, idx) => {
+                          const isRej = Boolean(item.isRejected);
+                          return (
+                            <tr
+                              key={item.id || idx}
+                              onClick={() => {
+                                if (!isRej) handleToggleJvItem(idx);
+                              }}
+                              className={`transition-colors ${
+                                isRej 
+                                  ? 'bg-rose-50/70 text-slate-400 line-through decoration-rose-500 opacity-70 cursor-not-allowed'
+                                  : (item.checked ? 'bg-cyan-50/20 hover:bg-cyan-50/40 cursor-pointer' : 'bg-slate-50/50 hover:bg-slate-100/60 opacity-80 cursor-pointer')
+                              }`}
+                            >
+                              <td className="py-2.5 px-3 text-center" onClick={(e) => e.stopPropagation()}>
+                                <input
+                                  type="checkbox"
+                                  disabled={isRej}
+                                  checked={!isRej && item.checked}
+                                  onChange={() => handleToggleJvItem(idx)}
+                                  className={`w-4 h-4 rounded ${isRej ? 'opacity-40 cursor-not-allowed' : 'text-cyan-600 cursor-pointer'}`}
+                                />
+                              </td>
+                              <td className="py-2.5 px-2 text-slate-500 font-mono font-bold">
+                                #{idx + 1}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <div className={`font-bold ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>{item.productName}</div>
+                                {item.description && (
+                                  <div className="text-[11px] text-slate-400 font-normal mt-0.5 line-clamp-1">{item.description}</div>
+                                )}
+                                <div className="text-[10px] text-slate-400 font-mono mt-0.5">Model: {item.modelNumber}</div>
+                              </td>
+                              <td className="py-2.5 px-2">
+                                <span className={`inline-block px-2 py-0.5 text-[10px] font-bold rounded-md ${
+                                  item.itemType === 'SKD' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
+                                }`}>
+                                  {item.itemType || 'Finish'}
                                 </span>
-                              ) : (
-                                <span className="inline-block px-2 py-0.5 bg-slate-100 text-slate-500 rounded-full text-[10px] font-medium">
-                                  Pending Check
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
+                              </td>
+                              <td className="py-2.5 px-2 text-right font-mono text-slate-600">
+                                {isRej ? <span className="line-through text-slate-400">{item.orderedQuantity}</span> : item.orderedQuantity}
+                              </td>
+                              <td className="py-2.5 px-3 text-right bg-cyan-50/40 font-mono font-bold text-cyan-900">
+                                {isRej ? (
+                                  <span className="no-underline px-2 py-0.5 bg-rose-100 text-rose-700 rounded-md border border-rose-200 font-black">
+                                    0 pcs (REJECTED)
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 bg-cyan-100/90 rounded-md border border-cyan-200">
+                                    {item.actualIssuedQty}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-2 text-center text-slate-500 font-medium">
+                                {item.unit || 'pcs'}
+                              </td>
+                              <td className="py-2.5 px-3 text-center">
+                                {isRej ? (
+                                  <span className="no-underline inline-block px-2 py-0.5 bg-rose-100 text-rose-800 rounded-full text-[10px] font-black uppercase tracking-wider border border-rose-200">
+                                    REJECTED
+                                  </span>
+                                ) : item.checked ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">
+                                    <Check className="w-3 h-3" />
+                                    Verified
+                                  </span>
+                                ) : (
+                                  <span className="inline-block px-2 py-0.5 bg-slate-100 text-slate-500 rounded-full text-[10px] font-medium">
+                                    Pending Check
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -1894,17 +2111,22 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               </div>
 
               {/* Verification Summary Banner */}
-              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-center justify-between text-xs">
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 flex items-center justify-between text-xs flex-wrap gap-2">
                 <div>
                   <span className="text-slate-600">Checked Items: </span>
                   <strong className="text-slate-900">
-                    {jvVerifiedItems.filter(i => i.checked).length} of {jvVerifiedItems.length}
+                    {jvVerifiedItems.filter(i => i.checked && !i.isRejected).length} of {jvVerifiedItems.filter(i => !i.isRejected).length}
                   </strong>
+                  {jvVerifiedItems.some(i => i.isRejected) && (
+                    <span className="text-rose-600 font-semibold ml-2">
+                      ({jvVerifiedItems.filter(i => i.isRejected).length} rejected excluded)
+                    </span>
+                  )}
                 </div>
                 <div>
                   <span className="text-slate-600">Total Verified Issued Units: </span>
                   <strong className="text-cyan-900 font-mono font-black text-sm">
-                    {jvVerifiedItems.filter(i => i.checked).reduce((acc, it) => acc + (Number(it.actualIssuedQty) || 0), 0)} units
+                    {jvVerifiedItems.filter(i => i.checked && !i.isRejected).reduce((acc, it) => acc + (Number(it.actualIssuedQty) || 0), 0)} units
                   </strong>
                 </div>
               </div>
@@ -2064,30 +2286,52 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     <span>Actual Issued Qty</span>
                   </div>
                   <div className="divide-y divide-slate-100">
-                    {(selectedJvForVoucher.items || []).map((it, idx) => (
-                      <div key={idx} className="p-2.5 flex justify-between items-center gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          {it.checked !== false ? (
-                            <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0" title="Verified">
-                              <Check className="w-2.5 h-2.5" />
-                            </span>
-                          ) : (
-                            <span className="w-4 h-4 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
-                              -
-                            </span>
-                          )}
-                          <div className="truncate">
-                            <span className="font-medium text-slate-800 block truncate">{it.productName || it.modelNumber}</span>
-                            {it.description && (
-                              <span className="text-[10px] text-slate-400 block truncate">{it.description}</span>
+                    {(selectedJvForVoucher.items || []).map((it, idx) => {
+                      const isRej = Boolean((it as any).isRejected || (it as any).status === 'rejected' || (it as any).rejected);
+                      return (
+                        <div key={idx} className={`p-2.5 flex justify-between items-center gap-2 ${isRej ? 'bg-rose-50/50 line-through text-slate-400 decoration-rose-500' : ''}`}>
+                          <div className="flex items-center gap-2 min-w-0">
+                            {isRej ? (
+                              <span className="w-4 h-4 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center shrink-0 font-black text-[9px]" title="Rejected">
+                                ✕
+                              </span>
+                            ) : it.checked !== false ? (
+                              <span className="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0" title="Verified">
+                                <Check className="w-2.5 h-2.5" />
+                              </span>
+                            ) : (
+                              <span className="w-4 h-4 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center shrink-0">
+                                -
+                              </span>
+                            )}
+                            <div className="truncate">
+                              <span className={`font-medium block truncate ${isRej ? 'line-through text-slate-400' : 'text-slate-800'}`}>
+                                {it.productName || it.modelNumber}
+                              </span>
+                              {it.description && (
+                                <span className="text-[10px] text-slate-400 block truncate">{it.description}</span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {isRej ? (
+                              <>
+                                <span className="font-mono font-bold text-slate-400 line-through bg-slate-100 px-2 py-0.5 rounded-md">
+                                  0 {it.unit || 'units'}
+                                </span>
+                                <span className="no-underline px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase">
+                                  REJECTED
+                                </span>
+                              </>
+                            ) : (
+                              <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md">
+                                {it.issuedQuantity || it.quantity} {it.unit || 'units'}
+                              </span>
                             )}
                           </div>
                         </div>
-                        <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md shrink-0">
-                          {it.issuedQuantity || it.quantity} {it.unit || 'units'}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -2159,15 +2403,29 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               <div>
                 <span className="text-xs font-bold text-slate-900 block mb-1">Products Ordered</span>
                 <div className="border border-slate-200 rounded-2xl overflow-x-auto scrollbar-thin touch-pan-x text-xs divide-y divide-slate-100 bg-white">
-                  {(inspectingOrder.items || []).map((it, idx) => (
-                    <div key={idx} className="p-3 flex justify-between items-center gap-2">
-                      <div className="min-w-0">
-                        <span className="font-bold text-slate-900 block break-words">{it.modelNumber}</span>
-                        <span className="text-slate-500 text-[11px] block break-words">{it.productName} {it.variant ? `(${it.variant})` : ''}</span>
+                  {(inspectingOrder.items || []).map((it, idx) => {
+                    const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+                    return (
+                      <div key={idx} className={`p-3 flex justify-between items-center gap-2 ${isRej ? 'bg-rose-50/50 line-through text-slate-400 decoration-rose-500' : ''}`}>
+                        <div className="min-w-0">
+                          <span className={`font-bold block break-words ${isRej ? 'line-through text-slate-400' : 'text-slate-900'}`}>{it.modelNumber}</span>
+                          <span className={`text-[11px] block break-words ${isRej ? 'line-through text-slate-400' : 'text-slate-500'}`}>{it.productName} {it.variant ? `(${it.variant})` : ''}</span>
+                        </div>
+                        {isRej ? (
+                          <div className="flex items-center gap-1.5 no-underline shrink-0">
+                            <span className="font-mono font-bold text-slate-400 line-through bg-slate-100 px-2 py-1 rounded-lg">
+                              {it.quantity} pcs
+                            </span>
+                            <span className="no-underline px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase">
+                              REJECTED
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="font-mono font-bold text-slate-900 shrink-0 bg-slate-100 px-2 py-1 rounded-lg">{it.quantity} pcs</span>
+                        )}
                       </div>
-                      <span className="font-mono font-bold text-slate-900 shrink-0 bg-slate-100 px-2 py-1 rounded-lg">{it.quantity} pcs</span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 

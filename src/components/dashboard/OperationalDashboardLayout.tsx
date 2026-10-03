@@ -50,70 +50,11 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
 
   const initialLetter = userName ? userName.charAt(0).toUpperCase() : 'H';
 
-  // If embedded in Admin Panel: render clean horizontal pipeline tabs without duplicate sidebar or user profile
+  // If embedded in Admin Panel: render clean content without duplicate top bar
   if (embeddedInAdmin) {
     return (
-      <div className="w-full space-y-3 sm:space-y-4 font-sans">
-        {/* Horizontal Navigation Sub-Tabs Bar inside Admin Panel */}
-        <div className="bg-white rounded-2xl p-2.5 sm:p-3.5 border border-slate-200/90 shadow-2xs space-y-2.5">
-          <div className="flex items-center justify-between gap-3 flex-wrap border-b border-slate-100 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-lg text-xs font-black bg-amber-500/15 text-amber-800 border border-amber-500/30 uppercase tracking-wide">
-                {departmentCode || 'CONSOLE'}
-              </span>
-              <h2 className="font-extrabold text-sm sm:text-base text-slate-900 tracking-tight">
-                {departmentTitle}
-              </h2>
-            </div>
-
-            {onSyncData && (
-              <button
-                type="button"
-                onClick={onSyncData}
-                disabled={syncing}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors cursor-pointer"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${syncing ? 'animate-spin text-amber-500' : ''}`} />
-                <span>{syncing ? 'Syncing...' : 'Sync Live Data'}</span>
-              </button>
-            )}
-          </div>
-
-          {/* Clean Horizontal Stage / Sub-Tabs (No duplicate sidebar) */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeNavTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSelectNavTab(item.id)}
-                  className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                    isActive
-                      ? 'bg-slate-950 text-amber-400 shadow-xs ring-1 ring-amber-400/40'
-                      : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200/80'
-                  }`}
-                >
-                  <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-amber-400' : 'text-slate-500'}`} />
-                  <span>{item.label}</span>
-                  {item.badge !== undefined && (
-                    <span className={`px-2 py-0.2 rounded-full text-[10px] font-mono font-bold ${
-                      isActive ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-200 text-slate-700'
-                    }`}>
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Pipeline Content Area */}
-        <div className="w-full">
-          {children}
-        </div>
+      <div className="w-full font-sans">
+        {children}
       </div>
     );
   }

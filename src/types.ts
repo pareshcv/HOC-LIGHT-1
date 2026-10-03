@@ -563,6 +563,7 @@ export interface EnquiryRecord {
   salesRepWhatsApp?: string;
   referenceId?: string;
   wonOrderId?: string;
+  convertedOrderId?: string;
 
   // Follow-up Alarm & Scheduled Reminder Fields
   reminderDate?: string; // YYYY-MM-DD
@@ -732,6 +733,7 @@ export interface OrderRecord {
 
   // Enterprise Workflow Extensions
   masterOrderId?: string;
+  inquiryId?: string;
   orderType?: OrderType;
   amount?: number;
   piRequired?: boolean;
@@ -740,6 +742,8 @@ export interface OrderRecord {
   currentApprovedPi?: PIRevision;
   piFileUrl?: string;
   piFileName?: string;
+  inquiryPiFileUrl?: string;
+  inquiryPiFileName?: string;
   factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'dispatch' | 'completed';
   factoryPhotos?: FactoryPhoto[];
   billingStatus?: 'BILLING_PENDING' | 'BILLING_COMPLETED';
@@ -842,10 +846,12 @@ export interface StockJvRecord {
     quantity: number;
     orderedQuantity?: number;
     issuedQuantity?: number;
+    actualIssuedQty?: number;
     unit?: string;
     materialType?: string;
     description?: string;
     checked?: boolean;
+    isRejected?: boolean;
   }[];
   totalQuantity: number;
   checkedCount?: number;

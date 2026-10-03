@@ -236,16 +236,13 @@ export const AdminEnquiriesPage: React.FC = () => {
                   </a>
                 )}
 
-                {/* Status Switcher */}
-                <select
-                  value={enq.status}
-                  onChange={(e) => updateEnquiryStatus(enq.id, e.target.value as any)}
-                  className="text-xs p-1.5 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 outline-hidden"
-                >
-                  <option value="pending">Pending</option>
-                  <option value="contacted">Contacted</option>
-                  <option value="converted">Converted</option>
-                </select>
+                {/* Status Read-Only Badge */}
+                <span className={`px-3 py-1.5 rounded-xl text-xs font-bold uppercase tracking-wide ${
+                  enq.status === 'converted' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' :
+                  enq.status === 'contacted' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-amber-100 text-amber-900 border border-amber-200'
+                }`}>
+                  {enq.status || 'pending'}
+                </span>
 
                 {/* Direct 1-Click Delete Action */}
                 <button
