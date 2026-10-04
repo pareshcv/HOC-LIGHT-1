@@ -3476,6 +3476,41 @@ export function createCrmRouter(
     return res.json({ success: true, comprehensiveLogic: db.comprehensiveLogic });
   });
 
+  router.post('/products/compatibility-logic/delete', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { ruleType, id, key } = req.body || {};
+    if (!db.comprehensiveLogic) {
+      db.comprehensiveLogic = { modelCctRules: [], modelDriverRules: [], wattageCctRules: [], cctDriverRules: [] };
+    }
+
+    const cleanId = String(id || '').trim().toLowerCase();
+    const cleanKey = String(key || '').trim().toLowerCase();
+
+    const matchesTarget = (r: any, prop: string) => {
+      const rId = String(r.id || '').trim().toLowerCase();
+      const rProp = String(r[prop] || '').trim().toLowerCase();
+      if (cleanId && rId === cleanId) return true;
+      if (cleanKey && rProp === cleanKey) return true;
+      if (cleanId && rProp === cleanId) return true;
+      if (cleanKey && rId === cleanKey) return true;
+      return false;
+    };
+
+    if (ruleType === 'model_cct') {
+      db.comprehensiveLogic.modelCctRules = db.comprehensiveLogic.modelCctRules.filter(r => !matchesTarget(r, 'modelNumber'));
+    } else if (ruleType === 'model_driver') {
+      db.comprehensiveLogic.modelDriverRules = db.comprehensiveLogic.modelDriverRules.filter(r => !matchesTarget(r, 'modelNumber'));
+    } else if (ruleType === 'wattage_cct') {
+      db.comprehensiveLogic.wattageCctRules = db.comprehensiveLogic.wattageCctRules.filter(r => !matchesTarget(r, 'wattage'));
+    } else if (ruleType === 'cct_driver') {
+      db.comprehensiveLogic.cctDriverRules = db.comprehensiveLogic.cctDriverRules.filter(r => !matchesTarget(r, 'cct'));
+    }
+
+    saveDatabase(db);
+    syncDocToFirestore('settings', 'compatibility_logic', db.comprehensiveLogic).catch(() => {});
+    return res.json({ success: true, comprehensiveLogic: db.comprehensiveLogic });
+  });
+
   // Custom Factory Order & Inquiry Creation (For extra unlisted models, bulk SKD & manual/unregistered client leads)
   router.post('/crm/custom-order', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
