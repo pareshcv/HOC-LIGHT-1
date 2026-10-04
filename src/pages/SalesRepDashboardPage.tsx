@@ -607,6 +607,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
   const [editMobile, setEditMobile] = useState('');
   const [editCity, setEditCity] = useState('');
   const [editAddress, setEditAddress] = useState('');
+  const [editPassword, setEditPassword] = useState('');
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState('');
   const [togglingCustomerId, setTogglingCustomerId] = useState<string | null>(null);
@@ -995,6 +996,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
     setEditMobile(cust.mobile || '');
     setEditCity(cust.city || '');
     setEditAddress(cust.address || '');
+    setEditPassword(cust.plainPassword || cust.mobile || '');
     setEditError('');
   };
 
@@ -1023,6 +1025,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
           mobile: cleanMobile,
           city: editCity.trim(),
           address: editAddress.trim(),
+          password: editPassword.trim(),
           editorName: salesRepUser?.name,
           editorRole: 'sales_rep'
         })
@@ -1030,7 +1033,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
       const data = await res.json();
       setEditLoading(false);
       if (res.ok && data.customer) {
-        setCustomers(prev => prev.map(c => c.id === editingCustomer.id ? { ...c, ...data.customer } : c));
+        // Map updated properties including password returned by server
+        const updatedPlainPass = editPassword.trim();
+        setCustomers(prev => prev.map(c => c.id === editingCustomer.id ? { 
+          ...c, 
+          ...data.customer, 
+          plainPassword: updatedPlainPass || c.plainPassword 
+        } : c));
         setEditingCustomer(null);
       } else {
         setEditError(data.error || 'Failed to update customer details.');
@@ -3260,8 +3269,22 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                   rows={2}
                   value={editAddress}
                   onChange={(e) => setEditAddress(e.target.value)}
-                  className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
                   placeholder="Shop number, market, road..."
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Portal Password (પોર્ટલ પાસવર્ડ) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editPassword}
+                  onChange={(e) => setEditPassword(e.target.value)}
+                  className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono font-bold text-amber-900"
+                  placeholder="Set password for customer portal login"
                 />
               </div>
 

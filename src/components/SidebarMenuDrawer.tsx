@@ -184,6 +184,96 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                   </button>
                 </div>
               </div>
+            ) : (salesRepUser || memberRole === 'SALES_REPRESENTATIVE') ? (
+              // Sales Rep Logged In
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-800 font-bold flex items-center justify-center text-sm border border-blue-500/40">
+                    <Briefcase className="w-5 h-5 text-blue-700" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <h4 className="font-bold text-xs text-slate-900 truncate">
+                        {salesRepUser?.name || memberUser?.name || 'Representative'}
+                      </h4>
+                      <span className="px-1.5 py-0.2 bg-blue-100 text-blue-800 text-[10px] font-bold rounded">
+                        Sales Rep
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {salesRepUser?.employeeId || memberUser?.memberId || ''} • {salesRepUser?.mobile || memberUser?.mobile || ''}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex gap-2 pt-1 border-t border-slate-200/80">
+                  <button
+                    onClick={() => {
+                      onClose();
+                      window.location.hash = 'rep-dashboard';
+                      setCurrentView('rep-dashboard');
+                    }}
+                    className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors text-center cursor-pointer"
+                  >
+                    Rep CRM Portal
+                  </button>
+                  <button
+                    onClick={() => {
+                      logout();
+                      onClose();
+                    }}
+                    className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200 cursor-pointer"
+                    title="Logout"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ) : (currentUser || (memberRole as any) === 'CUSTOMER' || (memberRole as any) === 'customer') ? (
+              // Customer Logged In
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-800 font-bold flex items-center justify-center text-sm border border-amber-500/40">
+                    <Store className="w-5 h-5 text-amber-700" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <h4 className="font-bold text-xs text-slate-900 truncate">
+                        {currentUser?.shopName || memberUser?.name || 'Client'}
+                      </h4>
+                      <span className="px-1.5 py-0.2 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded">
+                        Client
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {currentUser?.fullName || memberUser?.name || ''} • {currentUser?.city || 'Surat'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex gap-2 pt-1 border-t border-slate-200/80">
+                  <button
+                    onClick={() => {
+                      onClose();
+                      window.location.hash = 'customer-dashboard';
+                      setCurrentView('customer-dashboard');
+                    }}
+                    className="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors text-center cursor-pointer"
+                  >
+                    My Dashboard
+                  </button>
+                  <button
+                    onClick={() => {
+                      logout();
+                      onClose();
+                    }}
+                    className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200 cursor-pointer"
+                    title="Logout"
+                  >
+                    <LogOut className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
             ) : memberUser ? (
               // Operational Staff Member Logged In
               <div className="space-y-3">
@@ -224,7 +314,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                         setCurrentView('factory-manager');
                       }
                     }}
-                    className="flex-1 py-2 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors text-center"
+                    className="flex-1 py-2 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors text-center cursor-pointer"
                   >
                     Open Dashboard
                   </button>
@@ -233,97 +323,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                       logout();
                       onClose();
                     }}
-                    className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200"
-                    title="Logout"
-                  >
-                    <LogOut className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ) : currentUser ? (
-              // Customer Logged In
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-800 font-bold flex items-center justify-center text-sm border border-amber-500/40">
-                    <Store className="w-5 h-5 text-amber-700" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="font-bold text-xs text-slate-900 truncate">
-                        {currentUser.shopName}
-                      </h4>
-                      <span className="px-1.5 py-0.2 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded">
-                        Client
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 truncate">
-                      {currentUser.fullName} • {currentUser.city}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex gap-2 pt-1 border-t border-slate-200/80">
-                  <button
-                    onClick={() => {
-                      onClose();
-                      window.location.hash = 'customer-dashboard';
-                      setCurrentView('customer-dashboard');
-                    }}
-                    className="flex-1 py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors text-center"
-                  >
-                    My Dashboard
-                  </button>
-                  <button
-                    onClick={() => {
-                      logout();
-                      onClose();
-                    }}
-                    className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200"
-                    title="Logout"
-                  >
-                    <LogOut className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ) : salesRepUser ? (
-              // Sales Rep Logged In
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-blue-500/20 text-blue-800 font-bold flex items-center justify-center text-sm border border-blue-500/40">
-                    <Briefcase className="w-5 h-5 text-blue-700" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <h4 className="font-bold text-xs text-slate-900 truncate">
-                        {salesRepUser.name}
-                      </h4>
-                      <span className="px-1.5 py-0.2 bg-blue-100 text-blue-800 text-[10px] font-bold rounded">
-                        Sales Rep
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-500 truncate">
-                      {salesRepUser.employeeId} • {salesRepUser.city}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex gap-2 pt-1 border-t border-slate-200/80">
-                  <button
-                    onClick={() => {
-                      onClose();
-                      window.location.hash = 'rep-dashboard';
-                      setCurrentView('rep-dashboard');
-                    }}
-                    className="flex-1 py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-colors text-center"
-                  >
-                    Rep CRM Portal
-                  </button>
-                  <button
-                    onClick={() => {
-                      logout();
-                      onClose();
-                    }}
-                    className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200"
+                    className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200 cursor-pointer"
                     title="Logout"
                   >
                     <LogOut className="w-4 h-4" />

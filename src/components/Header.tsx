@@ -251,6 +251,32 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                 <ShieldCheck className="w-3.5 h-3.5 text-slate-950 shrink-0" />
                 <span className="truncate">Admin Portal</span>
               </button>
+            ) : (salesRepUser || memberRole === 'SALES_REPRESENTATIVE') ? (
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.hash = 'rep-dashboard';
+                  setCurrentView('rep-dashboard');
+                }}
+                className="flex items-center gap-1.5 py-1.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[140px]"
+                title={`Logged in as Sales Rep ${salesRepUser?.name || memberUser?.name || 'Representative'}`}
+              >
+                <Briefcase className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span className="truncate">{salesRepUser?.name || memberUser?.name || 'Rep Portal'}</span>
+              </button>
+            ) : (currentUser || (memberRole as any) === 'CUSTOMER' || (memberRole as any) === 'customer') ? (
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.hash = 'customer-dashboard';
+                  setCurrentView('customer-dashboard');
+                }}
+                className="flex items-center gap-1.5 py-1.5 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[140px]"
+                title={`Logged in as ${currentUser?.shopName || memberUser?.name || 'Customer'}`}
+              >
+                <Store className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span className="truncate">{currentUser?.shopName || memberUser?.name || 'Dashboard'}</span>
+              </button>
             ) : memberUser ? (
               <button
                 type="button"
@@ -270,32 +296,6 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-amber-200 shrink-0" />
                 <span className="truncate">{memberUser.name}</span>
-              </button>
-            ) : salesRepUser ? (
-              <button
-                type="button"
-                onClick={() => {
-                  window.location.hash = 'rep-dashboard';
-                  setCurrentView('rep-dashboard');
-                }}
-                className="flex items-center gap-1.5 py-1.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[140px]"
-                title={`Logged in as Sales Rep ${salesRepUser.name}`}
-              >
-                <Briefcase className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span className="truncate">{salesRepUser.name}</span>
-              </button>
-            ) : currentUser ? (
-              <button
-                type="button"
-                onClick={() => {
-                  window.location.hash = 'customer-dashboard';
-                  setCurrentView('customer-dashboard');
-                }}
-                className="hidden sm:flex items-center gap-1.5 py-1.5 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[140px]"
-                title={`Logged in as ${currentUser.shopName}`}
-              >
-                <Store className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span className="truncate">{currentUser.shopName}</span>
               </button>
             ) : (
               <button

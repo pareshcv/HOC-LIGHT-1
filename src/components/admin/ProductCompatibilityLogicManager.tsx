@@ -276,13 +276,18 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
     }
 
     try {
-      // Primary: Send DELETE request
-      let res = await fetch(`/api/products/compatibility-logic/${tab}/${encodeURIComponent(targetId)}`, {
-        method: 'DELETE'
-      });
+      let res;
+      try {
+        // Primary: Send DELETE request
+        res = await fetch(`/api/products/compatibility-logic/${tab}/${encodeURIComponent(targetId)}`, {
+          method: 'DELETE'
+        });
+      } catch (deleteErr) {
+        console.warn('DELETE request method blocked by network or failed, falling back to POST:', deleteErr);
+      }
 
       // Secondary Fallback: If DELETE was blocked by network or failed, send POST
-      if (!res.ok) {
+      if (!res || !res.ok) {
         res = await fetch('/api/products/compatibility-logic/delete', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

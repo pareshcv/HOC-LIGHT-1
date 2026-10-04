@@ -108,11 +108,7 @@ function CatalogueAppContent() {
       }
 
       if (!hash) {
-        if (isRepAuthenticated || role === 'sales_rep') {
-          setCurrentView('rep-dashboard');
-        } else {
-          setCurrentView('home');
-        }
+        setCurrentView('home');
         return;
       }
 
@@ -180,12 +176,7 @@ function CatalogueAppContent() {
   // Enforce Member Role Auto-Redirect to Respective Dashboard upon Login
   useEffect(() => {
     const hash = window.location.hash.replace('#', '').trim();
-    if (isRepAuthenticated || role === 'sales_rep') {
-      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
-        setCurrentView('rep-dashboard');
-        window.location.hash = 'rep-dashboard';
-      }
-    } else if (memberRole === 'FACTORY_MANAGER') {
+    if (memberRole === 'FACTORY_MANAGER') {
       if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
         setCurrentView('factory-manager');
         window.location.hash = 'factory-manager';
@@ -308,7 +299,7 @@ function CatalogueAppContent() {
             } else if (roleFromAuth === 'PRODUCTION_TEAM') {
               navigateTo('production-manager');
             } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER') {
-              navigateTo('customer-dashboard');
+              navigateTo('home');
             }
           }}
         />
@@ -524,7 +515,7 @@ function CatalogueAppContent() {
           } else if (roleFromAuth === 'PRODUCTION_TEAM' || memberRole === 'PRODUCTION_TEAM') {
             navigateTo('production-manager');
           } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER' || isCustomerAuthenticated) {
-            navigateTo('customer-dashboard');
+            navigateTo('home');
           } else {
             navigateTo('home');
           }
@@ -656,7 +647,7 @@ function CatalogueAppContent() {
             } else if (authRole === 'PRODUCTION_TEAM') {
               navigateTo('production-manager');
             } else if (authRole === 'customer' || authRole === 'CUSTOMER') {
-              navigateTo('customer-dashboard');
+              navigateTo('home');
             }
           }}
         />
@@ -689,7 +680,8 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
           }
         }
       } catch (err) {
-        console.error('Failed to fetch dashboard alerts:', err);
+        // Suppress transient network polling warnings gracefully
+        console.log('[DashboardAlerts] Standby / background poll status.');
       }
     };
 

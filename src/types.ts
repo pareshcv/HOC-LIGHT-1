@@ -590,6 +590,7 @@ export interface SalesRepresentative {
   city: string;
   status: 'active' | 'inactive';
   passwordHash?: string;
+  plainPassword?: string;
   monthlyTarget: number;
   createdAt: string;
 }
