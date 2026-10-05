@@ -1,4 +1,5 @@
 import React from 'react';
+import { useDocumentViewer } from '../../context/DocumentViewerContext';
 import { OrderItem } from '../../types';
 import { 
   FileText, 
@@ -7,7 +8,8 @@ import {
   Package, 
   ExternalLink,
   Layers,
-  Info
+  Info,
+  Eye
 } from 'lucide-react';
 
 export interface ProformaInvoiceMatrixViewProps {
@@ -45,6 +47,7 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
   piFileName,
   compact = false
 }) => {
+  const { openDocumentViewer } = useDocumentViewer();
   // Separate active and rejected items
   const activeItems = items.filter(it => !it.isRejected && it.status !== 'rejected' && !it.rejected);
   const rejectedItems = items.filter(it => Boolean(it.isRejected || it.status === 'rejected' || it.rejected));
@@ -276,15 +279,20 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
                 </span>
               </div>
             </div>
-            <a
-              href={piFileUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-2xs transition-colors"
+            <button
+              type="button"
+              onClick={() => openDocumentViewer({
+                url: piFileUrl,
+                title: title || 'Official Master Order PI Document',
+                customerName: customerShopName || customerName,
+                orderNumber: referenceId,
+                documentType: 'PI'
+              })}
+              className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer active:scale-95"
             >
-              <span>Open Document</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
+              <Eye className="w-3.5 h-3.5" />
+              <span>Open in Gallery Viewer</span>
+            </button>
           </div>
         )}
       </div>

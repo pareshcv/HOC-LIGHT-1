@@ -1,7 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { Customer, EnquiryRecord, OrderRecord, EnquiryStatus } from '../types';
 import { CustomOrderFloatingModal } from '../components/CustomOrderFloatingModal';
+import { 
+  usePipelineMonthFilter, 
+  isItemInSelectedMonth, 
+  sortByOldestFirst 
+} from '../utils/pipelineDateUtils';
 import { 
   Briefcase, 
   Users, 
@@ -54,6 +60,8 @@ import { ConvertInquiryModal } from '../components/ConvertInquiryModal';
 import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoiceMatrixView';
 import { EnquiryReminderModal } from '../components/EnquiryReminderModal';
 import { FollowupReminderBanner } from '../components/dashboard/FollowupReminderBanner';
+import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
+import { UserAvatar } from '../components/common/UserAvatar';
 
 export interface SalesRepDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -140,11 +148,14 @@ export const parseInquiryItemsFromText = (
   const lines = rawMsg.split(/\r?\n/);
   lines.forEach((rawLine, idx) => {
     const line = rawLine.trim();
-    const numMatch = line.match(/^(\d+)\.\s*(.+)$/);
-    if (!numMatch) return;
+    if (!line || line.startsWith('*') || line.startsWith('http') || line.startsWith('📝') || line.startsWith('📍') || line.startsWith('🏬') || line.startsWith('🏢') || line.startsWith('📊') || line.startsWith('📋') || line.startsWith('---')) return;
 
-    const rest = numMatch[2].trim();
-    if (!rest || rest.startsWith('*') || rest.startsWith('http') || rest.startsWith('📝') || rest.startsWith('📍') || rest.startsWith('🏬')) return;
+    let rest = line;
+    const numMatch = line.match(/^(\d+)\.\s*(.+)$/);
+    if (numMatch) {
+      rest = numMatch[2].trim();
+    }
+    if (!rest || rest.startsWith('*') || rest.startsWith('http') || rest.startsWith('📝') || rest.startsWith('📍') || rest.startsWith('🏬') || rest.startsWith('🏢')) return;
 
     let qty = 10;
     let unit = 'Pcs';
@@ -262,6 +273,7 @@ export const extractEstimatePiInfo = (inq: EnquiryRecord): { requested: boolean;
 
 export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ setCurrentView }) => {
   const { salesRepUser, logout } = useCustomerAuth();
+  const { openDocumentViewer } = useDocumentViewer();
 
   const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile'>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -269,6 +281,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  // Month-Year Filter state (defaults dynamically to current running month, auto-updating on rollover)
+  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [searchQuery, setSearchQuery] = useState('');
   const [inquiryStatusFilter, setInquiryStatusFilter] = useState<EnquiryStatus | 'all'>('pending');
   const [isAddCustomerModalOpen, setIsAddCustomerModalOpen] = useState(false);
@@ -492,8 +506,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
   const [instructionDraft, setInstructionDraft] = useState('');
   const [isSavingInstruction, setIsSavingInstruction] = useState(false);
 
-  // Estimate PI Lightbox Preview & Copy Toast State
-  const [previewPiUrl, setPreviewPiUrl] = useState<string | null>(null);
+  // Estimate PI Matrix & Copy Toast State
   const [viewingPiOrder, setViewingPiOrder] = useState<OrderRecord | null>(null);
   const [viewingPiInquiry, setViewingPiInquiry] = useState<EnquiryRecord | null>(null);
   const [copyToast, setCopyToast] = useState<string>('');
@@ -600,6 +613,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
   const [piRejectSubmitting, setPiRejectSubmitting] = useState(false);
   const [piRejectError, setPiRejectError] = useState('');
 
+  // Inquiry PI Rejection State
+  const [rejectingInquiryForPi, setRejectingInquiryForPi] = useState<EnquiryRecord | null>(null);
+  const [inquiryPiRejectReasonSelect, setInquiryPiRejectReasonSelect] = useState('Price Mismatch / Incorrect Rates');
+  const [inquiryPiRejectCustomNotes, setInquiryPiRejectCustomNotes] = useState('');
+  const [inquiryPiRejectSubmitting, setInquiryPiRejectSubmitting] = useState(false);
+  const [inquiryPiRejectError, setInquiryPiRejectError] = useState('');
+
   // Customer Edit & Status Toggle State
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [editShopName, setEditShopName] = useState('');
@@ -608,6 +628,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
   const [editCity, setEditCity] = useState('');
   const [editAddress, setEditAddress] = useState('');
   const [editPassword, setEditPassword] = useState('');
+  const [editPhotoUrl, setEditPhotoUrl] = useState('');
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState('');
   const [togglingCustomerId, setTogglingCustomerId] = useState<string | null>(null);
@@ -803,6 +824,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
     rejectionReason?: string,
     rejectionNotes?: string
   ) => {
+    // If inquiry requires Estimate PI and PI is not yet verified/accepted, lock all ahead stages
+    const targetInq = inquiries.find(i => i.id === inquiryId);
+    if (targetInq?.inquiryPiRequired && targetInq.inquiryPiStatus !== 'VERIFIED') {
+      if (status !== 'pending' && status !== 'contacted' && status !== 'rejected') {
+        alert('Stage Locked: This inquiry requires an Estimate PI. It is locked in Contacted stage until Account Department shares the PI and you verify/accept it.');
+        return;
+      }
+    }
+
     try {
       const res = await fetch(`/api/crm/enquiries/${inquiryId}/status`, {
         method: 'PUT',
@@ -965,6 +995,65 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
     }
   };
 
+  // Inquiry PI Verification & Acceptance by Sales Rep (Unlocks ahead stages)
+  const handleVerifyInquiryPi = async (inq: EnquiryRecord) => {
+    try {
+      const res = await fetch(`/api/crm/enquiries/${inq.id}/pi-decision`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          decision: 'ACCEPT',
+          repName: salesRepUser?.name || 'Sales Representative'
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setInquiries(prev => prev.map(i => i.id === inq.id ? { ...i, inquiryPiStatus: 'VERIFIED' } : i));
+        alert('Inquiry PI Accepted! All ahead stages (Pricing Shared, Follow-ups, Won) are now unlocked.');
+      } else {
+        alert(data.error || 'Failed to accept Inquiry PI');
+      }
+    } catch {
+      alert('Network error accepting Inquiry PI');
+    }
+  };
+
+  // Inquiry PI Rejection by Sales Rep (Returns to Accounting Inquiry PI Pending queue)
+  const handleConfirmInquiryPiReject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rejectingInquiryForPi) return;
+    const finalReason = inquiryPiRejectCustomNotes.trim()
+      ? `${inquiryPiRejectReasonSelect}: ${inquiryPiRejectCustomNotes.trim()}`
+      : inquiryPiRejectReasonSelect;
+
+    setInquiryPiRejectSubmitting(true);
+    setInquiryPiRejectError('');
+    try {
+      const res = await fetch(`/api/crm/enquiries/${rejectingInquiryForPi.id}/pi-decision`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          decision: 'REJECT',
+          reason: finalReason,
+          repName: salesRepUser?.name || 'Sales Representative'
+        })
+      });
+      const data = await res.json();
+      setInquiryPiRejectSubmitting(false);
+      if (res.ok && data.success) {
+        setInquiries(prev => prev.map(i => i.id === rejectingInquiryForPi.id ? { ...i, inquiryPiStatus: 'REJECTED', inquiryPiRejectionReason: finalReason } : i));
+        setRejectingInquiryForPi(null);
+        setInquiryPiRejectCustomNotes('');
+        alert('Inquiry PI Rejected and sent back to Accounting Inquiry PI Pending queue.');
+      } else {
+        setInquiryPiRejectError(data.error || 'Failed to reject Inquiry PI');
+      }
+    } catch {
+      setInquiryPiRejectSubmitting(false);
+      setInquiryPiRejectError('Network error rejecting Inquiry PI');
+    }
+  };
+
   const handleShareApprovedPiWhatsApp = async (order: OrderRecord) => {
     try {
       const res = await fetch(`/api/orders/${order.id}/pi/share-data`);
@@ -997,6 +1086,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
     setEditCity(cust.city || '');
     setEditAddress(cust.address || '');
     setEditPassword(cust.plainPassword || cust.mobile || '');
+    setEditPhotoUrl(cust.photoUrl || cust.shopLogoUrl || '');
     setEditError('');
   };
 
@@ -1026,6 +1116,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
           city: editCity.trim(),
           address: editAddress.trim(),
           password: editPassword.trim(),
+          photoUrl: editPhotoUrl.trim() || undefined,
+          shopLogoUrl: editPhotoUrl.trim() || undefined,
           editorName: salesRepUser?.name,
           editorRole: 'sales_rep'
         })
@@ -1038,6 +1130,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
         setCustomers(prev => prev.map(c => c.id === editingCustomer.id ? { 
           ...c, 
           ...data.customer, 
+          photoUrl: editPhotoUrl.trim() || undefined,
+          shopLogoUrl: editPhotoUrl.trim() || undefined,
           plainPassword: updatedPlainPass || c.plainPassword 
         } : c));
         setEditingCustomer(null);
@@ -1142,18 +1236,61 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
     );
   }
 
+  // Filtered lists for the chosen month filter, sorted default OLDEST FIRST (FIFO)
+  const monthInquiries = (selectedMonth === 'ALL' 
+    ? inquiries 
+    : inquiries.filter(i => isItemInSelectedMonth(i, selectedMonth))
+  ).slice().sort(sortByOldestFirst);
+
+  const monthOrders = (selectedMonth === 'ALL' 
+    ? orders 
+    : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
+  ).slice().sort(sortByOldestFirst);
+
+  // Targets
+  const inquiryTarget = salesRepUser.monthlyInquiryTarget || 50;
+  const orderTarget = salesRepUser.monthlyOrderTarget || 20;
+  const amountTarget = salesRepUser.monthlyAmountTarget || 500000;
+
+  // Achievements in the chosen month - Strictly counted ONLY when final billing is completed by Accounts
+  const inquiryAchieved = monthInquiries.length;
+  const orderAchieved = monthOrders.length;
+  
+  const amountAchieved = monthOrders.reduce((sum, ord) => {
+    // Strictly count ONLY final billing invoice amounts submitted by the Accounts Department
+    let finalBilledTotal = 0;
+    if (ord.invoiceAmount && typeof ord.invoiceAmount === 'number' && ord.invoiceAmount > 0) {
+      finalBilledTotal = ord.invoiceAmount;
+    } else if ((ord as any).finalInvoiceAmount && typeof (ord as any).finalInvoiceAmount === 'number' && (ord as any).finalInvoiceAmount > 0) {
+      finalBilledTotal = (ord as any).finalInvoiceAmount;
+    } else if ((ord as any).billedAmount && typeof (ord as any).billedAmount === 'number' && (ord as any).billedAmount > 0) {
+      finalBilledTotal = (ord as any).billedAmount;
+    } else if (Array.isArray(ord.deliveryParts) && ord.deliveryParts.length > 0) {
+      const partsTotal = ord.deliveryParts.reduce((pSum: number, part: any) => pSum + (Number(part.invoiceAmount) || 0), 0);
+      if (partsTotal > 0) finalBilledTotal = partsTotal;
+    }
+    
+    // Unbilled orders contribute strictly 0 to revenue (no estimated pricing)
+    return sum + finalBilledTotal;
+  }, 0);
+
+  // Percentage Progresses
+  const inquiryProgress = Math.min(100, Math.round((inquiryAchieved / inquiryTarget) * 100)) || 0;
+  const orderProgress = Math.min(100, Math.round((orderAchieved / orderTarget) * 100)) || 0;
+  const amountProgress = Math.min(100, Math.round((amountAchieved / amountTarget) * 100)) || 0;
+
   // Calculate Metrics
   const totalCustomers = customers.length;
-  const totalInquiries = inquiries.length;
-  const convertedInquiries = inquiries.filter(i => i.status === 'converted').length;
-  const contactedInquiries = inquiries.filter(i => i.status === 'contacted').length;
-  const pricingSharedInquiries = inquiries.filter(i => i.status === 'pricing_shared').length;
-  const followupInquiries = inquiries.filter(i => ['followup_1', 'followup_2', 'followup_3'].includes(i.status)).length;
-  const rejectedInquiries = inquiries.filter(i => i.status === 'rejected').length;
-  const pendingInquiries = inquiries.filter(i => i.status === 'pending' || !i.status).length;
+  const totalInquiries = monthInquiries.length;
+  const convertedInquiries = monthInquiries.filter(i => i.status === 'converted').length;
+  const contactedInquiries = monthInquiries.filter(i => i.status === 'contacted').length;
+  const pricingSharedInquiries = monthInquiries.filter(i => i.status === 'pricing_shared').length;
+  const followupInquiries = monthInquiries.filter(i => ['followup_1', 'followup_2', 'followup_3'].includes(i.status)).length;
+  const rejectedInquiries = monthInquiries.filter(i => i.status === 'rejected').length;
+  const pendingInquiries = monthInquiries.filter(i => i.status === 'pending' || !i.status).length;
   const conversionRate = totalInquiries > 0 ? Math.round((convertedInquiries / totalInquiries) * 100) : 0;
   const monthlyTarget = salesRepUser.monthlyTarget || 30;
-  const targetAchieved = convertedInquiries + orders.filter(o => o.orderStatus === 'completed' || o.orderStatus === 'confirmed').length;
+  const targetAchieved = convertedInquiries + monthOrders.filter(o => o.orderStatus === 'completed' || o.orderStatus === 'confirmed').length;
   const targetProgress = Math.min(100, Math.round((targetAchieved / monthlyTarget) * 100));
 
   // Filtered Lists
@@ -1164,11 +1301,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
     c.mobile.includes(searchQuery)
   );
 
-  const filteredInquiries = inquiries.filter(inq => {
-    if (inquiryStatusFilter === 'all') return true;
-    if (inquiryStatusFilter === 'pending') return inq.status === 'pending' || !inq.status;
-    return inq.status === inquiryStatusFilter;
-  });
+  const filteredInquiries = monthInquiries
+    .filter(inq => {
+      if (inquiryStatusFilter === 'all') return true;
+      if (inquiryStatusFilter === 'pending') return inq.status === 'pending' || !inq.status;
+      return inq.status === inquiryStatusFilter;
+    })
+    .slice()
+    .sort(sortByOldestFirst);
 
   const navItems = [
     { id: 'overview', label: 'Overview & Target', icon: LayoutDashboard, badge: `${targetProgress}%` },
@@ -1375,9 +1515,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
             <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-amber-950 text-white rounded-2xl p-5 sm:p-6 shadow-md border border-slate-700">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-black text-xl shrink-0">
-                    {salesRepUser.name.charAt(0)}
-                  </div>
+                  <UserAvatar
+                    src={salesRepUser.photoUrl || salesRepUser.avatarUrl}
+                    name={salesRepUser.name}
+                    size="lg"
+                    status={salesRepUser.status}
+                    className="shrink-0"
+                  />
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <h2 className="text-lg sm:text-xl font-black">{salesRepUser.name}</h2>
@@ -1413,8 +1557,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
               </div>
             </div>
 
-            {/* KPI Performance Metrics Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+            {/* KPI Performance Metrics Grid (Overall Pipeline Stats) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <div 
                 onClick={() => setActiveTab('customers')} 
                 className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 transition-all cursor-pointer group"
@@ -1480,20 +1624,132 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                 <p className="text-2xl font-black text-red-600 mt-1">{rejectedInquiries}</p>
                 <span className="text-[10px] text-red-700 font-medium">With Reasons →</span>
               </div>
+            </div>
 
-              <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs col-span-2 sm:col-span-1">
-                <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
-                  <Target className="w-3.5 h-3.5 text-amber-500" /> Monthly Target
-                </span>
-                <div className="flex items-baseline justify-between mt-1">
-                  <span className="text-xl font-black text-slate-900">{targetAchieved}/{monthlyTarget}</span>
-                  <span className="text-xs font-black text-amber-600">{targetProgress}%</span>
+            {/* Dynamic Monthly Performance & Targets Panel */}
+            <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                    <Target className="w-4 h-4 text-amber-500" />
+                    <span>Monthly Sales Targets & Performance Achievements</span>
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Track your monthly progress, achievements, and pending goals dynamically.
+                  </p>
                 </div>
-                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden mt-1.5">
-                  <div 
-                    className="bg-gradient-to-r from-amber-500 to-emerald-500 h-2 rounded-full transition-all duration-500" 
-                    style={{ width: `${targetProgress}%` }}
-                  />
+
+                {/* Month Dropdown Filter */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Select Month:</span>
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs"
+                  >
+                    {monthOptions.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Targets Progress Cards Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* 1. Inquiries Target */}
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-600 uppercase flex items-center gap-1">
+                      🔍 Inquiries Pipeline
+                    </span>
+                    <span className="text-xs font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+                      {inquiryProgress}%
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <div>
+                      <div className="text-[10px] text-slate-400">Achieved / Target</div>
+                      <div className="text-lg font-black text-slate-900">
+                        {inquiryAchieved} / {inquiryTarget} <span className="text-xs font-medium text-slate-400">Inqs</span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] text-slate-400">Pending Goal</div>
+                      <div className="text-sm font-bold text-amber-600">
+                        {Math.max(0, inquiryTarget - inquiryAchieved)} Remaining
+                      </div>
+                    </div>
+                  </div>
+                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div 
+                      className="bg-indigo-500 h-2 rounded-full transition-all duration-500" 
+                      style={{ width: `${inquiryProgress}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* 2. Orders Target */}
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-600 uppercase flex items-center gap-1">
+                      📦 Orders Completed
+                    </span>
+                    <span className="text-xs font-mono font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                      {orderProgress}%
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <div>
+                      <div className="text-[10px] text-slate-400">Achieved / Target</div>
+                      <div className="text-lg font-black text-slate-900">
+                        {orderAchieved} / {orderTarget} <span className="text-xs font-medium text-slate-400">Orders</span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] text-slate-400">Pending Goal</div>
+                      <div className="text-sm font-bold text-amber-600">
+                        {Math.max(0, orderTarget - orderAchieved)} Remaining
+                      </div>
+                    </div>
+                  </div>
+                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div 
+                      className="bg-emerald-500 h-2 rounded-full transition-all duration-500" 
+                      style={{ width: `${orderProgress}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* 3. Revenue Target */}
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-600 uppercase flex items-center gap-1">
+                      💰 Monthly Sales Revenue
+                    </span>
+                    <span className="text-xs font-mono font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
+                      {amountProgress}%
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <div>
+                      <div className="text-[10px] text-slate-400">Achieved / Target</div>
+                      <div className="text-lg font-black text-slate-900 font-mono">
+                        ₹{amountAchieved.toLocaleString()} / <span className="text-xs font-medium text-slate-400">₹{amountTarget.toLocaleString()}</span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] text-slate-400">Pending Goal</div>
+                      <div className="text-sm font-bold text-amber-600 font-mono">
+                        ₹{Math.max(0, amountTarget - amountAchieved).toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div 
+                      className="bg-amber-500 h-2 rounded-full transition-all duration-500" 
+                      style={{ width: `${amountProgress}%` }}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
@@ -1591,14 +1847,30 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
           {/* TAB 1: 8-STAGE INQUIRIES PIPELINE */}
           {activeTab === 'inquiries' && (
             <div className="space-y-3">
-              {/* Clean compact header without redundant paragraphs and telemetry indicators */}
-              <div className="flex items-center justify-between pb-1 border-b border-slate-200">
-                <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
-                  Inquiries Pipeline
-                </h3>
-                <span className="text-xs font-bold text-slate-500">
-                  Total: {inquiries.length} {inquiries.length === 1 ? 'Inquiry' : 'Inquiries'}
-                </span>
+              {/* Clean compact header with Month Filter */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                <div>
+                  <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
+                    Inquiries Pipeline
+                  </h3>
+                  <span className="text-xs font-bold text-slate-500">
+                    Total: {filteredInquiries.length} {filteredInquiries.length === 1 ? 'Inquiry' : 'Inquiries'}
+                  </span>
+                </div>
+
+                {/* Month Dropdown Filter */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs"
+                  >
+                    {monthOptions.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               {/* 1. MOBILE VIEW: Horizontally Scrollable Single Row for 9 Stages */}
@@ -1606,8 +1878,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                 <div className="flex items-center gap-1.5 min-w-max p-1 bg-slate-200/70 rounded-xl border border-slate-300/80">
                   {PIPELINE_STAGES.map((st) => {
                     const count = st.id === 'all' 
-                      ? inquiries.length 
-                      : inquiries.filter(i => (st.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === st.id)).length;
+                      ? monthInquiries.length 
+                      : monthInquiries.filter(i => (st.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === st.id)).length;
                     const isActive = inquiryStatusFilter === st.id;
 
                     return (
@@ -1637,8 +1909,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
               <div className="hidden md:grid md:grid-cols-9 gap-1 p-1 bg-slate-200/70 rounded-xl border border-slate-300/80">
                 {PIPELINE_STAGES.map((st) => {
                   const count = st.id === 'all' 
-                    ? inquiries.length 
-                    : inquiries.filter(i => (st.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === st.id)).length;
+                    ? monthInquiries.length 
+                    : monthInquiries.filter(i => (st.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === st.id)).length;
                   const isActive = inquiryStatusFilter === st.id;
 
                   return (
@@ -1762,6 +2034,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                               value={currentStatus}
                               onChange={(e) => {
                                 const val = e.target.value as EnquiryStatus;
+                                if (inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED') {
+                                  if (val !== 'pending' && val !== 'contacted' && val !== 'rejected') {
+                                    alert('Stage Locked: This inquiry requires an Estimate PI. It is locked in Contacted stage until Account Department shares the PI and you verify/accept it.');
+                                    return;
+                                  }
+                                }
                                 if (val === 'rejected') {
                                   handleOpenRejectModal(inq);
                                 } else if (val === 'converted') {
@@ -1774,11 +2052,21 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                             >
                               <option value="pending">1. New</option>
                               <option value="contacted">2. Contacted</option>
-                              <option value="pricing_shared">3. Pricing Shared</option>
-                              <option value="followup_1">4. Follow-up 1</option>
-                              <option value="followup_2">5. Follow-up 2</option>
-                              <option value="followup_3">6. Follow-up 3</option>
-                              <option value="converted">7. Won / Converted ✓</option>
+                              <option value="pricing_shared" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'}>
+                                3. Pricing Shared {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒 (PI Required)' : ''}
+                              </option>
+                              <option value="followup_1" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'}>
+                                4. Follow-up 1 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒 (PI Required)' : ''}
+                              </option>
+                              <option value="followup_2" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'}>
+                                5. Follow-up 2 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒 (PI Required)' : ''}
+                              </option>
+                              <option value="followup_3" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'}>
+                                6. Follow-up 3 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒 (PI Required)' : ''}
+                              </option>
+                              <option value="converted" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'}>
+                                7. Won / Converted ✓ {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒 (PI Required)' : ''}
+                              </option>
                               <option value="rejected">8. Rejected ✗</option>
                             </select>
                           )}
@@ -2216,9 +2504,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                                     <>
                                       <button
                                         type="button"
-                                        onClick={() => setPreviewPiUrl(inq.inquiryPiFileUrl!)}
+                                        onClick={() => openDocumentViewer({
+                                          url: inq.inquiryPiFileUrl!,
+                                          title: `Estimate Proforma Invoice - ${inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}`,
+                                          subtitle: `Model: ${inq.modelNumber} • Created: ${new Date(inq.createdAt).toLocaleDateString()}`,
+                                          customerName: inq.shopName || inq.customerShopName || inq.name,
+                                          documentType: 'PI'
+                                        })}
                                         className="px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
-                                        title="View Estimate Proforma Invoice"
+                                        title="View Estimate Proforma Invoice in unified gallery viewer"
                                       >
                                         <Eye className="w-3.5 h-3.5" />
                                         <span>View PI</span>
@@ -2237,6 +2531,137 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                                   )}
                                 </div>
                               </div>
+                              {/* Inquiry PI Review & Verification Section (For Inquiries with PI Required) */}
+                              {inq.inquiryPiRequired && (
+                                <div className="space-y-2">
+                                  {/* 1. PI Ready for Review: Shared by Accounts */}
+                                  {inq.inquiryPiStatus === 'GENERATED' && (
+                                    <div className="p-3 bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 border-2 border-blue-400 rounded-xl space-y-2 text-xs shadow-xs">
+                                      <div className="flex items-center justify-between flex-wrap gap-2">
+                                        <div className="flex items-center gap-2">
+                                          <span className="relative flex h-3 w-3">
+                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                                            <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-600"></span>
+                                          </span>
+                                          <span className="font-black text-blue-950 text-sm">
+                                            Your inquiry PI is ready for review.
+                                          </span>
+                                        </div>
+                                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-blue-100 text-blue-800 border border-blue-300">
+                                          Shared by Accounting Hub
+                                        </span>
+                                      </div>
+
+                                      <p className="text-slate-600 text-xs">
+                                        Accounting department has uploaded the Estimate PI. Please review rates and terms. Accept PI to unlock all ahead pipeline stages, or Reject PI to request revision.
+                                      </p>
+
+                                      {inq.inquiryPiNotes && (
+                                        <div className="text-slate-700 italic bg-white p-2 rounded-lg border border-blue-200">
+                                          <strong className="text-slate-900 not-italic font-bold">Accounting Notice / Terms: </strong>
+                                          "{inq.inquiryPiNotes}"
+                                        </div>
+                                      )}
+
+                                      <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                                        {inq.inquiryPiFileUrl && (
+                                          <button
+                                            type="button"
+                                            onClick={() => openDocumentViewer({
+                                              url: inq.inquiryPiFileUrl!,
+                                              title: `Estimate Proforma Invoice - ${inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}`,
+                                              subtitle: `Inquiry #${inq.id} • Created: ${new Date(inq.createdAt).toLocaleDateString()}`,
+                                              customerName: inq.shopName || inq.customerShopName || inq.name,
+                                              documentType: 'PI'
+                                            })}
+                                            className="px-3 py-1.5 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                                          >
+                                            <Eye className="w-3.5 h-3.5" />
+                                            <span>View Shared PI</span>
+                                          </button>
+                                        )}
+
+                                        <div className="flex items-center gap-2 ml-auto flex-wrap">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setRejectingInquiryForPi(inq);
+                                              setInquiryPiRejectReasonSelect('Price Mismatch / Incorrect Rates');
+                                              setInquiryPiRejectCustomNotes('');
+                                              setInquiryPiRejectError('');
+                                            }}
+                                            className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                          >
+                                            <X className="w-3.5 h-3.5 text-rose-600" />
+                                            <span>Reject PI</span>
+                                          </button>
+
+                                          <button
+                                            type="button"
+                                            onClick={() => handleVerifyInquiryPi(inq)}
+                                            className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 ring-2 ring-emerald-200"
+                                          >
+                                            <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+                                            <span>Verify & Accept PI</span>
+                                          </button>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {/* 2. PI Rejected State: Sent back to Accounting */}
+                                  {inq.inquiryPiStatus === 'REJECTED' && (
+                                    <div className="p-2.5 bg-rose-50 border border-rose-300 rounded-xl space-y-1 text-xs text-rose-900 shadow-2xs">
+                                      <div className="flex items-center gap-2 font-bold">
+                                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                                        <span>Inquiry PI Rejected & Sent to Accounting Pending Queue</span>
+                                      </div>
+                                      <p className="text-slate-700 text-[11px] pl-6 italic">
+                                        Rejection Reason: "{inq.inquiryPiRejectionReason || 'Price/Specification revision requested'}". Ahead pipeline stages remain locked until Accounting department shares a revised PI and you verify it.
+                                      </p>
+                                    </div>
+                                  )}
+
+                                  {/* 3. Waiting for PI: Locked in Contacted Stage */}
+                                  {(inq.inquiryPiStatus === 'PENDING' || !inq.inquiryPiStatus || inq.inquiryPiStatus === 'NONE') && (
+                                    <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl space-y-1 text-xs text-amber-900 shadow-2xs">
+                                      <div className="flex items-center gap-2 font-bold">
+                                        <Clock className="w-4 h-4 text-amber-600 animate-spin shrink-0" />
+                                        <span>Locked in Contacted Stage: Awaiting PI from Accounting Department</span>
+                                      </div>
+                                      <p className="text-amber-800 text-[11px] pl-6">
+                                        This inquiry is marked for Estimate PI. It is queued in Accounting department "Inquiry PI Pending". All ahead stages (Pricing Shared, Follow-ups, Won) are locked until Accounting shares the PI and you accept it.
+                                      </p>
+                                    </div>
+                                  )}
+
+                                  {/* 4. PI Accepted & Verified: All Ahead Stages Unlocked */}
+                                  {inq.inquiryPiStatus === 'VERIFIED' && (
+                                    <div className="p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between gap-2 text-xs text-emerald-900 shadow-2xs">
+                                      <div className="flex items-center gap-2 font-bold">
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                        <span>✓ Inquiry PI Accepted & Verified — All Ahead Stages Unlocked</span>
+                                      </div>
+                                      {inq.inquiryPiFileUrl && (
+                                        <button
+                                          type="button"
+                                          onClick={() => openDocumentViewer({
+                                            url: inq.inquiryPiFileUrl!,
+                                            title: `Verified Estimate PI - ${inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}`,
+                                            subtitle: `Inquiry #${inq.id}`,
+                                            customerName: inq.shopName || inq.customerShopName || inq.name,
+                                            documentType: 'PI'
+                                          })}
+                                          className="text-emerald-700 hover:text-emerald-800 underline font-semibold flex items-center gap-1 cursor-pointer"
+                                        >
+                                          <Eye className="w-3.5 h-3.5" />
+                                          <span>View Verified PI</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           );
                         })()}
@@ -2287,6 +2712,93 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                             {inq.rejectionNotes && (
                               <p className="text-red-700 italic">Notes: "{inq.rejectionNotes}"</p>
                             )}
+                          </div>
+                        )}
+
+                        {/* Step-by-Step Pipeline Movement Action Buttons */}
+                        {currentStatus !== 'converted' && currentStatus !== 'rejected' && !inq.wonOrderId && (
+                          <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2 flex-wrap">
+                            {currentStatus === 'pending' && (
+                              <button
+                                type="button"
+                                onClick={() => updateInquiryStatus(inq.id, 'contacted')}
+                                className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                              >
+                                <span>Move to Contacted →</span>
+                              </button>
+                            )}
+
+                            {currentStatus === 'contacted' && (
+                              inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? (
+                                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-bold text-xs border border-amber-300">
+                                  <Lock className="w-3.5 h-3.5 text-amber-700" />
+                                  <span>Ahead Stages Locked: Awaiting PI Review & Verification</span>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => updateInquiryStatus(inq.id, 'pricing_shared')}
+                                  className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                >
+                                  <span>Move to Share Pricing →</span>
+                                </button>
+                              )
+                            )}
+
+                            {currentStatus === 'pricing_shared' && (
+                              <button
+                                type="button"
+                                onClick={() => updateInquiryStatus(inq.id, 'followup_1')}
+                                className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                              >
+                                <span>Move to Follow-up 1 →</span>
+                              </button>
+                            )}
+
+                            {currentStatus === 'followup_1' && (
+                              <button
+                                type="button"
+                                onClick={() => updateInquiryStatus(inq.id, 'followup_2')}
+                                className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                              >
+                                <span>Move to Follow-up 2 →</span>
+                              </button>
+                            )}
+
+                            {currentStatus === 'followup_2' && (
+                              <button
+                                type="button"
+                                onClick={() => updateInquiryStatus(inq.id, 'followup_3')}
+                                className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                              >
+                                <span>Move to Follow-up 3 →</span>
+                              </button>
+                            )}
+
+                            {currentStatus === 'followup_3' && (
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setConvertingInquiry(inq)}
+                                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+                                  <span>Won (Make Factory Order)</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenRejectModal(inq)}
+                                  className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                >
+                                  <X className="w-3.5 h-3.5 text-rose-600" />
+                                  <span>Reject Inquiry</span>
+                                </button>
+                              </div>
+                            )}
+
+                            <div className="text-[11px] text-slate-400 ml-auto">
+                              Stage: <strong className="text-slate-700 uppercase">{currentStatus.replace('_', ' ')}</strong>
+                            </div>
                           </div>
                         )}
 
@@ -2363,14 +2875,22 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                     return (
                       <div key={cust.id} className="p-4 rounded-xl border border-slate-200 hover:border-amber-400 bg-slate-50/50 hover:bg-white transition-all space-y-3 shadow-2xs">
                         <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <h4 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
-                              <Store className="w-4 h-4 text-amber-600" />
-                              <span>{cust.shopName}</span>
-                            </h4>
-                            <p className="text-xs text-slate-600 font-medium">
-                              Contact: {cust.fullName}
-                            </p>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <UserAvatar
+                              src={cust.photoUrl || cust.shopLogoUrl}
+                              name={cust.shopName}
+                              size="md"
+                              status={cust.status}
+                              className="shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <h4 className="font-bold text-sm text-slate-900 truncate">
+                                {cust.shopName}
+                              </h4>
+                              <p className="text-xs text-slate-600 font-medium truncate">
+                                Contact: {cust.fullName}
+                              </p>
+                            </div>
                           </div>
 
                           <div className="flex items-center gap-1.5">
@@ -2475,20 +2995,36 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
           {/* TAB 3: CUSTOMER ORDERS */}
           {activeTab === 'orders' && (
             <div className="space-y-4">
-              <div>
-                <h3 className="font-bold text-slate-900 text-base">Direct Customer Orders</h3>
-                <p className="text-xs text-slate-500">
-                  Bulk order and quotation submissions received from your assigned customers.
-                </p>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-3xs">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base">Direct Customer Orders</h3>
+                  <p className="text-xs text-slate-500">
+                    Bulk order and quotation submissions received from your assigned customers.
+                  </p>
+                </div>
+
+                {/* Month Dropdown Filter */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs"
+                  >
+                    {monthOptions.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              {orders.length === 0 ? (
+              {monthOrders.length === 0 ? (
                 <div className="text-center py-12 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                  No orders submitted by your assigned customers yet.
+                  No orders found for the selected month ({monthOptions.find(o => o.value === selectedMonth)?.label}).
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">
-                  {orders.map((ord) => {
+                  {monthOrders.map((ord) => {
                     const latestRevision = ord.piRevisions && ord.piRevisions.length > 0 
                       ? ord.piRevisions[ord.piRevisions.length - 1] 
                       : ord.currentApprovedPi;
@@ -2748,15 +3284,20 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                                   <div className="bg-white p-2.5 rounded-lg border border-blue-100 space-y-1.5 text-slate-700">
                                     <div className="flex items-center justify-between">
                                       <span className="font-semibold">PI Document:</span>
-                                      <a
-                                        href={latestRevision.piFileUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="text-blue-600 hover:underline flex items-center gap-1 font-mono font-bold"
+                                      <button
+                                        type="button"
+                                        onClick={() => openDocumentViewer({
+                                          url: latestRevision.piFileUrl,
+                                          title: `Proforma Invoice (Rev #${latestRevision.revisionNumber})`,
+                                          orderNumber: ord.masterOrderId || ord.id,
+                                          customerName: ord.customerShopName || ord.customerName,
+                                          documentType: 'PI'
+                                        })}
+                                        className="text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 font-mono font-bold cursor-pointer"
                                       >
-                                        <span>View Document Link</span>
-                                        <ExternalLink className="w-3 h-3" />
-                                      </a>
+                                        <Eye className="w-3.5 h-3.5" />
+                                        <span>View PI Document</span>
+                                      </button>
                                     </div>
                                     <div>
                                       <span className="font-semibold block text-[11px] text-slate-500">Accounting Terms / Notice:</span>
@@ -2786,19 +3327,19 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                                           setPiRejectCustomNotes('');
                                           setPiRejectError('');
                                         }}
-                                        className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                        className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
                                       >
                                         <X className="w-3.5 h-3.5 text-rose-600" />
-                                        <span>Reject PI (Request Revision)</span>
+                                        <span>PI Reject</span>
                                       </button>
 
                                       <button
                                         type="button"
                                         onClick={() => handleVerifyPi(ord.id)}
-                                        className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 ring-2 ring-emerald-200"
                                       >
                                         <CheckCircle2 className="w-3.5 h-3.5" />
-                                        <span>Verify & Approve PI</span>
+                                        <span>PI Accept</span>
                                       </button>
                                     </div>
                                   </div>
@@ -2835,15 +3376,20 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                                         <FileText className="w-3.5 h-3.5" />
                                         <span>Itemized Matrix</span>
                                       </button>
-                                      <a
-                                        href={latestRevision.piFileUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="text-xs text-blue-600 hover:underline flex items-center gap-1"
+                                      <button
+                                        type="button"
+                                        onClick={() => openDocumentViewer({
+                                          url: latestRevision.piFileUrl,
+                                          title: `Approved Proforma Invoice (Rev #${latestRevision.revisionNumber})`,
+                                          orderNumber: ord.masterOrderId || ord.id,
+                                          customerName: ord.customerShopName || ord.customerName,
+                                          documentType: 'PI'
+                                        })}
+                                        className="text-xs text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 font-bold cursor-pointer"
                                       >
+                                        <Eye className="w-3.5 h-3.5" />
                                         <span>View PI File</span>
-                                        <ExternalLink className="w-3 h-3" />
-                                      </a>
+                                      </button>
                                     </div>
 
                                     <button
@@ -2884,44 +3430,63 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                             {ord.factoryPhotos && ord.factoryPhotos.length > 0 && (
                               <div className="flex items-center gap-1">
                                 {ord.factoryPhotos.map((photo, pIdx) => (
-                                  <a
+                                  <button
                                     key={pIdx}
-                                    href={photo.photoUrl}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="px-1.5 py-0.5 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded text-[10px] font-semibold flex items-center gap-1"
-                                    title={`View ${photo.stage} photo`}
+                                    type="button"
+                                    onClick={() => openDocumentViewer({
+                                      url: photo.photoUrl,
+                                      images: ord.factoryPhotos?.map(p => p.photoUrl),
+                                      initialIndex: pIdx,
+                                      title: `${photo.stage.replace(/_/g, ' ')} Photo`,
+                                      orderNumber: ord.masterOrderId || ord.id,
+                                      customerName: ord.customerShopName || ord.customerName,
+                                      documentType: 'PHOTO'
+                                    })}
+                                    className="px-2 py-0.5 bg-slate-200 hover:bg-amber-100 text-slate-800 hover:text-amber-900 rounded text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors border border-slate-300"
+                                    title={`View ${photo.stage} photo in Gallery Viewer`}
                                   >
-                                    <Eye className="w-3 h-3 text-slate-500" />
-                                    <span>{photo.stage.replace('_', ' ')}</span>
-                                  </a>
+                                    <Eye className="w-3 h-3 text-slate-600" />
+                                    <span>{photo.stage.replace(/_/g, ' ')}</span>
+                                  </button>
                                 ))}
                               </div>
                             )}
                           </div>
 
-                          {/* Billing & Invoices */}
+                          {/* Billing & Invoices: Strictly show only Final Billed Tax Invoices */}
                           {ord.deliveryParts && ord.deliveryParts.length > 0 ? (
-                            <div className="flex items-center gap-1.5 text-xs text-indigo-700 font-semibold bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100">
+                            <div className="flex items-center gap-1.5 text-xs text-indigo-800 font-bold bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-200">
                               <span>Split Billing: {ord.deliveryParts.length} Parts</span>
-                              <span>(Total Inv: ₹{ord.deliveryParts.reduce((sum, p) => sum + (p.invoiceAmount || 0), 0).toLocaleString('en-IN')})</span>
+                              <span>(Final Inv Total: ₹{ord.deliveryParts.reduce((sum, p) => sum + (p.invoiceAmount || 0), 0).toLocaleString('en-IN')})</span>
                             </div>
-                          ) : ord.invoiceNumber ? (
-                            <div className="flex items-center gap-1.5 text-xs text-indigo-700 font-semibold bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100">
+                          ) : ord.invoiceNumber && ord.invoiceAmount ? (
+                            <div className="flex items-center gap-1.5 text-xs text-emerald-800 font-bold bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                               <span>Invoice #{ord.invoiceNumber}</span>
-                              {ord.invoiceAmount ? <span>• ₹{ord.invoiceAmount.toLocaleString('en-IN')}</span> : null}
+                              <span>• Final Billed: ₹{ord.invoiceAmount.toLocaleString('en-IN')}</span>
                               {ord.invoicePdfUrl && (
-                                <a
-                                  href={ord.invoicePdfUrl}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-blue-600 hover:underline flex items-center gap-0.5 ml-1"
+                                <button
+                                  type="button"
+                                  onClick={() => openDocumentViewer({
+                                    url: ord.invoicePdfUrl,
+                                    title: `Tax Invoice #${ord.invoiceNumber}`,
+                                    orderNumber: ord.masterOrderId || ord.id,
+                                    customerName: ord.customerShopName || ord.customerName,
+                                    documentType: 'INVOICE'
+                                  })}
+                                  className="text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-bold ml-1 text-xs"
+                                  title="View Invoice in Gallery Viewer"
                                 >
-                                  <ExternalLink className="w-3 h-3" />
-                                </a>
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>View Invoice</span>
+                                </button>
                               )}
                             </div>
-                          ) : null}
+                          ) : (
+                            <div className="flex items-center gap-1 text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
+                              <Clock className="w-3 h-3 text-slate-400" />
+                              <span>Billing Pending (Accounts Department)</span>
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
@@ -2947,9 +3512,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
               {/* Rep Info Summary Card */}
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-500 font-black text-lg">
-                    {salesRepUser.name.charAt(0)}
-                  </div>
+                  <UserAvatar
+                    src={salesRepUser.photoUrl || salesRepUser.avatarUrl}
+                    name={salesRepUser.name}
+                    size="lg"
+                    status={salesRepUser.status}
+                    className="shrink-0"
+                  />
                   <div>
                     <h4 className="font-bold text-slate-900 text-sm">{salesRepUser.name}</h4>
                     <p className="text-xs text-slate-500 font-mono">Employee ID: {salesRepUser.employeeId}</p>
@@ -3202,6 +3771,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
             )}
 
             <form onSubmit={handleSaveCustomerEdit} className="space-y-3">
+              {/* Photo / Shop Logo Upload */}
+              <PhotoUploadInput
+                label="Shop Logo / Customer Photo (શોપ લોગો / ફોટો)"
+                subLabel="Upload client logo or photo"
+                value={editPhotoUrl}
+                onChange={setEditPhotoUrl}
+              />
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Shop / Business Name *
@@ -3409,6 +3986,109 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
         </div>
       )}
 
+      {/* Reject Inquiry PI & Request Revision Modal */}
+      {rejectingInquiryForPi && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl border border-rose-200 text-slate-900 animate-in fade-in-50 zoom-in-95 duration-150">
+            <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-100 text-rose-800 border border-rose-200">
+                    Inquiry PI Rejection
+                  </span>
+                  <span className="font-mono text-xs text-slate-500 font-bold">
+                    Inquiry #{rejectingInquiryForPi.id}
+                  </span>
+                </div>
+                <h3 className="font-bold text-base text-slate-900 mt-1">
+                  Reject Inquiry PI & Request Revision
+                </h3>
+                <p className="text-xs text-slate-500">
+                  This Estimate PI will be returned to Accounting "Inquiry PI Pending" queue for revision. Ahead pipeline stages will remain locked.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setRejectingInquiryForPi(null)}
+                className="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmInquiryPiReject} className="space-y-3.5">
+              {inquiryPiRejectError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-semibold flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{inquiryPiRejectError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Primary Rejection Reason <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={inquiryPiRejectReasonSelect}
+                  onChange={(e) => setInquiryPiRejectReasonSelect(e.target.value)}
+                  className="w-full text-xs p-2.5 border border-slate-300 rounded-xl bg-white outline-none focus:ring-2 focus:ring-rose-500 font-semibold cursor-pointer"
+                >
+                  <option value="Price Mismatch / Incorrect Rates">Price Mismatch / Incorrect Rates</option>
+                  <option value="Quantity / Item Specification Error">Quantity / Item Specification Error</option>
+                  <option value="Customer Requested Rate Revision">Customer Requested Rate Revision</option>
+                  <option value="Payment Terms Need Amendment">Payment Terms Need Amendment</option>
+                  <option value="Delivery Lead Time Unacceptable">Delivery Lead Time Unacceptable</option>
+                  <option value="Missing Tax / GST Details">Missing Tax / GST Details</option>
+                  <option value="Other Discrepancy">Other Discrepancy</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  Specific Remarks & Instructions for Accounting <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={inquiryPiRejectCustomNotes}
+                  onChange={(e) => setInquiryPiRejectCustomNotes(e.target.value)}
+                  className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-rose-500"
+                  placeholder="Explain why the Inquiry PI is rejected and what Accounting needs to correct (e.g. Rate for 50W flood light should be ₹820 instead of ₹950)..."
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setRejectingInquiryForPi(null)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={inquiryPiRejectSubmitting}
+                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-sm cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {inquiryPiRejectSubmitting ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      <span>Sending to Accounting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <X className="w-3.5 h-3.5" />
+                      <span>Reject & Send to Accounting</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Convert Inquiry to Factory Order Modal */}
       <ConvertInquiryModal
         isOpen={!!convertingInquiry}
@@ -3534,52 +4214,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
         </div>
       )}
 
-      {/* Lightbox Modal: Estimate PI Preview */}
-      {previewPiUrl && (
-        <div 
-          className="fixed inset-0 bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150"
-          onClick={() => setPreviewPiUrl(null)}
-        >
-          <div 
-            className="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl border border-slate-800 flex flex-col max-h-[90vh]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-slate-950 text-white p-3.5 px-5 flex items-center justify-between border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-amber-400" />
-                <span className="font-bold text-sm">Estimate Proforma Invoice Preview</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <a
-                  href={previewPiUrl}
-                  download="Estimate_Proforma_Invoice.jpg"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="p-1.5 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg cursor-pointer"
-                  title="Download File"
-                >
-                  <Download className="w-4 h-4" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => setPreviewPiUrl(null)}
-                  className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
 
-            <div className="p-4 overflow-auto flex items-center justify-center bg-slate-100 flex-1 min-h-[300px]">
-              {previewPiUrl.startsWith('data:application/pdf') || previewPiUrl.endsWith('.pdf') ? (
-                <iframe src={previewPiUrl} title="PI PDF Preview" className="w-full h-[600px] rounded-xl border border-slate-200" />
-              ) : (
-                <img src={previewPiUrl} alt="Estimate PI Document" className="max-w-full max-h-[70vh] object-contain rounded-xl shadow-md" />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Modal: View Itemized Proforma Invoice Matrix for Inquiry */}
       {viewingPiInquiry && (

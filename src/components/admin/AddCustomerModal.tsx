@@ -17,6 +17,8 @@ import {
   Building,
   Briefcase
 } from 'lucide-react';
+import { PhotoUploadInput } from '../common/PhotoUploadInput';
+import { UserAvatar } from '../common/UserAvatar';
 
 interface AddCustomerModalProps {
   isOpen: boolean;
@@ -44,7 +46,8 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     gstNumber: '',
     businessType: 'Retailer / Dealer',
     password: '',
-    referenceId: currentRep?.mobile || ''
+    referenceId: currentRep?.mobile || '',
+    photoUrl: ''
   });
 
   const [loading, setLoading] = useState(false);
@@ -191,13 +194,17 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
 
               {/* Credentials Box */}
               <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl text-left space-y-2 text-xs">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                  <span className="font-bold text-slate-700">Firm / Shop:</span>
-                  <span className="font-extrabold text-slate-900">{createdData.customer.shopName}</span>
-                </div>
-                <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                  <span className="font-bold text-slate-700">Contact Person:</span>
-                  <span className="font-semibold text-slate-800">{createdData.customer.fullName}</span>
+                <div className="flex items-center gap-3 pb-3 border-b border-slate-200">
+                  <UserAvatar
+                    src={createdData.customer.photoUrl || createdData.customer.shopLogoUrl}
+                    name={createdData.customer.shopName}
+                    size="lg"
+                    status="active"
+                  />
+                  <div>
+                    <h5 className="font-extrabold text-slate-900 text-sm">{createdData.customer.shopName}</h5>
+                    <p className="text-[11px] text-slate-500">Contact: {createdData.customer.fullName}</p>
+                  </div>
                 </div>
                 <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                   <span className="font-bold text-slate-700">Login Mobile:</span>
@@ -255,7 +262,8 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                       gstNumber: '',
                       businessType: 'Retailer / Dealer',
                       password: '',
-                      referenceId: currentRep?.mobile || ''
+                      referenceId: currentRep?.mobile || '',
+                      photoUrl: ''
                     });
                   }}
                   className="text-xs text-amber-700 hover:text-amber-800 font-bold"
@@ -285,6 +293,14 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                   Ref ID: +91 {currentRep?.mobile || 'Admin'}
                 </span>
               </div>
+
+              {/* Photo / Shop Logo Upload (Optional) */}
+              <PhotoUploadInput
+                label="Shop Logo / Customer Photo (શોપ લોગો / ફોટો)"
+                subLabel="Upload client store logo or photo (Optional)"
+                value={formData.photoUrl}
+                onChange={(url) => setFormData({ ...formData, photoUrl: url })}
+              />
 
               {/* 1. Shop & Contact Names */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

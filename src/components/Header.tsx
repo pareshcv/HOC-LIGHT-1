@@ -15,6 +15,7 @@ import {
   ChevronRight,
   ShieldCheck
 } from 'lucide-react';
+import { UserAvatar } from './common/UserAvatar';
 
 interface HeaderProps {
   currentView: string;
@@ -258,10 +259,16 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                   window.location.hash = 'rep-dashboard';
                   setCurrentView('rep-dashboard');
                 }}
-                className="flex items-center gap-1.5 py-1.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[140px]"
+                className="flex items-center gap-1.5 py-1 px-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[150px]"
                 title={`Logged in as Sales Rep ${salesRepUser?.name || memberUser?.name || 'Representative'}`}
               >
-                <Briefcase className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <UserAvatar
+                  src={salesRepUser?.photoUrl || salesRepUser?.avatarUrl || memberUser?.photoUrl || memberUser?.avatarUrl}
+                  name={salesRepUser?.name || memberUser?.name || 'Sales Rep'}
+                  size="xs"
+                  shape="circle"
+                  fallbackIcon={<Briefcase className="w-2.5 h-2.5 text-blue-900" />}
+                />
                 <span className="truncate">{salesRepUser?.name || memberUser?.name || 'Rep Portal'}</span>
               </button>
             ) : (currentUser || (memberRole as any) === 'CUSTOMER' || (memberRole as any) === 'customer') ? (
@@ -271,10 +278,16 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                   window.location.hash = 'customer-dashboard';
                   setCurrentView('customer-dashboard');
                 }}
-                className="flex items-center gap-1.5 py-1.5 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[140px]"
+                className="flex items-center gap-1.5 py-1 px-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[150px]"
                 title={`Logged in as ${currentUser?.shopName || memberUser?.name || 'Customer'}`}
               >
-                <Store className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <UserAvatar
+                  src={currentUser?.photoUrl || currentUser?.shopLogoUrl}
+                  name={currentUser?.shopName || 'Shop'}
+                  size="xs"
+                  shape="circle"
+                  fallbackIcon={<Store className="w-2.5 h-2.5 text-slate-900" />}
+                />
                 <span className="truncate">{currentUser?.shopName || memberUser?.name || 'Dashboard'}</span>
               </button>
             ) : memberUser ? (
@@ -291,10 +304,16 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                     setCurrentView('factory-manager');
                   }
                 }}
-                className="flex items-center gap-1.5 py-1.5 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[150px]"
+                className="flex items-center gap-1.5 py-1 px-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all shadow-2xs cursor-pointer max-w-[150px]"
                 title={`Logged in as ${memberUser.name}`}
               >
-                <ShieldCheck className="w-3.5 h-3.5 text-amber-200 shrink-0" />
+                <UserAvatar
+                  src={memberUser.photoUrl || memberUser.avatarUrl}
+                  name={memberUser.name}
+                  size="xs"
+                  shape="circle"
+                  fallbackIcon={<ShieldCheck className="w-2.5 h-2.5 text-amber-900" />}
+                />
                 <span className="truncate">{memberUser.name}</span>
               </button>
             ) : (

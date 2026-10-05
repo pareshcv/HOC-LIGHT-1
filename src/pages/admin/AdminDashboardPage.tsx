@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { OrderRecord } from '../../types';
 import { 
+  usePipelineMonthFilter, 
+  isItemInSelectedMonth, 
+  sortByOldestFirst 
+} from '../../utils/pipelineDateUtils';
+import { 
   Package, 
   Layers, 
   MessageSquare, 
@@ -47,6 +52,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   // Master Order Tracking Console State (Phase 49)
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
+  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [orderSearch, setOrderSearch] = useState('');
   const [orderFilter, setOrderFilter] = useState<'ALL' | 'PI_PENDING' | 'IN_FACTORY' | 'DISPATCHED' | 'MODIFICATION_PENDING'>('ALL');
 
@@ -123,26 +129,31 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     return () => clearInterval(interval);
   }, []);
 
-  const filteredOrders = orders.filter(o => {
-    if (orderFilter === 'PI_PENDING' && !(o.piRequired && (o.piStatus === 'PI_PENDING' || o.piStatus === 'PI_REVISION_REQUIRED'))) return false;
-    if (orderFilter === 'IN_FACTORY' && !(o.factoryStage && o.factoryStage !== 'dispatch' && o.factoryStage !== 'completed')) return false;
-    if (orderFilter === 'DISPATCHED' && !(o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched')) return false;
-    if (orderFilter === 'MODIFICATION_PENDING' && !(o.approvalPendingStatus && o.approvalPendingStatus !== 'NONE')) return false;
+  const filteredOrders = orders
+    .filter(o => {
+      if (!isItemInSelectedMonth(o, selectedMonth)) return false;
 
-    if (!orderSearch.trim()) return true;
-    const q = orderSearch.toLowerCase();
-    return (
-      (o.id && o.id.toLowerCase().includes(q)) ||
-      (o.masterOrderId && o.masterOrderId.toLowerCase().includes(q)) ||
-      (o.customerShopName && o.customerShopName.toLowerCase().includes(q)) ||
-      (o.customerName && o.customerName.toLowerCase().includes(q)) ||
-      (o.customerMobile && o.customerMobile.includes(q)) ||
-      (o.customerCity && o.customerCity.toLowerCase().includes(q)) ||
-      (o.salesRepName && o.salesRepName.toLowerCase().includes(q)) ||
-      (o.lrNumber && o.lrNumber.toLowerCase().includes(q)) ||
-      (o.items && o.items.some(it => it.modelNumber?.toLowerCase().includes(q) || it.productName?.toLowerCase().includes(q)))
-    );
-  });
+      if (orderFilter === 'PI_PENDING' && !(o.piRequired && (o.piStatus === 'PI_PENDING' || o.piStatus === 'PI_REVISION_REQUIRED'))) return false;
+      if (orderFilter === 'IN_FACTORY' && !(o.factoryStage && o.factoryStage !== 'dispatch' && o.factoryStage !== 'completed')) return false;
+      if (orderFilter === 'DISPATCHED' && !(o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched')) return false;
+      if (orderFilter === 'MODIFICATION_PENDING' && !(o.approvalPendingStatus && o.approvalPendingStatus !== 'NONE')) return false;
+
+      if (!orderSearch.trim()) return true;
+      const q = orderSearch.toLowerCase();
+      return (
+        (o.id && o.id.toLowerCase().includes(q)) ||
+        (o.masterOrderId && o.masterOrderId.toLowerCase().includes(q)) ||
+        (o.customerShopName && o.customerShopName.toLowerCase().includes(q)) ||
+        (o.customerName && o.customerName.toLowerCase().includes(q)) ||
+        (o.customerMobile && o.customerMobile.includes(q)) ||
+        (o.customerCity && o.customerCity.toLowerCase().includes(q)) ||
+        (o.salesRepName && o.salesRepName.toLowerCase().includes(q)) ||
+        (o.lrNumber && o.lrNumber.toLowerCase().includes(q)) ||
+        (o.items && o.items.some(it => it.modelNumber?.toLowerCase().includes(q) || it.productName?.toLowerCase().includes(q)))
+      );
+    })
+    .slice()
+    .sort(sortByOldestFirst);
 
   return (
     <div className="max-w-6xl mx-auto space-y-8" id="admin-dashboard-page">
@@ -458,6 +469,20 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               placeholder="Search by Order ID (OD...), Master Order ID, Shop Name, Phone, City, Transporter LR..."
               className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
             />
+          </div>
+
+          {/* Month Dropdown Selector */}
+          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 shadow-3xs shrink-0">
+            <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
+            >
+              {monthOptions.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
           </div>
 
           {/* Segmented Filter Pills */}

@@ -70,8 +70,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const [adminDecisionNotes, setAdminDecisionNotes] = useState('');
   const [submittingAdminDecision, setSubmittingAdminDecision] = useState(false);
 
-  // Image Preview Modal
-  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   const isMainAdmin = memberRole === 'MAIN_ADMIN' || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'));
   const currentActorName = memberUser?.name || salesRepUser?.name || (isMainAdmin ? 'Main Admin' : 'Staff');
@@ -1233,24 +1231,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         </div>
       )}
 
-      {/* PHOTO PREVIEW MODAL */}
-      {previewImage && (
-        <div 
-          onClick={() => setPreviewImage(null)}
-          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4 cursor-pointer"
-        >
-          <div className="relative max-w-4xl max-h-[90vh]">
-            <img
-              src={previewImage}
-              alt="Enlarged Preview"
-              className="max-h-[85vh] max-w-full rounded-xl object-contain shadow-2xl"
-            />
-            <p className="text-center text-xs text-slate-400 mt-2">
-              Click anywhere to close
-            </p>
-          </div>
-        </div>
-      )}
+
     </div>
   );
 };

@@ -64,7 +64,8 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
     const shop = targetCustomer?.shopName || currentUser?.shopName || 'B2B Client';
     const city = targetCustomer?.city || currentUser?.city || 'Surat';
 
-    const itemsList = wishlist.map((item) => {
+    const itemsList = wishlist.map((item, index) => {
+      const rowNum = index + 1;
       const isCustom = Boolean(
         item.id?.startsWith('custom-') || 
         item.categoryId === 'custom-factory-order' || 
@@ -99,14 +100,11 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
           }
         }
 
-        return `${prefixString}${cleanDesc} · ${qty} ${unit}`;
+        return `${rowNum}. ${prefixString}${cleanDesc} · ${qty} ${unit}`;
       }
 
       // Standard catalog items: e.g. Finish 102 · 24W · Round · White Body · White Reflector · 6K · Philips Driver · 10 Pcs
-      let prefix = item.supplyPrefix || (item.supplyMode === 'skd' ? 'Complete SKD' : item.supplyMode === 'housing' ? 'Housing' : 'Finish');
-      if (prefix === 'SKD') {
-        prefix = 'Complete SKD';
-      }
+      let prefix = item.supplyPrefix || (item.supplyMode === 'skd' ? 'SKD' : item.supplyMode === 'housing' ? 'Housing' : 'Finish');
 
       const rawModel = (item.modelNumber || '').trim();
       const cleanModel = rawModel.replace(/^Model\s+/i, '').trim();
@@ -133,7 +131,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
       specs = specs.split('·').map(s => s.trim()).filter(Boolean).join(' · ');
 
       const specPart = specs ? ` · ${specs}` : '';
-      return `${prefix} ${cleanModel}${specPart} · ${qty} ${unit}`;
+      return `${rowNum}. ${prefix} ${cleanModel}${specPart} · ${qty} ${unit}`;
     }).join('\n');
 
     const lines: string[] = [

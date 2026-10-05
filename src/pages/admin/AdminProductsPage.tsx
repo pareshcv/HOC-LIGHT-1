@@ -54,7 +54,8 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
     addProduct, 
     updateProduct, 
     deleteProduct, 
-    duplicateProduct 
+    duplicateProduct,
+    openGallery
   } = useCatalogue();
 
   const [catalogueSubTab, setCatalogueSubTab] = useState<'products' | 'compatibility_logic'>('products');
@@ -619,11 +620,18 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
 
                   {/* Image */}
                   <td className="py-3 px-4">
-                    <img
-                      src={product.mainImage}
-                      alt={product.name}
-                      className="w-12 h-12 object-contain bg-slate-50 rounded-lg border border-slate-200 p-0.5"
-                    />
+                    <button
+                      type="button"
+                      onClick={() => openGallery(product)}
+                      className="cursor-pointer group relative block"
+                      title="Click to view high-res product photo in gallery viewer"
+                    >
+                      <img
+                        src={product.mainImage}
+                        alt={product.name}
+                        className="w-12 h-12 object-contain bg-slate-50 rounded-lg border border-slate-200 p-0.5 group-hover:scale-105 group-hover:border-amber-400 transition-all shadow-2xs"
+                      />
+                    </button>
                   </td>
 
                   {/* Model & Name */}

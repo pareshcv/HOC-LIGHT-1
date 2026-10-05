@@ -85,25 +85,27 @@ function CatalogueAppContent() {
       const hash = window.location.hash.replace('#', '').trim();
       
       // If logged in as operational staff, prevent landing on live public website
-      if (memberRole === 'FACTORY_MANAGER') {
-        if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
-          setCurrentView('factory-manager');
-          return;
-        }
-      } else if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
-        if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
-          setCurrentView('store-keeper');
-          return;
-        }
-      } else if (memberRole === 'PRODUCTION_TEAM') {
-        if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
-          setCurrentView('production-manager');
-          return;
-        }
-      } else if (memberRole === 'ACCOUNTING') {
-        if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
-          setCurrentView('accounting-dashboard');
-          return;
+      if (isMemberAuthenticated && memberUser) {
+        if (memberRole === 'FACTORY_MANAGER') {
+          if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
+            setCurrentView('factory-manager');
+            return;
+          }
+        } else if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
+          if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
+            setCurrentView('store-keeper');
+            return;
+          }
+        } else if (memberRole === 'PRODUCTION_TEAM') {
+          if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
+            setCurrentView('production-manager');
+            return;
+          }
+        } else if (memberRole === 'ACCOUNTING') {
+          if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
+            setCurrentView('accounting-dashboard');
+            return;
+          }
         }
       }
 
@@ -171,10 +173,11 @@ function CatalogueAppContent() {
     handleHashChange();
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, [isAdminAuthenticated, isRepAuthenticated, role, memberRole]);
+  }, [isAdminAuthenticated, isRepAuthenticated, isMemberAuthenticated, memberUser, role, memberRole]);
 
   // Enforce Member Role Auto-Redirect to Respective Dashboard upon Login
   useEffect(() => {
+    if (!isMemberAuthenticated || !memberUser) return;
     const hash = window.location.hash.replace('#', '').trim();
     if (memberRole === 'FACTORY_MANAGER') {
       if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
@@ -197,7 +200,7 @@ function CatalogueAppContent() {
         window.location.hash = 'accounting';
       }
     }
-  }, [isRepAuthenticated, role, memberRole]);
+  }, [isMemberAuthenticated, memberUser, isRepAuthenticated, role, memberRole]);
 
   // Update URL hash when state changes
   const navigateTo = (view: string, slug?: string) => {

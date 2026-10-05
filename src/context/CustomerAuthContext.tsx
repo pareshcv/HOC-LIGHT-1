@@ -664,8 +664,8 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     };
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    // 10-second heartbeat to detect deletion while user is browsing
-    const interval = setInterval(validateCurrentSession, 10000);
+    // 3-second heartbeat to detect deletion/deactivation while user is browsing
+    const interval = setInterval(validateCurrentSession, 3000);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
+import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { 
   LayoutDashboard, 
   Layers, 
@@ -35,6 +36,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onExitAdmin
 }) => {
   const { logoutAdmin, enquiries, products, settings } = useCatalogue();
+  const { silentLogout } = useCustomerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const pendingEnquiries = enquiries.filter(e => e.status === 'pending').length;
@@ -157,6 +159,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           <button
             onClick={() => {
               logoutAdmin();
+              silentLogout();
               onExitAdmin();
             }}
             className="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"

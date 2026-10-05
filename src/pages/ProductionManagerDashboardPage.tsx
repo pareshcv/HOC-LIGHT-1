@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { 
+  usePipelineMonthFilter, 
+  isItemInSelectedMonth, 
+  sortByOldestFirst 
+} from '../utils/pipelineDateUtils';
+import { 
   Wrench, 
   Factory, 
   CheckCircle2, 
@@ -46,6 +51,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [activeNavTab, setActiveNavTab] = useState<string>('new_orders');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
 
@@ -168,8 +174,14 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     setSyncing(false);
   };
 
+  // Filter datasets by selectedMonth and sort default OLDEST FIRST (FIFO)
+  const monthFilteredOrders = (selectedMonth === 'ALL' 
+    ? orders 
+    : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
+  ).slice().sort(sortByOldestFirst);
+
   // CORE RULE: Production Manager receives ONLY Production Line orders from Factory Manager
-  const productionOrders = orders.filter(o => 
+  const productionOrders = monthFilteredOrders.filter(o => 
     o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION'
   );
 
@@ -288,7 +300,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       const ready = isRej ? 0 : (it.readyStockQty ?? 0);
       const make = isRej ? 0 : (it.toManufactureQty ?? Math.max(0, qty - ready));
       return {
-        id: it.id || `item-${order.id}-${idx}`,
+        id: it.id || `item-${order.masterOrderId || order.id}-${idx + 1}`,
+        itemIndex: idx,
         modelNumber: it.modelNumber,
         productName: it.productName,
         variant: it.variant,
@@ -326,11 +339,15 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         body: JSON.stringify({
           readyStockQty: totalReady,
           manufacturingQty: totalMake,
-          itemStockSplits: itemSplits.map(it => ({
+          itemStockSplits: itemSplits.map((it, idx) => ({
             id: it.id,
+            itemIndex: idx,
             modelNumber: it.modelNumber,
+            productName: it.productName,
+            orderedQty: it.orderedQty,
             readyStockQty: it.readyStockQty,
-            toManufactureQty: it.toManufactureQty
+            toManufactureQty: it.toManufactureQty,
+            isRejected: it.isRejected
           })),
           notes: stockCheckNotes,
           updatedBy: memberUser?.name || 'Gopal Verma (Production Supervisor)'
@@ -547,6 +564,17 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         {/* 1. Colorful Metric Distribution Cards (Screenshot 2 style) */}
         <PipelineDistributionCards
           cards={distributionCards}
+          activeCardId={
+            activeStage === 'stock_check' ? 'stock_check' :
+            activeStage === 'material_requested' ? 'mat_req' :
+            activeStage === 'material_issued' ? 'mat_issued' :
+            activeStage === 'in_production' ? 'in_prod' :
+            activeNavTab === 'qc_queue' ? 'qc' :
+            activeStage === 'packing' ? 'packing' :
+            activeStage === 'dispatch' ? 'dispatch' :
+            activeStage === 'completed' || activeNavTab === 'completed' ? 'completed' :
+            activeStage === 'all' ? 'total_prod' : undefined
+          }
           onSelectCard={(id) => {
             if (id === 'stock_check') {
               setActiveNavTab('production_line');
@@ -596,26 +624,41 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               syncing={syncing}
             />
 
-            {/* Clean Inline Search Bar */}
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search order #, customer, model number, city..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:border-amber-400 focus:outline-hidden transition-all text-slate-800"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+            {/* Clean Inline Search Bar & Month filter */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search order #, customer, model number, city..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:border-amber-400 focus:outline-hidden transition-all text-slate-800"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+
+              {/* Month Dropdown Filter */}
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-3xs shrink-0">
+                <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
                 >
-                  ×
-                </button>
-              )}
+                  {monthOptions.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
 
           {/* Section Header */}
           <div className="p-2.5 sm:p-4 md:p-5 border-b border-slate-100 flex items-center justify-between">
@@ -753,17 +796,23 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                     ) : (
                                       <>
                                         <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
-                                          {it.quantity} pcs
+                                          Ordered: {it.quantity} pcs
                                         </span>
                                         {it.readyStockQty !== undefined && (
-                                          <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">
+                                          <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold border border-emerald-200">
                                             Ready: {it.readyStockQty}
                                           </span>
                                         )}
                                         {it.toManufactureQty !== undefined && (
-                                          <span className="text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold">
-                                            Make: {it.toManufactureQty}
-                                          </span>
+                                          it.toManufactureQty === 0 ? (
+                                            <span className="text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-bold border border-emerald-300">
+                                              Make: 0 (Ready)
+                                            </span>
+                                          ) : (
+                                            <span className="text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold border border-blue-200">
+                                              Make: {it.toManufactureQty}
+                                            </span>
+                                          )
                                         )}
                                       </>
                                     )}
@@ -1898,6 +1947,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           </div>
         </div>
       )}
+      </div>
     </OperationalDashboardLayout>
   );
 };

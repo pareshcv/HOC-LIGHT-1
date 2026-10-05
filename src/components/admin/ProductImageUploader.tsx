@@ -13,6 +13,7 @@ import {
   AlertCircle
 } from 'lucide-react';
 import { compressMultipleImageFiles } from '../../utils/imageCompressor';
+import { useDocumentViewer } from '../../context/DocumentViewerContext';
 
 interface ProductImageUploaderProps {
   images: string[];
@@ -25,6 +26,7 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
   mainImage = '',
   onChange
 }) => {
+  const { openDocumentViewer } = useDocumentViewer();
   const [isDragging, setIsDragging] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [processStatus, setProcessStatus] = useState<string>('');
@@ -283,11 +285,22 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
                   </div>
 
                   {/* Thumbnail */}
-                  <div className="h-28 w-full bg-slate-50 rounded-lg flex items-center justify-center overflow-hidden mb-2 border border-slate-100">
+                  <div 
+                    onClick={() => openDocumentViewer({
+                      url: img,
+                      images: allImages,
+                      initialIndex: idx,
+                      title: `Product Image #${idx + 1}`,
+                      subtitle: idx === 0 && mainImage === img ? 'Main Cover Photo' : undefined,
+                      documentType: 'PRODUCT'
+                    })}
+                    className="h-28 w-full bg-slate-50 rounded-lg flex items-center justify-center overflow-hidden mb-2 border border-slate-100 cursor-pointer group relative"
+                    title="Click to view full image in gallery viewer"
+                  >
                     <img
                       src={img}
                       alt={`Upload ${idx + 1}`}
-                      className="w-full h-full object-contain p-1"
+                      className="w-full h-full object-contain p-1 group-hover:scale-105 transition-transform"
                     />
                   </div>
 

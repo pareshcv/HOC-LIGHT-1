@@ -175,6 +175,7 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                   <button
                     onClick={() => {
                       logoutAdmin();
+                      logout();
                       onClose();
                     }}
                     className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors border border-slate-200 cursor-pointer"

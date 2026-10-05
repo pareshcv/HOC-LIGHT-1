@@ -2,6 +2,11 @@ import React, { useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { EnquiryRecord } from '../../types';
 import { 
+  usePipelineMonthFilter, 
+  isItemInSelectedMonth, 
+  sortByOldestFirst 
+} from '../../utils/pipelineDateUtils';
+import { 
   MessageSquare, 
   Phone, 
   Mail, 
@@ -18,6 +23,7 @@ import {
 
 export const AdminEnquiriesPage: React.FC = () => {
   const { enquiries, deleteEnquiry, updateEnquiryStatus, settings } = useCatalogue();
+  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -32,18 +38,22 @@ export const AdminEnquiriesPage: React.FC = () => {
     }, 3000);
   };
 
-  const filteredEnquiries = enquiries.filter((e) => {
-    if (filterStatus !== 'all' && e.status !== filterStatus) return false;
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      const inName = e.customerName?.toLowerCase().includes(q);
-      const inPhone = e.customerPhone?.toLowerCase().includes(q);
-      const inModel = e.modelNumber?.toLowerCase().includes(q);
-      const inComp = e.companyName?.toLowerCase().includes(q);
-      if (!inName && !inPhone && !inModel && !inComp) return false;
-    }
-    return true;
-  });
+  const filteredEnquiries = enquiries
+    .filter((e) => {
+      if (!isItemInSelectedMonth(e, selectedMonth)) return false;
+      if (filterStatus !== 'all' && e.status !== filterStatus) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const inName = e.customerName?.toLowerCase().includes(q);
+        const inPhone = e.customerPhone?.toLowerCase().includes(q);
+        const inModel = e.modelNumber?.toLowerCase().includes(q);
+        const inComp = e.companyName?.toLowerCase().includes(q);
+        if (!inName && !inPhone && !inModel && !inComp) return false;
+      }
+      return true;
+    })
+    .slice()
+    .sort(sortByOldestFirst);
 
   const handleExportCSV = () => {
     if (enquiries.length === 0) {
@@ -121,13 +131,27 @@ export const AdminEnquiriesPage: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Month Filter Selector */}
+          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
+            <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">Month:</span>
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="bg-transparent text-slate-800 text-xs font-semibold outline-hidden cursor-pointer focus:text-amber-600"
+            >
+              {monthOptions.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </div>
+
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             className="text-xs p-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700 outline-hidden"
           >
-            <option value="all">All Enquiries ({enquiries.length})</option>
+            <option value="all">All Statuses</option>
             <option value="pending">Pending</option>
             <option value="contacted">Contacted</option>
             <option value="converted">Converted Deal</option>

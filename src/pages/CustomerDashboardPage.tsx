@@ -34,6 +34,8 @@ import {
   Check,
   Download
 } from 'lucide-react';
+import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
+import { UserAvatar } from '../components/common/UserAvatar';
 
 export interface CustomerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -72,7 +74,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
     state: currentUser?.state || '',
     pincode: currentUser?.pincode || '',
     gstNumber: currentUser?.gstNumber || '',
-    businessType: currentUser?.businessType || ''
+    businessType: currentUser?.businessType || '',
+    photoUrl: currentUser?.photoUrl || currentUser?.shopLogoUrl || ''
   });
   const [profileSuccess, setProfileSuccess] = useState('');
 
@@ -135,7 +138,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
         state: currentUser.state,
         pincode: currentUser.pincode,
         gstNumber: currentUser.gstNumber || '',
-        businessType: currentUser.businessType || ''
+        businessType: currentUser.businessType || '',
+        photoUrl: currentUser.photoUrl || currentUser.shopLogoUrl || ''
       });
       fetchUserData();
     }
@@ -305,9 +309,13 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
         {/* Top Header Card */}
         <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-600">
-              <Store className="w-7 h-7" />
-            </div>
+            <UserAvatar
+              src={currentUser.photoUrl || currentUser.shopLogoUrl}
+              name={currentUser.shopName}
+              size="lg"
+              status={currentUser.status}
+              className="shrink-0"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-bold text-slate-900">{currentUser.shopName}</h1>
@@ -810,9 +818,20 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                                   <div className="flex items-center gap-2">
                                     <span className="font-bold text-slate-900">₹{dp.invoiceAmount?.toLocaleString('en-IN')}</span>
                                     {dp.invoicePdfUrl && (
-                                      <a href={dp.invoicePdfUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
-                                        <ExternalLink className="w-3 h-3" />
-                                      </a>
+                                      <button
+                                        type="button"
+                                        onClick={() => openDocumentViewer({
+                                          url: dp.invoicePdfUrl,
+                                          title: `Tax Invoice #${dp.invoiceNumber}`,
+                                          orderNumber: ord.id,
+                                          customerName: ord.shopName,
+                                          documentType: 'INVOICE'
+                                        })}
+                                        className="px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded text-[11px] flex items-center gap-1 cursor-pointer transition-colors border border-indigo-200"
+                                      >
+                                        <Eye className="w-3 h-3 text-indigo-600" />
+                                        <span>View Invoice</span>
+                                      </button>
                                     )}
                                   </div>
                                 </div>
@@ -823,15 +842,20 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                           <div className="p-3 bg-indigo-50/60 border border-indigo-200 rounded-xl text-xs flex items-center justify-between">
                             <span>Commercial Invoice: <strong>#{ord.invoiceNumber}</strong> (₹{ord.invoiceAmount?.toLocaleString('en-IN')})</span>
                             {ord.invoicePdfUrl && (
-                              <a
-                                href={ord.invoicePdfUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg flex items-center gap-1 shadow-2xs"
+                              <button
+                                type="button"
+                                onClick={() => openDocumentViewer({
+                                  url: ord.invoicePdfUrl,
+                                  title: `Tax Invoice #${ord.invoiceNumber}`,
+                                  orderNumber: ord.id,
+                                  customerName: ord.shopName,
+                                  documentType: 'INVOICE'
+                                })}
+                                className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg flex items-center gap-1 shadow-2xs cursor-pointer transition-colors"
                               >
-                                <span>Download Invoice PDF</span>
-                                <ExternalLink className="w-3 h-3" />
-                              </a>
+                                <Eye className="w-3.5 h-3.5" />
+                                <span>View Invoice PDF</span>
+                              </button>
                             )}
                           </div>
                         ) : null}
@@ -1046,6 +1070,29 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               )}
 
               <form onSubmit={handleProfileSave} className="space-y-4 text-xs">
+                {isEditingProfile ? (
+                  <PhotoUploadInput
+                    label="Shop Logo / Profile Photo (શોપ લોગો / પ્રોફાઇલ ફોટો)"
+                    subLabel="Upload store logo or profile photo (Optional)"
+                    value={profileForm.photoUrl}
+                    onChange={(url) => setProfileForm({ ...profileForm, photoUrl: url })}
+                  />
+                ) : (
+                  <div className="flex items-center gap-3.5 p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
+                    <UserAvatar
+                      src={currentUser.photoUrl || currentUser.shopLogoUrl}
+                      name={currentUser.shopName}
+                      size="lg"
+                      status={currentUser.status}
+                      className="shrink-0"
+                    />
+                    <div>
+                      <h4 className="font-bold text-slate-900 text-sm">{currentUser.shopName}</h4>
+                      <p className="text-xs text-slate-500">Contact: {currentUser.fullName}</p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">Full Name</label>

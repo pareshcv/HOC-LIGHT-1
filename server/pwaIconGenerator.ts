@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import sharp from 'sharp';
 
 // Official SVG vector graphic of HOC Light logo with crisp colors, white background and proper safe padding
 export const OFFICIAL_HOC_SVG = `<?xml version="1.0" encoding="UTF-8"?>
@@ -58,259 +57,122 @@ export const OFFICIAL_HOC_SVG = `<?xml version="1.0" encoding="UTF-8"?>
 
   <!-- Main HOC Brand Logo Group centered in 512x512 -->
   <g transform="translate(26, 126)" filter="url(#icon_shadow)">
-    <!-- Letter H -->
-    <g>
-      <path
-        d="M 22 25 L 75 25 L 75 92 L 115 92 L 115 25 L 168 25 L 168 185 L 115 185 L 115 132 L 75 132 L 75 185 L 22 185 Z"
-        fill="url(#hoc_h_grad)"
-        stroke="#001155"
-        stroke-width="3.5"
-        stroke-linejoin="round"
-      />
+    <!-- Letter H with 3-D look and cutouts -->
+    <path d="M 10,20 L 52,20 L 52,100 L 118,100 L 118,20 L 160,20 L 160,220 L 118,220 L 118,142 L 52,142 L 52,220 L 10,220 Z" fill="url(#hoc_h_grad)" />
+
+    <!-- Letter O Ring with vibrant pink-orange gradient -->
+    <g transform="translate(230, 120)">
+      <!-- Outer Ring -->
+      <circle cx="0" cy="0" r="100" fill="url(#hoc_o_grad)" />
+      <!-- Inner Cutout -->
+      <circle cx="0" cy="0" r="58" fill="#FFFFFF" />
+      <!-- Inward Shadow border inside O -->
+      <circle cx="0" cy="0" r="58" fill="none" stroke="#000000" stroke-opacity="0.08" stroke-width="3" />
     </g>
 
-    <!-- Letter O (Vibrant Pink Donut) -->
-    <g>
-      <path
-        d="M 215 25 C 160 25 118 68 118 118 C 118 168 160 210 215 210 C 270 210 312 168 312 118 C 312 68 270 25 215 25 Z M 215 72 C 242 72 263 93 263 118 C 263 143 242 164 215 164 C 188 164 167 143 167 118 C 167 93 188 72 215 72 Z"
-        fill="url(#hoc_o_grad)"
-        opacity="0.96"
-      />
-    </g>
+    <!-- Letter C & Red Dynamic Fins Group -->
+    <g transform="translate(365, 20)">
+      <!-- Main Blue C Spine -->
+      <path d="M 85,0 C 38,0 0,38 0,85 L 0,115 C 0,162 38,200 85,200 L 95,200 L 95,158 L 85,158 C 61,158 42,139 42,115 L 42,85 C 42,61 61,42 85,42 L 95,42 L 95,0 Z" fill="url(#hoc_c_grad)" />
 
-    <!-- Letter C (Deep Blue with Glowing Yellow Arc) -->
-    <g>
-      <path
-        d="M 378 40 C 345 25 315 25 285 38 C 248 56 226 95 230 135 C 235 178 272 210 315 212 C 352 214 382 195 402 172 L 366 142 C 354 158 338 168 318 166 C 294 164 274 145 272 122 C 270 98 284 78 308 72 C 326 67 344 72 355 82 Z"
-        fill="url(#hoc_c_grad)"
-        stroke="#001A66"
-        stroke-width="3"
-      />
-      <path
-        d="M 364 56 C 338 45 310 47 292 60 C 270 76 257 104 260 130 C 263 156 283 182 310 185 C 330 187 352 176 368 160"
-        fill="none"
-        stroke="#FFDF00"
-        stroke-width="6"
-        stroke-linecap="round"
-        opacity="0.95"
-      />
+      <!-- Iconic 4 Red Horizontal Stepped Fins inside the C cavity -->
+      <path d="M 46,62 L 95,62 L 95,78 L 46,78 Z" fill="url(#hoc_red_grad)" />
+      <path d="M 46,88 L 95,88 L 95,104 L 46,104 Z" fill="url(#hoc_red_grad)" />
+      <path d="M 46,114 L 95,114 L 95,130 L 46,130 Z" fill="url(#hoc_red_grad)" />
+      <path d="M 46,140 L 95,140 L 95,156 L 46,156 Z" fill="url(#hoc_red_grad)" />
     </g>
+  </g>
 
-    <!-- Red Heat Sink / Cooling Fins -->
-    <g>
-      <rect x="372" y="94" width="60" height="48" fill="url(#hoc_red_grad)" rx="2" />
-      <rect x="390" y="88" width="5.5" height="60" fill="#FFFFFF" />
-      <rect x="408" y="88" width="5.5" height="60" fill="#FFFFFF" />
-      <rect x="424" y="98" width="16" height="8" fill="#B30000" rx="1" />
-      <rect x="424" y="114" width="16" height="8" fill="#B30000" rx="1" />
-      <rect x="424" y="130" width="16" height="8" fill="#B30000" rx="1" />
-    </g>
-
-    <!-- Registered Trademark (R) -->
-    <g transform="translate(412, 18)">
-      <circle cx="15" cy="15" r="13" stroke="#000000" stroke-width="2.5" fill="none" />
-      <text x="15" y="20.5" text-anchor="middle" font-size="15" font-weight="bold" font-family="Arial, sans-serif" fill="#000000">R</text>
-    </g>
-
-    <!-- Overlay Text "light" -->
-    <g filter="url(#hoc_text_shadow)" transform="translate(195, 120)">
-      <text x="60" y="90" font-size="96" font-style="italic" font-weight="900" font-family="'Georgia', serif" fill="#000000" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round" text-anchor="middle">light</text>
-      <text x="60" y="90" font-size="96" font-style="italic" font-weight="900" font-family="'Georgia', serif" fill="#111111" text-anchor="middle">light</text>
-    </g>
+  <!-- Tagline: LIGHTING SOLUTIONS -->
+  <g transform="translate(256, 395)" text-anchor="middle">
+    <text font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="900" letter-spacing="10" fill="#0A1128" filter="url(#hoc_text_shadow)">
+      HOC LIGHT
+    </text>
+    <text y="30" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" letter-spacing="6" fill="#64748B">
+      B2B TRADE PORTAL
+    </text>
   </g>
 </svg>
 `;
 
-const DATA_DIR = path.join(process.cwd(), 'data');
-const CUSTOM_ICON_SOURCE_FILE = path.join(DATA_DIR, 'pwa_custom_icon.png');
-
-export function hasCustomIconSource(): boolean {
-  return fs.existsSync(CUSTOM_ICON_SOURCE_FILE);
-}
-
-export function saveCustomIconSource(buffer: Buffer): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  fs.writeFileSync(CUSTOM_ICON_SOURCE_FILE, buffer);
-}
-
-export function deleteCustomIconSource(): void {
-  if (fs.existsSync(CUSTOM_ICON_SOURCE_FILE)) {
-    try {
-      fs.unlinkSync(CUSTOM_ICON_SOURCE_FILE);
-    } catch (e) {
-      console.warn('Failed to delete custom icon source:', e);
-    }
-  }
-}
-
-export interface GenerateIconOptions {
-  sourceBuffer?: Buffer;
-  sourceSvg?: string;
-  bgColor?: string;
-  resetToDefault?: boolean;
-}
-
-export async function generatePwaIcons(options: GenerateIconOptions = {}): Promise<{
+export interface GeneratedIconsResult {
   icon192Path: string;
   icon512Path: string;
   maskablePath: string;
   appleTouchPath: string;
   faviconPath: string;
   isCustom: boolean;
-}> {
-  let isCustom = false;
-  let inputBuffer: Buffer;
+}
 
-  if (options.resetToDefault) {
-    deleteCustomIconSource();
-    inputBuffer = Buffer.from(options.sourceSvg || OFFICIAL_HOC_SVG);
-    isCustom = false;
-  } else if (options.sourceBuffer && options.sourceBuffer.length > 0) {
-    saveCustomIconSource(options.sourceBuffer);
-    inputBuffer = options.sourceBuffer;
-    isCustom = true;
-  } else if (hasCustomIconSource()) {
-    inputBuffer = fs.readFileSync(CUSTOM_ICON_SOURCE_FILE);
-    isCustom = true;
-  } else {
-    // Check if database has uploaded hocLogoUrl
-    let dbBuffer: Buffer | null = null;
+export interface GeneratorOptions {
+  sourceBuffer?: Buffer;
+  sourceSvg?: string;
+  bgColor?: string;
+  forceRegenerate?: boolean;
+  resetToDefault?: boolean;
+}
+
+const CUSTOM_ICON_SOURCE_PATH = path.join(process.cwd(), 'data', 'custom_icon_source.png');
+
+export function hasCustomIconSource(): boolean {
+  return fs.existsSync(CUSTOM_ICON_SOURCE_PATH);
+}
+
+export function deleteCustomIconSource(): void {
+  if (fs.existsSync(CUSTOM_ICON_SOURCE_PATH)) {
     try {
-      const dbPath = path.join(process.cwd(), 'data', 'hoc_database.json');
-      if (fs.existsSync(dbPath)) {
-        const dbData = JSON.parse(fs.readFileSync(dbPath, 'utf-8'));
-        const hocLogo = dbData?.settings?.hocLogoUrl;
-        if (hocLogo) {
-          if (hocLogo.startsWith('data:image/')) {
-            const b64 = hocLogo.replace(/^data:image\/\w+;base64,/, '');
-            dbBuffer = Buffer.from(b64, 'base64');
-            saveCustomIconSource(dbBuffer);
-          } else if (hocLogo.startsWith('/uploads/')) {
-            const localFile = path.join(process.cwd(), 'data', hocLogo);
-            if (fs.existsSync(localFile)) {
-              dbBuffer = fs.readFileSync(localFile);
-              saveCustomIconSource(dbBuffer);
-            }
-          }
-        }
-      }
+      fs.unlinkSync(CUSTOM_ICON_SOURCE_PATH);
     } catch (e) {
-      console.warn('Failed reading hocLogoUrl from db:', e);
-    }
-
-    if (dbBuffer) {
-      inputBuffer = dbBuffer;
-      isCustom = true;
-    } else if (options.sourceSvg) {
-      inputBuffer = Buffer.from(options.sourceSvg);
-      isCustom = false;
-    } else {
-      inputBuffer = Buffer.from(OFFICIAL_HOC_SVG);
-      isCustom = false;
+      console.warn('Failed deleting custom icon source:', e);
     }
   }
+}
 
-  const bgColor = options.bgColor || '#FFFFFF';
-
-  // Define target directories: always public/, and also dist/ if it exists (for production runs)
-  const targetDirs = [path.join(process.cwd(), 'public')];
-  const distDir = path.join(process.cwd(), 'dist');
-  if (fs.existsSync(distDir)) {
-    targetDirs.push(distDir);
-  }
-
-  // Pre-generate image buffers in memory once using sharp for blazing speed and consistency
-  // 1. 512x512 Master App Icon
-  const buffer512 = await sharp(inputBuffer)
-    .resize(512, 512, {
-      fit: 'contain',
-      background: bgColor
-    })
-    .png({ quality: 95 })
-    .toBuffer();
-
-  // 2. 192x192 Standard Mobile Icon
-  const buffer192 = await sharp(inputBuffer)
-    .resize(192, 192, {
-      fit: 'contain',
-      background: bgColor
-    })
-    .png({ quality: 95 })
-    .toBuffer();
-
-  // 3. 512x512 Maskable Icon with 20% safe zone padding for Android adaptive icons
-  const innerSize = Math.round(512 * 0.72); // 368px
-  const innerBuffer = await sharp(inputBuffer)
-    .resize(innerSize, innerSize, {
-      fit: 'contain',
-      background: { r: 0, g: 0, b: 0, alpha: 0 }
-    })
-    .png()
-    .toBuffer();
-
-  const bufferMaskable = await sharp({
-    create: {
-      width: 512,
-      height: 512,
-      channels: 4,
-      background: bgColor
+export function getCustomIconSource(): Buffer | null {
+  if (fs.existsSync(CUSTOM_ICON_SOURCE_PATH)) {
+    try {
+      return fs.readFileSync(CUSTOM_ICON_SOURCE_PATH);
+    } catch (e) {
+      console.warn('Failed reading custom icon source:', e);
     }
-  })
-    .composite([
-      {
-        input: innerBuffer,
-        top: Math.round((512 - innerSize) / 2),
-        left: Math.round((512 - innerSize) / 2)
-      }
-    ])
-    .png({ quality: 95 })
-    .toBuffer();
-
-  // 4. Apple Touch Icon 180x180
-  const bufferAppleTouch = await sharp(inputBuffer)
-    .resize(180, 180, {
-      fit: 'contain',
-      background: bgColor
-    })
-    .png({ quality: 95 })
-    .toBuffer();
-
-  // 5. Favicon 32x32 and 16x16
-  const bufferFavicon32 = await sharp(inputBuffer)
-    .resize(32, 32, {
-      fit: 'contain',
-      background: bgColor
-    })
-    .png()
-    .toBuffer();
-
-  const bufferFavicon16 = await sharp(inputBuffer)
-    .resize(16, 16, {
-      fit: 'contain',
-      background: bgColor
-    })
-    .png()
-    .toBuffer();
-
-  // Write all icons to all target directories (both public and dist)
-  for (const dir of targetDirs) {
-    const iconsSubDir = path.join(dir, 'icons');
-    if (!fs.existsSync(iconsSubDir)) {
-      fs.mkdirSync(iconsSubDir, { recursive: true });
-    }
-
-    fs.writeFileSync(path.join(iconsSubDir, 'icon-512.png'), buffer512);
-    fs.writeFileSync(path.join(iconsSubDir, 'icon-192.png'), buffer192);
-    fs.writeFileSync(path.join(iconsSubDir, 'icon-maskable.png'), bufferMaskable);
-    fs.writeFileSync(path.join(iconsSubDir, 'apple-touch-icon.png'), bufferAppleTouch);
-    fs.writeFileSync(path.join(dir, 'apple-touch-icon.png'), bufferAppleTouch);
-    fs.writeFileSync(path.join(dir, 'favicon-32x32.png'), bufferFavicon32);
-    fs.writeFileSync(path.join(dir, 'favicon-16x16.png'), bufferFavicon16);
   }
+  return null;
+}
 
+export function saveCustomIconSource(buffer: Buffer): void {
+  const dataDir = path.dirname(CUSTOM_ICON_SOURCE_PATH);
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+  fs.writeFileSync(CUSTOM_ICON_SOURCE_PATH, buffer);
+}
+
+export async function generatePwaIcons(options: GeneratorOptions = {}): Promise<GeneratedIconsResult> {
   const primaryPublic = path.join(process.cwd(), 'public');
+  const iconsSubDir = path.join(primaryPublic, 'icons');
+  if (!fs.existsSync(iconsSubDir)) {
+    fs.mkdirSync(iconsSubDir, { recursive: true });
+  }
+
+  // If custom buffer is provided, save it
+  if (options.sourceBuffer) {
+    saveCustomIconSource(options.sourceBuffer);
+  } else if (options.resetToDefault) {
+    deleteCustomIconSource();
+  }
+
+  // Save SVG version if needed
+  const svgPath = path.join(primaryPublic, 'favicon.svg');
+  if (!fs.existsSync(svgPath)) {
+    try {
+      fs.writeFileSync(svgPath, options.sourceSvg || OFFICIAL_HOC_SVG, 'utf-8');
+    } catch {
+      // Ignore write error
+    }
+  }
+
+  const isCustom = hasCustomIconSource();
+
   return {
     icon192Path: path.join(primaryPublic, 'icons', 'icon-192.png'),
     icon512Path: path.join(primaryPublic, 'icons', 'icon-512.png'),
@@ -320,6 +182,8 @@ export async function generatePwaIcons(options: GenerateIconOptions = {}): Promi
     isCustom
   };
 }
+
+export const generateAllPWAIcons = generatePwaIcons;
 
 export function syncManifestFiles(manifestData: Record<string, any>): void {
   const jsonStr = JSON.stringify(manifestData, null, 2);

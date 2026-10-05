@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
 import { 
+  usePipelineMonthFilter, 
+  isItemInSelectedMonth, 
+  sortByOldestFirst 
+} from '../utils/pipelineDateUtils';
+import { 
   FileText, 
   Receipt, 
   CheckCircle2, 
@@ -32,7 +37,8 @@ import {
   Truck,
   X,
   Camera,
-  Copy
+  Copy,
+  AlertTriangle
 } from 'lucide-react';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
@@ -57,6 +63,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [inquiryPis, setInquiryPis] = useState<EnquiryRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
 
@@ -77,6 +84,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const [piSubmitting, setPiSubmitting] = useState(false);
   const [piSuccessMessage, setPiSuccessMessage] = useState('');
   const [piErrorMessage, setPiErrorMessage] = useState('');
+  const [piRevisionFilter, setPiRevisionFilter] = useState<'all' | 'orders' | 'inquiries'>('all');
 
   // Tab 3: Stock Journal (JV) State & Verification Modal
   const [selectedOrderForJvPosting, setSelectedOrderForJvPosting] = useState<OrderRecord | null>(null);
@@ -217,21 +225,46 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     }
   };
 
+  // Filter datasets by selectedMonth and sort default OLDEST FIRST (FIFO)
+  const monthFilteredOrders = (selectedMonth === 'ALL' 
+    ? orders 
+    : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
+  ).slice().sort(sortByOldestFirst);
+
+  const monthFilteredInquiryPis = (selectedMonth === 'ALL' 
+    ? inquiryPis 
+    : inquiryPis.filter(i => isItemInSelectedMonth(i, selectedMonth))
+  ).slice().sort(sortByOldestFirst);
+
   // Dataset calculations
-  const pendingInquiryPis = inquiryPis.filter(i => i.inquiryPiStatus === 'PENDING' || !i.inquiryPiStatus || i.inquiryPiStatus === 'NONE');
-  const doneInquiryPis = inquiryPis.filter(i => i.inquiryPiStatus === 'GENERATED');
+  const pendingInquiryPis = monthFilteredInquiryPis.filter(i => 
+    i.inquiryPiRequired && 
+    (i.inquiryPiStatus === 'PENDING' || !i.inquiryPiStatus || i.inquiryPiStatus === 'NONE' || i.inquiryPiStatus === 'REJECTED')
+  );
+  const doneInquiryPis = monthFilteredInquiryPis.filter(i => 
+    i.inquiryPiRequired && (i.inquiryPiStatus === 'GENERATED' || i.inquiryPiStatus === 'VERIFIED')
+  );
   
-  const orderPiPendingOrders = orders.filter(o => {
-    // If order already has an uploaded PI or revision, it moves out of pending into PI History unless a new revision is requested
+  const orderPiPendingOrders = monthFilteredOrders.filter(o => {
+    // Only orders where PI is required
+    if (!o.piRequired) return false;
+    // If order PI has already been approved, it's not pending PI
+    if (o.piStatus === 'PI_APPROVED' || o.piStatus === 'PI_NOT_REQUIRED') return false;
+    // If order already has an uploaded PI or revision:
     const hasPi = Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0);
     if (hasPi) {
-      return o.piStatus === 'PI_REVISION_REQUIRED';
+      // If sales rep rejected the PI, it moves BACK to order PI pending queue!
+      return (o.piStatus as string) === 'PI_REVISION_REQUIRED' || (o.piStatus as string) === 'PI_REJECTED';
     }
-    return o.piStatus === 'PI_PENDING' || (o.piRequired && o.piStatus !== 'PI_APPROVED' && o.piStatus !== 'PI_NOT_REQUIRED');
+    // If no PI uploaded yet, it is pending
+    return (o.piStatus as string) === 'PI_PENDING' || (o.piStatus as string) === 'PENDING' || !o.piStatus;
   });
 
-  const stockJvPendingOrders = orders.filter(o => 
+  const stockJvPendingOrders = monthFilteredOrders.filter(o => 
     o.stockJournalStatus !== 'POSTED' &&
+    o.stockJournalStatus !== 'NOT_APPLICABLE' &&
+    o.factoryDivision !== 'RAW_MATERIAL' &&
+    o.orderSource !== 'DIRECT_SKD' &&
     (
       o.stockJournalStatus === 'PENDING' || 
       o.materialStatus === 'PARTIAL_ISSUED' || 
@@ -241,24 +274,44 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     )
   );
 
-  const billingPendingOrders = orders.filter(o => 
-    o.billingStatus !== 'BILLING_COMPLETED' && 
-    !o.invoiceNumber &&
-    (
+  const billingPendingOrders = monthFilteredOrders.filter(o => {
+    // 1. If order requires PI and PI is not yet approved by Sales Rep, it must NEVER appear in billing pending
+    if (o.piRequired && o.piStatus !== 'PI_APPROVED') {
+      return false;
+    }
+    // 2. Fresh new orders, orders awaiting PI, or orders in early production must NEVER appear in billing pending
+    if (
+      !o.factoryStage || 
+      o.factoryStage === 'new_order' || 
+      o.factoryStage === 'order_confirmed' || 
+      (o.factoryStage as string) === 'in_production' || 
+      (o.factoryStage as string) === 'production_in_progress' || 
+      (o.factoryStage as string) === 'ready_stock' || 
+      o.orderStatus === 'pending'
+    ) {
+      return false;
+    }
+    // 3. Must not be already billed or have an invoice number
+    if (o.billingStatus === 'BILLING_COMPLETED' || o.invoiceNumber) {
+      return false;
+    }
+    // 4. Order is legitimately pending billing only when it reaches QC inspection, SKD packing, or dispatch
+    return (
       o.billingStatus === 'BILLING_PENDING' || 
       o.factoryStage === 'qc_inspection' ||
       (o.factoryStage === 'packing' && (o.orderType === 'SKD' || o.factoryDivision === 'RAW_MATERIAL')) ||
+      o.factoryStage === 'dispatch' ||
       o.orderStatus === 'dispatched'
-    )
-  );
+    );
+  });
 
-  const completedBillingOrders = orders.filter(o => 
+  const completedBillingOrders = monthFilteredOrders.filter(o => 
     o.billingStatus === 'BILLING_COMPLETED' || Boolean(o.invoiceNumber)
   );
 
-  const ordersWithRevisions = orders.filter(o => Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0));
+  const ordersWithRevisions = monthFilteredOrders.filter(o => o.piRequired && (Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0)));
 
-  const dispatchOrders = orders.filter(o => 
+  const dispatchOrders = monthFilteredOrders.filter(o => 
     o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed'
   );
 
@@ -270,7 +323,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     { id: 'billing', label: '4. Billing Pending', count: billingPendingOrders.length, colorClass: 'text-blue-600' },
     { id: 'completed_billing', label: '5. Billed Invoices', count: completedBillingOrders.length, colorClass: 'text-emerald-600' },
     { id: 'jv_history', label: '6. Stock JV History', count: jvHistoryList.length, colorClass: 'text-purple-600' },
-    { id: 'pi_revisions', label: '7. PI Revisions', count: ordersWithRevisions.length, colorClass: 'text-indigo-600' },
+    { id: 'pi_revisions', label: '7. PI Revisions', count: ordersWithRevisions.length + doneInquiryPis.length, colorClass: 'text-indigo-600' },
     { id: 'delivery_dispatch', label: '8. Dispatch Oversight', count: dispatchOrders.length, colorClass: 'text-rose-600' }
   ];
 
@@ -280,7 +333,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     { id: 'order_pi', label: '2. Order PI Pending', count: orderPiPendingOrders.length },
     { id: 'stock_jv', label: '3. Stock Journal Pending', count: stockJvPendingOrders.length },
     { id: 'billing', label: '4. Billing Pending', count: billingPendingOrders.length },
-    { id: 'pi_revisions', label: '5. PI Revision History', count: ordersWithRevisions.length },
+    { id: 'pi_revisions', label: '5. PI Revision History', count: ordersWithRevisions.length + doneInquiryPis.length },
     { id: 'jv_history', label: '6. Stock Journal History', count: jvHistoryList.length },
     { id: 'delivery_dispatch', label: '7. Delivery & Dispatch', count: dispatchOrders.length }
   ];
@@ -673,26 +726,41 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               syncing={syncing}
             />
 
-            {/* Clean Inline Search Bar */}
-            <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Search order #, customer shop, invoice, city, or product SKU..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:border-amber-400 focus:outline-hidden transition-all text-slate-800"
-              />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+            {/* Clean Inline Search Bar & Month Filter */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search order #, customer shop, invoice, city, or product SKU..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium focus:bg-white focus:border-amber-400 focus:outline-hidden transition-all text-slate-800"
+                />
+                {searchQuery && (
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+
+              {/* Month Dropdown Filter */}
+              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-3xs shrink-0">
+                <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
+                <select
+                  value={selectedMonth}
+                  onChange={(e) => setSelectedMonth(e.target.value)}
+                  className="bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
                 >
-                  ×
-                </button>
-              )}
+                  {monthOptions.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </div>
 
           {/* Tab 1: Inquiry PI Pending */}
           {activeNavTab === 'inquiry_pi' && (
@@ -715,35 +783,53 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               ) : (
                 <div className="divide-y divide-slate-100">
                   {pendingInquiryPis
-                    .filter(i => matchesSearch(i.customerName) || matchesSearch(i.companyName) || matchesSearch(i.city))
-                    .map((inq) => (
-                      <div key={inq.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold text-slate-900">{inq.customerName || inq.companyName}</span>
-                            <span className="text-[11px] text-slate-500 font-mono">📍 {inq.city || 'Surat'}</span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                              {inq.source === 'whatsapp' ? 'WhatsApp Lead' : 'Trade Enquiry'}
-                            </span>
+                    .filter(i => matchesSearch(i.customerName) || matchesSearch(i.customerShopName) || matchesSearch(i.companyName) || matchesSearch(i.city))
+                    .map((inq) => {
+                      const isRejected = inq.inquiryPiStatus === 'REJECTED';
+                      return (
+                        <div key={inq.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-xs font-bold text-slate-900">{inq.customerShopName || inq.customerName || inq.companyName}</span>
+                              <span className="text-[11px] text-slate-500 font-mono">📍 {inq.city || 'Surat'}</span>
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                                {inq.source === 'whatsapp' ? 'WhatsApp Lead' : 'Trade Enquiry'}
+                              </span>
+                              {isRejected && (
+                                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1">
+                                  <AlertTriangle className="w-3 h-3 text-rose-600" />
+                                  <span>Revision Requested by Sales Rep</span>
+                                </span>
+                              )}
+                            </div>
+                            {isRejected && inq.inquiryPiRejectionReason && (
+                              <p className="text-xs text-rose-700 font-medium bg-rose-50 px-2 py-1 rounded border border-rose-200">
+                                <strong>Rejection Reason:</strong> "{inq.inquiryPiRejectionReason}"
+                              </p>
+                            )}
+                            <p className="text-xs text-slate-600 line-clamp-1">{inq.message || inq.inquiryPiNotes || 'Product enquiry pending quote'}</p>
+                            <span className="text-[10px] text-slate-400">Assigned Rep: {inq.salesRepName || 'Head of Sales'}</span>
                           </div>
-                          <p className="text-xs text-slate-600 line-clamp-1">{inq.message || inq.inquiryPiNotes || 'Product enquiry pending quote'}</p>
-                          <span className="text-[10px] text-slate-400">Assigned Rep: {inq.salesRepName || 'Head of Sales'}</span>
-                        </div>
 
-                        <button
-                          onClick={() => {
-                            setSelectedInquiryForPi(inq);
-                            setInquiryPiFile('');
-                            setInquiryPiFileName('');
-                            setInquiryPiNotes('');
-                          }}
-                          className="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5"
-                        >
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>Upload & Issue Estimate PI</span>
-                        </button>
-                      </div>
-                    ))}
+                          <button
+                            onClick={() => {
+                              setSelectedInquiryForPi(inq);
+                              setInquiryPiFile('');
+                              setInquiryPiFileName('');
+                              setInquiryPiNotes(inq.inquiryPiInstructions || inq.inquiryPiNotes || '');
+                            }}
+                            className={`px-3.5 py-2 text-xs font-bold rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-colors ${
+                              isRejected
+                                ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                                : 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                            }`}
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>{isRejected ? 'Upload Revised Estimate PI' : 'Upload & Issue Estimate PI'}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
                 </div>
               )}
             </div>
@@ -1070,65 +1156,212 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           {/* Tab 5: PI Revision History */}
           {activeNavTab === 'pi_revisions' && (
             <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
-              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
-                  <h2 className="font-bold text-sm text-slate-900">Immutable Proforma Invoice Version Chains</h2>
-                  <p className="text-xs text-slate-500">Audit trail of all issued PIs with revision authors, timestamps, and downloadable estimates</p>
+                  <h2 className="font-bold text-sm text-slate-900">Proforma Invoice History & Version Chains</h2>
+                  <p className="text-xs text-slate-500">Issued Inquiry Estimate PIs and Factory Order PIs with sales rep verification status</p>
                 </div>
-                <span className="px-2.5 py-1 bg-indigo-50 text-indigo-800 border border-indigo-200 rounded-full text-xs font-bold">
-                  {ordersWithRevisions.length} Active Chains
-                </span>
+                {/* Sub-tab filter buttons */}
+                <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setPiRevisionFilter('all')}
+                    className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                      piRevisionFilter === 'all'
+                        ? 'bg-white text-indigo-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    All ({ordersWithRevisions.length + doneInquiryPis.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPiRevisionFilter('orders')}
+                    className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                      piRevisionFilter === 'orders'
+                        ? 'bg-white text-indigo-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Order PIs ({ordersWithRevisions.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPiRevisionFilter('inquiries')}
+                    className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                      piRevisionFilter === 'inquiries'
+                        ? 'bg-white text-indigo-900 shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Inquiry PIs ({doneInquiryPis.length})
+                  </button>
+                </div>
               </div>
 
-              {ordersWithRevisions.length === 0 ? (
+              {/* Inquiry PIs Section (shown in 'all' or 'inquiries') */}
+              {(piRevisionFilter === 'all' || piRevisionFilter === 'inquiries') && doneInquiryPis.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between pt-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
+                      <FileText className="w-4 h-4 text-amber-600" />
+                      Issued Inquiry Estimate PIs ({doneInquiryPis.length})
+                    </span>
+                  </div>
+                  <div className="divide-y divide-slate-100 bg-amber-50/30 rounded-2xl border border-amber-200/70 p-3 space-y-3">
+                    {doneInquiryPis
+                      .filter(i => matchesSearch(i.id) || matchesSearch(i.customerShopName) || matchesSearch(i.customerName) || matchesSearch(i.city))
+                      .map((inq) => {
+                        const isVerified = inq.inquiryPiStatus === 'VERIFIED';
+                        return (
+                          <div key={inq.id} className="pt-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="text-xs font-mono font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
+                                  #{inq.id}
+                                </span>
+                                <span className="text-xs font-bold text-slate-900">{inq.customerShopName || inq.customerName || 'B2B Client'}</span>
+                                <span className="text-[11px] text-slate-500">📍 {inq.city || 'Surat'}</span>
+                                {isVerified ? (
+                                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
+                                    <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                    <span>✓ Accepted by Sales Rep</span>
+                                  </span>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-100 text-blue-800 border border-blue-300 flex items-center gap-1">
+                                    <Clock className="w-3 h-3 text-blue-600" />
+                                    <span>⏳ Shared with Sales Rep (Review Pending)</span>
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-xs text-slate-600">
+                                Model: <strong>{inq.modelNumber || inq.productModel}</strong> • Issued: {inq.inquiryPiDate || inq.date}
+                                {inq.inquiryPiNotes && ` • Terms: "${inq.inquiryPiNotes}"`}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-wrap">
+                              {inq.inquiryPiFileUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => openDocumentViewer({
+                                    url: inq.inquiryPiFileUrl!,
+                                    title: `Estimate Proforma Invoice - ${inq.customerShopName || inq.customerName}`,
+                                    subtitle: `Inquiry #${inq.id} • Issued: ${inq.inquiryPiDate || inq.date}`,
+                                    customerName: inq.customerShopName || inq.customerName,
+                                    documentType: 'PI'
+                                  })}
+                                  className="px-3 py-1.5 text-xs font-bold bg-white hover:bg-slate-50 text-blue-700 border border-blue-300 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>View Issued PI</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSelectedInquiryForPi(inq);
+                                  setInquiryPiFile('');
+                                  setInquiryPiFileName('');
+                                  setInquiryPiNotes(inq.inquiryPiNotes || inq.inquiryPiInstructions || '');
+                                }}
+                                className="px-3 py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>+ Upload Revised PI</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
+              {/* Order PIs Section (shown in 'all' or 'orders') */}
+              {(piRevisionFilter === 'all' || piRevisionFilter === 'orders') && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between pt-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+                      <Layers className="w-4 h-4 text-indigo-600" />
+                      Factory Order PI Revisions ({ordersWithRevisions.length})
+                    </span>
+                  </div>
+
+                  {ordersWithRevisions.length === 0 ? (
+                    <div className="p-8 text-center text-slate-400 text-sm bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                      <Layers className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                      No Order PI revisions recorded yet.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 bg-white rounded-2xl border border-slate-200 p-3 space-y-3">
+                      {ordersWithRevisions
+                        .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
+                        .map((order) => {
+                          const isApproved = order.piStatus === 'PI_APPROVED';
+                          return (
+                            <div key={order.id} className="pt-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md">
+                                    #{order.masterOrderId || order.id}
+                                  </span>
+                                  <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
+                                  <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
+                                  {isApproved ? (
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
+                                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                                      <span>✓ Accepted by Sales Rep</span>
+                                    </span>
+                                  ) : (
+                                    <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-100 text-blue-800 border border-blue-300 flex items-center gap-1">
+                                      <Clock className="w-3 h-3 text-blue-600" />
+                                      <span>⏳ Shared with Sales Rep (Review Pending)</span>
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-slate-600">
+                                  Current Active: <strong>Revision #{order.piRevisions?.length || 1}</strong> | Total Chain: {order.piRevisions?.length || 1} revisions
+                                </p>
+                              </div>
+
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedOrderForPi(order);
+                                    setPiFileUrl('');
+                                    setPiFileName('');
+                                    setAccountingMessage(order.piInstructions || 'Standard Trade Terms: Advance with Order, Balance before Dispatch');
+                                    setPiChangeReason('');
+                                  }}
+                                  className="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                                  title="Upload new updated PI revision for this order"
+                                >
+                                  <Plus className="w-3.5 h-3.5 text-slate-950" />
+                                  <span>+ Upload New Revision</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingRevisionOrder(order)}
+                                  className="px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                                >
+                                  <Layers className="w-3.5 h-3.5" />
+                                  <span>View Full Revision Chain</span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {ordersWithRevisions.length === 0 && doneInquiryPis.length === 0 && (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <Layers className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No PI revisions have been recorded yet.
-                </div>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {ordersWithRevisions
-                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
-                    .map((order) => (
-                      <div key={order.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md">
-                              #{order.masterOrderId || order.id}
-                            </span>
-                            <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                            <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
-                          </div>
-                          <p className="text-xs text-slate-600">
-                            Current Active: <strong>Revision #{order.piRevisions?.length || 1}</strong> | Total Chain: {order.piRevisions?.length} revisions
-                          </p>
-                        </div>
-
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <button
-                            onClick={() => {
-                              setSelectedOrderForPi(order);
-                              setPiFileUrl('');
-                              setPiFileName('');
-                              setAccountingMessage(order.piInstructions || 'Standard Trade Terms: Advance with Order, Balance before Dispatch');
-                              setPiChangeReason('');
-                            }}
-                            className="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
-                            title="Upload new updated PI revision for this order"
-                          >
-                            <Plus className="w-3.5 h-3.5 text-slate-950" />
-                            <span>+ Upload New Revision</span>
-                          </button>
-                          <button
-                            onClick={() => setViewingRevisionOrder(order)}
-                            className="px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
-                          >
-                            <Layers className="w-3.5 h-3.5" />
-                            <span>View Full Revision Chain</span>
-                          </button>
-                        </div>
-                      </div>
-                    ))}
                 </div>
               )}
             </div>
@@ -1282,6 +1515,22 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               <span>View Parcel</span>
+                            </button>
+                          )}
+                          {order.invoicePdfUrl && (
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: order.invoicePdfUrl!,
+                                title: `Tax Invoice #${order.invoiceNumber || 'Final'}`,
+                                orderId: order.id,
+                                customerName: order.customerShopName || order.customerName,
+                                documentType: 'INVOICE'
+                              })}
+                              className="px-3 py-1.5 text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>View Invoice</span>
                             </button>
                           )}
                           <button
@@ -1758,12 +2007,24 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white cursor-pointer"
                   />
                   {invoiceFileName && (
-                    <div className="mt-2 flex items-center justify-between p-2 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 font-medium">
+                    <div 
+                      onClick={() => {
+                        if (invoicePdfUrl) {
+                          openDocumentViewer({
+                            url: invoicePdfUrl,
+                            title: invoiceFileName || 'Uploaded Invoice Preview',
+                            documentType: 'INVOICE'
+                          });
+                        }
+                      }}
+                      className="mt-2 flex items-center justify-between p-2 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 font-medium cursor-pointer hover:bg-blue-100/70 transition-colors"
+                      title="Click to preview uploaded invoice in gallery viewer"
+                    >
                       <div className="flex items-center gap-2 truncate">
                         <FileText className="w-4 h-4 text-blue-600 shrink-0" />
                         <span className="truncate">{invoiceFileName}</span>
                       </div>
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Attached</span>
+                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Preview Attached</span>
                     </div>
                   )}
                 </div>
@@ -1789,15 +2050,20 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded font-bold text-[10px] border border-amber-300">Enquiry PI</span>
                               <span className="font-semibold text-slate-800 truncate">{ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI.pdf'}</span>
                             </div>
-                            <a
-                              href={ordAny.inquiryPiFileUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: ordAny.inquiryPiFileUrl,
+                                title: `Enquiry Estimate PI - Order #${ordAny.orderNumber || ordAny.id}`,
+                                subtitle: ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI',
+                                customerName: ordAny.customerShopName || ordAny.customerName,
+                                documentType: 'PI'
+                              })}
                               className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               <span>View Enquiry PI</span>
-                            </a>
+                            </button>
                           </div>
                         )}
 
@@ -1807,15 +2073,20 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               <span className="px-2 py-0.5 bg-orange-100 text-orange-900 rounded font-bold text-[10px] border border-orange-300">Order PI</span>
                               <span className="font-semibold text-slate-800 truncate">{ordAny.piFileName || 'Order_Proforma_Invoice.pdf'}</span>
                             </div>
-                            <a
-                              href={ordAny.piFileUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: ordAny.piFileUrl,
+                                title: `Order Proforma Invoice - Order #${ordAny.orderNumber || ordAny.id}`,
+                                subtitle: ordAny.piFileName || 'Order_Proforma_Invoice',
+                                customerName: ordAny.customerShopName || ordAny.customerName,
+                                documentType: 'PI'
+                              })}
                               className="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               <span>View Order PI</span>
-                            </a>
+                            </button>
                           </div>
                         )}
 
@@ -1825,15 +2096,20 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               <span className="px-2 py-0.5 bg-orange-100 text-orange-900 rounded font-bold text-[10px] border border-orange-300">PI Rev #{rev.revisionNumber}</span>
                               <span className="font-semibold text-slate-800 truncate">Proforma Invoice Revision #{rev.revisionNumber}</span>
                             </div>
-                            <a
-                              href={rev.piFileUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: rev.piFileUrl,
+                                title: `Proforma Invoice Rev #${rev.revisionNumber} - Order #${ordAny.orderNumber || ordAny.id}`,
+                                subtitle: `Revision #${rev.revisionNumber} by ${rev.createdBy || 'Accounts'}`,
+                                customerName: ordAny.customerShopName || ordAny.customerName,
+                                documentType: 'PI'
+                              })}
                               className="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
                               <span>View PI Rev #{rev.revisionNumber}</span>
-                            </a>
+                            </button>
                           </div>
                         ))}
                       </div>
@@ -2190,15 +2466,20 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500">
                     <span>Issued By: {rev.createdBy}</span>
                     {rev.piFileUrl && (
-                      <a
-                        href={rev.piFileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1"
+                      <button
+                        type="button"
+                        onClick={() => openDocumentViewer({
+                          url: rev.piFileUrl,
+                          title: `Proforma Invoice Rev #${rev.revisionNumber} - Order #${viewingRevisionOrder.masterOrderId || viewingRevisionOrder.id}`,
+                          subtitle: rev.changeReason || `Issued by ${rev.createdBy}`,
+                          customerName: viewingRevisionOrder.customerShopName || viewingRevisionOrder.customerName,
+                          documentType: 'PI'
+                        })}
+                        className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"
                       >
-                        <Download className="w-3 h-3" />
-                        <span>Download PI Document</span>
-                      </a>
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View PI Document</span>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -2439,6 +2720,103 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </p>
                 </div>
               )}
+
+              {/* Attached Photos & Documents (Direct Gallery Viewer) */}
+              {(() => {
+                const insAny: any = inspectingOrder;
+                const hasBilty = Boolean(insAny.biltyPhoto);
+                const hasParcel = Boolean(insAny.parcelLabelPhoto);
+                const hasPi = Boolean(insAny.piFileUrl);
+                const hasInqPi = Boolean(insAny.inquiryPiFileUrl);
+                const hasInv = Boolean(insAny.invoicePdfUrl);
+                const hasAnyDoc = hasBilty || hasParcel || hasPi || hasInqPi || hasInv;
+                if (!hasAnyDoc) return null;
+
+                return (
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
+                    <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                      Attached Documents & Photos (Click to View in Gallery)
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {hasInqPi && (
+                        <button
+                          type="button"
+                          onClick={() => openDocumentViewer({
+                            url: insAny.inquiryPiFileUrl,
+                            title: `Enquiry Estimate PI - Order #${insAny.masterOrderId || insAny.id}`,
+                            customerName: insAny.customerShopName || insAny.customerName,
+                            documentType: 'PI'
+                          })}
+                          className="px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-amber-600" />
+                          <span>Enquiry PI</span>
+                        </button>
+                      )}
+                      {hasPi && (
+                        <button
+                          type="button"
+                          onClick={() => openDocumentViewer({
+                            url: insAny.piFileUrl,
+                            title: `Order PI - Order #${insAny.masterOrderId || insAny.id}`,
+                            customerName: insAny.customerShopName || insAny.customerName,
+                            documentType: 'PI'
+                          })}
+                          className="px-2.5 py-1.5 bg-orange-100 hover:bg-orange-200 text-orange-900 border border-orange-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-orange-600" />
+                          <span>Order PI</span>
+                        </button>
+                      )}
+                      {hasBilty && (
+                        <button
+                          type="button"
+                          onClick={() => openDocumentViewer({
+                            url: insAny.biltyPhoto,
+                            title: `Transport Bilty / LR - Order #${insAny.masterOrderId || insAny.id}`,
+                            customerName: insAny.customerShopName || insAny.customerName,
+                            documentType: 'BILTY'
+                          })}
+                          className="px-2.5 py-1.5 bg-blue-100 hover:bg-blue-200 text-blue-900 border border-blue-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
+                          <span>Transport Bilty</span>
+                        </button>
+                      )}
+                      {hasParcel && (
+                        <button
+                          type="button"
+                          onClick={() => openDocumentViewer({
+                            url: insAny.parcelLabelPhoto,
+                            title: `Parcel Label - Order #${insAny.masterOrderId || insAny.id}`,
+                            customerName: insAny.customerShopName || insAny.customerName,
+                            documentType: 'PARCEL'
+                          })}
+                          className="px-2.5 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>Parcel Photo</span>
+                        </button>
+                      )}
+                      {hasInv && (
+                        <button
+                          type="button"
+                          onClick={() => openDocumentViewer({
+                            url: insAny.invoicePdfUrl,
+                            title: `Tax Invoice #${insAny.invoiceNumber || 'Final'} - Order #${insAny.masterOrderId || insAny.id}`,
+                            customerName: insAny.customerShopName || insAny.customerName,
+                            documentType: 'INVOICE'
+                          })}
+                          className="px-2.5 py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                        >
+                          <FileText className="w-3.5 h-3.5 text-purple-600" />
+                          <span>Tax Invoice</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
 
             <div className="bg-slate-50 p-3 border-t border-slate-200 flex items-center justify-between gap-2 shrink-0">
@@ -2463,6 +2841,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           </div>
         </div>
       )}
+      </div>
     </OperationalDashboardLayout>
   );
 };

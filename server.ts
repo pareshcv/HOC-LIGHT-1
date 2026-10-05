@@ -973,10 +973,12 @@ app.get('/api/enquiries', (req: Request, res: Response) => {
 
 app.post('/api/enquiries', (req: Request, res: Response) => {
   const db = getDatabase();
+  const now = new Date();
   const newEnquiry: EnquiryRecord = {
     id: `enq-${Date.now()}`,
-    date: new Date().toLocaleDateString('en-GB'),
-    time: new Date().toLocaleTimeString('en-GB'),
+    date: now.toLocaleDateString('en-GB'),
+    time: now.toLocaleTimeString('en-GB'),
+    createdAt: now.toISOString(),
     ...req.body
   };
 

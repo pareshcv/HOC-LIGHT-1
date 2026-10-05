@@ -4204,7 +4204,84 @@
     "facebookUrl": "https://facebook.com",
     "advantageTitle": "Quality Manufacturing & SKD Solutions"
   },
-  "enquiries": [],
+  "enquiries": [
+    {
+      "id": "custom-ord-1791193668014-205",
+      "date": "05/10/2026",
+      "time": "03:17 pm",
+      "createdAt": "2026-10-05T09:47:47.995Z",
+      "source": "Custom Order (B2B Member)",
+      "productModel": "Finish, Finish, Finish",
+      "modelNumber": "Finish, Finish, Finish",
+      "productName": "Finish 205 12W WH 4K • Finish 206 12W WH 6K • Finish 208T 12W WH BK 4K",
+      "selectedVariant": "205 12W WH 4K (20 Pcs) • 206 12W WH 6K (30 Pcs) • 208T 12W WH BK 4K (30 Pcs)",
+      "message": "1. Finish 205 12W WH 4K · 20 Pcs\n2. Finish 206 12W WH 6K · 30 Pcs\n3. Finish 208T 12W WH BK 4K · 30 Pcs\n📝 Instructions: RAPIDO TODAY",
+      "shareInstructions": "RAPIDO TODAY",
+      "quantity": 80,
+      "inquiryItems": [
+        {
+          "id": "item-1791193667662-1",
+          "isCustom": true,
+          "itemType": "Finish",
+          "modelNumber": "Finish",
+          "productName": "205 12W WH 4K",
+          "variant": "205 12W WH 4K",
+          "description": "205 12W WH 4K",
+          "quantity": 20,
+          "unit": "Pcs",
+          "status": "active"
+        },
+        {
+          "id": "item-1791193667663-2",
+          "isCustom": true,
+          "itemType": "Finish",
+          "modelNumber": "Finish",
+          "productName": "206 12W WH 6K",
+          "variant": "206 12W WH 6K",
+          "description": "206 12W WH 6K",
+          "quantity": 30,
+          "unit": "Pcs",
+          "status": "active"
+        },
+        {
+          "id": "item-1791193667663-3",
+          "isCustom": true,
+          "itemType": "Finish",
+          "modelNumber": "Finish",
+          "productName": "208T 12W WH BK 4K",
+          "variant": "208T 12W WH BK 4K",
+          "description": "208T 12W WH BK 4K",
+          "quantity": 30,
+          "unit": "Pcs",
+          "status": "active"
+        }
+      ],
+      "status": "converted",
+      "inquiryPiRequired": true,
+      "inquiryPiInstructions": "MAKE 50% BILL",
+      "inquiryPiStatus": "VERIFIED",
+      "customerId": "test_paresh1",
+      "customerName": "Nimisha",
+      "customerShopName": "Lumix Illumination",
+      "customerMobile": "9800010001",
+      "customerPhone": "9800010001",
+      "customerEmail": "",
+      "city": "Surat",
+      "salesRepId": "rep-1",
+      "salesRepName": "Paresh V (Head of Sales)",
+      "salesRepMobile": "9978771770",
+      "salesRepWhatsApp": "919978771770",
+      "referenceId": "9978771770",
+      "inquiryPiFileUrl": "/uploads/1_png_1791195825368_4oxyyt.jpg",
+      "inquiryPiFileName": "1.png",
+      "inquiryPiDate": "05/10/2026",
+      "inquiryPiNotes": "MAKE 50% BILL cash 2500 + bank 2950",
+      "inquiryPiRejectedAt": "2026-10-05T10:22:34.142Z",
+      "inquiryPiRejectedBy": "Paresh V (Head of Sales)",
+      "inquiryPiVerifiedAt": "2026-10-05T10:28:04.544Z",
+      "inquiryPiVerifiedBy": "Paresh V (Head of Sales)"
+    }
+  ],
   "admin": {
     "passwordHash": "3467fdb0b0f10064c2e6e55f5f78171ce22532a1b67d79cf0961a69548714cb8",
     "email": "lactoenterprise2016@gmail.com",
@@ -4226,7 +4303,11 @@
       "employeeId": "HOC-SR-101",
       "mobile": "9978771770",
       "passwordHash": "3de9f89b72d327d8447bbb8b74c98cc516f1302b005898b8a6394f587d4badf7",
-      "status": "active"
+      "status": "active",
+      "plainPassword": "pcv770",
+      "monthlyInquiryTarget": 50,
+      "monthlyOrderTarget": 20,
+      "monthlyAmountTarget": 500000
     },
     {
       "city": "Surat",
@@ -4239,7 +4320,11 @@
       "whatsappNumber": "918347027229",
       "createdAt": "2026-09-25T07:19:07.821Z",
       "status": "active",
-      "id": "rep-2"
+      "id": "rep-2",
+      "plainPassword": "dishant123",
+      "monthlyInquiryTarget": 50,
+      "monthlyOrderTarget": 20,
+      "monthlyAmountTarget": 500000
     },
     {
       "monthlyTarget": 30,
@@ -4252,7 +4337,11 @@
       "employeeId": "HOC-SR-103",
       "id": "rep-3",
       "email": "lactoenterprise2016@gmail.com",
-      "name": "Piyush S (Commercial Projects Executive)"
+      "name": "Piyush S (Commercial Projects Executive)",
+      "plainPassword": "piyush123",
+      "monthlyInquiryTarget": 50,
+      "monthlyOrderTarget": 20,
+      "monthlyAmountTarget": 500000
     },
     {
       "email": "lactoenterprise2016@gmail.com",
@@ -4265,7 +4354,11 @@
       "mobile": "7990101414",
       "status": "active",
       "whatsappNumber": "917990101414",
-      "monthlyTarget": 30
+      "monthlyTarget": 30,
+      "plainPassword": "supriya123",
+      "monthlyInquiryTarget": 50,
+      "monthlyOrderTarget": 20,
+      "monthlyAmountTarget": 500000
     }
   ],
   "customers": [
@@ -4293,7 +4386,8 @@
       "businessType": "Premium Lighting Retailer",
       "pincode": "380015",
       "id": "test_dishant1",
-      "area": "Satellite"
+      "area": "Satellite",
+      "plainPassword": "test_dishant1"
     },
     {
       "assignedSalesRepWhatsApp": "918347027229",
@@ -4318,7 +4412,8 @@
       "referenceId": "8347027229",
       "assignedSalesRepName": "Dishant V (Senior Sales Manager)",
       "state": "Gujarat",
-      "pincode": "390007"
+      "pincode": "390007",
+      "plainPassword": "test_dishant2"
     },
     {
       "gstNumber": "24AABCD2003D1Z3",
@@ -4343,7 +4438,8 @@
       "city": "Surat",
       "status": "active",
       "isTestAccount": true,
-      "shopName": "Galaxy Lighting & SKD Hub (Test 3)"
+      "shopName": "Galaxy Lighting & SKD Hub (Test 3)",
+      "plainPassword": "test_dishant3"
     },
     {
       "referenceId": "8347027229",
@@ -4368,7 +4464,8 @@
       "shopName": "Platinum LED Solutions (Test 4)",
       "email": "test_dishant4@hocclient.in",
       "assignedSalesRepMobile": "8347027229",
-      "assignedSalesRepWhatsApp": "918347027229"
+      "assignedSalesRepWhatsApp": "918347027229",
+      "plainPassword": "test_dishant4"
     },
     {
       "gstNumber": "",
@@ -4380,7 +4477,7 @@
       "createdAt": "2026-09-26T15:22:45.019Z",
       "businessType": "Retailer & Distributor",
       "status": "active",
-      "passwordHash": "ead3032221971c883cccf31f8a97c9b0837a0a647c0f5d9091038504b3ce3b79",
+      "passwordHash": "656087551ab9fdf9a40c0698c36585a54e072688694032c3595b7817f92d93c0",
       "isTestAccount": true,
       "shopName": "Lumix Illumination",
       "address": "Shop 12, Golden Point Commercial Hub, Ring Road",
@@ -4394,7 +4491,8 @@
       "email": "test_paresh1@hocclient.in",
       "fullName": "Nimisha",
       "id": "test_paresh1",
-      "mobile": "9800010001"
+      "mobile": "9800010001",
+      "plainPassword": "9800010001"
     },
     {
       "state": "Gujarat",
@@ -4419,7 +4517,8 @@
       "passwordHash": "12a606645a40e3b3c7a582462894f6f5a38373f5eb576d723b6305827b1cbb90",
       "city": "Surat",
       "assignedSalesRepId": "rep-1",
-      "shopName": "Surat Lux Lighting Mart (Test 2)"
+      "shopName": "Surat Lux Lighting Mart (Test 2)",
+      "plainPassword": "test_paresh2"
     },
     {
       "status": "active",
@@ -4444,7 +4543,8 @@
       "email": "test_paresh3@hocclient.in",
       "fullName": "Chetan Desai",
       "pincode": "396445",
-      "assignedSalesRepWhatsApp": "919978771770"
+      "assignedSalesRepWhatsApp": "919978771770",
+      "plainPassword": "test_paresh3"
     },
     {
       "shopName": "Diamond City Illumination (Test 4)",
@@ -4469,7 +4569,8 @@
       "referenceId": "9978771770",
       "assignedSalesRepName": "Paresh V (Head of Sales)",
       "address": "B-102, Millennium Complex, Katargam GIDC",
-      "username": "test_paresh4"
+      "username": "test_paresh4",
+      "plainPassword": "test_paresh4"
     },
     {
       "fullName": "Mehul Chauhan",
@@ -4494,7 +4595,8 @@
       "createdAt": "2026-09-30T16:21:30.355Z",
       "mobile": "9800030001",
       "pincode": "360005",
-      "referenceId": "8866766827"
+      "referenceId": "8866766827",
+      "plainPassword": "test_piyush1"
     },
     {
       "shopName": "Saurashtra Electrical Traders (Test 2)",
@@ -4519,7 +4621,8 @@
       "state": "Gujarat",
       "referenceId": "8866766827",
       "username": "test_piyush2",
-      "assignedSalesRepMobile": "8866766827"
+      "assignedSalesRepMobile": "8866766827",
+      "plainPassword": "test_piyush2"
     },
     {
       "email": "test_piyush3@hocclient.in",
@@ -4544,7 +4647,8 @@
       "referenceId": "8866766827",
       "mobile": "9800030003",
       "isVerified": true,
-      "address": "Plot 31, Waghawadi Road"
+      "address": "Plot 31, Waghawadi Road",
+      "plainPassword": "test_piyush3"
     },
     {
       "assignedSalesRepWhatsApp": "918866766827",
@@ -4570,7 +4674,8 @@
       "fullName": "Chirag Rathod",
       "id": "test_piyush4",
       "referenceId": "8866766827",
-      "mobile": "9800030004"
+      "mobile": "9800030004",
+      "plainPassword": "test_piyush4"
     },
     {
       "isTestAccount": true,
@@ -4595,7 +4700,8 @@
       "email": "test_supriya1@hocclient.in",
       "referenceId": "7990101414",
       "assignedSalesRepId": "rep-4",
-      "fullName": "Kalpesh Prajapati"
+      "fullName": "Kalpesh Prajapati",
+      "plainPassword": "test_supriya1"
     },
     {
       "assignedSalesRepName": "Supriya M (Sales Executive)",
@@ -4620,7 +4726,8 @@
       "pincode": "392001",
       "state": "Gujarat",
       "businessType": "Hardware & Electrical Wholesaler",
-      "gstNumber": "24AABCS4002M1Z2"
+      "gstNumber": "24AABCS4002M1Z2",
+      "plainPassword": "test_supriya2"
     },
     {
       "mobile": "9800040003",
@@ -4645,7 +4752,8 @@
       "createdAt": "2026-09-30T16:21:30.355Z",
       "assignedSalesRepWhatsApp": "917990101414",
       "gstNumber": "24AABCS4003M1Z3",
-      "username": "test_supriya3"
+      "username": "test_supriya3",
+      "plainPassword": "test_supriya3"
     },
     {
       "passwordHash": "8cb26eb31c4153272e971ab7b7f4bdea97c6124942be490f22a13f50bb41d410",
@@ -4670,12 +4778,337 @@
       "city": "Valsad",
       "id": "test_supriya4",
       "isVerified": true,
-      "shopName": "Sunrise Electric Enterprise (Test 4)"
+      "shopName": "Sunrise Electric Enterprise (Test 4)",
+      "plainPassword": "test_supriya4"
     }
   ],
-  "orders": [],
+  "orders": [
+    {
+      "id": "OD1517051026_001",
+      "masterOrderId": "OD1517051026_001",
+      "customerId": "test_paresh1",
+      "customerName": "Nimisha",
+      "customerShopName": "Lumix Illumination",
+      "customerMobile": "9800010001",
+      "customerCity": "Surat",
+      "salesRepId": "rep-1",
+      "salesRepName": "Paresh V (Head of Sales)",
+      "salesRepMobile": "9978771770",
+      "referenceId": "9978771770",
+      "items": [
+        {
+          "productName": "205 12W WH 4K",
+          "modelNumber": "Finish",
+          "variant": "205 12W WH 4K",
+          "description": "205 12W WH 4K",
+          "quantity": 20,
+          "unit": "Pcs",
+          "isCustom": true,
+          "itemType": "Finish",
+          "id": "item-OD1517051026_001-1",
+          "checked": true,
+          "isRejected": false,
+          "status": "active",
+          "orderedQuantity": 20,
+          "acceptedQuantity": 20,
+          "balanceQuantity": 0,
+          "producedQuantity": 0,
+          "qcPassedQuantity": 0,
+          "packedQuantity": 0,
+          "dispatchedQuantity": 0,
+          "billedQuantity": 0,
+          "readyStockQty": 20,
+          "toManufactureQty": 0
+        },
+        {
+          "productName": "206 12W WH 6K",
+          "modelNumber": "Finish",
+          "variant": "206 12W WH 6K",
+          "description": "206 12W WH 6K",
+          "quantity": 30,
+          "unit": "Pcs",
+          "isCustom": true,
+          "itemType": "Finish",
+          "id": "item-OD1517051026_001-2",
+          "checked": true,
+          "isRejected": false,
+          "status": "active",
+          "orderedQuantity": 30,
+          "acceptedQuantity": 30,
+          "balanceQuantity": 0,
+          "producedQuantity": 0,
+          "qcPassedQuantity": 0,
+          "packedQuantity": 0,
+          "dispatchedQuantity": 0,
+          "billedQuantity": 0,
+          "readyStockQty": 5,
+          "toManufactureQty": 25
+        },
+        {
+          "productName": "208T 12W WH BK 4K",
+          "modelNumber": "Finish",
+          "variant": "208T 12W WH BK 4K",
+          "description": "208T 12W WH BK 4K",
+          "quantity": 30,
+          "unit": "Pcs",
+          "isCustom": true,
+          "itemType": "Finish",
+          "id": "item-OD1517051026_001-3",
+          "checked": true,
+          "isRejected": false,
+          "status": "active",
+          "orderedQuantity": 30,
+          "acceptedQuantity": 30,
+          "balanceQuantity": 0,
+          "producedQuantity": 0,
+          "qcPassedQuantity": 0,
+          "packedQuantity": 0,
+          "dispatchedQuantity": 0,
+          "billedQuantity": 0,
+          "readyStockQty": 2,
+          "toManufactureQty": 28
+        }
+      ],
+      "totalQuantity": "80 Units",
+      "totalOrderedQty": 80,
+      "totalDeliverableQty": 80,
+      "acceptedQuantity": 80,
+      "readyStockQty": 27,
+      "toManufactureQty": 53,
+      "materialRequestedQty": 53,
+      "orderStatus": "pending",
+      "date": "05/10/2026",
+      "time": "03:17 pm",
+      "notes": "RAPIDO TODAY",
+      "shareInstructions": "RAPIDO TODAY",
+      "factoryInstructions": "RAPIDO TODAY",
+      "factoryStage": "material_requested",
+      "billingStatus": "NOT_TRIGGERED",
+      "createdAt": "2026-10-05T09:47:47.995Z",
+      "approvalPendingStatus": "NONE",
+      "orderAuditTrail": [
+        {
+          "id": "ev-1791196190656-64",
+          "stage": "DIVISION_ROUTED",
+          "title": "Order Routed to Production Line",
+          "description": "Factory Head Main Administrator routed Order #OD1517051026_001 to Production Line. Notes: check finish stock and than make ",
+          "timestamp": "2026-10-05T10:29:50.656Z",
+          "formattedDate": "05/10/2026 03:59 pm",
+          "actorName": "Main Administrator",
+          "actorRole": "FACTORY_MANAGER",
+          "metadata": {
+            "division": "PRODUCTION_LINE",
+            "totalQty": 80
+          }
+        },
+        {
+          "id": "ev-1791196423506-57",
+          "stage": "STOCK_CHECK_DONE",
+          "title": "Ready Stock Checked & Material Requested",
+          "description": "Production Manager checked stock: Ready Stock = 2, Manufacturing Deficit = 28, Total Deliverable = 30. Material request submitted to Store Keeper.",
+          "timestamp": "2026-10-05T10:33:43.505Z",
+          "formattedDate": "05/10/2026 04:03 pm",
+          "actorName": "Main Administrator",
+          "actorRole": "PRODUCTION_TEAM",
+          "metadata": {
+            "readyStockQty": 2,
+            "manufacturingQty": 28,
+            "totalDeliverableQty": 30
+          }
+        }
+      ],
+      "stockJvRecords": [],
+      "holdHistory": [],
+      "orderType": "FINISHED",
+      "piRequired": false,
+      "piStatus": "PI_NOT_REQUIRED",
+      "deliveryParts": [],
+      "factoryPhotos": [],
+      "piRevisions": [],
+      "modificationRequests": [],
+      "auditTrail": [],
+      "dueDate": "2026-10-08T09:48:29.905Z",
+      "priorityStatus": "NORMAL",
+      "materialStatus": "REQUESTED",
+      "factoryDivision": "PRODUCTION_LINE",
+      "orderSource": "PRODUCTION",
+      "factoryAcceptanceStatus": "FULL_ACCEPTED",
+      "productionStatus": "PENDING"
+    }
+  ],
   "otpLogs": [],
-  "auditLogs": [],
+  "auditLogs": [
+    {
+      "id": "audit-1791196423506-278",
+      "date": "05/10/2026",
+      "time": "04:03 pm",
+      "user": "Main Administrator",
+      "role": "production_team",
+      "action": "STAGE_UPDATE",
+      "details": "Stock check for Order #OD1517051026_001: Ready=2, Mfg=28",
+      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
+    },
+    {
+      "id": "audit-1791196190657-856",
+      "date": "05/10/2026",
+      "time": "03:59 pm",
+      "user": "Main Administrator",
+      "role": "factory_manager",
+      "action": "STAGE_UPDATE",
+      "details": "Routed Order #OD1517051026_001 to PRODUCTION_LINE",
+      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
+    },
+    {
+      "id": "audit-1791196125427-995",
+      "date": "05/10/2026",
+      "time": "03:58 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login",
+      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
+    },
+    {
+      "id": "audit-1791196084545-684",
+      "date": "05/10/2026",
+      "time": "03:58 pm",
+      "user": "Paresh V (Head of Sales)",
+      "role": "sales_rep",
+      "action": "PI_VERIFIED",
+      "details": "Sales Rep accepted Inquiry PI #custom-ord-1791193668014-205. Ahead stages unlocked.",
+      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
+    },
+    {
+      "id": "audit-1791196066020-679",
+      "date": "05/10/2026",
+      "time": "03:57 pm",
+      "user": "Paresh V (Head of Sales)",
+      "role": "sales_rep",
+      "action": "LOGIN",
+      "details": "Member Login: Paresh V (Head of Sales) (SALES_REPRESENTATIVE)",
+      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
+    },
+    {
+      "id": "audit-1791196036901-98",
+      "date": "05/10/2026",
+      "time": "03:57 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login",
+      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
+    },
+    {
+      "id": "audit-1791195844932-443",
+      "date": "05/10/2026",
+      "time": "03:54 pm",
+      "user": "Main Administrator",
+      "role": "accounting",
+      "action": "PI_CREATED",
+      "details": "Estimate PI generated & attached for Inquiry custom-ord-1791193668014-205 (Lumix Illumination)",
+      "ip": "103.240.76.162"
+    },
+    {
+      "id": "audit-1791195769378-895",
+      "date": "05/10/2026",
+      "time": "03:52 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login",
+      "ip": "103.240.76.162"
+    },
+    {
+      "id": "audit-1791195754143-823",
+      "date": "05/10/2026",
+      "time": "03:52 pm",
+      "user": "Paresh V (Head of Sales)",
+      "role": "sales_rep",
+      "action": "STAGE_UPDATE",
+      "details": "Sales Rep rejected Inquiry PI #custom-ord-1791193668014-205: Price Mismatch / Incorrect Rates: check rates. Returned to Accounting.",
+      "ip": "103.240.76.162"
+    },
+    {
+      "id": "audit-1791195403293-208",
+      "date": "05/10/2026",
+      "time": "03:46 pm",
+      "user": "Paresh V (Head of Sales)",
+      "role": "sales_rep",
+      "action": "LOGIN",
+      "details": "Member Login: Paresh V (Head of Sales) (SALES_REPRESENTATIVE)",
+      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
+    },
+    {
+      "id": "audit-1791195200586-210",
+      "date": "05/10/2026",
+      "time": "03:43 pm",
+      "user": "Main Administrator",
+      "role": "accounting",
+      "action": "PI_CREATED",
+      "details": "Estimate PI generated & attached for Inquiry custom-ord-1791193668014-205 (Lumix Illumination)",
+      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
+    },
+    {
+      "id": "audit-1791195068492-856",
+      "date": "05/10/2026",
+      "time": "03:41 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login",
+      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
+    },
+    {
+      "id": "audit-1791194504977-35",
+      "date": "05/10/2026",
+      "time": "03:31 pm",
+      "user": "Paresh V (Head of Sales)",
+      "role": "sales_rep",
+      "action": "LOGIN",
+      "details": "Member Login: Paresh V (Head of Sales) (SALES_REPRESENTATIVE)",
+      "ip": "103.240.76.162"
+    },
+    {
+      "id": "audit-1791193908554-460",
+      "date": "05/10/2026",
+      "time": "03:21 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login",
+      "ip": "103.240.76.162"
+    },
+    {
+      "id": "audit-1791193709906-897",
+      "date": "05/10/2026",
+      "time": "03:18 pm",
+      "user": "Paresh V (Head of Sales)",
+      "role": "sales_rep",
+      "action": "LOGIN",
+      "details": "Member Login: Paresh V (Head of Sales) (SALES_REPRESENTATIVE)",
+      "ip": "103.240.76.162"
+    },
+    {
+      "id": "audit-1791193668016-300",
+      "date": "05/10/2026",
+      "time": "03:17 pm",
+      "user": "Main Administrator",
+      "role": "super_admin",
+      "action": "ORDER_PLACED",
+      "details": "Custom Factory Order logged for Lumix Illumination (Nimisha) [Status: converted -> Order OD1517051026_001]",
+      "ip": "103.240.76.162"
+    },
+    {
+      "id": "audit-1791174780497-399",
+      "date": "05/10/2026",
+      "time": "10:03 am",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login",
+      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
+    }
+  ],
   "members": [
     {
       "status": "active",
@@ -4687,7 +5120,8 @@
       "passwordHash": "cfd9ae1c315376798e212827bfc5a2c6882a676aaca562795e58fa3d422a0203",
       "createdAt": "2026-09-28T07:29:10.334Z",
       "id": "member-acc-1",
-      "department": "Finance, PI & Commercial Billing"
+      "department": "Finance, PI & Commercial Billing",
+      "plainPassword": "account123"
     },
     {
       "createdAt": "2026-09-28T07:29:10.334Z",
@@ -4699,7 +5133,8 @@
       "department": "Executive Administration",
       "role": "MAIN_ADMIN",
       "name": "Main Administrator",
-      "status": "active"
+      "status": "active",
+      "plainPassword": "admin123"
     },
     {
       "memberId": "factory_mgr",
@@ -4711,7 +5146,8 @@
       "id": "member-factory-1",
       "status": "active",
       "role": "FACTORY_MANAGER",
-      "name": "Kishore Patel (Factory Head)"
+      "name": "Kishore Patel (Factory Head)",
+      "plainPassword": "factory123"
     },
     {
       "passwordHash": "6b431f2d5278a240e2857d5c3d812a805f81d87d9a079f2311c9c77993e049c7",
@@ -4723,7 +5159,8 @@
       "memberId": "production_team",
       "role": "PRODUCTION_TEAM",
       "name": "Gopal Verma (Production Supervisor)",
-      "email": "production@lactoenterprise.com"
+      "email": "production@lactoenterprise.com",
+      "plainPassword": "prod123"
     },
     {
       "createdAt": "2026-09-28T07:29:10.334Z",
@@ -4735,7 +5172,8 @@
       "mobile": "9978771770",
       "role": "SALES_REPRESENTATIVE",
       "name": "Paresh V (Head of Sales)",
-      "email": "digital.lecto@gmail.com"
+      "email": "digital.lecto@gmail.com",
+      "plainPassword": "pcv770"
     },
     {
       "mobile": "8347027229",
@@ -4747,7 +5185,8 @@
       "department": "Sales & Distribution",
       "name": "Dishant V (Senior Sales Manager)",
       "role": "SALES_REPRESENTATIVE",
-      "passwordHash": "7b2b7fbec3be52ba723443246e5711f2b146cda282e139cc0dbd6b716fc4c76f"
+      "passwordHash": "7b2b7fbec3be52ba723443246e5711f2b146cda282e139cc0dbd6b716fc4c76f",
+      "plainPassword": "dishant123"
     },
     {
       "passwordHash": "7d8476b89efaa23d78d0049d0191fea446e67ae500e960356e539921aa448dd6",
@@ -4759,7 +5198,8 @@
       "createdAt": "2026-09-28T07:29:10.334Z",
       "name": "Piyush S (Commercial Projects Executive)",
       "role": "SALES_REPRESENTATIVE",
-      "email": "lactoenterprise2016@gmail.com"
+      "email": "lactoenterprise2016@gmail.com",
+      "plainPassword": "piyush123"
     },
     {
       "department": "Inside Sales",
@@ -4771,7 +5211,8 @@
       "id": "member-rep-4",
       "memberId": "7990101414",
       "passwordHash": "027a685e65cb2281dfbeb4396528966e910c016205d3c492c30e8e82b7901b66",
-      "createdAt": "2026-09-28T07:29:10.334Z"
+      "createdAt": "2026-09-28T07:29:10.334Z",
+      "plainPassword": "supriya123"
     },
     {
       "email": "store@lactoenterprise.com",
@@ -4783,16 +5224,90 @@
       "passwordHash": "7ee566b9a653ee4763be0f14cc622609c2db4bc1fef67b023acb3c67ef6ec7bf",
       "memberId": "store_keeper",
       "createdAt": "2026-09-28T07:29:10.334Z",
-      "id": "member-store-1"
+      "id": "member-store-1",
+      "plainPassword": "store123"
     }
   ],
   "orderRequests": [],
-  "notifications": [],
-  "materialRequests": [],
+  "notifications": [
+    {
+      "id": "notif-1791196084544-545",
+      "recipientRole": "ACCOUNTING",
+      "title": "Inquiry PI Accepted: #custom-ord-1791193668014-205",
+      "message": "Sales Rep Paresh V (Head of Sales) accepted the Inquiry PI for Lumix Illumination. Ahead stages unlocked.",
+      "type": "pi",
+      "enquiryId": "custom-ord-1791193668014-205",
+      "read": false,
+      "createdAt": "2026-10-05T10:28:04.544Z"
+    },
+    {
+      "id": "notif-1791195844931-461",
+      "recipientId": "rep-1",
+      "recipientRole": "SALES_REPRESENTATIVE",
+      "title": "Estimate PI Ready for Inquiry #custom-ord-1791193668014-205",
+      "message": "Accounting generated Estimate PI for Lumix Illumination. File: 1.png. Ready to share on WhatsApp!",
+      "type": "pi",
+      "enquiryId": "custom-ord-1791193668014-205",
+      "whatsappUrl": "https://wa.me/919800010001?text=Dear%20Lumix%20Illumination%2C%0A%0AYour%20formal%20Proforma%20Invoice%20Estimate%20(PI)%20for%20Inquiry%20%23custom-ord-1791193668014-205%20is%20ready!%0AAttached%20Document%3A%20%2Fuploads%2F1_png_1791195825368_4oxyyt.jpg%0ATerms%3A%20MAKE%2050%25%20BILL%20cash%202500%20%2B%20bank%202950%0A%0AWarm%20regards%2C%0AHOC%20Lighting%20Solutions",
+      "read": false,
+      "createdAt": "2026-10-05T10:24:04.931Z"
+    },
+    {
+      "id": "notif-1791195754142-661",
+      "recipientRole": "ACCOUNTING",
+      "title": "Inquiry PI Rejected: #custom-ord-1791193668014-205",
+      "message": "Sales Rep Paresh V (Head of Sales) rejected Inquiry PI for Lumix Illumination. Reason: \"Price Mismatch / Incorrect Rates: check rates\". Returned to Inquiry PI Pending.",
+      "type": "pi",
+      "enquiryId": "custom-ord-1791193668014-205",
+      "read": false,
+      "createdAt": "2026-10-05T10:22:34.142Z"
+    },
+    {
+      "id": "notif-1791195200584-583",
+      "recipientId": "rep-1",
+      "recipientRole": "SALES_REPRESENTATIVE",
+      "title": "Estimate PI Ready for Inquiry #custom-ord-1791193668014-205",
+      "message": "Accounting generated Estimate PI for Lumix Illumination. File: 1.png. Ready to share on WhatsApp!",
+      "type": "pi",
+      "enquiryId": "custom-ord-1791193668014-205",
+      "whatsappUrl": "https://wa.me/919800010001?text=Dear%20Lumix%20Illumination%2C%0A%0AYour%20formal%20Proforma%20Invoice%20Estimate%20(PI)%20for%20Inquiry%20%23custom-ord-1791193668014-205%20is%20ready!%0AAttached%20Document%3A%20%2Fuploads%2F1_png_1791195186034_iv2r0m.jpg%0ATerms%3A%20MAKE%2050%25%20BILL%20cash%202500%2C%20bank%202800%0A%0AWarm%20regards%2C%0AHOC%20Lighting%20Solutions",
+      "read": false,
+      "createdAt": "2026-10-05T10:13:20.584Z"
+    },
+    {
+      "id": "notif-1791193668015-522",
+      "recipientRole": "ACCOUNTING",
+      "title": "Estimate PI Required: Inquiry #custom-ord-1791193668014-205",
+      "message": "Inquiry from Lumix Illumination requires an Estimate Proforma Invoice.",
+      "type": "pi",
+      "enquiryId": "custom-ord-1791193668014-205",
+      "createdAt": "2026-10-05T09:47:47.995Z",
+      "read": false
+    }
+  ],
+  "materialRequests": [
+    {
+      "id": "mat-req-1791196423505",
+      "masterOrderId": "OD1517051026_001",
+      "productModel": "Finish",
+      "materialType": "RAW_MATERIAL",
+      "requiredMaterial": "205 12W WH 4K: Ordered 20 pcs (Ready 20 pcs, Need Make 0 pcs); 206 12W WH 6K: Ordered 30 pcs (Ready 5 pcs, Need Make 25 pcs); 208T 12W WH BK 4K: Ordered 30 pcs (Ready 2 pcs, Need Make 28 pcs)",
+      "requestedQuantity": 53,
+      "availableQuantity": 0,
+      "issuedQuantity": 0,
+      "balanceQuantity": 53,
+      "status": "PENDING",
+      "requesterId": "production_team",
+      "requesterName": "Main Administrator",
+      "requestedAt": "2026-10-05T10:33:43.505Z"
+    }
+  ],
   "stockGeneral": [],
   "stockJvRecords": [],
   "approvalRequests": [],
-  "orderCounters": {},
+  "orderCounters": {
+    "2026": 1
+  },
   "compatibilityRules": [
     {
       "id": "rule-1790707108582-483",

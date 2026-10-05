@@ -2,6 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { 
+  usePipelineMonthFilter, 
+  isItemInSelectedMonth, 
+  sortByOldestFirst 
+} from '../utils/pipelineDateUtils';
+import { 
   Factory, 
   Layers, 
   Boxes, 
@@ -23,11 +28,15 @@ import {
   Building2,
   Phone,
   ExternalLink,
-  AlertTriangle
+  AlertTriangle,
+  XCircle,
+  RefreshCw
 } from 'lucide-react';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
+import { ProductionManagerDashboardPage } from './ProductionManagerDashboardPage';
+import { StoreKeeperDashboardPage } from './StoreKeeperDashboardPage';
 
 export interface FactoryManagerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -43,6 +52,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [activeNavTab, setActiveNavTab] = useState<string>('new_orders');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
 
@@ -56,6 +66,42 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [routingNotes, setRoutingNotes] = useState('');
   const [routingSubmitting, setRoutingSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
+
+  // Cancellation State (Requires Admin Approval)
+  const [cancellingOrder, setCancellingOrder] = useState<OrderRecord | null>(null);
+  const [cancellationReason, setCancellationReason] = useState<string>('');
+  const [submittingCancellation, setSubmittingCancellation] = useState<boolean>(false);
+
+  const handleConfirmCancellationRequest = async () => {
+    if (!cancellingOrder) return;
+    if (!cancellationReason.trim()) {
+      alert('Please enter a valid explanation/reason for cancellation.');
+      return;
+    }
+    setSubmittingCancellation(true);
+    try {
+      const res = await fetch(`/api/orders/${cancellingOrder.id}/request-approval`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'CANCEL',
+          reason: cancellationReason.trim(),
+          requestedBy: memberUser?.name || 'Kishore Patel (Factory Head)',
+          requestedByRole: 'FACTORY_MANAGER'
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to submit cancellation request');
+      alert(`Order cancellation request submitted for Admin Approval! It will now appear in Admin Panel > Order Approval and Request.`);
+      setCancellingOrder(null);
+      setCancellationReason('');
+      await fetchOrders();
+    } catch (err: any) {
+      alert(err.message || 'Error submitting cancellation');
+    } finally {
+      setSubmittingCancellation(false);
+    }
+  };
 
   // Selected Order Detail Inspection Modal
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
@@ -121,21 +167,26 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     setSyncing(false);
   };
 
-  // Filter datasets
+  // Filter datasets by selectedMonth and sort default OLDEST FIRST (FIFO)
+  const monthFilteredOrders = (selectedMonth === 'ALL' 
+    ? orders 
+    : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
+  ).slice().sort(sortByOldestFirst);
+
   // Core Rule: Orders without factoryDivision or in new_order are "New Orders"
-  const newOrders = orders.filter(o => 
+  const newOrders = monthFilteredOrders.filter(o => 
     !o.factoryDivision || o.factoryStage === 'new_order'
   );
 
-  const productionLineOrders = orders.filter(o => 
+  const productionLineOrders = monthFilteredOrders.filter(o => 
     o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION'
   );
 
-  const skdLineOrders = orders.filter(o => 
+  const skdLineOrders = monthFilteredOrders.filter(o => 
     o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD'
   );
 
-  const completedOrders = orders.filter(o => 
+  const completedOrders = monthFilteredOrders.filter(o => 
     o.orderStatus === 'completed' || o.factoryStage === 'completed'
   );
 
@@ -258,8 +309,13 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       syncing={syncing}
       embeddedInAdmin={embeddedInAdmin}
     >
-      {/* Main Content Card (Optimized for 1-2mm mobile screen margins) */}
-      <div className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
+      {activeNavTab === 'production_line' ? (
+        <ProductionManagerDashboardPage embeddedInAdmin={true} setCurrentView={setCurrentView} />
+      ) : activeNavTab === 'skd_line' ? (
+        <StoreKeeperDashboardPage embeddedInAdmin={true} setCurrentView={setCurrentView} />
+      ) : (
+        /* Main Content Card (Optimized for 1-2mm mobile screen margins) */
+        <div className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
         {/* Top Factory Operations Pipeline Navigation Bar with Live Data Sync */}
         <PipelineStageTabs
           title="Factory Operations Pipeline"
@@ -384,13 +440,13 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               All Factory Operations Orders
             </h3>
             <span className="text-xs font-semibold text-slate-500">
-              Total: <strong className="text-slate-900 font-mono">{orders.length}</strong> Master Orders
+              Total: <strong className="text-slate-900 font-mono">{monthFilteredOrders.length}</strong> Master Orders
             </span>
           </div>
         )}
 
         {/* Search & Filter Toolbar */}
-        <div className="flex items-center gap-3 pt-1">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -409,6 +465,20 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               Clear
             </button>
           )}
+
+          {/* Month Dropdown Selector */}
+          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-3xs">
+            <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
+            <select
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
+            >
+              {monthOptions.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {/* Orders List / Empty State */}
@@ -433,8 +503,23 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               return (
                 <div
                   key={order.id}
-                  className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3"
+                  className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden"
                 >
+                  {/* Big CANCELED stamp watermark if order is cancelled */}
+                  {(order.orderStatus === 'cancelled' || order.cancellationStatus === 'APPROVED') && (
+                    <div className="absolute top-6 right-6 z-20 pointer-events-none select-none rotate-[-12deg] border-4 border-rose-600/95 bg-rose-50/95 text-rose-700 px-5 py-2 rounded-xl shadow-xl font-black font-mono tracking-widest text-lg sm:text-2xl uppercase">
+                      ❌ CANCELED ORDER
+                    </div>
+                  )}
+
+                  {/* Pending Cancellation Warning Banner */}
+                  {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
+                    <div className="bg-amber-50 border border-amber-300 p-2 sm:p-2.5 rounded-xl text-xs flex items-center gap-2 text-amber-900 font-bold mb-2">
+                      <Clock className="w-4 h-4 text-amber-600 shrink-0 animate-spin" />
+                      <span>⏳ Cancellation Request Pending Admin Approval: "{order.cancellationReason || (order.pendingApproval as any)?.reason}"</span>
+                    </div>
+                  )}
+
                   {/* Top Bar: Order ID, Division Badge & Status */}
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div className="flex items-center gap-2">
@@ -631,12 +716,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     );
                   })()}
 
-                  {/* Action Bar for Unrouted New Orders: Optimized Single-Line Horizontal Layout */}
+                  {/* Action Bar for Unrouted New Orders: 3 distinct choices for Factory Head */}
                   {!order.factoryDivision && (
                     <div className="pt-2 border-t border-amber-200 bg-amber-50/70 p-2 sm:p-2.5 rounded-xl sm:rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-2.5">
                       <div className="flex items-center gap-1.5 shrink-0">
                         <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                        <span className="text-xs font-black text-amber-900">Pipeline Routing:</span>
+                        <span className="text-xs font-black text-amber-900">Factory Head Decisions:</span>
                       </div>
                       <div className="flex items-center gap-2 flex-1 justify-end flex-wrap sm:flex-nowrap">
                         <button
@@ -648,7 +733,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                           className="flex-1 sm:flex-initial py-2 px-3.5 bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
                         >
                           <Factory className="w-3.5 h-3.5" />
-                          <span>Factory Production Line</span>
+                          <span>1. Send to Production Line</span>
                         </button>
                         <button
                           type="button"
@@ -659,7 +744,18 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                           className="flex-1 sm:flex-initial py-2 px-3.5 bg-purple-600 hover:bg-purple-700 active:scale-[0.99] text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
                         >
                           <Boxes className="w-3.5 h-3.5" />
-                          <span>Raw Material / SKD Line</span>
+                          <span>2. Send to Storekeeper (SKD)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCancellingOrder(order);
+                            setCancellationReason('');
+                          }}
+                          className="flex-1 sm:flex-initial py-2 px-3.5 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all whitespace-nowrap"
+                        >
+                          <XCircle className="w-3.5 h-3.5" />
+                          <span>3. Reject / Cancel Order</span>
                         </button>
                       </div>
                     </div>
@@ -709,6 +805,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           </div>
         )}
       </div>
+    )}
 
       {/* MODAL 1: Factory Manager Routing Modal */}
       {routingOrder && (
@@ -1045,6 +1142,72 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               <Check className="w-5 h-5 stroke-[2.5]" />
               <span>OK, Accept & View Changes</span>
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 3: Factory Head Cancellation / Rejection Request Modal */}
+      {cancellingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <XCircle className="w-5 h-5 text-rose-500" />
+                <h3 className="font-bold text-sm">Cancel / Reject Order #{cancellingOrder.masterOrderId || cancellingOrder.id}</h3>
+              </div>
+              <button onClick={() => setCancellingOrder(null)} className="text-slate-400 hover:text-white p-1">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-6 space-y-4">
+              <div className="bg-rose-50 border border-rose-200 p-3 rounded-xl text-xs text-rose-800 space-y-1 font-medium">
+                <p className="font-bold">⚠️ Factory Head Cancellation Request</p>
+                <p>This request requires Admin approval. Enter a valid explanation for cancelling/rejecting this order. If approved by Admin, the order will be cancelled. If declined, it continues in active production flow.</p>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-800 block">
+                  Explanation / Reason for Cancellation *
+                </label>
+                <textarea
+                  required
+                  value={cancellationReason}
+                  onChange={(e) => setCancellationReason(e.target.value)}
+                  placeholder="Explain clearly to the Administrator why this order must be cancelled..."
+                  rows={4}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-4 border-t border-slate-200 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCancellingOrder(null)}
+                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
+              >
+                Go Back
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmCancellationRequest}
+                disabled={submittingCancellation}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+              >
+                {submittingCancellation ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    <span>Submitting...</span>
+                  </>
+                ) : (
+                  <>
+                    <XCircle className="w-3.5 h-3.5" />
+                    <span>Submit Cancellation Request</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

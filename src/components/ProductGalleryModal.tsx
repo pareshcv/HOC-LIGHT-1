@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 
 interface ProductGalleryModalProps {
-  product: Product | null;
+  product: (Product | { name?: string; modelNumber?: string; mainImage?: string; images?: string[]; [key: string]: any }) | null;
   initialIndex?: number;
   onClose: () => void;
 }
@@ -388,12 +388,18 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
       <div className="z-30 px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between gap-3 bg-gradient-to-b from-black/85 via-black/40 to-transparent">
         {/* Left: Model & Full Name */}
         <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-          <span className="px-2.5 py-1 bg-amber-500 text-slate-950 text-xs font-black rounded-lg tracking-wider uppercase shadow-xs shrink-0">
-            Model: {product.modelNumber}
-          </span>
+          {product.modelNumber ? (
+            <span className="px-2.5 py-1 bg-amber-500 text-slate-950 text-xs font-black rounded-lg tracking-wider uppercase shadow-xs shrink-0">
+              Model: {product.modelNumber}
+            </span>
+          ) : (
+            <span className="px-2.5 py-1 bg-amber-500 text-slate-950 text-xs font-black rounded-lg tracking-wider uppercase shadow-xs shrink-0">
+              Photo
+            </span>
+          )}
           <div className="min-w-0 flex items-center gap-2">
             <span className="text-xs sm:text-base font-bold text-white truncate max-w-[140px] sm:max-w-md md:max-w-xl">
-              {product.name}
+              {product.name || 'Photo Gallery'}
             </span>
             <span className="text-xs font-medium text-slate-400 shrink-0">
               ({currentIndex + 1} / {images.length})
@@ -526,7 +532,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
           <img
             key={currentImage}
             src={currentImage}
-            alt={`${product.modelNumber} - ${product.name}`}
+            alt={`${product.modelNumber || 'Photo'} - ${product.name || 'Gallery'}`}
             onLoad={(e) => {
               const target = e.currentTarget;
               setImgNaturalSize({

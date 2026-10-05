@@ -120,10 +120,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [unregisteredCity, setUnregisteredCity] = useState('');
   const [unregisteredAddress, setUnregisteredAddress] = useState('');
 
-  // Status & Rejection (Rep / Admin)
-  const [orderStatus, setOrderStatus] = useState<'pending' | 'converted' | 'rejected'>('pending');
-  const [rejectionReason, setRejectionReason] = useState('Stock Out / Ready Stock Unavailable');
-  const [rejectionNotes, setRejectionNotes] = useState('');
+  // Inquiry PI Checkbox & Instructions
+  const [inquiryPiRequired, setInquiryPiRequired] = useState(false);
+  const [inquiryPiInstructions, setInquiryPiInstructions] = useState('');
 
   // Sales Rep Selection (for Admin)
   const [salesReps, setSalesReps] = useState<SalesRepresentative[]>([]);
@@ -199,10 +198,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
     setUnregisteredMobile('');
     setUnregisteredCity('');
     setUnregisteredAddress('');
-    setOrderStatus('pending');
-    setRejectionReason('Stock Out / Ready Stock Unavailable');
-    setRejectionNotes('');
     setShareInstructions('');
+    setInquiryPiRequired(false);
+    setInquiryPiInstructions('');
     setCustomerSearchQuery('');
     setIsSelectingCustomer(false);
     setSuccessMessage(null);
@@ -268,11 +266,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
           return;
         }
       }
-
-      if (orderStatus === 'rejected' && !rejectionReason.trim()) {
-        setErrorMessage('Please select a valid rejection reason.');
-        return;
-      }
     }
 
     setLoading(true);
@@ -309,10 +302,10 @@ export const CustomOrderFloatingModal: React.FC = () => {
         creatorName: isCustomerLoggedIn 
           ? currentUser?.fullName 
           : (isRepLoggedIn ? salesRepUser?.name : (adminUser?.name || 'Administrator')),
-        status: isCustomerLoggedIn ? 'pending' : orderStatus,
+        status: 'pending',
         shareInstructions: shareInstructions.trim() || undefined,
-        rejectionReason: orderStatus === 'rejected' ? rejectionReason : undefined,
-        rejectionNotes: orderStatus === 'rejected' ? rejectionNotes : undefined
+        inquiryPiRequired,
+        inquiryPiInstructions: inquiryPiRequired ? inquiryPiInstructions.trim() : undefined
       };
 
       if (isCustomerLoggedIn) {
@@ -917,94 +910,39 @@ export const CustomOrderFloatingModal: React.FC = () => {
                     />
                   </div>
                 )}
-              </div>
 
-              {/* ========================================================================= */}
-              {/* SECTION C: SALES REP / ADMIN STATUS SETTING & REJECTION REASON           */}
-              {/* ========================================================================= */}
-              {!isCartMode && (isRepLoggedIn || isAdminLoggedIn) && (
-                <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl space-y-3 pt-3">
-                  <div className="flex items-center justify-between">
-                    <label className="text-xs font-extrabold text-slate-900">
-                      Initial Order Status
+                {/* Estimate PI Checkbox for Customer / Rep / Admin */}
+                {!isCartMode && (
+                  <div className="mt-3 p-3 bg-blue-50/80 border border-blue-200 rounded-2xl space-y-2 shadow-2xs">
+                    <label className="flex items-start gap-2.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={inquiryPiRequired}
+                        onChange={(e) => setInquiryPiRequired(e.target.checked)}
+                        className="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
+                      />
+                      <div>
+                        <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-blue-600" />
+                          Request Estimate PI / Commercial Proforma Invoice from Accounting
+                        </span>
+                        <span className="text-[11px] text-slate-600 block mt-0.5">
+                          Checked: Sends inquiry to Accounting "Inquiry PI Pending" & Sales Rep "New Inquiry". Inquiry is locked in Contacted until Account shares PI and it is verified.
+                        </span>
+                      </div>
                     </label>
-                    <span className="text-[10px] text-slate-500">
-                      Record directly as Converted, In Progress, or Rejected
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setOrderStatus('pending')}
-                      className={`p-2 rounded-xl border font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                        orderStatus === 'pending'
-                          ? 'bg-amber-100 text-amber-900 border-amber-400 shadow-2xs'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      <Clock className="w-3.5 h-3.5 text-amber-600" />
-                      <span>In Progress</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setOrderStatus('converted')}
-                      className={`p-2 rounded-xl border font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                        orderStatus === 'converted'
-                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Won (Converted)</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setOrderStatus('rejected')}
-                      className={`p-2 rounded-xl border font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                        orderStatus === 'rejected'
-                          ? 'bg-red-600 text-white border-red-600 shadow-2xs'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      <span>Rejected / Lost</span>
-                    </button>
-                  </div>
-
-                  {/* Mandatory Rejection Reason Dropdown (if Rejected) */}
-                  {orderStatus === 'rejected' && (
-                    <div className="p-3 bg-red-50 border border-red-200 rounded-xl space-y-2 text-xs animate-in fade-in">
-                      <label className="font-extrabold text-red-900 block">
-                        Reason for Rejection <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        value={rejectionReason}
-                        onChange={(e) => setRejectionReason(e.target.value)}
-                        className="w-full p-2 bg-white border border-red-300 rounded-xl text-xs font-semibold text-slate-900 focus:outline-hidden"
-                      >
-                        <option value="Stock Out / Ready Stock Unavailable">Stock Out / Ready Stock Unavailable</option>
-                        <option value="Product / Specification Mismatch">Product / Specification Mismatch</option>
-                        <option value="Size / Dimension Mismatch">Size / Dimension Mismatch</option>
-                        <option value="Price / Budget Mismatch">Price / Budget Mismatch</option>
-                        <option value="Delivery Lead Time Too Long">Delivery Lead Time Too Long</option>
-                        <option value="Client Cancelled / Postponed">Client Cancelled / Postponed</option>
-                        <option value="Other Reason">Other Reason</option>
-                      </select>
-
+                    {inquiryPiRequired && (
                       <input
                         type="text"
-                        value={rejectionNotes}
-                        onChange={(e) => setRejectionNotes(e.target.value)}
-                        placeholder="Specific notes or remarks explaining why this order was rejected..."
-                        className="w-full px-3 py-2 bg-white border border-red-200 rounded-xl text-xs focus:ring-1 focus:ring-red-400"
+                        value={inquiryPiInstructions}
+                        onChange={(e) => setInquiryPiInstructions(e.target.value)}
+                        placeholder="Optional PI instructions: custom rates per model, advance payment terms, or GST notes..."
+                        className="w-full px-3 py-1.5 bg-white border border-blue-300 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:ring-1 focus:ring-blue-500 outline-none"
                       />
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* ========================================================================= */}
               {/* SECTION D: SUBMIT ACTION BUTTONS                                         */}

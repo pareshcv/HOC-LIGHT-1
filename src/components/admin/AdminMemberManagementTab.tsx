@@ -27,6 +27,8 @@ import {
   Mail,
   Building
 } from 'lucide-react';
+import { PhotoUploadInput } from '../common/PhotoUploadInput';
+import { UserAvatar } from '../common/UserAvatar';
 
 const ROLE_INFO: Record<MemberRole, { label: string; icon: any; color: string; bg: string }> = {
   MAIN_ADMIN: { label: 'Main Admin', icon: ShieldCheck, color: 'text-amber-400', bg: 'bg-amber-500/15 border-amber-500/30' },
@@ -58,6 +60,7 @@ export const AdminMemberManagementTab: React.FC = () => {
     email: '',
     department: '',
     password: '',
+    photoUrl: ''
   });
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -78,9 +81,12 @@ export const AdminMemberManagementTab: React.FC = () => {
     setLoading(true);
     try {
       const res = await fetch('/api/members');
-      if (res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
         const data = await res.json();
-        setMembers(data);
+        if (Array.isArray(data)) {
+          setMembers(data);
+        }
       }
     } catch (err) {
       console.error('Failed to load members:', err);
@@ -102,6 +108,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       email: '',
       department: '',
       password: '',
+      photoUrl: ''
     });
     setFormError('');
     setIsAddModalOpen(true);
@@ -166,6 +173,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       email: member.email || '',
       department: member.department || '',
       password: '',
+      photoUrl: member.photoUrl || member.avatarUrl || ''
     });
     setFormError('');
   };
@@ -188,7 +196,8 @@ export const AdminMemberManagementTab: React.FC = () => {
           role: formData.role,
           mobile: formData.mobile,
           email: formData.email,
-          department: formData.department
+          department: formData.department,
+          photoUrl: formData.photoUrl || undefined
         })
       });
       const data = await res.json();
@@ -467,9 +476,13 @@ export const AdminMemberManagementTab: React.FC = () => {
                     <tr key={member.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center font-bold text-slate-700 shrink-0">
-                            {member.name.charAt(0).toUpperCase()}
-                          </div>
+                          <UserAvatar
+                            src={member.photoUrl || member.avatarUrl}
+                            name={member.name}
+                            size="md"
+                            status={member.status}
+                            className="shrink-0"
+                          />
                           <div>
                             <div className="font-bold text-slate-900 text-sm">
                               {member.name}
@@ -625,6 +638,14 @@ export const AdminMemberManagementTab: React.FC = () => {
                 </div>
               </div>
 
+              {/* Staff Photo Upload */}
+              <PhotoUploadInput
+                label="Staff Profile Photo (સ્ટાફ પ્રોફાઇલ ફોટો)"
+                subLabel="Upload profile picture (Optional)"
+                value={formData.photoUrl}
+                onChange={(url) => setFormData({ ...formData, photoUrl: url })}
+              />
+
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">
                   Full Name *
@@ -753,6 +774,14 @@ export const AdminMemberManagementTab: React.FC = () => {
             )}
 
             <form onSubmit={handleUpdateMember} className="space-y-3 text-xs">
+              {/* Staff Photo Upload */}
+              <PhotoUploadInput
+                label="Staff Profile Photo (સ્ટાફ પ્રોફાઇલ ફોટો)"
+                subLabel="Update profile picture (Optional)"
+                value={formData.photoUrl}
+                onChange={(url) => setFormData({ ...formData, photoUrl: url })}
+              />
+
               <div>
                 <label className="font-semibold text-slate-700 block mb-1">
                   Full Name *

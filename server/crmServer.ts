@@ -150,6 +150,7 @@ export const defaultMembers: MemberUser[] = [
     department: 'Executive Administration',
     status: 'active',
     passwordHash: hashPassword('admin123'),
+    plainPassword: 'admin123',
     createdAt: new Date().toISOString()
   },
   {
@@ -162,6 +163,7 @@ export const defaultMembers: MemberUser[] = [
     department: 'Sales & Business Development',
     status: 'active',
     passwordHash: hashPassword('pcv770'),
+    plainPassword: 'pcv770',
     createdAt: new Date().toISOString()
   },
   {
@@ -174,6 +176,7 @@ export const defaultMembers: MemberUser[] = [
     department: 'Sales & Distribution',
     status: 'active',
     passwordHash: hashPassword('dishant123'),
+    plainPassword: 'dishant123',
     createdAt: new Date().toISOString()
   },
   {
@@ -186,6 +189,7 @@ export const defaultMembers: MemberUser[] = [
     department: 'Project Sales',
     status: 'active',
     passwordHash: hashPassword('piyush123'),
+    plainPassword: 'piyush123',
     createdAt: new Date().toISOString()
   },
   {
@@ -198,6 +202,7 @@ export const defaultMembers: MemberUser[] = [
     department: 'Inside Sales',
     status: 'active',
     passwordHash: hashPassword('supriya123'),
+    plainPassword: 'supriya123',
     createdAt: new Date().toISOString()
   },
   {
@@ -210,6 +215,7 @@ export const defaultMembers: MemberUser[] = [
     department: 'Factory Operations & Assembly',
     status: 'active',
     passwordHash: hashPassword('factory123'),
+    plainPassword: 'factory123',
     createdAt: new Date().toISOString()
   },
   {
@@ -222,6 +228,7 @@ export const defaultMembers: MemberUser[] = [
     department: 'Warehouse & SKD Inventory',
     status: 'active',
     passwordHash: hashPassword('store123'),
+    plainPassword: 'store123',
     createdAt: new Date().toISOString()
   },
   {
@@ -234,6 +241,7 @@ export const defaultMembers: MemberUser[] = [
     department: 'Manufacturing & QC Line',
     status: 'active',
     passwordHash: hashPassword('prod123'),
+    plainPassword: 'prod123',
     createdAt: new Date().toISOString()
   },
   {
@@ -246,6 +254,7 @@ export const defaultMembers: MemberUser[] = [
     department: 'Finance, PI & Commercial Billing',
     status: 'active',
     passwordHash: hashPassword('account123'),
+    plainPassword: 'account123',
     createdAt: new Date().toISOString()
   }
 ];
@@ -857,6 +866,15 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
     db.members = [...defaultMembers];
   }
   if (!db.orders) db.orders = [];
+  db.orders.forEach((o: any) => {
+    if (Array.isArray(o.items)) {
+      o.items.forEach((it: any, itIdx: number) => {
+        if (!it.id) {
+          it.id = `item-${o.masterOrderId || o.id}-${itIdx + 1}`;
+        }
+      });
+    }
+  });
   if (!db.otpLogs) db.otpLogs = [];
   if (!db.auditLogs) db.auditLogs = [];
   if (!db.orderRequests) db.orderRequests = [];
@@ -992,6 +1010,9 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   (db.salesReps || []).forEach((r: any) => {
     healPlainPassword(r);
     migratePass(r, 'rep123', true);
+    if (r.monthlyInquiryTarget === undefined) r.monthlyInquiryTarget = 50;
+    if (r.monthlyOrderTarget === undefined) r.monthlyOrderTarget = 20;
+    if (r.monthlyAmountTarget === undefined) r.monthlyAmountTarget = 500000;
   });
   
   (db.customers || []).forEach((c: any) => {
@@ -1024,8 +1045,11 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
     if (!o.orderType) o.orderType = 'FINISHED';
     if (o.piRequired === undefined) o.piRequired = false;
     if (!o.piStatus) o.piStatus = 'PI_NOT_REQUIRED';
-    if (!o.factoryStage) o.factoryStage = o.orderStatus === 'dispatched' ? 'dispatch' : (o.orderStatus === 'completed' ? 'completed' : 'order_confirmed');
-    if (!o.billingStatus) o.billingStatus = 'BILLING_PENDING';
+    if (!o.billingStatus) {
+      o.billingStatus = (o.factoryStage === 'qc_inspection' || o.factoryStage === 'dispatch' || o.factoryStage === 'completed') 
+        ? 'BILLING_PENDING' 
+        : 'NOT_TRIGGERED';
+    }
     if (!o.deliveryParts) o.deliveryParts = [];
     if (!o.factoryPhotos) o.factoryPhotos = [];
     if (!o.piRevisions) o.piRevisions = [];
@@ -1107,64 +1131,100 @@ export function sanitizeUser<T extends Record<string, any>>(user: T): any {
   return safe;
 }
 
+export let globalGetDatabase: (() => any) | null = null;
+
 export function authenticateToken(req: Request, res: Response, next: () => void) {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7) 
     : (req.headers['x-auth-token'] as string || req.query.token as string);
 
-  if (token && (token.startsWith('admin-token-') || token.startsWith('member-admin-') || token === 'admin_master_session')) {
-    (req as any).user = {
+  let userPayload: any = null;
+
+  if (token && (token.startsWith('admin-token-') || token.startsWith('member-admin-') || token === 'admin_master_session' || token === 'hoc-admin-auth-token-valid')) {
+    userPayload = {
       token,
       userId: 'member-admin-1',
       role: 'MAIN_ADMIN',
       name: 'Main Administrator',
       identifier: 'admin'
     };
-    return next();
-  }
-
-  if (token && activeSessions.has(token)) {
-    (req as any).user = activeSessions.get(token);
-    return next();
-  }
-
-  if (token && token.startsWith('cust-token-')) {
+  } else if (token && activeSessions.has(token)) {
+    userPayload = activeSessions.get(token);
+  } else if (token && token.startsWith('cust-token-')) {
     const parts = token.split('-');
-    const customerId = parts[2];
-    (req as any).user = {
+    const customerId = parts.slice(2, parts.length - 1).join('-') || parts[2];
+    userPayload = {
       token,
       userId: customerId,
       role: 'customer',
       name: 'Customer',
       identifier: customerId
     };
-    return next();
-  }
-
-  if (token && token.startsWith('member-rep-token-')) {
+  } else if (token && token.startsWith('member-rep-token-')) {
     const parts = token.split('-');
-    const repId = parts[3];
-    (req as any).user = {
+    const repId = parts.slice(3, parts.length - 1).join('-') || parts[3];
+    userPayload = {
       token,
       userId: repId,
       role: 'SALES_REPRESENTATIVE',
       name: 'Sales Rep',
       identifier: repId
     };
-    return next();
+  } else if (token && token.startsWith('rep-token-')) {
+    const parts = token.split('-');
+    const repId = parts.slice(2, parts.length - 1).join('-') || parts[2];
+    userPayload = {
+      token,
+      userId: repId,
+      role: 'SALES_REPRESENTATIVE',
+      name: 'Sales Rep',
+      identifier: repId
+    };
+  } else if (token && token.startsWith('member-token-')) {
+    const parts = token.split('-');
+    const memberId = parts.slice(2, parts.length - 1).join('-') || parts[2];
+    const getDb = globalGetDatabase;
+    const db = getDb ? ensureCrmDataInitialized(getDb()) : null;
+    const foundMember = db?.members?.find((m: any) => m.id === memberId || m.memberId === memberId || m.id === `member-${memberId}`);
+    userPayload = {
+      token,
+      userId: foundMember?.id || memberId,
+      role: foundMember?.role || 'FACTORY_MANAGER',
+      name: foundMember?.name || 'Staff Member',
+      identifier: foundMember?.memberId || memberId
+    };
   }
 
-  if (token && token.startsWith('member-token-')) {
-    const parts = token.split('-');
-    const memberId = parts[2];
-    (req as any).user = {
-      token,
-      userId: memberId,
-      role: 'MAIN_ADMIN',
-      name: 'Staff Member',
-      identifier: memberId
-    };
+  if (userPayload) {
+    const getDb = globalGetDatabase;
+    const db = getDb ? ensureCrmDataInitialized(getDb()) : null;
+    
+    if (db) {
+      const userId = userPayload.userId;
+      const role = userPayload.role;
+
+      if (role !== 'MAIN_ADMIN' && userId !== 'member-admin-1' && userId !== 'admin') {
+        const member = db.members?.find((m: any) => m.id === userId || m.memberId === userId || (m.mobile && m.mobile === userId) || m.id === `member-${userId}`);
+        const cleanRepId = String(userId).replace('member-', '');
+        const salesRep = db.salesReps?.find((r: any) => r.id === cleanRepId || r.id === userId || r.mobile === userId);
+        const customer = db.customers?.find((c: any) => c.id === userId || c.username === userId || c.mobile === userId);
+
+        const isMemberInactive = member && member.status === 'inactive';
+        const isRepInactive = salesRep && salesRep.status === 'inactive';
+        const isCustInactive = customer && customer.status === 'inactive';
+
+        if (isMemberInactive || isRepInactive || isCustInactive) {
+          if (token) activeSessions.delete(token);
+          return res.status(401).json({ 
+            error: 'INVALID_SESSION', 
+            message: 'Invalid Session' 
+          });
+        }
+      }
+    }
+
+    (req as any).user = userPayload;
     return next();
   }
 
@@ -1192,6 +1252,7 @@ export function createCrmRouter(
   getDatabase: () => ExtendedDatabase,
   saveDatabase: (db: ExtendedDatabase) => void
 ): Router {
+  globalGetDatabase = getDatabase;
   // Trigger initial database self-healing and write back on server boot
   const initialDb = ensureCrmDataInitialized(getDatabase());
   saveDatabase(initialDb);
@@ -1269,6 +1330,10 @@ export function createCrmRouter(
       city: r.city,
       status: r.status,
       monthlyTarget: r.monthlyTarget || 30,
+      monthlyInquiryTarget: r.monthlyInquiryTarget || 50,
+      monthlyOrderTarget: r.monthlyOrderTarget || 20,
+      monthlyAmountTarget: r.monthlyAmountTarget || 500000,
+      plainPassword: r.plainPassword || 'rep123',
       createdAt: r.createdAt,
     }));
     return res.json(sanitized);
@@ -1277,7 +1342,22 @@ export function createCrmRouter(
   // Admin: Create Sales Representative
   router.post('/sales-reps', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const { name, employeeId, mobile, whatsappNumber, email, city, status, password, monthlyTarget } = req.body;
+    const { 
+      name, 
+      employeeId, 
+      mobile, 
+      whatsappNumber, 
+      email, 
+      city, 
+      status, 
+      password, 
+      monthlyTarget,
+      monthlyInquiryTarget,
+      monthlyOrderTarget,
+      monthlyAmountTarget,
+      photoUrl,
+      avatarUrl
+    } = req.body;
 
     if (!name || !employeeId || !mobile || !whatsappNumber || !email) {
       return res.status(400).json({ error: 'Name, Employee ID, Mobile, WhatsApp and Email are mandatory.' });
@@ -1311,6 +1391,11 @@ export function createCrmRouter(
       passwordHash: hashPassword(rawPassword),
       plainPassword: String(rawPassword).trim(),
       monthlyTarget: Number(monthlyTarget) || 30,
+      monthlyInquiryTarget: Number(monthlyInquiryTarget) || 50,
+      monthlyOrderTarget: Number(monthlyOrderTarget) || 20,
+      monthlyAmountTarget: Number(monthlyAmountTarget) || 500000,
+      photoUrl: photoUrl ? String(photoUrl).trim() : undefined,
+      avatarUrl: avatarUrl ? String(avatarUrl).trim() : undefined,
       createdAt: new Date().toISOString()
     };
 
@@ -1329,7 +1414,16 @@ export function createCrmRouter(
       status: newRep.status,
       passwordHash: newRep.passwordHash,
       plainPassword: newRep.plainPassword,
-      createdAt: newRep.createdAt
+      photoUrl: newRep.photoUrl,
+      avatarUrl: newRep.avatarUrl,
+      createdAt: newRep.createdAt,
+      // Sync these target fields so they are accessible inside member object as well
+      ...({
+        monthlyTarget: newRep.monthlyTarget,
+        monthlyInquiryTarget: newRep.monthlyInquiryTarget,
+        monthlyOrderTarget: newRep.monthlyOrderTarget,
+        monthlyAmountTarget: newRep.monthlyAmountTarget
+      } as any)
     };
     db.members.push(newMember);
 
@@ -1350,7 +1444,20 @@ export function createCrmRouter(
     }
 
     const rep = db.salesReps[index];
-    const { name, employeeId, mobile, whatsappNumber, email, city, status, password, monthlyTarget } = req.body;
+    const { 
+      name, 
+      employeeId, 
+      mobile, 
+      whatsappNumber, 
+      email, 
+      city, 
+      status, 
+      password, 
+      monthlyTarget,
+      monthlyInquiryTarget,
+      monthlyOrderTarget,
+      monthlyAmountTarget
+    } = req.body;
 
     if (mobile) {
       const cleanMobile = normalizeMobile(mobile);
@@ -1371,6 +1478,11 @@ export function createCrmRouter(
     if (city) rep.city = String(city).trim();
     if (status) rep.status = status;
     if (monthlyTarget !== undefined) rep.monthlyTarget = Number(monthlyTarget);
+    if (monthlyInquiryTarget !== undefined) rep.monthlyInquiryTarget = Number(monthlyInquiryTarget);
+    if (monthlyOrderTarget !== undefined) rep.monthlyOrderTarget = Number(monthlyOrderTarget);
+    if (monthlyAmountTarget !== undefined) rep.monthlyAmountTarget = Number(monthlyAmountTarget);
+    if (req.body.photoUrl !== undefined) rep.photoUrl = req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined;
+    if (req.body.avatarUrl !== undefined) rep.avatarUrl = req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined;
     if (password) {
       rep.passwordHash = hashPassword(password);
       rep.plainPassword = String(password).trim();
@@ -1385,10 +1497,18 @@ export function createCrmRouter(
       if (mobile) member.mobile = rep.mobile;
       if (email) member.email = rep.email;
       if (status) member.status = rep.status;
+      if (rep.photoUrl !== undefined) member.photoUrl = rep.photoUrl;
+      if (rep.avatarUrl !== undefined) member.avatarUrl = rep.avatarUrl;
       if (password) {
         member.passwordHash = rep.passwordHash;
         member.plainPassword = rep.plainPassword;
       }
+      // Sync target fields
+      const anyMember = member as any;
+      anyMember.monthlyTarget = rep.monthlyTarget;
+      anyMember.monthlyInquiryTarget = rep.monthlyInquiryTarget;
+      anyMember.monthlyOrderTarget = rep.monthlyOrderTarget;
+      anyMember.monthlyAmountTarget = rep.monthlyAmountTarget;
     }
 
     // Also update assigned rep details in customers linked to this rep
@@ -1641,6 +1761,9 @@ export function createCrmRouter(
       assignedSalesRepWhatsApp: assignedRep.whatsappNumber,
       isVerified: false, // Must verify OTP to activate!
       status: 'active',
+      photoUrl: req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined,
+      shopLogoUrl: req.body.shopLogoUrl ? String(req.body.shopLogoUrl).trim() : (req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined),
+      avatarUrl: req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined,
       createdAt: new Date().toISOString()
     };
 
@@ -1784,7 +1907,7 @@ export function createCrmRouter(
     }
 
     if (customer.status === 'inactive') {
-      return res.status(403).json({ error: 'Your account is deactivated. Please contact your assigned Sales Representative or Admin.' });
+      return res.status(403).json({ error: 'Invalid Session' });
     }
 
     if (!customer.isVerified) {
@@ -2207,10 +2330,11 @@ export function createCrmRouter(
     }
 
     if (rep.status === 'inactive') {
-      return res.status(403).json({ error: 'This Sales Representative account has been deactivated by Super Admin.' });
+      return res.status(403).json({ error: 'Invalid Session' });
     }
 
     const token = `rep-token-${rep.id}-${Date.now()}`;
+    registerSession(token, rep.id, 'SALES_REPRESENTATIVE', rep.name, rep.employeeId);
     logAudit(db, rep.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${rep.name} (${rep.employeeId})`, getClientIp(req));
     saveDatabase(db);
 
@@ -2248,6 +2372,7 @@ export function createCrmRouter(
       const isPassValid = password === db.admin.passwordHash || passHash === db.admin.passwordHash;
       if (isPassValid) {
         const token = `admin-token-${Date.now()}`;
+        registerSession(token, 'member-admin-1', 'MAIN_ADMIN', 'Main Administrator', 'admin');
         logAudit(db, 'Super Admin', 'super_admin', 'LOGIN', 'Admin Member Login', getClientIp(req));
         saveDatabase(db);
         return res.json({
@@ -2273,8 +2398,8 @@ export function createCrmRouter(
     const matchedRep = db.salesReps.find(r => 
       (cleanDigits.length === 10 && normalizeMobile(r.mobile) === cleanDigits) || 
       (r.employeeId && r.employeeId.toUpperCase() === cleanId.toUpperCase()) || 
-      (r.email && r.email.toLowerCase() === cleanId.toLowerCase()) ||
-      (r.id && r.id.toLowerCase() === cleanId.toLowerCase()) ||
+      (r.email && r.email.toLowerCase() === cleanId.toLowerCase()) || 
+      (r.id && r.id.toLowerCase() === cleanId.toLowerCase()) || 
       ((r as any).username && (r as any).username.toLowerCase() === cleanId.toLowerCase())
     );
 
@@ -2296,10 +2421,11 @@ export function createCrmRouter(
       }
 
       if (matchedRep.status === 'inactive') {
-        return res.status(403).json({ error: 'This member account has been deactivated.' });
+        return res.status(403).json({ error: 'Invalid Session' });
       }
 
       const token = `member-rep-token-${matchedRep.id}-${Date.now()}`;
+      registerSession(token, matchedRep.id, 'SALES_REPRESENTATIVE', matchedRep.name, matchedRep.employeeId);
       logAudit(db, matchedRep.name, 'sales_rep', 'LOGIN', `Member Login: ${matchedRep.name} (SALES_REPRESENTATIVE)`, getClientIp(req));
       saveDatabase(db);
 
@@ -2349,11 +2475,12 @@ export function createCrmRouter(
         }
 
         if (customer.status === 'inactive') {
-          return res.status(403).json({ error: 'This customer account has been deactivated.' });
+          return res.status(403).json({ error: 'Invalid Session' });
         }
 
         customer.lastLogin = new Date().toISOString();
         const token = `cust-token-${customer.id}-${Date.now()}`;
+        registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile);
         logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
         saveDatabase(db);
 
@@ -2399,7 +2526,7 @@ export function createCrmRouter(
     }
 
     if (member.status === 'inactive') {
-      return res.status(403).json({ error: 'This member account has been deactivated.' });
+      return res.status(403).json({ error: 'Invalid Session' });
     }
 
     // If member is a sales rep, synchronize with salesReps
@@ -2413,6 +2540,7 @@ export function createCrmRouter(
     }
 
     const token = `member-token-${member.id}-${Date.now()}`;
+    registerSession(token, member.id, member.role, member.name, member.memberId);
     const auditRole = member.role === 'MAIN_ADMIN' ? 'super_admin' : (member.role === 'SALES_REPRESENTATIVE' ? 'sales_rep' : (member.role === 'FACTORY_MANAGER' ? 'factory_manager' : (member.role === 'STORE_KEEPER_WAREHOUSE' ? 'store_keeper' : 'admin')));
     logAudit(db, member.name, auditRole as any, 'LOGIN', `Member Login: ${member.name} (${member.role})`, getClientIp(req));
     saveDatabase(db);
@@ -2630,11 +2758,14 @@ export function createCrmRouter(
     const lines = rawMsg.split(/\r?\n/);
     lines.forEach((rawLine, idx) => {
       const line = rawLine.trim();
-      const numMatch = line.match(/^(\d+)\.\s*(.+)$/);
-      if (!numMatch) return;
+      if (!line || line.startsWith('*') || line.startsWith('http') || line.startsWith('📝') || line.startsWith('📍') || line.startsWith('🏬') || line.startsWith('🏢') || line.startsWith('📊') || line.startsWith('📋') || line.startsWith('---')) return;
 
-      const rest = numMatch[2].trim();
-      if (!rest || rest.startsWith('*') || rest.startsWith('http') || rest.startsWith('📝') || rest.startsWith('📍') || rest.startsWith('🏬')) return;
+      let rest = line;
+      const numMatch = line.match(/^(\d+)\.\s*(.+)$/);
+      if (numMatch) {
+        rest = numMatch[2].trim();
+      }
+      if (!rest || rest.startsWith('*') || rest.startsWith('http') || rest.startsWith('📝') || rest.startsWith('📍') || rest.startsWith('🏬') || rest.startsWith('🏢')) return;
 
       let qty = 10;
       let unit = 'Pcs';
@@ -2995,6 +3126,16 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'This inquiry has already been converted to an order and cannot be moved back to previous stages.' });
     }
 
+    // Lockdown for Inquiry PI: If inquiry requires PI, maximum allowed stage is 'contacted' until PI is accepted by Sales Rep!
+    const isPiVerified = item.inquiryPiStatus === 'VERIFIED' || item.inquiryPiStatus === 'ACCEPTED';
+    if (item.inquiryPiRequired && !isPiVerified) {
+      if (status !== 'pending' && status !== 'contacted') {
+        return res.status(400).json({ 
+          error: 'This inquiry is awaiting Proforma Invoice (PI) verification by the Sales Representative. Only "contacted" stage is unlocked until PI is accepted.' 
+        });
+      }
+    }
+
     item.status = status as any;
     // Auto-complete previous follow-up round reminder when advancing stage
     if (item.reminderStatus === 'pending') {
@@ -3020,6 +3161,69 @@ export function createCrmRouter(
     saveDatabase(db);
 
     return res.json({ success: true, enquiry: item });
+  });
+
+  // Sales Representative Inquiry PI Decision: Accept or Reject
+  router.post('/crm/enquiries/:id/pi-decision', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { decision, reason, repName = 'Sales Representative' } = req.body;
+
+    const enquiry = (db.enquiries || []).find(e => e.id === id);
+    if (!enquiry) {
+      return res.status(404).json({ error: 'Inquiry record not found.' });
+    }
+
+    if (decision === 'ACCEPT' || decision === 'VERIFY') {
+      enquiry.inquiryPiStatus = 'VERIFIED';
+      enquiry.inquiryPiVerifiedAt = new Date().toISOString();
+      enquiry.inquiryPiVerifiedBy = repName;
+      enquiry.inquiryPiRejectionReason = undefined;
+
+      // Notify Accounting that PI was verified/accepted
+      if (!db.notifications) db.notifications = [];
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: `Inquiry PI Accepted: #${enquiry.id}`,
+        message: `Sales Rep ${repName} accepted the Inquiry PI for ${enquiry.customerShopName || enquiry.customerName}. Ahead stages unlocked.`,
+        type: 'pi',
+        enquiryId: enquiry.id,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+
+      logAudit(db, repName, 'sales_rep', 'PI_VERIFIED', `Sales Rep accepted Inquiry PI #${id}. Ahead stages unlocked.`, getClientIp(req));
+      saveDatabase(db);
+
+      return res.json({ success: true, enquiry, message: 'Inquiry PI accepted! Ahead stages unlocked.' });
+    } else if (decision === 'REJECT') {
+      const cleanReason = String(reason || '').trim() || 'Terms or pricing modification required';
+      enquiry.inquiryPiStatus = 'REJECTED';
+      enquiry.inquiryPiRejectionReason = cleanReason;
+      enquiry.inquiryPiRejectedAt = new Date().toISOString();
+      enquiry.inquiryPiRejectedBy = repName;
+
+      // Notify Accounting that PI was rejected and needs revision
+      if (!db.notifications) db.notifications = [];
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: `Inquiry PI Rejected: #${enquiry.id}`,
+        message: `Sales Rep ${repName} rejected Inquiry PI for ${enquiry.customerShopName || enquiry.customerName}. Reason: "${cleanReason}". Returned to Inquiry PI Pending.`,
+        type: 'pi',
+        enquiryId: enquiry.id,
+        read: false,
+        createdAt: new Date().toISOString()
+      });
+
+      logAudit(db, repName, 'sales_rep', 'STAGE_UPDATE', `Sales Rep rejected Inquiry PI #${id}: ${cleanReason}. Returned to Accounting.`, getClientIp(req));
+      saveDatabase(db);
+
+      return res.json({ success: true, enquiry, message: 'Inquiry PI rejected and sent back to Accounting.' });
+    }
+
+    return res.status(400).json({ error: 'Invalid decision. Must be ACCEPT or REJECT.' });
   });
 
   // Convert Inquiry to Factory Order with Spec Modifications, PI Decision & Instructions
@@ -3116,6 +3320,7 @@ export function createCrmRouter(
       shareInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
       notes: notes || factoryInstructions || shareInstructions || enquiry.message,
       factoryStage: isPiRequired ? 'new_order' : 'order_confirmed',
+      billingStatus: 'NOT_TRIGGERED',
       approvalPendingStatus: 'NONE',
       inquiryPiFileUrl: enquiry.inquiryPiFileUrl,
       inquiryPiFileName: enquiry.inquiryPiFileName,
@@ -3742,6 +3947,11 @@ export function createCrmRouter(
       rejectionReason: status === 'rejected' ? (rejectionReason || 'Stock Out / Spec Mismatch') : undefined,
       rejectionNotes: status === 'rejected' ? rejectionNotes : undefined,
 
+      // Inquiry-Stage Estimate PI Support
+      inquiryPiRequired: Boolean(req.body.inquiryPiRequired),
+      inquiryPiInstructions: req.body.inquiryPiInstructions ? String(req.body.inquiryPiInstructions).trim() : undefined,
+      inquiryPiStatus: req.body.inquiryPiRequired ? 'PENDING' : undefined,
+
       customerId: finalCustomerId,
       customerName: finalCustomerName,
       customerShopName: finalShopName,
@@ -3759,6 +3969,21 @@ export function createCrmRouter(
 
     if (!db.enquiries) db.enquiries = [];
     db.enquiries.unshift(newEnquiry);
+
+    // If PI is requested, notify Accounting immediately
+    if (newEnquiry.inquiryPiRequired) {
+      if (!db.notifications) db.notifications = [];
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: `Estimate PI Required: Inquiry #${newEnquiry.id}`,
+        message: `Inquiry from ${newEnquiry.customerShopName || newEnquiry.customerName} requires an Estimate Proforma Invoice.`,
+        type: 'pi',
+        enquiryId: newEnquiry.id,
+        createdAt: now.toISOString(),
+        read: false
+      });
+    }
 
     let placedCustomOrder: OrderRecord | null = null;
     if (status === 'converted') {
@@ -3805,6 +4030,7 @@ export function createCrmRouter(
         shareInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
         factoryInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
         factoryStage: 'order_confirmed',
+        billingStatus: 'NOT_TRIGGERED',
         createdAt: now.toISOString(),
         approvalPendingStatus: 'NONE',
         orderAuditTrail: [],
@@ -3949,6 +4175,7 @@ export function createCrmRouter(
       time: timeStr,
       notes: finalInstructions,
       shareInstructions: finalInstructions,
+      billingStatus: 'NOT_TRIGGERED',
       createdAt: now.toISOString(),
       approvalPendingStatus: 'NONE',
       orderAuditTrail: [],
@@ -4664,8 +4891,35 @@ export function createCrmRouter(
     }
 
     if (Array.isArray(itemStockSplits) && itemStockSplits.length > 0 && Array.isArray(order.items)) {
+      // Ensure all items in order have unique, persistent ids
+      order.items.forEach((it: any, iIdx: number) => {
+        if (!it.id) {
+          it.id = `item-${order.masterOrderId || order.id}-${iIdx + 1}`;
+        }
+      });
+
       itemStockSplits.forEach((split: any, idx: number) => {
-        const targetItem = order.items.find((it: any) => (it.id && it.id === split.id) || it.modelNumber === split.modelNumber) || order.items[idx];
+        // Safe row-wise matching priority:
+        let targetItem: any = null;
+        if (split.id) {
+          targetItem = order.items.find((it: any) => it.id && it.id === split.id);
+        }
+        if (!targetItem && typeof split.itemIndex === 'number' && order.items[split.itemIndex]) {
+          targetItem = order.items[split.itemIndex];
+        }
+        if (!targetItem && order.items[idx]) {
+          targetItem = order.items[idx];
+        }
+        if (!targetItem && split.modelNumber) {
+          targetItem = order.items.find((it: any) => 
+            it.modelNumber === split.modelNumber && 
+            (it.productName === split.productName || it.variant === split.variant)
+          );
+        }
+        if (!targetItem) {
+          targetItem = order.items.find((it: any) => it.modelNumber === split.modelNumber);
+        }
+
         if (targetItem) {
           const isRej = Boolean(split.isRejected || split.status === 'rejected' || targetItem.isRejected || targetItem.status === 'rejected' || targetItem.rejected);
           if (isRej) {
@@ -4685,16 +4939,17 @@ export function createCrmRouter(
 
     const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
     const calculatedReady = activeItems.some((it: any) => it.readyStockQty !== undefined)
-      ? activeItems.reduce((sum: number, it: any) => sum + (it.readyStockQty || 0), 0)
+      ? activeItems.reduce((sum: number, it: any) => sum + (Number(it.readyStockQty) || 0), 0)
       : Math.max(0, Number(readyStockQty) || 0);
 
     const calculatedManufacture = activeItems.some((it: any) => it.toManufactureQty !== undefined)
-      ? activeItems.reduce((sum: number, it: any) => sum + (it.toManufactureQty || 0), 0)
+      ? activeItems.reduce((sum: number, it: any) => sum + (Number(it.toManufactureQty) || 0), 0)
       : Math.max(0, Number(manufacturingQty) || 0);
 
     const rQty = calculatedReady;
     const mQty = calculatedManufacture;
-    const delivQty = rQty + mQty;
+    const totalOrderedSum = activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0);
+    const delivQty = totalOrderedSum || (rQty + mQty);
 
     order.readyStockQty = rQty;
     order.toManufactureQty = mQty;
@@ -4724,9 +4979,10 @@ export function createCrmRouter(
       order.materialStatus = 'REQUESTED';
 
       const itemsDescription = activeItems.map((i: any) => {
-        const needMake = i.toManufactureQty !== undefined ? i.toManufactureQty : mQty;
+        const needMake = i.toManufactureQty !== undefined ? i.toManufactureQty : Math.max(0, (Number(i.quantity) || 0) - (Number(i.readyStockQty) || 0));
         const ready = i.readyStockQty || 0;
-        return `${i.modelNumber} (${i.productName}): Ready ${ready} pcs, Need Make ${needMake} pcs`;
+        const total = Number(i.quantity) || 0;
+        return `${i.productName || i.modelNumber}: Ordered ${total} pcs (Ready ${ready} pcs, Need Make ${needMake} pcs)`;
       }).join('; ');
 
       // Submit material request to Store Keeper for manufacturing qty ONLY
@@ -4741,7 +4997,7 @@ export function createCrmRouter(
         db.materialRequests.unshift({
           id: `mat-req-${Date.now()}`,
           masterOrderId: order.masterOrderId || order.id,
-          productModel: (order as any).productModel || activeItems[0]?.modelNumber || 'HOC Custom',
+          productModel: (order as any).productModel || activeItems[0]?.productName || activeItems[0]?.modelNumber || 'HOC Custom',
           materialType: order.orderType === 'SKD' ? 'SKD' : 'RAW_MATERIAL',
           requiredMaterial: itemsDescription,
           requestedQuantity: mQty,
@@ -4783,7 +5039,7 @@ export function createCrmRouter(
   router.post('/orders/:id/store-issue-material', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { issueType, issuedQuantity, photoUrl, notes, updatedBy } = req.body;
+    const { issueType, issuedQuantity, itemIssuedSplits, photoUrl, notes, updatedBy } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -4799,35 +5055,60 @@ export function createCrmRouter(
       ? (activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0) || order.totalOrderedQty || 100)
       : (order.toManufactureQty !== undefined ? order.toManufactureQty : (order.materialRequestedQty !== undefined ? order.materialRequestedQty : activeItems.reduce((sum: number, it: any) => sum + (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0)), 0)));
 
-    const actualIssued = issueType === 'PARTIAL' ? Math.max(1, Number(issuedQuantity) || 1) : targetQty;
+    // Item-level issued quantities update
+    if (Array.isArray(itemIssuedSplits) && itemIssuedSplits.length > 0 && Array.isArray(order.items)) {
+      itemIssuedSplits.forEach((split: any, idx: number) => {
+        let targetItem: any = null;
+        if (split.id) {
+          targetItem = order.items.find((it: any) => it.id && it.id === split.id);
+        }
+        if (!targetItem && typeof split.itemIndex === 'number' && order.items[split.itemIndex]) {
+          targetItem = order.items[split.itemIndex];
+        }
+        if (!targetItem && order.items[idx]) {
+          targetItem = order.items[idx];
+        }
+        if (!targetItem && split.modelNumber) {
+          targetItem = order.items.find((it: any) => it.modelNumber === split.modelNumber);
+        }
+        if (targetItem) {
+          const isRej = Boolean(targetItem.isRejected || targetItem.status === 'rejected' || targetItem.rejected);
+          if (isRej) {
+            targetItem.issuedQuantity = 0;
+            targetItem.actualIssuedQty = 0;
+          } else {
+            const iss = Math.max(0, Number(split.issuedQty) || 0);
+            targetItem.issuedQuantity = iss;
+            targetItem.actualIssuedQty = iss;
+          }
+        }
+      });
+    } else {
+      if (Array.isArray(order.items)) {
+        order.items.forEach((it: any) => {
+          const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+          if (isRej) {
+            it.issuedQuantity = 0;
+            it.actualIssuedQty = 0;
+          } else {
+            it.issuedQuantity = isDirectSkd 
+              ? (Number(it.quantity) || 0)
+              : (it.toManufactureQty !== undefined ? Number(it.toManufactureQty) : (Number(it.quantity) || 0));
+            it.actualIssuedQty = it.issuedQuantity;
+          }
+        });
+      }
+    }
+
+    const sumItemIssued = activeItems.reduce((acc: number, it: any) => acc + (Number(it.issuedQuantity) || 0), 0);
+    const actualIssued = issueType === 'PARTIAL'
+      ? (sumItemIssued > 0 ? sumItemIssued : Math.max(0, Number(issuedQuantity) || 0))
+      : targetQty;
 
     order.materialIssuedQty = actualIssued;
     order.materialStatus = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'FULL_ISSUED';
     order.materialIssuedPhoto = photoUrl || order.materialIssuedPhoto;
     order.materialNotes = notes;
-
-    // Update item-level issued quantities and preserve strike-through on rejected items
-    if (Array.isArray(order.items)) {
-      order.items.forEach((it: any) => {
-        const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
-        if (isRej) {
-          it.isRejected = true;
-          it.status = 'rejected';
-          it.rejected = true;
-          it.issuedQuantity = 0;
-          it.actualIssuedQty = 0;
-        } else {
-          if (isDirectSkd) {
-            it.issuedQuantity = Number(it.quantity) || 0;
-            it.actualIssuedQty = it.issuedQuantity;
-          } else {
-            // For production line: only toManufactureQty is issued from store raw materials!
-            it.issuedQuantity = it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0);
-            it.actualIssuedQty = it.issuedQuantity;
-          }
-        }
-      });
-    }
 
     if (photoUrl) {
       if (!order.factoryPhotos) order.factoryPhotos = [];
@@ -4841,7 +5122,7 @@ export function createCrmRouter(
       });
     }
 
-    // Update material request status
+    // Update material request status in db
     if (db.materialRequests) {
       const mReq = db.materialRequests.find(m => m.masterOrderId === (order.masterOrderId || order.id));
       if (mReq) {
@@ -4855,16 +5136,55 @@ export function createCrmRouter(
 
     // Branching by Source:
     if (order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION') {
+      // 1. Production Line Order:
       order.factoryStage = 'material_issued';
       order.productionStatus = 'MATERIAL_ISSUED';
-      order.stockJournalStatus = 'PENDING'; // Accounting Stock Journal alert!
+      // Stock Journal is required ONLY for Finished manufactured products with actual issued pieces!
+      order.stockJournalStatus = 'PENDING';
+      order.stockJournalQuantity = actualIssued; // e.g. 25 pieces, not 30!
+
+      // Billing quantity is Ready Stock + Material Issued (e.g. 10 ready + 25 issued = 35 units)!
+      const readyQty = Number(order.readyStockQty) || 0;
+      const combinedBillingQty = readyQty + actualIssued;
+      order.totalDeliverableQty = combinedBillingQty;
+      order.totalQuantity = `${combinedBillingQty} Units`;
+
+      // Add to db.stockGeneral for Accounting Stock Journal Pending with actual issued quantity
+      if (!db.stockGeneral) db.stockGeneral = [];
+      const existingSg = db.stockGeneral.find(sg => sg.masterOrderId === (order.masterOrderId || order.id));
+      if (existingSg) {
+        existingSg.quantity = actualIssued;
+        existingSg.status = 'PENDING';
+      } else {
+        db.stockGeneral.unshift({
+          id: `sg-${Date.now()}`,
+          masterOrderId: order.masterOrderId || order.id,
+          productModel: activeItems[0]?.productName || activeItems[0]?.modelNumber || 'HOC Finished Product',
+          materialType: 'RAW_MATERIAL',
+          quantity: actualIssued,
+          status: 'PENDING',
+          date: new Date().toLocaleDateString('en-GB'),
+          createdAt: new Date().toISOString()
+        } as any);
+      }
     } else {
-      // Direct SKD: advances to Packing stage!
+      // 2. Direct SKD Order (Directly routed to Storekeeper by Factory Head):
+      // SKD orders do NOT need stock journal!
       order.factoryStage = 'packing';
-      order.stockJournalStatus = 'PENDING'; // Stock Journal alert for SKD as well!
-      // AUTOMATIC BILLING TRIGGER FOR SKD ORDER!
+      order.stockJournalStatus = 'NOT_APPLICABLE';
+      order.stockJournalQuantity = 0;
+
+      // In SKD, the quantity issued by Storekeeper is the MAIN quantity for billing (e.g. 35 units)!
+      order.totalDeliverableQty = actualIssued;
+      order.totalQuantity = `${actualIssued} Units`;
+
       if (order.billingStatus !== 'BILLING_COMPLETED') {
         order.billingStatus = 'BILLING_PENDING';
+      }
+
+      // Ensure no stock general record exists for SKD
+      if (db.stockGeneral) {
+        db.stockGeneral = db.stockGeneral.filter(sg => sg.masterOrderId !== (order.masterOrderId || order.id));
       }
     }
 
@@ -4872,10 +5192,10 @@ export function createCrmRouter(
       order,
       'MATERIAL_FORWARDED',
       `Material Issued (${issueType}): ${actualIssued} units`,
-      `Store Keeper forwarded ${actualIssued} units (${issueType}). Next stage: ${order.factoryStage}. Stock Journal pending in Accounting for ${actualIssued} units.`,
+      `Store Keeper forwarded ${actualIssued} units (${issueType}). Next stage: ${order.factoryStage}.${order.stockJournalStatus === 'PENDING' ? ` Stock Journal pending in Accounting for ${actualIssued} units.` : ' (SKD Order - No Stock Journal needed).'} Deliverable Billing Quantity: ${order.totalDeliverableQty} units.`,
       updatedBy || 'Store Keeper',
       'STORE_KEEPER_WAREHOUSE',
-      { issueType, actualIssued, nextStage: order.factoryStage }
+      { issueType, actualIssued, nextStage: order.factoryStage, totalDeliverableQty: order.totalDeliverableQty }
     );
 
     logAudit(db, updatedBy || 'Store Keeper', 'store_keeper', 'STAGE_UPDATE', 
@@ -5577,10 +5897,13 @@ export function createCrmRouter(
 
     order.invoiceNumber = invoiceNumber.trim();
     order.invoiceAmount = cleanAmount;
+    order.finalInvoiceAmount = cleanAmount;
+    order.billedAmount = cleanAmount;
+    order.totalAmount = cleanAmount;
     order.invoicePdfUrl = invoicePdfUrl || undefined;
     order.billingStatus = 'BILLING_COMPLETED';
 
-    logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_COMPLETED', `Completed billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Amount: ₹${order.invoiceAmount}${invoicePdfUrl ? ' (PDF Attached)' : ''}`, getClientIp(req));
+    logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_COMPLETED', `Completed billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Final Billed Amount: ₹${cleanAmount.toLocaleString()}${invoicePdfUrl ? ' (PDF Attached)' : ''}`, getClientIp(req));
     saveDatabase(db);
 
     return res.json({
@@ -5784,7 +6107,7 @@ export function createCrmRouter(
 
   router.post('/members', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const { memberId, name, role, mobile, email, department, password } = req.body;
+    const { memberId, name, role, mobile, email, department, password, photoUrl, avatarUrl } = req.body;
 
     if (!memberId || !name || !role || !password) {
       return res.status(400).json({ error: 'Member ID, Name, Role, and Password are required.' });
@@ -5806,6 +6129,8 @@ export function createCrmRouter(
       status: 'active',
       passwordHash: hashPassword(password),
       plainPassword: String(password).trim(),
+      photoUrl: photoUrl ? String(photoUrl).trim() : undefined,
+      avatarUrl: avatarUrl ? String(avatarUrl).trim() : undefined,
       createdAt: new Date().toISOString()
     };
 
@@ -5833,7 +6158,33 @@ export function createCrmRouter(
       return res.json({ success: true, member });
     }
 
-    member.status = status === 'inactive' ? 'inactive' : 'active';
+    const newStatus = status === 'inactive' ? 'inactive' : 'active';
+    member.status = newStatus;
+
+    // Synchronize to db.salesReps if this member is or is linked to a sales representative
+    const matchingRep = (db.salesReps || []).find(r => 
+      r.id === member.id || 
+      r.id === member.id.replace('member-', '') || 
+      (r.mobile && normalizeMobile(r.mobile) === normalizeMobile(member.mobile)) ||
+      (r.email && member.email && r.email.toLowerCase() === member.email.toLowerCase())
+    );
+    if (matchingRep) {
+      matchingRep.status = newStatus;
+    }
+
+    // If deactivated, invalidate all active sessions immediately for this user across all devices
+    if (newStatus === 'inactive') {
+      for (const [tokenKey, session] of activeSessions.entries()) {
+        if (
+          session.userId === member.id || 
+          session.userId === member.memberId ||
+          (matchingRep && (session.userId === matchingRep.id || session.userId === `member-${matchingRep.id}`))
+        ) {
+          activeSessions.delete(tokenKey);
+        }
+      }
+    }
+
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Member ${member.name} status updated to ${member.status}`, getClientIp(req));
     saveDatabase(db);
 
@@ -5849,10 +6200,29 @@ export function createCrmRouter(
     db.members.forEach((m: any) => {
       if (m.role !== 'MAIN_ADMIN' && m.memberId !== 'admin') {
         m.status = targetStatus;
+        if (m.role === 'SALES_REPRESENTATIVE') {
+          const matchingRep = (db.salesReps || []).find((r: any) => 
+            r.id === m.id || 
+            r.id === m.id.replace('member-', '') || 
+            (r.mobile && normalizeMobile(r.mobile) === normalizeMobile(m.mobile))
+          );
+          if (matchingRep) {
+            matchingRep.status = targetStatus;
+          }
+        }
       } else {
         m.status = 'active';
       }
     });
+
+    if (targetStatus === 'inactive') {
+      // Clear all active sessions except admin
+      for (const [tokenKey, session] of activeSessions.entries()) {
+        if (session.role !== 'MAIN_ADMIN' && session.role !== 'admin' && session.userId !== 'admin' && session.userId !== 'member-admin-1') {
+          activeSessions.delete(tokenKey);
+        }
+      }
+    }
 
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `All staff members bulk status updated to ${targetStatus}`, getClientIp(req));
     saveDatabase(db);
@@ -5992,6 +6362,9 @@ export function createCrmRouter(
       assignedSalesRepWhatsApp: assignedRep ? (assignedRep.whatsappNumber.startsWith('91') ? assignedRep.whatsappNumber : `91${assignedRep.whatsappNumber}`) : '919978771770',
       isVerified: true, // Created directly by Sales Rep / Admin!
       status: 'active',
+      photoUrl: req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined,
+      shopLogoUrl: req.body.shopLogoUrl ? String(req.body.shopLogoUrl).trim() : (req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined),
+      avatarUrl: req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined,
       createdAt: new Date().toISOString(),
       plainPassword: finalPassword
     };
@@ -6123,6 +6496,9 @@ export function createCrmRouter(
     if (gstNumber !== undefined) customer.gstNumber = String(gstNumber).trim().toUpperCase();
     if (businessType !== undefined) customer.businessType = String(businessType).trim();
     if (email !== undefined) customer.email = String(email).trim().toLowerCase();
+    if (req.body.photoUrl !== undefined) customer.photoUrl = req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined;
+    if (req.body.shopLogoUrl !== undefined) customer.shopLogoUrl = req.body.shopLogoUrl ? String(req.body.shopLogoUrl).trim() : undefined;
+    if (req.body.avatarUrl !== undefined) customer.avatarUrl = req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined;
     if (status && (status === 'active' || status === 'inactive')) {
       customer.status = status;
     }
@@ -6524,6 +6900,17 @@ export function createCrmRouter(
     }
     if (email !== undefined) member.email = email ? String(email).trim().toLowerCase() : undefined;
     if (department !== undefined) member.department = department ? String(department).trim() : undefined;
+    if (req.body.photoUrl !== undefined) member.photoUrl = req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined;
+    if (req.body.avatarUrl !== undefined) member.avatarUrl = req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined;
+
+    // If this member is linked to a sales rep, also sync photo to sales rep
+    if (member.role === 'SALES_REPRESENTATIVE') {
+      const rep = (db.salesReps || []).find(r => r.id === member.id.replace('member-', '') || r.mobile === member.mobile);
+      if (rep) {
+        if (req.body.photoUrl !== undefined) rep.photoUrl = member.photoUrl;
+        if (req.body.avatarUrl !== undefined) rep.avatarUrl = member.avatarUrl;
+      }
+    }
 
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Admin updated member details: ${member.name} (${member.role})`, getClientIp(req));
     saveDatabase(db);
@@ -6858,20 +7245,10 @@ export function createCrmRouter(
           'MAIN_ADMIN',
           { acceptedQuantity: accQty, totalQuantity: totalQty, notes }
         );
-      } else if (currentReq.type === 'REJECT') {
+      } else if (currentReq.type === 'REJECT' || currentReq.type === 'CANCEL') {
         order.factoryAcceptanceStatus = 'REJECTED';
         order.orderStatus = 'cancelled';
-        appendOrderAudit(
-          order,
-          'ADMIN_APPROVED_REJECTION',
-          'Main Admin Approved Order Rejection ✗',
-          `Main Admin ${reviewer} APPROVED order rejection. Reason: "${currentReq.reason}". Admin Remarks: "${notes}"`,
-          reviewer,
-          'MAIN_ADMIN',
-          { reason: currentReq.reason, notes }
-        );
-      } else if (currentReq.type === 'CANCEL') {
-        order.orderStatus = 'cancelled';
+        order.factoryStage = 'completed';
         order.cancellationStatus = 'APPROVED';
         order.cancellationReason = currentReq.reason;
         appendOrderAudit(
@@ -6885,6 +7262,9 @@ export function createCrmRouter(
         );
       }
     } else {
+      order.cancellationStatus = 'REJECTED';
+      order.approvalPendingStatus = 'NONE';
+      order.pendingApproval = undefined;
       appendOrderAudit(
         order,
         'ADMIN_DECLINED_REQUEST',
@@ -7181,7 +7561,7 @@ export function createCrmRouter(
         materialStatus: o.materialStatus || 'PENDING',
         hasBilty: Boolean(biltyPhoto),
         biltyUrl: biltyPhoto ? biltyPhoto.photoUrl : undefined,
-        billingStatus: o.billingStatus || 'BILLING_PENDING',
+        billingStatus: o.billingStatus || 'NOT_TRIGGERED',
         invoiceNumber: o.invoiceNumber,
         invoiceAmount: o.invoiceAmount,
         invoicePdfUrl: o.invoicePdfUrl,

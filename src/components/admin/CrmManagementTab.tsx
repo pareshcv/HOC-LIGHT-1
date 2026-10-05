@@ -33,7 +33,10 @@ import {
   Wrench
 } from 'lucide-react';
 import { EnquiryReminderModal } from '../EnquiryReminderModal';
+import { sortByOldestFirst, getItemTimestamp } from '../../utils/pipelineDateUtils';
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
+import { PhotoUploadInput } from '../common/PhotoUploadInput';
+import { UserAvatar } from '../common/UserAvatar';
 
 export const CrmManagementTab: React.FC = () => {
   const [stats, setStats] = useState<CrmStats | null>(null);
@@ -254,7 +257,7 @@ export const CrmManagementTab: React.FC = () => {
   const [orderRepFilter, setOrderRepFilter] = useState('ALL');
   const [orderCustomerFilter, setOrderCustomerFilter] = useState('ALL');
   const [orderStatusFilter, setOrderStatusFilter] = useState('ALL');
-  const [orderSortBy, setOrderSortBy] = useState<'newest' | 'oldest' | 'customer_asc' | 'rep_asc' | 'qty_desc'>('newest');
+  const [orderSortBy, setOrderSortBy] = useState<'oldest' | 'newest' | 'customer_asc' | 'rep_asc' | 'qty_desc'>('oldest');
 
   // Extract unique customer/party list from orders
   const uniqueOrderCustomers = React.useMemo(() => {
@@ -344,7 +347,10 @@ export const CrmManagementTab: React.FC = () => {
       return true;
     }).sort((a, b) => {
       if (orderSortBy === 'oldest') {
-        return new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+        return sortByOldestFirst(a, b);
+      }
+      if (orderSortBy === 'newest') {
+        return getItemTimestamp(b) - getItemTimestamp(a);
       }
       if (orderSortBy === 'customer_asc') {
         const nameA = (a.customerShopName || a.shopName || '').toLowerCase();
@@ -361,12 +367,12 @@ export const CrmManagementTab: React.FC = () => {
         const qtyB = b.totalOrderedQty || parseInt(String(b.totalQuantity), 10) || 0;
         return qtyB - qtyA;
       }
-      // Default: newest
-      return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+      // Default: oldest (FIFO)
+      return sortByOldestFirst(a, b);
     });
   }, [orders, orderSearchQuery, orderRepFilter, orderCustomerFilter, orderStatusFilter, orderSortBy]);
 
-  const hasActiveOrderFilters = orderSearchQuery.trim() !== '' || orderRepFilter !== 'ALL' || orderCustomerFilter !== 'ALL' || orderStatusFilter !== 'ALL' || orderSortBy !== 'newest';
+  const hasActiveOrderFilters = orderSearchQuery.trim() !== '' || orderRepFilter !== 'ALL' || orderCustomerFilter !== 'ALL' || orderStatusFilter !== 'ALL' || orderSortBy !== 'oldest';
 
   const resetOrderFilters = () => {
     setOrderSearchQuery('');
@@ -387,8 +393,12 @@ export const CrmManagementTab: React.FC = () => {
     email: '',
     city: 'Surat',
     monthlyTarget: 30,
+    monthlyInquiryTarget: 50,
+    monthlyOrderTarget: 20,
+    monthlyAmountTarget: 500000,
     password: '',
-    status: 'active' as 'active' | 'inactive'
+    status: 'active' as 'active' | 'inactive',
+    photoUrl: ''
   });
 
   // Customer Filters & Reassign Modal
@@ -469,8 +479,12 @@ export const CrmManagementTab: React.FC = () => {
       email: '',
       city: 'Surat',
       monthlyTarget: 30,
+      monthlyInquiryTarget: 50,
+      monthlyOrderTarget: 20,
+      monthlyAmountTarget: 500000,
       password: 'rep123',
-      status: 'active'
+      status: 'active',
+      photoUrl: ''
     });
     setIsRepModalOpen(true);
   };
@@ -485,8 +499,12 @@ export const CrmManagementTab: React.FC = () => {
       email: rep.email,
       city: rep.city,
       monthlyTarget: rep.monthlyTarget || 30,
+      monthlyInquiryTarget: rep.monthlyInquiryTarget || 50,
+      monthlyOrderTarget: rep.monthlyOrderTarget || 20,
+      monthlyAmountTarget: rep.monthlyAmountTarget || 500000,
       password: '',
-      status: rep.status
+      status: rep.status,
+      photoUrl: rep.photoUrl || rep.avatarUrl || ''
     });
     setIsRepModalOpen(true);
   };
@@ -829,7 +847,9 @@ export const CrmManagementTab: React.FC = () => {
                   <th className="p-3">City / Territory</th>
                   <th className="p-3">Assigned Customers</th>
                   <th className="p-3">Inquiries & Converted</th>
-                  <th className="p-3">Monthly Target</th>
+                  <th className="p-3">Inquiry Target</th>
+                  <th className="p-3">Order Target</th>
+                  <th className="p-3">Revenue Target</th>
                   <th className="p-3">Status</th>
                   <th className="p-3 text-right">Actions</th>
                 </tr>
@@ -839,14 +859,45 @@ export const CrmManagementTab: React.FC = () => {
                   const repCusts = customers.filter(c => c.assignedSalesRepId === rep.id).length;
                   const repInqs = inquiries.filter(i => i.salesRepId === rep.id);
                   const converted = repInqs.filter(i => i.status === 'converted').length;
-                  const target = rep.monthlyTarget || 30;
-                  const progress = Math.min(100, Math.round((converted / target) * 100));
+                  const repOrdersList = orders.filter(o => o.salesRepId === rep.id || (o as any).assignedSalesRepId === rep.id || (rep.mobile && o.customerMobile === rep.mobile));
+                  
+                  const repBilledRevenue = repOrdersList.reduce((sum, ord) => {
+                    let amt = 0;
+                    if (ord.invoiceAmount && typeof ord.invoiceAmount === 'number' && ord.invoiceAmount > 0) {
+                      amt = ord.invoiceAmount;
+                    } else if ((ord as any).finalInvoiceAmount && typeof (ord as any).finalInvoiceAmount === 'number' && (ord as any).finalInvoiceAmount > 0) {
+                      amt = (ord as any).finalInvoiceAmount;
+                    } else if ((ord as any).billedAmount && typeof (ord as any).billedAmount === 'number' && (ord as any).billedAmount > 0) {
+                      amt = (ord as any).billedAmount;
+                    } else if (Array.isArray(ord.deliveryParts) && ord.deliveryParts.length > 0) {
+                      const partsTotal = ord.deliveryParts.reduce((pSum: number, part: any) => pSum + (Number(part.invoiceAmount) || 0), 0);
+                      if (partsTotal > 0) amt = partsTotal;
+                    }
+                    // Unbilled orders contribute strictly 0 to revenue
+                    return sum + amt;
+                  }, 0);
+
+                  const inquiryTgt = rep.monthlyInquiryTarget || 50;
+                  const orderTgt = rep.monthlyOrderTarget || 20;
+                  const amountTgt = rep.monthlyAmountTarget || 500000;
 
                   return (
                     <tr key={rep.id} className="hover:bg-slate-50/60 transition-colors">
                       <td className="p-3">
-                        <div className="font-bold text-slate-900">{rep.name}</div>
-                        <div className="text-[11px] text-slate-400">{rep.email}</div>
+                        <div className="flex items-center gap-3">
+                          <UserAvatar
+                            src={rep.photoUrl || rep.avatarUrl}
+                            name={rep.name}
+                            size="md"
+                            status={rep.status}
+                            className="shrink-0"
+                          />
+                          <div>
+                            <div className="font-bold text-slate-900">{rep.name}</div>
+                            <div className="text-[11px] text-slate-400">{rep.email}</div>
+                            <div className="text-[10px] text-amber-600 font-bold mt-0.5">🔑 Pass: {rep.plainPassword || 'rep123'}</div>
+                          </div>
+                        </div>
                       </td>
                       <td className="p-3 font-mono font-semibold text-slate-700">
                         {rep.employeeId}
@@ -866,13 +917,24 @@ export const CrmManagementTab: React.FC = () => {
                         <span className="font-semibold text-slate-900">{repInqs.length}</span> Inquiries
                         <span className="text-emerald-600 font-bold ml-1">({converted} Won)</span>
                       </td>
-                      <td className="p-3 min-w-[120px]">
-                        <div className="flex justify-between text-[11px] mb-1">
-                          <span>{converted}/{target}</span>
-                          <span className="font-bold">{progress}%</span>
+                      <td className="p-3">
+                        <div className="font-semibold text-slate-800">
+                          🔍 {repInqs.length} / <span className="text-slate-500">{inquiryTgt}</span>
                         </div>
-                        <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                          <div className="bg-amber-500 h-1.5 rounded-full" style={{ width: `${progress}%` }} />
+                        <div className="text-[10px] text-slate-400">Inquiry Target</div>
+                      </td>
+                      <td className="p-3">
+                        <div className="font-semibold text-slate-800">
+                          📦 {repOrdersList.length} / <span className="text-slate-500">{orderTgt}</span>
+                        </div>
+                        <div className="text-[10px] text-slate-400">Order Target</div>
+                      </td>
+                      <td className="p-3">
+                        <div className="font-bold text-indigo-700 font-mono">
+                          ₹{repBilledRevenue.toLocaleString()}
+                        </div>
+                        <div className="text-[10px] text-slate-500 font-mono">
+                          Tgt: ₹{amountTgt.toLocaleString()}
                         </div>
                       </td>
                       <td className="p-3">
@@ -982,8 +1044,19 @@ export const CrmManagementTab: React.FC = () => {
                   filteredCustomers.map((cust) => (
                     <tr key={cust.id} className="hover:bg-slate-50/60 transition-colors">
                       <td className="p-3">
-                        <div className="font-bold text-slate-900">{cust.shopName}</div>
-                        <div className="text-[11px] text-slate-500">{cust.fullName}</div>
+                        <div className="flex items-center gap-2.5">
+                          <UserAvatar
+                            src={cust.photoUrl || cust.shopLogoUrl}
+                            name={cust.shopName}
+                            size="md"
+                            status={cust.status}
+                            className="shrink-0"
+                          />
+                          <div>
+                            <div className="font-bold text-slate-900">{cust.shopName}</div>
+                            <div className="text-[11px] text-slate-500">{cust.fullName}</div>
+                          </div>
+                        </div>
                       </td>
                       <td className="p-3">
                         <div className="font-mono text-slate-800">+91 {cust.mobile}</div>
@@ -1100,7 +1173,7 @@ export const CrmManagementTab: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  inquiries.map((inq) => (
+                  inquiries.slice().sort(sortByOldestFirst).map((inq) => (
                     <tr key={inq.id} className="hover:bg-slate-50/60 transition-colors">
                       <td className="p-3 font-mono text-[11px] text-slate-500">
                         {inq.date || inq.createdAt?.slice(0, 10)} {inq.time}
@@ -1580,164 +1653,229 @@ export const CrmManagementTab: React.FC = () => {
       {/* SALES REPRESENTATIVE MODAL (CREATE / EDIT) */}
       {isRepModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-                <Briefcase className="w-4 h-4 text-amber-600" />
-                <span>{editingRep ? 'Edit Sales Representative' : 'Add New Sales Representative'}</span>
-              </h3>
+          <div className="w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh]">
+            {/* Modal Header */}
+            <div className="bg-slate-950 text-white p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2">
+                <Briefcase className="w-5 h-5 text-amber-400" />
+                <div>
+                  <h3 className="font-bold text-sm text-white">
+                    {editingRep ? 'Edit Sales Representative' : 'Add New Sales Representative'}
+                  </h3>
+                  <p className="text-[10px] text-amber-400 mt-0.5">
+                    Configure staff identity, reference directory and target quotas.
+                  </p>
+                </div>
+              </div>
               <button
                 onClick={() => setIsRepModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700 text-lg"
+                className="p-1.5 text-slate-400 hover:text-white transition-colors cursor-pointer text-sm"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={handleSaveRep} className="space-y-3 text-xs">
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">
-                  Representative Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Paresh V. (Head of Sales)"
-                  value={repForm.name}
-                  onChange={(e) => setRepForm({ ...repForm, name: e.target.value })}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none text-sm"
-                />
-              </div>
+            {/* Modal Body */}
+            <form onSubmit={handleSaveRep} className="p-6 space-y-5 overflow-y-auto flex-1 text-xs">
+              {/* SECTION 1: Personal & Territory Info */}
+              <div className="space-y-3">
+                <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                  1. Profile Identity & Territory
+                </span>
 
-              <div className="grid grid-cols-2 gap-3">
+                {/* Sales Rep Photo Upload */}
+                <PhotoUploadInput
+                  label="Representative Photo (સેલ્સ રિપ્રેઝન્ટેટિવ ફોટો)"
+                  subLabel="Upload profile photo (Optional)"
+                  value={repForm.photoUrl}
+                  onChange={(url) => setRepForm({ ...repForm, photoUrl: url })}
+                />
+                
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">
-                    Employee ID *
+                    Representative Full Name *
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. HOC-SR-104"
-                    value={repForm.employeeId}
-                    onChange={(e) => setRepForm({ ...repForm, employeeId: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none font-mono"
+                    placeholder="e.g. Paresh V. (Head of Sales)"
+                    value={repForm.name}
+                    onChange={(e) => setRepForm({ ...repForm, name: e.target.value })}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
                   />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Employee ID *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. HOC-SR-104"
+                      value={repForm.employeeId}
+                      onChange={(e) => setRepForm({ ...repForm, employeeId: e.target.value })}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Reference ID (10-Digit Mobile) *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      maxLength={10}
+                      placeholder="e.g. 9727477761"
+                      value={repForm.mobile}
+                      onChange={(e) => setRepForm({ ...repForm, mobile: e.target.value.replace(/[^0-9]/g, '') })}
+                      className="w-full px-3.5 py-2.5 bg-amber-50/40 border border-amber-200 rounded-xl text-xs text-amber-900 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Email Address
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="rep@hoclighting.com"
+                      value={repForm.email}
+                      onChange={(e) => setRepForm({ ...repForm, email: e.target.value })}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      City / Territory
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Surat"
+                      value={repForm.city}
+                      onChange={(e) => setRepForm({ ...repForm, city: e.target.value })}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
+                    />
+                  </div>
                 </div>
 
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">
-                    Reference ID (10-Digit Mobile) *
+                    WhatsApp Routing Number (Optional)
                   </label>
                   <input
                     type="tel"
-                    required
-                    maxLength={10}
-                    placeholder="e.g. 9727477761"
-                    value={repForm.mobile}
-                    onChange={(e) => setRepForm({ ...repForm, mobile: e.target.value.replace(/[^0-9]/g, '') })}
-                    className="w-full px-3 py-1.5 border border-amber-300 bg-amber-50/50 rounded-lg outline-none font-mono font-bold text-amber-900"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    WhatsApp Routing Number
-                  </label>
-                  <input
-                    type="tel"
-                    placeholder="Default uses Mobile"
+                    placeholder="Default uses Mobile (Leave blank if same)"
                     value={repForm.whatsappNumber}
                     onChange={(e) => setRepForm({ ...repForm, whatsappNumber: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="rep@hoclighting.com"
-                    value={repForm.email}
-                    onChange={(e) => setRepForm({ ...repForm, email: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    City / Territory
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Surat / Ahmedabad"
-                    value={repForm.city}
-                    onChange={(e) => setRepForm({ ...repForm, city: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none"
-                  />
-                </div>
+              {/* SECTION 2: Monthly Performance Targets */}
+              <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <span className="text-[10px] font-black uppercase text-indigo-500 tracking-wider block">
+                  2. Monthly Target Quotas Setup
+                </span>
 
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Monthly Target (Inquiries/Orders)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={repForm.monthlyTarget}
-                    onChange={(e) => setRepForm({ ...repForm, monthlyTarget: Number(e.target.value) })}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none"
-                  />
-                </div>
-              </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Inquiries Target *
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={repForm.monthlyInquiryTarget}
+                      onChange={(e) => setRepForm({ ...repForm, monthlyInquiryTarget: Number(e.target.value) })}
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                    />
+                  </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    {editingRep ? 'Change Password (Leave blank to keep)' : 'Initial Password *'}
-                  </label>
-                  <input
-                    type="password"
-                    placeholder={editingRep ? 'Keep current password' : 'Enter password (e.g. rep123)'}
-                    value={repForm.password}
-                    onChange={(e) => setRepForm({ ...repForm, password: e.target.value })}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none"
-                  />
-                </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Orders Target *
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={repForm.monthlyOrderTarget}
+                      onChange={(e) => setRepForm({ ...repForm, monthlyOrderTarget: Number(e.target.value) })}
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                    />
+                  </div>
 
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Status
-                  </label>
-                  <select
-                    value={repForm.status}
-                    onChange={(e) => setRepForm({ ...repForm, status: e.target.value as any })}
-                    className="w-full px-3 py-1.5 border border-slate-300 rounded-lg outline-none bg-white"
-                  >
-                    <option value="active">Active (Can accept Reference IDs)</option>
-                    <option value="inactive">Inactive</option>
-                  </select>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Amount Target (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={repForm.monthlyAmountTarget}
+                      onChange={(e) => setRepForm({ ...repForm, monthlyAmountTarget: Number(e.target.value) })}
+                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              {/* SECTION 3: Security & Login Configuration */}
+              <div className="space-y-3">
+                <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
+                  3. Security & Portal Access
+                </span>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      {editingRep ? 'Change Password (Blank to keep)' : 'Initial Password *'}
+                    </label>
+                    <input
+                      type="password"
+                      placeholder={editingRep ? 'Keep current' : 'e.g. rep123'}
+                      value={repForm.password}
+                      onChange={(e) => setRepForm({ ...repForm, password: e.target.value })}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Account Status
+                    </label>
+                    <select
+                      value={repForm.status}
+                      onChange={(e) => setRepForm({ ...repForm, status: e.target.value as any })}
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all cursor-pointer select"
+                    >
+                      <option value="active">Active (Can accept Clients)</option>
+                      <option value="inactive">Inactive / Deactivated</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer Actions */}
+              <div className="flex justify-end gap-2 pt-4 border-t border-slate-100 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsRepModalOpen(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-lg font-semibold hover:bg-slate-50"
+                  className="px-5 py-2.5 border border-slate-200 text-slate-700 rounded-xl font-bold hover:bg-slate-50 cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg shadow"
+                  className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl cursor-pointer transition-all shadow-md shadow-amber-500/10 flex items-center gap-1.5"
                 >
-                  {editingRep ? 'Save Updates' : 'Create Sales Representative'}
+                  <span>{editingRep ? 'Save Changes' : 'Create Representative'}</span>
                 </button>
               </div>
             </form>
@@ -1834,9 +1972,13 @@ export const CrmManagementTab: React.FC = () => {
               {/* Modal Header */}
               <div className="flex items-center justify-between pb-3 border-b border-slate-200">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-800 font-bold flex items-center justify-center text-lg">
-                    {rep.name.charAt(0)}
-                  </div>
+                  <UserAvatar
+                    src={rep.photoUrl || rep.avatarUrl}
+                    name={rep.name}
+                    size="lg"
+                    status={rep.status}
+                    className="shrink-0"
+                  />
                   <div>
                     <h3 className="font-bold text-slate-900 text-lg flex items-center gap-2">
                       <span>{rep.name}</span>

@@ -547,11 +547,16 @@ export interface EnquiryRecord {
   shareInstructions?: string;
   inquiryPiRequired?: boolean;
   inquiryPiInstructions?: string;
-  inquiryPiStatus?: 'NONE' | 'PENDING' | 'GENERATED';
+  inquiryPiStatus?: 'NONE' | 'PENDING' | 'GENERATED' | 'VERIFIED' | 'ACCEPTED' | 'REJECTED';
   inquiryPiFileUrl?: string;
   inquiryPiFileName?: string;
   inquiryPiDate?: string;
   inquiryPiNotes?: string;
+  inquiryPiVerifiedAt?: string;
+  inquiryPiVerifiedBy?: string;
+  inquiryPiRejectionReason?: string;
+  inquiryPiRejectedAt?: string;
+  inquiryPiRejectedBy?: string;
   orderInstructions?: string;
   inquiryItems?: (OrderItem | InquiryItemRow)[];
   
@@ -592,6 +597,11 @@ export interface SalesRepresentative {
   passwordHash?: string;
   plainPassword?: string;
   monthlyTarget: number;
+  monthlyInquiryTarget?: number;
+  monthlyOrderTarget?: number;
+  monthlyAmountTarget?: number;
+  photoUrl?: string;
+  avatarUrl?: string;
   createdAt: string;
 }
 
@@ -617,6 +627,9 @@ export interface Customer {
   assignedSalesRepWhatsApp: string;
   isVerified: boolean;
   status: 'active' | 'inactive';
+  photoUrl?: string;
+  shopLogoUrl?: string;
+  avatarUrl?: string;
   createdAt: string;
   lastLogin?: string;
   isTestAccount?: boolean;
@@ -747,9 +760,12 @@ export interface OrderRecord {
   inquiryPiFileName?: string;
   factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'billing' | 'dispatch' | 'completed';
   factoryPhotos?: FactoryPhoto[];
-  billingStatus?: 'BILLING_PENDING' | 'BILLING_COMPLETED';
+  billingStatus?: 'NOT_TRIGGERED' | 'BILLING_PENDING' | 'BILLING_COMPLETED';
   invoiceNumber?: string;
   invoiceAmount?: number;
+  finalInvoiceAmount?: number;
+  billedAmount?: number;
+  totalAmount?: number;
   invoicePdfUrl?: string;
   deliveryParts?: DeliveryPart[];
   cancellationStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -778,7 +794,8 @@ export interface OrderRecord {
   materialNotes?: string;
   productionStatus?: 'PENDING' | 'STARTED' | 'COMPLETED' | 'MATERIAL_ISSUED';
   qcStatus?: 'PENDING' | 'PASSED' | 'REJECTED';
-  stockJournalStatus?: 'PENDING' | 'POSTED';
+  stockJournalStatus?: 'PENDING' | 'POSTED' | 'NOT_APPLICABLE' | 'NONE';
+  stockJournalQuantity?: number;
   parcelLabelPhoto?: string;
   biltyPhoto?: string;
   lrNumber?: string;
@@ -900,6 +917,11 @@ export interface StockGeneralItem {
   consumedQuantity: number;
   balanceQuantity: number;
   updatedAt: string;
+  quantity?: number;
+  status?: string;
+  date?: string;
+  createdAt?: string;
+  productModel?: string;
 }
 
 export type MemberRole = 
@@ -921,6 +943,8 @@ export interface MemberUser {
   status: 'active' | 'inactive';
   passwordHash?: string;
   plainPassword?: string;
+  photoUrl?: string;
+  avatarUrl?: string;
   createdAt: string;
   lastLogin?: string;
 }

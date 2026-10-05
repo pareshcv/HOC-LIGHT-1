@@ -67,17 +67,17 @@ export const AdminOrderRequestsTab: React.FC = () => {
           }
         });
 
-        // Sort: pending first, then by date descending
+        // Sort: pending first, then by date oldest first (FIFO)
         allReqs.sort((a, b) => {
           if (a.status === 'PENDING' && b.status !== 'PENDING') return -1;
           if (a.status !== 'PENDING' && b.status === 'PENDING') return 1;
-          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
         });
 
         allApprovals.sort((a, b) => {
           if (a.status === 'PENDING' && b.status !== 'PENDING') return -1;
           if (a.status !== 'PENDING' && b.status === 'PENDING') return 1;
-          return new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime();
+          return new Date(a.requestedAt).getTime() - new Date(b.requestedAt).getTime();
         });
 
         setRequests(allReqs);
