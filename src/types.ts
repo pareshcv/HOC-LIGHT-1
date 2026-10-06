@@ -675,6 +675,7 @@ export interface OrderItem {
   currentStage?: string;
   orderedQuantity?: number;
   issuedQuantity?: number;
+  actualIssuedQty?: number;
   actualQuantity?: number;
   readyStockQty?: number;
   toManufactureQty?: number;

@@ -3,6 +3,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types';
+import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { 
   ArrowLeft, 
@@ -258,41 +259,44 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const orderTypeLabel = isSkd ? 'SKD ORDER' : 'FINISHED ORDER';
 
   // Calculate items summary (Active non-rejected items only)
-  const totalOrderedQty = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected').reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
-  const acceptedQty = order.acceptedQuantity !== undefined ? order.acceptedQuantity : totalOrderedQty;
+  const activeItems = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected');
+  const totalOrderedQty = activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
+  
+  const deliverableQty = calculateOrderDeliverableQty(order);
+  const acceptedQty = calculateOrderAcceptedQty(order);
   const balanceQty = order.balanceQuantity !== undefined ? order.balanceQuantity : 0;
 
-  // Pipeline milestone steps (Separate for SKD vs Finished, with Billing stage between Packaging and Dispatch)
+  // Pipeline milestone steps (Separate for SKD vs Finished, with Billing stage between QC Inspection and Packing)
   const milestones = isSkd ? [
     { key: 'placed', label: 'Order Placed', done: true, date: `${order.date} ${order.time}` },
     { 
       key: 'pi', 
-      label: 'PI Commercials', 
+      label: 'PI Commercial', 
       done: order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED',
       active: order.piRequired && (order.piStatus === 'PI_PENDING' || order.piStatus === 'PI_VERIFICATION_PENDING' || order.piStatus === 'PI_REVISION_REQUIRED'),
       date: order.currentApprovedPi ? new Date(order.currentApprovedPi.createdAt).toLocaleDateString() : undefined
     },
     { 
       key: 'material', 
-      label: 'Store Material Issue', 
+      label: 'Store Materials', 
       done: order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED',
       active: order.materialStatus === 'REQUESTED' || order.materialStatus === 'PENDING'
-    },
-    { 
-      key: 'packing', 
-      label: 'Packaging', 
-      done: order.factoryStage === 'billing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.billingStatus === 'BILLING_COMPLETED',
-      active: order.factoryStage === 'packing' || order.factoryStage === 'packed'
     },
     {
       key: 'billing',
       label: 'Billing',
-      done: order.billingStatus === 'BILLING_COMPLETED' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
-      active: order.factoryStage === 'billing'
+      done: order.billingStatus === 'BILLING_COMPLETED' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      active: order.billingStatus === 'BILLING_PENDING' || order.factoryStage === 'billing'
+    },
+    { 
+      key: 'packing', 
+      label: 'Packing', 
+      done: order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed',
+      active: order.factoryStage === 'packing' || order.factoryStage === 'packed'
     },
     { 
       key: 'dispatch', 
-      label: 'Dispatched & Bilty', 
+      label: 'Dispatch and Bilty', 
       done: order.orderStatus === 'dispatched' || order.orderStatus === 'completed' || order.factoryStage === 'completed',
       active: order.factoryStage === 'dispatch'
     }
@@ -300,7 +304,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     { key: 'placed', label: 'Order Placed', done: true, date: `${order.date} ${order.time}` },
     { 
       key: 'pi', 
-      label: 'PI Commercials', 
+      label: 'PI Commercial', 
       done: order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED',
       active: order.piRequired && (order.piStatus === 'PI_PENDING' || order.piStatus === 'PI_VERIFICATION_PENDING' || order.piStatus === 'PI_REVISION_REQUIRED'),
       date: order.currentApprovedPi ? new Date(order.currentApprovedPi.createdAt).toLocaleDateString() : undefined
@@ -326,30 +330,30 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     { 
       key: 'production', 
       label: 'Production Line', 
-      done: order.productionStatus === 'COMPLETED' || order.factoryStage === 'qc_inspection' || order.factoryStage === 'packing' || order.factoryStage === 'billing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      done: order.productionStatus === 'COMPLETED' || order.factoryStage === 'qc_inspection' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
       active: order.productionStatus === 'STARTED' || order.factoryStage === 'in_production'
     },
     { 
       key: 'qc', 
       label: 'QC Inspection', 
-      done: order.qcStatus === 'PASSED' || order.factoryStage === 'packing' || order.factoryStage === 'billing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      done: order.qcStatus === 'PASSED' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
       active: order.qcStatus === 'PENDING' || order.factoryStage === 'qc_inspection'
-    },
-    { 
-      key: 'packing', 
-      label: 'Packaging', 
-      done: order.factoryStage === 'billing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.billingStatus === 'BILLING_COMPLETED',
-      active: order.factoryStage === 'packing' || order.factoryStage === 'packed'
     },
     {
       key: 'billing',
       label: 'Billing',
-      done: order.billingStatus === 'BILLING_COMPLETED' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
-      active: order.factoryStage === 'billing'
+      done: order.billingStatus === 'BILLING_COMPLETED' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      active: order.billingStatus === 'BILLING_PENDING' || order.factoryStage === 'billing'
+    },
+    { 
+      key: 'packing', 
+      label: 'Packing', 
+      done: order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed',
+      active: order.factoryStage === 'packing' || order.factoryStage === 'packed'
     },
     { 
       key: 'dispatch', 
-      label: 'Dispatched & Bilty', 
+      label: 'Dispatch and Bilty', 
       done: order.orderStatus === 'dispatched' || order.orderStatus === 'completed' || order.factoryStage === 'completed',
       active: order.factoryStage === 'dispatch'
     }
@@ -358,97 +362,104 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
       {/* Top Sticky Navigation Bar */}
-      <header className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 py-3 sm:px-6 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={onBack}
-            className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-all cursor-pointer flex items-center gap-1.5 text-xs font-bold"
-            title="Go back"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            <span className="hidden sm:inline">Back</span>
-          </button>
-          
-          <div className="h-5 w-px bg-slate-700 hidden sm:block" />
-
-          <div className="flex items-center gap-2">
-            <span className="font-mono font-black text-sm sm:text-base text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded-lg border border-amber-500/30">
-              #{order.masterOrderId || order.id}
-            </span>
-            {order.inquiryId && (
-              <span className="font-mono font-bold text-xs text-blue-300 bg-blue-500/15 px-2 py-1 rounded-lg border border-blue-500/30" title="Connected Origin Inquiry ID">
-                INQ: #{order.inquiryId}
+      <header className="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-3 py-2.5 sm:px-6">
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          {/* Top row on mobile: back button and Order ID badge */}
+          <div className="flex items-center justify-between w-full sm:w-auto gap-3">
+            <div className="flex items-center gap-2">
+              <button
+                onClick={onBack}
+                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-all cursor-pointer flex items-center gap-1 text-[11px] font-bold"
+                title="Go back"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back</span>
+              </button>
+              <div className="h-4 w-px bg-slate-700" />
+              <span className="font-mono font-black text-xs sm:text-sm text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
+                #{order.masterOrderId || order.id}
               </span>
-            )}
-            <span className="text-xs font-semibold text-slate-400 hidden md:inline">
-              • {order.customerShopName || order.shopName}
-            </span>
+            </div>
+            
+            {/* Print button for mobile */}
+            <div className="flex items-center gap-1.5 sm:hidden">
+              <button
+                onClick={handlePrint}
+                className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg transition-all cursor-pointer"
+                title="Print Order Summary"
+              >
+                <Printer className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-          {/* Status Badges */}
-          {order.isHold ? (
-            <span className="px-2.5 py-1 rounded-full text-xs font-black bg-rose-500 text-white animate-pulse flex items-center gap-1">
-              <PauseCircle className="w-3.5 h-3.5" />
-              ON HOLD
-            </span>
-          ) : (
-            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              ACTIVE
-            </span>
-          )}
+          {/* Badges and Actions Row */}
+          <div className="flex items-center gap-2 flex-wrap justify-between sm:justify-end w-full sm:w-auto">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {order.isHold ? (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500 text-white animate-pulse flex items-center gap-1">
+                  <PauseCircle className="w-3 h-3" />
+                  HOLD
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                  ACTIVE
+                </span>
+              )}
 
-          {order.approvalPendingStatus && order.approvalPendingStatus !== 'NONE' && (
-            <span className="px-2.5 py-1 rounded-full text-xs font-black bg-amber-500 text-slate-950 flex items-center gap-1">
-              <ShieldAlert className="w-3.5 h-3.5" />
-              APPROVAL PENDING
-            </span>
-          )}
+              {order.approvalPendingStatus && order.approvalPendingStatus !== 'NONE' && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-slate-950 flex items-center gap-1">
+                  <ShieldAlert className="w-3 h-3" />
+                  PENDING
+                </span>
+              )}
+            </div>
 
-          {/* Action: Hold or Resume */}
-          {order.isHold ? (
-            <button
-              onClick={() => setIsResumeModalOpen(true)}
-              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-            >
-              <PlayCircle className="w-4 h-4" />
-              <span>Resume Order</span>
-            </button>
-          ) : (
-            <button
-              onClick={() => setIsHoldModalOpen(true)}
-              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-            >
-              <PauseCircle className="w-4 h-4" />
-              <span>Hold Order</span>
-            </button>
-          )}
+            {/* Action Buttons */}
+            <div className="flex items-center gap-1.5">
+              {order.isHold ? (
+                <button
+                  onClick={() => setIsResumeModalOpen(true)}
+                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold rounded-lg flex items-center gap-1 shadow-sm transition-all cursor-pointer"
+                >
+                  <PlayCircle className="w-3 h-3" />
+                  <span>Resume</span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => setIsHoldModalOpen(true)}
+                  className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-bold rounded-lg flex items-center gap-1 shadow-sm transition-all cursor-pointer"
+                >
+                  <PauseCircle className="w-3 h-3" />
+                  <span>Hold</span>
+                </button>
+              )}
 
-          {/* Action: Request Cancellation */}
-          {order.orderStatus !== 'cancelled' && (
-            <button
-              onClick={() => setIsCancelModalOpen(true)}
-              className="px-3 py-1.5 bg-slate-800 hover:bg-rose-950 hover:text-rose-300 text-slate-300 text-xs font-bold rounded-xl border border-slate-700 transition-all cursor-pointer hidden sm:flex items-center gap-1"
-            >
-              <span>Cancel Request</span>
-            </button>
-          )}
+              {order.orderStatus !== 'cancelled' && (
+                <button
+                  onClick={() => setIsCancelModalOpen(true)}
+                  className="px-2.5 py-1 bg-slate-800 hover:bg-rose-950 hover:text-rose-300 text-slate-300 text-[10px] font-bold rounded-lg border border-slate-700 transition-all cursor-pointer flex items-center gap-1"
+                >
+                  <span>Cancel</span>
+                </button>
+              )}
 
-          {/* Print / Export Button */}
-          <button
-            onClick={handlePrint}
-            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl transition-all cursor-pointer"
-            title="Print Order Summary"
-          >
-            <Printer className="w-4 h-4" />
-          </button>
+              {/* Print Button for Desktop */}
+              <button
+                onClick={handlePrint}
+                className="hidden sm:p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg transition-all cursor-pointer"
+                title="Print Order Summary"
+              >
+                <Printer className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
         </div>
       </header>
 
       {/* Main Body */}
-      <main className="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-1.5 py-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         
         {/* HOLD ALERT BANNER */}
         {order.isHold && (
@@ -749,21 +760,24 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </div>
 
           <div className="overflow-x-auto scrollbar-thin touch-pan-x w-full">
-            <table className="w-full min-w-[650px] text-left border-collapse text-xs">
+            <table className="w-full min-w-[900px] text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-800/80 text-slate-300 border-b border-slate-800">
                   <th className="p-3 w-10 text-center font-semibold">#</th>
-                  <th className="p-3 min-w-[130px] font-semibold">Model No</th>
-                  <th className="p-3 min-w-[240px] font-semibold">Product Description</th>
-                  <th className="p-3 min-w-[160px] font-semibold">Configuration / CCT</th>
+                  <th className="p-3 min-w-[110px] font-semibold">Model No</th>
+                  <th className="p-3 min-w-[200px] font-semibold">Product Description</th>
+                  <th className="p-3 min-w-[150px] font-semibold">Configuration / CCT</th>
                   <th className="p-3 min-w-[90px] font-semibold text-right">Ordered Qty</th>
-                  <th className="p-3 min-w-[90px] font-semibold text-right">Accepted Qty</th>
-                  <th className="p-3 min-w-[120px] font-semibold text-right">Status</th>
+                  <th className="p-3 min-w-[120px] font-semibold text-right text-emerald-400">Total Finished Qty / Ready Stock</th>
+                  <th className="p-3 min-w-[120px] font-semibold text-right text-blue-400">Material Issued by Storekeeper</th>
+                  <th className="p-3 min-w-[120px] font-semibold text-right text-amber-400 font-extrabold">Total Acceptable Quantity</th>
+                  <th className="p-3 min-w-[100px] font-semibold text-right">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
                 {(order.items || []).map((it, idx) => {
-                  const isRej = Boolean(it.isRejected || it.status === 'rejected');
+                  const { ordQty, readyQty, issuedQty, deliverableQty: itemDeliverableQty, isRej } = calculateItemQuantities(it, isSkd);
+
                   return (
                     <tr 
                       key={idx} 
@@ -783,10 +797,16 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         {it.variant || 'Standard SKD Specification'}
                       </td>
                       <td className={`p-3 font-mono font-bold text-right ${isRej ? 'text-slate-500' : 'text-white'}`}>
-                        {it.quantity}{it.unit ? ` ${it.unit}` : ' pcs'}
+                        {ordQty}{it.unit ? ` ${it.unit}` : ' pcs'}
                       </td>
                       <td className="p-3 font-mono font-bold text-emerald-400 text-right">
-                        {isRej ? '-' : acceptedQty}
+                        {isRej ? '-' : `${readyQty} pcs`}
+                      </td>
+                      <td className="p-3 font-mono font-bold text-blue-400 text-right">
+                        {isRej ? '-' : `${issuedQty} pcs`}
+                      </td>
+                      <td className="p-3 font-mono font-black text-amber-400 text-right text-xs">
+                        {isRej ? '-' : `${itemDeliverableQty} pcs`}
                       </td>
                       <td className="p-3 text-right">
                         {isRej ? (
@@ -803,6 +823,38 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   );
                 })}
               </tbody>
+              <tfoot className="bg-slate-850 font-bold border-t border-slate-700 text-xs text-slate-300">
+                {(() => {
+                  const nonRejectedItems = (order.items || []).filter(it => !it.isRejected && it.status !== 'rejected' && !it.rejected);
+                  const sumOrdered = nonRejectedItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
+                  const sumReady = nonRejectedItems.reduce((acc, it) => acc + calculateItemQuantities(it, isSkd).readyQty, 0);
+                  const sumProduced = nonRejectedItems.reduce((acc, it) => acc + calculateItemQuantities(it, isSkd).issuedQty, 0);
+                  const sumDeliverable = nonRejectedItems.reduce((acc, it) => acc + calculateItemQuantities(it, isSkd).deliverableQty, 0);
+
+                  return (
+                    <tr>
+                      <td colSpan={4} className="p-3 text-slate-400 font-extrabold text-left uppercase tracking-wider">
+                        Total Sum Compilation (કુલ બિલિંગ સરવાળો):
+                      </td>
+                      <td className="p-3 font-mono font-bold text-right text-white">
+                        {sumOrdered} pcs
+                      </td>
+                      <td className="p-3 font-mono font-bold text-emerald-400 text-right">
+                        {sumReady} pcs
+                      </td>
+                      <td className="p-3 font-mono font-bold text-blue-400 text-right">
+                        {sumProduced} pcs
+                      </td>
+                      <td className="p-3 font-mono font-black text-amber-400 text-right text-xs">
+                        {sumDeliverable} pcs
+                      </td>
+                      <td className="p-3 text-right text-slate-400">
+                        {order.factoryStage ? order.factoryStage.toUpperCase().replace('_', ' ') : 'ACTIVE'}
+                      </td>
+                    </tr>
+                  );
+                })()}
+              </tfoot>
             </table>
           </div>
         </div>

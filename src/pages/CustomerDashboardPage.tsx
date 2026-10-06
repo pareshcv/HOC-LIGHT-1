@@ -303,11 +303,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
   const repWhatsAppUrl = `https://wa.me/${repWhatsApp}?text=${directRepWhatsAppMsg}`;
 
   return (
-    <div className="min-h-screen bg-slate-100 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-screen bg-slate-100 py-4 sm:py-8 px-1.5 sm:px-6 lg:px-8">
+      <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6">
 
         {/* Top Header Card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <UserAvatar
               src={currentUser.photoUrl || currentUser.shopLogoUrl}

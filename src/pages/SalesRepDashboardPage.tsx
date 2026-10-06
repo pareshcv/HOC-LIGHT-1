@@ -2468,27 +2468,49 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                               </div>
 
                               {/* Itemized Matrix & Estimate PI Block (Always visible for every inquiry) */}
-                              <div className="p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-xl text-xs flex flex-wrap items-center justify-between gap-2.5 text-slate-800 shadow-2xs">
-                                <div className="flex items-center gap-2 flex-wrap">
-                                  <FileText className="w-4 h-4 text-blue-700 shrink-0" />
-                                  <span className="font-bold text-blue-950">Estimate PI / Matrix:</span>
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
-                                    inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED'
-                                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
-                                      : estPi.requested || inq.inquiryPiRequired
-                                      ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                                      : 'bg-slate-100 text-slate-700 border border-slate-200'
-                                  }`}>
-                                    {inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED' ? 'PI Ready' : estPi.requested || inq.inquiryPiRequired ? 'Requested (Yes)' : 'Standard Inquiry'}
-                                  </span>
-                                  {estPi.terms && (
-                                    <span className="text-[11px] text-slate-600 italic">
-                                      Terms: "{estPi.terms}"
+                              <div className="p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-xl text-xs space-y-2 text-slate-800 shadow-2xs">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <FileText className="w-4 h-4 text-blue-700 shrink-0" />
+                                    <span className="font-bold text-blue-950">Estimate PI / Matrix:</span>
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
+                                      inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED'
+                                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                        : estPi.requested || inq.inquiryPiRequired
+                                        ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                                        : 'bg-slate-100 text-slate-700 border border-slate-200'
+                                    }`}>
+                                      {inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED' ? 'PI Ready' : estPi.requested || inq.inquiryPiRequired ? 'Requested (Yes)' : 'Standard Inquiry'}
                                     </span>
+                                  </div>
+
+                                  {/* If Estimate PI photo is attached by Accounts -> Placed directly on the right side of this row */}
+                                  {inq.inquiryPiFileUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openDocumentViewer({
+                                        url: inq.inquiryPiFileUrl!,
+                                        title: `Estimate Proforma Invoice - ${inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}`,
+                                        subtitle: `Model: ${inq.modelNumber} • Created: ${new Date(inq.createdAt).toLocaleDateString()}`,
+                                        customerName: inq.shopName || inq.customerShopName || inq.name,
+                                        documentType: 'PI'
+                                      })}
+                                      className="px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs shrink-0"
+                                      title="View Estimate Proforma Invoice in unified gallery viewer"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                      <span>View PI</span>
+                                    </button>
                                   )}
                                 </div>
 
-                                <div className="flex items-center gap-2 flex-wrap">
+                                {estPi.terms && (
+                                  <div className="text-[11px] text-slate-600 italic">
+                                    Terms: "{estPi.terms}"
+                                  </div>
+                                )}
+
+                                <div className="flex items-center gap-2 flex-wrap pt-0.5">
                                   <button
                                     type="button"
                                     onClick={() => setViewingPiInquiry(inq)}
@@ -2498,37 +2520,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                                     <FileText className="w-3.5 h-3.5" />
                                     <span>Itemized Matrix</span>
                                   </button>
-
-                                  {/* If Estimate PI photo is attached by Accounts */}
-                                  {inq.inquiryPiFileUrl && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => openDocumentViewer({
-                                          url: inq.inquiryPiFileUrl!,
-                                          title: `Estimate Proforma Invoice - ${inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}`,
-                                          subtitle: `Model: ${inq.modelNumber} • Created: ${new Date(inq.createdAt).toLocaleDateString()}`,
-                                          customerName: inq.shopName || inq.customerShopName || inq.name,
-                                          documentType: 'PI'
-                                        })}
-                                        className="px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
-                                        title="View Estimate Proforma Invoice in unified gallery viewer"
-                                      >
-                                        <Eye className="w-3.5 h-3.5" />
-                                        <span>View PI</span>
-                                      </button>
-
-                                      <button
-                                        type="button"
-                                        onClick={() => handleCopyPiPhotoAndOpenWhatsApp(inq, inq.inquiryPiFileUrl!)}
-                                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs hover:scale-[1.02]"
-                                        title="Copy photo to clipboard and open WhatsApp without description, ready to paste"
-                                      >
-                                        <Copy className="w-3.5 h-3.5" />
-                                        <span>Copy Photo & Open WhatsApp</span>
-                                      </button>
-                                    </>
-                                  )}
                                 </div>
                               </div>
                               {/* Inquiry PI Review & Verification Section (For Inquiries with PI Required) */}

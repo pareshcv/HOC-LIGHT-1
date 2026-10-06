@@ -733,23 +733,16 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
 
             <div className="space-y-2">
               <h2 className="text-2xl sm:text-3xl font-black text-red-500 tracking-wider uppercase">
-                Order Changes!
+                Order Changed Notice!
               </h2>
-              <h3 className="text-xl sm:text-2xl font-black text-amber-400 tracking-wide">
-                ઓર્ડર ચેન્જીસ
-              </h3>
             </div>
 
             <p className="text-slate-300 font-mono text-sm bg-slate-950 px-4 py-2 rounded-xl border border-slate-800">
-              Order ID / ઓર્ડર આઈડી: <strong className="text-white font-black">#{currentAlert.orderId}</strong>
+              Order ID: <strong className="text-white font-black">#{currentAlert.orderId}</strong>
             </p>
 
             <div className="text-xs text-slate-300 leading-relaxed font-semibold bg-red-950/20 p-4 border border-red-900/30 rounded-2xl">
-              અત્યારે આ ઓર્ડરમાં ચેન્જ કરવામાં આવ્યા છે. મહેરબાની કરીને ફેરફારો ચેક કરો. આગળ વધવા માટે 'OK' દબાવો.
-              <br />
-              <span className="block mt-2 text-[10px] text-slate-500 uppercase tracking-wider font-bold">
-                Admin has modified item specifications. You must acknowledge this alert to inspect the changes.
-              </span>
+              Admin or Sales Manager has modified item specifications for this order. Please inspect the changes before proceeding. Click 'OK' to acknowledge.
             </div>
 
             <button
@@ -762,7 +755,7 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
                 <span>ACKNOWLEDGING...</span>
               ) : (
                 <>
-                  <span>OK, ACCEPT & REVIEW / ઓકે</span>
+                  <span>OK, ACCEPT & REVIEW</span>
                   <ArrowRight className="w-4 h-4 animate-bounce-horizontal" />
                 </>
               )}

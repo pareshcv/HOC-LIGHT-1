@@ -5222,6 +5222,23 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    // Actual issued quantity becomes the new "toManufactureQty" of the order and its items!
+    if (order.materialIssuedQty !== undefined) {
+      order.toManufactureQty = order.materialIssuedQty;
+    }
+
+    if (Array.isArray(order.items)) {
+      order.items.forEach((it: any) => {
+        if (!it.isRejected && it.status !== 'rejected' && !it.rejected) {
+          if (it.issuedQuantity !== undefined) {
+            it.toManufactureQty = it.issuedQuantity;
+          } else if (it.actualIssuedQty !== undefined) {
+            it.toManufactureQty = it.actualIssuedQty;
+          }
+        }
+      });
+    }
+
     order.factoryStage = 'in_production';
     order.productionStatus = 'STARTED';
     (order as any).materialAcceptedByFactory = true;
@@ -5269,12 +5286,24 @@ export function createCrmRouter(
     const maxActive = activeItems.length > 0 
       ? activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0)
       : (order.totalOrderedQty || 100);
-    const pQty = Number(producedQuantity) || order.toManufactureQty || maxActive;
+    
+    // Force the produced quantity to match the material issued by the storekeeper!
+    const pQty = order.materialIssuedQty !== undefined ? order.materialIssuedQty : (order.toManufactureQty || maxActive);
     order.producedQty = pQty;
+
+    if (Array.isArray(order.items)) {
+      order.items.forEach((it: any) => {
+        if (!it.isRejected && it.status !== 'rejected' && !it.rejected) {
+          it.producedQuantity = it.issuedQuantity !== undefined ? it.issuedQuantity : (it.toManufactureQty !== undefined ? it.toManufactureQty : it.quantity);
+        }
+      });
+    }
+
     order.productionStatus = 'COMPLETED';
     order.factoryStage = 'qc_inspection';
     order.qcStatus = 'PENDING';
-    order.totalDeliverableQty = Math.min(maxActive, (order.readyStockQty || 0) + pQty);
+    order.totalDeliverableQty = (order.readyStockQty || 0) + pQty;
+    order.totalQuantity = `${order.totalDeliverableQty} Units`;
 
     // AUTOMATIC BILLING TRIGGER: Total deliverable quantity queued for Accounting Billing
     if (order.billingStatus !== 'BILLING_COMPLETED') {
@@ -5285,7 +5314,7 @@ export function createCrmRouter(
       order,
       'PRODUCTION_COMPLETE',
       'Production Assembly Complete → QC Inspection',
-      `Production completed: ${pQty} units manufactured + ${order.readyStockQty || 0} ready stock = ${order.totalDeliverableQty} Total Deliverable. Queued in Accounting Billing Pending and forwarded to QC.`,
+      `Production completed: ${pQty} units manufactured (equal to material issued by storekeeper) + ${order.readyStockQty || 0} ready stock = ${order.totalDeliverableQty} Total Deliverable. Queued in Accounting Billing Pending and forwarded to QC.`,
       updatedBy || 'Production Supervisor',
       'PRODUCTION_TEAM',
       { producedQuantity: pQty, totalDeliverableQty: order.totalDeliverableQty }
@@ -6107,7 +6136,10 @@ export function createCrmRouter(
 
   router.post('/members', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const { memberId, name, role, mobile, email, department, password, photoUrl, avatarUrl } = req.body;
+    const { 
+      memberId, name, role, mobile, email, department, password, photoUrl, avatarUrl, 
+      monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget 
+    } = req.body;
 
     if (!memberId || !name || !role || !password) {
       return res.status(400).json({ error: 'Member ID, Name, Role, and Password are required.' });
@@ -6117,6 +6149,11 @@ export function createCrmRouter(
     if (db.members.some(m => m.memberId.toLowerCase() === cleanMemberId.toLowerCase())) {
       return res.status(400).json({ error: 'A member with this Member ID already exists.' });
     }
+
+    const targetVal = role === 'SALES_REPRESENTATIVE' ? (Number(monthlyTarget) || 30) : 0;
+    const inquiryVal = role === 'SALES_REPRESENTATIVE' ? (Number(monthlyInquiryTarget) || 50) : 0;
+    const orderVal = role === 'SALES_REPRESENTATIVE' ? (Number(monthlyOrderTarget) || 20) : 0;
+    const amountVal = role === 'SALES_REPRESENTATIVE' ? (Number(monthlyAmountTarget) || 500000) : 0;
 
     const newMember: MemberUser = {
       id: `member-${Date.now()}`,
@@ -6131,10 +6168,45 @@ export function createCrmRouter(
       plainPassword: String(password).trim(),
       photoUrl: photoUrl ? String(photoUrl).trim() : undefined,
       avatarUrl: avatarUrl ? String(avatarUrl).trim() : undefined,
-      createdAt: new Date().toISOString()
-    };
+      createdAt: new Date().toISOString(),
+      monthlyTarget: targetVal,
+      monthlyInquiryTarget: inquiryVal,
+      monthlyOrderTarget: orderVal,
+      monthlyAmountTarget: amountVal
+    } as any;
 
     db.members.push(newMember);
+
+    // If role is SALES_REPRESENTATIVE, also sync/create a matching entry in db.salesReps
+    if (role === 'SALES_REPRESENTATIVE') {
+      if (!db.salesReps) db.salesReps = [];
+      const cleanMobile = String(mobile || '').replace(/[^0-9]/g, '');
+      const existingRep = db.salesReps.find(r => normalizeMobile(r.mobile) === cleanMobile || r.id === newMember.id.replace('member-', ''));
+      if (!existingRep) {
+        const cleanWhatsApp = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile}`;
+        const newRep = {
+          id: newMember.id.replace('member-', ''),
+          name: newMember.name,
+          employeeId: cleanMemberId.toUpperCase(),
+          mobile: cleanMobile,
+          whatsappNumber: cleanWhatsApp,
+          email: newMember.email || `${cleanMemberId.toLowerCase()}@lactoenterprise.com`,
+          city: 'Surat',
+          status: 'active',
+          passwordHash: newMember.passwordHash,
+          plainPassword: newMember.plainPassword,
+          monthlyTarget: targetVal,
+          monthlyInquiryTarget: inquiryVal,
+          monthlyOrderTarget: orderVal,
+          monthlyAmountTarget: amountVal,
+          photoUrl: newMember.photoUrl,
+          avatarUrl: newMember.avatarUrl,
+          createdAt: newMember.createdAt
+        };
+        db.salesReps.push(newRep as any);
+      }
+    }
+
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Created Member: ${newMember.name} (${newMember.role})`, getClientIp(req));
     saveDatabase(db);
 
@@ -6880,7 +6952,10 @@ export function createCrmRouter(
   router.put('/members/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { name, role, mobile, email, department } = req.body;
+    const { 
+      name, role, mobile, email, department, 
+      monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget 
+    } = req.body;
 
     const member = (db.members || []).find(m => m.id === id || m.memberId === id);
     if (!member) {
@@ -6902,13 +6977,37 @@ export function createCrmRouter(
     if (department !== undefined) member.department = department ? String(department).trim() : undefined;
     if (req.body.photoUrl !== undefined) member.photoUrl = req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined;
     if (req.body.avatarUrl !== undefined) member.avatarUrl = req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined;
+    if (monthlyTarget !== undefined) {
+      (member as any).monthlyTarget = Number(monthlyTarget) || 0;
+    }
+    if (monthlyInquiryTarget !== undefined) {
+      (member as any).monthlyInquiryTarget = Number(monthlyInquiryTarget) || 0;
+    }
+    if (monthlyOrderTarget !== undefined) {
+      (member as any).monthlyOrderTarget = Number(monthlyOrderTarget) || 0;
+    }
+    if (monthlyAmountTarget !== undefined) {
+      (member as any).monthlyAmountTarget = Number(monthlyAmountTarget) || 0;
+    }
 
-    // If this member is linked to a sales rep, also sync photo to sales rep
+    // If this member is linked to a sales rep, also sync photo & targets to sales rep
     if (member.role === 'SALES_REPRESENTATIVE') {
       const rep = (db.salesReps || []).find(r => r.id === member.id.replace('member-', '') || r.mobile === member.mobile);
       if (rep) {
         if (req.body.photoUrl !== undefined) rep.photoUrl = member.photoUrl;
         if (req.body.avatarUrl !== undefined) rep.avatarUrl = member.avatarUrl;
+        if (monthlyTarget !== undefined) {
+          rep.monthlyTarget = Number(monthlyTarget) || 30;
+        }
+        if (monthlyInquiryTarget !== undefined) {
+          rep.monthlyInquiryTarget = Number(monthlyInquiryTarget) || 50;
+        }
+        if (monthlyOrderTarget !== undefined) {
+          rep.monthlyOrderTarget = Number(monthlyOrderTarget) || 20;
+        }
+        if (monthlyAmountTarget !== undefined) {
+          rep.monthlyAmountTarget = Number(monthlyAmountTarget) || 500000;
+        }
       }
     }
 
@@ -7455,61 +7554,6 @@ export function createCrmRouter(
     return res.json(items);
   });
 
-  // ==========================================
-  // QC VERIFICATION ENGINE
-  // ==========================================
-  router.post('/orders/:id/qc-verify', (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
-    const { id } = req.params;
-    const { 
-      verifiedBy, 
-      ledTypeMatch, actualLedType, 
-      ledColorMatch, actualLedColor, 
-      driverTypeMatch, actualDriverType, 
-      threeInOneMatch, actualThreeInOne, 
-      quantityMatch, actualQuantity,
-      mismatchReason 
-    } = req.body;
-
-    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
-    if (!order) {
-      return res.status(404).json({ error: 'Master Order not found.' });
-    }
-
-    const allMatch = Boolean(ledTypeMatch && ledColorMatch && driverTypeMatch && threeInOneMatch && quantityMatch);
-    const qcRecord: QCRecord = {
-      verifiedBy: verifiedBy || 'QC Inspector',
-      verifiedAt: new Date().toISOString(),
-      ledTypeMatch: Boolean(ledTypeMatch),
-      actualLedType,
-      ledColorMatch: Boolean(ledColorMatch),
-      actualLedColor,
-      driverTypeMatch: Boolean(driverTypeMatch),
-      actualDriverType,
-      threeInOneMatch: Boolean(threeInOneMatch),
-      actualThreeInOne,
-      quantityMatch: Boolean(quantityMatch),
-      actualQuantity: actualQuantity ? Number(actualQuantity) : undefined,
-      status: allMatch ? 'MATCH' : 'MISMATCH',
-      mismatchReason: allMatch ? undefined : String(mismatchReason || 'Configuration mismatch detected')
-    };
-
-    if (order.items && order.items.length > 0) {
-      order.items[0].qcRecord = qcRecord;
-      if (allMatch) {
-        order.items[0].qcPassedQuantity = order.items[0].acceptedQuantity || order.items[0].orderedQuantity || 50;
-      }
-    }
-
-    if (allMatch) {
-      order.factoryStage = 'qc_inspection';
-    }
-
-    logAudit(db, qcRecord.verifiedBy, 'production_team', 'ADMIN_ACTION', `QC inspection executed for Order ${order.id}: ${qcRecord.status}`, getClientIp(req));
-    saveDatabase(db);
-
-    return res.json({ success: true, qcRecord, order });
-  });
 
   // ==========================================
   // MASTER ORDER TRACKING VIEW (ADMIN & ACCOUNTING)

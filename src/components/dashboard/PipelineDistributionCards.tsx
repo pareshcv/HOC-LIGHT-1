@@ -47,10 +47,10 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
         )}
       </div>
 
-      {/* Grid of Cards: All stages arranged perfectly in a single row */}
-      <div className="overflow-x-auto pb-1 -mb-1 scrollbar-thin">
+      {/* Grid of Cards: All stages arranged cleanly with horizontal scroll on small screens */}
+      <div className="overflow-x-auto pb-1 -mb-1 scrollbar-thin touch-pan-x">
         <div 
-          className="grid gap-1.5 sm:gap-2 lg:gap-2.5 min-w-[760px] md:min-w-0"
+          className="grid gap-1.5 sm:gap-2 lg:gap-2.5 min-w-[620px] md:min-w-0"
           style={{
             gridTemplateColumns: `repeat(${cards.length}, minmax(0, 1fr))`
           }}
@@ -85,7 +85,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
                 <span className={`text-[10px] xl:text-[11px] 2xl:text-xs font-bold block truncate leading-tight ${colorClass}`}>
                   {card.label}
                 </span>
-                <p className="text-xl sm:text-2xl font-black text-slate-900 mt-1 font-mono tabular-nums leading-none">
+                <p className="text-lg sm:text-2xl font-black text-slate-900 mt-1 font-mono tabular-nums leading-none">
                   {card.count}
                 </p>
               </div>

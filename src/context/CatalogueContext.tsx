@@ -68,7 +68,10 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [products, setProducts] = useState<Product[]>(() => {
     const saved = localStorage.getItem('hoc_products');
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) { /* fallback */ }
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) { /* fallback */ }
     }
     return initialProducts;
   });
@@ -76,7 +79,10 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [categories, setCategories] = useState<Category[]>(() => {
     const saved = localStorage.getItem('hoc_categories');
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) { /* fallback */ }
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch (e) { /* fallback */ }
     }
     return initialCategories;
   });
@@ -129,7 +135,10 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>(() => {
     const saved = localStorage.getItem('hoc_enquiries');
     if (saved) {
-      try { return JSON.parse(saved); } catch (e) { /* fallback */ }
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      } catch (e) { /* fallback */ }
     }
     return [];
   });

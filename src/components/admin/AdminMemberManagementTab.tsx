@@ -60,7 +60,11 @@ export const AdminMemberManagementTab: React.FC = () => {
     email: '',
     department: '',
     password: '',
-    photoUrl: ''
+    photoUrl: '',
+    monthlyTarget: 30,
+    monthlyInquiryTarget: 50,
+    monthlyOrderTarget: 20,
+    monthlyAmountTarget: 500000
   });
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -108,7 +112,11 @@ export const AdminMemberManagementTab: React.FC = () => {
       email: '',
       department: '',
       password: '',
-      photoUrl: ''
+      photoUrl: '',
+      monthlyTarget: 30,
+      monthlyInquiryTarget: 50,
+      monthlyOrderTarget: 20,
+      monthlyAmountTarget: 500000
     });
     setFormError('');
     setIsAddModalOpen(true);
@@ -173,7 +181,11 @@ export const AdminMemberManagementTab: React.FC = () => {
       email: member.email || '',
       department: member.department || '',
       password: '',
-      photoUrl: member.photoUrl || member.avatarUrl || ''
+      photoUrl: member.photoUrl || member.avatarUrl || '',
+      monthlyTarget: (member as any).monthlyTarget || 30,
+      monthlyInquiryTarget: (member as any).monthlyInquiryTarget || 50,
+      monthlyOrderTarget: (member as any).monthlyOrderTarget || 20,
+      monthlyAmountTarget: (member as any).monthlyAmountTarget || 500000
     });
     setFormError('');
   };
@@ -197,7 +209,11 @@ export const AdminMemberManagementTab: React.FC = () => {
           mobile: formData.mobile,
           email: formData.email,
           department: formData.department,
-          photoUrl: formData.photoUrl || undefined
+          photoUrl: formData.photoUrl || undefined,
+          monthlyTarget: formData.monthlyTarget,
+          monthlyInquiryTarget: formData.monthlyInquiryTarget,
+          monthlyOrderTarget: formData.monthlyOrderTarget,
+          monthlyAmountTarget: formData.monthlyAmountTarget
         })
       });
       const data = await res.json();
@@ -336,41 +352,48 @@ export const AdminMemberManagementTab: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <button
-            type="button"
-            onClick={() => handleBulkStatus('active')}
-            className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
-            title="One-click activate all staff accounts"
-          >
-            <span>🟢 Activate All Staff</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleBulkStatus('inactive')}
-            className="px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer"
-            title="One-click deactivate all staff accounts"
-          >
-            <span>🔴 Inactive All Staff</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={fetchMembers}
-            className="p-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-            title="Refresh member list"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-
+        <div className="flex flex-row items-center gap-1.5 shrink-0 overflow-x-auto pb-0.5 sm:pb-0">
+          {/* 1. Create New */}
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 transition-all cursor-pointer flex-1 sm:flex-none justify-center"
+            className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] uppercase rounded-lg shadow-2xs flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
+            title="Create New Member"
           >
-            <UserPlus className="w-4 h-4" />
-            <span>Create New Member</span>
+            <UserPlus className="w-3 h-3" />
+            <span>Create New</span>
+          </button>
+
+          {/* 2. Active All */}
+          <button
+            type="button"
+            onClick={() => handleBulkStatus('active')}
+            className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] uppercase rounded-lg shadow-2xs flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
+            title="One-click activate all staff accounts"
+          >
+            <CheckCircle2 className="w-3 h-3" />
+            <span>Active All</span>
+          </button>
+
+          {/* 3. Inactive All */}
+          <button
+            type="button"
+            onClick={() => handleBulkStatus('inactive')}
+            className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-black text-[10px] uppercase rounded-lg shadow-2xs flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
+            title="One-click deactivate all staff accounts"
+          >
+            <XCircle className="w-3 h-3" />
+            <span>Inactive All</span>
+          </button>
+
+          {/* 4. Refresh Button with just an icon */}
+          <button
+            type="button"
+            onClick={fetchMembers}
+            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
+            title="Refresh member list"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>
@@ -638,6 +661,58 @@ export const AdminMemberManagementTab: React.FC = () => {
                 </div>
               </div>
 
+              {formData.role === 'SALES_REPRESENTATIVE' && (
+                <div className="space-y-3 bg-indigo-50/50 p-4 rounded-2xl border border-indigo-200">
+                  <span className="text-[10px] font-black uppercase text-indigo-700 tracking-wider block">
+                    🎯 Monthly Target Quotas Setup (Compulsory)
+                  </span>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px]">
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">
+                        Inquiries Target *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        value={formData.monthlyInquiryTarget}
+                        onChange={(e) => setFormData({ ...formData, monthlyInquiryTarget: Number(e.target.value) })}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">
+                        Orders Target *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        value={formData.monthlyOrderTarget}
+                        onChange={(e) => setFormData({ ...formData, monthlyOrderTarget: Number(e.target.value) })}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">
+                        Amount Target (₹) *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        value={formData.monthlyAmountTarget}
+                        onChange={(e) => setFormData({ ...formData, monthlyAmountTarget: Number(e.target.value) })}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* Staff Photo Upload */}
               <PhotoUploadInput
                 label="Staff Profile Photo (સ્ટાફ પ્રોફાઇલ ફોટો)"
@@ -824,6 +899,58 @@ export const AdminMemberManagementTab: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {formData.role === 'SALES_REPRESENTATIVE' && (
+                <div className="space-y-3 bg-indigo-50/50 p-4 rounded-2xl border border-indigo-200">
+                  <span className="text-[10px] font-black uppercase text-indigo-700 tracking-wider block">
+                    🎯 Monthly Target Quotas Setup (Compulsory)
+                  </span>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px]">
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">
+                        Inquiries Target *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        value={formData.monthlyInquiryTarget}
+                        onChange={(e) => setFormData({ ...formData, monthlyInquiryTarget: Number(e.target.value) })}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">
+                        Orders Target *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        value={formData.monthlyOrderTarget}
+                        onChange={(e) => setFormData({ ...formData, monthlyOrderTarget: Number(e.target.value) })}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">
+                        Amount Target (₹) *
+                      </label>
+                      <input
+                        type="number"
+                        required
+                        min={0}
+                        value={formData.monthlyAmountTarget}
+                        onChange={(e) => setFormData({ ...formData, monthlyAmountTarget: Number(e.target.value) })}
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

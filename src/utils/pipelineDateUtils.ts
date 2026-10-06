@@ -132,6 +132,19 @@ export function isItemInSelectedMonth(item: DateItem | null | undefined, selecte
   if (!selectedMonth || selectedMonth === 'ALL') return true;
   if (!item) return false;
 
+  // Active pipeline orders should ALWAYS be visible so they are never lost
+  const isFinished = 
+    (item as any).factoryStage === 'completed' || 
+    item.orderStatus === 'completed' || 
+    item.orderStatus === 'dispatched' || 
+    (item as any).billingStatus === 'BILLING_COMPLETED' ||
+    item.status === 'completed' ||
+    item.status === 'dispatched';
+
+  if ((item as any).factoryStage && (item as any).factoryStage !== 'completed' && !isFinished) {
+    return true;
+  }
+
   const currentRunningMonth = getCurrentYearMonth();
   const isTargetingCurrentMonth = selectedMonth === currentRunningMonth;
 

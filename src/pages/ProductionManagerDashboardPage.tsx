@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
+import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
@@ -33,6 +34,7 @@ import {
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
+import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 
@@ -705,7 +707,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 const mQty = order.toManufactureQty ?? Math.max(0, orderedQty - rQty);
                 const issuedQty = order.materialIssuedQty ?? 0;
                 const producedQty = order.producedQty ?? 0;
-                const deliverableQty = orderedQty;
+                const deliverableQty = calculateOrderDeliverableQty(order);
 
                 return (
                   <div key={order.id} className="p-2 sm:p-4 md:p-6 hover:bg-slate-50/60 transition-colors">
@@ -752,100 +754,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           )}
                         </div>
 
-                        {/* Multi-Item Specifications Breakdown with Row Strike-Through */}
-                        <div className="bg-slate-50/80 rounded-xl p-2 sm:p-2.5 border border-slate-200/70 space-y-1 mt-1.5">
-                          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
-                            <span>Order Items & Models ({activeItems.length} active / {(order.items || []).length} lines)</span>
-                            <span className="font-mono text-amber-900 font-bold">Deliverable: {orderedQty} units</span>
-                          </div>
-                          <div className="divide-y divide-slate-200/60 max-h-48 overflow-y-auto">
-                            {(order.items || []).map((it, itIdx) => {
-                              const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
-                              return (
-                                <div 
-                                  key={it.id || itIdx} 
-                                  className={`py-1.5 px-2 rounded-lg flex items-center justify-between text-xs gap-2 transition-colors ${
-                                    isRej 
-                                      ? 'bg-rose-50/70 border border-rose-200 line-through decoration-rose-500 decoration-2 opacity-75 text-slate-400' 
-                                      : 'text-slate-800'
-                                  }`}
-                                >
-                                  <div className="min-w-0">
-                                    <span className={`font-mono font-bold ${isRej ? 'text-slate-400 line-through' : 'text-amber-800'}`}>
-                                      {it.modelNumber}
-                                    </span>
-                                    <span className={`truncate ml-1.5 font-medium ${isRej ? 'text-slate-400 line-through' : 'text-slate-700'}`}>
-                                      {it.productName}
-                                    </span>
-                                    {it.variant && (
-                                      <span className={`text-[11px] ml-1 ${isRej ? 'text-slate-400 line-through' : 'text-slate-500'}`}>
-                                        ({it.variant})
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="flex items-center gap-1.5 shrink-0">
-                                    {isRej ? (
-                                      <div className="flex items-center gap-1.5 no-underline">
-                                        <span className="font-mono font-bold text-slate-400 line-through text-xs">
-                                          {it.quantity} pcs
-                                        </span>
-                                        <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider">
-                                          REJECTED (DO NOT DELIVER)
-                                        </span>
-                                      </div>
-                                    ) : (
-                                      <>
-                                        <span className="font-mono font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-200">
-                                          Ordered: {it.quantity} pcs
-                                        </span>
-                                        {it.readyStockQty !== undefined && (
-                                          <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold border border-emerald-200">
-                                            Ready: {it.readyStockQty}
-                                          </span>
-                                        )}
-                                        {it.toManufactureQty !== undefined && (
-                                          it.toManufactureQty === 0 ? (
-                                            <span className="text-[10px] bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-bold border border-emerald-300">
-                                              Make: 0 (Ready)
-                                            </span>
-                                          ) : (
-                                            <span className="text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-bold border border-blue-200">
-                                              Make: {it.toManufactureQty}
-                                            </span>
-                                          )
-                                        )}
-                                      </>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {/* Product items preview */}
-                        <div className="text-xs text-slate-600 flex flex-wrap items-center gap-1.5 pt-0.5">
-                          <span className="font-semibold text-slate-800">Items: </span>
-                          {(order.items || []).map((i, idx) => {
-                            const isRej = Boolean(i.isRejected || i.status === 'rejected');
-                            return (
-                              <span 
-                                key={idx} 
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors ${
-                                  isRej 
-                                    ? 'line-through opacity-60 bg-rose-50 text-slate-400 border border-rose-200' 
-                                    : 'bg-slate-100 text-slate-800 border border-slate-200/80'
-                                }`}
-                              >
-                                <span>{i.productName || i.modelNumber} ({i.modelNumber} × {i.quantity})</span>
-                                {isRej && (
-                                  <span className="no-underline px-1 py-0.2 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider">
-                                    REJECTED
-                                  </span>
-                                )}
-                              </span>
-                            );
-                          })}
+                        {/* Multi-Item Specifications Breakdown Matrix Table */}
+                        <div className="mt-2">
+                          <OrderItemMatrixTable
+                            items={order.items || []}
+                            isSkdOrder={order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD'}
+                          />
                         </div>
 
                         {/* QUANTITY RULE BREAKDOWN: Clear, distinct, verifiable metrics */}
@@ -923,7 +837,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           <button
                             onClick={() => {
                               setCompletingOrder(order);
-                              setProducedQuantityInput((order.toManufactureQty || order.totalOrderedQty || 100).toString());
+                              setProducedQuantityInput((order.materialIssuedQty || order.toManufactureQty || order.totalOrderedQty || 100).toString());
                               setCompleteNotes('');
                             }}
                             className="px-3.5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
@@ -1240,17 +1154,49 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             <div className="p-5 space-y-4">
               <div className="bg-cyan-50 p-3 rounded-2xl border border-cyan-200/80">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-cyan-900">Requested Mfg Qty:</span>
+                  <span className="font-bold text-cyan-900">Total Requested Mfg:</span>
                   <span className="font-mono font-bold text-cyan-950">{acceptingMaterialOrder.materialRequestedQty || acceptingMaterialOrder.toManufactureQty || 100} units</span>
                 </div>
                 <div className="flex items-center justify-between text-xs mt-1">
-                  <span className="font-bold text-cyan-900">Store Issued Qty:</span>
+                  <span className="font-bold text-cyan-900">Total Store Issued:</span>
                   <span className="font-mono font-black text-cyan-950 text-sm">{acceptingMaterialOrder.materialIssuedQty || acceptingMaterialOrder.materialRequestedQty || 100} units</span>
                 </div>
+              </div>
+
+              {/* Item-by-item verification list */}
+              <div className="space-y-1.5">
+                <span className="block text-xs font-bold text-slate-700">Item-Wise Verification Checklist:</span>
+                <div className="border border-slate-200 rounded-2xl p-1 bg-slate-50 space-y-1 max-h-40 overflow-y-auto">
+                  {(acceptingMaterialOrder.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected).map((it: any, idx: number) => {
+                    const reqQty = it.toManufactureQty ?? 0;
+                    const issQty = it.issuedQuantity ?? it.actualIssuedQty ?? reqQty;
+                    return (
+                      <div key={idx} className="bg-white p-2 rounded-xl border border-slate-200 shadow-3xs flex items-center justify-between text-xs gap-2">
+                        <div className="min-w-0 flex-1">
+                          <span className="font-mono font-bold text-amber-800 block truncate">{it.modelNumber}</span>
+                          <span className="text-[10px] text-slate-500 block truncate">{it.productName}</span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="text-right">
+                            <span className="text-[10px] text-slate-400 block">Req: {reqQty}</span>
+                            <span className="text-xs font-black text-cyan-800 bg-cyan-50 border border-cyan-200 px-1.5 py-0.5 rounded font-mono">Issued: {issQty} pcs</span>
+                          </div>
+                          <input
+                            type="checkbox"
+                            defaultChecked={true}
+                            className="w-4 h-4 rounded text-cyan-600 focus:ring-cyan-500 cursor-pointer"
+                            title="Verify item components"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <span className="text-[10px] text-slate-400 block italic">Please check off and confirm you have verified all materials row-by-row before continuing.</span>
+              </div>
                 <div className="text-[11px] text-cyan-700 mt-2">
                   ✓ Accounting Stock Journal Pending has been posted for actual issued material.
                 </div>
-              </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -1323,15 +1269,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Actual Manufactured Units Completed
+                  Actual Manufactured Units Completed (Fixed to material issued)
                 </label>
                 <input
                   type="number"
                   min="1"
                   value={producedQuantityInput}
-                  onChange={(e) => setProducedQuantityInput(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-blue-500 font-bold text-blue-900"
+                  disabled={true}
+                  className="w-full px-3 py-2 text-sm bg-slate-100 border border-slate-300 rounded-xl font-bold text-blue-900 cursor-not-allowed"
                 />
+                <span className="text-[10px] text-slate-400 block mt-1">This quantity is locked to the actual material issued by the storekeeper ({completingOrder.materialIssuedQty || completingOrder.toManufactureQty} pcs).</span>
               </div>
 
               <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl">
@@ -1765,13 +1712,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 </div>
               </div>
 
-              {/* Mobile Scroll Hint Banner */}
-              <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2 text-xs flex items-center justify-between text-amber-950 font-medium sm:hidden">
-                <span className="flex items-center gap-1.5 font-bold text-[11px]">
-                  <span>↔</span>
-                  <span>Swipe Left / Right inside box below to view full specifications & descriptions</span>
-                </span>
-              </div>
+
 
               {/* Items Table (Horizontally Scrollable) */}
               <div className="space-y-1.5">
@@ -1782,86 +1723,160 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   </span>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-x-auto scrollbar-thin touch-pan-x text-xs w-full bg-white shadow-2xs">
-                  <table className="w-full min-w-[620px] text-left border-collapse">
-                    <thead className="bg-slate-100 text-[10px] uppercase font-bold text-slate-700 border-b border-slate-200">
-                      <tr>
-                        <th className="p-2.5 w-10 text-center">#</th>
-                        <th className="p-2.5 min-w-[130px]">Model</th>
-                        <th className="p-2.5 min-w-[220px]">Product Description & Specs</th>
-                        <th className="p-2.5 text-center min-w-[90px]">Total Qty</th>
-                        <th className="p-2.5 text-center min-w-[80px]">Ready Stock</th>
-                        <th className="p-2.5 text-center min-w-[80px]">To Make</th>
-                        <th className="p-2.5 text-right min-w-[110px]">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {(inspectingOrder.items || []).map((it, idx) => {
-                        const isRej = Boolean(it.isRejected || it.status === 'rejected');
-                        return (
-                          <tr
-                            key={idx}
-                            className={`transition-colors ${
-                              isRej ? 'bg-rose-50/70 text-slate-400 line-through opacity-70' : 'hover:bg-slate-50'
-                            }`}
-                          >
-                            <td className="p-2.5 text-center font-mono text-slate-400 font-bold">{idx + 1}</td>
-                            <td className={`p-2.5 font-mono font-bold ${isRej ? 'text-slate-400 line-through' : 'text-amber-800'} break-words`}>
-                              {it.modelNumber}
-                            </td>
-                            <td className="p-2.5 break-words whitespace-normal">
-                              <span className={`font-semibold block ${isRej ? 'line-through text-slate-400' : 'text-slate-900'}`}>{it.productName}</span>
-                              {it.variant && <span className={`text-[11px] block mt-0.5 ${isRej ? 'line-through text-slate-400' : 'text-slate-500'}`}>{it.variant}</span>}
-                              {it.notes && <span className="text-[10px] block text-slate-400 italic mt-0.5">Note: {it.notes}</span>}
-                            </td>
-                            <td className="p-2.5 text-center font-mono font-bold">
-                              <span className={`px-2 py-0.5 rounded-lg ${isRej ? 'bg-slate-100 text-slate-400 line-through' : 'bg-slate-100 text-slate-900'}`}>
-                                {it.quantity} pcs
-                              </span>
-                            </td>
-                            <td className="p-2.5 text-center font-mono text-emerald-700 font-semibold">
-                              {isRej ? '-' : (it.readyStockQty ?? '-')}
-                            </td>
-                            <td className="p-2.5 text-center font-mono text-blue-700 font-semibold">
-                              {isRej ? '-' : (it.toManufactureQty ?? '-')}
-                            </td>
-                            <td className="p-2.5 text-right">
-                              {isRej ? (
-                                <span className="no-underline px-2 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider inline-block">
-                                  REJECTED
-                                </span>
-                              ) : (
-                                <span className="no-underline px-2 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase tracking-wide inline-block">
-                                  ACTIVE
-                                </span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                {(() => {
+                  const isDirectSkd = inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderType === 'SKD';
+                  const processedItems = (inspectingOrder.items || []).map(it => calculateItemQuantities(it, isDirectSkd));
+                  const sumOrdQty = processedItems.reduce((s, q) => s + (q.isRej ? 0 : q.ordQty), 0);
+                  const sumReadyStock = processedItems.reduce((s, q) => s + (q.isRej ? 0 : q.readyQty), 0);
+                  const sumIssuedQty = processedItems.reduce((s, q) => s + (q.isRej ? 0 : q.issuedQty), 0);
+                  const sumDeliverable = processedItems.reduce((s, q) => s + (q.isRej ? 0 : q.deliverableQty), 0);
+
+                  return (
+                    <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
+                      <div className="overflow-x-auto scrollbar-thin touch-pan-x w-full max-h-96">
+                        <table className="w-full min-w-[800px] text-left border-collapse text-xs">
+                          <thead>
+                            <tr className="bg-slate-200/90 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
+                              <th className="p-2.5 w-10 text-center text-slate-950 font-black">#</th>
+                              <th className="p-2.5 min-w-[120px] text-slate-950 font-black">Model</th>
+                              <th className="p-2.5 min-w-[180px] text-slate-950 font-black">Product Description & Specs</th>
+                              <th className="p-2.5 text-right min-w-[80px] text-slate-950 font-black">Ordered Qty</th>
+                              <th className="p-2.5 text-right min-w-[80px] text-slate-950 font-black">Ready Stock</th>
+                              <th className="p-2.5 text-right min-w-[80px] text-slate-950 font-black">To Make / Issued</th>
+                              <th className="p-2.5 text-right min-w-[90px] text-slate-950 font-black bg-slate-300/40">Deliverable Qty</th>
+                              <th className="p-2.5 text-right min-w-[90px] text-slate-950 font-black">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-xs">
+                            {(inspectingOrder.items || []).map((it, idx) => {
+                              const q = calculateItemQuantities(it, isDirectSkd);
+                              const isRej = q.isRej;
+
+                              const modelStr = (it.modelNumber || '').trim();
+                              const nameStr = (it.productName || it.name || '').trim();
+                              const varStr = (it.variant || '').trim();
+
+                              const isSkdItem = isDirectSkd || it.itemType === 'SKD' || (it as any).supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
+                              const finishSkdBadge = isSkdItem ? 'SKD' : 'Finish';
+                              const showVariant = Boolean(varStr && varStr !== nameStr && varStr !== modelStr && !nameStr.includes(varStr));
+
+                              return (
+                                <tr
+                                  key={idx}
+                                  className={`transition-colors ${
+                                    isRej ? 'bg-rose-50/70 text-slate-400 line-through opacity-70' : 'hover:bg-slate-50 text-slate-800'
+                                  }`}
+                                >
+                                  <td className="p-2.5 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
+                                  <td className="p-2.5 font-mono font-bold break-words">
+                                    <div className="flex items-center gap-1 flex-wrap">
+                                      <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase inline-block ${
+                                        isRej
+                                          ? 'text-slate-400 line-through bg-slate-100'
+                                          : finishSkdBadge === 'SKD'
+                                          ? 'bg-blue-100 text-blue-900 border border-blue-300'
+                                          : 'bg-red-100 text-red-900 border border-red-300'
+                                      }`}>
+                                        {finishSkdBadge}
+                                      </span>
+                                      {modelStr && modelStr !== finishSkdBadge && (
+                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200 inline-block">
+                                          {modelStr}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="p-2.5 break-words whitespace-normal">
+                                    <span className={`font-bold block ${isRej ? 'line-through text-slate-400' : 'text-slate-900'}`}>{nameStr || modelStr || 'Item'}</span>
+                                    {showVariant && <span className={`text-[11px] block mt-0.5 ${isRej ? 'line-through text-slate-400' : 'text-slate-500'}`}>{varStr}</span>}
+                                    {it.notes && <span className="text-[10px] block text-slate-400 italic mt-0.5">Note: {it.notes}</span>}
+                                  </td>
+                                  <td className="p-2.5 text-right font-bold font-mono">
+                                    {isRej ? (
+                                      <span className="line-through text-slate-400">{q.ordQty}</span>
+                                    ) : (
+                                      <span className="text-slate-900 font-bold">{q.ordQty} pcs</span>
+                                    )}
+                                  </td>
+                                  <td className="p-2.5 text-right font-mono text-slate-900 font-bold bg-slate-50/50">
+                                    {isRej ? '0 pcs' : `${q.readyQty} pcs`}
+                                  </td>
+                                  <td className="p-2.5 text-right font-mono text-slate-900 font-bold bg-slate-50/50">
+                                    {isRej ? '0 pcs' : `${q.issuedQty} pcs`}
+                                  </td>
+                                  <td className="p-2.5 text-right font-mono text-slate-950 font-black bg-slate-200/40">
+                                    {isRej ? '0 pcs' : `${q.deliverableQty} pcs`}
+                                  </td>
+                                  <td className="p-2.5 text-right">
+                                    {isRej ? (
+                                      <span className="no-underline px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider inline-block">
+                                        REJECTED
+                                      </span>
+                                    ) : (
+                                      <span className="no-underline px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase tracking-wide inline-block">
+                                        ACTIVE
+                                      </span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                          <tfoot>
+                            <tr className="bg-slate-200/95 text-slate-950 font-bold border-t-2 border-slate-300 sticky bottom-0 z-10 shadow-2xs">
+                              <td colSpan={3} className="p-3 uppercase tracking-wider text-[11px] text-slate-950 font-black">
+                                Total Quantities Summary:
+                              </td>
+                              <td className="p-3 text-right font-mono text-xs text-slate-950 font-black">
+                                {sumOrdQty} pcs
+                              </td>
+                              <td className="p-3 text-right font-mono text-xs text-slate-950 font-black bg-slate-300/30">
+                                {sumReadyStock} pcs
+                              </td>
+                              <td className="p-3 text-right font-mono text-xs text-slate-950 font-black bg-slate-300/30">
+                                {sumIssuedQty} pcs
+                              </td>
+                              <td className="p-3 text-right font-mono text-sm text-slate-950 font-black bg-slate-300/60 border-l border-slate-300">
+                                {sumDeliverable} pcs
+                              </td>
+                              <td className="p-3 font-mono text-center font-bold text-xs text-slate-400">-</td>
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Quantities Summary */}
               {(() => {
-                const activeInspectingQty = (inspectingOrder.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected).reduce((sum, i) => sum + (Number(i.quantity) || 0), 0) || inspectingOrder.totalOrderedQty || 100;
+                const readyQty = Number(inspectingOrder.readyStockQty) || 0;
+                const mfgQty = inspectingOrder.toManufactureQty !== undefined
+                  ? Number(inspectingOrder.toManufactureQty)
+                  : (inspectingOrder.materialIssuedQty !== undefined
+                    ? Number(inspectingOrder.materialIssuedQty)
+                    : (inspectingOrder.producedQty !== undefined
+                      ? Number(inspectingOrder.producedQty)
+                      : 0));
+                
+                const deliverableTotal = calculateOrderDeliverableQty(inspectingOrder);
+
                 return (
                   <div className="p-3 bg-amber-500/10 rounded-2xl border border-amber-500/30 text-xs">
                     <span className="font-bold text-amber-950 block mb-1">Production Tracking Summary</span>
                     <div className="grid grid-cols-3 gap-2 text-center pt-1 font-mono">
                       <div className="bg-white p-2 rounded-xl border border-amber-200">
                         <span className="block text-[9px] text-slate-400 font-sans">Ready Stock</span>
-                        <strong className="text-blue-700 text-sm">{inspectingOrder.readyStockQty || 0}</strong>
+                        <strong className="text-blue-700 text-sm">{readyQty}</strong>
                       </div>
                       <div className="bg-white p-2 rounded-xl border border-amber-200">
                         <span className="block text-[9px] text-slate-400 font-sans">Manufacturing</span>
-                        <strong className="text-orange-700 text-sm">{inspectingOrder.toManufactureQty ?? activeInspectingQty}</strong>
+                        <strong className="text-orange-700 text-sm">{mfgQty}</strong>
                       </div>
                       <div className="bg-white p-2 rounded-xl border border-amber-200">
                         <span className="block text-[9px] text-slate-400 font-sans">Total Deliverable</span>
-                        <strong className="text-amber-950 text-sm">{activeInspectingQty}</strong>
+                        <strong className="text-amber-950 text-sm">{deliverableTotal}</strong>
                       </div>
                     </div>
                   </div>
@@ -1915,10 +1930,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
             <div className="space-y-2">
               <h2 className="text-2xl sm:text-3xl font-black text-rose-500 tracking-tight">
-                ઓર્ડર ચેન્જીસ / ORDER CHANGES!
+                ORDER SPECIFICATION CHANGES!
               </h2>
               <p className="text-slate-300 font-extrabold text-sm sm:text-base">
-                Admin has modified the specifications/quantities of an active order.
+                Admin or Sales Manager has modified the specifications/quantities of an active order.
               </p>
             </div>
 
@@ -1930,11 +1945,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             </div>
 
             <p className="text-xs text-slate-400 leading-relaxed font-semibold">
-              આ ઓર્ડરની વિગતોમાં ફેરફાર કરવામાં આવ્યો છે. બીજા કામ કરતા પહેલા આ નોટિફિકેશન સ્વીકારીને નવો ઓર્ડર ચેક કરવો ફરજિયાત છે.
-              <br />
-              <span className="text-rose-400 font-bold block mt-2">
-                * You must click OK/Accept to view the modifications and resume work.
-              </span>
+              The specifications for this order have been updated. You must acknowledge this notice to review the revised order requirements.
             </p>
 
             <button
