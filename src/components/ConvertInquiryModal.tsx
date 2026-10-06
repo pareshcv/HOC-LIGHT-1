@@ -66,6 +66,8 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
   const [piInstructions, setPiInstructions] = useState<string>(enquiry.inquiryPiInstructions || '');
   const [factoryInstructions, setFactoryInstructions] = useState<string>(enquiry.shareInstructions || '');
   const [readyStockQty, setReadyStockQty] = useState<number>(0);
+  const [deliveryTimeline, setDeliveryTimeline] = useState<number>(4);
+  const [emergencyProduction, setEmergencyProduction] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -142,6 +144,8 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
         readyStockQty: Number(readyStockQty) || 0,
         toManufactureQty,
         totalOrderedQty,
+        deliveryTimeline: Number(deliveryTimeline),
+        emergencyProduction,
         convertedBy: userName,
         convertedRole: userRole === 'admin' || userRole === 'super_admin' ? 'admin' : 'sales_rep'
       };
@@ -385,6 +389,57 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
               placeholder="e.g. Urgent dispatch needed by 5th. Transport via Madhur Courier. Bubble wrap + corner guards required. Standard HOC warranty labels."
               className="w-full p-3 text-sm bg-white border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none"
             />
+          </div>
+
+          {/* Urgent Processing & Delivery Timeline Scheduling */}
+          <div className="bg-amber-50 border border-amber-200/80 rounded-xl p-4 space-y-3.5">
+            <h4 className="text-xs font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+              <Truck className="w-4 h-4 text-amber-600" />
+              URGENT PROCESSING & DELIVERY TIMELINE
+            </h4>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Delivery Timeline Dropdown */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 block">
+                  Delivery Timeline (Days) *
+                </label>
+                <select
+                  value={deliveryTimeline}
+                  onChange={(e) => setDeliveryTimeline(Number(e.target.value))}
+                  className="w-full p-2.5 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 outline-none font-semibold text-slate-800"
+                >
+                  <option value={0}>0 Days (Deliver TODAY - Very, Very Urgent) 🚨</option>
+                  <option value={1}>1 Day (Deliver TOMORROW - Very Urgent) ⚡</option>
+                  <option value={2}>2 Days (Deliver Day After Tomorrow)</option>
+                  <option value={3}>3 Days (Deliver in 3 Days)</option>
+                  <option value={4}>4 Days (4 Days - Standard Factory SLA) [Default]</option>
+                  <option value={5}>5 Days (Deliver in 5 Days)</option>
+                  <option value={7}>7 Days (Deliver in 7 Days)</option>
+                  <option value={10}>10 Days (Deliver in 10 Days)</option>
+                </select>
+                <p className="text-[10px] text-amber-800 italic">
+                  0 Days = Deliver Today. 1 Day = Deliver Tomorrow. Compulsory default is 4 Days.
+                </p>
+              </div>
+
+              {/* Emergency Production Checkbox */}
+              <div className="flex items-start gap-2.5 pt-1.5 sm:pt-6">
+                <input
+                  type="checkbox"
+                  id="emergency_prod"
+                  checked={emergencyProduction}
+                  onChange={(e) => setEmergencyProduction(e.target.checked)}
+                  className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 border-gray-300 cursor-pointer mt-0.5"
+                />
+                <label htmlFor="emergency_prod" className="text-xs font-bold text-slate-800 cursor-pointer select-none">
+                  <span className="text-rose-600 block">🚨 EMERGENCY PRODUCTION PRIORITY</span>
+                  <span className="text-[10px] text-gray-500 font-medium block mt-0.5">
+                    Check this option to bypass the standard queue and stamp this order with an OVERLAPPING URGENT stamp immediately.
+                  </span>
+                </label>
+              </div>
+            </div>
           </div>
 
           {/* Ready Stock vs Fresh Manufacturing Split Summary */}

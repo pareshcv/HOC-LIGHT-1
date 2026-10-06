@@ -32,10 +32,12 @@ import {
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
-import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
+import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { calculateItemQuantities } from '../utils/orderQuantityUtils';
+import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo } from '../utils/urgencyUtils';
+import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 
 export interface ItemIssueRow {
   id: string;
@@ -91,9 +93,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const [packingOrder, setPackingOrder] = useState<OrderRecord | null>(null);
   const [submittingPacking, setSubmittingPacking] = useState<boolean>(false);
 
-  // Modal 3: Dispatch Dual Photo Modal (Parcel Label + Bilty)
+  // Modal 3: Dispatch Dual Photo Modal (Multiple Parcel Labels + Single Bilty)
   const [dispatchOrder, setDispatchOrder] = useState<OrderRecord | null>(null);
-  const [parcelPhoto, setParcelPhoto] = useState<string>('');
+  const [parcelPhotos, setParcelPhotos] = useState<string[]>([]);
   const [biltyPhoto, setBiltyPhoto] = useState<string>('');
   const [transporterName, setTransporterName] = useState<string>('Express Transport');
   const [lrNumber, setLrNumber] = useState<string>('');
@@ -226,11 +228,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     return isDirectSkd && o.factoryStage === 'dispatch';
   };
 
-  // Filter datasets by selectedMonth and sort default OLDEST FIRST (FIFO)
-  const monthFilteredOrders = (selectedMonth === 'ALL' 
-    ? orders 
-    : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-  ).slice().sort(sortByOldestFirst);
+  // Filter datasets by selectedMonth and sort by urgency (and default oldest first)
+  const monthFilteredOrders = sortOrdersByUrgency(
+    (selectedMonth === 'ALL' 
+      ? orders 
+      : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
+    ).slice()
+  );
 
   // Direct SKD Orders
   const directSkdOrders = monthFilteredOrders.filter(o => 
@@ -425,9 +429,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     }
   };
 
-  // Direct SKD Packing Done Handler
-  const handleConfirmPacking = async (photoUrl: string) => {
+  // Direct SKD Packing Done Handler (Multiple Photos Allowed)
+  const handleConfirmPacking = async (photoUrls: string[] | string) => {
     if (!packingOrder) return;
+    const urls = Array.isArray(photoUrls) ? photoUrls : [photoUrls];
+    if (urls.length === 0) return;
+
     setSubmittingPacking(true);
 
     try {
@@ -435,7 +442,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          photoUrl,
+          photoUrl: urls[0],
+          photoUrls: urls,
           notes: 'SKD Packaging verified and boxed',
           updatedBy: memberUser?.name || 'Bhavin Shah (Store In-Charge)'
         })
@@ -444,7 +452,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to complete packing');
 
-      alert('Packing complete! Order moved to Delivery/Dispatch queue (Billing Pending in Accounting).');
+      alert(`Packing complete with ${urls.length} photo(s)! Order moved to Delivery/Dispatch queue (Billing Pending in Accounting).`);
       setActiveStage('dispatch');
       setPackingOrder(null);
       await fetchOrders();
@@ -455,11 +463,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     }
   };
 
-  // Direct SKD Dispatch Done Handler (Mandatory Parcel + Bilty Photos)
+  // Direct SKD Dispatch Done Handler (Multiple Parcel Photos + Single Bilty Photo)
   const handleConfirmDispatch = async () => {
     if (!dispatchOrder) return;
-    if (!parcelPhoto || !biltyPhoto) {
-      alert('Mandatory Photos Missing: Both (1) Parcel Box with Label Photo AND (2) Bilty / LR Transport Receipt Photo are required.');
+    if (parcelPhotos.length === 0 || !biltyPhoto) {
+      alert('Mandatory Photos Missing: Both (1) At least one Parcel Box photo AND (2) Single Bilty / LR Transport Receipt Photo are required.');
       return;
     }
     setSubmittingDispatch(true);
@@ -469,7 +477,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          parcelPhotoUrl: parcelPhoto,
+          parcelPhotoUrl: parcelPhotos[0],
+          parcelPhotoUrls: parcelPhotos,
           biltyPhotoUrl: biltyPhoto,
           transporterName,
           lrNumber,
@@ -481,10 +490,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to dispatch order');
 
-      alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched and marked Completed!`);
+      alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s) and bilty photo!`);
       setActiveStage('completed');
       setDispatchOrder(null);
-      setParcelPhoto('');
+      setParcelPhotos([]);
       setBiltyPhoto('');
       setLrNumber('');
       await fetchOrders();
@@ -613,12 +622,19 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               const canIssue = (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
               const canPack = isDirectSkd && order.factoryStage === 'packing';
               const canDispatch = isDirectSkd && order.factoryStage === 'dispatch';
+              const uInfo = getOrderUrgencyInfo(order);
+              const perfInfo = getCompletedOrderPerformanceInfo(order);
+              const isOrderCompleted = perfInfo.isCompleted;
 
               return (
                 <div
                   key={order.id}
                   className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden"
                 >
+                  {/* Urgency Overlapping Stamp (Only for active running orders) */}
+                  {!isOrderCompleted && (
+                    <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
+                  )}
                   {/* Big CANCELED stamp watermark if order is cancelled */}
                   {(order.orderStatus === 'cancelled' || order.cancellationStatus === 'APPROVED') && (
                     <div className="absolute top-6 right-6 z-20 pointer-events-none select-none rotate-[-12deg] border-4 border-rose-600/95 bg-rose-50/95 text-rose-700 px-5 py-2 rounded-xl shadow-xl font-black font-mono tracking-widest text-lg sm:text-2xl uppercase">
@@ -640,6 +656,16 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       <span className="font-mono font-black text-sm text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-lg border border-amber-200">
                         #{order.id}
                       </span>
+                      {/* Render Performance Badge immediately after Order ID for completed orders, or Timeline badge for running orders */}
+                      {isOrderCompleted ? (
+                        <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md shrink-0 uppercase tracking-wide ${perfInfo.badgeColorClass}`}>
+                          {perfInfo.label}
+                        </span>
+                      ) : (
+                        <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">
+                          Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
+                        </span>
+                      )}
                       <span className={`text-xs font-black uppercase px-2.5 py-0.5 rounded-full shadow-2xs tracking-wider ${
                         isDirectSkd
                           ? 'bg-blue-600 text-white'
@@ -786,7 +812,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         <button
                           onClick={() => {
                             setDispatchOrder(order);
-                            setParcelPhoto('');
+                            setParcelPhotos([]);
                             setBiltyPhoto('');
                             setLrNumber(order.lrNumber || `LR-${Date.now().toString().slice(-6)}`);
                           }}
@@ -1086,20 +1112,21 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         </div>
       )}
 
-      {/* MODAL 2: Packing Photo Modal for Direct SKD */}
+      {/* MODAL 2: Packing Photo Modal for Direct SKD (Multiple Photos Allowed) */}
       {packingOrder && (
         <PhotoUploadModal
           isOpen={true}
           onClose={() => setPackingOrder(null)}
-          title="Direct SKD Packaging Photo"
-          description="Mandatory Requirement: Please take a camera photo of the packed SKD boxes or packaging. Advancing to Packing will automatically trigger Billing Pending in Accounting."
+          title="Direct SKD Packaging Photos"
+          description="Mandatory Requirement: Please take camera photos or upload gallery images of the packed SKD boxes or packaging. Multiple photos supported. Advancing to Packing will automatically trigger Billing Pending in Accounting."
           orderNumber={packingOrder.masterOrderId || packingOrder.id}
-          onConfirmPhoto={handleConfirmPacking}
+          allowMultiple={true}
+          onConfirmPhotos={handleConfirmPacking}
           submitting={submittingPacking}
         />
       )}
 
-      {/* MODAL 3: Direct SKD Dispatch Dual Photo Modal (Parcel + Bilty) */}
+      {/* MODAL 3: Direct SKD Dispatch Dual Photo Modal (Multiple Parcel Photos + Single Bilty) */}
       {dispatchOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
           <div className="bg-white w-full max-w-xl my-auto rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -1114,9 +1141,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             </div>
 
             <div className="p-3.5 sm:p-5 space-y-4 text-xs overflow-y-auto min-h-0 flex-1 touch-pan-y">
-              <p className="text-slate-600">
-                Mandatory Transport Verification: Both (1) Parcel Box with Label photo AND (2) Bilty / LR receipt photo are strictly required before completing the order.
-              </p>
+              <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 font-medium">
+                Mandatory Transport Verification: Upload <strong>Multiple Delivery Parcel Photos</strong> AND <strong>1 Single Bilty / LR Transport Receipt Photo</strong>.
+              </div>
 
               {/* Transporter Details */}
               <div className="grid grid-cols-2 gap-2">
@@ -1143,55 +1170,83 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               </div>
 
               {/* Dual Photo Uploads */}
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                {/* Photo 1: Parcel Box with Label */}
+              <div className="space-y-3 pt-2 border-t border-slate-100">
+                {/* Photo 1: Multiple Delivery Parcel Photos */}
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-slate-800 block">1. Parcel Label Photo *</span>
-                  {parcelPhoto ? (
-                    <div className="relative rounded-xl overflow-hidden border border-emerald-500 h-28 bg-slate-900 group">
-                      <img 
-                        src={parcelPhoto} 
-                        alt="Parcel Label" 
-                        onClick={() => openDocumentViewer({
-                          url: parcelPhoto,
-                          title: 'Dispatch Parcel Box & Label Photo',
-                          documentType: 'PARCEL'
-                        })}
-                        className="w-full h-full object-contain cursor-pointer group-hover:scale-105 transition-transform" 
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setParcelPhoto('')}
-                        className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-md text-[10px] cursor-pointer"
-                      >
-                        Change
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPhotoModalConfig({
-                          isOpen: true,
-                          title: 'Upload Parcel Box Label Photo',
-                          description: 'Capture a clear photo of the shipping carton with customer destination label.',
-                          onConfirm: (url) => {
-                            setParcelPhoto(url);
-                            setPhotoModalConfig(prev => ({ ...prev, isOpen: false }));
-                          }
-                        });
-                      }}
-                      className="w-full h-28 border-2 border-dashed border-slate-300 hover:border-amber-400 rounded-xl flex flex-col items-center justify-center gap-1 bg-slate-50 text-slate-600 cursor-pointer"
-                    >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+                      <span>1. Delivery Parcel Box Photos *</span>
+                      <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full text-[10px] font-black">
+                        {parcelPhotos.length} Attached
+                      </span>
+                    </span>
+                    <span className="text-[10px] text-slate-500 font-medium">Multiple Upload Enabled</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {parcelPhotos.map((url, pIdx) => (
+                      <div key={pIdx} className="relative h-28 bg-slate-900 rounded-xl overflow-hidden border border-emerald-500 group">
+                        <img 
+                          src={url} 
+                          alt={`Parcel #${pIdx + 1}`} 
+                          onClick={() => openDocumentViewer({
+                            url,
+                            title: `Dispatch Parcel Box Photo #${pIdx + 1}`,
+                            documentType: 'PARCEL'
+                          })}
+                          className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform" 
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setParcelPhotos(prev => prev.filter((_, idx) => idx !== pIdx))}
+                          className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-md text-[10px] cursor-pointer"
+                          title="Remove Photo"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+
+                    <label className="h-28 border-2 border-dashed border-slate-300 hover:border-amber-400 rounded-xl flex flex-col items-center justify-center gap-1 bg-slate-50 text-slate-600 cursor-pointer text-center p-2">
                       <Camera className="w-5 h-5 text-amber-500" />
-                      <span className="text-[10px] font-bold">+ Parcel Photo</span>
-                    </button>
-                  )}
+                      <span className="text-[10px] font-bold text-amber-900">+ Add Parcel Photo</span>
+                      <span className="text-[9px] text-slate-400">Multiple Photos</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        capture="environment"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const files = Array.from(e.target.files || []);
+                          if (files.length === 0) return;
+                          for (const file of files) {
+                            const reader = new FileReader();
+                            reader.onload = async () => {
+                              const res = await fetch('/api/upload', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ dataUrl: reader.result, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
+                              });
+                              const d = await res.json();
+                              if (d.url) setParcelPhotos(prev => [...prev, d.url]);
+                            };
+                            reader.readAsDataURL(file);
+                          }
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  </div>
                 </div>
 
-                {/* Photo 2: Bilty Receipt */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-slate-800 block">2. Bilty LR Receipt *</span>
+                {/* Photo 2: Single Bilty Receipt */}
+                <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-slate-800">2. Bilty LR Receipt *</span>
+                    <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-1.5 py-0.5 rounded">Single Photo Only</span>
+                  </div>
+
                   {biltyPhoto ? (
                     <div className="relative rounded-xl overflow-hidden border border-emerald-500 h-28 bg-slate-900 group">
                       <img 
@@ -1207,30 +1262,40 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       <button
                         type="button"
                         onClick={() => setBiltyPhoto('')}
-                        className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-md text-[10px] cursor-pointer"
+                        className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-md text-[10px] cursor-pointer flex items-center gap-1"
                       >
-                        Change
+                        <X className="w-3 h-3" />
+                        <span>Change Bilty</span>
                       </button>
                     </div>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPhotoModalConfig({
-                          isOpen: true,
-                          title: 'Upload Bilty / LR Transport Receipt Photo',
-                          description: 'Capture a legible photo of the transport LR / Bilty receipt with stamp.',
-                          onConfirm: (url) => {
-                            setBiltyPhoto(url);
-                            setPhotoModalConfig(prev => ({ ...prev, isOpen: false }));
-                          }
-                        });
-                      }}
-                      className="w-full h-28 border-2 border-dashed border-slate-300 hover:border-amber-400 rounded-xl flex flex-col items-center justify-center gap-1 bg-slate-50 text-slate-600 cursor-pointer"
-                    >
+                    <label className="w-full h-28 border-2 border-dashed border-slate-300 hover:border-amber-400 rounded-xl flex flex-col items-center justify-center gap-1 bg-slate-50 text-slate-600 cursor-pointer">
                       <FileText className="w-5 h-5 text-blue-500" />
-                      <span className="text-[10px] font-bold">+ Bilty Photo</span>
-                    </button>
+                      <span className="text-[10px] font-bold text-blue-900">Upload Single Bilty Photo</span>
+                      <span className="text-[9px] text-slate-400">1 LR / Bilty Slip</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const f = e.target.files?.[0];
+                          if (!f) return;
+                          const reader = new FileReader();
+                          reader.onload = async () => {
+                            const res = await fetch('/api/upload', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ dataUrl: reader.result, name: `bilty_${Date.now()}` })
+                            });
+                            const d = await res.json();
+                            if (d.url) setBiltyPhoto(d.url);
+                          };
+                          reader.readAsDataURL(f);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
                   )}
                 </div>
               </div>
@@ -1247,7 +1312,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               <button
                 type="button"
                 onClick={handleConfirmDispatch}
-                disabled={!parcelPhoto || !biltyPhoto || submittingDispatch}
+                disabled={parcelPhotos.length === 0 || !biltyPhoto || submittingDispatch}
                 className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black rounded-xl shadow-xs cursor-pointer"
               >
                 {submittingDispatch ? 'Saving Dispatch...' : 'DONE - Mark Completed ✓'}

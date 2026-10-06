@@ -740,11 +740,14 @@ export interface OrderRecord {
   producedQty?: number;
   totalDeliverableQty?: number;
   packingPhotoUrl?: string;
+  packingPhotoUrls?: string[];
   parcelPhotoUrl?: string;
+  parcelPhotoUrls?: string[];
   biltyPhotoUrl?: string;
   biltyNumber?: string;
   orderSource?: 'PRODUCTION' | 'DIRECT_SKD';
   createdAt: string;
+  updatedAt?: string;
 
   // Enterprise Workflow Extensions
   masterOrderId?: string;
@@ -783,6 +786,8 @@ export interface OrderRecord {
   holdAt?: string;
   heldAt?: string;
   dueDate?: string;
+  deliveryTimeline?: number;
+  emergencyProduction?: boolean;
   priorityStatus?: 'NORMAL' | 'PRIORITY' | 'URGENT' | 'DELAYED';
   materialStatus?: 'PENDING' | 'REQUESTED' | 'PARTIALLY_ISSUED' | 'PARTIAL_ISSUED' | 'ISSUED' | 'FULL_ISSUED' | 'SHORTAGE';
 

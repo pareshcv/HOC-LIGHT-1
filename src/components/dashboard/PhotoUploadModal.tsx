@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, Image as ImageIcon, Upload, X, Check, AlertCircle } from 'lucide-react';
+import { Camera, Image as ImageIcon, Upload, X, Check, AlertCircle, Trash2, Plus } from 'lucide-react';
 import { compressImageFile } from '../../utils/imageCompression';
 
 export interface PhotoUploadModalProps {
@@ -8,7 +8,9 @@ export interface PhotoUploadModalProps {
   title: string;
   description: string;
   orderNumber?: string;
-  onConfirmPhoto: (photoUrl: string) => Promise<void> | void;
+  onConfirmPhoto?: (photoUrl: string) => Promise<void> | void;
+  onConfirmPhotos?: (photoUrls: string[]) => Promise<void> | void;
+  allowMultiple?: boolean;
   submitting?: boolean;
 }
 
@@ -19,18 +21,20 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
   description,
   orderNumber,
   onConfirmPhoto,
+  onConfirmPhotos,
+  allowMultiple = true,
   submitting = false
 }) => {
-  const [photoPreview, setPhotoPreview] = useState<string>('');
+  const [photoList, setPhotoList] = useState<string[]>([]);
   const [uploading, setUploading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
-  // Force reset state whenever the modal opens so fresh photo is always captured
+  // Force reset state whenever the modal opens
   useEffect(() => {
     if (isOpen) {
-      setPhotoPreview('');
+      setPhotoList([]);
       setError('');
       setUploading(false);
       if (cameraInputRef.current) cameraInputRef.current.value = '';
@@ -40,35 +44,41 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleFilesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
 
     setError('');
     setUploading(true);
 
     try {
-      // 1. Compress image to under 900px / 82% quality
-      const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
+      const uploadedUrls: string[] = [];
 
-      // 2. Upload to server disk storage via /api/upload
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          dataUrl: compressed.dataUrl,
-          name: `doc_${Date.now()}`
-        })
-      });
+      for (const file of files) {
+        // 1. Compress image to under 900px / 82% quality
+        const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
 
-      const data = await res.json();
-      if (!res.ok || !data.url) {
-        throw new Error(data.error || 'Failed to upload photo to server');
+        // 2. Upload to server disk storage via /api/upload
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            dataUrl: compressed.dataUrl,
+            name: `doc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok || !data.url) {
+          throw new Error(data.error || 'Failed to upload photo to server');
+        }
+
+        uploadedUrls.push(data.url);
       }
 
-      setPhotoPreview(data.url);
+      setPhotoList(prev => [...prev, ...uploadedUrls]);
     } catch (err: any) {
-      setError(err.message || 'Error processing photo. Please try again.');
+      setError(err.message || 'Error processing photo(s). Please try again.');
     } finally {
       setUploading(false);
       // Reset input value so user can re-select same file if needed
@@ -76,17 +86,27 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
     }
   };
 
+  const handleRemovePhoto = (index: number) => {
+    setPhotoList(prev => prev.filter((_, idx) => idx !== index));
+  };
+
   const handleSave = async () => {
-    if (!photoPreview) {
-      setError('Please take a camera photo or choose an image from gallery first.');
+    if (photoList.length === 0) {
+      setError('Please take a camera photo or choose image(s) from gallery first.');
       return;
     }
-    await onConfirmPhoto(photoPreview);
+    
+    if (onConfirmPhotos) {
+      await onConfirmPhotos(photoList);
+    }
+    if (onConfirmPhoto) {
+      await onConfirmPhoto(photoList[0]);
+    }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white w-full max-w-md my-auto rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div className="bg-white w-full max-w-lg my-auto rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2">
@@ -109,9 +129,9 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
 
         {/* Content */}
         <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 text-xs touch-pan-y">
-          <p className="text-xs text-slate-600 leading-relaxed">
+          <div className="p-2.5 bg-amber-50 border border-amber-200/80 rounded-xl text-xs text-amber-900 font-medium">
             {description}
-          </p>
+          </div>
 
           {/* Hidden inputs */}
           <input
@@ -120,58 +140,96 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
             accept="image/*"
             capture="environment"
             className="hidden"
-            onChange={handleFileChange}
+            onChange={handleFilesChange}
           />
           <input
             ref={galleryInputRef}
             type="file"
             accept="image/*"
+            multiple={allowMultiple}
             className="hidden"
-            onChange={handleFileChange}
+            onChange={handleFilesChange}
           />
 
-          {/* Photo Preview Box */}
-          {photoPreview ? (
-            <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-500 bg-slate-900 group">
-              <img
-                src={photoPreview}
-                alt="Preview"
-                className="w-full h-52 object-contain bg-slate-950"
-              />
-              <div className="absolute top-2 right-2 bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
-                <Check className="w-3 h-3" />
-                <span>Verified</span>
+          {/* Uploaded Photos Grid */}
+          {photoList.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800 text-xs flex items-center gap-1.5">
+                  <span>Attached Packing Photos:</span>
+                  <span className="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-[10px] font-black">
+                    {photoList.length} Photo{photoList.length > 1 ? 's' : ''}
+                  </span>
+                </span>
+                <span className="text-[11px] text-slate-500 font-medium">
+                  {allowMultiple ? 'Multiple Upload Enabled' : 'Single Photo'}
+                </span>
               </div>
-              <div className="absolute bottom-2 left-2 right-2 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => cameraInputRef.current?.click()}
-                  className="flex-1 py-1.5 bg-slate-950/80 hover:bg-slate-950 text-white text-xs font-semibold rounded-lg backdrop-blur-xs flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <Camera className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Retake</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => galleryInputRef.current?.click()}
-                  className="flex-1 py-1.5 bg-slate-950/80 hover:bg-slate-950 text-white text-xs font-semibold rounded-lg backdrop-blur-xs flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <ImageIcon className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Gallery</span>
-                </button>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {photoList.map((url, idx) => (
+                  <div key={idx} className="relative rounded-2xl overflow-hidden border-2 border-emerald-500 bg-slate-900 group h-32">
+                    <img
+                      src={url}
+                      alt={`Packing Photo #${idx + 1}`}
+                      className="w-full h-full object-cover bg-slate-950"
+                    />
+                    <div className="absolute top-1.5 left-1.5 bg-slate-900/80 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md">
+                      #{idx + 1}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePhoto(idx)}
+                      className="absolute top-1.5 right-1.5 p-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-colors cursor-pointer shadow-xs"
+                      title="Remove Photo"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+
+                {/* Add More Photos Card */}
+                {allowMultiple && (
+                  <div className="h-32 border-2 border-dashed border-amber-300 hover:border-amber-500 rounded-2xl bg-amber-50/40 flex flex-col items-center justify-center p-2 text-center space-y-1.5">
+                    <span className="text-[10px] font-bold text-amber-900">Add More Photos</span>
+                    <div className="flex gap-1.5 w-full">
+                      <button
+                        type="button"
+                        disabled={uploading}
+                        onClick={() => cameraInputRef.current?.click()}
+                        className="flex-1 py-1.5 bg-slate-900 text-white text-[10px] font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <Camera className="w-3 h-3 text-amber-400" />
+                        <span>Camera</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={uploading}
+                        onClick={() => galleryInputRef.current?.click()}
+                        className="flex-1 py-1.5 bg-white border border-slate-300 text-slate-800 text-[10px] font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <ImageIcon className="w-3 h-3 text-blue-500" />
+                        <span>Gallery</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
-          ) : (
+          )}
+
+          {/* Initial Empty Upload Box */}
+          {photoList.length === 0 && (
             <div className="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center bg-slate-50 space-y-3">
               <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-100 flex items-center justify-center text-amber-600">
                 <Upload className="w-6 h-6" />
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-800">
-                  {uploading ? 'Compressing & uploading photo...' : 'Upload Required Photo'}
+                  {uploading ? 'Compressing & uploading photo(s)...' : 'Upload Packing Photo(s)'}
                 </p>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  Select live device camera or local storage image
+                  Capture live camera photos or select multiple images from gallery
                 </p>
               </div>
 
@@ -193,7 +251,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                   className="flex-1 py-2.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs active:scale-98 transition-all"
                 >
                   <ImageIcon className="w-4 h-4 text-blue-500" />
-                  <span>From Gallery</span>
+                  <span>From Gallery (Multiple)</span>
                 </button>
               </div>
             </div>
@@ -220,13 +278,14 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
           <button
             type="button"
             onClick={handleSave}
-            disabled={!photoPreview || submitting || uploading}
+            disabled={photoList.length === 0 || submitting || uploading}
             className="px-5 py-2 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 text-xs font-black rounded-xl shadow-xs cursor-pointer transition-all active:scale-98"
           >
-            {submitting ? 'Saving Photo...' : 'Confirm & Proceed'}
+            {submitting ? 'Saving Photo(s)...' : `Confirm & Save ${photoList.length > 0 ? `(${photoList.length} Photos)` : ''}`}
           </button>
         </div>
       </div>
     </div>
   );
 };
+

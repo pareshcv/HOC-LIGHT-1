@@ -3240,7 +3240,9 @@ export function createCrmRouter(
       readyStockQty = 0,
       toManufactureQty,
       convertedBy,
-      convertedRole = 'sales_rep'
+      convertedRole = 'sales_rep',
+      deliveryTimeline,
+      emergencyProduction
     } = req.body;
 
     const enquiry = (db.enquiries || []).find(e => e.id === id);
@@ -3289,6 +3291,10 @@ export function createCrmRouter(
     const assignedRep = (enquiry.salesRepId ? db.salesReps.find(r => r.id === enquiry.salesRepId) : null) || defaultSalesReps[0];
 
     const isPiRequired = Boolean(makePi ?? req.body.piRequired);
+    const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
+    const isEmergency = Boolean(emergencyProduction);
+    const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
     const newOrder: OrderRecord = {
       id: orderId,
       masterOrderId: orderId,
@@ -3322,6 +3328,9 @@ export function createCrmRouter(
       factoryStage: isPiRequired ? 'new_order' : 'order_confirmed',
       billingStatus: 'NOT_TRIGGERED',
       approvalPendingStatus: 'NONE',
+      deliveryTimeline: timelineVal,
+      emergencyProduction: isEmergency,
+      dueDate: orderDueDate,
       inquiryPiFileUrl: enquiry.inquiryPiFileUrl,
       inquiryPiFileName: enquiry.inquiryPiFileName,
       orderAuditTrail: [],
@@ -4129,7 +4138,7 @@ export function createCrmRouter(
   // Customer Places Order Request (Auto routed to Assigned Sales Rep)
   router.post('/orders', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const { customerId, items, notes, totalQuantity, shareInstructions } = req.body;
+    const { customerId, items, notes, totalQuantity, shareInstructions, deliveryTimeline, emergencyProduction } = req.body;
 
     if (!customerId || !items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: 'Customer ID and at least one order item are required.' });
@@ -4151,6 +4160,11 @@ export function createCrmRouter(
     const orderId = generateEnterpriseOrderId(db, now);
     const activeItems = (items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
     const computedTotalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 1), 0);
+
+    const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
+    const isEmergency = Boolean(emergencyProduction);
+    const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
     const newOrder: OrderRecord = {
       id: orderId,
       masterOrderId: orderId,
@@ -4178,6 +4192,9 @@ export function createCrmRouter(
       billingStatus: 'NOT_TRIGGERED',
       createdAt: now.toISOString(),
       approvalPendingStatus: 'NONE',
+      deliveryTimeline: timelineVal,
+      emergencyProduction: isEmergency,
+      dueDate: orderDueDate,
       orderAuditTrail: [],
       stockJvRecords: [],
       holdHistory: []
@@ -4728,7 +4745,7 @@ export function createCrmRouter(
   const handleEditPreFactoryOrder = (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { items, factoryInstructions, piInstructions, notes, updatedBy } = req.body;
+    const { items, factoryInstructions, piInstructions, notes, deliveryTimeline, emergencyProduction, updatedBy } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -4760,6 +4777,16 @@ export function createCrmRouter(
     if (factoryInstructions !== undefined) order.factoryInstructions = factoryInstructions ? String(factoryInstructions).trim() : undefined;
     if (piInstructions !== undefined) order.piInstructions = piInstructions ? String(piInstructions).trim() : undefined;
     if (notes !== undefined) order.notes = notes ? String(notes).trim() : undefined;
+
+    if (deliveryTimeline !== undefined) {
+      const tl = Number(deliveryTimeline);
+      order.deliveryTimeline = tl;
+      const orderDate = order.createdAt ? new Date(order.createdAt) : new Date();
+      order.dueDate = new Date(orderDate.getTime() + tl * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    }
+    if (emergencyProduction !== undefined) {
+      order.emergencyProduction = Boolean(emergencyProduction);
+    }
 
     appendOrderAudit(
       order,
@@ -5328,22 +5355,27 @@ export function createCrmRouter(
     });
   });
 
-  // 6. Packing Done with Mandatory Photo (Direct SKD or Production)
+  // 6. Packing Done with Mandatory Photo(s) (Direct SKD or Production)
   router.post('/orders/:id/packing-done', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { photoUrl, notes, updatedBy } = req.body;
+    const { photoUrl, photoUrls, notes, updatedBy } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
-    if (!photoUrl) {
-      return res.status(400).json({ error: 'Mandatory Packing Photo Missing: Please attach a Camera / Gallery photo of the packed parcel.' });
+    const allPackingPhotos: string[] = Array.isArray(photoUrls) && photoUrls.length > 0 
+      ? photoUrls.filter(Boolean) 
+      : photoUrl ? [photoUrl] : [];
+
+    if (allPackingPhotos.length === 0) {
+      return res.status(400).json({ error: 'Mandatory Packing Photo Missing: Please attach at least one photo of the packed parcel.' });
     }
 
-    order.packingPhotoUrl = photoUrl;
+    order.packingPhotoUrl = allPackingPhotos[0];
+    order.packingPhotoUrls = allPackingPhotos;
     order.factoryStage = 'dispatch';
 
     // If SKD line, ensure billing is pending if not billed
@@ -5354,23 +5386,25 @@ export function createCrmRouter(
     }
 
     if (!order.factoryPhotos) order.factoryPhotos = [];
-    order.factoryPhotos.push({
-      id: `photo-pck-${Date.now()}`,
-      stage: 'PACKING',
-      photoUrl,
-      uploadedBy: updatedBy || 'Packaging In-Charge',
-      uploadedAt: new Date().toISOString(),
-      notes: notes || 'Packaging completed'
+    allPackingPhotos.forEach((pUrl, idx) => {
+      order.factoryPhotos.push({
+        id: `photo-pck-${Date.now()}-${idx}`,
+        stage: 'PACKING',
+        photoUrl: pUrl,
+        uploadedBy: updatedBy || 'Packaging In-Charge',
+        uploadedAt: new Date().toISOString(),
+        notes: notes || `Packaging photo #${idx + 1}`
+      });
     });
 
     appendOrderAudit(
       order,
       'PACKING_DONE',
-      'Packaging Completed with Verified Photo',
-      `Packing completed. Verified photo uploaded. Order moved to Delivery / Dispatch queue.`,
+      'Packaging Completed with Verified Photo(s)',
+      `Packing completed with ${allPackingPhotos.length} photo(s). Order moved to Delivery / Dispatch queue.`,
       updatedBy || 'Packaging In-Charge',
       'PRODUCTION_TEAM',
-      { photoUrl }
+      { photoUrl: allPackingPhotos[0], photoUrls: allPackingPhotos }
     );
 
     saveDatabase(db);
@@ -5381,26 +5415,31 @@ export function createCrmRouter(
     });
   });
 
-  // 7. Dispatch Done with Mandatory Parcel + Bilty Photos
+  // 7. Dispatch Done with Mandatory Parcel Photo(s) (Multiple) + Bilty Photo (Single)
   router.post('/orders/:id/dispatch-done', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { parcelPhotoUrl, biltyPhotoUrl, transporterName, lrNumber, notes, updatedBy } = req.body;
+    const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, transporterName, lrNumber, notes, updatedBy } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
-    if (!parcelPhotoUrl || !biltyPhotoUrl) {
+    const allParcelPhotos: string[] = Array.isArray(parcelPhotoUrls) && parcelPhotoUrls.length > 0 
+      ? parcelPhotoUrls.filter(Boolean) 
+      : parcelPhotoUrl ? [parcelPhotoUrl] : [];
+
+    if (allParcelPhotos.length === 0 || !biltyPhotoUrl) {
       return res.status(400).json({ 
-        error: 'Mandatory Photos Missing: Both (1) Parcel Box with Label Photo AND (2) Bilty / LR Transport Receipt Photo are strictly required.' 
+        error: 'Mandatory Photos Missing: Both (1) At least one Parcel Box photo AND (2) Bilty / LR Transport Receipt Photo are strictly required.' 
       });
     }
 
-    order.parcelPhotoUrl = parcelPhotoUrl;
+    order.parcelPhotoUrl = allParcelPhotos[0];
+    order.parcelPhotoUrls = allParcelPhotos;
+    order.parcelLabelPhoto = allParcelPhotos[0];
     order.biltyPhotoUrl = biltyPhotoUrl;
-    order.parcelLabelPhoto = parcelPhotoUrl;
     order.biltyPhoto = biltyPhotoUrl;
     order.transporterName = transporterName || order.transporterName || 'Express Logistics';
     order.lrNumber = lrNumber || order.lrNumber || `LR-${Date.now().toString().slice(-6)}`;
@@ -5409,33 +5448,34 @@ export function createCrmRouter(
     order.orderStatus = 'completed';
 
     if (!order.factoryPhotos) order.factoryPhotos = [];
-    order.factoryPhotos.push(
-      {
-        id: `photo-par-${Date.now()}`,
+    allParcelPhotos.forEach((pUrl, idx) => {
+      order.factoryPhotos.push({
+        id: `photo-par-${Date.now()}-${idx}`,
         stage: 'FINAL_PARCEL',
-        photoUrl: parcelPhotoUrl,
+        photoUrl: pUrl,
         uploadedBy: updatedBy || 'Dispatch Executive',
         uploadedAt: new Date().toISOString(),
-        notes: `Parcel Label Photo: Transporter ${order.transporterName}`
-      },
-      {
-        id: `photo-lr-${Date.now()}`,
-        stage: 'BILTY_RECEIPT',
-        photoUrl: biltyPhotoUrl,
-        uploadedBy: updatedBy || 'Dispatch Executive',
-        uploadedAt: new Date().toISOString(),
-        notes: `Bilty / LR Receipt Photo: #${order.lrNumber}`
-      }
-    );
+        notes: `Parcel Photo #${idx + 1}: Transporter ${order.transporterName}`
+      });
+    });
+
+    order.factoryPhotos.push({
+      id: `photo-lr-${Date.now()}`,
+      stage: 'BILTY_RECEIPT',
+      photoUrl: biltyPhotoUrl,
+      uploadedBy: updatedBy || 'Dispatch Executive',
+      uploadedAt: new Date().toISOString(),
+      notes: `Bilty / LR Receipt Photo: #${order.lrNumber}`
+    });
 
     appendOrderAudit(
       order,
       'DISPATCHED_COMPLETED',
       `Order Dispatched & Completed (${order.transporterName})`,
-      `Order handed to transporter ${order.transporterName}. LR #${order.lrNumber}. Both Parcel Label and Bilty photos verified. Order completed!`,
+      `Order handed to transporter ${order.transporterName}. LR #${order.lrNumber}. ${allParcelPhotos.length} Parcel photo(s) and Bilty photo verified. Order completed!`,
       updatedBy || 'Dispatch Executive',
       'FACTORY_MANAGER',
-      { transporterName: order.transporterName, lrNumber: order.lrNumber, parcelPhotoUrl, biltyPhotoUrl }
+      { transporterName: order.transporterName, lrNumber: order.lrNumber, parcelPhotoUrl: allParcelPhotos[0], parcelPhotoUrls: allParcelPhotos, biltyPhotoUrl }
     );
 
     logAudit(db, updatedBy || 'Dispatch Executive', 'factory_manager', 'STAGE_UPDATE', 
@@ -5931,6 +5971,16 @@ export function createCrmRouter(
     order.totalAmount = cleanAmount;
     order.invoicePdfUrl = invoicePdfUrl || undefined;
     order.billingStatus = 'BILLING_COMPLETED';
+
+    appendOrderAudit(
+      order,
+      'BILLING_COMPLETED',
+      `Commercial Tax Billing Completed (Bill #${order.invoiceNumber})`,
+      `Tax Invoice No. ${order.invoiceNumber} issued for ₹${cleanAmount.toLocaleString('en-IN')}. Billing status marked BILLING_COMPLETED.`,
+      updatedBy || 'Accounting Department',
+      'ACCOUNTING_TEAM',
+      { invoiceNumber: order.invoiceNumber, invoiceAmount: cleanAmount, invoicePdfUrl: order.invoicePdfUrl }
+    );
 
     logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_COMPLETED', `Completed billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Final Billed Amount: ₹${cleanAmount.toLocaleString()}${invoicePdfUrl ? ' (PDF Attached)' : ''}`, getClientIp(req));
     saveDatabase(db);

@@ -37,6 +37,8 @@ import { PipelineDistributionCards, DistributionCardItem } from '../components/d
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
+import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo } from '../utils/urgencyUtils';
+import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 
 export interface ProductionManagerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -106,7 +108,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
   // Modal 6: Dispatch Dual Photo Modal (Parcel Label + Bilty)
   const [dispatchOrder, setDispatchOrder] = useState<OrderRecord | null>(null);
-  const [parcelPhoto, setParcelPhoto] = useState<string>('');
+  const [parcelPhotos, setParcelPhotos] = useState<string[]>([]);
   const [biltyPhoto, setBiltyPhoto] = useState<string>('');
   const [transporterName, setTransporterName] = useState<string>('Express Transport');
   const [lrNumber, setLrNumber] = useState<string>('');
@@ -176,11 +178,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     setSyncing(false);
   };
 
-  // Filter datasets by selectedMonth and sort default OLDEST FIRST (FIFO)
-  const monthFilteredOrders = (selectedMonth === 'ALL' 
-    ? orders 
-    : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-  ).slice().sort(sortByOldestFirst);
+  // Filter datasets by selectedMonth and sort by urgency (and default oldest first)
+  const monthFilteredOrders = sortOrdersByUrgency(
+    (selectedMonth === 'ALL' 
+      ? orders 
+      : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
+    ).slice()
+  );
 
   // CORE RULE: Production Manager receives ONLY Production Line orders from Factory Manager
   const productionOrders = monthFilteredOrders.filter(o => 
@@ -476,25 +480,29 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }
   };
 
-  // Action 5: Packing Photo Done
-  const handleConfirmPacking = async (photoUrl: string) => {
+  // Action 5: Packing Photo Done (Multiple Photos Allowed)
+  const handleConfirmPacking = async (photoUrls: string[] | string) => {
     if (!packingOrder) return;
+    const urls = Array.isArray(photoUrls) ? photoUrls : [photoUrls];
+    if (urls.length === 0) return;
+
     setSubmittingPacking(true);
     try {
       const res = await fetch(`/api/orders/${packingOrder.id}/packing-done`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          photoUrl,
+          photoUrl: urls[0],
+          photoUrls: urls,
           notes: 'Assembly packaging verified and boxed',
           updatedBy: memberUser?.name || 'Gopal Verma (Production Supervisor)'
         })
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to save packing photo');
+      if (!res.ok) throw new Error(data.error || 'Failed to save packing photo(s)');
 
-      alert('Packing complete! Order moved to Delivery/Dispatch queue.');
+      alert(`Packing complete with ${urls.length} photo(s)! Order moved to Delivery/Dispatch queue.`);
       setActiveStage('dispatch');
       setPackingOrder(null);
       await fetchOrders();
@@ -505,11 +513,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }
   };
 
-  // Action 6: Dispatch Dual Photos (Parcel + Bilty)
+  // Action 6: Dispatch Photos (Multiple Parcel Photos + Single Bilty Photo)
   const handleConfirmDispatch = async () => {
     if (!dispatchOrder) return;
-    if (!parcelPhoto || !biltyPhoto) {
-      alert('Mandatory Photos Missing: Both (1) Parcel Box with Label Photo AND (2) Bilty / LR Transport Receipt Photo are strictly required.');
+    if (parcelPhotos.length === 0 || !biltyPhoto) {
+      alert('Mandatory Photos Missing: Both (1) At least one Parcel Box photo AND (2) Single Bilty / LR Transport Receipt Photo are strictly required.');
       return;
     }
 
@@ -519,7 +527,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          parcelPhotoUrl: parcelPhoto,
+          parcelPhotoUrl: parcelPhotos[0],
+          parcelPhotoUrls: parcelPhotos,
           biltyPhotoUrl: biltyPhoto,
           transporterName,
           lrNumber,
@@ -531,10 +540,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to dispatch order');
 
-      alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched and marked Completed!`);
+      alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s) and bilty photo!`);
       setActiveStage('completed');
       setDispatchOrder(null);
-      setParcelPhoto('');
+      setParcelPhotos([]);
       setBiltyPhoto('');
       await fetchOrders();
     } catch (err: any) {
@@ -709,8 +718,17 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 const producedQty = order.producedQty ?? 0;
                 const deliverableQty = calculateOrderDeliverableQty(order);
 
+                const uInfo = getOrderUrgencyInfo(order);
+                const perfInfo = getCompletedOrderPerformanceInfo(order);
+                const isOrderCompleted = perfInfo.isCompleted;
+
                 return (
-                  <div key={order.id} className="p-2 sm:p-4 md:p-6 hover:bg-slate-50/60 transition-colors">
+                  <div key={order.id} className="p-2 sm:p-4 md:p-6 hover:bg-slate-50/60 transition-colors relative border-b border-slate-100 overflow-hidden">
+                    {/* Urgency Overlapping Stamp (Only for active running orders) */}
+                    {!isOrderCompleted && (
+                      <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
+                    )}
+
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                       {/* Left: Order Info & Customer */}
                       <div className="space-y-1.5 flex-1">
@@ -718,6 +736,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           <span className="text-xs font-bold font-mono text-amber-700 bg-amber-50 border border-amber-200/60 px-2 py-0.5 rounded-md">
                             #{order.id}
                           </span>
+                          {/* Render Performance Badge immediately after Order ID for completed orders, or Timeline badge for running orders */}
+                          {isOrderCompleted ? (
+                            <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md shrink-0 uppercase tracking-wide ${perfInfo.badgeColorClass}`}>
+                              {perfInfo.label}
+                            </span>
+                          ) : (
+                            <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">
+                              Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
+                            </span>
+                          )}
                           <span className="text-xs font-bold text-slate-900">
                             {order.customerShopName || order.shopName || order.customerName}
                           </span>
@@ -881,7 +909,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           <button
                             onClick={() => {
                               setDispatchOrder(order);
-                              setParcelPhoto('');
+                              setParcelPhotos([]);
                               setBiltyPhoto('');
                               setLrNumber('');
                             }}
@@ -1463,27 +1491,28 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       )}
 
       {/* ========================================================
-          MODAL 5: Packing Photo Modal
+          MODAL 5: Packing Photo Modal (Multiple Photos Supported)
           ======================================================== */}
       {packingOrder && (
         <PhotoUploadModal
           isOpen={Boolean(packingOrder)}
           onClose={() => setPackingOrder(null)}
-          title="Mandatory Packing Photo Verification"
-          description="Take a live camera photo or select from gallery showing boxed products, cushioning, and protective packaging."
+          title="Mandatory Packing Photos Verification"
+          description="Take live camera photos or select from gallery showing boxed products, cushioning, and protective packaging. Multiple photos are supported."
           orderNumber={packingOrder.masterOrderId || packingOrder.id}
-          onConfirmPhoto={handleConfirmPacking}
+          allowMultiple={true}
+          onConfirmPhotos={handleConfirmPacking}
           submitting={submittingPacking}
         />
       )}
 
       {/* ========================================================
-          MODAL 6: Dispatch Dual Photos (Parcel Label + Bilty)
+          MODAL 6: Dispatch Dual Photos (Multiple Parcel Photos + Single Bilty)
           ======================================================== */}
       {dispatchOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white w-full max-w-xl my-auto rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh] flex flex-col">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Truck className="w-5 h-5 text-rose-400" />
                 <div>
@@ -1499,71 +1528,91 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 overflow-y-auto min-h-0 flex-1 touch-pan-y text-xs">
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-900">
-                <strong>Mandatory Photos:</strong> Both (1) Full Parcel Box with legible shipping label AND (2) Transporter Bilty / LR receipt are required to complete delivery.
+                <strong>Mandatory Delivery Verification:</strong> Upload <strong>Multiple Parcel Photos</strong> showing all packed boxes/labels AND <strong>1 Single Transporter Bilty / LR receipt photo</strong>.
               </div>
 
-              {/* Photo 1: Parcel Box Photo */}
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">
-                  1. Parcel Box Photo with Legible Label *
-                </label>
-                {parcelPhoto ? (
-                  <div className="relative w-full h-32 bg-slate-100 rounded-2xl overflow-hidden border border-slate-200 group">
-                    <img 
-                      src={parcelPhoto} 
-                      alt="Parcel Box" 
-                      onClick={() => openDocumentViewer({
-                        url: parcelPhoto,
-                        title: 'Parcel Box & Destination Label Photo',
-                        documentType: 'PARCEL'
-                      })}
-                      className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform" 
-                    />
-                    <button
-                      onClick={() => setParcelPhoto('')}
-                      className="absolute top-2 right-2 bg-slate-900/80 text-white p-1 rounded-full text-xs hover:bg-rose-600 cursor-pointer"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <label className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-2xl cursor-pointer bg-slate-50 hover:bg-amber-50/20 transition-all">
-                    <Camera className="w-5 h-5 text-slate-400 mb-1" />
-                    <span className="text-xs font-semibold text-slate-600">Capture / Upload Parcel Photo</span>
+              {/* Photo Section 1: Multiple Parcel Box Photos */}
+              <div className="space-y-2 border-b border-slate-100 pb-3">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <span>1. Delivery Parcel Box Photos *</span>
+                    <span className="bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full text-[10px] font-black">
+                      {parcelPhotos.length} Attached
+                    </span>
+                  </label>
+                  <span className="text-[10px] text-slate-500 font-semibold">Multiple Photos Allowed</span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {parcelPhotos.map((url, pIdx) => (
+                    <div key={pIdx} className="relative h-28 bg-slate-900 rounded-xl overflow-hidden border border-slate-200 group">
+                      <img 
+                        src={url} 
+                        alt={`Parcel #${pIdx + 1}`} 
+                        onClick={() => openDocumentViewer({
+                          url,
+                          title: `Parcel Photo #${pIdx + 1}`,
+                          documentType: 'PARCEL'
+                        })}
+                        className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform" 
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setParcelPhotos(prev => prev.filter((_, idx) => idx !== pIdx))}
+                        className="absolute top-1 right-1 bg-slate-900/90 text-white p-1 rounded-md text-xs hover:bg-rose-600 cursor-pointer"
+                        title="Remove photo"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+
+                  <label className="flex flex-col items-center justify-center h-28 border-2 border-dashed border-rose-300 hover:border-rose-500 rounded-xl cursor-pointer bg-rose-50/40 hover:bg-rose-50 transition-all text-center p-2">
+                    <Camera className="w-5 h-5 text-rose-500 mb-1" />
+                    <span className="text-[11px] font-bold text-rose-900">+ Add Parcel Photo</span>
+                    <span className="text-[9px] text-slate-500">Camera / Gallery</span>
                     <input
                       type="file"
                       accept="image/*"
+                      multiple
                       capture="environment"
                       className="hidden"
                       onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        const reader = new FileReader();
-                        reader.onload = async () => {
-                          const res = await fetch('/api/upload', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ dataUrl: reader.result, name: `parcel_${Date.now()}` })
-                          });
-                          const d = await res.json();
-                          if (d.url) setParcelPhoto(d.url);
-                        };
-                        reader.readAsDataURL(f);
+                        const files = Array.from(e.target.files || []);
+                        if (files.length === 0) return;
+                        for (const file of files) {
+                          const reader = new FileReader();
+                          reader.onload = async () => {
+                            const res = await fetch('/api/upload', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ dataUrl: reader.result, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
+                            });
+                            const d = await res.json();
+                            if (d.url) setParcelPhotos(prev => [...prev, d.url]);
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                        e.target.value = '';
                       }}
                     />
                   </label>
-                )}
+                </div>
               </div>
 
-              {/* Photo 2: Bilty Receipt Photo */}
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-slate-700">
-                  2. Transporter Bilty / LR Transport Receipt Photo *
-                </label>
+              {/* Photo Section 2: Single Bilty Receipt Photo */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-800 flex items-center gap-1">
+                    <span>2. Transporter Bilty / LR Receipt Photo *</span>
+                    <span className="text-[10px] text-amber-700 font-black bg-amber-100 px-1.5 py-0.5 rounded">Single Photo</span>
+                  </label>
+                </div>
+
                 {biltyPhoto ? (
-                  <div className="relative w-full h-32 bg-slate-100 rounded-2xl overflow-hidden border border-slate-200 group">
+                  <div className="relative w-full h-32 bg-slate-900 rounded-xl overflow-hidden border border-slate-200 group">
                     <img 
                       src={biltyPhoto} 
                       alt="Bilty Receipt" 
@@ -1572,19 +1621,22 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         title: 'Transport Bilty / LR Slip Photo',
                         documentType: 'BILTY'
                       })}
-                      className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform" 
+                      className="w-full h-full object-contain cursor-pointer group-hover:scale-105 transition-transform" 
                     />
                     <button
+                      type="button"
                       onClick={() => setBiltyPhoto('')}
-                      className="absolute top-2 right-2 bg-slate-900/80 text-white p-1 rounded-full text-xs hover:bg-rose-600 cursor-pointer"
+                      className="absolute top-2 right-2 bg-slate-900/90 text-white p-1.5 rounded-lg text-xs hover:bg-rose-600 cursor-pointer flex items-center gap-1 font-bold"
                     >
                       <X className="w-3.5 h-3.5" />
+                      <span>Change Bilty</span>
                     </button>
                   </div>
                 ) : (
-                  <label className="flex flex-col items-center justify-center w-full h-24 border-2 border-dashed border-slate-300 hover:border-amber-500 rounded-2xl cursor-pointer bg-slate-50 hover:bg-amber-50/20 transition-all">
-                    <FileText className="w-5 h-5 text-slate-400 mb-1" />
-                    <span className="text-xs font-semibold text-slate-600">Capture / Upload Bilty Photo</span>
+                  <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-amber-300 hover:border-amber-500 rounded-xl cursor-pointer bg-amber-50/30 hover:bg-amber-50/60 transition-all">
+                    <FileText className="w-6 h-6 text-amber-600 mb-1" />
+                    <span className="text-xs font-bold text-amber-900">Upload Single Bilty / LR Receipt Photo</span>
+                    <span className="text-[10px] text-slate-500">Camera / Gallery (1 Photo Only)</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -1604,6 +1656,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           if (d.url) setBiltyPhoto(d.url);
                         };
                         reader.readAsDataURL(f);
+                        e.target.value = '';
                       }}
                     />
                   </label>
@@ -1611,13 +1664,14 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               </div>
 
               {/* Transporter Details */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Transporter Name</label>
                   <input
                     type="text"
                     value={transporterName}
                     onChange={(e) => setTransporterName(e.target.value)}
+                    placeholder="e.g. V-Trans, DTDC, Express"
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-rose-500 text-slate-900 font-semibold"
                   />
                 </div>
@@ -1633,7 +1687,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 shrink-0">
                 <button
                   type="button"
                   onClick={() => setDispatchOrder(null)}
@@ -1644,7 +1698,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <button
                   type="button"
                   onClick={handleConfirmDispatch}
-                  disabled={submittingDispatch || !parcelPhoto || !biltyPhoto}
+                  disabled={submittingDispatch || parcelPhotos.length === 0 || !biltyPhoto}
                   className="px-5 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
                 >
                   {submittingDispatch ? 'Confirming Dispatch...' : 'Confirm Dispatch & Mark Completed'}

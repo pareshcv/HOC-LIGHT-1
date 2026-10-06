@@ -7,6 +7,8 @@ import {
   isItemInSelectedMonth, 
   sortByOldestFirst 
 } from '../utils/pipelineDateUtils';
+import { getOrderUrgencyInfo, sortOrdersByUrgency, getCompletedOrderPerformanceInfo } from '../utils/urgencyUtils';
+import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { 
   Factory, 
   Layers, 
@@ -169,11 +171,13 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     setSyncing(false);
   };
 
-  // Filter datasets by selectedMonth and sort default OLDEST FIRST (FIFO)
-  const monthFilteredOrders = (selectedMonth === 'ALL' 
-    ? orders 
-    : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-  ).slice().sort(sortByOldestFirst);
+  // Filter datasets by selectedMonth and sort by urgency (and default oldest first)
+  const monthFilteredOrders = sortOrdersByUrgency(
+    (selectedMonth === 'ALL' 
+      ? orders 
+      : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
+    ).slice()
+  );
 
   // Core Rule: Orders without factoryDivision or in new_order are "New Orders"
   const newOrders = monthFilteredOrders.filter(o => 
@@ -295,6 +299,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       (o.items && o.items.some(i => i.modelNumber.toLowerCase().includes(q) || i.productName.toLowerCase().includes(q)))
     );
   }
+
+  displayedOrders = sortOrdersByUrgency(displayedOrders);
 
   return (
     <OperationalDashboardLayout
@@ -501,12 +507,20 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
             {displayedOrders.map((order) => {
               const masterId = order.id;
               const isNew = !order.factoryDivision || activeNavTab === 'new_orders';
+              const uInfo = getOrderUrgencyInfo(order);
+              const perfInfo = getCompletedOrderPerformanceInfo(order);
+              const isOrderCompleted = perfInfo.isCompleted;
 
               return (
                 <div
                   key={order.id}
                   className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden"
                 >
+                  {/* Urgent Overlapping Stamp for active running orders */}
+                  {!isOrderCompleted && (
+                    <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
+                  )}
+
                   {/* Big CANCELED stamp watermark if order is cancelled */}
                   {(order.orderStatus === 'cancelled' || order.cancellationStatus === 'APPROVED') && (
                     <div className="absolute top-6 right-6 z-20 pointer-events-none select-none rotate-[-12deg] border-4 border-rose-600/95 bg-rose-50/95 text-rose-700 px-5 py-2 rounded-xl shadow-xl font-black font-mono tracking-widest text-lg sm:text-2xl uppercase">
@@ -524,10 +538,20 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
                   {/* Top Bar: Order ID, Division Badge & Status */}
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-mono font-black text-sm text-amber-600 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
                         #{masterId}
                       </span>
+                      {/* Render Performance Badge immediately after Order ID for completed orders, or Timeline badge for running orders */}
+                      {isOrderCompleted ? (
+                        <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md shrink-0 uppercase tracking-wide ${perfInfo.badgeColorClass}`}>
+                          {perfInfo.label}
+                        </span>
+                      ) : (
+                        <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">
+                          Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
+                        </span>
+                      )}
                       {(() => {
                         const isNew = !order.factoryDivision || order.factoryStage === 'new_order';
                         if (isNew) {

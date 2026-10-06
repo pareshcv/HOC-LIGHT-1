@@ -5,6 +5,7 @@ import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
+import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo } from '../utils/urgencyUtils';
 import { 
   ArrowLeft, 
   Printer, 
@@ -33,7 +34,8 @@ import {
   ShieldAlert,
   ChevronRight,
   ClipboardCheck,
-  Receipt
+  Receipt,
+  Copy
 } from 'lucide-react';
 
 interface OrderDetailHistoryPageProps {
@@ -67,9 +69,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const [cancelReason, setCancelReason] = useState('');
   const [submittingCancel, setSubmittingCancel] = useState(false);
 
-  // Admin Approval Decision State
   const [adminDecisionNotes, setAdminDecisionNotes] = useState('');
   const [submittingAdminDecision, setSubmittingAdminDecision] = useState(false);
+  const [copied, setCopied] = useState(false);
 
 
   const isMainAdmin = memberRole === 'MAIN_ADMIN' || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'));
@@ -266,94 +268,65 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const acceptedQty = calculateOrderAcceptedQty(order);
   const balanceQty = order.balanceQuantity !== undefined ? order.balanceQuantity : 0;
 
-  // Pipeline milestone steps (Separate for SKD vs Finished, with Billing stage between QC Inspection and Packing)
-  const milestones = isSkd ? [
-    { key: 'placed', label: 'Order Placed', done: true, date: `${order.date} ${order.time}` },
+  const uInfo = getOrderUrgencyInfo(order);
+  const perfInfo = getCompletedOrderPerformanceInfo(order);
+  const isOrderCompleted = perfInfo.isCompleted;
+
+  // Pipeline milestone steps (10 Progression Stages in exact sequence)
+  const milestones = [
+    { key: 'placed', label: '1. Order Placed', done: true, date: `${order.date} ${order.time}` },
     { 
       key: 'pi', 
-      label: 'PI Commercial', 
-      done: order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED',
-      active: order.piRequired && (order.piStatus === 'PI_PENDING' || order.piStatus === 'PI_VERIFICATION_PENDING' || order.piStatus === 'PI_REVISION_REQUIRED'),
-      date: order.currentApprovedPi ? new Date(order.currentApprovedPi.createdAt).toLocaleDateString() : undefined
-    },
-    { 
-      key: 'material', 
-      label: 'Store Materials', 
-      done: order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED',
-      active: order.materialStatus === 'REQUESTED' || order.materialStatus === 'PENDING'
-    },
-    {
-      key: 'billing',
-      label: 'Billing',
-      done: order.billingStatus === 'BILLING_COMPLETED' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
-      active: order.billingStatus === 'BILLING_PENDING' || order.factoryStage === 'billing'
-    },
-    { 
-      key: 'packing', 
-      label: 'Packing', 
-      done: order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed',
-      active: order.factoryStage === 'packing' || order.factoryStage === 'packed'
-    },
-    { 
-      key: 'dispatch', 
-      label: 'Dispatch and Bilty', 
-      done: order.orderStatus === 'dispatched' || order.orderStatus === 'completed' || order.factoryStage === 'completed',
-      active: order.factoryStage === 'dispatch'
-    }
-  ] : [
-    { key: 'placed', label: 'Order Placed', done: true, date: `${order.date} ${order.time}` },
-    { 
-      key: 'pi', 
-      label: 'PI Commercial', 
+      label: '2. PI Commercial', 
       done: order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED',
       active: order.piRequired && (order.piStatus === 'PI_PENDING' || order.piStatus === 'PI_VERIFICATION_PENDING' || order.piStatus === 'PI_REVISION_REQUIRED'),
       date: order.currentApprovedPi ? new Date(order.currentApprovedPi.createdAt).toLocaleDateString() : undefined
     },
     { 
       key: 'accepted', 
-      label: 'Factory Acceptance', 
-      done: order.factoryAcceptanceStatus === 'FULL_ACCEPTED' || order.factoryAcceptanceStatus === 'PARTIAL_ACCEPTED',
-      active: !order.factoryAcceptanceStatus || order.factoryAcceptanceStatus === 'PENDING'
+      label: '3. Factory Acceptance', 
+      done: isSkd || order.factoryAcceptanceStatus === 'FULL_ACCEPTED' || order.factoryAcceptanceStatus === 'PARTIAL_ACCEPTED',
+      active: !isSkd && (!order.factoryAcceptanceStatus || order.factoryAcceptanceStatus === 'PENDING')
     },
     { 
       key: 'material', 
-      label: 'Store Materials', 
+      label: '4. Store Materials', 
       done: order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED',
       active: order.materialStatus === 'REQUESTED' || order.materialStatus === 'PENDING'
     },
     { 
       key: 'jv', 
-      label: 'Stock JV', 
-      done: order.stockJournalStatus === 'POSTED',
-      active: order.stockJournalStatus === 'PENDING'
+      label: '5. Stock JV', 
+      done: isSkd || order.stockJournalStatus === 'POSTED',
+      active: !isSkd && order.stockJournalStatus === 'PENDING'
     },
     { 
       key: 'production', 
-      label: 'Production Line', 
-      done: order.productionStatus === 'COMPLETED' || order.factoryStage === 'qc_inspection' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
-      active: order.productionStatus === 'STARTED' || order.factoryStage === 'in_production'
+      label: '6. Production Line', 
+      done: isSkd || order.productionStatus === 'COMPLETED' || order.factoryStage === 'qc_inspection' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      active: !isSkd && (order.productionStatus === 'STARTED' || order.factoryStage === 'in_production')
     },
     { 
       key: 'qc', 
-      label: 'QC Inspection', 
-      done: order.qcStatus === 'PASSED' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
-      active: order.qcStatus === 'PENDING' || order.factoryStage === 'qc_inspection'
+      label: '7. QC Inspection', 
+      done: isSkd || order.qcStatus === 'PASSED' || order.factoryStage === 'billing' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      active: !isSkd && (order.qcStatus === 'PENDING' || order.factoryStage === 'qc_inspection')
     },
     {
       key: 'billing',
-      label: 'Billing',
-      done: order.billingStatus === 'BILLING_COMPLETED' || order.factoryStage === 'packing' || order.factoryStage === 'dispatch' || order.factoryStage === 'completed',
+      label: order.billingStatus === 'BILLING_COMPLETED' ? '8. Billing Done' : '8. Billing Pending',
+      done: order.billingStatus === 'BILLING_COMPLETED',
       active: order.billingStatus === 'BILLING_PENDING' || order.factoryStage === 'billing'
     },
     { 
       key: 'packing', 
-      label: 'Packing', 
+      label: '9. Packing', 
       done: order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed',
       active: order.factoryStage === 'packing' || order.factoryStage === 'packed'
     },
     { 
       key: 'dispatch', 
-      label: 'Dispatch and Bilty', 
+      label: '10. Dispatch and Bilty', 
       done: order.orderStatus === 'dispatched' || order.orderStatus === 'completed' || order.factoryStage === 'completed',
       active: order.factoryStage === 'dispatch'
     }
@@ -376,9 +349,39 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <span>Back</span>
               </button>
               <div className="h-4 w-px bg-slate-700" />
-              <span className="font-mono font-black text-xs sm:text-sm text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
+              
+              {/* Copy button with only copy icon ahead of large Order ID */}
+              <button
+                type="button"
+                onClick={() => {
+                  const orderIdStr = String(order.masterOrderId || order.id);
+                  navigator.clipboard.writeText(orderIdStr);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="p-1.5 hover:bg-slate-800 text-amber-400 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0"
+                title="Copy Order ID"
+              >
+                {copied ? (
+                  <Check className="w-4.5 h-4.5 text-emerald-400 animate-bounce" />
+                ) : (
+                  <Copy className="w-4.5 h-4.5 text-amber-400" />
+                )}
+              </button>
+              <span className="font-mono font-black text-lg sm:text-xl md:text-2xl text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded border border-amber-500/30">
                 #{order.masterOrderId || order.id}
               </span>
+
+              {/* Performance Badge for Completed Orders OR Delivery Timeline for Running Orders */}
+              {isOrderCompleted ? (
+                <span className={`text-xs font-black font-sans px-2.5 py-1 rounded-lg shrink-0 uppercase tracking-wide ${perfInfo.badgeColorClass}`}>
+                  {perfInfo.label}
+                </span>
+              ) : (
+                <span className="text-xs font-black font-mono text-indigo-300 bg-indigo-500/20 border border-indigo-500/30 px-2.5 py-1 rounded-lg shrink-0">
+                  Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
+                </span>
+              )}
             </div>
             
             {/* Print button for mobile */}
@@ -570,19 +573,19 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         )}
 
         {/* TOP OVERVIEW CARD */}
-        <div className="bg-slate-900 border border-slate-800 p-5 sm:p-6 rounded-2xl grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <div className="bg-slate-900 border border-slate-800 p-4 sm:p-5 rounded-2xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5">
           {/* Customer & Location */}
-          <div className="space-y-2 lg:border-r lg:border-slate-800 lg:pr-4">
+          <div className="space-y-2 sm:border-r sm:border-slate-800 sm:pr-4">
             <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1">
               <Store className="w-3.5 h-3.5" /> Customer Details
             </span>
-            <h2 className="text-lg font-black text-white leading-tight">
+            <h2 className="text-base sm:text-lg font-black text-white leading-tight">
               {order.customerShopName || order.shopName || order.customerName}
             </h2>
             <p className="text-xs text-slate-300">
               {order.customerName}
             </p>
-            <div className="flex items-center gap-3 text-xs text-slate-400 pt-1">
+            <div className="flex items-center gap-3 text-xs text-slate-400 pt-0.5">
               <a
                 href={`tel:${order.customerMobile}`}
                 className="text-amber-400 hover:underline flex items-center gap-1"
@@ -612,7 +615,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider flex items-center gap-1">
               <User className="w-3.5 h-3.5" /> Assigned Sales Executive
             </span>
-            <h3 className="text-base font-bold text-white">
+            <h3 className="text-sm sm:text-base font-bold text-white">
               {order.salesRepName || 'Sales Department'}
             </h3>
             {order.salesRepMobile && (
@@ -653,10 +656,56 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </p>
           </div>
 
+          {/* Accountant Tax Billing & Bill Number */}
+          <div className="space-y-2 lg:border-r lg:border-slate-800 lg:pr-4">
+            <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1">
+              <Receipt className="w-3.5 h-3.5 text-emerald-400" /> Accountant Tax Billing
+            </span>
+            <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700/80 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-slate-400 font-bold uppercase">Bill Number:</span>
+                <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                  order.billingStatus === 'BILLING_COMPLETED' 
+                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' 
+                    : 'bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse'
+                }`}>
+                  {order.billingStatus === 'BILLING_COMPLETED' ? 'BILLING COMPLETED ✓' : 'BILLING PENDING'}
+                </span>
+              </div>
+              <p className="text-sm font-mono font-black text-white truncate">
+                {order.invoiceNumber ? `#${order.invoiceNumber}` : 'Pending Invoice'}
+              </p>
+              <div className="pt-1 border-t border-slate-700/50 flex items-center justify-between">
+                <span className="text-[10px] text-slate-400">Bill Amount:</span>
+                <span className="text-xs font-mono font-black text-emerald-400">
+                  {order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount
+                    ? `₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount).toLocaleString('en-IN')}`
+                    : 'Pending Billing'}
+                </span>
+              </div>
+            </div>
+            {order.invoicePdfUrl && (
+              <button
+                type="button"
+                onClick={() => openDocumentViewer({
+                  url: order.invoicePdfUrl!,
+                  title: `Tax Invoice #${order.invoiceNumber}`,
+                  orderId: order.id,
+                  customerName: order.customerShopName || order.customerName,
+                  documentType: 'INVOICE'
+                })}
+                className="w-full py-1 bg-emerald-950 hover:bg-emerald-900 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold rounded-lg flex items-center justify-center gap-1 cursor-pointer transition-all"
+              >
+                <FileText className="w-3 h-3" />
+                <span>View Tax Invoice PDF</span>
+              </button>
+            )}
+          </div>
+
           {/* Current Stage Indicator */}
           <div className="space-y-2 flex flex-col justify-between">
             <div>
-              <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-1">
+              <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1">
                 <ClipboardCheck className="w-3.5 h-3.5" /> Pipeline Status
               </span>
               <h3 className="text-base font-black text-white uppercase tracking-wide mt-1">
@@ -1061,60 +1110,106 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </div>
 
           {/* Timeline Events List */}
-          {(!order.orderAuditTrail || order.orderAuditTrail.length === 0) ? (
-            <div className="py-8 text-center text-slate-500 text-sm italic">
-              Initial order placement recorded on {order.date} {order.time}.
-            </div>
-          ) : (
-            <div className="relative pl-6 sm:pl-8 space-y-6 before:content-[''] before:absolute before:left-2.5 sm:before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-800">
-              {order.orderAuditTrail.map((item, idx) => {
-                const isHoldEvent = item.stage === 'ORDER_ON_HOLD';
-                const isResumeEvent = item.stage === 'ORDER_RESUMED';
-                const isApprovalEvent = item.stage.includes('APPROVAL') || item.stage.includes('ADMIN');
-                const isJvEvent = item.stage === 'STOCK_JV_POSTED';
-                
-                const dotColor = 
-                  isHoldEvent ? 'bg-rose-500 border-rose-950' :
-                  isResumeEvent ? 'bg-emerald-500 border-emerald-950' :
-                  isApprovalEvent ? 'bg-amber-500 border-amber-950' :
-                  isJvEvent ? 'bg-purple-500 border-purple-950' :
-                  'bg-blue-500 border-slate-950';
+          {(() => {
+            const displayAuditTrail = [...(order.orderAuditTrail || [])];
 
-                return (
-                  <div key={item.id || idx} className="relative group">
-                    {/* Circle Node */}
-                    <div className={`absolute -left-[27px] sm:-left-[31px] top-1 w-4 h-4 rounded-full border-2 ${dotColor} shadow-md`} />
+            const hasBillingCompletedEvent = displayAuditTrail.some(
+              e => e.stage === 'BILLING_COMPLETED' || e.stage === 'BILLING' || e.title?.toLowerCase().includes('billing completed')
+            );
 
-                    <div className="bg-slate-800/60 hover:bg-slate-800 p-3.5 sm:p-4 rounded-xl border border-slate-800 hover:border-slate-700 transition-all space-y-1.5 overflow-x-auto touch-pan-x">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="font-bold text-sm text-white break-words">
-                            {item.title}
-                          </h4>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-700 text-slate-300 shrink-0">
-                            {item.actorRole.replace('_', ' ')}
-                          </span>
+            if (order.billingStatus === 'BILLING_COMPLETED' && !hasBillingCompletedEvent) {
+              displayAuditTrail.push({
+                id: `synth-billing-${order.id}`,
+                stage: 'BILLING_COMPLETED',
+                title: `Commercial Tax Billing Completed (Bill #${order.invoiceNumber || 'INV'})`,
+                description: `Tax Invoice No. ${order.invoiceNumber || 'INV'} issued for ₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount || 0).toLocaleString('en-IN')}. Commercial Tax billing marked completed.`,
+                timestamp: order.updatedAt || new Date().toISOString(),
+                formattedDate: 'Billing Completed',
+                actorName: 'Accounting Department',
+                actorRole: 'ACCOUNTING_TEAM'
+              });
+            } else if (order.billingStatus === 'BILLING_PENDING') {
+              const hasBillingPendingEvent = displayAuditTrail.some(
+                e => e.stage === 'BILLING_PENDING' || e.title?.toLowerCase().includes('billing pending')
+              );
+              if (!hasBillingPendingEvent) {
+                displayAuditTrail.push({
+                  id: `synth-billing-pend-${order.id}`,
+                  stage: 'BILLING_PENDING',
+                  title: 'Commercial Tax Billing Pending',
+                  description: 'Order is queued in Accounting department awaiting Tax Invoice & Bill Number entry by accountant team.',
+                  timestamp: order.updatedAt || new Date().toISOString(),
+                  formattedDate: 'Billing Pending',
+                  actorName: 'Accounting Department',
+                  actorRole: 'ACCOUNTING_TEAM'
+                });
+              }
+            }
+
+            // Sort all timeline events strictly chronologically (oldest first) so they flow step-by-step
+            displayAuditTrail.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+            if (displayAuditTrail.length === 0) {
+              return (
+                <div className="py-8 text-center text-slate-500 text-sm italic">
+                  Initial order placement recorded on {order.date} {order.time}.
+                </div>
+              );
+            }
+
+            return (
+              <div className="relative pl-6 sm:pl-8 space-y-6 before:content-[''] before:absolute before:left-2.5 sm:before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-800">
+                {displayAuditTrail.map((item, idx) => {
+                  const isHoldEvent = item.stage === 'ORDER_ON_HOLD';
+                  const isResumeEvent = item.stage === 'ORDER_RESUMED';
+                  const isApprovalEvent = item.stage.includes('APPROVAL') || item.stage.includes('ADMIN');
+                  const isJvEvent = item.stage === 'STOCK_JV_POSTED';
+                  const isBillingEvent = item.stage === 'BILLING_COMPLETED' || item.stage === 'BILLING_PENDING';
+                  
+                  const dotColor = 
+                    isHoldEvent ? 'bg-rose-500 border-rose-950' :
+                    isResumeEvent ? 'bg-emerald-500 border-emerald-950' :
+                    isApprovalEvent ? 'bg-amber-500 border-amber-950' :
+                    isJvEvent ? 'bg-purple-500 border-purple-950' :
+                    isBillingEvent ? 'bg-emerald-400 border-slate-950' :
+                    'bg-blue-500 border-slate-950';
+
+                  return (
+                    <div key={item.id || idx} className="relative group">
+                      {/* Circle Node */}
+                      <div className={`absolute -left-[27px] sm:-left-[31px] top-1 w-4 h-4 rounded-full border-2 ${dotColor} shadow-md`} />
+
+                      <div className="bg-slate-800/60 hover:bg-slate-800 p-3.5 sm:p-4 rounded-xl border border-slate-800 hover:border-slate-700 transition-all space-y-1.5 overflow-x-auto touch-pan-x">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="font-bold text-sm text-white break-words">
+                              {item.title}
+                            </h4>
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-700 text-slate-300 shrink-0">
+                              {item.actorRole?.replace(/_/g, ' ') || 'SYSTEM'}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-xs text-amber-400 font-mono shrink-0">
+                            <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                            <span>{item.formattedDate || new Date(item.timestamp).toLocaleString('en-IN')}</span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1.5 text-xs text-amber-400 font-mono shrink-0">
-                          <Calendar className="w-3.5 h-3.5 text-slate-500" />
-                          <span>{item.formattedDate || new Date(item.timestamp).toLocaleString('en-IN')}</span>
+
+                        <p className="text-xs text-slate-300 leading-relaxed break-words whitespace-pre-wrap">
+                          {item.description}
+                        </p>
+
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-700/40 flex-wrap gap-1">
+                          <span>Action Operator: <strong className="text-slate-400">{item.actorName}</strong></span>
+                          <span className="font-mono text-[10px]">Stage: {item.stage}</span>
                         </div>
-                      </div>
-
-                      <p className="text-xs text-slate-300 leading-relaxed break-words whitespace-pre-wrap">
-                        {item.description}
-                      </p>
-
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-700/40 flex-wrap gap-1">
-                        <span>Action Operator: <strong className="text-slate-400">{item.actorName}</strong></span>
-                        <span className="font-mono text-[10px]">Stage: {item.stage}</span>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       </main>
 
