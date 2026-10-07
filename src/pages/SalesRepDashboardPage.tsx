@@ -63,7 +63,9 @@ import { EnquiryReminderModal } from '../components/EnquiryReminderModal';
 import { FollowupReminderBanner } from '../components/dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
 import { UserAvatar } from '../components/common/UserAvatar';
+import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
+import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 
 export interface SalesRepDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -286,7 +288,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const salesRepUser = overrideSalesRep || authRepUser;
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search'>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>([]);
@@ -1322,6 +1324,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     .sort(sortByOldestFirst);
 
   const navItems = [
+    { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'overview', label: 'Overview & Target', icon: LayoutDashboard, badge: `${targetProgress}%` },
     { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
     { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
@@ -1430,10 +1433,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         <div className="p-4 space-y-4">
           {/* Logo Brand Header */}
           <div className="hidden md:block pb-3 border-b border-slate-800/80">
-            <div className="bg-white p-2 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[44px]">
-              <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[95px]" />
-              <div className="h-5 w-px bg-slate-200" />
-              <DynamicBrandLogo type="lacto" className="h-4 w-auto max-w-[95px]" showSubtitle={false} />
+            <div className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
+              <div className="flex-1 flex items-center justify-center">
+                <DynamicBrandLogo type="hoc" className="h-8.5 sm:h-9 w-auto max-w-[95px] object-contain" />
+              </div>
+              <div className="h-7 w-px bg-slate-200 shrink-0" />
+              <div className="flex-1 flex items-center justify-center">
+                <DynamicBrandLogo type="lacto" className="h-10 sm:h-11 w-auto max-w-[125px] object-contain scale-110" showSubtitle={false} />
+              </div>
             </div>
             <div className="flex items-center justify-between px-1 mt-2">
               <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">
@@ -1532,12 +1539,25 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         <div className="mb-4 flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs">
           <h2 className="text-lg sm:text-xl font-black text-slate-900">
             {activeTab === 'overview' && 'Performance & Target Dashboard'}
+            {activeTab === 'order_search' && 'Universal Order Search'}
             {activeTab === 'inquiries' && 'CRM Pipeline & WhatsApp Inquiries'}
             {activeTab === 'customers' && 'Registered Retailers & Passwords'}
             {activeTab === 'orders' && 'Direct Customer Orders'}
             {activeTab === 'profile' && 'My Account & Password Settings'}
           </h2>
         </div>
+
+        {/* TAB: UNIVERSAL ORDER SEARCH */}
+        {activeTab === 'order_search' && (
+          <div className="space-y-4">
+            <UniversalOrderSearchPage
+              setCurrentView={setCurrentView}
+              onBack={() => setActiveTab('overview')}
+              staffRole="SALES_REPRESENTATIVE"
+              staffName={salesRepUser.name}
+            />
+          </div>
+        )}
 
         {/* TAB 0: OVERVIEW & TARGETS */}
         {activeTab === 'overview' && (
@@ -3477,31 +3497,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                               {ord.factoryStage?.replace(/_/g, ' ') || 'Order Confirmed'}
                             </span>
 
-                            {/* Photos available */}
-                            {ord.factoryPhotos && ord.factoryPhotos.length > 0 && (
-                              <div className="flex items-center gap-1">
-                                {ord.factoryPhotos.map((photo, pIdx) => (
-                                  <button
-                                    key={pIdx}
-                                    type="button"
-                                    onClick={() => openDocumentViewer({
-                                      url: photo.photoUrl,
-                                      images: ord.factoryPhotos?.map(p => p.photoUrl),
-                                      initialIndex: pIdx,
-                                      title: `${photo.stage.replace(/_/g, ' ')} Photo`,
-                                      orderNumber: ord.masterOrderId || ord.id,
-                                      customerName: ord.customerShopName || ord.customerName,
-                                      documentType: 'PHOTO'
-                                    })}
-                                    className="px-2 py-0.5 bg-slate-200 hover:bg-amber-100 text-slate-800 hover:text-amber-900 rounded text-[10px] font-bold flex items-center gap-1 cursor-pointer transition-colors border border-slate-300"
-                                    title={`View ${photo.stage} photo in Gallery Viewer`}
-                                  >
-                                    <Eye className="w-3 h-3 text-slate-600" />
-                                    <span>{photo.stage.replace(/_/g, ' ')}</span>
-                                  </button>
-                                ))}
-                              </div>
-                            )}
+                            {/* Stage Photos Grid (Packing, Parcel, Bilty, Material) */}
+                            <OrderStagePhotosGrid 
+                              order={ord} 
+                              variant="compact" 
+                              showTitle={false} 
+                            />
                           </div>
 
                           {/* Billing & Invoices: Strictly show only Final Billed Tax Invoices */}

@@ -7,6 +7,7 @@ import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAc
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
+import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { 
   ArrowLeft, 
   Printer, 
@@ -37,7 +38,8 @@ import {
   ClipboardCheck,
   Receipt,
   Copy,
-  MapPin
+  MapPin,
+  Lock
 } from 'lucide-react';
 
 interface OrderDetailHistoryPageProps {
@@ -78,6 +80,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
 
   const isMainAdmin = memberRole === 'MAIN_ADMIN' || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'));
+  const isSalesRep = memberRole === 'SALES_REPRESENTATIVE' || Boolean(salesRepUser);
+  const canHoldOrCancel = Boolean(isMainAdmin || isSalesRep);
   const currentActorName = memberUser?.name || salesRepUser?.name || (isMainAdmin ? 'Main Admin' : 'Staff');
   const currentActorRole = memberRole || (isMainAdmin ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
 
@@ -341,58 +345,236 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 py-2 sm:px-6 shadow-2xs">
         <div className="flex flex-col gap-2 w-full">
           
-          {/* ROW 1: Strictly 4 items in one row: 1. Shop Logo, 2. Shop Name, 3. City, 4. Close Button */}
-          <div className="flex items-center justify-between gap-2 sm:gap-3 w-full pb-2 border-b border-slate-100 flex-nowrap">
-            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
-              {/* 1. Shop Logo / Photo */}
-              {(order.shopLogoUrl || (order as any).customerPhotoUrl) ? (
-                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 shadow-2xs flex items-center justify-center">
-                  <img
-                    src={order.shopLogoUrl || (order as any).customerPhotoUrl}
-                    alt={order.customerShopName || order.shopName || 'Shop'}
-                    className="w-full h-full object-cover"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                      if (e.currentTarget.parentElement) {
-                        e.currentTarget.parentElement.classList.add('bg-amber-500', 'text-slate-950');
-                      }
-                    }}
-                  />
-                </div>
+          {/* MOBILE ONLY NAVIGATION (Strictly 3 Structured Rows - Unchanged) */}
+          <div className="flex flex-col gap-2 w-full md:hidden">
+            {/* ROW 1: Strictly 4 items in one row: 1. Shop Logo, 2. Shop Name, 3. City, 4. Close Button */}
+            <div className="flex items-center justify-between gap-2 sm:gap-3 w-full pb-2 border-b border-slate-100 flex-nowrap">
+              <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
+                {/* 1. Shop Logo / Photo */}
+                {(order.shopLogoUrl || (order as any).customerPhotoUrl) ? (
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 shadow-2xs flex items-center justify-center">
+                    <img
+                      src={order.shopLogoUrl || (order as any).customerPhotoUrl}
+                      alt={order.customerShopName || order.shopName || 'Shop'}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                        if (e.currentTarget.parentElement) {
+                          e.currentTarget.parentElement.classList.add('bg-amber-500', 'text-slate-950');
+                        }
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-sm shrink-0 shadow-2xs border border-amber-300">
+                    <Store className="w-5 h-5 sm:w-6 sm:h-6 text-slate-950 shrink-0" />
+                  </div>
+                )}
+
+                {/* 2. Shop Name */}
+                <h2 className="text-lg sm:text-2xl font-black text-slate-950 tracking-tight leading-tight truncate shrink min-w-0">
+                  {order.customerShopName || order.shopName || 'Trade Buyer Shop'}
+                </h2>
+
+                {/* 3. City Name */}
+                {(order.city || order.customerCity) && (
+                  <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs sm:text-sm px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 whitespace-nowrap">
+                    <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    <span>{order.city || order.customerCity}</span>
+                  </span>
+                )}
+              </div>
+
+              {/* 4. Close Button */}
+              <button
+                onClick={onBack}
+                className="p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 transition-all cursor-pointer shrink-0 border border-slate-200 shadow-2xs ml-1"
+                title="Close and return"
+              >
+                <X className="w-5 h-5 sm:w-6 sm:h-6" />
+              </button>
+            </div>
+
+            {/* ROW 2: Strictly 4 items in one row: 1. Order ID, 2. Finish/SKD Tag, 3. Timeline Tag, 4. Date & Time (Date Upper, Time Downside) */}
+            <div className="flex items-center justify-between gap-1.5 sm:gap-2 w-full py-1.5 border-b border-slate-100 flex-nowrap">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-nowrap">
+                {/* 1. Clickable / Tap-to-Copy Order ID Tag */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const orderIdStr = String(order.masterOrderId || order.id);
+                    navigator.clipboard.writeText(orderIdStr);
+                    setToastMessage(`Order ID #${orderIdStr} copied to clipboard!`);
+                    setTimeout(() => setToastMessage(null), 2000);
+                  }}
+                  title="Tap to copy Order ID"
+                  className="font-mono font-black text-xs sm:text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border border-amber-300 shrink-0 transition-all cursor-pointer whitespace-nowrap shadow-2xs"
+                >
+                  #{order.masterOrderId || order.id}
+                </button>
+
+                {/* 2. Order Type Tag: Finish (Red) vs SKD (Blue) */}
+                {(() => {
+                  const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
+                  return (
+                    <span className={`text-[10px] sm:text-[11px] font-black uppercase px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full tracking-wider shrink-0 whitespace-nowrap ${
+                      isSkd ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
+                    }`}>
+                      {isSkd ? 'SKD' : 'Finish'}
+                    </span>
+                  );
+                })()}
+
+                {/* 3. Timeline Tag */}
+                {(() => {
+                  const mBadge = getMobileCircleDaysBadge(order);
+                  return (
+                    <span className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
+                      {mBadge.label}
+                    </span>
+                  );
+                })()}
+              </div>
+
+              {/* 4. Date and Time */}
+              <div className="flex flex-col text-right font-mono text-[9px] sm:text-[11px] leading-tight text-slate-600 shrink-0 whitespace-nowrap pl-1">
+                <span className="font-extrabold text-slate-800">{order.date || 'Today'}</span>
+                {order.time && <span className="text-slate-500 font-medium">{order.time}</span>}
+              </div>
+            </div>
+
+            {/* ROW 3: Print Button, Active Tag, Hold Order, and Cancel Order */}
+            <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5 w-full pt-1">
+              {/* 1. Print Button */}
+              <button
+                onClick={handlePrint}
+                className="w-full px-1.5 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-all cursor-pointer border border-slate-200 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap"
+                title="Print Order Summary"
+              >
+                <Printer className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                <span>Print</span>
+              </button>
+
+              {/* 2. Active / Hold Status Tag */}
+              {order.isHold ? (
+                <span className="w-full px-1.5 sm:px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-black bg-rose-600 text-white animate-pulse flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap">
+                  <PauseCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>HOLD</span>
+                </span>
               ) : (
-                <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-sm shrink-0 shadow-2xs border border-amber-300">
-                  <Store className="w-5 h-5 sm:w-6 sm:h-6 text-slate-950 shrink-0" />
-                </div>
+                <span className="w-full px-1.5 sm:px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>ACTIVE</span>
+                </span>
               )}
 
-              {/* 2. Shop Name */}
-              <h2 className="text-lg sm:text-2xl font-black text-slate-950 tracking-tight leading-tight truncate shrink min-w-0">
-                {order.customerShopName || order.shopName || 'Trade Buyer Shop'}
-              </h2>
+              {/* 3. Hold Order / Resume Order Button */}
+              {order.isHold ? (
+                <button
+                  type="button"
+                  onClick={() => setIsResumeModalOpen(true)}
+                  disabled={!canHoldOrCancel}
+                  className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap ${
+                    !canHoldOrCancel
+                      ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                  }`}
+                  title={!canHoldOrCancel ? 'Hold/Resume rights reserved for Admin and Sales Representative' : 'Resume Order'}
+                >
+                  {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PlayCircle className="w-3.5 h-3.5 shrink-0" />}
+                  <span>Resume<span className="hidden md:inline"> Order</span></span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsHoldModalOpen(true)}
+                  disabled={!canHoldOrCancel}
+                  className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap ${
+                    !canHoldOrCancel
+                      ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
+                      : 'bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer'
+                  }`}
+                  title={!canHoldOrCancel ? 'Hold/Resume rights reserved for Admin and Sales Representative' : 'Hold Order'}
+                >
+                  {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PauseCircle className="w-3.5 h-3.5 shrink-0" />}
+                  <span>Hold<span className="hidden md:inline"> Order</span></span>
+                </button>
+              )}
+
+              {/* 4. Cancel Order Button */}
+              <button
+                type="button"
+                onClick={() => setIsCancelModalOpen(true)}
+                disabled={!canHoldOrCancel || order.orderStatus === 'cancelled'}
+                className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg shadow-2xs transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
+                  !canHoldOrCancel
+                    ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
+                    : order.orderStatus === 'cancelled'
+                    ? 'bg-rose-300 border-rose-300 cursor-not-allowed opacity-60 text-white'
+                    : 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white cursor-pointer'
+                }`}
+                title={
+                  !canHoldOrCancel
+                    ? 'Cancel rights reserved for Admin and Sales Representative'
+                    : order.orderStatus === 'cancelled'
+                    ? 'Order is already cancelled'
+                    : 'Cancel Order'
+                }
+              >
+                {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <X className="w-3.5 h-3.5 shrink-0" />}
+                <span>Cancel<span className="hidden md:inline"> Order</span></span>
+              </button>
+            </div>
+          </div>
+
+          {/* DESKTOP ONLY NAVIGATION (Strictly 1 Unified Row - Optimized) */}
+          <div className="hidden md:flex md:items-center md:justify-between md:gap-4 lg:gap-6 w-full flex-nowrap border-b border-slate-100 pb-2.5">
+            
+            {/* Left Side: Logo + Shop Name + City (Beautifully aligned with compact gap) */}
+            <div className="flex items-center gap-3 lg:gap-4 min-w-0 shrink-0">
+              {/* 1. Shop Logo / Photo */}
+              <div className="shrink-0">
+                {(order.shopLogoUrl || (order as any).customerPhotoUrl) ? (
+                  <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shadow-2xs flex items-center justify-center">
+                    <img
+                      src={order.shopLogoUrl || (order as any).customerPhotoUrl}
+                      alt={order.customerShopName || order.shopName || 'Shop'}
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                        if (e.currentTarget.parentElement) {
+                          e.currentTarget.parentElement.classList.add('bg-amber-500', 'text-slate-950');
+                        }
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-lg shadow-2xs border border-amber-300">
+                    <Store className="w-6 h-6 lg:w-7 lg:h-7 text-slate-950 shrink-0" />
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Shop Name (Sufficient Space) */}
+              <div className="min-w-0 max-w-[280px] lg:max-w-[360px]">
+                <h2 className="text-base lg:text-lg xl:text-xl font-black text-slate-950 truncate leading-tight" title={order.customerShopName || order.shopName}>
+                  {order.customerShopName || order.shopName || 'Trade Buyer Shop'}
+                </h2>
+              </div>
 
               {/* 3. City Name */}
               {(order.city || order.customerCity) && (
-                <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs sm:text-sm px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 whitespace-nowrap">
+                <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 text-xs px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap shadow-2xs">
                   <MapPin className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                   <span>{order.city || order.customerCity}</span>
                 </span>
               )}
             </div>
 
-            {/* 4. Close Button */}
-            <button
-              onClick={onBack}
-              className="p-2 sm:p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 transition-all cursor-pointer shrink-0 border border-slate-200 shadow-2xs ml-1"
-              title="Close and return"
-            >
-              <X className="w-5 h-5 sm:w-6 sm:h-6" />
-            </button>
-          </div>
-
-          {/* ROW 2: Strictly 4 items in one row: 1. Order ID, 2. Finish/SKD Tag, 3. Timeline Tag, 4. Date & Time (Date Upper, Time Downside) */}
-          <div className="flex items-center justify-between gap-1.5 sm:gap-2 w-full py-1.5 border-b border-slate-100 flex-nowrap">
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-nowrap">
-              {/* 1. Clickable / Tap-to-Copy Order ID Tag */}
+            {/* Right Side: Order Number + Badges + Action Buttons + Date/Time + Close */}
+            <div className="flex items-center gap-3 lg:gap-4 shrink-0">
+              
+              {/* 4. Clickable / Tap-to-Copy Order ID Tag (Larger) */}
               <button
                 type="button"
                 onClick={() => {
@@ -402,101 +584,130 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   setTimeout(() => setToastMessage(null), 2000);
                 }}
                 title="Tap to copy Order ID"
-                className="font-mono font-black text-xs sm:text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border border-amber-300 shrink-0 transition-all cursor-pointer whitespace-nowrap shadow-2xs"
+                className="font-mono font-black text-xs lg:text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-3 py-1.5 rounded-lg border border-amber-300 shrink-0 transition-all cursor-pointer whitespace-nowrap shadow-2xs"
               >
                 #{order.masterOrderId || order.id}
               </button>
 
-              {/* 2. Order Type Tag: Finish (Red) vs SKD (Blue) */}
-              {(() => {
-                const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
-                return (
-                  <span className={`text-[10px] sm:text-[11px] font-black uppercase px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full tracking-wider shrink-0 whitespace-nowrap ${
-                    isSkd ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
-                  }`}>
-                    {isSkd ? 'SKD' : 'Finish'}
-                  </span>
-                );
-              })()}
+              {/* 5. Finish / SKD Tag & Days Left status tag (Larger) */}
+              <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                {(() => {
+                  const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
+                  return (
+                    <span className={`text-[11px] lg:text-xs font-black uppercase px-3 py-1.5 rounded-full tracking-wider shrink-0 whitespace-nowrap shadow-2xs ${
+                      isSkd ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
+                    }`}>
+                      {isSkd ? 'SKD' : 'Finish'}
+                    </span>
+                  );
+                })()}
 
-              {/* 3. Timeline Tag (e.g. 1d left, 2d left, 3d left, Today) */}
-              {(() => {
-                const mBadge = getMobileCircleDaysBadge(order);
-                return (
-                  <span className={`px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
-                    {mBadge.label}
+                {(() => {
+                  const mBadge = getMobileCircleDaysBadge(order);
+                  return (
+                    <span className={`px-3 py-1.5 rounded-full text-[11px] lg:text-xs font-black tracking-tight shrink-0 whitespace-nowrap shadow-2xs ${mBadge.badgeColorClass}`}>
+                      {mBadge.label}
+                    </span>
+                  );
+                })()}
+              </div>
+
+              {/* 6. Four Buttons in a beautiful, uniform compact line */}
+              <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
+                {/* Print Button */}
+                <button
+                  onClick={handlePrint}
+                  className="px-3 py-1.5 h-8 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg border border-slate-200 text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-2xs whitespace-nowrap"
+                  title="Print Order Summary"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                  <span>Print</span>
+                </button>
+
+                {/* Active / Hold Status Tag */}
+                {order.isHold ? (
+                  <span className="px-3 py-1.5 h-8 rounded-lg text-[11px] font-black bg-rose-600 text-white border border-rose-700 animate-pulse flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap">
+                    <PauseCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>HOLD</span>
                   </span>
-                );
-              })()}
+                ) : (
+                  <span className="px-3 py-1.5 h-8 rounded-lg text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>ACTIVE</span>
+                  </span>
+                )}
+
+                {order.isHold ? (
+                  <button
+                    onClick={() => setIsResumeModalOpen(true)}
+                    disabled={!canHoldOrCancel}
+                    className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg flex items-center justify-center gap-1.5 border transition-all whitespace-nowrap ${
+                      !canHoldOrCancel
+                        ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700 cursor-pointer shadow-2xs'
+                    }`}
+                    title={!canHoldOrCancel ? 'Hold/Resume rights reserved for Admin and Sales Representative' : 'Resume Order'}
+                  >
+                    {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PlayCircle className="w-3.5 h-3.5 shrink-0" />}
+                    <span>Resume</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setIsHoldModalOpen(true)}
+                    disabled={!canHoldOrCancel}
+                    className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg flex items-center justify-center gap-1.5 border transition-all whitespace-nowrap ${
+                      !canHoldOrCancel
+                        ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
+                        : 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-600 cursor-pointer shadow-2xs'
+                    }`}
+                    title={!canHoldOrCancel ? 'Hold/Resume rights reserved for Admin and Sales Representative' : 'Hold Order'}
+                  >
+                    {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PauseCircle className="w-3.5 h-3.5 shrink-0" />}
+                    <span>Hold</span>
+                  </button>
+                )}
+
+                {/* Cancel Order Button */}
+                <button
+                  onClick={() => setIsCancelModalOpen(true)}
+                  disabled={!canHoldOrCancel || order.orderStatus === 'cancelled'}
+                  className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg shadow-2xs border transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                    !canHoldOrCancel
+                      ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
+                      : order.orderStatus === 'cancelled'
+                      ? 'bg-rose-300 border-rose-300 cursor-not-allowed opacity-60 text-white'
+                      : 'bg-rose-600 border-rose-700 hover:bg-rose-700 active:bg-rose-800 text-white cursor-pointer'
+                  }`}
+                  title={
+                    !canHoldOrCancel
+                      ? 'Cancel rights reserved for Admin and Sales Representative'
+                      : order.orderStatus === 'cancelled'
+                      ? 'Order is already cancelled'
+                      : 'Cancel Order'
+                  }
+                >
+                  {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <X className="w-3.5 h-3.5 shrink-0" />}
+                  <span>Cancel</span>
+                </button>
+              </div>
+
+              {/* 7. Date and Time */}
+              <div className="flex flex-col text-right font-mono text-[10px] lg:text-xs leading-tight text-slate-600 shrink-0 whitespace-nowrap px-1">
+                <span className="font-extrabold text-slate-800">{order.date || 'Today'}</span>
+                {order.time && <span className="text-slate-500 font-medium">{order.time}</span>}
+              </div>
+
+              {/* 8. Close Button (Last right corner) */}
+              <button
+                onClick={onBack}
+                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 transition-all cursor-pointer shrink-0 border border-slate-200 shadow-2xs flex items-center justify-center h-9 w-9"
+                title="Close and return"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
             </div>
 
-            {/* 4. Date and Time (Small font, wrapped: Date Upper, Time Downside) */}
-            <div className="flex flex-col text-right font-mono text-[9px] sm:text-[11px] leading-tight text-slate-600 shrink-0 whitespace-nowrap pl-1">
-              <span className="font-extrabold text-slate-800">{order.date || 'Today'}</span>
-              {order.time && <span className="text-slate-500 font-medium">{order.time}</span>}
-            </div>
-          </div>
-
-          {/* ROW 3: Print Button, Active Tag, Hold Order, and Cancel Order (ALL 4 BUTTONS STRICTLY IN ONE SINGLE ROW) */}
-          <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5 w-full pt-1">
-            {/* 1. Print Button */}
-            <button
-              onClick={handlePrint}
-              className="w-full px-1.5 sm:px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-all cursor-pointer border border-slate-200 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap"
-              title="Print Order Summary"
-            >
-              <Printer className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-              <span>Print</span>
-            </button>
-
-            {/* 2. Active / Hold Status Tag */}
-            {order.isHold ? (
-              <span className="w-full px-1.5 sm:px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-black bg-rose-600 text-white animate-pulse flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap">
-                <PauseCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>HOLD</span>
-              </span>
-            ) : (
-              <span className="w-full px-1.5 sm:px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>ACTIVE</span>
-              </span>
-            )}
-
-            {/* 3. Hold Order / Resume Order Button */}
-            {order.isHold ? (
-              <button
-                onClick={() => setIsResumeModalOpen(true)}
-                className="w-full px-1.5 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
-                title="Resume Order"
-              >
-                <PlayCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>Resume<span className="hidden md:inline"> Order</span></span>
-              </button>
-            ) : (
-              <button
-                onClick={() => setIsHoldModalOpen(true)}
-                className="w-full px-1.5 sm:px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all cursor-pointer whitespace-nowrap"
-                title="Hold Order"
-              >
-                <PauseCircle className="w-3.5 h-3.5 shrink-0" />
-                <span>Hold<span className="hidden md:inline"> Order</span></span>
-              </button>
-            )}
-
-            {/* 4. Cancel Order Button (Red Button) */}
-            <button
-              onClick={() => setIsCancelModalOpen(true)}
-              disabled={order.orderStatus === 'cancelled'}
-              className={`w-full px-1.5 sm:px-3 py-1.5 text-white text-[11px] sm:text-xs font-bold rounded-lg shadow-2xs transition-all cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
-                order.orderStatus === 'cancelled'
-                  ? 'bg-rose-300 cursor-not-allowed opacity-60'
-                  : 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800'
-              }`}
-              title={order.orderStatus === 'cancelled' ? 'Order is already cancelled' : 'Cancel Order'}
-            >
-              <X className="w-3.5 h-3.5 shrink-0" />
-              <span>Cancel<span className="hidden md:inline"> Order</span></span>
-            </button>
           </div>
 
         </div>
@@ -528,15 +739,28 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
               <button
                 onClick={() => setIsResumeModalOpen(true)}
-                className="flex-1 sm:flex-initial px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                disabled={!canHoldOrCancel}
+                className={`flex-1 sm:flex-initial px-4 py-2 font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-all ${
+                  !canHoldOrCancel
+                    ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
+                    : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                }`}
+                title={!canHoldOrCancel ? 'Hold/Resume rights reserved for Admin and Sales Representative' : 'Resume Order'}
               >
-                <PlayCircle className="w-4 h-4" />
+                {!canHoldOrCancel ? <Lock className="w-4 h-4 shrink-0" /> : <PlayCircle className="w-4 h-4 shrink-0" />}
                 <span>Resume Order</span>
               </button>
               <button
                 onClick={() => setIsCancelModalOpen(true)}
-                className="flex-1 sm:flex-initial px-4 py-2 bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold text-xs rounded-xl border border-rose-300 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                disabled={!canHoldOrCancel}
+                className={`flex-1 sm:flex-initial px-4 py-2 font-bold text-xs rounded-xl border flex items-center justify-center gap-1.5 transition-all ${
+                  !canHoldOrCancel
+                    ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
+                    : 'bg-rose-100 hover:bg-rose-200 text-rose-800 border-rose-300 cursor-pointer'
+                }`}
+                title={!canHoldOrCancel ? 'Cancel rights reserved for Admin and Sales Representative' : 'Cancel Order'}
               >
+                {!canHoldOrCancel ? <Lock className="w-4 h-4 shrink-0" /> : null}
                 <span>Request Cancel</span>
               </button>
             </div>
@@ -775,7 +999,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
             Pipeline Progression Stages
           </h3>
-          <div className="overflow-x-auto pb-2 overscroll-x-contain touch-pan-x">
+          <div className="overflow-x-auto pb-2 scrollbar-thin">
             <div className="flex items-center min-w-[700px] justify-between">
               {milestones.map((m, idx) => (
                 <div key={m.key} className="flex items-center flex-1 last:flex-none">
@@ -835,7 +1059,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </div>
           </div>
 
-          <div className="overflow-x-auto scrollbar-thin overscroll-x-contain touch-pan-x w-full">
+          <div className="overflow-x-auto scrollbar-thin w-full">
             <table className="w-full min-w-[900px] text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
@@ -942,6 +1166,13 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <span>Document & Media Vault (Audited Attachments)</span>
           </h3>
 
+          {/* Unified Stage Photos Grid Overview with Badges & Swipeable Multi-Photo Viewer */}
+          <OrderStagePhotosGrid 
+            order={order} 
+            showTitle={true} 
+            className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl"
+          />
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* 1. Proforma Invoice (PI) Documents */}
             <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
@@ -1000,86 +1231,252 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </div>
 
             {/* 2. Raw Material & Verification Photos */}
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-amber-800 flex items-center gap-1.5">
-                  <Boxes className="w-3.5 h-3.5" />
-                  Store Raw Material Photos
-                </span>
-              </div>
+            {(() => {
+              const materialPhotos: string[] = [
+                ...(order.materialIssuedPhotos || []),
+                ...(order.materialPhotoUrls || []),
+                order.materialIssuedPhoto,
+                ...(order.factoryPhotos?.filter(p => (p.stage as string) === 'MATERIAL' || (p.stage as string) === 'MATERIAL_ISSUE' || (p.stage as string) === 'SKD_HOUSING').map(p => p.photoUrl) || [])
+              ].filter((u): u is string => Boolean(u));
+              const uniqueMaterialPhotos = Array.from(new Set(materialPhotos));
 
-              {order.materialIssuedPhoto ? (
-                <div className="space-y-2">
-                  <div 
-                    onClick={() => openDocumentViewer({
-                      url: order.materialIssuedPhoto!,
-                      title: 'Store Raw Material Issue Photo',
-                      orderId: order.id,
-                      customerName: order.customerShopName || order.customerName,
-                      documentType: 'MATERIAL_ISSUE'
-                    })}
-                    className="relative group cursor-pointer overflow-hidden rounded-lg border border-slate-200 h-32 bg-slate-100 flex items-center justify-center"
-                  >
-                    <img
-                      src={order.materialIssuedPhoto}
-                      alt="Raw Material Issue"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-all"
-                    />
-                    <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition-all">
-                      Click to Enlarge
-                    </div>
-                  </div>
-                  <p className="text-[11px] text-slate-600">
-                    Status: <strong className="text-emerald-700">{order.materialStatus}</strong>
-                  </p>
-                </div>
-              ) : (
-                <p className="text-xs text-slate-500 italic py-2">
-                  No Store Keeper material photos attached yet.
-                </p>
-              )}
-            </div>
-
-            {/* 3. Parcel Box & Transport Bilty Photo */}
-            <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
-                  <Truck className="w-3.5 h-3.5" />
-                  Parcel Label & Transport Bilty
-                </span>
-              </div>
-
-              {order.factoryPhotos && order.factoryPhotos.length > 0 ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {order.factoryPhotos.map((p) => (
-                    <div
-                      key={p.id}
-                      onClick={() => openDocumentViewer({
-                        url: p.photoUrl,
-                        title: `${p.stage} Photo`,
-                        orderId: order.id,
-                        customerName: order.customerShopName || order.customerName,
-                        documentType: p.stage === 'BILTY' ? 'BILTY' : p.stage === 'PARCEL' ? 'PARCEL' : 'PHOTO'
-                      })}
-                      className="relative group cursor-pointer overflow-hidden rounded-lg border border-slate-200 h-24 bg-slate-100 flex items-center justify-center"
-                    >
-                      <img
-                        src={p.photoUrl}
-                        alt={p.stage}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-all"
-                      />
-                      <span className="absolute bottom-1 left-1 bg-slate-900/80 px-1 py-0.5 rounded text-[9px] font-mono text-white">
-                        {p.stage}
+              return (
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-amber-800 flex items-center gap-1.5">
+                      <Boxes className="w-3.5 h-3.5" />
+                      Store Raw Material Photos
+                    </span>
+                    {uniqueMaterialPhotos.length > 0 && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+                        {uniqueMaterialPhotos.length} Photo{uniqueMaterialPhotos.length > 1 ? 's' : ''}
                       </span>
+                    )}
+                  </div>
+
+                  {uniqueMaterialPhotos.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        {uniqueMaterialPhotos.map((photoUrl, pIdx) => (
+                          <div 
+                            key={pIdx}
+                            onClick={() => openDocumentViewer({
+                              url: photoUrl,
+                              images: uniqueMaterialPhotos,
+                              initialIndex: pIdx,
+                              title: `Raw Material Issue Photo #${pIdx + 1}`,
+                              orderId: order.id,
+                              customerName: order.customerShopName || order.customerName,
+                              documentType: 'MATERIAL_ISSUE'
+                            })}
+                            className="relative group cursor-pointer overflow-hidden rounded-lg border border-slate-200 h-28 bg-slate-100 flex items-center justify-center shadow-2xs"
+                          >
+                            <img
+                              src={photoUrl}
+                              alt={`Raw Material #${pIdx + 1}`}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-all"
+                            />
+                            <span className="absolute bottom-1 left-1 bg-slate-900/80 px-1.5 py-0.5 rounded text-[9px] font-mono text-white">
+                              MATERIAL #{pIdx + 1}
+                            </span>
+                            <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[10px] font-bold transition-all">
+                              View Full ({pIdx + 1}/{uniqueMaterialPhotos.length})
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-slate-600">
+                        Status: <strong className="text-emerald-700">{order.materialStatus || 'ISSUED'}</strong>
+                      </p>
                     </div>
-                  ))}
+                  ) : (
+                    <p className="text-xs text-slate-500 italic py-2">
+                      No Store Keeper material photos attached yet.
+                    </p>
+                  )}
                 </div>
-              ) : (
-                <p className="text-xs text-slate-500 italic py-2">
-                  No parcel or dispatch bilty photos uploaded yet.
-                </p>
-              )}
-            </div>
+              );
+            })()}
+
+            {/* 3. Assembly & Packaging Photos (Multiple Photos Support) */}
+            {(() => {
+              const packingPhotos: string[] = [
+                ...(order.packingPhotoUrls || []),
+                order.packingPhotoUrl,
+                ...(order.factoryPhotos?.filter(p => p.stage === 'PACKING').map(p => p.photoUrl) || [])
+              ].filter((u): u is string => Boolean(u));
+              const uniquePackingPhotos = Array.from(new Set(packingPhotos));
+
+              return (
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                      <Package className="w-3.5 h-3.5 text-amber-600" />
+                      Assembly & Packaging Photos
+                    </span>
+                    {uniquePackingPhotos.length > 0 && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                        {uniquePackingPhotos.length} Photo{uniquePackingPhotos.length > 1 ? 's' : ''}
+                      </span>
+                    )}
+                  </div>
+
+                  {uniquePackingPhotos.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        {uniquePackingPhotos.map((photoUrl, pIdx) => (
+                          <div 
+                            key={pIdx}
+                            onClick={() => openDocumentViewer({
+                              url: photoUrl,
+                              images: uniquePackingPhotos,
+                              initialIndex: pIdx,
+                              title: `Assembly Packaging Photo #${pIdx + 1}`,
+                              orderId: order.id,
+                              customerName: order.customerShopName || order.customerName,
+                              documentType: 'PHOTO'
+                            })}
+                            className="relative group cursor-pointer overflow-hidden rounded-lg border border-slate-200 h-28 bg-slate-100 flex items-center justify-center shadow-2xs"
+                          >
+                            <img
+                              src={photoUrl}
+                              alt={`Packing Photo #${pIdx + 1}`}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-all"
+                            />
+                            <span className="absolute bottom-1 left-1 bg-amber-950/80 px-1.5 py-0.5 rounded text-[9px] font-mono text-amber-200 font-bold">
+                              PACKING #{pIdx + 1}
+                            </span>
+                            <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[10px] font-bold transition-all">
+                              View Full ({pIdx + 1}/{uniquePackingPhotos.length})
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-slate-600">
+                        Packaging Verified • Ready for Dispatch
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500 italic py-2">
+                      No assembly packing photos uploaded yet.
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* 4. Parcel Boxes & Transport Bilty Photos (All Multiple Photos Supported) */}
+            {(() => {
+              const parcelList: string[] = [
+                ...(order.parcelPhotoUrls || []),
+                order.parcelPhotoUrl,
+                order.parcelLabelPhoto,
+                ...(order.factoryPhotos?.filter(p => p.stage === 'FINAL_PARCEL' || p.stage === 'PARCEL').map(p => p.photoUrl) || [])
+              ].filter((u): u is string => Boolean(u));
+              const uniqueParcelPhotos = Array.from(new Set(parcelList));
+
+              const biltyList: string[] = [
+                order.biltyPhotoUrl,
+                order.biltyPhoto,
+                ...(order.factoryPhotos?.filter(p => p.stage === 'BILTY_RECEIPT' || p.stage === 'BILTY').map(p => p.photoUrl) || [])
+              ].filter((u): u is string => Boolean(u));
+              const uniqueBiltyPhotos = Array.from(new Set(biltyList));
+
+              const allDispatchPhotos = [...uniqueParcelPhotos, ...uniqueBiltyPhotos];
+
+              return (
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
+                      <Truck className="w-3.5 h-3.5 text-emerald-600" />
+                      Parcel Label & Transport Bilty
+                    </span>
+                    {allDispatchPhotos.length > 0 && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
+                        {allDispatchPhotos.length} Photo{allDispatchPhotos.length > 1 ? 's' : ''}
+                      </span>
+                    )}
+                  </div>
+
+                  {allDispatchPhotos.length > 0 ? (
+                    <div className="space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        {uniqueParcelPhotos.map((photoUrl, pIdx) => (
+                          <div
+                            key={`par-${pIdx}`}
+                            onClick={() => openDocumentViewer({
+                              url: photoUrl,
+                              images: allDispatchPhotos,
+                              initialIndex: pIdx,
+                              title: `Parcel Box Photo #${pIdx + 1} (${order.transporterName || 'Logistics'})`,
+                              orderId: order.id,
+                              customerName: order.customerShopName || order.customerName,
+                              documentType: 'PARCEL'
+                            })}
+                            className="relative group cursor-pointer overflow-hidden rounded-lg border border-slate-200 h-28 bg-slate-100 flex items-center justify-center shadow-2xs"
+                          >
+                            <img
+                              src={photoUrl}
+                              alt={`Parcel #${pIdx + 1}`}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-all"
+                            />
+                            <span className="absolute bottom-1 left-1 bg-emerald-950/80 px-1.5 py-0.5 rounded text-[9px] font-mono text-emerald-200 font-bold">
+                              PARCEL #{pIdx + 1}
+                            </span>
+                            <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[10px] font-bold transition-all">
+                              View ({pIdx + 1}/{allDispatchPhotos.length})
+                            </div>
+                          </div>
+                        ))}
+
+                        {uniqueBiltyPhotos.map((photoUrl, bIdx) => (
+                          <div
+                            key={`bil-${bIdx}`}
+                            onClick={() => openDocumentViewer({
+                              url: photoUrl,
+                              images: allDispatchPhotos,
+                              initialIndex: uniqueParcelPhotos.length + bIdx,
+                              title: `Transport Bilty / LR #${order.lrNumber || order.biltyNumber || ''}`,
+                              orderId: order.id,
+                              customerName: order.customerShopName || order.customerName,
+                              documentType: 'BILTY'
+                            })}
+                            className="relative group cursor-pointer overflow-hidden rounded-lg border border-blue-300 h-28 bg-blue-50 flex items-center justify-center shadow-2xs"
+                          >
+                            <img
+                              src={photoUrl}
+                              alt="Bilty LR Receipt"
+                              className="w-full h-full object-cover group-hover:scale-105 transition-all"
+                            />
+                            <span className="absolute bottom-1 left-1 bg-blue-950/85 px-1.5 py-0.5 rounded text-[9px] font-mono text-blue-200 font-bold">
+                              BILTY / LR
+                            </span>
+                            <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[10px] font-bold transition-all">
+                              View LR ({uniqueParcelPhotos.length + bIdx + 1}/{allDispatchPhotos.length})
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      {(order.transporterName || order.lrNumber) && (
+                        <div className="p-2 bg-emerald-50/80 border border-emerald-200 rounded-lg text-[11px] text-emerald-950 space-y-0.5">
+                          {order.transporterName && (
+                            <div>Transporter: <strong>{order.transporterName}</strong></div>
+                          )}
+                          {order.lrNumber && (
+                            <div>LR / Bilty No: <strong className="font-mono">{order.lrNumber}</strong></div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-500 italic py-2">
+                      No parcel or dispatch bilty photos uploaded yet.
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -1257,6 +1654,57 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         <p className="text-xs text-slate-700 leading-relaxed break-words whitespace-pre-wrap">
                           {item.description}
                         </p>
+
+                        {/* Audit Step Attached Photos Preview */}
+                        {(() => {
+                          const itemAny = item as any;
+                          const auditPhotos: string[] = [
+                            ...(Array.isArray(itemAny.details?.photoUrls) ? itemAny.details.photoUrls : []),
+                            ...(Array.isArray(itemAny.details?.parcelPhotoUrls) ? itemAny.details.parcelPhotoUrls : []),
+                            itemAny.details?.photoUrl,
+                            itemAny.details?.parcelPhotoUrl,
+                            itemAny.details?.biltyPhotoUrl
+                          ].filter((u): u is string => Boolean(u));
+                          const uniqueAuditPhotos = Array.from(new Set(auditPhotos));
+
+                          if (uniqueAuditPhotos.length === 0) return null;
+
+                          return (
+                            <div className="pt-1.5 space-y-1.5">
+                              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                                Attached Stage Photos ({uniqueAuditPhotos.length})
+                              </span>
+                              <div className="flex flex-wrap gap-2">
+                                {uniqueAuditPhotos.map((pUrl, aIdx) => (
+                                  <button
+                                    key={aIdx}
+                                    type="button"
+                                    onClick={() => openDocumentViewer({
+                                      url: pUrl,
+                                      images: uniqueAuditPhotos,
+                                      initialIndex: aIdx,
+                                      title: `${item.title} Photo #${aIdx + 1}`,
+                                      orderId: order.id,
+                                      customerName: order.customerShopName || order.customerName,
+                                      documentType: 'PHOTO'
+                                    })}
+                                    className="relative w-14 h-14 rounded-xl overflow-hidden border border-slate-300 hover:border-amber-500 bg-slate-100 group shadow-2xs cursor-pointer transition-all hover:scale-105 shrink-0"
+                                    title="Click to view in Gallery"
+                                  >
+                                    <img
+                                      src={pUrl}
+                                      alt={`Stage Photo #${aIdx + 1}`}
+                                      className="w-full h-full object-cover"
+                                    />
+                                    <span className="absolute bottom-0 inset-x-0 bg-slate-950/80 text-[8px] font-mono text-white text-center py-0.5">
+                                      #{aIdx + 1}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        })()}
 
                         <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/80 flex-wrap gap-1">
                           <span>Action Operator: <strong className="text-slate-800">{item.actorName}</strong></span>

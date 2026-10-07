@@ -8,7 +8,7 @@ interface LactoLogoProps {
 export const LactoLogo: React.FC<LactoLogoProps> = ({ className = 'h-12 w-auto', showSubtitle = true }) => {
   return (
     <svg
-      viewBox="0 0 540 280"
+      viewBox={showSubtitle ? "0 0 540 280" : "22 45 486 170"}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}

@@ -74,7 +74,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
 
       <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs">
         {/* Scrollable Container with horizontal touch scroll on mobile */}
-        <div className={`overflow-x-auto scrollbar-thin overscroll-x-contain touch-pan-x w-full ${maxHeightClass}`}>
+        <div className={`overflow-x-auto scrollbar-thin w-full ${maxHeightClass}`}>
           <table className="w-full min-w-[620px] text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">

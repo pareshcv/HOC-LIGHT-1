@@ -89,10 +89,14 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
         <div className="p-4 space-y-4">
           {/* Logo Brand Header */}
           <div className="hidden md:block pb-3 border-b border-slate-800/80">
-            <div className="bg-white p-2 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[44px]">
-              <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[95px]" />
-              <div className="h-5 w-px bg-slate-200" />
-              <DynamicBrandLogo type="lacto" className="h-4 w-auto max-w-[95px]" showSubtitle={false} />
+            <div className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
+              <div className="flex-1 flex items-center justify-center">
+                <DynamicBrandLogo type="hoc" className="h-8.5 sm:h-9 w-auto max-w-[95px] object-contain" />
+              </div>
+              <div className="h-7 w-px bg-slate-200 shrink-0" />
+              <div className="flex-1 flex items-center justify-center">
+                <DynamicBrandLogo type="lacto" className="h-10 sm:h-11 w-auto max-w-[125px] object-contain scale-110" showSubtitle={false} />
+              </div>
             </div>
             <div className="flex items-center justify-between px-1 mt-2">
               <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">

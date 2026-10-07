@@ -137,7 +137,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
         onMouseLeave={handleMouseLeaveOrUp}
         onMouseUp={handleMouseLeaveOrUp}
         onMouseMove={handleMouseMove}
-        className="overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-amber-300/80 overscroll-x-contain touch-pan-x cursor-grab active:cursor-grabbing select-none"
+        className="overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-amber-300/80 cursor-grab active:cursor-grabbing select-none"
         style={{
           WebkitOverflowScrolling: 'touch',
           scrollBehavior: 'smooth'

@@ -39,7 +39,9 @@ import {
   X,
   Camera,
   Copy,
-  AlertTriangle
+  AlertTriangle,
+  Edit3,
+  Pencil
 } from 'lucide-react';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
@@ -49,6 +51,8 @@ import { compressImageFile } from '../utils/imageCompression';
 import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoiceMatrixView';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
+import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
+import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 
 export interface AccountingDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -134,6 +138,18 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const [jvHistoryLoading, setJvHistoryLoading] = useState(false);
   const [jvModelFilter, setJvModelFilter] = useState('');
   const [selectedJvForVoucher, setSelectedJvForVoucher] = useState<StockJvRecord | null>(null);
+
+  // Tab 7: Billing Detail History & Edit Modal State
+  const [editingBillingOrder, setEditingBillingOrder] = useState<OrderRecord | null>(null);
+  const [editInvoiceNumber, setEditInvoiceNumber] = useState('');
+  const [editInvoiceAmount, setEditInvoiceAmount] = useState('');
+  const [editInvoicePdfUrl, setEditInvoicePdfUrl] = useState('');
+  const [editInvoiceFileName, setEditInvoiceFileName] = useState('');
+  const [editInvoiceDate, setEditInvoiceDate] = useState('');
+  const [editBillingNotes, setEditBillingNotes] = useState('');
+  const [editBillingSubmitting, setEditBillingSubmitting] = useState(false);
+  const [editBillingErrorMessage, setEditBillingErrorMessage] = useState('');
+  const [editBillingSuccessMessage, setEditBillingSuccessMessage] = useState('');
 
   // General Order Inspect Modal
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
@@ -327,18 +343,19 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed'
   );
 
-  // Distribution KPI Cards matching Screenshot 2
+  // Distribution KPI Cards
   const distributionCards: DistributionCardItem[] = [
     { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length, colorClass: 'text-amber-600' },
     { id: 'order_pi', label: '2. Order PI Pending', count: orderPiPendingOrders.length, colorClass: 'text-orange-600' },
     { id: 'stock_jv', label: '3. Stock JV Pending', count: stockJvPendingOrders.length, colorClass: 'text-cyan-600' },
     { id: 'billing', label: '4. Billing Pending', count: billingPendingOrders.length, colorClass: 'text-blue-600' },
-    { id: 'jv_history', label: '5. Stock JV History', count: jvHistoryList.length, colorClass: 'text-purple-600' },
-    { id: 'pi_revisions', label: '6. PI Revisions', count: ordersWithRevisions.length + doneInquiryPis.length, colorClass: 'text-indigo-600' },
-    { id: 'delivery_dispatch', label: '7. Dispatch Oversight', count: dispatchOrders.length, colorClass: 'text-rose-600' }
+    { id: 'pi_revisions', label: '5. PI Revisions', count: ordersWithRevisions.length + doneInquiryPis.length, colorClass: 'text-indigo-600' },
+    { id: 'jv_history', label: '6. Stock JV History', count: jvHistoryList.length, colorClass: 'text-purple-600' },
+    { id: 'billing_history', label: '7. Billing History', count: completedBillingOrders.length, colorClass: 'text-emerald-600' },
+    { id: 'delivery_dispatch', label: '8. Dispatch Oversight', count: dispatchOrders.length, colorClass: 'text-rose-600' }
   ];
 
-  // Pipeline Stage Tabs (7 tabs conforming to Implementation Plan)
+  // Pipeline Stage Tabs (8 tabs conforming to user requirements)
   const stageTabs: PipelineStageTabItem[] = [
     { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length },
     { id: 'order_pi', label: '2. Order PI Pending', count: orderPiPendingOrders.length },
@@ -346,17 +363,19 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     { id: 'billing', label: '4. Billing Pending', count: billingPendingOrders.length },
     { id: 'pi_revisions', label: '5. PI Revision History', count: ordersWithRevisions.length + doneInquiryPis.length },
     { id: 'jv_history', label: '6. Stock Journal History', count: jvHistoryList.length },
-    { id: 'delivery_dispatch', label: '7. Delivery & Dispatch', count: dispatchOrders.length }
+    { id: 'billing_history', label: '7. Billing Detail History', count: completedBillingOrders.length },
+    { id: 'delivery_dispatch', label: '8. Delivery & Dispatch', count: dispatchOrders.length }
   ];
 
-  // Sidebar Nav Items (Exact Sales Rep CRM Layout)
   const navItems: NavItem[] = [
+    { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'inquiry_pi', label: 'Inquiry PI Pending', icon: FileText, badge: pendingInquiryPis.length || undefined },
     { id: 'order_pi', label: 'Order PI Pending', icon: Receipt, badge: orderPiPendingOrders.length || undefined },
     { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: stockJvPendingOrders.length || undefined },
     { id: 'billing', label: 'Billing Pending', icon: DollarSign, badge: billingPendingOrders.length || undefined },
     { id: 'pi_revisions', label: 'PI Revision Chains', icon: Layers, badge: ordersWithRevisions.length || undefined },
     { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: jvHistoryList.length || undefined },
+    { id: 'billing_history', label: 'Billing Detail History', icon: Receipt, badge: completedBillingOrders.length || undefined },
     { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: dispatchOrders.length || undefined }
   ];
 
@@ -694,6 +713,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           setIsSplitDelivery(false);
           setSplitQuantity('');
           setBillingSuccessMessage('');
+          setActiveNavTab('billing_history');
           loadData();
         }, 1200);
       }
@@ -701,6 +721,83 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
       setBillingErrorMessage('Network error submitting billing details.');
     } finally {
       setBillingSubmitting(false);
+    }
+  };
+
+  // Action: Open and Prepare Edit Billing Modal
+  const handleOpenEditBillingModal = (order: OrderRecord) => {
+    setEditingBillingOrder(order);
+    setEditInvoiceNumber(order.invoiceNumber || '');
+    setEditInvoiceAmount(String(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount || ''));
+    setEditInvoicePdfUrl(order.invoicePdfUrl || '');
+    setEditInvoiceFileName(order.invoicePdfUrl ? (order.invoicePdfUrl.split('/').pop() || 'Tax_Invoice.pdf') : '');
+    setEditInvoiceDate(order.invoiceDate || order.date || new Date().toISOString().split('T')[0]);
+    setEditBillingNotes(order.billingNotes || '');
+    setEditBillingErrorMessage('');
+    setEditBillingSuccessMessage('');
+  };
+
+  // Action: Save Updated Billing Details
+  const handleSaveEditBilling = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingBillingOrder) return;
+    setEditBillingErrorMessage('');
+    setEditBillingSuccessMessage('');
+
+    if (!editInvoiceNumber.trim()) {
+      setEditBillingErrorMessage('Invoice Number is required.');
+      return;
+    }
+
+    const numAmt = Number(editInvoiceAmount);
+    if (isNaN(numAmt) || numAmt <= 0) {
+      setEditBillingErrorMessage('Please enter a valid positive numeric Invoice Amount.');
+      return;
+    }
+
+    setEditBillingSubmitting(true);
+    try {
+      const res = await fetch(`/api/orders/${editingBillingOrder.id}/billing`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          invoiceNumber: editInvoiceNumber.trim(),
+          invoiceAmount: numAmt,
+          invoicePdfUrl: editInvoicePdfUrl.trim() || undefined,
+          invoiceDate: editInvoiceDate || undefined,
+          billingNotes: editBillingNotes.trim() || undefined,
+          updatedBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setEditBillingErrorMessage(data.error || 'Failed to update billing details.');
+      } else {
+        setEditBillingSuccessMessage(`Tax Invoice #${editInvoiceNumber} updated successfully!`);
+        // Optimistically update orders list
+        setOrders(prev => prev.map(o => (o.id === editingBillingOrder.id || o.masterOrderId === editingBillingOrder.id) ? {
+          ...o,
+          invoiceNumber: editInvoiceNumber.trim(),
+          invoiceAmount: numAmt,
+          finalInvoiceAmount: numAmt,
+          billedAmount: numAmt,
+          totalAmount: numAmt,
+          invoicePdfUrl: editInvoicePdfUrl.trim() || undefined,
+          invoiceDate: editInvoiceDate || undefined,
+          billingNotes: editBillingNotes.trim() || undefined
+        } : o));
+
+        setTimeout(() => {
+          setEditingBillingOrder(null);
+          setEditBillingSuccessMessage('');
+          loadData();
+        }, 1200);
+      }
+    } catch {
+      setEditBillingErrorMessage('Network error updating billing details.');
+    } finally {
+      setEditBillingSubmitting(false);
     }
   };
 
@@ -725,6 +822,14 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
       syncing={syncing}
       embeddedInAdmin={embeddedInAdmin}
     >
+      {activeNavTab === 'order_search' ? (
+        <UniversalOrderSearchPage
+          setCurrentView={setCurrentView}
+          onBack={() => setActiveNavTab('inquiry_pi')}
+          staffRole="ACCOUNTING"
+          staffName={memberUser?.name || 'Mehul Mehta'}
+        />
+      ) : (
       <div className="space-y-3 sm:space-y-6">
         {/* 1. Colorful Metric Distribution Cards */}
         <PipelineDistributionCards
@@ -1376,12 +1481,154 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
             </div>
           )}
 
-          {/* Tab 7: Delivery & Dispatch */}
+          {/* Tab 7: Billing Detail History (Tax Invoice Registry & In-Place Editing) */}
+          {activeNavTab === 'billing_history' && (
+            <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h2 className="font-bold text-sm sm:text-base text-slate-900">7. Billing Detail History (Tax Invoice Registry)</h2>
+                  <p className="text-xs text-slate-500">Official accounting register of submitted commercial tax invoices, amounts, and audit records</p>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-xs font-bold font-mono">
+                    {completedBillingOrders.length} Invoices Billed
+                  </span>
+                  <span className="px-2.5 py-1 bg-blue-50 text-blue-900 border border-blue-200 rounded-full text-xs font-bold font-mono">
+                    Total: ₹{completedBillingOrders.reduce((acc, o) => acc + (Number(o.invoiceAmount || o.finalInvoiceAmount || o.billedAmount || o.totalAmount) || 0), 0).toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+
+              {completedBillingOrders.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 text-sm">
+                  <Receipt className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  No billing records completed yet. Orders submitted from <strong>4. Billing Pending</strong> will appear here.
+                </div>
+              ) : (
+                <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
+                  <div className="overflow-x-auto max-w-full touch-pan-x">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-slate-100/90 text-slate-700 font-black text-[10px] uppercase border-b border-slate-200 sticky top-0 z-10 shadow-3xs">
+                        <tr>
+                          <th className="p-3">Order #</th>
+                          <th className="p-3">Customer & City</th>
+                          <th className="p-3">Tax Invoice #</th>
+                          <th className="p-3">Invoice Date</th>
+                          <th className="p-3 text-right">Billed Qty</th>
+                          <th className="p-3 text-right">Total Amount (₹)</th>
+                          <th className="p-3 text-center">Invoice Doc</th>
+                          <th className="p-3">Billing Notes</th>
+                          <th className="p-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {completedBillingOrders
+                          .filter(o => {
+                            if (!matchesSearch(o.id) && !matchesSearch(o.masterOrderId) && !matchesSearch(o.customerShopName) && !matchesSearch(o.customerName) && !matchesSearch(o.invoiceNumber) && !matchesSearch(o.city)) return false;
+                            return true;
+                          })
+                          .map((order) => {
+                            const invAmt = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0;
+                            const deliverableQty = calculateOrderDeliverableQty(order);
+                            const hasPdf = Boolean(order.invoicePdfUrl);
+
+                            return (
+                              <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
+                                <td className="p-3 font-mono font-bold">
+                                  <button
+                                    type="button"
+                                    onClick={() => setInspectingOrder(order)}
+                                    className="text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300/80 px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                                    title="Click to inspect order"
+                                  >
+                                    #{order.masterOrderId || order.id}
+                                  </button>
+                                </td>
+                                <td className="p-3">
+                                  <span className="font-bold text-slate-900 block truncate max-w-[180px]">
+                                    {order.customerShopName || order.customerName}
+                                  </span>
+                                  <span className="text-[10px] text-slate-500 block truncate">
+                                    📍 {order.city || order.customerCity || 'Surat'}
+                                  </span>
+                                </td>
+                                <td className="p-3 font-mono">
+                                  <span className="font-bold text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md text-xs inline-block">
+                                    {order.invoiceNumber || 'INV-PENDING'}
+                                  </span>
+                                </td>
+                                <td className="p-3 font-mono text-slate-600 whitespace-nowrap">
+                                  {order.invoiceDate || order.date || '-'}
+                                </td>
+                                <td className="p-3 text-right font-mono font-bold text-slate-800">
+                                  {deliverableQty} pcs
+                                </td>
+                                <td className="p-3 text-right font-mono font-black text-slate-950 text-sm whitespace-nowrap">
+                                  ₹{invAmt.toLocaleString('en-IN')}
+                                </td>
+                                <td className="p-3 text-center">
+                                  {hasPdf ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => openDocumentViewer({
+                                        url: order.invoicePdfUrl!,
+                                        title: `Tax Invoice #${order.invoiceNumber || 'Final'} - Order #${order.masterOrderId || order.id}`,
+                                        customerName: order.customerShopName || order.customerName,
+                                        documentType: 'INVOICE'
+                                      })}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-[11px] font-bold cursor-pointer transition-colors shadow-3xs"
+                                      title="View attached tax invoice document"
+                                    >
+                                      <FileText className="w-3.5 h-3.5 text-emerald-600" />
+                                      <span>View PDF</span>
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] text-slate-400 italic">No PDF</span>
+                                  )}
+                                </td>
+                                <td className="p-3 text-slate-600 max-w-[200px]">
+                                  <span className="block truncate text-[11px]" title={order.billingNotes || '-'}>
+                                    {order.billingNotes || '-'}
+                                  </span>
+                                </td>
+                                <td className="p-3 text-right">
+                                  <div className="flex items-center justify-end gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenEditBillingModal(order)}
+                                      className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 rounded-xl text-xs font-bold shadow-3xs flex items-center gap-1 cursor-pointer transition-all"
+                                      title="Edit submitted billing details"
+                                    >
+                                      <Edit3 className="w-3.5 h-3.5" />
+                                      <span>Edit</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setInspectingOrder(order)}
+                                      className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl cursor-pointer transition-colors"
+                                      title="Inspect Order Details"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 8: Delivery & Dispatch */}
           {activeNavTab === 'delivery_dispatch' && (
             <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
-                  <h2 className="font-bold text-sm text-slate-900">Commercial Transport & Dispatch Audit</h2>
+                  <h2 className="font-bold text-sm text-slate-900">8. Commercial Transport & Dispatch Audit</h2>
                   <p className="text-xs text-slate-500">Monitor invoice clearance, transporter receipts (Bilty / LR), and parcel verification</p>
                 </div>
                 <span className="px-2.5 py-1 bg-rose-50 text-rose-800 border border-rose-200 rounded-full text-xs font-bold">
@@ -1814,7 +2061,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
 
                   {/* Desktop Table View (Only visible on sm screens and up) */}
                   <div className="hidden sm:block border border-slate-200 rounded-xl overflow-hidden shadow-2xs bg-white">
-                    <div className="overflow-x-auto scrollbar-thin touch-pan-x max-h-72 sm:max-h-80 w-full">
+                    <div className="overflow-x-auto scrollbar-thin max-h-72 sm:max-h-80 w-full">
                       <table className="w-full text-left border-collapse text-xs min-w-[620px]">
                         <thead className="sticky top-0 z-10 bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 shadow-2xs">
                           <tr>
@@ -2392,7 +2639,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 </div>
 
                 <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-                  <div className="overflow-x-auto scrollbar-thin touch-pan-x max-h-72 sm:max-h-80">
+                  <div className="overflow-x-auto scrollbar-thin max-h-72 sm:max-h-80">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead className="sticky top-0 z-10 bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 shadow-2xs">
                         <tr>
@@ -2838,7 +3085,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               </div>
             </div>
 
-            <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs touch-pan-x touch-pan-y">
+            <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
               <div className="grid grid-cols-2 gap-2 sm:gap-3 text-xs">
                 <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200">
                   <span className="text-[10px] font-bold text-slate-400 block uppercase">Customer</span>
@@ -2876,99 +3123,77 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 </div>
               )}
 
-              {/* Attached Photos & Documents (Direct Gallery Viewer) */}
+              {/* Attached Photos & Documents (Direct Multi-Photo Gallery Viewer & Grid) */}
               {(() => {
                 const insAny: any = inspectingOrder;
-                const hasBilty = Boolean(insAny.biltyPhoto);
-                const hasParcel = Boolean(insAny.parcelLabelPhoto);
                 const hasPi = Boolean(insAny.piFileUrl);
                 const hasInqPi = Boolean(insAny.inquiryPiFileUrl);
                 const hasInv = Boolean(insAny.invoicePdfUrl);
-                const hasAnyDoc = hasBilty || hasParcel || hasPi || hasInqPi || hasInv;
-                if (!hasAnyDoc) return null;
+                const hasDocs = hasPi || hasInqPi || hasInv;
 
                 return (
-                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
-                    <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                      Attached Documents & Photos (Click to View in Gallery)
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {hasInqPi && (
-                        <button
-                          type="button"
-                          onClick={() => openDocumentViewer({
-                            url: insAny.inquiryPiFileUrl,
-                            title: `Enquiry Estimate PI - Order #${insAny.masterOrderId || insAny.id}`,
-                            customerName: insAny.customerShopName || insAny.customerName,
-                            documentType: 'PI'
-                          })}
-                          className="px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
-                        >
-                          <FileText className="w-3.5 h-3.5 text-amber-600" />
-                          <span>Enquiry PI</span>
-                        </button>
-                      )}
-                      {hasPi && (
-                        <button
-                          type="button"
-                          onClick={() => openDocumentViewer({
-                            url: insAny.piFileUrl,
-                            title: `Order PI - Order #${insAny.masterOrderId || insAny.id}`,
-                            customerName: insAny.customerShopName || insAny.customerName,
-                            documentType: 'PI'
-                          })}
-                          className="px-2.5 py-1.5 bg-orange-100 hover:bg-orange-200 text-orange-900 border border-orange-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
-                        >
-                          <FileText className="w-3.5 h-3.5 text-orange-600" />
-                          <span>Order PI</span>
-                        </button>
-                      )}
-                      {hasBilty && (
-                        <button
-                          type="button"
-                          onClick={() => openDocumentViewer({
-                            url: insAny.biltyPhoto,
-                            title: `Transport Bilty / LR - Order #${insAny.masterOrderId || insAny.id}`,
-                            customerName: insAny.customerShopName || insAny.customerName,
-                            documentType: 'BILTY'
-                          })}
-                          className="px-2.5 py-1.5 bg-blue-100 hover:bg-blue-200 text-blue-900 border border-blue-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5 text-blue-600" />
-                          <span>Transport Bilty</span>
-                        </button>
-                      )}
-                      {hasParcel && (
-                        <button
-                          type="button"
-                          onClick={() => openDocumentViewer({
-                            url: insAny.parcelLabelPhoto,
-                            title: `Parcel Label - Order #${insAny.masterOrderId || insAny.id}`,
-                            customerName: insAny.customerShopName || insAny.customerName,
-                            documentType: 'PARCEL'
-                          })}
-                          className="px-2.5 py-1.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>Parcel Photo</span>
-                        </button>
-                      )}
-                      {hasInv && (
-                        <button
-                          type="button"
-                          onClick={() => openDocumentViewer({
-                            url: insAny.invoicePdfUrl,
-                            title: `Tax Invoice #${insAny.invoiceNumber || 'Final'} - Order #${insAny.masterOrderId || insAny.id}`,
-                            customerName: insAny.customerShopName || insAny.customerName,
-                            documentType: 'INVOICE'
-                          })}
-                          className="px-2.5 py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
-                        >
-                          <FileText className="w-3.5 h-3.5 text-purple-600" />
-                          <span>Tax Invoice</span>
-                        </button>
-                      )}
-                    </div>
+                  <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+                    {/* Official Documents Pills */}
+                    {hasDocs && (
+                      <div className="space-y-1.5 pb-2 border-b border-slate-200/80">
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">
+                          Official Documents
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          {hasInqPi && (
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: insAny.inquiryPiFileUrl,
+                                title: `Enquiry Estimate PI - Order #${insAny.masterOrderId || insAny.id}`,
+                                customerName: insAny.customerShopName || insAny.customerName,
+                                documentType: 'PI'
+                              })}
+                              className="px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-amber-600" />
+                              <span>Enquiry PI</span>
+                            </button>
+                          )}
+                          {hasPi && (
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: insAny.piFileUrl,
+                                title: `Order PI - Order #${insAny.masterOrderId || insAny.id}`,
+                                customerName: insAny.customerShopName || insAny.customerName,
+                                documentType: 'PI'
+                              })}
+                              className="px-2.5 py-1.5 bg-orange-100 hover:bg-orange-200 text-orange-900 border border-orange-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-orange-600" />
+                              <span>Order PI</span>
+                            </button>
+                          )}
+                          {hasInv && (
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: insAny.invoicePdfUrl,
+                                title: `Tax Invoice #${insAny.invoiceNumber || 'Final'} - Order #${insAny.masterOrderId || insAny.id}`,
+                                customerName: insAny.customerShopName || insAny.customerName,
+                                documentType: 'INVOICE'
+                              })}
+                              className="px-2.5 py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-purple-600" />
+                              <span>Tax Invoice</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* All Packaging, Parcel, Bilty & Stage Photos in Multi-Photo Grid with Stage Badges */}
+                    <OrderStagePhotosGrid 
+                      order={inspectingOrder} 
+                      showTitle={true}
+                    />
                   </div>
                 );
               })()}
@@ -2996,7 +3221,198 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           </div>
         </div>
       )}
+
+      {/* ========================================================
+          MODAL: Edit Submitted Billing Details
+          ======================================================== */}
+      {editingBillingOrder && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white w-full max-w-lg max-h-[calc(100dvh-1.5rem)] my-auto rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2">
+                <Receipt className="w-5 h-5 text-amber-400" />
+                <div>
+                  <h3 className="font-bold text-sm text-white">Edit Commercial Billing Details</h3>
+                  <p className="text-[10px] text-amber-400 font-mono">Order #{editingBillingOrder.masterOrderId || editingBillingOrder.id} • {editingBillingOrder.customerShopName || editingBillingOrder.customerName}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setEditingBillingOrder(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditBilling} className="flex flex-col flex-1 min-h-0">
+              <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain text-xs">
+                {/* Order Summary banner */}
+                <div className="p-3 bg-blue-50/80 border border-blue-200/80 rounded-2xl text-xs space-y-1">
+                  <div className="flex justify-between items-center text-blue-950">
+                    <span className="font-bold">Customer Shop:</span>
+                    <span className="font-semibold">{editingBillingOrder.customerShopName || editingBillingOrder.customerName} ({editingBillingOrder.city || 'Surat'})</span>
+                  </div>
+                  <div className="flex justify-between items-center text-blue-950">
+                    <span className="font-bold">Total Deliverable Units:</span>
+                    <span className="font-mono font-bold text-sm text-blue-900">{calculateOrderDeliverableQty(editingBillingOrder)} pcs</span>
+                  </div>
+                </div>
+
+                {/* 1. Invoice Number */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    Tax Invoice Number *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editInvoiceNumber}
+                    onChange={(e) => setEditInvoiceNumber(e.target.value)}
+                    placeholder="e.g. INV-2026-0891"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-mono font-bold text-slate-900"
+                  />
+                </div>
+
+                {/* 2. Invoice Amount */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    Total Final Invoice Amount (₹) *
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400">₹</span>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      step="any"
+                      value={editInvoiceAmount}
+                      onChange={(e) => setEditInvoiceAmount(e.target.value)}
+                      placeholder="e.g. 125000"
+                      className="w-full pl-7 pr-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 font-mono font-bold text-slate-900 text-sm"
+                    />
+                  </div>
+                </div>
+
+                {/* 3. Invoice PDF / Document Upload */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    Attached Invoice PDF / Document
+                  </label>
+                  {editInvoicePdfUrl ? (
+                    <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText className="w-5 h-5 text-emerald-600 shrink-0" />
+                        <div className="min-w-0">
+                          <span className="text-xs font-bold text-emerald-950 block truncate">
+                            {editInvoiceFileName || 'Tax_Invoice.pdf'}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openDocumentViewer({
+                              url: editInvoicePdfUrl,
+                              title: `Tax Invoice #${editInvoiceNumber || 'INV'}`,
+                              customerName: editingBillingOrder.customerShopName || editingBillingOrder.customerName,
+                              documentType: 'INVOICE'
+                            })}
+                            className="text-[10px] text-emerald-700 font-semibold hover:underline cursor-pointer flex items-center gap-1"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>Preview Attached Invoice</span>
+                          </button>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditInvoicePdfUrl('');
+                          setEditInvoiceFileName('');
+                        }}
+                        className="px-2 py-1 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-[10px] font-bold cursor-pointer shrink-0"
+                      >
+                        Replace PDF
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center p-4 border-2 border-dashed border-slate-300 hover:border-amber-400 rounded-2xl cursor-pointer bg-slate-50 hover:bg-amber-50/30 transition-all text-center">
+                      <Upload className="w-5 h-5 text-amber-500 mb-1" />
+                      <span className="text-xs font-bold text-slate-800">Upload or Replace Invoice Document (PDF / Image)</span>
+                      <span className="text-[10px] text-slate-400 mt-0.5">Click or drag file here</span>
+                      <input
+                        type="file"
+                        accept="application/pdf,image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setEditInvoiceFileName(file.name);
+                          const reader = new FileReader();
+                          reader.onload = async () => {
+                            const res = await fetch('/api/upload', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ dataUrl: reader.result, name: `inv_${Date.now()}_${file.name}` })
+                            });
+                            const d = await res.json();
+                            if (d.url) setEditInvoicePdfUrl(d.url);
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                {/* 4. Billing Notes */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-800 mb-1">
+                    Accounting Notes / Modification Reason (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editBillingNotes}
+                    onChange={(e) => setEditBillingNotes(e.target.value)}
+                    placeholder="e.g. Corrected invoice number typo as per Tally ERP entry"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-800"
+                  />
+                </div>
+
+                {editBillingErrorMessage && (
+                  <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2 text-xs text-rose-700">
+                    <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                    <span>{editBillingErrorMessage}</span>
+                  </div>
+                )}
+
+                {editBillingSuccessMessage && (
+                  <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center gap-2 text-xs text-emerald-700">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <span>{editBillingSuccessMessage}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEditingBillingOrder(null)}
+                  className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editBillingSubmitting}
+                  className="px-5 py-2.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5 transition-all"
+                >
+                  {editBillingSubmitting ? 'Saving Changes...' : 'Save Updated Billing Details'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
       </div>
+      )}
     </OperationalDashboardLayout>
   );
 };

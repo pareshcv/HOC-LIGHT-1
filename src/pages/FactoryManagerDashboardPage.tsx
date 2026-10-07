@@ -42,6 +42,8 @@ import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTab
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { ProductionManagerDashboardPage } from './ProductionManagerDashboardPage';
 import { StoreKeeperDashboardPage } from './StoreKeeperDashboardPage';
+import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
+import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 
 export interface FactoryManagerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -233,8 +235,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'total', label: '8. Total Orders', count: orders.length, colorClass: 'text-slate-800' }
   ];
 
-  // Sidebar Nav Items (First tab is always New Orders, All Orders is shifted to last)
   const navItems: NavItem[] = [
+    { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'new_orders', label: '1. New Incoming Orders', icon: Clock, badge: newOrders.length > 0 ? newOrders.length : undefined },
     { id: 'production_line', label: '2. Production Line Pipeline', icon: Factory, badge: productionLineOrders.length },
     { id: 'skd_line', label: '3. Raw Material / SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
@@ -319,7 +321,14 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       syncing={syncing}
       embeddedInAdmin={embeddedInAdmin}
     >
-      {activeNavTab === 'production_line' ? (
+      {activeNavTab === 'order_search' ? (
+        <UniversalOrderSearchPage
+          setCurrentView={setCurrentView}
+          onBack={() => setActiveNavTab('new_orders')}
+          staffRole="FACTORY_MANAGER"
+          staffName={memberUser?.name || 'Kishore Patel (Factory Head)'}
+        />
+      ) : activeNavTab === 'production_line' ? (
         <ProductionManagerDashboardPage embeddedInAdmin={true} setCurrentView={setCurrentView} />
       ) : activeNavTab === 'skd_line' ? (
         <StoreKeeperDashboardPage embeddedInAdmin={true} setCurrentView={setCurrentView} />
@@ -839,25 +848,25 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
       {/* MODAL 1: Factory Manager Routing Modal */}
       {routingOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="bg-slate-950 text-white p-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white w-full max-w-lg my-auto max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Factory className="w-5 h-5 text-amber-400" />
                 <h3 className="font-bold text-sm">Route Order #{routingOrder.masterOrderId || routingOrder.id}</h3>
               </div>
-              <button onClick={() => setRoutingOrder(null)} className="text-slate-400 hover:text-white p-1">
+              <button onClick={() => setRoutingOrder(null)} className="text-slate-400 hover:text-white p-1 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain">
               <p className="text-xs text-slate-600">
                 Choose the operational pipeline that will receive and process this order. Only the selected pipeline receives the order.
               </p>
 
               {/* 2 Routing Choices */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div
                   onClick={() => setSelectedDivision('PRODUCTION_LINE')}
                   className={`p-4 rounded-2xl border-2 cursor-pointer transition-all ${
@@ -903,7 +912,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               </div>
             </div>
 
-            <div className="bg-slate-50 p-4 border-t border-slate-200 flex justify-end gap-2">
+            <div className="bg-slate-50 p-3 sm:p-4 border-t border-slate-200 flex justify-end gap-2 shrink-0">
               <button
                 onClick={() => setRoutingOrder(null)}
                 disabled={routingSubmitting}
@@ -914,7 +923,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               <button
                 onClick={handleConfirmRouting}
                 disabled={routingSubmitting}
-                className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl shadow-xs cursor-pointer active:scale-98 transition-all"
+                className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl shadow-xs cursor-pointer active:scale-98 transition-all"
               >
                 {routingSubmitting ? 'Routing...' : `Confirm Route to ${selectedDivision === 'PRODUCTION_LINE' ? 'Production' : 'SKD'}`}
               </button>
@@ -985,7 +994,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 : (inspectingReady + inspectingProduced);
 
               return (
-                <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs touch-pan-x touch-pan-y">
+                <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-2xl border border-slate-200">
                     <div>
@@ -1035,7 +1044,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
                       return (
                         <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                          <div className="overflow-x-auto scrollbar-thin touch-pan-x w-full max-h-96">
+                          <div className="overflow-x-auto scrollbar-thin w-full max-h-96">
                             <table className="w-full min-w-[800px] text-left border-collapse text-xs">
                               <thead>
                                 <tr className="bg-slate-200/90 text-slate-950 font-extrabold uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
@@ -1157,22 +1166,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     </div>
                   )}
 
-                  {/* Photos Gallery */}
-                  {inspectingOrder.factoryPhotos && inspectingOrder.factoryPhotos.length > 0 && (
-                    <div>
-                      <h4 className="font-bold text-slate-800 mb-1.5 text-xs sm:text-sm">Attached Operations Photos</h4>
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                        {inspectingOrder.factoryPhotos.map((p, idx) => (
-                          <div key={idx} className="rounded-xl overflow-hidden border border-slate-200 bg-slate-900 group relative">
-                            <img src={p.photoUrl} alt="Inspection" className="w-full h-28 object-contain" />
-                            <div className="p-1.5 bg-slate-950/80 text-[10px] text-slate-300 truncate">
-                              {p.stage}: {p.notes || 'Photo'}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  {/* Operations, Packing, Parcel & Bilty Photos Gallery */}
+                  <OrderStagePhotosGrid 
+                    order={inspectingOrder} 
+                    showTitle={true}
+                    className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"
+                  />
                 </div>
               );
             })()}
@@ -1242,19 +1241,19 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
       {/* MODAL 3: Factory Head Cancellation / Rejection Request Modal */}
       {cancellingOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="bg-slate-950 text-white p-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white w-full max-w-lg my-auto max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+            <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <XCircle className="w-5 h-5 text-rose-500" />
                 <h3 className="font-bold text-sm">Cancel / Reject Order #{cancellingOrder.masterOrderId || cancellingOrder.id}</h3>
               </div>
-              <button onClick={() => setCancellingOrder(null)} className="text-slate-400 hover:text-white p-1">
+              <button onClick={() => setCancellingOrder(null)} className="text-slate-400 hover:text-white p-1 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-4 sm:p-6 space-y-4">
+            <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain">
               <div className="bg-rose-50 border border-rose-200 p-3 rounded-xl text-xs text-rose-800 space-y-1 font-medium">
                 <p className="font-bold">⚠️ Factory Head Cancellation Request</p>
                 <p>This request requires Admin approval. Enter a valid explanation for cancelling/rejecting this order. If approved by Admin, the order will be cancelled. If declined, it continues in active production flow.</p>
@@ -1270,12 +1269,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   onChange={(e) => setCancellationReason(e.target.value)}
                   placeholder="Explain clearly to the Administrator why this order must be cancelled..."
                   rows={4}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-hidden"
                 />
               </div>
             </div>
 
-            <div className="bg-slate-50 p-4 border-t border-slate-200 flex justify-end gap-2">
+            <div className="bg-slate-50 p-3 sm:p-4 border-t border-slate-200 flex justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setCancellingOrder(null)}
@@ -1287,7 +1286,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 type="button"
                 onClick={handleConfirmCancellationRequest}
                 disabled={submittingCancellation}
-                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
               >
                 {submittingCancellation ? (
                   <>

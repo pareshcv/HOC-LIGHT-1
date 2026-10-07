@@ -771,6 +771,8 @@ export interface OrderRecord {
   billedAmount?: number;
   totalAmount?: number;
   invoicePdfUrl?: string;
+  invoiceDate?: string;
+  billingNotes?: string;
   deliveryParts?: DeliveryPart[];
   cancellationStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
   cancellationReason?: string;
@@ -799,6 +801,8 @@ export interface OrderRecord {
   acceptedQuantity?: number;
   balanceQuantity?: number;
   materialIssuedPhoto?: string;
+  materialIssuedPhotos?: string[];
+  materialPhotoUrls?: string[];
   materialNotes?: string;
   productionStatus?: 'PENDING' | 'STARTED' | 'COMPLETED' | 'MATERIAL_ISSUED';
   qcStatus?: 'PENDING' | 'PASSED' | 'REJECTED';
@@ -985,7 +989,7 @@ export interface DeliveryPart {
 
 export interface FactoryPhoto {
   id: string;
-  stage: 'SKD_HOUSING' | 'PARCEL' | 'BILTY' | 'BILTY_RECEIPT' | 'PACKING' | 'FINAL_PARCEL';
+  stage: 'SKD_HOUSING' | 'PARCEL' | 'BILTY' | 'BILTY_RECEIPT' | 'PACKING' | 'FINAL_PARCEL' | 'MATERIAL' | 'MATERIAL_ISSUE' | 'QC' | 'GENERAL' | string;
   photoUrl: string;
   uploadedBy: string;
   uploadedAt: string;
@@ -1018,7 +1022,7 @@ export interface AuditLogRecord {
   user: string;
   userName?: string;
   role: 'super_admin' | 'sales_rep' | 'customer' | 'system' | 'admin' | 'accounting' | 'factory_manager' | 'store_keeper' | 'production_team';
-  action: 'LOGIN' | 'LOGOUT' | 'PASSWORD_CHANGE' | 'CUSTOMER_REGISTRATION' | 'INQUIRY_SUBMITTED' | 'ORDER_PLACED' | 'ADMIN_ACTION' | 'WON_DECISION' | 'PI_CREATED' | 'PI_VERIFIED' | 'PI_SHARED' | 'STAGE_UPDATE' | 'BILLING_COMPLETED' | 'REQUEST_CREATED' | 'REQUEST_APPROVED' | 'REQUEST_REJECTED';
+  action: 'LOGIN' | 'LOGOUT' | 'PASSWORD_CHANGE' | 'CUSTOMER_REGISTRATION' | 'INQUIRY_SUBMITTED' | 'ORDER_PLACED' | 'ADMIN_ACTION' | 'WON_DECISION' | 'PI_CREATED' | 'PI_VERIFIED' | 'PI_SHARED' | 'STAGE_UPDATE' | 'BILLING_COMPLETED' | 'BILLING_EDITED' | 'REQUEST_CREATED' | 'REQUEST_APPROVED' | 'REQUEST_REJECTED';
   details: string;
   ip: string;
   ipAddress?: string;

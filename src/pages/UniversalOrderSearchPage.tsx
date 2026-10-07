@@ -1,0 +1,570 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import { 
+  Search, 
+  ShoppingBag, 
+  ArrowLeft, 
+  Store, 
+  User, 
+  Calendar, 
+  Briefcase, 
+  Package, 
+  Copy, 
+  Check, 
+  Filter, 
+  X, 
+  RefreshCw,
+  Eye,
+  AlertTriangle
+} from 'lucide-react';
+import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { OrderRecord } from '../types';
+import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
+import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
+
+export interface UniversalOrderSearchPageProps {
+  setCurrentView?: (view: string, slug?: string) => void;
+  onBack?: () => void;
+  staffRole?: string;
+  staffName?: string;
+}
+
+export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> = ({
+  setCurrentView,
+  onBack,
+  staffRole,
+  staffName
+}) => {
+  const { memberUser, memberRole, currentRep } = useCustomerAuth();
+  const storedAdminToken = typeof window !== 'undefined' ? localStorage.getItem('hoc_admin_token') : null;
+  const isAdminAuthed = Boolean(storedAdminToken) || memberRole === 'MAIN_ADMIN';
+
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [repFilter, setRepFilter] = useState<string>('ALL');
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [copyToast, setCopyToast] = useState<string>('');
+  const [salesRepsList, setSalesRepsList] = useState<{ id: string; name: string }[]>([]);
+
+  // Determine user display info
+  const effectiveRole = staffRole || memberRole || (currentRep ? 'SALES_REPRESENTATIVE' : isAdminAuthed ? 'MAIN_ADMIN' : 'STAFF');
+  const effectiveName = staffName || memberUser?.name || currentRep?.name || 'Staff Member';
+
+  // Role friendly label & back destination
+  const getRoleInfo = () => {
+    switch (effectiveRole) {
+      case 'SALES_REPRESENTATIVE':
+      case 'sales_rep':
+        return { label: 'Sales Representative CRM', backView: 'rep-dashboard' };
+      case 'FACTORY_MANAGER':
+        return { label: 'Factory Operations Head', backView: 'factory-manager' };
+      case 'ACCOUNTING':
+        return { label: 'Accounting & Billing Hub', backView: 'accounting-dashboard' };
+      case 'PRODUCTION_TEAM':
+        return { label: 'Production Line Assembly', backView: 'production-manager' };
+      case 'STORE_KEEPER_WAREHOUSE':
+        return { label: 'Storekeeper Warehouse Hub', backView: 'store-keeper' };
+      case 'MAIN_ADMIN':
+      case 'admin':
+        return { label: 'Admin CMS Panel', backView: 'admin-panel' };
+      default:
+        return { label: 'Staff Dashboard', backView: 'home' };
+    }
+  };
+
+  const roleInfo = getRoleInfo();
+
+  // Load all orders for searching
+  const fetchAllOrders = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/orders/universal-search?status=ALL');
+      if (res.ok) {
+        const data = await res.json();
+        setOrders(data.orders || []);
+      } else {
+        // Fallback to standard orders endpoint
+        const fallbackRes = await fetch('/api/orders');
+        if (fallbackRes.ok) {
+          const fallbackData = await fallbackRes.json();
+          setOrders(Array.isArray(fallbackData) ? fallbackData : fallbackData.orders || []);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to fetch orders for search:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Load Sales Rep list for filter
+  const fetchSalesReps = async () => {
+    try {
+      const res = await fetch('/api/crm/reps');
+      if (res.ok) {
+        const data = await res.json();
+        const reps = Array.isArray(data) ? data : data.reps || [];
+        setSalesRepsList(reps.map((r: any) => ({ id: r.id, name: r.name })));
+      }
+    } catch {
+      // Ignored
+    }
+  };
+
+  useEffect(() => {
+    fetchAllOrders();
+    fetchSalesReps();
+  }, []);
+
+  const handleCopy = (text: string, label: string) => {
+    navigator.clipboard.writeText(text);
+    setCopyToast(`${label} copied!`);
+    setTimeout(() => setCopyToast(''), 2500);
+  };
+
+  const handleNavigateBack = () => {
+    if (onBack) {
+      onBack();
+    } else if (setCurrentView) {
+      setCurrentView(roleInfo.backView);
+    } else {
+      window.location.hash = roleInfo.backView;
+    }
+  };
+
+  const handleOpenOrderDetail = (orderId: string) => {
+    if (setCurrentView) {
+      setCurrentView('order-detail', orderId);
+    } else {
+      window.location.hash = `order-detail/${orderId}`;
+    }
+  };
+
+  // Multi-field fuzzy search filter
+  const filteredOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const qDigits = q.replace(/\D/g, '');
+
+    return orders.filter(ord => {
+      if (!ord) return false;
+
+      // Status filter
+      if (statusFilter !== 'ALL') {
+        const s = String(ord.orderStatus || (ord as any).status || '').toUpperCase();
+        if (statusFilter === 'HOLD') {
+          if (s !== 'HOLD' && ord.holdStatus !== 'ON_HOLD') return false;
+        } else if (s !== statusFilter) {
+          return false;
+        }
+      }
+
+      // Rep filter
+      if (repFilter !== 'ALL') {
+        if (ord.salesRepId !== repFilter && ord.salesRepName !== repFilter) return false;
+      }
+
+      // Query filter
+      if (!q) return true;
+
+      // 1. Order ID & Master Order ID
+      const orderId = String(ord.id || '').toLowerCase();
+      const masterId = String(ord.masterOrderId || '').toLowerCase();
+      if (orderId.includes(q) || masterId.includes(q)) return true;
+
+      // 2. Shop Name & Customer Name
+      const shopName = String(ord.shopName || ord.customerShopName || '').toLowerCase();
+      const customerName = String(ord.customerName || '').toLowerCase();
+      if (shopName.includes(q) || customerName.includes(q)) return true;
+
+      // 3. Customer Mobile Number
+      const mobile = String(ord.customerMobile || (ord as any).mobile || '').replace(/\D/g, '');
+      if (qDigits && mobile.includes(qDigits)) return true;
+
+      // 4. Sales Representative Name / ID
+      const repName = String(ord.salesRepName || '').toLowerCase();
+      const repId = String(ord.salesRepId || '').toLowerCase();
+      if (repName.includes(q) || repId.includes(q)) return true;
+
+      // 5. City
+      const city = String(ord.customerCity || (ord as any).city || '').toLowerCase();
+      if (city.includes(q)) return true;
+
+      // 6. Items Model Number / Description
+      if (Array.isArray(ord.items)) {
+        const hasItemMatch = ord.items.some((it: any) => {
+          const model = String(it.modelNumber || '').toLowerCase();
+          const desc = String(it.productName || it.description || '').toLowerCase();
+          return model.includes(q) || desc.includes(q);
+        });
+        if (hasItemMatch) return true;
+      }
+
+      return false;
+    });
+  }, [orders, searchQuery, statusFilter, repFilter]);
+
+  const getStatusBadge = (order: OrderRecord) => {
+    const s = String(order.orderStatus || (order as any).status || '').toLowerCase();
+    if (order.holdStatus === 'ON_HOLD') {
+      return { label: 'ON HOLD', bg: 'bg-amber-100 text-amber-900 border-amber-300' };
+    }
+    if (s === 'completed' || s === 'dispatched' || s === 'delivered') {
+      return { label: 'COMPLETED / DISPATCHED', bg: 'bg-emerald-100 text-emerald-900 border-emerald-300' };
+    }
+    if (s === 'in_production' || s === 'production_in_progress' || s === 'assembly') {
+      return { label: 'IN PRODUCTION', bg: 'bg-blue-100 text-blue-900 border-blue-300' };
+    }
+    if (s === 'material_skd' || s === 'raw_material') {
+      return { label: 'RAW MATERIAL / SKD', bg: 'bg-indigo-100 text-indigo-900 border-indigo-300' };
+    }
+    if (s === 'qc_packing' || s === 'testing') {
+      return { label: 'QC & TESTING', bg: 'bg-purple-100 text-purple-900 border-purple-300' };
+    }
+    if (s === 'cancelled' || s === 'rejected') {
+      return { label: 'CANCELLED', bg: 'bg-rose-100 text-rose-900 border-rose-300' };
+    }
+    return { label: 'CONFIRMED / NEW', bg: 'bg-amber-100 text-amber-900 border-amber-300' };
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex flex-col font-sans pb-16">
+      {/* Top Header Navigation Bar */}
+      <header className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-40 px-3 sm:px-6 py-3">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+          
+          {/* Left: Back Button & Title */}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleNavigateBack}
+              className="p-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-200 rounded-xl flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer border border-slate-700"
+              title={`Return to ${roleInfo.label}`}
+            >
+              <ArrowLeft className="w-4 h-4 text-amber-400" />
+              <span className="hidden sm:inline">Back to {roleInfo.label}</span>
+            </button>
+
+            <div className="h-5 w-px bg-slate-800 hidden sm:block" />
+
+            <div className="flex items-center gap-2">
+              <div className="bg-white px-2 py-1 rounded-lg hidden sm:flex items-center gap-1 shadow-2xs">
+                <DynamicBrandLogo type="hoc" className="h-4 w-auto max-w-[70px]" />
+              </div>
+              <div>
+                <h1 className="text-sm sm:text-base font-black text-white flex items-center gap-1.5">
+                  <Search className="w-4 h-4 text-amber-400" />
+                  Universal Order Search
+                </h1>
+                <p className="text-[10px] text-slate-400 hidden sm:block">
+                  Cross-department lookup across all commercial pipelines
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Staff Role Badge */}
+          <div className="flex items-center gap-2">
+            <div className="text-right hidden sm:block">
+              <span className="text-[10px] text-amber-400 font-bold uppercase block tracking-wider">
+                {roleInfo.label}
+              </span>
+              <span className="text-xs font-semibold text-slate-300">
+                {effectiveName}
+              </span>
+            </div>
+            <button
+              onClick={fetchAllOrders}
+              disabled={loading}
+              className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition-all cursor-pointer"
+              title="Refresh database"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-amber-400' : ''}`} />
+            </button>
+          </div>
+
+        </div>
+      </header>
+
+      {/* Main Search Experience Container */}
+      <main className="max-w-7xl mx-auto w-full px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
+        
+        {/* Copy Toast */}
+        {copyToast && (
+          <div className="fixed bottom-6 right-6 z-50 bg-slate-900 text-amber-400 text-xs font-bold px-4 py-2.5 rounded-xl shadow-2xl border border-amber-500/40 flex items-center gap-2 animate-bounce-once">
+            <Check className="w-4 h-4 text-emerald-400" />
+            <span>{copyToast}</span>
+          </div>
+        )}
+
+        {/* Search & Live Filter Card */}
+        <div className="bg-white p-4 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          
+          {/* Universal Search Input */}
+          <div className="relative">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+              <Search className="h-5 w-5 text-amber-500" />
+            </div>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search by Order ID (#ORD-1001), Shop Name, Person Name, Mobile Number, or Sales Rep..."
+              className="w-full pl-11 pr-10 py-3 sm:py-3.5 bg-slate-50 border-2 border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-900 placeholder-slate-400 focus:bg-white focus:border-amber-500 focus:outline-none transition-all shadow-inner"
+              autoFocus
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Quick Filter Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            
+            {/* Status Pills */}
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1 mr-1">
+                <Filter className="w-3 h-3" /> Status:
+              </span>
+
+              {[
+                { id: 'ALL', label: 'All Orders' },
+                { id: 'CONFIRMED', label: 'New / Confirmed' },
+                { id: 'IN_PRODUCTION', label: 'In Production' },
+                { id: 'RAW_MATERIAL', label: 'SKD / Material' },
+                { id: 'COMPLETED', label: 'Dispatched / Won' },
+                { id: 'HOLD', label: 'On Hold' }
+              ].map(st => (
+                <button
+                  key={st.id}
+                  onClick={() => setStatusFilter(st.id)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    statusFilter === st.id
+                      ? 'bg-slate-950 text-amber-400 shadow-xs'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {st.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Sales Rep Filter & Results Count */}
+            <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+              {salesRepsList.length > 0 && (
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-slate-400">Rep:</span>
+                  <select
+                    value={repFilter}
+                    onChange={(e) => setRepFilter(e.target.value)}
+                    className="text-xs font-bold bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none"
+                  >
+                    <option value="ALL">All Sales Reps</option>
+                    {salesRepsList.map(r => (
+                      <option key={r.id} value={r.id}>{r.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <span className="text-xs font-black text-slate-900 bg-amber-100/80 px-2.5 py-1 rounded-lg border border-amber-300">
+                {filteredOrders.length} {filteredOrders.length === 1 ? 'Order' : 'Orders'} Found
+              </span>
+            </div>
+
+          </div>
+
+        </div>
+
+        {/* Results List / Grid */}
+        {loading ? (
+          <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-sm space-y-3">
+            <div className="w-10 h-10 border-3 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+              Searching Universal Database...
+            </p>
+          </div>
+        ) : filteredOrders.length === 0 ? (
+          <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-sm space-y-3">
+            <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center text-slate-400 mx-auto">
+              <ShoppingBag className="w-6 h-6" />
+            </div>
+            <h3 className="text-sm font-black text-slate-800">No Orders Matched Your Search</h3>
+            <p className="text-xs text-slate-500 max-w-md mx-auto">
+              Try searching with another keyword (e.g. 10-digit mobile number, shop name, customer name, or master order ID like #ORD-1001).
+            </p>
+            {searchQuery && (
+              <button
+                onClick={() => {
+                  setSearchQuery('');
+                  setStatusFilter('ALL');
+                  setRepFilter('ALL');
+                }}
+                className="px-4 py-2 bg-slate-950 text-amber-400 text-xs font-bold rounded-xl hover:bg-slate-900 cursor-pointer"
+              >
+                Clear All Filters
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3.5">
+            {filteredOrders.map((ord) => {
+              const badge = getStatusBadge(ord);
+              const shopDisplayName = ord.shopName || ord.customerShopName || ord.customerName || 'Customer Shop';
+              const totalPieces = Array.isArray(ord.items) 
+                ? ord.items.reduce((sum: number, it: any) => sum + (parseInt(String(it.quantity), 10) || 0), 0)
+                : ((ord as any).quantity || 0);
+              const dateStr = ord.createdAt 
+                ? new Date(ord.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                : ord.date || 'Recent';
+
+              return (
+                <div
+                  key={ord.id}
+                  className="bg-white rounded-2xl border border-slate-200 hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-4 sm:p-5 space-y-3.5"
+                >
+                  {/* Top Line: Master ID, Status Badge & Actions */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
+                    
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        onClick={() => handleCopy(ord.masterOrderId || ord.id, 'Order ID')}
+                        className="px-2.5 py-1 bg-slate-950 text-amber-400 font-mono font-black text-xs rounded-lg flex items-center gap-1.5 hover:bg-slate-900 cursor-pointer shadow-2xs"
+                        title="Click to copy Master Order ID"
+                      >
+                        <span>{ord.masterOrderId || `#${ord.id}`}</span>
+                        <Copy className="w-3 h-3 text-slate-400" />
+                      </button>
+
+                      <span className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider border ${badge.bg}`}>
+                        {badge.label}
+                      </span>
+
+                      {ord.holdStatus === 'ON_HOLD' && (
+                        <span className="px-2 py-0.5 bg-rose-500 text-white text-[10px] font-black rounded-md flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3" /> ON HOLD
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-slate-400 flex items-center gap-1">
+                        <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                        {dateStr}
+                      </span>
+
+                      <button
+                        onClick={() => handleOpenOrderDetail(ord.id)}
+                        className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 text-xs font-black rounded-xl flex items-center gap-1 transition-all cursor-pointer shadow-xs shrink-0"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>Timeline & Details</span>
+                      </button>
+                    </div>
+
+                  </div>
+
+                  {/* Middle Line: Customer & Sales Rep Information */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                    
+                    {/* Customer Shop */}
+                    <div className="space-y-0.5">
+                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                        <Store className="w-3 h-3 text-amber-600" /> Customer Shop
+                      </span>
+                      <ShopCardTitle 
+                        shopName={shopDisplayName} 
+                        className="font-black text-slate-900 text-xs" 
+                      />
+                      {(ord.customerCity || (ord as any).city) && (
+                        <p className="text-[11px] text-slate-500">{ord.customerCity || (ord as any).city}</p>
+                      )}
+                    </div>
+
+                    {/* Contact Person */}
+                    <div className="space-y-0.5">
+                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                        <User className="w-3 h-3 text-slate-400" /> Contact Person
+                      </span>
+                      <p className="font-bold text-slate-800">
+                        {ord.customerName || 'Direct Retailer'}
+                      </p>
+                      {(ord.customerMobile || (ord as any).mobile) && (
+                        <a 
+                          href={`tel:+91${ord.customerMobile || (ord as any).mobile}`}
+                          className="text-[11px] text-blue-600 font-mono font-semibold hover:underline block"
+                        >
+                          +91 {ord.customerMobile || (ord as any).mobile}
+                        </a>
+                      )}
+                    </div>
+
+                    {/* Assigned Sales Rep */}
+                    <div className="space-y-0.5">
+                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                        <Briefcase className="w-3 h-3 text-indigo-600" /> Sales Representative
+                      </span>
+                      <p className="font-bold text-slate-800">
+                        {ord.salesRepName || 'Head Office / Direct'}
+                      </p>
+                      {(ord as any).salesRepEmployeeId && (
+                        <span className="text-[10px] font-mono text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded">
+                          {(ord as any).salesRepEmployeeId}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Quantity & Deliverable */}
+                    <div className="space-y-0.5">
+                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider flex items-center gap-1">
+                        <Package className="w-3 h-3 text-emerald-600" /> Total Deliverable
+                      </span>
+                      <p className="font-black text-emerald-700 text-sm font-mono">
+                        {totalPieces} Pcs Total
+                      </p>
+                      <span className="text-[10px] text-slate-500">
+                        {Array.isArray(ord.items) ? `${ord.items.length} Product Models` : 'Standard Order'}
+                      </span>
+                    </div>
+
+                  </div>
+
+                  {/* Items Preview Matrix (Hidden on Mobile view as requested, accessible via Timeline & Details) */}
+                  {Array.isArray(ord.items) && ord.items.length > 0 && (
+                    <div className="hidden sm:block bg-slate-50 p-3 rounded-xl border border-slate-100">
+                      <div className="flex flex-wrap gap-2 items-center">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                          Items Breakdown:
+                        </span>
+                        {ord.items.map((it: any, idx: number) => (
+                          <div 
+                            key={idx}
+                            className="bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-800 flex items-center gap-1.5 shadow-2xs"
+                          >
+                            <span className="text-amber-700">{it.modelNumber || 'ITEM'}</span>
+                            <span className="text-slate-400 font-normal">|</span>
+                            <span className="font-mono text-slate-900">{it.quantity} {it.unit || 'Pcs'}</span>
+                            {it.isCustom && (
+                              <span className="text-[9px] bg-amber-100 text-amber-800 px-1 rounded font-bold">
+                                {it.itemType || 'Custom'}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+      </main>
+    </div>
+  );
+};

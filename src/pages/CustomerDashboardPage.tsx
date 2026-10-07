@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
 import { UserAvatar } from '../components/common/UserAvatar';
+import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 
 export interface CustomerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -796,26 +797,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                             );
                           })()}
 
-                          {biltyPhoto && (
-                            <div className="pt-1.5 border-t border-slate-200 flex items-center justify-between text-xs">
-                              <span className="text-slate-600 font-medium">Transport Bilty / LR Slip:</span>
-                              <button
-                                type="button"
-                                onClick={() => openDocumentViewer({
-                                  url: biltyPhoto.photoUrl,
-                                  title: 'Transport Bilty / LR Slip',
-                                  orderId: ord.id,
-                                  customerName: currentUser?.fullName || currentUser?.shopName || ord.customerName,
-                                  documentType: 'BILTY'
-                                })}
-                                className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold rounded-lg flex items-center gap-1.5 transition-all cursor-pointer"
-                              >
-                                <FileText className="w-3 h-3" />
-                                <span>View Bilty Slip</span>
-                                <ExternalLink className="w-2.5 h-2.5" />
-                              </button>
-                            </div>
-                          )}
+                          {/* Attached Verified Operations & Delivery Photos */}
+                          <div className="pt-2 border-t border-slate-200">
+                            <OrderStagePhotosGrid 
+                              order={ord} 
+                              variant="compact" 
+                              showTitle={true} 
+                            />
+                          </div>
                         </div>
 
                         {/* Approved PI & Accounting Terms (if available) */}

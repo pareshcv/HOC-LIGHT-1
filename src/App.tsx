@@ -35,7 +35,9 @@ import { ProductionManagerDashboardPage } from './pages/ProductionManagerDashboa
 import { CrmManagementTab } from './components/admin/CrmManagementTab';
 import { AdminOrderRequestsTab } from './components/admin/AdminOrderRequestsTab';
 import { AdminMemberManagementTab } from './components/admin/AdminMemberManagementTab';
+import { AdminHistoryCleanerTab } from './components/admin/AdminHistoryCleanerTab';
 import { OrderDetailHistoryPage } from './pages/OrderDetailHistoryPage';
+import { UniversalOrderSearchPage } from './pages/UniversalOrderSearchPage';
 
 // Admin Pages
 import { AdminLayout } from './pages/admin/AdminLayout';
@@ -156,6 +158,8 @@ function CatalogueAppContent() {
         setCurrentView('production-manager');
       } else if (hash === 'accounting-dashboard' || hash === 'accounting') {
         setCurrentView('accounting-dashboard');
+      } else if (hash === 'order-search' || hash === 'search-orders') {
+        setCurrentView('order-search');
       } else if (hash === 'factory-dashboard' || hash === 'factory') {
         if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
           setCurrentView('store-keeper');
@@ -331,6 +335,8 @@ function CatalogueAppContent() {
         {adminActiveTab === 'production_manager_pipeline' && <ProductionManagerDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
         {adminActiveTab === 'store_keeper_pipeline' && <StoreKeeperDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
         {adminActiveTab === 'crm' && <CrmManagementTab />}
+        {adminActiveTab === 'order_search' && <UniversalOrderSearchPage setCurrentView={navigateTo} onBack={() => setAdminActiveTab('dashboard')} staffRole="MAIN_ADMIN" />}
+        {adminActiveTab === 'history_cleaner' && <AdminHistoryCleanerTab />}
         {adminActiveTab === 'products' && (
           <AdminProductsPage
             isAddModalOpenInitially={isAddModalOpen}
@@ -543,6 +549,44 @@ function CatalogueAppContent() {
             navigateTo('home');
           }
         }}
+      />
+    );
+  }
+
+  // 12. Universal Order Search (Accessible for all 6 Staff Roles: Admin, Sales Rep, Factory Manager, Accounting, Production, Storekeeper)
+  if (currentView === 'order-search' || currentView === 'search-orders') {
+    const isStaffAuthed = isAdminAuthenticated || isRepAuthenticated || isMemberAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'));
+    if (!isStaffAuthed) {
+      return (
+        <AuthPortal
+          initialTab="member_login"
+          onClose={() => navigateTo('home')}
+          onAuthSuccess={() => navigateTo('order-search')}
+        />
+      );
+    }
+    return (
+      <UniversalOrderSearchPage
+        setCurrentView={navigateTo}
+        onBack={() => {
+          if (memberRole === 'FACTORY_MANAGER') {
+            navigateTo('factory-manager');
+          } else if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
+            navigateTo('store-keeper');
+          } else if (memberRole === 'PRODUCTION_TEAM') {
+            navigateTo('production-manager');
+          } else if (memberRole === 'ACCOUNTING') {
+            navigateTo('accounting-dashboard');
+          } else if (memberRole === 'SALES_REPRESENTATIVE' || isRepAuthenticated || role === 'sales_rep') {
+            navigateTo('rep-dashboard');
+          } else if (isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'))) {
+            navigateTo('admin-panel');
+          } else {
+            navigateTo('home');
+          }
+        }}
+        staffRole={memberRole || (isRepAuthenticated ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN')}
+        staffName={memberUser?.name || currentRep?.name || 'Staff Member'}
       />
     );
   }

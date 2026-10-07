@@ -24,10 +24,11 @@ import {
   Send,
   Split,
   ChevronRight,
-  ExternalLink,
   AlertTriangle,
   XCircle,
-  RefreshCw
+  RefreshCw,
+  ExternalLink,
+  Plus
 } from 'lucide-react';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
@@ -39,6 +40,8 @@ import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { calculateItemQuantities } from '../utils/orderQuantityUtils';
 import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
+import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
+import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 
 export interface ItemIssueRow {
   id: string;
@@ -81,7 +84,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const [issueType, setIssueType] = useState<'FULL' | 'PARTIAL'>('FULL');
   const [issuedQuantity, setIssuedQuantity] = useState<string>('');
   const [itemIssueSplits, setItemIssueSplits] = useState<ItemIssueRow[]>([]);
-  const [issuePhotoUrl, setIssuePhotoUrl] = useState<string>('');
+  const [issuePhotos, setIssuePhotos] = useState<string[]>([]);
   const [issueNotes, setIssueNotes] = useState<string>('');
   const [submittingIssue, setSubmittingIssue] = useState<boolean>(false);
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
@@ -108,12 +111,16 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     isOpen: boolean;
     title: string;
     description: string;
-    onConfirm: (url: string) => void;
+    allowMultiple?: boolean;
+    onConfirm?: (url: string) => void;
+    onConfirmPhotos?: (urls: string[]) => void;
   }>({
     isOpen: false,
     title: '',
     description: '',
-    onConfirm: () => {}
+    allowMultiple: true,
+    onConfirm: () => {},
+    onConfirmPhotos: () => {}
   });
 
   // Fullscreen Alert Overlay state
@@ -281,8 +288,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'all', label: '6. All Orders', count: allStoreOrders.length, colorClass: 'text-slate-800' }
   ];
 
-  // Sidebar Nav Items (6 Unified Steps)
   const navItems: NavItem[] = [
+    { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'new', label: '1. New Orders', icon: Clock, badge: allStoreOrders.filter(isStoreNew).length || undefined },
     { id: 'issued', label: '2. Material Issued', icon: Layers, badge: allStoreOrders.filter(isStoreIssued).length || undefined },
     { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: allStoreOrders.filter(isStorePacking).length || undefined },
@@ -317,7 +324,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     setItemIssueSplits(splits);
     const totalToIssue = splits.reduce((acc, s) => acc + (s.isRejected ? 0 : s.issuedQty), 0);
     setIssuedQuantity(String(totalToIssue));
-    setIssuePhotoUrl('');
+    setIssuePhotos([]);
     setIssueNotes('');
   };
 
@@ -363,7 +370,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             productName: s.productName,
             issuedQty: s.isRejected ? 0 : (issueType === 'FULL' ? s.toManufactureQty : s.issuedQty)
           })),
-          photoUrl: issuePhotoUrl,
+          photoUrl: issuePhotos[0] || '',
+          photoUrls: issuePhotos,
           notes: issueNotes,
           updatedBy: memberUser?.name || 'Bhavin Shah (Store In-Charge)'
         })
@@ -372,7 +380,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to issue material');
 
-      alert(`Materials successfully issued (${actualQty} units)! ${
+      alert(`Materials successfully issued (${actualQty} units) with ${issuePhotos.length} photo(s)! ${
         issuingOrder.orderSource === 'DIRECT_SKD' || issuingOrder.factoryDivision === 'RAW_MATERIAL'
           ? 'Moved to Packing stage (Billing Pending in Accounting).'
           : 'Returned to Production Manager and Stock Journal pending in Accounting.'
@@ -385,7 +393,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       }
 
       setIssuingOrder(null);
-      setIssuePhotoUrl('');
+      setIssuePhotos([]);
       setIssuedQuantity('');
       setIssueNotes('');
       await fetchOrders();
@@ -552,6 +560,15 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       syncing={syncing}
       embeddedInAdmin={embeddedInAdmin}
     >
+      {activeNavTab === 'order_search' ? (
+        <UniversalOrderSearchPage
+          setCurrentView={setCurrentView}
+          onBack={() => setActiveNavTab('new')}
+          staffRole="STORE_KEEPER_WAREHOUSE"
+          staffName={memberUser?.name || 'Bhavin Shah (Store In-Charge)'}
+        />
+      ) : (
+      <>
       {/* Distribution Cards (6 Unified Steps) */}
       <PipelineDistributionCards
         title="Store & Warehouse Distribution"
@@ -803,6 +820,14 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       )}
                     </div>
                   </div>
+
+                  {/* Attached Packaging, Parcel & Bilty Photos Thumbnails */}
+                  <OrderStagePhotosGrid 
+                    order={order} 
+                    variant="compact" 
+                    showTitle={false} 
+                    className="pt-1"
+                  />
 
                   {/* Interactive Store Keeper Actions Bottom Row */}
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 flex-wrap">
@@ -1088,31 +1113,70 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     </div>
                   )}
 
-              {/* Photo Upload Trigger */}
-              <div>
-                <label className="text-xs font-bold text-slate-800 block mb-1">
-                  Material Verification Photo (Optional)
-                </label>
-                {issuePhotoUrl ? (
-                  <div className="relative rounded-xl overflow-hidden border border-emerald-400 h-28 bg-slate-900 group">
-                    <img 
-                      src={issuePhotoUrl} 
-                      alt="Material Issue" 
-                      onClick={() => openDocumentViewer({
-                        url: issuePhotoUrl,
-                        title: 'Material Verification Photo',
-                        documentType: 'MATERIAL_ISSUE'
-                      })}
-                      className="w-full h-full object-contain cursor-pointer group-hover:scale-105 transition-transform" 
-                      title="Click to view full photo in gallery"
-                    />
+              {/* Multi-Photo Material Verification Upload */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                    <span>Material Verification Photos (Optional)</span>
+                    {issuePhotos.length > 0 && (
+                      <span className="bg-purple-100 text-purple-900 px-2 py-0.5 rounded-full text-[10px] font-black border border-purple-300">
+                        {issuePhotos.length} Attached
+                      </span>
+                    )}
+                  </label>
+                  {issuePhotos.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setIssuePhotoUrl('')}
-                      className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-md text-[10px] cursor-pointer"
+                      onClick={() => {
+                        setPhotoModalConfig({
+                          isOpen: true,
+                          title: 'Add More Material Issue Photos',
+                          description: 'Capture or upload additional photos of the raw material components.',
+                          allowMultiple: true,
+                          onConfirmPhotos: (urls) => {
+                            setIssuePhotos(prev => [...prev, ...urls]);
+                            setPhotoModalConfig(prev => ({ ...prev, isOpen: false }));
+                          }
+                        });
+                      }}
+                      className="text-[11px] font-bold text-amber-700 hover:text-amber-800 flex items-center gap-1 cursor-pointer"
                     >
-                      Remove
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add More</span>
                     </button>
+                  )}
+                </div>
+
+                {issuePhotos.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {issuePhotos.map((url, pIdx) => (
+                      <div key={pIdx} className="relative rounded-xl overflow-hidden border border-purple-400 h-24 bg-slate-900 group">
+                        <img 
+                          src={url} 
+                          alt={`Material Issue #${pIdx + 1}`} 
+                          onClick={() => openDocumentViewer({
+                            url,
+                            images: issuePhotos,
+                            initialIndex: pIdx,
+                            title: `Material Verification Photo #${pIdx + 1}`,
+                            documentType: 'MATERIAL_ISSUE'
+                          })}
+                          className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform" 
+                          title="Click to view full photo in gallery"
+                        />
+                        <span className="absolute bottom-1 left-1 bg-slate-950/80 text-purple-300 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded">
+                          MAT #{pIdx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setIssuePhotos(prev => prev.filter((_, idx) => idx !== pIdx))}
+                          className="absolute top-1 right-1 p-1 bg-rose-600 hover:bg-rose-700 text-white rounded-md text-[10px] cursor-pointer shadow-xs"
+                          title="Remove Photo"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 ) : (
                   <button
@@ -1120,18 +1184,23 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     onClick={() => {
                       setPhotoModalConfig({
                         isOpen: true,
-                        title: 'Capture Material Issue Photo',
-                        description: 'Take a photo of the raw material components or SKD parts being issued.',
+                        title: 'Capture Material Issue Photos',
+                        description: 'Take photos or select images of raw material components and SKD parts being issued. Multiple photos supported.',
+                        allowMultiple: true,
+                        onConfirmPhotos: (urls) => {
+                          setIssuePhotos(urls);
+                          setPhotoModalConfig(prev => ({ ...prev, isOpen: false }));
+                        },
                         onConfirm: (url) => {
-                          setIssuePhotoUrl(url);
+                          if (url) setIssuePhotos(prev => [...prev, url]);
                           setPhotoModalConfig(prev => ({ ...prev, isOpen: false }));
                         }
                       });
                     }}
-                    className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl border border-slate-200 flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl border border-dashed border-slate-300 flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
-                    <Camera className="w-4 h-4 text-amber-600" />
-                    <span>Take Material Photo</span>
+                    <Camera className="w-4 h-4 text-purple-600" />
+                    <span>Attach Material Verification Photos (Multiple Supported)</span>
                   </button>
                 )}
               </div>
@@ -1446,7 +1515,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 : (rQty + producedQtyForCalc);
 
               return (
-                <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs touch-pan-x touch-pan-y">
+                <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-2xl border border-slate-200">
                     <div>
@@ -1497,7 +1566,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                       return (
                         <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                          <div className="overflow-x-auto scrollbar-thin touch-pan-x w-full max-h-96">
+                          <div className="overflow-x-auto scrollbar-thin w-full max-h-96">
                             <table className="w-full min-w-[800px] text-left border-collapse text-xs">
                               <thead>
                                 <tr className="bg-slate-200/90 text-slate-950 font-extrabold uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
@@ -1629,6 +1698,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       </p>
                     </div>
                   )}
+
+                  {/* Attached Stage Photos & Documents Grid */}
+                  <OrderStagePhotosGrid 
+                    order={inspectingOrder} 
+                    showTitle={true}
+                    className="p-3 bg-slate-50 border border-slate-200 rounded-2xl"
+                  />
                 </div>
               );
             })()}
@@ -1663,7 +1739,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         onClose={() => setPhotoModalConfig(prev => ({ ...prev, isOpen: false }))}
         title={photoModalConfig.title}
         description={photoModalConfig.description}
+        allowMultiple={photoModalConfig.allowMultiple ?? true}
         onConfirmPhoto={photoModalConfig.onConfirm}
+        onConfirmPhotos={photoModalConfig.onConfirmPhotos}
       />
 
       {/* FULLSCREEN BLOCKING ALERT OVERLAY (Admin Order Modification Alert) */}
@@ -1776,6 +1854,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
           <Check className="w-4 h-4 text-emerald-400" />
           <span>{copyToast}</span>
         </div>
+      )}
+      </>
       )}
     </OperationalDashboardLayout>
   );

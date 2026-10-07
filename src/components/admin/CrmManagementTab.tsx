@@ -37,7 +37,6 @@ import { sortByOldestFirst, getItemTimestamp } from '../../utils/pipelineDateUti
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
-import { SalesRepDashboardPage } from '../../pages/SalesRepDashboardPage';
 
 export const CrmManagementTab: React.FC = () => {
   const [stats, setStats] = useState<CrmStats | null>(null);
@@ -409,7 +408,6 @@ export const CrmManagementTab: React.FC = () => {
   const [targetRepId, setTargetRepId] = useState('');
   const [selectedRepPerformance, setSelectedRepPerformance] = useState<SalesRepresentative | null>(null);
   const [pipelineStageFilter, setPipelineStageFilter] = useState<string>('all');
-  const [fullRepPortalRep, setFullRepPortalRep] = useState<SalesRepresentative | null>(null);
 
   useEffect(() => {
     loadAllCrmData();
@@ -683,43 +681,6 @@ export const CrmManagementTab: React.FC = () => {
     const matchesRep = selectedRepFilter === 'all' || c.assignedSalesRepId === selectedRepFilter;
     return matchesSearch && matchesRep;
   });
-
-  if (fullRepPortalRep) {
-    return (
-      <div className="w-full space-y-4 max-w-full">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 text-white p-3.5 sm:p-4 rounded-2xl shadow-md border border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shrink-0">
-              <Briefcase className="w-5 h-5 text-amber-400" />
-            </div>
-            <div>
-              <div className="font-bold text-sm sm:text-base flex items-center gap-2">
-                <span>{fullRepPortalRep.name}</span>
-                <span className="text-xs font-mono font-bold bg-slate-800 text-amber-400 px-2 py-0.5 rounded">
-                  {fullRepPortalRep.employeeId}
-                </span>
-              </div>
-              <div className="text-xs text-slate-400">
-                Operating live sales pipeline & inquiries for {fullRepPortalRep.city} territory.
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setFullRepPortalRep(null)}
-            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
-          >
-            ← Back to Admin CRM
-          </button>
-        </div>
-        <SalesRepDashboardPage
-          overrideSalesRep={fullRepPortalRep}
-          onBackToAdmin={() => setFullRepPortalRep(null)}
-          embeddedInAdmin={true}
-        />
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6 w-full max-w-full overflow-x-hidden" id="crm-management-page">
@@ -2154,18 +2115,6 @@ export const CrmManagementTab: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setFullRepPortalRep(rep);
-                      setSelectedRepPerformance(null);
-                    }}
-                    className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
-                    title="Launch Full Interactive Rep Workspace"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    <span>Launch Rep Portal</span>
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setSelectedRepPerformance(null)}
                     className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
                     title="Close"
@@ -2441,17 +2390,7 @@ export const CrmManagementTab: React.FC = () => {
 
               {/* Modal Footer */}
               <div className="bg-slate-50 border-t border-slate-200 p-3 sm:p-4 flex items-center justify-between shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFullRepPortalRep(rep);
-                    setSelectedRepPerformance(null);
-                  }}
-                  className="sm:hidden px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl"
-                >
-                  Launch Rep Portal
-                </button>
-                <div className="text-xs text-slate-500 hidden sm:block">
+                <div className="text-xs text-slate-500">
                   Sales Representative ID: <strong>{rep.employeeId}</strong> • Registered Mobile: <strong>+91 {rep.mobile}</strong>
                 </div>
                 <button

@@ -19,7 +19,9 @@ import {
   FileText,
   Users,
   Boxes,
-  Wrench
+  Wrench,
+  Trash2,
+  Search
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -42,6 +44,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const pendingEnquiries = enquiries.filter(e => e.status === 'pending').length;
 
   const navItems = [
+    { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { id: 'members', label: 'Member Management', icon: Users },
     { id: 'order_requests', label: 'Order Approvals & Requests', icon: ShieldCheck },
@@ -50,6 +53,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'factory_production_pipeline', label: 'Factory Operations Pipeline', icon: Factory },
     { id: 'production_manager_pipeline', label: 'Production Line Pipeline', icon: Wrench },
     { id: 'store_keeper_pipeline', label: 'Store Keeper Pipeline', icon: Boxes },
+    { id: 'history_cleaner', label: 'History Cleaner', icon: Trash2 },
     { id: 'products', label: 'All Products', icon: Package, badge: products.length },
     { id: 'categories', label: 'Categories', icon: Layers },
     { id: 'enquiries', label: 'WhatsApp Enquiries', icon: MessageSquare, badge: pendingEnquiries > 0 ? pendingEnquiries : undefined },
@@ -98,10 +102,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         <div>
           {/* Logo Brand Header */}
           <div className="p-4 border-b border-slate-800/80 hidden md:block space-y-2">
-            <div className="bg-white p-2 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[44px]">
-              <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[100px]" />
-              <div className="h-5 w-px bg-slate-200" />
-              <DynamicBrandLogo type="lacto" className="h-5 w-auto max-w-[100px]" showSubtitle={false} />
+            <div className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
+              <div className="flex-1 flex items-center justify-center">
+                <DynamicBrandLogo type="hoc" className="h-8.5 sm:h-9 w-auto max-w-[95px] object-contain" />
+              </div>
+              <div className="h-7 w-px bg-slate-200 shrink-0" />
+              <div className="flex-1 flex items-center justify-center">
+                <DynamicBrandLogo type="lacto" className="h-10 sm:h-11 w-auto max-w-[125px] object-contain scale-110" showSubtitle={false} />
+              </div>
             </div>
             <div className="flex items-center justify-between px-1">
               <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">

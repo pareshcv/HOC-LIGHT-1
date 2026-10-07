@@ -17,8 +17,8 @@ import {
   getFirestoreSyncStatus 
 } from './server/firestoreSync';
 
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const app = express();
-const PORT = 3000;
 
 // Enterprise Security Headers Firewall & Transmission Protection
 app.use((req: Request, res: Response, next: NextFunction) => {

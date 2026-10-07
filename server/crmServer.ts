@@ -800,7 +800,7 @@ export function logAudit(
   db: ExtendedDatabase,
   user: string,
   role: 'super_admin' | 'sales_rep' | 'customer' | 'system' | 'admin' | 'accounting' | 'factory_manager' | 'store_keeper' | 'production_team',
-  action: 'LOGIN' | 'LOGOUT' | 'PASSWORD_CHANGE' | 'CUSTOMER_REGISTRATION' | 'INQUIRY_SUBMITTED' | 'ORDER_PLACED' | 'ADMIN_ACTION' | 'WON_DECISION' | 'PI_CREATED' | 'PI_VERIFIED' | 'PI_SHARED' | 'STAGE_UPDATE' | 'BILLING_COMPLETED' | 'REQUEST_CREATED' | 'REQUEST_APPROVED' | 'REQUEST_REJECTED',
+  action: 'LOGIN' | 'LOGOUT' | 'PASSWORD_CHANGE' | 'CUSTOMER_REGISTRATION' | 'INQUIRY_SUBMITTED' | 'ORDER_PLACED' | 'ADMIN_ACTION' | 'WON_DECISION' | 'PI_CREATED' | 'PI_VERIFIED' | 'PI_SHARED' | 'STAGE_UPDATE' | 'BILLING_COMPLETED' | 'BILLING_EDITED' | 'REQUEST_CREATED' | 'REQUEST_APPROVED' | 'REQUEST_REJECTED',
   details: string,
   ip = '127.0.0.1'
 ) {
@@ -5139,7 +5139,7 @@ export function createCrmRouter(
   router.post('/orders/:id/store-issue-material', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { issueType, issuedQuantity, itemIssuedSplits, photoUrl, notes, updatedBy } = req.body;
+    const { issueType, issuedQuantity, itemIssuedSplits, photoUrl, photoUrls, notes, updatedBy } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -5205,22 +5205,28 @@ export function createCrmRouter(
       ? (sumItemIssued > 0 ? sumItemIssued : Math.max(0, Number(issuedQuantity) || 0))
       : targetQty;
 
+    const allMaterialPhotos: string[] = Array.isArray(photoUrls) && photoUrls.length > 0
+      ? photoUrls.filter(Boolean)
+      : photoUrl ? [photoUrl] : [];
+
     order.materialIssuedQty = actualIssued;
     order.materialStatus = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'FULL_ISSUED';
-    order.materialIssuedPhoto = photoUrl || order.materialIssuedPhoto;
+    order.materialIssuedPhoto = allMaterialPhotos[0] || order.materialIssuedPhoto;
+    order.materialIssuedPhotos = allMaterialPhotos.length > 0 ? allMaterialPhotos : (order.materialIssuedPhoto ? [order.materialIssuedPhoto] : []);
+    order.materialPhotoUrls = order.materialIssuedPhotos;
     order.materialNotes = notes;
 
-    if (photoUrl) {
-      if (!order.factoryPhotos) order.factoryPhotos = [];
+    if (!order.factoryPhotos) order.factoryPhotos = [];
+    allMaterialPhotos.forEach((pUrl, idx) => {
       order.factoryPhotos.push({
-        id: `photo-mat-${Date.now()}`,
-        stage: 'SKD_HOUSING',
-        photoUrl,
+        id: `photo-mat-${Date.now()}-${idx}`,
+        stage: 'MATERIAL',
+        photoUrl: pUrl,
         uploadedBy: updatedBy || 'Store Keeper',
         uploadedAt: new Date().toISOString(),
-        notes: `Store Keeper Material Issue (${issueType}): ${notes || 'Verified'}`
+        notes: `Store Keeper Material Issue (${issueType}): ${notes || 'Verified'} #${idx + 1}`
       });
-    }
+    });
 
     // Update material request status in db
     if (db.materialRequests) {
@@ -5686,30 +5692,38 @@ export function createCrmRouter(
   router.post('/orders/:id/store-issue', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { issueType, issuedQuantity, photoUrl, notes, updatedBy } = req.body;
+    const { issueType, issuedQuantity, photoUrl, photoUrls, notes, updatedBy } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
-    if (!photoUrl) {
+    const allMaterialPhotos: string[] = Array.isArray(photoUrls) && photoUrls.length > 0
+      ? photoUrls.filter(Boolean)
+      : photoUrl ? [photoUrl] : [];
+
+    if (allMaterialPhotos.length === 0) {
       return res.status(400).json({ error: 'Mandatory Photo Missing: Please attach a Camera / Gallery photo of the verified raw material.' });
     }
 
     const qty = Number(issuedQuantity) || order.acceptedQuantity || 0;
     order.materialStatus = issueType === 'SHORTAGE' ? 'SHORTAGE' : (issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'FULL_ISSUED');
-    order.materialIssuedPhoto = photoUrl;
+    order.materialIssuedPhoto = allMaterialPhotos[0];
+    order.materialIssuedPhotos = allMaterialPhotos;
+    order.materialPhotoUrls = allMaterialPhotos;
     order.materialNotes = notes;
 
     if (!order.factoryPhotos) order.factoryPhotos = [];
-    order.factoryPhotos.push({
-      id: `photo-mat-${Date.now()}`,
-      stage: 'SKD_HOUSING',
-      photoUrl,
-      uploadedBy: updatedBy || 'Store Keeper',
-      uploadedAt: new Date().toISOString(),
-      notes: `Store Keeper Raw Material Issue (${issueType}): ${notes || 'Materials verified'}`
+    allMaterialPhotos.forEach((pUrl, idx) => {
+      order.factoryPhotos.push({
+        id: `photo-mat-${Date.now()}-${idx}`,
+        stage: 'MATERIAL',
+        photoUrl: pUrl,
+        uploadedBy: updatedBy || 'Store Keeper',
+        uploadedAt: new Date().toISOString(),
+        notes: `Store Keeper Raw Material Issue (${issueType}): ${notes || 'Materials verified'} #${idx + 1}`
+      });
     });
 
     // Update matching material request
@@ -6066,6 +6080,63 @@ export function createCrmRouter(
       invoicePdfUrl: order.invoicePdfUrl,
       deliveryParts: order.deliveryParts,
       order
+    });
+  });
+
+  router.put('/orders/:id/billing', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { invoiceNumber, invoiceAmount, invoicePdfUrl, invoiceDate, billingNotes, updatedBy } = req.body;
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) {
+      return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    if (!invoiceNumber || typeof invoiceNumber !== 'string' || !invoiceNumber.trim()) {
+      return res.status(400).json({ error: 'Invoice Number is required.' });
+    }
+
+    const cleanAmount = Number(invoiceAmount);
+    if (isNaN(cleanAmount) || cleanAmount <= 0) {
+      return res.status(400).json({ error: 'A valid invoice amount is required.' });
+    }
+
+    const oldInvoiceNumber = order.invoiceNumber;
+    const oldAmount = order.invoiceAmount || order.billedAmount || order.totalAmount;
+
+    order.invoiceNumber = invoiceNumber.trim();
+    order.invoiceAmount = cleanAmount;
+    order.finalInvoiceAmount = cleanAmount;
+    order.billedAmount = cleanAmount;
+    order.totalAmount = cleanAmount;
+    if (invoicePdfUrl !== undefined) {
+      order.invoicePdfUrl = invoicePdfUrl || undefined;
+    }
+    if (invoiceDate) {
+      order.invoiceDate = invoiceDate;
+    }
+    if (billingNotes !== undefined) {
+      order.billingNotes = billingNotes;
+    }
+
+    appendOrderAudit(
+      order,
+      'BILLING_EDITED',
+      `Billing Details Updated (Bill #${order.invoiceNumber})`,
+      `Tax Invoice edited from #${oldInvoiceNumber || 'N/A'} (₹${Number(oldAmount || 0).toLocaleString('en-IN')}) to #${order.invoiceNumber} (₹${cleanAmount.toLocaleString('en-IN')}).`,
+      updatedBy || 'Accounting Department',
+      'ACCOUNTING_TEAM',
+      { invoiceNumber: order.invoiceNumber, invoiceAmount: cleanAmount, invoicePdfUrl: order.invoicePdfUrl, billingNotes }
+    );
+
+    logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_EDITED', `Updated billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Amount: ₹${cleanAmount.toLocaleString()}`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      order,
+      message: 'Billing details updated successfully.'
     });
   });
 
@@ -7896,6 +7967,267 @@ export function createCrmRouter(
     } catch (error: any) {
       console.error('[API Error] /admin/alerts acknowledge failed:', error);
       return res.status(500).json({ error: 'Failed to acknowledge alert', details: error.message });
+    }
+  });
+
+  // ==========================================
+  // 12. ADMIN HISTORY CLEANER (30/60/90/120/180/365 DAYS RETENTION PURGE)
+  // ==========================================
+
+  // Preview data eligible for deletion
+  router.get('/admin/history-cleaner/preview', (req: Request, res: Response) => {
+    try {
+      const db = ensureCrmDataInitialized(getDatabase());
+      const days = parseInt(String(req.query.days || '30'), 10) || 30;
+      const protectActive = req.query.protectActive !== 'false';
+      const cutoffTime = Date.now() - days * 24 * 60 * 60 * 1000;
+      const cutoffDateStr = new Date(cutoffTime).toISOString().slice(0, 10);
+
+      // 1. Eligible Orders
+      const eligibleOrders = (db.orders || []).filter((ord: any) => {
+        if (!ord) return false;
+        let ordTime = 0;
+        if (ord.createdAt) ordTime = new Date(ord.createdAt).getTime();
+        else if (ord.date) ordTime = new Date(ord.date).getTime();
+        if (!ordTime || ordTime > cutoffTime) return false;
+
+        // If protecting active orders, ONLY purge completed, dispatched, or cancelled orders
+        if (protectActive) {
+          const status = String(ord.orderStatus || ord.status || '').toLowerCase();
+          return status === 'completed' || status === 'dispatched' || status === 'cancelled' || status === 'rejected';
+        }
+        return true;
+      });
+
+      // 2. Eligible Inquiries
+      const eligibleInquiries = (db.enquiries || []).filter((inq: any) => {
+        if (!inq) return false;
+        let inqTime = 0;
+        if (inq.createdAt) inqTime = new Date(inq.createdAt).getTime();
+        else if (inq.date) inqTime = new Date(inq.date).getTime();
+        if (!inqTime || inqTime > cutoffTime) return false;
+
+        if (protectActive) {
+          const status = String(inq.status || '').toLowerCase();
+          return status === 'converted' || status === 'closed' || status === 'rejected' || status === 'completed';
+        }
+        return true;
+      });
+
+      // 3. Eligible Audit Logs
+      const eligibleLogs = (db.auditLogs || []).filter((log: any) => {
+        if (!log || !log.timestamp) return false;
+        const logTime = new Date(log.timestamp).getTime();
+        return logTime && logTime < cutoffTime;
+      });
+
+      // 4. Eligible Dashboard Alerts / Notifications
+      const eligibleAlerts = (db.settings?.dashboardAlerts || []).filter((alert: any) => {
+        if (!alert || !alert.createdAt) return false;
+        const alertTime = new Date(alert.createdAt).getTime();
+        return alertTime && alertTime < cutoffTime;
+      });
+
+      return res.json({
+        days,
+        cutoffDate: cutoffDateStr,
+        counts: {
+          orders: eligibleOrders.length,
+          inquiries: eligibleInquiries.length,
+          auditLogs: eligibleLogs.length,
+          notifications: eligibleAlerts.length,
+          total: eligibleOrders.length + eligibleInquiries.length + eligibleLogs.length + eligibleAlerts.length
+        },
+        estimatedStorageKb: Math.round((eligibleOrders.length * 4.5) + (eligibleInquiries.length * 2.1) + (eligibleLogs.length * 0.8) + (eligibleAlerts.length * 0.5))
+      });
+    } catch (error: any) {
+      console.error('[API Error] /admin/history-cleaner/preview failed:', error);
+      return res.status(500).json({ error: 'Failed to generate history cleaner preview', details: error.message });
+    }
+  });
+
+  // Execute permanent history purge
+  router.post('/admin/history-cleaner/execute', (req: Request, res: Response) => {
+    try {
+      const db = ensureCrmDataInitialized(getDatabase());
+      const { 
+        days = 30, 
+        categories = ['orders', 'inquiries', 'auditLogs', 'notifications'], 
+        protectActive = true,
+        adminName = 'Super Admin'
+      } = req.body;
+
+      const numDays = parseInt(String(days), 10) || 30;
+      const cutoffTime = Date.now() - numDays * 24 * 60 * 60 * 1000;
+      const cutoffDateStr = new Date(cutoffTime).toISOString().slice(0, 10);
+
+      const deletedCounts = {
+        orders: 0,
+        inquiries: 0,
+        auditLogs: 0,
+        notifications: 0
+      };
+
+      // 1. Wipe Orders
+      if (categories.includes('orders') && Array.isArray(db.orders)) {
+        const initialCount = db.orders.length;
+        db.orders = db.orders.filter((ord: any) => {
+          if (!ord) return false;
+          let ordTime = 0;
+          if (ord.createdAt) ordTime = new Date(ord.createdAt).getTime();
+          else if (ord.date) ordTime = new Date(ord.date).getTime();
+          if (!ordTime || ordTime > cutoffTime) return true; // KEEP
+
+          if (protectActive) {
+            const status = String(ord.orderStatus || ord.status || '').toLowerCase();
+            const canDelete = status === 'completed' || status === 'dispatched' || status === 'cancelled' || status === 'rejected';
+            return !canDelete; // Keep if cannot delete
+          }
+          return false; // DELETE
+        });
+        deletedCounts.orders = initialCount - db.orders.length;
+      }
+
+      // 2. Wipe Inquiries
+      if (categories.includes('inquiries') && Array.isArray(db.enquiries)) {
+        const initialCount = db.enquiries.length;
+        db.enquiries = db.enquiries.filter((inq: any) => {
+          if (!inq) return false;
+          let inqTime = 0;
+          if (inq.createdAt) inqTime = new Date(inq.createdAt).getTime();
+          else if (inq.date) inqTime = new Date(inq.date).getTime();
+          if (!inqTime || inqTime > cutoffTime) return true;
+
+          if (protectActive) {
+            const status = String(inq.status || '').toLowerCase();
+            const canDelete = status === 'converted' || status === 'closed' || status === 'rejected' || status === 'completed';
+            return !canDelete;
+          }
+          return false;
+        });
+        deletedCounts.inquiries = initialCount - db.enquiries.length;
+      }
+
+      // 3. Wipe Audit Logs
+      if (categories.includes('auditLogs') && Array.isArray(db.auditLogs)) {
+        const initialCount = db.auditLogs.length;
+        db.auditLogs = db.auditLogs.filter((log: any) => {
+          if (!log || !log.timestamp) return true;
+          const logTime = new Date(log.timestamp).getTime();
+          return !logTime || logTime >= cutoffTime;
+        });
+        deletedCounts.auditLogs = initialCount - db.auditLogs.length;
+      }
+
+      // 4. Wipe Alerts / Notifications
+      if (categories.includes('notifications') && db.settings?.dashboardAlerts && Array.isArray(db.settings.dashboardAlerts)) {
+        const initialCount = db.settings.dashboardAlerts.length;
+        db.settings.dashboardAlerts = db.settings.dashboardAlerts.filter((alert: any) => {
+          if (!alert || !alert.createdAt) return true;
+          const alertTime = new Date(alert.createdAt).getTime();
+          return !alertTime || alertTime >= cutoffTime;
+        });
+        deletedCounts.notifications = initialCount - db.settings.dashboardAlerts.length;
+      }
+
+      // Record immutable audit entry
+      logAudit(
+        db, 
+        adminName, 
+        'admin', 
+        'ADMIN_ACTION', 
+        `Admin History Cleaner executed for records older than ${numDays} days (Cutoff: ${cutoffDateStr}). Purged: ${deletedCounts.orders} orders, ${deletedCounts.inquiries} inquiries, ${deletedCounts.auditLogs} audit logs, ${deletedCounts.notifications} alerts.`, 
+        getClientIp(req)
+      );
+
+      saveDatabase(db);
+
+      return res.json({
+        success: true,
+        days: numDays,
+        cutoffDate: cutoffDateStr,
+        deleted: deletedCounts,
+        timestamp: new Date().toISOString()
+      });
+    } catch (error: any) {
+      console.error('[API Error] /admin/history-cleaner/execute failed:', error);
+      return res.status(500).json({ error: 'Failed to execute history cleaner', details: error.message });
+    }
+  });
+
+  // ==========================================
+  // 13. UNIVERSAL ORDER SEARCH (ALL STAFF ROLES)
+  // ==========================================
+  router.get('/orders/universal-search', (req: Request, res: Response) => {
+    try {
+      const db = ensureCrmDataInitialized(getDatabase());
+      const query = String(req.query.q || '').trim().toLowerCase();
+      const statusFilter = String(req.query.status || 'ALL').toUpperCase();
+      const repFilter = String(req.query.rep || 'ALL');
+
+      let allOrders = db.orders || [];
+
+      if (query) {
+        allOrders = allOrders.filter((ord: any) => {
+          if (!ord) return false;
+          // 1. Order ID & Master Order ID
+          const orderId = String(ord.id || '').toLowerCase();
+          const masterId = String(ord.masterOrderId || '').toLowerCase();
+          if (orderId.includes(query) || masterId.includes(query)) return true;
+
+          // 2. Customer Shop Name & Customer Name
+          const shopName = String(ord.shopName || ord.customerShopName || '').toLowerCase();
+          const customerName = String(ord.customerName || '').toLowerCase();
+          if (shopName.includes(query) || customerName.includes(query)) return true;
+
+          // 3. Customer Mobile Number
+          const mobile = String(ord.customerMobile || ord.mobile || '').replace(/\D/g, '');
+          const queryDigits = query.replace(/\D/g, '');
+          if (queryDigits && mobile.includes(queryDigits)) return true;
+
+          // 4. Sales Rep Name / ID
+          const repName = String(ord.salesRepName || '').toLowerCase();
+          const repId = String(ord.salesRepId || '').toLowerCase();
+          if (repName.includes(query) || repId.includes(query)) return true;
+
+          // 5. City / Location
+          const city = String(ord.customerCity || ord.city || '').toLowerCase();
+          if (city.includes(query)) return true;
+
+          // 6. Items / Product Models
+          if (Array.isArray(ord.items)) {
+            const itemMatch = ord.items.some((it: any) => {
+              const model = String(it.modelNumber || '').toLowerCase();
+              const desc = String(it.productName || it.description || '').toLowerCase();
+              const type = String(it.itemType || '').toLowerCase();
+              return model.includes(query) || desc.includes(query) || type.includes(query);
+            });
+            if (itemMatch) return true;
+          }
+
+          return false;
+        });
+      }
+
+      if (statusFilter && statusFilter !== 'ALL') {
+        allOrders = allOrders.filter((ord: any) => {
+          const s = String(ord.orderStatus || ord.status || '').toUpperCase();
+          if (statusFilter === 'HOLD') return s === 'HOLD' || ord.holdStatus === 'ON_HOLD';
+          return s === statusFilter;
+        });
+      }
+
+      if (repFilter && repFilter !== 'ALL') {
+        allOrders = allOrders.filter((ord: any) => ord.salesRepId === repFilter || ord.salesRepName === repFilter);
+      }
+
+      return res.json({
+        totalMatches: allOrders.length,
+        orders: allOrders
+      });
+    } catch (error: any) {
+      console.error('[API Error] /orders/universal-search failed:', error);
+      return res.status(500).json({ error: 'Universal order search failed', details: error.message });
     }
   });
 

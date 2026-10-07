@@ -127,8 +127,8 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
       </div>
 
       {/* Row-Wise Item Matrix Table (Matching Production Line Accepted Order) */}
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+      <div className="overflow-x-auto scrollbar-thin w-full">
+        <table className="w-full text-left border-collapse min-w-[580px]">
           <thead>
             <tr className="bg-slate-100/90 text-slate-700 text-[10px] uppercase font-extrabold tracking-wider border-b border-slate-200">
               <th className="py-2.5 px-3 w-10 text-center">#</th>

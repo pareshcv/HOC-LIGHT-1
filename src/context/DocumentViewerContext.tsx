@@ -8,13 +8,21 @@ import {
   Check, 
   ZoomIn, 
   ZoomOut, 
-  RotateCw,
-  RotateCcw,
-  ChevronLeft,
-  ChevronRight,
-  Eye,
-  Layers,
-  Image as ImageIcon
+  RotateCw, 
+  RotateCcw, 
+  ChevronLeft, 
+  ChevronRight, 
+  Eye, 
+  Layers, 
+  Image as ImageIcon,
+  Send,
+  Printer,
+  Mail,
+  Copy,
+  Smartphone,
+  MessageCircle,
+  FolderDown,
+  Loader2
 } from 'lucide-react';
 
 export interface DocumentViewerPayload {
@@ -26,6 +34,7 @@ export interface DocumentViewerPayload {
   orderId?: string;
   orderNumber?: string;
   customerName?: string;
+  customerPhone?: string;
   documentType?: 'PI' | 'BILTY' | 'PARCEL' | 'INVOICE' | 'PHOTO' | 'PRODUCT' | 'MATERIAL_ISSUE' | 'QC' | 'GENERAL';
   fileName?: string;
 }
@@ -56,7 +65,13 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   const [rotation, setRotation] = useState<number>(0);
   const [imgNaturalSize, setImgNaturalSize] = useState({ width: 800, height: 800 });
   const [downloaded, setDownloaded] = useState(false);
-  const [copied, setCopied] = useState(false);
+  
+  // Google Drive Style "Send as Photocopy" modal states
+  const [showSendCopyModal, setShowSendCopyModal] = useState(false);
+  const [isPreparingCopy, setIsPreparingCopy] = useState(false);
+  const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
+  const [targetPhone, setTargetPhone] = useState('');
+  const [customNote, setCustomNote] = useState('');
 
   // Swipe offset for smooth real-time touch drag between photos
   const [swipeOffset, setSwipeOffset] = useState(0);
@@ -113,8 +128,11 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     setCurrentDocument(payload);
     setCurrentIndex(payload.initialIndex || 0);
     setRotation(0);
-    setCopied(false);
     setDownloaded(false);
+    setShowSendCopyModal(false);
+    setTargetPhone(payload.customerPhone || '');
+    setCustomNote('');
+    setCopyFeedback(null);
     resetView();
   }, [resetView]);
 
@@ -124,6 +142,8 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     setCurrentDocument(null);
     setCurrentIndex(0);
     setRotation(0);
+    setShowSendCopyModal(false);
+    setCopyFeedback(null);
     resetView();
   }, [resetView]);
 
@@ -414,27 +434,215 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     setTimeout(() => setDownloaded(false), 2500);
   };
 
-  const handleShareWhatsApp = () => {
-    if (!currentDocument) return;
-    const docTitle = currentDocument.title || 'Photo / Document';
-    const orderInfo = currentDocument.orderNumber || currentDocument.orderId 
-      ? ` for Order #${currentDocument.orderNumber || currentDocument.orderId}` 
-      : '';
-    const customer = currentDocument.customerName ? ` (${currentDocument.customerName})` : '';
-    const text = encodeURIComponent(
-      `*HOC Lighting Solutions*\n🖼️ *${docTitle}*${orderInfo}${customer}\n\n🔗 View Link:\n${activeUrl}`
-    );
-    window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+  // Helper: Convert active URL into an actual File object for sending as real photocopy
+  const getPhotocopyFile = async (): Promise<File | null> => {
+    if (!activeUrl) return null;
+    const cleanTitle = (currentDocument?.title || 'photocopy').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const ext = isPdf ? '.pdf' : '.jpg';
+    const fileName = `${cleanTitle}${imageList.length > 1 ? `-${currentIndex + 1}` : ''}${ext}`;
+
+    try {
+      if (activeUrl.startsWith('data:')) {
+        const res = await fetch(activeUrl);
+        const blob = await res.blob();
+        return new File([blob], fileName, { type: blob.type || (isPdf ? 'application/pdf' : 'image/jpeg') });
+      }
+
+      const res = await fetch(activeUrl, { mode: 'cors' }).catch(() => null);
+      if (res && res.ok) {
+        const blob = await res.blob();
+        return new File([blob], fileName, { type: blob.type || (isPdf ? 'application/pdf' : 'image/jpeg') });
+      }
+
+      // Fallback via Canvas if remote CORS permits drawing
+      if (!isPdf) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        const loaded = await new Promise<boolean>((resolve) => {
+          img.onload = () => resolve(true);
+          img.onerror = () => resolve(false);
+          img.src = activeUrl;
+        });
+
+        if (loaded) {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth || img.width || 800;
+          canvas.height = img.naturalHeight || img.height || 600;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0);
+            const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+            if (blob) {
+              return new File([blob], fileName, { type: 'image/jpeg' });
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Photocopy file conversion note:', e);
+    }
+    return null;
   };
 
-  const handleCopyLink = async () => {
-    if (!activeUrl) return;
+  // Primary Action: Google Drive Style "Send as photocopy"
+  const handleSendAsPhotocopy = async () => {
+    if (!currentDocument || !activeUrl) return;
+    setIsPreparingCopy(true);
+
     try {
+      const file = await getPhotocopyFile();
+      const docTitle = currentDocument.title || 'Official Document Photocopy';
+      const orderTag = currentDocument.orderNumber || currentDocument.orderId 
+        ? `Order #${currentDocument.orderNumber || currentDocument.orderId}` 
+        : '';
+      const partyTag = currentDocument.customerName ? `Party: ${currentDocument.customerName}` : '';
+      const shareTitle = `Photocopy: ${docTitle} ${orderTag ? `(${orderTag})` : ''}`;
+      const shareText = `*HOC Lighting Solutions - Official Photocopy*\n📄 *${docTitle}*\n${orderTag ? `📦 ${orderTag}\n` : ''}${partyTag ? `👤 ${partyTag}\n` : ''}\n🔗 Direct Photocopy Link: ${activeUrl}`;
+
+      // Check if Web Share API with Files is supported (Google Drive Native App Chooser)
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          files: [file]
+        });
+        setIsPreparingCopy(false);
+        return;
+      } else if (navigator.share) {
+        // Fallback Web Share without file payload
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url: activeUrl
+        });
+        setIsPreparingCopy(false);
+        return;
+      }
+    } catch (err: any) {
+      // If user cancelled native sheet (AbortError), exit cleanly
+      if (err?.name === 'AbortError') {
+        setIsPreparingCopy(false);
+        return;
+      }
+      console.log('Native share not completed, opening application destination picker', err);
+    }
+
+    // Otherwise open the rich in-app Application & Destination Picker Modal
+    setIsPreparingCopy(false);
+    setShowSendCopyModal(true);
+  };
+
+  // Destination Action 1: Send directly via WhatsApp to specific destination / party
+  const handleSendDestinationWhatsApp = () => {
+    if (!currentDocument) return;
+    const docTitle = currentDocument.title || 'Photo / Document Photocopy';
+    const orderInfo = currentDocument.orderNumber || currentDocument.orderId 
+      ? `\n📦 Order Number: *#${currentDocument.orderNumber || currentDocument.orderId}*` 
+      : '';
+    const customer = currentDocument.customerName ? `\n👤 Party: *${currentDocument.customerName}*` : '';
+    const noteText = customNote.trim() ? `\n\n📝 Note: _${customNote.trim()}_` : '';
+    
+    const text = encodeURIComponent(
+      `*HOC Lighting Solutions - Official Photocopy*\n🖼️ *${docTitle}*${orderInfo}${customer}${noteText}\n\n🔗 *Open / Download Photocopy:*\n${activeUrl}`
+    );
+
+    let cleanPhone = targetPhone.replace(/\D/g, '');
+    if (cleanPhone.length === 10) {
+      cleanPhone = `91${cleanPhone}`;
+    }
+
+    if (cleanPhone) {
+      window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${text}`, '_blank');
+    } else {
+      window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
+    }
+
+    setCopyFeedback('Opened in WhatsApp!');
+    setTimeout(() => setCopyFeedback(null), 3000);
+  };
+
+  // Destination Action 2: Copy image photocopy directly to clipboard (for pasting in WhatsApp Web, Email, Slack, etc.)
+  const handleCopyImagePhotocopy = async () => {
+    if (!activeUrl) return;
+    setIsPreparingCopy(true);
+    try {
+      if (!isPdf && navigator.clipboard && 'write' in navigator.clipboard) {
+        const file = await getPhotocopyFile();
+        if (file) {
+          const pngBlob = file.type === 'image/png' ? file : new Blob([await file.arrayBuffer()], { type: 'image/png' });
+          try {
+            await navigator.clipboard.write([
+              new ClipboardItem({ 'image/png': pngBlob })
+            ]);
+            setCopyFeedback('Photocopy copied to clipboard! Paste (Ctrl+V) anywhere.');
+            setIsPreparingCopy(false);
+            setTimeout(() => setCopyFeedback(null), 3500);
+            return;
+          } catch (clipErr) {
+            console.warn('Direct image clipboard item write error:', clipErr);
+          }
+        }
+      }
+      // Fallback: Copy link
       await navigator.clipboard.writeText(activeUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopyFeedback('Direct photocopy link copied to clipboard!');
+      setIsPreparingCopy(false);
+      setTimeout(() => setCopyFeedback(null), 3000);
     } catch {
-      // ignore
+      setIsPreparingCopy(false);
+    }
+  };
+
+  // Destination Action 3: Send via Email / Gmail
+  const handleSendDestinationEmail = () => {
+    if (!currentDocument) return;
+    const docTitle = currentDocument.title || 'Official Document Photocopy';
+    const orderInfo = currentDocument.orderNumber || currentDocument.orderId 
+      ? `Order #${currentDocument.orderNumber || currentDocument.orderId}` 
+      : '';
+    const subject = encodeURIComponent(`[Photocopy] ${docTitle} ${orderInfo ? `- ${orderInfo}` : ''}`);
+    const body = encodeURIComponent(
+      `Hello,\n\nPlease find the requested photocopy of ${docTitle}.\n\n` +
+      (currentDocument.customerName ? `Party Name: ${currentDocument.customerName}\n` : '') +
+      (orderInfo ? `Order: ${orderInfo}\n` : '') +
+      (customNote ? `Notes: ${customNote}\n` : '') +
+      `\nView / Download Photocopy Link:\n${activeUrl}\n\nBest regards,\nHOC Lighting Solutions`
+    );
+    window.open(`mailto:?subject=${subject}&body=${body}`, '_blank');
+    setCopyFeedback('Email application opened!');
+    setTimeout(() => setCopyFeedback(null), 3000);
+  };
+
+  // Destination Action 4: Print Physical Photocopy
+  const handlePrintPhotocopy = () => {
+    if (!activeUrl) return;
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+      printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>Photocopy - ${currentDocument?.title || 'Document'}</title>
+            <style>
+              body { margin: 0; padding: 20px; font-family: sans-serif; text-align: center; }
+              .header { font-size: 14px; color: #475569; margin-bottom: 15px; border-bottom: 1px solid #cbd5e1; padding-bottom: 10px; }
+              img { max-width: 95%; max-height: 85vh; object-fit: contain; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; }
+              @media print {
+                body { padding: 0; }
+                .no-print { display: none; }
+              }
+            </style>
+          </head>
+          <body>
+            <div class="header">
+              <strong>HOC Lighting Solutions - Official Photocopy</strong><br/>
+              ${currentDocument?.title || 'Photo'} ${currentDocument?.orderNumber ? `| Order #${currentDocument.orderNumber}` : ''} ${currentDocument?.customerName ? `| ${currentDocument.customerName}` : ''}
+            </div>
+            <img src="${activeUrl}" onload="window.print();window.close();" />
+          </body>
+        </html>
+      `);
+      printWindow.document.close();
     }
   };
 
@@ -706,42 +914,260 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                 )}
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap ml-auto">
-                {/* Copy Link Button */}
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-slate-200 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors border border-white/10"
-                  title="Copy direct file link"
-                >
-                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <ExternalLink className="w-3.5 h-3.5" />}
-                  <span>{copied ? 'Copied' : 'Copy Link'}</span>
-                </button>
-
+              {/* Action Buttons: Download + Send as photocopy (Google Drive Style) */}
+              <div className="flex items-center gap-2.5 flex-wrap ml-auto">
                 {/* Download Button */}
                 <button
                   type="button"
                   onClick={handleDownload}
-                  className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all shadow-md active:scale-95"
-                  title="Download photo / document"
+                  className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all shadow-md active:scale-95 border border-slate-600/70"
+                  title="Download high-resolution photo/document to device"
                 >
-                  {downloaded ? <Check className="w-4 h-4" /> : <Download className="w-4 h-4" />}
+                  {downloaded ? <Check className="w-4 h-4 text-emerald-400" /> : <Download className="w-4 h-4" />}
                   <span>{downloaded ? 'Downloaded!' : 'Download'}</span>
                 </button>
 
-                {/* Share on WhatsApp */}
+                {/* Send as photocopy Button (Google Drive Style) */}
                 <button
                   type="button"
-                  onClick={handleShareWhatsApp}
-                  className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all shadow-md active:scale-95"
-                  title="Share document on WhatsApp"
+                  onClick={handleSendAsPhotocopy}
+                  disabled={isPreparingCopy}
+                  className="px-4 py-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 text-white rounded-xl text-xs font-extrabold flex items-center gap-2 cursor-pointer transition-all shadow-lg shadow-blue-500/25 active:scale-95 border border-blue-400/30"
+                  title="Send as a photocopy to applications & destinations (Google Drive style)"
                 >
-                  <Share2 className="w-4 h-4" />
-                  <span>WhatsApp</span>
+                  {isPreparingCopy ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4 text-blue-200" />
+                  )}
+                  <span>Send as photocopy</span>
                 </button>
               </div>
             </div>
           </div>
+
+          {/* Send as Photocopy - Application & Destination Chooser Sheet (Google Drive Style) */}
+          {showSendCopyModal && (
+            <div 
+              className="fixed inset-0 z-60 bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-150"
+              onClick={() => setShowSendCopyModal(false)}
+            >
+              <div 
+                className="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden text-white animate-in slide-in-from-bottom duration-200"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Modal Header */}
+                <div className="p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-blue-500/20 border border-blue-500/30 text-blue-400 flex items-center justify-center shadow-inner">
+                      <Send className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="font-extrabold text-sm sm:text-base text-white flex items-center gap-2">
+                        Send as Photocopy
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">
+                          Drive Share
+                        </span>
+                      </h4>
+                      <p className="text-xs text-slate-400 truncate max-w-[240px] sm:max-w-xs">
+                        {currentDocument.title} {currentDocument.customerName ? `• ${currentDocument.customerName}` : ''}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowSendCopyModal(false)}
+                    className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                {/* Feedback Banner */}
+                {copyFeedback && (
+                  <div className="mx-4 mt-3 p-3 bg-emerald-500/20 border border-emerald-500/40 rounded-xl text-emerald-300 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+                    <Check className="w-4 h-4 shrink-0 text-emerald-400" />
+                    <span>{copyFeedback}</span>
+                  </div>
+                )}
+
+                {/* Destination & Application Options */}
+                <div className="p-4 sm:p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+                  
+                  {/* Option 1: Native System Share Picker (Mobile & Supported Browsers) */}
+                  {navigator.share && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setShowSendCopyModal(false);
+                        const file = await getPhotocopyFile();
+                        const docTitle = currentDocument.title || 'Official Document Photocopy';
+                        try {
+                          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+                            await navigator.share({
+                              title: `Photocopy: ${docTitle}`,
+                              text: `*HOC Lighting Solutions - Official Photocopy*\n📄 ${docTitle}\n🔗 ${activeUrl}`,
+                              files: [file]
+                            });
+                          } else {
+                            await navigator.share({
+                              title: `Photocopy: ${docTitle}`,
+                              text: `*HOC Lighting Solutions - Official Photocopy*\n📄 ${docTitle}\n🔗 ${activeUrl}`,
+                              url: activeUrl
+                            });
+                          }
+                        } catch (e) {}
+                      }}
+                      className="w-full p-3.5 bg-gradient-to-r from-blue-600/30 to-indigo-600/30 hover:from-blue-600/50 hover:to-indigo-600/50 border border-blue-500/40 rounded-2xl flex items-center justify-between gap-3 text-left transition-all group cursor-pointer"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md">
+                          <Smartphone className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-black text-white group-hover:text-blue-200">
+                            Open System Application List
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            Choose WhatsApp, Gmail, Drive, Bluetooth, or any app
+                          </div>
+                        </div>
+                      </div>
+                      <ExternalLink className="w-4 h-4 text-blue-400 group-hover:translate-x-0.5 transition-transform" />
+                    </button>
+                  )}
+
+                  {/* Option 2: WhatsApp Direct Destination */}
+                  <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center">
+                          <MessageCircle className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <div className="text-xs font-bold text-white">Send Photocopy via WhatsApp</div>
+                          <div className="text-[10px] text-slate-400">Send to party or staff member directly</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="Party WhatsApp Number (e.g. 9876543210)"
+                          value={targetPhone}
+                          onChange={(e) => setTargetPhone(e.target.value)}
+                          className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleSendDestinationWhatsApp}
+                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md transition-all active:scale-95 shrink-0"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>Send</span>
+                        </button>
+                      </div>
+
+                      <input
+                        type="text"
+                        placeholder="Optional remarks (e.g. Please verify attached LR copy)"
+                        value={customNote}
+                        onChange={(e) => setCustomNote(e.target.value)}
+                        className="w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-slate-600"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Option 3: Copy Real Image/Photocopy to Clipboard */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={handleCopyImagePhotocopy}
+                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0">
+                        <Copy className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white group-hover:text-amber-300">
+                          Copy Photocopy
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          Paste directly with Ctrl+V
+                        </div>
+                      </div>
+                    </button>
+
+                    {/* Option 4: Send via Email */}
+                    <button
+                      type="button"
+                      onClick={handleSendDestinationEmail}
+                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center shrink-0">
+                        <Mail className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white group-hover:text-indigo-300">
+                          Send as Email
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          Open Gmail / Outlook draft
+                        </div>
+                      </div>
+                    </button>
+
+                    {/* Option 5: Print Physical Hardcopy */}
+                    <button
+                      type="button"
+                      onClick={handlePrintPhotocopy}
+                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center shrink-0">
+                        <Printer className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white group-hover:text-purple-300">
+                          Print Photocopy
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          Instant printer hardcopy
+                        </div>
+                      </div>
+                    </button>
+
+                    {/* Option 6: Save Offline File */}
+                    <button
+                      type="button"
+                      onClick={handleDownload}
+                      className="p-3 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 rounded-2xl flex items-center gap-3 text-left transition-all cursor-pointer group"
+                    >
+                      <div className="w-9 h-9 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex items-center justify-center shrink-0">
+                        <FolderDown className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white group-hover:text-cyan-300">
+                          Save Photocopy
+                        </div>
+                        <div className="text-[10px] text-slate-400">
+                          Download high-res file
+                        </div>
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Modal Footer */}
+                <div className="p-3.5 bg-slate-950 border-t border-slate-800 text-center">
+                  <p className="text-[11px] text-slate-400">
+                    Works like Google Drive: sends a direct copy to any app or destination.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </DocumentViewerContext.Provider>
