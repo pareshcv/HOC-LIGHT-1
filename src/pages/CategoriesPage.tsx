@@ -19,15 +19,15 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ setCurrentView, 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-8" id="categories-page">
       {/* Header */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-10 border border-slate-800 shadow-xl space-y-2">
-        <span className="text-amber-400 font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5">
+      <div className="bg-white text-slate-900 rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xs space-y-2">
+        <span className="text-amber-700 font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5">
           <Layers className="w-3.5 h-3.5" />
           <span>Product Taxonomy</span>
         </span>
-        <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">
+        <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">
           Lighting Categories
         </h1>
-        <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
+        <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
           Explore our complete portfolio divided into specialized architectural sectors — from deep recessed anti-glare COB fixtures to intelligent Bluetooth CCT tunable drivers and industrial power supplies.
         </p>
       </div>
@@ -91,7 +91,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ setCurrentView, 
               <div className="pt-6 mt-4 border-t border-slate-100">
                 <button
                   onClick={() => handleCategorySelect(cat.id)}
-                  className="w-full py-2.5 px-4 bg-slate-900 hover:bg-amber-500 hover:text-slate-950 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                 >
                   <span>Explore {cat.name}</span>
                   <ArrowRight className="w-3.5 h-3.5" />

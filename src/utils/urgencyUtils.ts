@@ -171,3 +171,50 @@ export function sortOrdersByUrgency(orders: OrderRecord[]): OrderRecord[] {
     return timeA - timeB;
   });
 }
+
+export interface MobileCircleBadgeInfo {
+  label: string;
+  badgeColorClass: string;
+}
+
+export function getMobileCircleDaysBadge(order: OrderRecord): MobileCircleBadgeInfo {
+  const perfInfo = getCompletedOrderPerformanceInfo(order);
+  if (perfInfo.isCompleted) {
+    const isEarly = perfInfo.statusKey === 'GREAT_JOB_EARLY' || perfInfo.statusKey === 'DELIVERED_EARLY';
+    return {
+      label: isEarly ? 'Early' : 'Done',
+      badgeColorClass: 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+    };
+  }
+
+  const uInfo = getOrderUrgencyInfo(order);
+  const rem = uInfo.remainingDays;
+
+  if (rem >= 4) {
+    return {
+      label: `${rem}d left`,
+      badgeColorClass: 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+    };
+  } else if (rem === 3) {
+    return {
+      label: '3d left',
+      badgeColorClass: 'bg-lime-100 text-lime-800 border border-lime-300'
+    };
+  } else if (rem === 2) {
+    return {
+      label: '2d left',
+      badgeColorClass: 'bg-amber-100 text-amber-800 border border-amber-300'
+    };
+  } else if (rem === 1) {
+    return {
+      label: '1d left',
+      badgeColorClass: 'bg-rose-100 text-rose-800 border border-rose-300'
+    };
+  } else {
+    return {
+      label: rem < 0 ? `${Math.abs(rem)}d late` : '0d left',
+      badgeColorClass: 'bg-red-100 text-red-900 border border-red-300'
+    };
+  }
+}
+

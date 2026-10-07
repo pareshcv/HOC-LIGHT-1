@@ -37,6 +37,7 @@ import { sortByOldestFirst, getItemTimestamp } from '../../utils/pipelineDateUti
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
+import { SalesRepDashboardPage } from '../../pages/SalesRepDashboardPage';
 
 export const CrmManagementTab: React.FC = () => {
   const [stats, setStats] = useState<CrmStats | null>(null);
@@ -407,6 +408,8 @@ export const CrmManagementTab: React.FC = () => {
   const [reassignModalCustomer, setReassignModalCustomer] = useState<Customer | null>(null);
   const [targetRepId, setTargetRepId] = useState('');
   const [selectedRepPerformance, setSelectedRepPerformance] = useState<SalesRepresentative | null>(null);
+  const [pipelineStageFilter, setPipelineStageFilter] = useState<string>('all');
+  const [fullRepPortalRep, setFullRepPortalRep] = useState<SalesRepresentative | null>(null);
 
   useEffect(() => {
     loadAllCrmData();
@@ -681,6 +684,43 @@ export const CrmManagementTab: React.FC = () => {
     return matchesSearch && matchesRep;
   });
 
+  if (fullRepPortalRep) {
+    return (
+      <div className="w-full space-y-4 max-w-full">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 text-white p-3.5 sm:p-4 rounded-2xl shadow-md border border-slate-800">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shrink-0">
+              <Briefcase className="w-5 h-5 text-amber-400" />
+            </div>
+            <div>
+              <div className="font-bold text-sm sm:text-base flex items-center gap-2">
+                <span>{fullRepPortalRep.name}</span>
+                <span className="text-xs font-mono font-bold bg-slate-800 text-amber-400 px-2 py-0.5 rounded">
+                  {fullRepPortalRep.employeeId}
+                </span>
+              </div>
+              <div className="text-xs text-slate-400">
+                Operating live sales pipeline & inquiries for {fullRepPortalRep.city} territory.
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFullRepPortalRep(null)}
+            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
+          >
+            ← Back to Admin CRM
+          </button>
+        </div>
+        <SalesRepDashboardPage
+          overrideSalesRep={fullRepPortalRep}
+          onBackToAdmin={() => setFullRepPortalRep(null)}
+          embeddedInAdmin={true}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 w-full max-w-full overflow-x-hidden" id="crm-management-page">
 
@@ -715,110 +755,123 @@ export const CrmManagementTab: React.FC = () => {
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm">
-          <span className="text-[11px] font-semibold text-slate-500">Total Customers</span>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{stats?.totalCustomers || customers.length}</p>
-          <span className="text-[10px] text-emerald-600 font-semibold">{stats?.activeCustomers || customers.filter(c => c.status === 'active').length} Verified Active</span>
-        </div>
 
-        <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm">
-          <span className="text-[11px] font-semibold text-slate-500">Sales Representatives</span>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{salesReps.length}</p>
-          <span className="text-[10px] text-indigo-600 font-semibold">{salesReps.filter(r => r.status === 'active').length} Active Territories</span>
-        </div>
-
-        <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm">
-          <span className="text-[11px] font-semibold text-slate-500">Total Inquiries</span>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{stats?.totalInquiries || inquiries.length}</p>
-          <span className="text-[10px] text-amber-600 font-semibold">{inquiries.filter(i => i.status === 'pending').length} Pending Follow-up</span>
-        </div>
-
-        <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm">
-          <span className="text-[11px] font-semibold text-slate-500">Conversion Rate</span>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{stats?.overallConversionRate || 0}%</p>
-          <span className="text-[10px] text-emerald-600 font-semibold">{stats?.totalConvertedInquiries || 0} Closed Inquiries</span>
-        </div>
-
-        <div className="p-4 bg-white rounded-xl border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
-          <span className="text-[11px] font-semibold text-slate-500">Customer Orders</span>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{stats?.totalOrders || orders.length}</p>
-          <span className="text-[10px] text-purple-600 font-semibold">Direct Commercial Quotes</span>
-        </div>
-      </div>
-
-      {/* Sub-Tabs Navigation (Internally Horizontally Scrollable on Mobile) */}
-      <div className="w-full max-w-full bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-        {/* Mobile Swipe Notice Bar */}
-        <div className="sm:hidden px-3.5 py-1.5 bg-gradient-to-r from-amber-50 to-amber-100/60 border-b border-amber-200/60 flex items-center justify-between text-[11px] text-amber-900 font-medium">
-          <span>Scroll horizontally to view all management tabs</span>
-          <span className="font-bold text-[10px] bg-amber-300/80 px-1.5 py-0.5 rounded text-slate-950">
-            5 Tabs
+      {/* 5 Management Tab Buttons - Strictly in ONE ROW, 5 Columns with Wrapped Text */}
+      <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5 md:gap-3 w-full">
+        {/* 1. Sales Representatives */}
+        <button
+          type="button"
+          onClick={() => setSubTab('reps')}
+          className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
+            subTab === 'reps'
+              ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
+              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between w-full">
+            <Briefcase className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'reps' ? 'text-slate-950' : 'text-amber-600'}`} />
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+              subTab === 'reps' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+            }`}>
+              {salesReps.length}
+            </span>
+          </div>
+          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+            Sales Representatives
           </span>
-        </div>
+        </button>
 
-        <div className="flex items-center space-x-1.5 overflow-x-auto scrollbar-thin p-1.5 text-xs sm:text-sm font-semibold">
-          <button
-            onClick={() => setSubTab('reps')}
-            className={`py-2 px-3 rounded-lg flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors cursor-pointer ${
-              subTab === 'reps'
-                ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
-                : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
-            }`}
-          >
-            <Briefcase className="w-4 h-4 shrink-0" />
-            <span>Sales Representatives ({salesReps.length})</span>
-          </button>
+        {/* 2. Customer Accounts */}
+        <button
+          type="button"
+          onClick={() => setSubTab('customers')}
+          className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
+            subTab === 'customers'
+              ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
+              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between w-full">
+            <Users className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'customers' ? 'text-slate-950' : 'text-indigo-600'}`} />
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+              subTab === 'customers' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+            }`}>
+              {customers.length}
+            </span>
+          </div>
+          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+            Customer Accounts
+          </span>
+        </button>
 
-          <button
-            onClick={() => setSubTab('customers')}
-            className={`py-2 px-3 rounded-lg flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors cursor-pointer ${
-              subTab === 'customers'
-                ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
-                : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
-            }`}
-          >
-            <Users className="w-4 h-4 shrink-0" />
-            <span>Customer Accounts ({customers.length})</span>
-          </button>
+        {/* 3. Inquiries Routing */}
+        <button
+          type="button"
+          onClick={() => setSubTab('inquiries')}
+          className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
+            subTab === 'inquiries'
+              ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
+              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between w-full">
+            <MessageSquare className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'inquiries' ? 'text-slate-950' : 'text-amber-600'}`} />
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+              subTab === 'inquiries' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+            }`}>
+              {inquiries.length}
+            </span>
+          </div>
+          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+            Inquiries Routing
+          </span>
+        </button>
 
-          <button
-            onClick={() => setSubTab('inquiries')}
-            className={`py-2 px-3 rounded-lg flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors cursor-pointer ${
-              subTab === 'inquiries'
-                ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
-                : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
-            }`}
-          >
-            <MessageSquare className="w-4 h-4 shrink-0" />
-            <span>Inquiries Routing ({inquiries.length})</span>
-          </button>
+        {/* 4. Customer Orders */}
+        <button
+          type="button"
+          onClick={() => setSubTab('orders')}
+          className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
+            subTab === 'orders'
+              ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
+              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between w-full">
+            <ShoppingBag className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'orders' ? 'text-slate-950' : 'text-purple-600'}`} />
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+              subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+            }`}>
+              {orders.length}
+            </span>
+          </div>
+          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+            Customer Orders
+          </span>
+        </button>
 
-          <button
-            onClick={() => setSubTab('orders')}
-            className={`py-2 px-3 rounded-lg flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors cursor-pointer ${
-              subTab === 'orders'
-                ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
-                : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
-            }`}
-          >
-            <ShoppingBag className="w-4 h-4 shrink-0" />
-            <span>Orders ({orders.length})</span>
-          </button>
-
-          <button
-            onClick={() => setSubTab('audit')}
-            className={`py-2 px-3 rounded-lg flex items-center gap-1.5 shrink-0 whitespace-nowrap transition-colors cursor-pointer ${
-              subTab === 'audit'
-                ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
-                : 'text-slate-600 hover:text-slate-950 hover:bg-slate-100'
-            }`}
-          >
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Audit Logs ({auditLogs.length})</span>
-          </button>
-        </div>
+        {/* 5. Audit Log */}
+        <button
+          type="button"
+          onClick={() => setSubTab('audit')}
+          className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
+            subTab === 'audit'
+              ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
+              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between w-full">
+            <ShieldCheck className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'audit' ? 'text-slate-950' : 'text-blue-600'}`} />
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+              subTab === 'audit' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+            }`}>
+              {auditLogs.length}
+            </span>
+          </div>
+          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+            Audit Log
+          </span>
+        </button>
       </div>
 
       {/* 1. SALES REPRESENTATIVES MODULE */}
@@ -838,20 +891,20 @@ export const CrmManagementTab: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
-            <table className="w-full text-left text-xs min-w-[780px]">
+            <table className="w-full text-left text-xs min-w-[1320px]">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
-                  <th className="p-3">Representative</th>
-                  <th className="p-3">Employee ID</th>
-                  <th className="p-3">Reference ID (Mobile)</th>
-                  <th className="p-3">City / Territory</th>
-                  <th className="p-3">Assigned Customers</th>
-                  <th className="p-3">Inquiries & Converted</th>
-                  <th className="p-3">Inquiry Target</th>
-                  <th className="p-3">Order Target</th>
-                  <th className="p-3">Revenue Target</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3 text-right">Actions</th>
+                  <th className="p-3.5 min-w-[340px]">Representative</th>
+                  <th className="p-3.5 min-w-[120px]">Employee ID</th>
+                  <th className="p-3.5 min-w-[160px]">Reference ID (Mobile)</th>
+                  <th className="p-3.5 min-w-[140px]">City / Territory</th>
+                  <th className="p-3.5 min-w-[150px]">Assigned Customers</th>
+                  <th className="p-3.5 min-w-[170px]">Inquiries & Converted</th>
+                  <th className="p-3.5 min-w-[130px]">Inquiry Target</th>
+                  <th className="p-3.5 min-w-[130px]">Order Target</th>
+                  <th className="p-3.5 min-w-[150px]">Revenue Target</th>
+                  <th className="p-3.5 min-w-[110px]">Status</th>
+                  <th className="p-3.5 min-w-[180px] text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -883,53 +936,68 @@ export const CrmManagementTab: React.FC = () => {
 
                   return (
                     <tr key={rep.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="p-3">
+                      <td className="p-3.5 min-w-[340px]">
                         <div className="flex items-center gap-3">
                           <UserAvatar
                             src={rep.photoUrl || rep.avatarUrl}
                             name={rep.name}
                             size="md"
                             status={rep.status}
-                            className="shrink-0"
+                            className="shrink-0 cursor-pointer hover:ring-2 hover:ring-amber-500 rounded-full transition-all"
+                            onClick={() => {
+                              setSelectedRepPerformance(rep);
+                              setPipelineStageFilter('all');
+                            }}
                           />
-                          <div>
-                            <div className="font-bold text-slate-900">{rep.name}</div>
-                            <div className="text-[11px] text-slate-400">{rep.email}</div>
-                            <div className="text-[10px] text-amber-600 font-bold mt-0.5">🔑 Pass: {rep.plainPassword || 'rep123'}</div>
+                          <div className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedRepPerformance(rep);
+                                setPipelineStageFilter('all');
+                              }}
+                              className="font-bold text-slate-900 text-left hover:text-amber-600 hover:underline cursor-pointer flex items-center gap-1.5 group"
+                              title="Click to open this representative's complete 8-stage pipeline"
+                            >
+                              <span className="text-sm font-extrabold whitespace-nowrap">{rep.name}</span>
+                              <TrendingUp className="w-3.5 h-3.5 text-amber-500 opacity-80 group-hover:opacity-100 transition-opacity shrink-0" />
+                            </button>
+                            <div className="text-[11px] text-slate-400 whitespace-nowrap">{rep.email}</div>
+                            <div className="text-[10px] text-amber-600 font-bold mt-0.5 whitespace-nowrap">🔑 Pass: {rep.plainPassword || 'rep123'}</div>
                           </div>
                         </div>
                       </td>
-                      <td className="p-3 font-mono font-semibold text-slate-700">
+                      <td className="p-3.5 font-mono font-semibold text-slate-700 whitespace-nowrap">
                         {rep.employeeId}
                       </td>
-                      <td className="p-3">
+                      <td className="p-3.5 whitespace-nowrap">
                         <span className="font-mono font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded">
                           +91 {rep.mobile}
                         </span>
                       </td>
-                      <td className="p-3 font-medium text-slate-700">
+                      <td className="p-3.5 font-medium text-slate-700 whitespace-nowrap">
                         {rep.city}
                       </td>
-                      <td className="p-3 font-bold text-indigo-700">
+                      <td className="p-3.5 font-bold text-indigo-700 whitespace-nowrap">
                         {repCusts} Customers
                       </td>
-                      <td className="p-3">
+                      <td className="p-3.5 whitespace-nowrap">
                         <span className="font-semibold text-slate-900">{repInqs.length}</span> Inquiries
                         <span className="text-emerald-600 font-bold ml-1">({converted} Won)</span>
                       </td>
-                      <td className="p-3">
+                      <td className="p-3.5 whitespace-nowrap">
                         <div className="font-semibold text-slate-800">
                           🔍 {repInqs.length} / <span className="text-slate-500">{inquiryTgt}</span>
                         </div>
                         <div className="text-[10px] text-slate-400">Inquiry Target</div>
                       </td>
-                      <td className="p-3">
+                      <td className="p-3.5 whitespace-nowrap">
                         <div className="font-semibold text-slate-800">
                           📦 {repOrdersList.length} / <span className="text-slate-500">{orderTgt}</span>
                         </div>
                         <div className="text-[10px] text-slate-400">Order Target</div>
                       </td>
-                      <td className="p-3">
+                      <td className="p-3.5 whitespace-nowrap">
                         <div className="font-bold text-indigo-700 font-mono">
                           ₹{repBilledRevenue.toLocaleString()}
                         </div>
@@ -937,22 +1005,25 @@ export const CrmManagementTab: React.FC = () => {
                           Tgt: ₹{amountTgt.toLocaleString()}
                         </div>
                       </td>
-                      <td className="p-3">
+                      <td className="p-3.5 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                           rep.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
                         }`}>
                           {rep.status}
                         </span>
                       </td>
-                      <td className="p-3 text-right">
+                      <td className="p-3.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => setSelectedRepPerformance(rep)}
-                            className="px-2 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
-                            title="View Sales Rep Funnel & Rejection Breakdown"
+                            onClick={() => {
+                              setSelectedRepPerformance(rep);
+                              setPipelineStageFilter('all');
+                            }}
+                            className="px-2 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-950 rounded-lg text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer"
+                            title="View Sales Rep Complete 8-Stage Pipeline & Inquiries"
                           >
                             <TrendingUp className="w-3.5 h-3.5 text-amber-600" />
-                            <span>Funnel & Rejections</span>
+                            <span>8-Stage Pipeline</span>
                           </button>
                           <button
                             onClick={() => handleOpenEditRep(rep)}
@@ -1021,30 +1092,30 @@ export const CrmManagementTab: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
-            <table className="w-full text-left text-xs min-w-[780px]">
+            <table className="w-full text-left text-xs min-w-[1280px]">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
-                  <th className="p-3">Shop / Customer</th>
-                  <th className="p-3">Contact</th>
-                  <th className="p-3">Location</th>
-                  <th className="p-3">Assigned Sales Rep</th>
-                  <th className="p-3">Reference ID</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3 text-right">Reassign / Manage</th>
+                  <th className="p-3.5 min-w-[340px]">Shop / Customer</th>
+                  <th className="p-3.5 min-w-[180px]">Contact</th>
+                  <th className="p-3.5 min-w-[200px]">Location</th>
+                  <th className="p-3.5 min-w-[180px]">Assigned Sales Rep</th>
+                  <th className="p-3.5 min-w-[140px]">Reference ID</th>
+                  <th className="p-3.5 min-w-[110px]">Status</th>
+                  <th className="p-3.5 min-w-[170px] text-right">Reassign / Manage</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {filteredCustomers.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="p-6 text-center text-slate-400">
+                    <td colSpan={7} className="p-8 text-center text-slate-400 font-semibold">
                       No customer accounts found matching criteria.
                     </td>
                   </tr>
                 ) : (
                   filteredCustomers.map((cust) => (
                     <tr key={cust.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="p-3">
-                        <div className="flex items-center gap-2.5">
+                      <td className="p-3.5 min-w-[340px]">
+                        <div className="flex items-center gap-3">
                           <UserAvatar
                             src={cust.photoUrl || cust.shopLogoUrl}
                             name={cust.shopName}
@@ -1052,29 +1123,29 @@ export const CrmManagementTab: React.FC = () => {
                             status={cust.status}
                             className="shrink-0"
                           />
-                          <div>
-                            <div className="font-bold text-slate-900">{cust.shopName}</div>
-                            <div className="text-[11px] text-slate-500">{cust.fullName}</div>
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 text-sm whitespace-nowrap">{cust.shopName}</div>
+                            <div className="text-xs text-slate-500 whitespace-nowrap">{cust.fullName}</div>
                           </div>
                         </div>
                       </td>
-                      <td className="p-3">
-                        <div className="font-mono text-slate-800">+91 {cust.mobile}</div>
+                      <td className="p-3.5 whitespace-nowrap">
+                        <div className="font-mono text-slate-800 font-semibold">+91 {cust.mobile}</div>
                         <div className="text-[11px] text-slate-400">{cust.email}</div>
                       </td>
-                      <td className="p-3">
-                        <div className="text-slate-800">{cust.city}, {cust.state}</div>
+                      <td className="p-3.5 whitespace-nowrap">
+                        <div className="text-slate-800 font-medium">{cust.city}, {cust.state}</div>
                         <div className="text-[11px] text-slate-400">{cust.area} - {cust.pincode}</div>
                       </td>
-                      <td className="p-3">
+                      <td className="p-3.5 whitespace-nowrap">
                         <span className="font-semibold text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
                           {cust.assignedSalesRepName}
                         </span>
                       </td>
-                      <td className="p-3 font-mono text-amber-900 font-bold">
+                      <td className="p-3.5 font-mono text-amber-900 font-bold whitespace-nowrap">
                         {cust.referenceId}
                       </td>
-                      <td className="p-3">
+                      <td className="p-3.5 whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => handleToggleCustomerStatus(cust)}
@@ -1089,7 +1160,7 @@ export const CrmManagementTab: React.FC = () => {
                           <span>{cust.status}</span>
                         </button>
                       </td>
-                      <td className="p-3 text-right">
+                      <td className="p-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5 justify-end">
                           <button
                             type="button"
@@ -1151,148 +1222,160 @@ export const CrmManagementTab: React.FC = () => {
           />
 
           <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
-            <table className="w-full text-left text-xs min-w-[780px]">
+            <table className="w-full text-left text-xs min-w-[1380px]">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
-                  <th className="p-3">Date / Time</th>
-                  <th className="p-3">Customer Shop</th>
-                  <th className="p-3">Product Model</th>
-                  <th className="p-3">Quantity</th>
-                  <th className="p-3">Routed To Sales Rep</th>
-                  <th className="p-3">Reference ID</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Follow-up Alarm</th>
-                  <th className="p-3 text-right">Actions</th>
+                  <th className="p-3.5 min-w-[320px]">Customer Shop</th>
+                  <th className="p-3.5 min-w-[340px]">Product Model</th>
+                  <th className="p-3.5 min-w-[110px]">Quantity</th>
+                  <th className="p-3.5 min-w-[180px]">Routed To Sales Rep</th>
+                  <th className="p-3.5 min-w-[140px]">Reference ID</th>
+                  <th className="p-3.5 min-w-[120px]">Status</th>
+                  <th className="p-3.5 min-w-[160px]">Follow-up Alarm</th>
+                  <th className="p-3.5 min-w-[160px]">Date / Time</th>
+                  <th className="p-3.5 min-w-[80px] text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {inquiries.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="p-6 text-center text-slate-400">
+                    <td colSpan={9} className="p-8 text-center text-slate-400 font-semibold">
                       No inquiries recorded yet.
                     </td>
                   </tr>
                 ) : (
-                  inquiries.slice().sort(sortByOldestFirst).map((inq) => (
-                    <tr key={inq.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="p-3 font-mono text-[11px] text-slate-500">
-                        {inq.date || inq.createdAt?.slice(0, 10)} {inq.time}
-                      </td>
-                      <td className="p-3">
-                        <div className="font-bold text-slate-900">{inq.shopName || inq.name}</div>
-                        <div className="text-[11px] text-slate-400">+91 {inq.phone || inq.customerMobile}</div>
-                      </td>
-                      <td className="p-3">
-                        {(() => {
-                          const isCustom = Boolean(
-                            inq.modelNumber === 'Finish' || 
-                            inq.modelNumber === 'SKD' || 
-                            inq.productModel === 'Finish' || 
-                            inq.productModel === 'SKD' || 
-                            inq.productModel?.startsWith('CUSTOM-') || 
-                            inq.modelNumber?.startsWith('CUSTOM-') ||
-                            (inq.inquiryItems && inq.inquiryItems.some(i => i.isCustom))
-                          );
-                          const firstType = (inq.inquiryItems?.[0]?.itemType) || (inq.modelNumber === 'SKD' ? 'SKD' : 'Finish');
+                  inquiries.slice().sort(sortByOldestFirst).map((inq) => {
+                    const customerMatch = customers.find(c => (c.mobile && (c.mobile === inq.phone || c.mobile === inq.customerMobile)) || (inq.customerId && c.id === inq.customerId));
+                    const shopDisplayName = inq.shopName || inq.customerShopName || customerMatch?.shopName;
 
-                          if (isCustom) {
+                    return (
+                      <tr key={inq.id} className="hover:bg-slate-50/60 transition-colors">
+                        <td className="p-3.5 min-w-[320px]">
+                          <div className="min-w-0">
+                            {shopDisplayName ? (
+                              <div className="font-bold text-slate-900 text-sm whitespace-nowrap">{shopDisplayName}</div>
+                            ) : (
+                              <div className="text-xs font-semibold text-slate-700 whitespace-nowrap">{inq.name || inq.phone || inq.customerMobile || 'Customer Shop'}</div>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-3.5 min-w-[340px]">
+                          {(() => {
+                            const isCustom = Boolean(
+                              inq.modelNumber === 'Finish' || 
+                              inq.modelNumber === 'SKD' || 
+                              inq.productModel === 'Finish' || 
+                              inq.productModel === 'SKD' || 
+                              inq.productModel?.startsWith('CUSTOM-') || 
+                              inq.modelNumber?.startsWith('CUSTOM-') ||
+                              (inq.inquiryItems && inq.inquiryItems.some(i => i.isCustom))
+                            );
+                            const firstType = (inq.inquiryItems?.[0]?.itemType) || (inq.modelNumber === 'SKD' ? 'SKD' : 'Finish');
+
+                            if (isCustom) {
+                              return (
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
+                                    firstType === 'SKD' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-amber-100 text-amber-900 border border-amber-300'
+                                  }`}>
+                                    {firstType}
+                                  </span>
+                                  <span className="font-bold text-slate-800 text-xs whitespace-nowrap">
+                                    {inq.inquiryItems?.[0]?.productName || inq.productName?.replace(/^(?:Finish|SKD)\s*/i, '') || 'Custom Factory Order'}
+                                    {inq.inquiryItems && inq.inquiryItems.length > 1 && ` (+${inq.inquiryItems.length - 1} more)`}
+                                  </span>
+                                </div>
+                              );
+                            }
+
                             return (
-                              <div>
-                                <span className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider mr-1.5 ${
-                                  firstType === 'SKD' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-amber-100 text-amber-900 border border-amber-300'
-                                }`}>
-                                  {firstType}
-                                </span>
-                                <span className="font-semibold text-slate-800 text-xs">
-                                  {inq.inquiryItems?.[0]?.productName || inq.productName?.replace(/^(?:Finish|SKD)\s*/i, '') || 'Custom Factory Order'}
-                                  {inq.inquiryItems && inq.inquiryItems.length > 1 && ` (+${inq.inquiryItems.length - 1} more)`}
-                                </span>
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-800 whitespace-nowrap">
+                                  Model {inq.modelNumber || inq.productModel}
+                                </div>
+                                {inq.productName && (
+                                  <div className="text-[11px] text-slate-500 whitespace-nowrap truncate max-w-xs">{inq.productName}</div>
+                                )}
                               </div>
                             );
-                          }
-
-                          return (
-                            <>
-                              <div className="font-semibold text-slate-800">
-                                Model {inq.modelNumber || inq.productModel}
-                              </div>
-                              <div className="text-[11px] text-slate-500">{inq.productName}</div>
-                            </>
-                          );
-                        })()}
-                      </td>
-                      <td className="p-3 font-bold text-slate-700">
-                        {inq.quantity || '1 Project'}
-                      </td>
-                      <td className="p-3">
-                        <span className="font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">
-                          {inq.salesRepName}
-                        </span>
-                      </td>
-                      <td className="p-3 font-mono text-amber-900 font-bold">
-                        {inq.referenceId}
-                      </td>
-                      <td className="p-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          inq.status === 'converted'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : inq.status === 'contacted'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {inq.status || 'pending'}
-                        </span>
-                      </td>
-                      <td className="p-3">
-                        {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(inq.status || '') ? (
+                          })()}
+                        </td>
+                        <td className="p-3.5 font-bold text-slate-700 whitespace-nowrap">
+                          {inq.quantity || '1 Project'}
+                        </td>
+                        <td className="p-3.5 whitespace-nowrap">
+                          <span className="font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">
+                            {inq.salesRepName}
+                          </span>
+                        </td>
+                        <td className="p-3.5 font-mono text-amber-900 font-bold whitespace-nowrap">
+                          {inq.referenceId}
+                        </td>
+                        <td className="p-3.5 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            inq.status === 'converted'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : inq.status === 'contacted'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {inq.status || 'pending'}
+                          </span>
+                        </td>
+                        <td className="p-3.5 whitespace-nowrap">
+                          {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(inq.status || '') ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReminderInquiry(inq);
+                                setIsReminderModalOpen(true);
+                              }}
+                              className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-bold rounded-lg border shadow-2xs transition-all cursor-pointer ${
+                                inq.reminderDate && inq.reminderStatus !== 'completed'
+                                  ? inq.reminderDate <= todayStr
+                                    ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 animate-pulse'
+                                    : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-300'
+                                  : inq.reminderStatus === 'completed'
+                                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                                  : 'bg-slate-50 hover:bg-amber-50 text-slate-600 hover:text-amber-900 border-slate-200'
+                              }`}
+                              title={inq.reminderDescription ? `Note: ${inq.reminderDescription}` : 'Set Follow-up Alarm'}
+                            >
+                              <Bell className={`w-3.5 h-3.5 ${
+                                inq.reminderDate && inq.reminderStatus !== 'completed' && inq.reminderDate <= todayStr
+                                  ? 'text-white'
+                                  : 'text-amber-600'
+                              }`} />
+                              <span>
+                                {inq.reminderDate && inq.reminderStatus !== 'completed'
+                                  ? inq.reminderDate <= todayStr
+                                    ? `Due: ${inq.reminderDate.slice(5)}`
+                                    : `Alarm: ${inq.reminderDate.slice(5)}`
+                                  : inq.reminderStatus === 'completed'
+                                  ? `Done (${inq.reminderDate?.slice(5)})`
+                                  : 'Set Alarm'}
+                              </span>
+                            </button>
+                          ) : (
+                            <span className="text-slate-300 text-xs">—</span>
+                          )}
+                        </td>
+                        <td className="p-3.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                          {inq.date || inq.createdAt?.slice(0, 10)} {inq.time}
+                        </td>
+                        <td className="p-3.5 text-right whitespace-nowrap">
                           <button
                             type="button"
-                            onClick={() => {
-                              setReminderInquiry(inq);
-                              setIsReminderModalOpen(true);
-                            }}
-                            className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-bold rounded-lg border shadow-2xs transition-all cursor-pointer ${
-                              inq.reminderDate && inq.reminderStatus !== 'completed'
-                                ? inq.reminderDate <= todayStr
-                                  ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 animate-pulse'
-                                  : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-300'
-                                : inq.reminderStatus === 'completed'
-                                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
-                                : 'bg-slate-50 hover:bg-amber-50 text-slate-600 hover:text-amber-900 border-slate-200'
-                            }`}
-                            title={inq.reminderDescription ? `Note: ${inq.reminderDescription}` : 'Set Follow-up Alarm'}
+                            onClick={() => handleDeleteInquiry(inq.id)}
+                            className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors"
+                            title="Delete Inquiry"
                           >
-                            <Bell className={`w-3.5 h-3.5 ${
-                              inq.reminderDate && inq.reminderStatus !== 'completed' && inq.reminderDate <= todayStr
-                                ? 'text-white'
-                                : 'text-amber-600'
-                            }`} />
-                            <span>
-                              {inq.reminderDate && inq.reminderStatus !== 'completed'
-                                ? inq.reminderDate <= todayStr
-                                  ? `Due: ${inq.reminderDate.slice(5)}`
-                                  : `Alarm: ${inq.reminderDate.slice(5)}`
-                                : inq.reminderStatus === 'completed'
-                                ? `Done (${inq.reminderDate?.slice(5)})`
-                                : 'Set Alarm'}
-                            </span>
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
-                        ) : (
-                          <span className="text-slate-300 text-xs">—</span>
-                        )}
-                      </td>
-                      <td className="p-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteInquiry(inq.id)}
-                          className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors"
-                          title="Delete Inquiry"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -1460,17 +1543,17 @@ export const CrmManagementTab: React.FC = () => {
           </div>
 
           <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-xs">
-            <table className="w-full text-left text-xs min-w-[780px]">
+            <table className="w-full text-left text-xs min-w-[1420px]">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
-                  <th className="p-3">Order ID</th>
-                  <th className="p-3">Date</th>
-                  <th className="p-3">Customer Shop</th>
-                  <th className="p-3">Items Summary</th>
-                  <th className="p-3">Total Qty</th>
-                  <th className="p-3">Assigned Sales Rep</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3 text-right">Actions / Rights</th>
+                  <th className="p-3.5 min-w-[130px]">Order ID</th>
+                  <th className="p-3.5 min-w-[320px]">Customer Shop</th>
+                  <th className="p-3.5 min-w-[360px]">Items Summary</th>
+                  <th className="p-3.5 min-w-[110px]">Total Qty</th>
+                  <th className="p-3.5 min-w-[180px]">Assigned Sales Rep</th>
+                  <th className="p-3.5 min-w-[120px]">Status</th>
+                  <th className="p-3.5 min-w-[160px]">Date & Time</th>
+                  <th className="p-3.5 min-w-[220px] text-right">Actions / Rights</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1483,102 +1566,112 @@ export const CrmManagementTab: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredOrders.map((ord) => (
-                    <tr key={ord.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="p-3 font-mono font-bold text-slate-900">
-                        <a
-                          href={`#order-detail/${ord.id}`}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            window.location.hash = `order-detail/${ord.id}`;
-                          }}
-                          className="text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer"
-                          title="Open full timeline, audit history and details"
-                        >
-                          <span>#{ord.masterOrderId || ord.id}</span>
-                          <ExternalLink className="w-3 h-3 text-blue-500 shrink-0" />
-                        </a>
-                      </td>
-                      <td className="p-3 text-[11px] text-slate-500">
-                        {ord.date} {ord.time}
-                      </td>
-                      <td className="p-3">
-                        <div className="font-bold text-slate-900">{ord.shopName}</div>
-                        <div className="text-[11px] text-slate-500">{ord.customerName} (+91 {ord.customerMobile})</div>
-                      </td>
-                      <td className="p-3 max-w-xs">
-                        <div className="truncate text-slate-700">
-                          {ord.items.map(i => {
-                            const isCust = Boolean(i.isCustom || i.itemType || i.modelNumber === 'Finish' || i.modelNumber === 'SKD');
-                            if (isCust) {
-                              const t = i.itemType || (i.modelNumber === 'SKD' ? 'SKD' : 'Finish');
-                              const d = (i.productName || i.description || 'Custom Item').replace(/^(?:Finish|SKD)\s*/i, '');
-                              return `[${t}] ${d} (${i.quantity} ${i.unit || 'Pcs'})`;
-                            }
-                            return `Model ${i.modelNumber} (${i.quantity} ${i.unit || 'Pcs'})`;
-                          }).join(', ')}
-                        </div>
-                      </td>
-                      <td className="p-3 font-bold text-slate-900">
-                        {ord.totalQuantity}
-                      </td>
-                      <td className="p-3 font-semibold text-slate-800">
-                        {ord.salesRepName}
-                      </td>
-                      <td className="p-3">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          ord.orderStatus === 'completed'
-                            ? 'bg-emerald-100 text-emerald-800'
-                            : ord.orderStatus === 'dispatched'
-                            ? 'bg-indigo-100 text-indigo-800'
-                            : ord.orderStatus === 'confirmed'
-                            ? 'bg-blue-100 text-blue-800'
-                            : 'bg-amber-100 text-amber-800'
-                        }`}>
-                          {ord.orderStatus}
-                        </span>
-                      </td>
-                      <td className="p-3 text-right">
-                        {isOrderLocked(ord) ? (
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 uppercase" title="Locked in Packing or Dispatch stage">
-                            Locked (Packing/Dispatch)
-                          </span>
-                        ) : (
-                          <div className="flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditOrderItems(ord)}
-                              className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
-                              title="Admin: Modify individual item models and quantities"
-                            >
-                              <Wrench className="w-3 h-3" />
-                              <span>Modify Items</span>
-                            </button>
-                            <a
-                              href={`#order-detail/${ord.id}`}
-                              onClick={(e) => {
-                                e.preventDefault();
-                                window.location.hash = `order-detail/${ord.id}`;
-                              }}
-                              className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                              title="Edit / View Details & Timeline"
-                            >
-                              <Edit className="w-3 h-3" />
-                              <span>Timeline</span>
-                            </a>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteOrder(ord.id)}
-                              className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors"
-                              title="Delete Order"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                  filteredOrders.map((ord) => {
+                    const customerMatch = customers.find(c => (c.mobile && c.mobile === ord.customerMobile) || ((ord as any).customerId && c.id === (ord as any).customerId));
+                    const orderShopName = ord.shopName || ord.customerShopName || customerMatch?.shopName;
+
+                    return (
+                      <tr key={ord.id} className="hover:bg-slate-50/60 transition-colors">
+                        <td className="p-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
+                          <a
+                            href={`#order-detail/${ord.id}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              window.location.hash = `order-detail/${ord.id}`;
+                            }}
+                            className="text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer"
+                            title="Open full timeline, audit history and details"
+                          >
+                            <span>#{ord.masterOrderId || ord.id}</span>
+                            <ExternalLink className="w-3 h-3 text-blue-500 shrink-0" />
+                          </a>
+                        </td>
+                        <td className="p-3.5 min-w-[320px]">
+                          <div className="min-w-0">
+                            {orderShopName ? (
+                              <div className="font-bold text-slate-900 text-sm whitespace-nowrap">{orderShopName}</div>
+                            ) : (
+                              <div className="text-xs font-semibold text-slate-700 whitespace-nowrap">{ord.customerName || ord.customerMobile || 'Customer Shop'}</div>
+                            )}
                           </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))
+                        </td>
+                        <td className="p-3.5 min-w-[360px]">
+                          <div className="text-slate-700">
+                            {ord.items.map(i => {
+                              const isCust = Boolean(i.isCustom || i.itemType || i.modelNumber === 'Finish' || i.modelNumber === 'SKD');
+                              if (isCust) {
+                                const t = i.itemType || (i.modelNumber === 'SKD' ? 'SKD' : 'Finish');
+                                const d = (i.productName || i.description || 'Custom Item').replace(/^(?:Finish|SKD)\s*/i, '');
+                                return `[${t}] ${d} (${i.quantity} ${i.unit || 'Pcs'})`;
+                              }
+                              return `Model ${i.modelNumber} (${i.quantity} ${i.unit || 'Pcs'})`;
+                            }).join(', ')}
+                          </div>
+                        </td>
+                        <td className="p-3.5 font-bold text-slate-900 whitespace-nowrap">
+                          {ord.totalQuantity} Units
+                        </td>
+                        <td className="p-3.5 font-semibold text-slate-800 whitespace-nowrap">
+                          {ord.salesRepName}
+                        </td>
+                        <td className="p-3.5 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            ord.orderStatus === 'completed'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : ord.orderStatus === 'dispatched'
+                              ? 'bg-indigo-100 text-indigo-800'
+                              : ord.orderStatus === 'confirmed'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {ord.orderStatus}
+                          </span>
+                        </td>
+                        <td className="p-3.5 text-[11px] text-slate-500 whitespace-nowrap font-mono">
+                          {ord.date} {ord.time}
+                        </td>
+                        <td className="p-3.5 text-right whitespace-nowrap">
+                          {isOrderLocked(ord) ? (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 uppercase" title="Locked in Packing or Dispatch stage">
+                              Locked (Packing/Dispatch)
+                            </span>
+                          ) : (
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => handleStartEditOrderItems(ord)}
+                                className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                                title="Admin: Modify individual item models and quantities"
+                              >
+                                <Wrench className="w-3 h-3" />
+                                <span>Modify Items</span>
+                              </button>
+                              <a
+                                href={`#order-detail/${ord.id}`}
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  window.location.hash = `order-detail/${ord.id}`;
+                                }}
+                                className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                title="Edit / View Details & Timeline"
+                              >
+                                <Edit className="w-3 h-3" />
+                                <span>Timeline</span>
+                              </a>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteOrder(ord.id)}
+                                className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors"
+                                title="Delete Order"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -1594,31 +1687,31 @@ export const CrmManagementTab: React.FC = () => {
           </p>
 
           <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
-            <table className="w-full text-left text-xs min-w-[780px]">
+            <table className="w-full text-left text-xs min-w-[1100px]">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
-                  <th className="p-3">Timestamp</th>
-                  <th className="p-3">Role</th>
-                  <th className="p-3">User</th>
-                  <th className="p-3">Action</th>
-                  <th className="p-3">Details</th>
-                  <th className="p-3">IP Address</th>
+                  <th className="p-3.5 min-w-[180px]">Timestamp</th>
+                  <th className="p-3.5 min-w-[120px]">Role</th>
+                  <th className="p-3.5 min-w-[180px]">User</th>
+                  <th className="p-3.5 min-w-[160px]">Action</th>
+                  <th className="p-3.5 min-w-[320px]">Details</th>
+                  <th className="p-3.5 min-w-[140px]">IP Address</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {auditLogs.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-6 text-center text-slate-400">
+                    <td colSpan={6} className="p-8 text-center text-slate-400 font-semibold">
                       No audit events recorded yet.
                     </td>
                   </tr>
                 ) : (
                   auditLogs.slice(0, 100).map((log) => (
                     <tr key={log.id} className="hover:bg-slate-50/60 font-mono text-[11px]">
-                      <td className="p-3 text-slate-500 whitespace-nowrap">
+                      <td className="p-3.5 text-slate-500 whitespace-nowrap">
                         {log.timestamp}
                       </td>
-                      <td className="p-3">
+                      <td className="p-3.5 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
                           log.role === 'admin'
                             ? 'bg-purple-100 text-purple-800'
@@ -1629,16 +1722,16 @@ export const CrmManagementTab: React.FC = () => {
                           {log.role}
                         </span>
                       </td>
-                      <td className="p-3 font-semibold text-slate-800">
+                      <td className="p-3.5 font-semibold text-slate-800 whitespace-nowrap">
                         {log.userName}
                       </td>
-                      <td className="p-3 font-bold text-slate-900">
+                      <td className="p-3.5 font-bold text-slate-900 whitespace-nowrap">
                         {log.action}
                       </td>
-                      <td className="p-3 text-slate-600 max-w-sm truncate" title={log.details}>
+                      <td className="p-3.5 text-slate-600 max-w-sm truncate" title={log.details}>
                         {log.details}
                       </td>
-                      <td className="p-3 text-slate-400">
+                      <td className="p-3.5 text-slate-400 whitespace-nowrap">
                         {log.ipAddress || '127.0.0.1'}
                       </td>
                     </tr>
@@ -1938,26 +2031,47 @@ export const CrmManagementTab: React.FC = () => {
         </div>
       )}
 
-      {/* SALES REPRESENTATIVE PERFORMANCE & REJECTION REPORT MODAL */}
+      {/* SALES REPRESENTATIVE COMPREHENSIVE 8-STAGE PIPELINE MODAL */}
       {selectedRepPerformance && (() => {
         const rep = selectedRepPerformance;
         const repCusts = customers.filter(c => c.assignedSalesRepId === rep.id);
         const repInqs = inquiries.filter(i => i.salesRepId === rep.id || (i.referenceId && i.referenceId.includes(rep.mobile)));
-        const repOrds = orders.filter(o => o.salesRepId === rep.id || (o.referenceId && o.referenceId.includes(rep.mobile)));
+        const repOrds = orders.filter(o => o.salesRepId === rep.id || (o.referenceId && o.referenceId.includes(rep.mobile)) || (rep.mobile && o.customerMobile === rep.mobile));
         
-        const contactedCount = repInqs.filter(i => i.status === 'contacted').length;
-        const pricingCount = repInqs.filter(i => i.status === 'pricing_shared').length;
-        const f1Count = repInqs.filter(i => i.status === 'followup_1').length;
-        const f2Count = repInqs.filter(i => i.status === 'followup_2').length;
-        const f3Count = repInqs.filter(i => i.status === 'followup_3').length;
-        const totalFollowups = f1Count + f2Count + f3Count;
-        const convertedCount = repInqs.filter(i => i.status === 'converted').length;
+        const repBilledRevenue = repOrds.reduce((sum, ord) => {
+          let amt = 0;
+          if (ord.invoiceAmount && typeof ord.invoiceAmount === 'number' && ord.invoiceAmount > 0) {
+            amt = ord.invoiceAmount;
+          } else if ((ord as any).finalInvoiceAmount && typeof (ord as any).finalInvoiceAmount === 'number' && (ord as any).finalInvoiceAmount > 0) {
+            amt = (ord as any).finalInvoiceAmount;
+          } else if ((ord as any).billedAmount && typeof (ord as any).billedAmount === 'number' && (ord as any).billedAmount > 0) {
+            amt = (ord as any).billedAmount;
+          } else if (Array.isArray(ord.deliveryParts) && ord.deliveryParts.length > 0) {
+            const partsTotal = ord.deliveryParts.reduce((pSum: number, part: any) => pSum + (Number(part.invoiceAmount) || 0), 0);
+            if (partsTotal > 0) amt = partsTotal;
+          }
+          return sum + amt;
+        }, 0);
+
+        const inquiryTgt = rep.monthlyInquiryTarget || 50;
+        const orderTgt = rep.monthlyOrderTarget || 20;
+        const amountTgt = rep.monthlyAmountTarget || 500000;
+
+        // 8 Pipeline Stages
+        const newInqs = repInqs.filter(i => i.status === 'pending' || !i.status);
+        const contactedInqs = repInqs.filter(i => i.status === 'contacted');
+        const pricingInqs = repInqs.filter(i => i.status === 'pricing_shared');
+        const f1Inqs = repInqs.filter(i => i.status === 'followup_1');
+        const f2Inqs = repInqs.filter(i => i.status === 'followup_2');
+        const f3Inqs = repInqs.filter(i => i.status === 'followup_3');
+        const convertedInqs = repInqs.filter(i => i.status === 'converted');
         const rejectedInqs = repInqs.filter(i => i.status === 'rejected');
-        const rejectedCount = rejectedInqs.length;
-        const pendingCount = repInqs.filter(i => i.status === 'pending' || !i.status).length;
-        const target = rep.monthlyTarget || 30;
-        const conversionRate = repInqs.length > 0 ? Math.round((convertedCount / repInqs.length) * 100) : 0;
-        const progress = Math.min(100, Math.round((convertedCount / target) * 100));
+
+        const totalFollowups = f1Inqs.length + f2Inqs.length + f3Inqs.length;
+        const conversionRate = repInqs.length > 0 ? Math.round((convertedInqs.length / repInqs.length) * 100) : 0;
+        const inquiryProgress = Math.min(100, Math.round((repInqs.length / inquiryTgt) * 100));
+        const orderProgress = Math.min(100, Math.round((repOrds.length / orderTgt) * 100));
+        const revenueProgress = Math.min(100, Math.round((repBilledRevenue / amountTgt) * 100));
 
         // Group rejections by reason
         const rejectionReasonCounts: { [reason: string]: number } = {};
@@ -1966,162 +2080,389 @@ export const CrmManagementTab: React.FC = () => {
           rejectionReasonCounts[r] = (rejectionReasonCounts[r] || 0) + 1;
         });
 
+        const STAGES = [
+          { id: 'all', label: 'All Inquiries', count: repInqs.length, color: 'text-slate-800', bg: 'bg-slate-100', activeBg: 'bg-slate-900 text-white' },
+          { id: 'pending', label: '1. New', count: newInqs.length, color: 'text-amber-800', bg: 'bg-amber-50 border-amber-200', activeBg: 'bg-amber-500 text-slate-950 font-black' },
+          { id: 'contacted', label: '2. Contacted', count: contactedInqs.length, color: 'text-blue-800', bg: 'bg-blue-50 border-blue-200', activeBg: 'bg-blue-600 text-white font-black' },
+          { id: 'pricing_shared', label: '3. Pricing', count: pricingInqs.length, color: 'text-indigo-800', bg: 'bg-indigo-50 border-indigo-200', activeBg: 'bg-indigo-600 text-white font-black' },
+          { id: 'followup_1', label: '4. Follow 1', count: f1Inqs.length, color: 'text-purple-800', bg: 'bg-purple-50 border-purple-200', activeBg: 'bg-purple-600 text-white font-black' },
+          { id: 'followup_2', label: '5. Follow 2', count: f2Inqs.length, color: 'text-pink-800', bg: 'bg-pink-50 border-pink-200', activeBg: 'bg-pink-600 text-white font-black' },
+          { id: 'followup_3', label: '6. Follow 3', count: f3Inqs.length, color: 'text-rose-800', bg: 'bg-rose-50 border-rose-200', activeBg: 'bg-rose-600 text-white font-black' },
+          { id: 'converted', label: '7. Won ✓', count: convertedInqs.length, color: 'text-emerald-800', bg: 'bg-emerald-50 border-emerald-200', activeBg: 'bg-emerald-600 text-white font-black' },
+          { id: 'rejected', label: '8. Lost ✗', count: rejectedInqs.length, color: 'text-red-800', bg: 'bg-red-50 border-red-200', activeBg: 'bg-red-600 text-white font-black' },
+        ];
+
+        const displayedInquiries = pipelineStageFilter === 'all'
+          ? repInqs
+          : pipelineStageFilter === 'pending'
+          ? newInqs
+          : pipelineStageFilter === 'contacted'
+          ? contactedInqs
+          : pipelineStageFilter === 'pricing_shared'
+          ? pricingInqs
+          : pipelineStageFilter === 'followup_1'
+          ? f1Inqs
+          : pipelineStageFilter === 'followup_2'
+          ? f2Inqs
+          : pipelineStageFilter === 'followup_3'
+          ? f3Inqs
+          : pipelineStageFilter === 'converted'
+          ? convertedInqs
+          : rejectedInqs;
+
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4 overflow-y-auto">
-            <div className="w-full max-w-3xl bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-5 my-8">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto touch-pan-y overscroll-y-auto">
+            <div className="w-full max-w-4xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden my-auto">
               {/* Modal Header */}
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200">
+              <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-3">
                   <UserAvatar
                     src={rep.photoUrl || rep.avatarUrl}
                     name={rep.name}
                     size="lg"
                     status={rep.status}
-                    className="shrink-0"
+                    className="shrink-0 ring-2 ring-amber-400"
                   />
                   <div>
-                    <h3 className="font-bold text-slate-900 text-lg flex items-center gap-2">
-                      <span>{rep.name}</span>
-                      <span className="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-black text-base sm:text-lg text-white">
+                        {rep.name}
+                      </h3>
+                      <span className="text-xs font-mono font-bold bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded border border-amber-400/30">
                         {rep.employeeId}
                       </span>
-                    </h3>
-                    <p className="text-xs text-slate-500">
-                      Territory: {rep.city} • Mobile: +91 {rep.mobile} • WhatsApp: +91 {rep.whatsappNumber}
-                    </p>
+                      <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${
+                        rep.status === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'
+                      }`}>
+                        {rep.status}
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-300 mt-0.5 flex items-center gap-2 flex-wrap">
+                      <span>📍 Territory: <strong>{rep.city}</strong></span>
+                      <span>•</span>
+                      <span>📱 +91 {rep.mobile}</span>
+                      {rep.whatsappNumber && (
+                        <>
+                          <span>•</span>
+                          <span>💬 WhatsApp: +91 {rep.whatsappNumber}</span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setSelectedRepPerformance(null)}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              {/* KPI Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
-                  <span className="text-[11px] font-semibold text-slate-500 block">Total Inquiries</span>
-                  <span className="text-2xl font-bold text-slate-900">{repInqs.length}</span>
-                  <span className="text-[10px] text-amber-700 font-semibold block">{pendingCount} Pending</span>
-                </div>
-
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
-                  <span className="text-[11px] font-semibold text-slate-500 block">Follow-ups Done</span>
-                  <span className="text-2xl font-bold text-purple-700">{totalFollowups}</span>
-                  <span className="text-[10px] text-purple-600 font-semibold block">Across Stages 1-3</span>
-                </div>
-
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
-                  <span className="text-[11px] font-semibold text-slate-500 block">Conversions (Won)</span>
-                  <span className="text-2xl font-bold text-emerald-600">{convertedCount}</span>
-                  <span className="text-[10px] text-emerald-700 font-bold block">{conversionRate}% Conversion Rate</span>
-                </div>
-
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-center">
-                  <span className="text-[11px] font-semibold text-slate-500 block">Rejections (Lost)</span>
-                  <span className="text-2xl font-bold text-red-600">{rejectedCount}</span>
-                  <span className="text-[10px] text-red-700 font-semibold block">With Stated Reasons</span>
-                </div>
-              </div>
-
-              {/* CRM Pipeline Funnel */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                  <TrendingUp className="w-4 h-4 text-amber-600" />
-                  <span>8-Stage Pipeline Breakdown</span>
-                </h4>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <div className="p-2.5 rounded-lg border border-amber-200 bg-amber-50">
-                    <span className="text-amber-800 font-bold block">1. New Inquiries: {pendingCount}</span>
-                    <span className="text-[10px] text-amber-600">Pending initial response</span>
-                  </div>
-                  <div className="p-2.5 rounded-lg border border-blue-200 bg-blue-50">
-                    <span className="text-blue-800 font-bold block">2. Contacted: {contactedCount}</span>
-                    <span className="text-[10px] text-blue-600">First call / message completed</span>
-                  </div>
-                  <div className="p-2.5 rounded-lg border border-indigo-200 bg-indigo-50">
-                    <span className="text-indigo-800 font-bold block">3. Pricing Shared: {pricingCount}</span>
-                    <span className="text-[10px] text-indigo-600">Quotation / rates given</span>
-                  </div>
-                  <div className="p-2.5 rounded-lg border border-purple-200 bg-purple-50">
-                    <span className="text-purple-800 font-bold block">4-6. Follow-ups: {totalFollowups}</span>
-                    <span className="text-[10px] text-purple-600">F1: {f1Count} • F2: {f2Count} • F3: {f3Count}</span>
-                  </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFullRepPortalRep(rep);
+                      setSelectedRepPerformance(null);
+                    }}
+                    className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors cursor-pointer"
+                    title="Launch Full Interactive Rep Workspace"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Launch Rep Portal</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRepPerformance(null)}
+                    className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
+                    title="Close"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
               </div>
 
-              {/* Rejections Reason Analysis */}
-              <div className="space-y-2 pt-2 border-t border-slate-200">
-                <h4 className="text-xs font-bold text-red-800 uppercase tracking-wider flex items-center gap-1.5">
-                  <AlertTriangle className="w-4 h-4 text-red-600" />
-                  <span>Rejection Reasons Breakdown</span>
-                </h4>
+              {/* Scrollable Modal Content */}
+              <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1 touch-pan-y overscroll-y-auto">
+                
+                {/* 4 High-Level Performance Metrics */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+                  <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Total Inquiries</span>
+                    <span className="text-2xl font-black text-slate-900 mt-0.5 block">{repInqs.length}</span>
+                    <span className="text-[10px] text-amber-700 font-bold mt-0.5 block">{newInqs.length} New / Uncontacted</span>
+                  </div>
 
-                {rejectedCount === 0 ? (
-                  <p className="text-xs text-slate-500 italic bg-slate-50 p-3 rounded-lg border border-slate-200">
-                    No rejections recorded for this representative.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
+                  <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Active Pipeline</span>
+                    <span className="text-2xl font-black text-indigo-700 mt-0.5 block">
+                      {contactedInqs.length + pricingInqs.length + totalFollowups}
+                    </span>
+                    <span className="text-[10px] text-indigo-600 font-bold mt-0.5 block">Stages 2 through 6</span>
+                  </div>
+
+                  <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Won Deals</span>
+                    <span className="text-2xl font-black text-emerald-600 mt-0.5 block">{convertedInqs.length}</span>
+                    <span className="text-[10px] text-emerald-700 font-bold mt-0.5 block">{conversionRate}% Win Rate</span>
+                  </div>
+
+                  <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Lost / Rejected</span>
+                    <span className="text-2xl font-black text-red-600 mt-0.5 block">{rejectedInqs.length}</span>
+                    <span className="text-[10px] text-red-700 font-bold mt-0.5 block">Closed Lost</span>
+                  </div>
+                </div>
+
+                {/* Monthly Targets Card */}
+                <div className="bg-slate-900 text-white p-4 rounded-2xl shadow-sm space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Target className="w-4 h-4 text-amber-400" />
+                      <h4 className="text-xs font-black uppercase tracking-wider text-amber-400">
+                        Monthly Sales Targets & Realization
+                      </h4>
+                    </div>
+                    <span className="text-xs font-mono text-slate-400">
+                      Billed Revenue: <strong className="text-emerald-400">₹{repBilledRevenue.toLocaleString()}</strong>
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    {/* Inquiry Target */}
+                    <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="text-slate-300">Inquiry Target:</span>
+                        <span className="font-bold text-amber-400 font-mono">{repInqs.length} / {inquiryTgt}</span>
+                      </div>
+                      <div className="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                        <div className="bg-amber-400 h-1.5 rounded-full" style={{ width: `${inquiryProgress}%` }} />
+                      </div>
+                    </div>
+
+                    {/* Order Target */}
+                    <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="text-slate-300">Order Target:</span>
+                        <span className="font-bold text-indigo-400 font-mono">{repOrds.length} / {orderTgt}</span>
+                      </div>
+                      <div className="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                        <div className="bg-indigo-400 h-1.5 rounded-full" style={{ width: `${orderProgress}%` }} />
+                      </div>
+                    </div>
+
+                    {/* Revenue Target */}
+                    <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
+                      <div className="flex justify-between items-center mb-1">
+                        <span className="text-slate-300">Revenue Goal:</span>
+                        <span className="font-bold text-emerald-400 font-mono">₹{repBilledRevenue.toLocaleString()} / ₹{amountTgt.toLocaleString()}</span>
+                      </div>
+                      <div className="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                        <div className="bg-emerald-400 h-1.5 rounded-full" style={{ width: `${revenueProgress}%` }} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* THE 8 PIPELINE STAGES INTERACTIVE BAR */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
+                      <TrendingUp className="w-4 h-4 text-amber-600" />
+                      <span>8-Stage Sales Pipeline Stages</span>
+                    </h4>
+                    <span className="text-[11px] text-slate-500">
+                      Tap any stage below to inspect assigned leads
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-9 gap-1.5 sm:gap-2">
+                    {STAGES.map((stg) => {
+                      const isActive = pipelineStageFilter === stg.id;
+                      return (
+                        <button
+                          key={stg.id}
+                          type="button"
+                          onClick={() => setPipelineStageFilter(stg.id)}
+                          className={`p-2 rounded-xl border text-center flex flex-col items-center justify-between transition-all cursor-pointer min-h-[58px] ${
+                            isActive
+                              ? `${stg.activeBg} border-transparent shadow-md scale-102 ring-2 ring-amber-400/50`
+                              : `${stg.bg} hover:brightness-95 border-slate-200 text-slate-800`
+                          }`}
+                        >
+                          <span className="text-[10px] font-black leading-tight line-clamp-1">
+                            {stg.label}
+                          </span>
+                          <span className={`text-base font-black font-mono mt-0.5 ${isActive ? 'text-inherit' : stg.color}`}>
+                            {stg.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* DEALS / INQUIRIES LIST FOR THE SELECTED STAGE */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between pb-1 border-b border-slate-200">
+                    <div className="flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-amber-600" />
+                      <h4 className="text-xs font-bold text-slate-900">
+                        Deals & Inquiries in: <span className="text-amber-700 underline font-black">
+                          {STAGES.find(s => s.id === pipelineStageFilter)?.label || 'All'}
+                        </span> ({displayedInquiries.length})
+                      </h4>
+                    </div>
+                    {pipelineStageFilter !== 'all' && (
+                      <button
+                        type="button"
+                        onClick={() => setPipelineStageFilter('all')}
+                        className="text-[11px] text-slate-500 hover:text-slate-800 font-semibold cursor-pointer underline"
+                      >
+                        Show All Inquiries
+                      </button>
+                    )}
+                  </div>
+
+                  {displayedInquiries.length === 0 ? (
+                    <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-300 text-slate-500">
+                      <p className="text-xs font-medium">
+                        No inquiries currently in this stage for <strong>{rep.name}</strong>.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setPipelineStageFilter('all')}
+                        className="mt-2 text-xs text-amber-700 font-bold hover:underline cursor-pointer"
+                      >
+                        View all {repInqs.length} inquiries instead
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-72 overflow-y-auto divide-y divide-slate-100 pr-1">
+                      {displayedInquiries.map((inq) => {
+                        const inqStage = STAGES.find(s => s.id === (inq.status || 'pending'));
+                        const inqMobile = inq.customerMobile || inq.customerPhone || inq.visitorPhone || inq.phone || (inq as any).mobile;
+                        const inqShop = inq.customerShopName || inq.shopName || inq.companyName || inq.customerName || inq.visitorName || inq.name || 'Unnamed Client';
+                        const inqCity = inq.city || rep.city;
+                        const rawModel = inq.modelNumber || inq.productModel || inq.productName || 'Standard Inquiry';
+                        const quoted = (inq as any).quotedAmount || (inq as any).quotePrice;
+                        const noteText = (inq as any).followupNotes || inq.message || inq.orderInstructions;
+
+                        return (
+                          <div
+                            key={inq.id}
+                            className="pt-2.5 pb-2 bg-white hover:bg-slate-50/80 rounded-xl p-3 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors"
+                          >
+                            <div className="space-y-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-extrabold text-xs sm:text-sm text-slate-900">
+                                  {inqShop}
+                                </span>
+                                <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                                  <MapPin className="w-2.5 h-2.5 text-slate-400" />
+                                  {inqCity}
+                                </span>
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${inqStage?.bg || 'bg-slate-100'} ${inqStage?.color || 'text-slate-700'}`}>
+                                  {inqStage?.label || inq.status}
+                                </span>
+                              </div>
+
+                              <div className="text-xs text-slate-600 flex items-center gap-2 flex-wrap">
+                                <span>Model: <strong className="text-slate-900">{rawModel}</strong></span>
+                                {inq.quantity && <span>• Qty: <strong className="text-slate-900">{inq.quantity}</strong></span>}
+                                {quoted && (
+                                  <span>• Quote: <strong className="text-emerald-700 font-mono">₹{Number(quoted).toLocaleString()}</strong></span>
+                                )}
+                              </div>
+
+                              {inq.status === 'rejected' && (
+                                <div className="text-[11px] text-red-700 bg-red-50 p-1.5 rounded-lg border border-red-200 mt-1">
+                                  <strong>Rejection:</strong> {inq.rejectionReason || 'No reason specified'}
+                                  {inq.rejectionNotes && ` • "${inq.rejectionNotes}"`}
+                                </div>
+                              )}
+
+                              {noteText && inq.status !== 'rejected' && (
+                                <div className="text-[11px] text-slate-500 italic">
+                                  Note: "{noteText}"
+                                </div>
+                              )}
+
+                              <div className="text-[10px] text-slate-400">
+                                Received: {inq.date || 'Recent'} {inq.time ? `at ${inq.time}` : ''}
+                              </div>
+                            </div>
+
+                            {/* Contact Affordances */}
+                            <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                              {inqMobile && (
+                                <>
+                                  <a
+                                    href={`https://wa.me/91${inqMobile.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello from ${rep.name} regarding your inquiry`)}`}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="px-2.5 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-2xs"
+                                    title="Open WhatsApp"
+                                  >
+                                    <span>WhatsApp</span>
+                                  </a>
+                                  <a
+                                    href={`tel:+91${inqMobile.replace(/\D/g, '')}`}
+                                    className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs transition-colors"
+                                    title="Call Customer"
+                                  >
+                                    <Phone className="w-3.5 h-3.5" />
+                                  </a>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Rejection Reasons Analysis (If Any Rejections) */}
+                {rejectedInqs.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-slate-200">
+                    <h4 className="text-xs font-bold text-red-800 uppercase tracking-wider flex items-center gap-1.5">
+                      <AlertTriangle className="w-4 h-4 text-red-600" />
+                      <span>Rejection Reasons Breakdown ({rejectedInqs.length} Lost)</span>
+                    </h4>
+
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {Object.entries(rejectionReasonCounts).map(([reason, count]) => (
                         <div key={reason} className="p-2.5 bg-red-50/70 border border-red-200 rounded-lg flex items-center justify-between text-xs">
                           <span className="font-semibold text-red-900">{reason}</span>
-                          <span className="px-2 py-0.5 rounded-full font-bold bg-red-200 text-red-900 text-[11px]">
+                          <span className="px-2 py-0.5 rounded-full font-bold bg-red-200 text-red-900 text-[11px] font-mono">
                             {count}
                           </span>
                         </div>
                       ))}
                     </div>
-
-                    <div className="mt-3">
-                      <span className="text-[11px] font-bold text-slate-600 block mb-1">
-                        Recent Rejected Leads & Notes:
-                      </span>
-                      <div className="max-h-36 overflow-y-auto divide-y divide-slate-100 bg-slate-50 rounded-lg border border-slate-200 p-2">
-                        {rejectedInqs.map(inq => (
-                          <div key={inq.id} className="py-1.5 text-xs text-slate-700">
-                            <div className="font-bold text-slate-900">
-                              {inq.shopName || inq.customerShopName || inq.name} (Model: {inq.modelNumber || inq.productModel})
-                            </div>
-                            <div className="text-red-700 text-[11px]">
-                              Reason: {inq.rejectionReason}
-                              {inq.rejectionNotes && ` • Notes: "${inq.rejectionNotes}"`}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
                   </div>
                 )}
+
               </div>
 
-              {/* Monthly Target Progress */}
-              <div className="space-y-1.5 pt-2 border-t border-slate-200">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-700">Monthly Target Achievement:</span>
-                  <span className="font-bold text-amber-700">{convertedCount} / {target} ({progress}%)</span>
+              {/* Modal Footer */}
+              <div className="bg-slate-50 border-t border-slate-200 p-3 sm:p-4 flex items-center justify-between shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFullRepPortalRep(rep);
+                    setSelectedRepPerformance(null);
+                  }}
+                  className="sm:hidden px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl"
+                >
+                  Launch Rep Portal
+                </button>
+                <div className="text-xs text-slate-500 hidden sm:block">
+                  Sales Representative ID: <strong>{rep.employeeId}</strong> • Registered Mobile: <strong>+91 {rep.mobile}</strong>
                 </div>
-                <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                  <div className="bg-amber-500 h-2 rounded-full transition-all" style={{ width: `${progress}%` }} />
-                </div>
-              </div>
-
-              {/* Close Button */}
-              <div className="flex justify-end pt-2">
                 <button
                   type="button"
                   onClick={() => setSelectedRepPerformance(null)}
-                  className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl cursor-pointer"
+                  className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl cursor-pointer ml-auto"
                 >
-                  Close Report
+                  Close Pipeline
                 </button>
               </div>
+
             </div>
           </div>
         );

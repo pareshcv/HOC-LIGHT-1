@@ -462,6 +462,16 @@ function CatalogueAppContent() {
 
   // 9. Legacy / General Factory Operations Dashboard View - permanently routed to modern dedicated dashboards
   if (currentView === 'factory-dashboard') {
+    const isFactoryStaff = isMemberAuthenticated || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'));
+    if (!isFactoryStaff) {
+      return (
+        <AuthPortal
+          initialTab="member_login"
+          onClose={() => navigateTo('home')}
+          onAuthSuccess={() => navigateTo('factory-dashboard')}
+        />
+      );
+    }
     if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
       return <StoreKeeperDashboardPage setCurrentView={navigateTo} />;
     } else if (memberRole === 'PRODUCTION_TEAM') {
@@ -472,6 +482,16 @@ function CatalogueAppContent() {
 
   // 10. Dedicated Full-Screen Order Detail & Audited Timeline Page
   if (currentView === 'order-detail' && activeOrderId) {
+    const isOrderAuthed = isAuthenticated || isAdminAuthenticated || isMemberAuthenticated || isCustomerAuthenticated || isRepAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'));
+    if (!isOrderAuthed) {
+      return (
+        <AuthPortal
+          initialTab="login"
+          onClose={() => navigateTo('home')}
+          onAuthSuccess={() => navigateTo('order-detail', activeOrderId)}
+        />
+      );
+    }
     return (
       <OrderDetailHistoryPage
         orderId={activeOrderId}

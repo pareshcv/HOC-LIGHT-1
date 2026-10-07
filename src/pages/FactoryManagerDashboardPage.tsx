@@ -7,7 +7,7 @@ import {
   isItemInSelectedMonth, 
   sortByOldestFirst 
 } from '../utils/pipelineDateUtils';
-import { getOrderUrgencyInfo, sortOrdersByUrgency, getCompletedOrderPerformanceInfo } from '../utils/urgencyUtils';
+import { getOrderUrgencyInfo, sortOrdersByUrgency, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { 
   Factory, 
@@ -39,6 +39,7 @@ import { OperationalDashboardLayout, NavItem } from '../components/dashboard/Ope
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
+import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { ProductionManagerDashboardPage } from './ProductionManagerDashboardPage';
 import { StoreKeeperDashboardPage } from './StoreKeeperDashboardPage';
 
@@ -59,6 +60,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [copyToast, setCopyToast] = useState<string>('');
 
   // Active stage filter within selected pipeline (default to first active step, not 'all')
   const [activeProdStage, setActiveProdStage] = useState<string>('order_confirmed');
@@ -536,15 +538,91 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     </div>
                   )}
 
-                  {/* Top Bar: Order ID, Division Badge & Status */}
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono font-black text-sm text-amber-600 bg-amber-50 px-2.5 py-1 rounded-lg border border-amber-200">
+                  {/* Primary Card Title: Shop Logo + Big Shop Name */}
+                  <div className="pb-2 border-b border-slate-100">
+                    <ShopCardTitle
+                      shopName={order.customerShopName || order.shopName}
+                      shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
+                      city={order.city || order.customerCity}
+                    />
+                  </div>
+
+                  {/* Order ID & Status Bar Below Shop Name */}
+                  <div className="pb-2 border-b border-slate-100">
+                    {/* MOBILE VIEW (Single Row: Order ID -> SKD/Finish Logo -> Circular Days Badge -> Date/Time) */}
+                    <div className="sm:hidden flex items-center justify-between gap-1.5 w-full pb-1 border-b border-slate-100">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const oid = String(masterId);
+                            navigator.clipboard.writeText(oid);
+                            setCopyToast(`Order ID #${oid} copied!`);
+                            setTimeout(() => setCopyToast(''), 2000);
+                          }}
+                          title="Tap to copy Order ID"
+                          className="font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 cursor-pointer transition-colors"
+                        >
+                          #{masterId}
+                        </button>
+                        {(() => {
+                          const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
+                          return (
+                            <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0 ${
+                              isSkd ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
+                            }`}>
+                              {isSkd ? 'SKD' : 'Finish'}
+                            </span>
+                          );
+                        })()}
+                        {(() => {
+                          const mobileBadge = getMobileCircleDaysBadge(order);
+                          return (
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}>
+                              {mobileBadge.label}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                      <div className="text-right font-mono text-[10px] text-slate-500 shrink-0 leading-tight">
+                        <span className="font-bold text-slate-700 block">{order.date}</span>
+                        <span className="text-[9px] text-slate-400 block">{order.time}</span>
+                      </div>
+                    </div>
+
+                    {/* DESKTOP VIEW (1 Single Row: Order ID -> SKD/Finish Logo -> Date/Time -> Delivery Timeline / Performance Tag) */}
+                    <div className="hidden sm:flex sm:items-center gap-3 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const oid = String(masterId);
+                          navigator.clipboard.writeText(oid);
+                          setCopyToast(`Order ID #${oid} copied!`);
+                          setTimeout(() => setCopyToast(''), 2000);
+                        }}
+                        title="Tap to copy Order ID"
+                        className="font-mono font-black text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2.5 py-0.5 rounded-lg border border-amber-300 shrink-0 cursor-pointer transition-colors"
+                      >
                         #{masterId}
-                      </span>
-                      {/* Render Performance Badge immediately after Order ID for completed orders, or Timeline badge for running orders */}
+                      </button>
+                      {(() => {
+                        const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
+                        return (
+                          <span className={`text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0 ${
+                            isSkd ? 'bg-blue-600 text-white' : 'bg-red-600 text-white'
+                          }`}>
+                            {isSkd ? 'SKD' : 'Finish'}
+                          </span>
+                        );
+                      })()}
+                      <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">
+                        <span className="font-bold text-slate-700">{order.date}</span>
+                        <span className="text-[10px] text-slate-400">{order.time}</span>
+                      </div>
                       {isOrderCompleted ? (
-                        <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md shrink-0 uppercase tracking-wide ${perfInfo.badgeColorClass}`}>
+                        <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 ${perfInfo.badgeColorClass}`}>
                           {perfInfo.label}
                         </span>
                       ) : (
@@ -552,35 +630,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                           Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
                         </span>
                       )}
-                      {(() => {
-                        const isNew = !order.factoryDivision || order.factoryStage === 'new_order';
-                        if (isNew) {
-                          return (
-                            <span className="text-xs font-black uppercase px-3 py-0.5 rounded-full shadow-xs tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
-                              New Order (Pending Route)
-                            </span>
-                          );
-                        }
-                        const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD';
-                        
-                        if (isSkd) {
-                          return (
-                            <span className="text-xs font-black uppercase px-3 py-0.5 rounded-full shadow-xs tracking-wider bg-blue-600 text-white">
-                              SKD
-                            </span>
-                          );
-                        } else {
-                          return (
-                            <span className="text-xs font-black uppercase px-3 py-0.5 rounded-full shadow-xs tracking-wider bg-red-600 text-white">
-                              Finish
-                            </span>
-                          );
-                        }
-                      })()}
-                      <span className="text-[10px] font-bold text-slate-400 font-mono">
-                        {order.date} {order.time}
-                      </span>
                     </div>
+                  </div>
 
                     {/* Active & Rejected Items Calculations */}
                     {(() => {
@@ -619,15 +670,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         </>
                       );
                     })()}
-                  </div>
 
-                  {/* Client Info & Sales Rep */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-2 text-xs bg-slate-50 p-2 sm:p-2.5 rounded-xl border border-slate-100">
-                    <div>
-                      <span className="text-[10px] text-slate-400 font-semibold block">Client / Shop</span>
-                      <strong className="text-slate-900">{order.customerShopName || order.customerName || 'Trade Buyer'}</strong>
-                      <span className="text-slate-500 block text-[11px]">{order.customerCity || 'Surat'}</span>
-                    </div>
+                  {/* Pipeline Details */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2 text-xs bg-slate-50 p-2 sm:p-2.5 rounded-xl border border-slate-100">
                     <div>
                       <span className="text-[10px] text-slate-400 font-semibold block">Sales Representative</span>
                       <span className="text-slate-800 font-bold">{order.salesRepName || 'Head of Sales'}</span>
@@ -1258,6 +1303,14 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Tap-to-Copy Feedback Toast */}
+      {copyToast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] bg-slate-900/95 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 border border-slate-700">
+          <Check className="w-4 h-4 text-emerald-400" />
+          <span>{copyToast}</span>
         </div>
       )}
     </OperationalDashboardLayout>

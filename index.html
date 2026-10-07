@@ -49,9 +49,7 @@
                   localStorage.removeItem('hoc_member_role');
                   
                   sessionStorage.clear();
-                  
-                  alert('Your account has been deactivated by the Administrator. You have been logged out.');
-                  window.location.href = '/#auth';
+                  window.location.hash = 'auth';
                   window.location.reload();
                 }
               } catch (e) {}

@@ -63,6 +63,8 @@ interface CustomerAuthContextType {
   refreshAuth: () => Promise<void>;
   validateCurrentSession: () => Promise<boolean>;
   silentLogout: () => void;
+  isRepInactive: boolean;
+  isOrderingBlockedDueToRep: boolean;
 }
 
 const CustomerAuthContext = createContext<CustomerAuthContextType | undefined>(undefined);
@@ -110,6 +112,9 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     const saved = localStorage.getItem('hoc_member_role') as MemberRole;
     return saved || null;
   });
+
+  const [isRepInactive, setIsRepInactive] = useState<boolean>(() => assignedRep?.status === 'inactive');
+  const isOrderingBlockedDueToRep = Boolean(currentUser && (isRepInactive || assignedRep?.status === 'inactive'));
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalInitialTab, setAuthModalInitialTab] = useState<'login' | 'register' | 'rep_login' | 'admin_login' | 'member_login'>('login');
@@ -577,6 +582,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     setAssignedRep(null);
     setMemberUser(null);
     setMemberRole(null);
+    setIsRepInactive(false);
 
     localStorage.removeItem('hoc_customer_token');
     localStorage.removeItem('hoc_customer_user');
@@ -614,6 +620,11 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
             silentLogout();
             return false;
           }
+          if (data && data.assignedRep) {
+            setAssignedRep(data.assignedRep);
+            localStorage.setItem('hoc_customer_rep', JSON.stringify(data.assignedRep));
+          }
+          setIsRepInactive(Boolean(data.isRepInactive || data.assignedRep?.status === 'inactive'));
         }
       } catch (e) {
         // Network offline / momentary hiccup - don't logout immediately
@@ -648,6 +659,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     }
     return true;
   };
+
 
   // Automatic heartbeat check & tab focus check
   useEffect(() => {
@@ -688,6 +700,8 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         isRepAuthenticated: !!salesRepUser,
         isMemberAuthenticated,
         assignedRep,
+        isRepInactive,
+        isOrderingBlockedDueToRep,
         loading,
         isLoading: loading,
         isAuthModalOpen,

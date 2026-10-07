@@ -20,6 +20,42 @@ import {
 const app = express();
 const PORT = 3000;
 
+// Enterprise Security Headers Firewall & Transmission Protection
+app.use((req: Request, res: Response, next: NextFunction) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-XSS-Protection', '1; mode=block');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+// Anti-Brute-Force Rate Limiting Firewall on Auth endpoints
+const authRateLimitMap: Record<string, { count: number; firstAttempt: number }> = {};
+const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
+const MAX_AUTH_ATTEMPTS = 15; // Max 15 attempts per minute per IP
+
+app.use('/api/auth', (req: Request, res: Response, next: NextFunction) => {
+  if (req.method === 'POST') {
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    const entry = authRateLimitMap[ip] || { count: 0, firstAttempt: now };
+
+    if (now - entry.firstAttempt > RATE_LIMIT_WINDOW_MS) {
+      entry.count = 1;
+      entry.firstAttempt = now;
+    } else {
+      entry.count++;
+    }
+    authRateLimitMap[ip] = entry;
+
+    if (entry.count > MAX_AUTH_ATTEMPTS) {
+      return res.status(429).json({
+        error: 'Too many login attempts. Firewall protection has temporarily locked requests from this IP for 1 minute.'
+      });
+    }
+  }
+  next();
+});
+
 // Database storage directory
 const DB_DIR = path.join(process.cwd(), 'data');
 const UPLOADS_DIR = path.join(DB_DIR, 'uploads');

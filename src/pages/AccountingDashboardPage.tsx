@@ -48,6 +48,7 @@ import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTab
 import { compressImageFile } from '../utils/imageCompression';
 import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoiceMatrixView';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
+import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 
 export interface AccountingDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -888,13 +889,21 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
 
                       return (
                         <div key={order.id} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                          <div className="space-y-1.5 flex-1">
+                          <div className="space-y-2 flex-1">
+                            {/* Primary Card Title: Shop Logo + Big Shop Name */}
+                            <div className="pb-1.5 border-b border-slate-100">
+                              <ShopCardTitle
+                                shopName={order.customerShopName || order.shopName}
+                                shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
+                                city={order.city || order.customerCity}
+                              />
+                            </div>
+
+                            {/* Second Line: Order ID & Status Badges */}
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-xs font-bold font-mono text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md">
                                 #{order.masterOrderId || order.id}
                               </span>
-                              <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
-                              <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
                                 {order.piRevisions && order.piRevisions.length > 0 ? `Rev #${order.piRevisions.length}` : 'New PI Required'}
                               </span>
@@ -1728,10 +1737,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
                   <div>
                     <h3 className="font-bold text-sm sm:text-base text-white">Commercial Tax Billing & Invoice Clearance</h3>
-                    <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                      <span className="text-[11px] text-blue-400 font-mono">
-                        Order #{selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id} • {selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName} ({selectedOrderForBilling.city || 'Surat'})
-                      </span>
                       <button
                         type="button"
                         onClick={() => {
@@ -1740,13 +1745,14 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                           setBillingSuccessMessage(`Order ID #${oid} copied to clipboard for Tally reference!`);
                           setTimeout(() => setBillingSuccessMessage(''), 3000);
                         }}
-                        className="px-2.5 py-0.5 bg-blue-500/25 hover:bg-blue-500/40 text-blue-300 rounded-md text-[10px] font-bold border border-blue-500/40 cursor-pointer flex items-center gap-1 transition-colors"
-                        title="Copy Order ID for Tally reference"
+                        className="text-[11px] text-blue-300 font-mono font-bold hover:text-white hover:underline cursor-pointer bg-blue-500/20 px-2 py-0.5 rounded border border-blue-500/40 transition-colors"
+                        title="Tap to copy Order ID for Tally reference"
                       >
-                        <Copy className="w-3 h-3 text-blue-300" />
-                        <span>Copy Order ID</span>
+                        Order #{selectedOrderForBilling.masterOrderId || selectedOrderForBilling.id}
                       </button>
-                    </div>
+                      <span className="text-[11px] text-slate-300 font-mono">
+                        • {selectedOrderForBilling.customerShopName || selectedOrderForBilling.customerName} ({selectedOrderForBilling.city || 'Surat'})
+                      </span>
                   </div>
                 </div>
                 <button 
@@ -2295,29 +2301,21 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 <div>
                    <h3 className="font-bold text-sm sm:text-base text-white">Stock Journal Verification</h3>
                   <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-1.5 mt-0.5">
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const orderIdStr = String(selectedOrderForJvPosting.masterOrderId || selectedOrderForJvPosting.id);
-                          navigator.clipboard.writeText(orderIdStr);
-                          setCopiedJvOrderId(true);
-                          setTimeout(() => setCopiedJvOrderId(false), 1500);
-                        }}
-                        className="p-1 hover:bg-slate-800 text-cyan-400 hover:text-white rounded-lg transition-colors cursor-pointer shrink-0"
-                        title="Copy Order ID"
-                      >
-                        {copiedJvOrderId ? (
-                          <Check className="w-4 h-4 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-4.5 h-4.5" />
-                        )}
-                      </button>
-                      <span className="text-base sm:text-lg md:text-xl font-black text-cyan-400 font-mono">
-                        Order #{selectedOrderForJvPosting.masterOrderId || selectedOrderForJvPosting.id}
-                      </span>
-                    </div>
-                    <span className="text-xs text-slate-400 font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const orderIdStr = String(selectedOrderForJvPosting.masterOrderId || selectedOrderForJvPosting.id);
+                        navigator.clipboard.writeText(orderIdStr);
+                        setCopiedJvOrderId(true);
+                        setTimeout(() => setCopiedJvOrderId(false), 1500);
+                      }}
+                      className="text-base sm:text-lg font-black text-cyan-400 font-mono hover:text-cyan-300 hover:underline cursor-pointer bg-cyan-500/10 px-2.5 py-0.5 rounded-lg border border-cyan-500/30 flex items-center gap-1.5 transition-colors"
+                      title="Tap to copy Order ID"
+                    >
+                      <span>Order #{selectedOrderForJvPosting.masterOrderId || selectedOrderForJvPosting.id}</span>
+                      {copiedJvOrderId && <Check className="w-4 h-4 text-emerald-400 inline" />}
+                    </button>
+                    <span className="text-xs text-slate-300 font-semibold">
                       <span className="hidden sm:inline">• </span>
                       {selectedOrderForJvPosting.customerShopName || selectedOrderForJvPosting.customerName}
                     </span>

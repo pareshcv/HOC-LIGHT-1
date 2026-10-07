@@ -34,9 +34,10 @@ import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
+import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { calculateItemQuantities } from '../utils/orderQuantityUtils';
-import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo } from '../utils/urgencyUtils';
+import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 
 export interface ItemIssueRow {
@@ -67,6 +68,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const [activeNavTab, setActiveNavTab] = useState<string>('new_requests');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
+  const [copyToast, setCopyToast] = useState<string>('');
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
@@ -650,15 +652,85 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     </div>
                   )}
 
-                  {/* Top Bar: Order ID, Source Tag & Date (Line 1) */}
-                  <div className="flex items-center justify-between gap-2 pb-1 border-b border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono font-black text-sm text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-lg border border-amber-200">
+                  {/* Primary Card Title: Shop Logo + Big Shop Name */}
+                  <div className="pb-2 border-b border-slate-100">
+                    <ShopCardTitle
+                      shopName={order.customerShopName || order.shopName}
+                      shopLogoUrl={order.shopLogoUrl || (order as any).customerPhotoUrl}
+                      city={order.city || order.customerCity}
+                    />
+                  </div>
+
+                  {/* Top Bar: Desktop (1 Row) vs Mobile (Single Row) */}
+                  <div className="pb-2 border-b border-slate-100">
+                    {/* MOBILE VIEW (Single Row: Order ID -> SKD/Finish Tag -> Circular Days Badge -> Date/Time) */}
+                    <div className="sm:hidden flex items-center justify-between gap-1.5 w-full">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const oid = String(order.id);
+                            navigator.clipboard.writeText(oid);
+                            setCopyToast(`Order ID #${oid} copied!`);
+                            setTimeout(() => setCopyToast(''), 2000);
+                          }}
+                          title="Tap to copy Order ID"
+                          className="font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 cursor-pointer transition-colors"
+                        >
+                          #{order.id}
+                        </button>
+                        <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0 ${
+                          isDirectSkd
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-red-600 text-white'
+                        }`}>
+                          {isDirectSkd ? 'SKD' : 'Finish'}
+                        </span>
+                        {(() => {
+                          const mobileBadge = getMobileCircleDaysBadge(order);
+                          return (
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black tracking-tight shrink-0 shadow-2xs ${mobileBadge.badgeColorClass}`}>
+                              {mobileBadge.label}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                      <div className="text-right font-mono text-[10px] text-slate-500 shrink-0 leading-tight">
+                        <span className="font-bold text-slate-700 block">{order.date}</span>
+                        <span className="text-[9px] text-slate-400 block">{order.time}</span>
+                      </div>
+                    </div>
+
+                    {/* DESKTOP VIEW (1 Single Row: Order ID -> SKD/Finish Logo -> Date/Time -> Delivery Timeline / Performance Tag) */}
+                    <div className="hidden sm:flex sm:items-center gap-3 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          const oid = String(order.id);
+                          navigator.clipboard.writeText(oid);
+                          setCopyToast(`Order ID #${oid} copied!`);
+                          setTimeout(() => setCopyToast(''), 2000);
+                        }}
+                        title="Tap to copy Order ID"
+                        className="font-mono font-black text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2.5 py-0.5 rounded-lg border border-amber-300 shrink-0 cursor-pointer transition-colors"
+                      >
                         #{order.id}
+                      </button>
+                      <span className={`text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0 ${
+                        isDirectSkd
+                          ? 'bg-blue-600 text-white'
+                          : 'bg-red-600 text-white'
+                      }`}>
+                        {isDirectSkd ? 'SKD' : 'Finish'}
                       </span>
-                      {/* Render Performance Badge immediately after Order ID for completed orders, or Timeline badge for running orders */}
+                      <div className="font-mono text-xs text-slate-500 shrink-0 leading-tight flex items-center gap-1.5">
+                        <span className="font-bold text-slate-700">{order.date}</span>
+                        <span className="text-[10px] text-slate-400">{order.time}</span>
+                      </div>
                       {isOrderCompleted ? (
-                        <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md shrink-0 uppercase tracking-wide ${perfInfo.badgeColorClass}`}>
+                        <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 ${perfInfo.badgeColorClass}`}>
                           {perfInfo.label}
                         </span>
                       ) : (
@@ -666,17 +738,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                           Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
                         </span>
                       )}
-                      <span className={`text-xs font-black uppercase px-2.5 py-0.5 rounded-full shadow-2xs tracking-wider ${
-                        isDirectSkd
-                          ? 'bg-blue-600 text-white'
-                          : 'bg-red-600 text-white'
-                      }`}>
-                        {isDirectSkd ? 'SKD' : 'Finish'}
-                      </span>
-                    </div>
-                    <div className="flex flex-col items-end text-right font-mono text-[10px] text-slate-500 leading-tight">
-                      <span className="font-bold text-slate-700">{order.date}</span>
-                      <span className="text-[9px] text-slate-400">{order.time}</span>
                     </div>
                   </div>
 
@@ -1706,6 +1767,14 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Tap-to-Copy Feedback Toast */}
+      {copyToast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] bg-slate-900/95 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 border border-slate-700">
+          <Check className="w-4 h-4 text-emerald-400" />
+          <span>{copyToast}</span>
         </div>
       )}
     </OperationalDashboardLayout>

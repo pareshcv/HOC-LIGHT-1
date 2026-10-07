@@ -52,7 +52,8 @@ import {
   Check,
   Truck,
   Plus,
-  Download
+  Download,
+  ArrowLeft
 } from 'lucide-react';
 import { AddCustomerModal } from '../components/admin/AddCustomerModal';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
@@ -62,9 +63,13 @@ import { EnquiryReminderModal } from '../components/EnquiryReminderModal';
 import { FollowupReminderBanner } from '../components/dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
 import { UserAvatar } from '../components/common/UserAvatar';
+import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 
 export interface SalesRepDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
+  overrideSalesRep?: any;
+  onBackToAdmin?: () => void;
+  embeddedInAdmin?: boolean;
 }
 
 // 8 CRM Pipeline Stages Definition + All Inquiries at position 9
@@ -271,8 +276,14 @@ export const extractEstimatePiInfo = (inq: EnquiryRecord): { requested: boolean;
   return { requested: false };
 };
 
-export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ setCurrentView }) => {
-  const { salesRepUser, logout } = useCustomerAuth();
+export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ 
+  setCurrentView,
+  overrideSalesRep,
+  onBackToAdmin,
+  embeddedInAdmin
+}) => {
+  const { salesRepUser: authRepUser, logout } = useCustomerAuth();
+  const salesRepUser = overrideSalesRep || authRepUser;
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile'>('overview');
@@ -1319,7 +1330,27 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col md:flex-row text-slate-900" id="rep-layout">
+    <div className="min-h-screen bg-slate-100 flex flex-col text-slate-900" id="rep-layout">
+      {onBackToAdmin && (
+        <div className="bg-slate-900 border-b border-amber-500/40 px-4 py-2.5 sm:px-6 flex items-center justify-between text-white sticky top-0 z-50 shadow-md">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <span className="px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-black uppercase bg-amber-500 text-slate-950 tracking-wider">
+              Admin View Mode
+            </span>
+            <span className="text-xs sm:text-sm font-bold text-white">
+              Pipeline for: <strong className="text-amber-400 font-extrabold">{salesRepUser.name}</strong> <span className="text-slate-400 font-normal">({salesRepUser.city})</span>
+            </span>
+          </div>
+          <button
+            onClick={onBackToAdmin}
+            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 text-xs font-black rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-xs shrink-0"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Sales Rep List</span>
+          </button>
+        </div>
+      )}
+      <div className="flex-1 flex flex-col md:flex-row">
       {/* Real-time Alert Toast */}
       {realtimeAlert && (
         <div className="fixed top-4 right-4 z-50 max-w-sm bg-slate-900 border-2 border-amber-400 text-white p-4 rounded-2xl shadow-2xl animate-bounce-once flex items-start justify-between gap-3">
@@ -1975,7 +2006,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                         key={inq.id} 
                         className="bg-gray-100 hover:bg-gray-200/50 border border-slate-300 rounded-2xl p-3 sm:p-3.5 shadow-xs transition-colors space-y-2.5"
                       >
-                        {/* 1. TOP SINGLE ROW: [New round badge] -> [Party / Store Name] -> [WhatsApp Icon] -> [Call Icon] -> [Stage Dropdown] */}
+                        {/* Primary Card Title: Shop Logo + Big Shop Name */}
+                        <div className="pb-2 border-b border-slate-300">
+                          <ShopCardTitle
+                            shopName={inq.shopName || inq.customerShopName || inq.name}
+                            shopLogoUrl={(inq as any).shopLogoUrl || (inq as any).customerPhotoUrl}
+                            city={inq.city}
+                          />
+                        </div>
+
+                        {/* 1. SECOND ROW: [New round badge] -> [Inquiry ID Badge] -> [WhatsApp Icon] -> [Call Icon] -> [Stage Dropdown] */}
                         <div className="flex items-center gap-1.5 flex-wrap pb-2 border-b border-slate-300">
                           {/* Small round green "New" badge / button */}
                           {isNewInquiry && (
@@ -1989,11 +2029,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                             </button>
                           )}
 
-                          {/* Party / Store Name Label */}
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-200 text-amber-950 font-black text-xs sm:text-sm border border-amber-300 shadow-2xs shrink-0">
-                            <Store className="w-3.5 h-3.5 text-amber-800 shrink-0" />
-                            <span>{inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}</span>
-                            {inq.city && <span className="text-[11px] font-semibold text-amber-900/80">({inq.city})</span>}
+                          {/* Inquiry ID Label */}
+                          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 font-mono font-extrabold text-xs border border-slate-300 shrink-0">
+                            <span>#ENQ-{inq.id}</span>
                           </div>
 
                           {/* WhatsApp Reply Icon Button */}
@@ -3029,16 +3067,38 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-mono font-bold text-sm text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const oid = String(ord.masterOrderId || ord.id);
+                                  navigator.clipboard.writeText(oid);
+                                  setCopyToast(`✓ Order ID #${oid} copied to clipboard!`);
+                                  setTimeout(() => setCopyToast(''), 2500);
+                                }}
+                                title="Tap to copy Order ID"
+                                className="font-mono font-bold text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded cursor-pointer transition-colors"
+                              >
                                 Order #{ord.id}
-                              </span>
+                              </button>
                               {ord.masterOrderId && ord.masterOrderId !== ord.id && (
-                                <span className="text-[11px] font-mono text-slate-500">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    const oid = String(ord.masterOrderId);
+                                    navigator.clipboard.writeText(oid);
+                                    setCopyToast(`✓ Master Order ID #${oid} copied!`);
+                                    setTimeout(() => setCopyToast(''), 2500);
+                                  }}
+                                  title="Tap to copy Master Order ID"
+                                  className="text-[11px] font-mono text-slate-600 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors"
+                                >
                                   Master #{ord.masterOrderId}
-                                </span>
+                                </button>
                               )}
-                              <span className="text-xs font-semibold text-slate-700">
-                                • {ord.shopName} ({ord.customerName} - +91 {ord.customerMobile})
+                              <span className="text-xs font-bold text-slate-800">
+                                • {ord.shopName || ord.customerShopName || (ord.customerName ? `${ord.customerName} (+91 ${ord.customerMobile})` : ord.customerMobile || 'Customer Shop')}
                               </span>
                               {(ord.holdStatus === 'ON_HOLD' || ord.orderStatus === 'HOLD') && (
                                 <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-900 border border-amber-300">
@@ -4554,6 +4614,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({ se
 
       {/* Floating Place Custom Order Modal for Sales Representative */}
       <CustomOrderFloatingModal />
+      </div>
     </div>
   );
 };

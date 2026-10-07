@@ -12,7 +12,7 @@ interface ProductCardProps {
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct }) => {
   const { settings, recordEnquiry, isAdminAuthenticated, adminUser } = useCatalogue();
-  const { currentUser, salesRepUser, assignedRep, isAuthenticated, openAuthModal, role } = useCustomerAuth();
+  const { currentUser, salesRepUser, assignedRep, isAuthenticated, openAuthModal, role, isOrderingBlockedDueToRep } = useCustomerAuth();
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
 
   const isRepOrAdmin = Boolean(
@@ -30,6 +30,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
     // Block unregistered users from product card WhatsApp inquiry (force login)
     if (!isAuthenticated && !currentUser && !salesRepUser) {
       openAuthModal('login');
+      return;
+    }
+
+    if (isOrderingBlockedDueToRep) {
+      alert(`Ordering is temporarily paused because your assigned sales representative (${assignedRep?.name || 'Representative'}) is currently inactive. Please contact administration.`);
       return;
     }
 

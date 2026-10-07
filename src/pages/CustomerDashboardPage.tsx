@@ -32,7 +32,8 @@ import {
   EyeOff,
   Truck,
   Check,
-  Download
+  Download,
+  AlertTriangle
 } from 'lucide-react';
 import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
 import { UserAvatar } from '../components/common/UserAvatar';
@@ -42,7 +43,7 @@ export interface CustomerDashboardPageProps {
 }
 
 export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ setCurrentView }) => {
-  const { currentUser, assignedRep, updateCustomerProfile, logout } = useCustomerAuth();
+  const { currentUser, assignedRep, updateCustomerProfile, logout, isOrderingBlockedDueToRep } = useCustomerAuth();
   const { products, openEnquiryModal } = useCatalogue();
   const { openDocumentViewer } = useDocumentViewer();
 
@@ -192,6 +193,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
   const handleCreateOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentUser) return;
+    if (isOrderingBlockedDueToRep) {
+      alert(`Ordering is temporarily paused because your assigned sales representative (${assignedRep?.name || 'Representative'}) is currently inactive. Please contact administration.`);
+      return;
+    }
     setOrderSubmitting(true);
 
     const product = products.find(p => p.id === selectedProductId) || products[0];
@@ -570,13 +575,50 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                   </p>
                 </div>
                 <button
+                  type="button"
+                  disabled={isOrderingBlockedDueToRep}
                   onClick={() => setActiveTab('new_order')}
-                  className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5"
+                  className={`px-3.5 py-1.5 font-bold text-xs rounded-lg shadow-sm flex items-center gap-1.5 transition-all ${
+                    isOrderingBlockedDueToRep
+                      ? 'bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300'
+                      : 'bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer'
+                  }`}
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Place Order Request</span>
+                  {isOrderingBlockedDueToRep ? (
+                    <>
+                      <Lock className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Ordering Paused</span>
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Place Order Request</span>
+                    </>
+                  )}
                 </button>
               </div>
+
+              {/* Inactive Sales Representative Notice */}
+              {isOrderingBlockedDueToRep && (
+                <div className="p-4 bg-amber-500/10 border border-amber-500/40 text-amber-950 rounded-2xl flex items-start gap-3 text-xs font-semibold animate-in fade-in">
+                  <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <span className="font-extrabold text-amber-900 block text-sm">⚠️ Ordering Temporarily Paused</span>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Your shop is assigned to Sales Representative <strong>{assignedRep?.name || 'Representative'}</strong>, whose account is currently inactive. You can continue viewing products and order history, but new order submissions are temporarily paused. Please contact our central administration to reassign your account.
+                    </p>
+                    <a
+                      href={`https://wa.me/917990101414?text=${encodeURIComponent(`Hello Admin, my assigned sales representative (${assignedRep?.name || 'Representative'}) is inactive. Please assist with reassigning my shop account (${currentUser?.shopName || 'Shop'}).`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg mt-1"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>Contact Factory Admin on WhatsApp (+91 79901 01414)</span>
+                    </a>
+                  </div>
+                </div>
+              )}
 
               {cancelFeedback && (
                 <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs rounded-xl flex items-center gap-2">
@@ -948,6 +990,28 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                 </p>
               </div>
 
+              {/* Inactive Sales Representative Notice */}
+              {isOrderingBlockedDueToRep && (
+                <div className="p-4 bg-amber-500/10 border border-amber-500/40 text-amber-950 rounded-2xl flex items-start gap-3 text-xs font-semibold animate-in fade-in">
+                  <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <span className="font-extrabold text-amber-900 block text-sm">⚠️ Ordering Temporarily Paused</span>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      Your shop is assigned to Sales Representative <strong>{assignedRep?.name || 'Representative'}</strong>, whose account is currently inactive. You can continue viewing catalog products, but order placement is held. Please contact our central factory administration to reactivate ordering privileges.
+                    </p>
+                    <a
+                      href={`https://wa.me/917990101414?text=${encodeURIComponent(`Hello Admin, my assigned sales representative (${assignedRep?.name || 'Representative'}) is inactive. Please assist with reassigning my shop account (${currentUser?.shopName || 'Shop'}).`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg mt-1"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>Contact Factory Admin on WhatsApp (+91 79901 01414)</span>
+                    </a>
+                  </div>
+                </div>
+              )}
+
               {orderSuccess && (
                 <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2">
                   <div className="flex items-center gap-2 text-emerald-800 font-bold text-xs">
@@ -976,9 +1040,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                     Select Product Model *
                   </label>
                   <select
+                    disabled={isOrderingBlockedDueToRep}
                     value={selectedProductId}
                     onChange={(e) => setSelectedProductId(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none bg-white text-sm"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none bg-white text-sm disabled:bg-slate-100 disabled:cursor-not-allowed"
                   >
                     {products.map(p => (
                       <option key={p.id} value={p.id}>
@@ -995,10 +1060,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                   <input
                     type="text"
                     required
+                    disabled={isOrderingBlockedDueToRep}
                     placeholder="e.g. 100 units / 50 pieces / 20 master cartons"
                     value={orderQuantity}
                     onChange={(e) => setOrderQuantity(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none text-sm"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none text-sm disabled:bg-slate-100 disabled:cursor-not-allowed"
                   />
                 </div>
 
@@ -1008,10 +1074,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                   </label>
                   <textarea
                     rows={3}
+                    disabled={isOrderingBlockedDueToRep}
                     placeholder="Specify preferred CCT (3000K/4000K/6500K), driver type (HPF/LPF), or delivery timeline..."
                     value={orderNotes}
                     onChange={(e) => setOrderNotes(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none text-sm"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none text-sm disabled:bg-slate-100 disabled:cursor-not-allowed"
                   />
                 </div>
 
@@ -1024,11 +1091,24 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
                 <button
                   type="submit"
-                  disabled={orderSubmitting}
-                  className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-lg shadow transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
+                  disabled={isOrderingBlockedDueToRep || orderSubmitting}
+                  className={`w-full py-2.5 font-bold rounded-lg shadow transition-all flex items-center justify-center gap-2 text-sm ${
+                    isOrderingBlockedDueToRep
+                      ? 'bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300'
+                      : 'bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer'
+                  }`}
                 >
-                  <Send className="w-4 h-4" />
-                  <span>{orderSubmitting ? 'Routing Order...' : 'Submit Commercial Order Request'}</span>
+                  {isOrderingBlockedDueToRep ? (
+                    <>
+                      <Lock className="w-4 h-4 text-slate-500" />
+                      <span>Ordering Paused (Rep Inactive)</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>{orderSubmitting ? 'Routing Order...' : 'Submit Commercial Order Request'}</span>
+                    </>
+                  )}
                 </button>
               </form>
             </div>

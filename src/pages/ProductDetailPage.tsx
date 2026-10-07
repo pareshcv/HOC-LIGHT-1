@@ -33,7 +33,9 @@ import {
   Award,
   Star,
   Sparkles,
-  ShoppingCart
+  ShoppingCart,
+  AlertTriangle,
+  Lock
 } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useWishlist, CartTargetCustomer } from '../context/WishlistContext';
@@ -54,7 +56,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   setCurrentView 
 }) => {
   const { products, settings, openGallery, setActiveCategoryFilter, openEnquiryModal, isAdminAuthenticated, adminUser } = useCatalogue();
-  const { currentUser, assignedRep, salesRepUser, role, isAuthenticated, openAuthModal } = useCustomerAuth();
+  const { currentUser, assignedRep, salesRepUser, role, isAuthenticated, openAuthModal, isOrderingBlockedDueToRep } = useCustomerAuth();
   const { isInWishlist, toggleWishlist, addToWishlist, targetCustomer, setTargetCustomer, openWishlist, wishlistCount } = useWishlist();
 
   const isRepOrAdmin = Boolean(
@@ -528,6 +530,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     // Unregistered visitors must login first before sending WhatsApp enquiry from Product Detail
     if (!isAuthenticated && !currentUser && !salesRepUser && !isRepOrAdmin) {
       openAuthModal('login');
+      return;
+    }
+
+    if (isOrderingBlockedDueToRep) {
+      alert(`Ordering is temporarily paused because your assigned sales representative (${assignedRep?.name || 'Representative'}) is currently inactive. Please contact administration.`);
       return;
     }
 
@@ -1312,24 +1319,54 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             ) : (
               /* For Customers & Visitors: WhatsApp Enquiry + Add to Cart RFQ */
               <div className="space-y-3">
+                {isOrderingBlockedDueToRep && (
+                  <div className="p-3 bg-amber-500/10 border border-amber-500/40 rounded-xl space-y-1 text-xs text-amber-950">
+                    <div className="flex items-center gap-1.5 font-bold text-amber-800">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>Ordering Temporarily Paused</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 leading-relaxed">
+                      Your shop is linked to Sales Representative <strong>{assignedRep?.name || 'Representative'}</strong>, whose account is currently inactive. You can continue viewing products, but order placement is held.
+                    </p>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* Send WhatsApp Enquiry */}
                   {product.showWhatsAppButton !== false && (
                     <button
                       type="button"
+                      disabled={isOrderingBlockedDueToRep}
                       onClick={handleWhatsAppEnquiry}
-                      className="py-3.5 px-5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 shadow-md hover:scale-[1.01] transition-all cursor-pointer"
-                      title="Send WhatsApp trade inquiry with selected configuration and custom instructions"
+                      className={`py-3.5 px-5 font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 shadow-md transition-all ${
+                        isOrderingBlockedDueToRep
+                          ? 'bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300'
+                          : 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer hover:scale-[1.01]'
+                      }`}
+                      title={isOrderingBlockedDueToRep ? "Ordering paused due to inactive representative" : "Send WhatsApp trade inquiry with selected configuration and custom instructions"}
                     >
-                      <MessageSquare className="w-5 h-5 fill-white shrink-0" />
-                      <span>Send Inquiry on WhatsApp</span>
+                      {isOrderingBlockedDueToRep ? (
+                        <>
+                          <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+                          <span>Ordering Paused</span>
+                        </>
+                      ) : (
+                        <>
+                          <MessageSquare className="w-5 h-5 fill-white shrink-0" />
+                          <span>Send Inquiry on WhatsApp</span>
+                        </>
+                      )}
                     </button>
                   )}
 
                   {/* Add to Cart / RFQ */}
                   <button
                     type="button"
+                    disabled={isOrderingBlockedDueToRep}
                     onClick={() => {
+                      if (isOrderingBlockedDueToRep) {
+                        alert(`Ordering is temporarily paused because your assigned sales representative (${assignedRep?.name || 'Representative'}) is currently inactive.`);
+                        return;
+                      }
                       const cleanQty = typeof quantity === 'number' && !isNaN(quantity) && quantity > 0 ? quantity : 10;
                       const noteSuffix = customInquiryInstructions.trim() ? ` · Note: ${customInquiryInstructions.trim()}` : '';
                       addToWishlist(product, {
@@ -1348,10 +1385,23 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                       setAddSuccessToast(`Your item added in cart`);
                       setTimeout(() => setAddSuccessToast(''), 3000);
                     }}
-                    className="py-3.5 px-5 rounded-2xl text-sm font-black flex items-center justify-center gap-2 transition-all cursor-pointer shadow-md bg-blue-600 hover:bg-blue-500 text-white hover:scale-[1.01]"
+                    className={`py-3.5 px-5 rounded-2xl text-sm font-black flex items-center justify-center gap-2 transition-all shadow-md ${
+                      isOrderingBlockedDueToRep
+                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300'
+                        : 'bg-blue-600 hover:bg-blue-500 text-white hover:scale-[1.01] cursor-pointer'
+                    }`}
                   >
-                    <ShoppingCart className="w-4 h-4 shrink-0" />
-                    <span>Add to Cart / RFQ ({quantity || 10} pcs)</span>
+                    {isOrderingBlockedDueToRep ? (
+                      <>
+                        <Lock className="w-4 h-4 text-slate-400 shrink-0" />
+                        <span>Ordering Paused</span>
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingCart className="w-4 h-4 shrink-0" />
+                        <span>Add to Cart / RFQ ({quantity || 10} pcs)</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -1864,43 +1914,52 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </div>
           ) : (
             <div className="space-y-2">
-              {product.showWhatsAppButton !== false && (
-                <button
-                  type="button"
-                  onClick={handleWhatsAppEnquiry}
-                  className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-xl flex items-center justify-center gap-2 shadow-sm cursor-pointer"
-                >
-                  <MessageSquare className="w-4 h-4 fill-white shrink-0" />
-                  <span>Send Inquiry on WhatsApp</span>
-                </button>
-              )}
+              {isOrderingBlockedDueToRep ? (
+                <div className="p-2 bg-amber-500/10 border border-amber-500/40 rounded-xl flex items-center justify-center gap-1.5 text-xs text-amber-800 font-bold">
+                  <Lock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>Ordering Paused: Rep Inactive</span>
+                </div>
+              ) : (
+                <>
+                  {product.showWhatsAppButton !== false && (
+                    <button
+                      type="button"
+                      onClick={handleWhatsAppEnquiry}
+                      className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs sm:text-sm rounded-xl flex items-center justify-center gap-2 shadow-sm cursor-pointer"
+                    >
+                      <MessageSquare className="w-4 h-4 fill-white shrink-0" />
+                      <span>Send Inquiry on WhatsApp</span>
+                    </button>
+                  )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  const cleanQty = typeof quantity === 'number' && !isNaN(quantity) && quantity > 0 ? quantity : 10;
-                  const noteSuffix = customInquiryInstructions.trim() ? ` · Note: ${customInquiryInstructions.trim()}` : '';
-                  addToWishlist(product, {
-                    supplyMode: manufacturingMode,
-                    supplyPrefix,
-                    quantity: cleanQty,
-                    configSummary: `${summaryOrderLineWithoutQty}${noteSuffix}`,
-                    selectedWattage: cleanOption(activeWatt),
-                    selectedShape: cleanOption(activeShape),
-                    selectedBodyColor: cleanOption(activeBody),
-                    selectedReflector: cleanOption(activeReflector),
-                    selectedCct: cleanOption(activeCct),
-                    selectedDriver: cleanOption(activeDriver),
-                    formattedLine: `${supplyPrefix} - ${product.modelNumber} - ${summaryOrderLine}${noteSuffix}`
-                  });
-                  setAddSuccessToast(`Your item added in cart`);
-                  setTimeout(() => setAddSuccessToast(''), 3000);
-                }}
-                className="w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer bg-blue-600 hover:bg-blue-500 text-white shadow-xs"
-              >
-                <ShoppingCart className="w-4 h-4 shrink-0" />
-                <span>Add to Cart ({quantity || 10} pcs)</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const cleanQty = typeof quantity === 'number' && !isNaN(quantity) && quantity > 0 ? quantity : 10;
+                      const noteSuffix = customInquiryInstructions.trim() ? ` · Note: ${customInquiryInstructions.trim()}` : '';
+                      addToWishlist(product, {
+                        supplyMode: manufacturingMode,
+                        supplyPrefix,
+                        quantity: cleanQty,
+                        configSummary: `${summaryOrderLineWithoutQty}${noteSuffix}`,
+                        selectedWattage: cleanOption(activeWatt),
+                        selectedShape: cleanOption(activeShape),
+                        selectedBodyColor: cleanOption(activeBody),
+                        selectedReflector: cleanOption(activeReflector),
+                        selectedCct: cleanOption(activeCct),
+                        selectedDriver: cleanOption(activeDriver),
+                        formattedLine: `${supplyPrefix} - ${product.modelNumber} - ${summaryOrderLine}${noteSuffix}`
+                      });
+                      setAddSuccessToast(`Your item added in cart`);
+                      setTimeout(() => setAddSuccessToast(''), 3000);
+                    }}
+                    className="w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer bg-blue-600 hover:bg-blue-500 text-white shadow-xs"
+                  >
+                    <ShoppingCart className="w-4 h-4 shrink-0" />
+                    <span>Add to Cart ({quantity || 10} pcs)</span>
+                  </button>
+                </>
+              )}
             </div>
           )}
         </div>

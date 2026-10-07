@@ -336,7 +336,7 @@ export const AdminMemberManagementTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-slate-900 text-white p-5 rounded-3xl border border-slate-800 shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <div className="bg-slate-900 text-white p-5 rounded-3xl border border-slate-800 shadow-md flex flex-col gap-4">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
@@ -352,15 +352,16 @@ export const AdminMemberManagementTab: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-row items-center gap-1.5 shrink-0 overflow-x-auto pb-0.5 sm:pb-0">
+        {/* Four Action Buttons: All 4 in ONE ROW, Compact, Non-scrollable, Perfectly Centered */}
+        <div className="w-full flex items-center justify-center gap-1.5 sm:gap-2.5 pt-3 border-t border-slate-800/80">
           {/* 1. Create New */}
           <button
             type="button"
             onClick={handleOpenAdd}
-            className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] uppercase rounded-lg shadow-2xs flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
+            className="px-2 sm:px-3 py-1.5 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-black text-[10px] sm:text-xs uppercase rounded-lg shadow-2xs flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0"
             title="Create New Member"
           >
-            <UserPlus className="w-3 h-3" />
+            <UserPlus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             <span>Create New</span>
           </button>
 
@@ -368,10 +369,10 @@ export const AdminMemberManagementTab: React.FC = () => {
           <button
             type="button"
             onClick={() => handleBulkStatus('active')}
-            className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[10px] uppercase rounded-lg shadow-2xs flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
+            className="px-2 sm:px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-black text-[10px] sm:text-xs uppercase rounded-lg shadow-2xs flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0"
             title="One-click activate all staff accounts"
           >
-            <CheckCircle2 className="w-3 h-3" />
+            <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             <span>Active All</span>
           </button>
 
@@ -379,21 +380,21 @@ export const AdminMemberManagementTab: React.FC = () => {
           <button
             type="button"
             onClick={() => handleBulkStatus('inactive')}
-            className="px-2.5 py-1.5 bg-rose-600 hover:bg-rose-500 text-white font-black text-[10px] uppercase rounded-lg shadow-2xs flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
+            className="px-2 sm:px-3 py-1.5 bg-rose-600 hover:bg-rose-500 active:bg-rose-700 text-white font-black text-[10px] sm:text-xs uppercase rounded-lg shadow-2xs flex items-center justify-center gap-1 transition-all cursor-pointer whitespace-nowrap shrink-0"
             title="One-click deactivate all staff accounts"
           >
-            <XCircle className="w-3 h-3" />
+            <XCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             <span>Inactive All</span>
           </button>
 
-          {/* 4. Refresh Button with just an icon */}
+          {/* 4. Refresh Button: Only Symbol, No Text */}
           <button
             type="button"
             onClick={fetchMembers}
-            className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-lg text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer"
+            className="p-1.5 sm:p-2 bg-slate-800 hover:bg-slate-700 active:bg-slate-900 text-slate-300 hover:text-white rounded-lg transition-colors cursor-pointer border border-slate-700 shadow-2xs flex items-center justify-center shrink-0"
             title="Refresh member list"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-amber-400' : ''}`} />
           </button>
         </div>
       </div>

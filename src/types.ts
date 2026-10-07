@@ -788,6 +788,8 @@ export interface OrderRecord {
   dueDate?: string;
   deliveryTimeline?: number;
   emergencyProduction?: boolean;
+  shopLogoUrl?: string;
+  customerPhotoUrl?: string;
   priorityStatus?: 'NORMAL' | 'PRIORITY' | 'URGENT' | 'DELAYED';
   materialStatus?: 'PENDING' | 'REQUESTED' | 'PARTIALLY_ISSUED' | 'PARTIAL_ISSUED' | 'ISSUED' | 'FULL_ISSUED' | 'SHORTAGE';
 
@@ -848,6 +850,7 @@ export interface OrderAuditTrailItem {
   formattedDate: string;
   actorName: string;
   actorRole: string;
+  actorPhotoUrl?: string;
   metadata?: Record<string, any>;
 }
 

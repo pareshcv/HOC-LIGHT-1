@@ -1,5 +1,5 @@
-import React from 'react';
-import { TrendingUp, ArrowRight } from 'lucide-react';
+import React, { useRef, useState, useEffect } from 'react';
+import { TrendingUp, ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
 
 export interface DistributionCardItem {
   id: string;
@@ -26,35 +26,124 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
   manageAllText = 'Manage All',
   activeCardId
 }) => {
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  // Check scroll positions
+  const checkScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 5);
+    setCanScrollRight(el.scrollLeft < el.scrollWidth - el.clientWidth - 5);
+  };
+
+  useEffect(() => {
+    checkScroll();
+    window.addEventListener('resize', checkScroll);
+    return () => window.removeEventListener('resize', checkScroll);
+  }, [cards]);
+
+  const scroll = (direction: 'left' | 'right') => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const scrollAmount = Math.max(220, el.clientWidth * 0.7);
+    el.scrollBy({
+      left: direction === 'left' ? -scrollAmount : scrollAmount,
+      behavior: 'smooth'
+    });
+  };
+
+  // Mouse drag-to-scroll support for desktop
+  const isDragging = useRef(false);
+  const startX = useRef(0);
+  const scrollLeftStart = useRef(0);
+
+  const handleMouseDown = (e: React.MouseEvent) => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    isDragging.current = true;
+    startX.current = e.pageX - el.offsetLeft;
+    scrollLeftStart.current = el.scrollLeft;
+  };
+
+  const handleMouseLeaveOrUp = () => {
+    isDragging.current = false;
+  };
+
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (!isDragging.current) return;
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    e.preventDefault();
+    const x = e.pageX - el.offsetLeft;
+    const walk = (x - startX.current) * 1.5;
+    el.scrollLeft = scrollLeftStart.current - walk;
+  };
+
   return (
-    <div className="bg-white p-2.5 sm:p-4 lg:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-2.5 sm:space-y-3.5">
-      {/* Header */}
-      <div className="flex items-center justify-between px-1">
+    <div className="bg-white p-2.5 sm:p-4 lg:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-2.5 sm:space-y-3">
+      {/* Header with Title and Scroll Controls */}
+      <div className="flex items-center justify-between px-1 gap-2">
         <div className="flex items-center gap-2">
-          <TrendingUp className="w-4 h-4 text-amber-500" />
+          <TrendingUp className="w-4 h-4 text-amber-500 shrink-0" />
           <h4 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight">
             {title}
           </h4>
         </div>
-        {onManageAll && (
-          <button
-            onClick={onManageAll}
-            className="text-xs font-bold text-amber-600 hover:text-amber-500 flex items-center gap-1 cursor-pointer transition-colors"
-          >
-            <span>{manageAllText}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-        )}
+
+        <div className="flex items-center gap-1.5">
+          {/* Left/Right Scroll Arrows */}
+          <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+            <button
+              type="button"
+              onClick={() => scroll('left')}
+              disabled={!canScrollLeft}
+              className="p-1 rounded text-slate-600 hover:text-slate-950 hover:bg-white disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer disabled:cursor-not-allowed transition-all"
+              title="Scroll Left"
+              aria-label="Scroll pipeline cards left"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scroll('right')}
+              disabled={!canScrollRight}
+              className="p-1 rounded text-slate-600 hover:text-slate-950 hover:bg-white disabled:opacity-30 disabled:hover:bg-transparent cursor-pointer disabled:cursor-not-allowed transition-all"
+              title="Scroll Right"
+              aria-label="Scroll pipeline cards right"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {onManageAll && (
+            <button
+              onClick={onManageAll}
+              className="text-xs font-bold text-amber-600 hover:text-amber-500 flex items-center gap-1 cursor-pointer transition-colors ml-1"
+            >
+              <span>{manageAllText}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Grid of Cards: All stages arranged cleanly with horizontal scroll on small screens */}
-      <div className="overflow-x-auto pb-1 -mb-1 scrollbar-thin touch-pan-x">
-        <div 
-          className="grid gap-1.5 sm:gap-2 lg:gap-2.5 min-w-[620px] md:min-w-0"
-          style={{
-            gridTemplateColumns: `repeat(${cards.length}, minmax(0, 1fr))`
-          }}
-        >
+      {/* Smooth Horizontal Scrollable Track */}
+      <div
+        ref={scrollContainerRef}
+        onScroll={checkScroll}
+        onMouseDown={handleMouseDown}
+        onMouseLeave={handleMouseLeaveOrUp}
+        onMouseUp={handleMouseLeaveOrUp}
+        onMouseMove={handleMouseMove}
+        className="overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-amber-300/80 overscroll-x-contain touch-pan-x cursor-grab active:cursor-grabbing select-none"
+        style={{
+          WebkitOverflowScrolling: 'touch',
+          scrollBehavior: 'smooth'
+        }}
+      >
+        <div className="flex items-stretch gap-2 sm:gap-2.5 min-w-max">
           {cards.map((card, idx) => {
             // Dynamic color palette if not provided
             const colors = [
@@ -76,16 +165,16 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
                 key={card.id}
                 onClick={() => onSelectCard(card.id)}
                 title={card.label}
-                className={`bg-white p-2 sm:p-2.5 xl:p-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer group flex flex-col justify-between ${
+                className={`bg-white p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between min-w-[140px] sm:min-w-[160px] max-w-[220px] shrink-0 ${
                   isActive
                     ? 'border-amber-500 ring-2 ring-amber-200/70 shadow-sm bg-amber-50/20'
                     : 'border-slate-200/90 shadow-2xs hover:border-amber-400 hover:shadow-xs'
                 }`}
               >
-                <span className={`text-[10px] xl:text-[11px] 2xl:text-xs font-bold block truncate leading-tight ${colorClass}`}>
+                <span className={`text-[10px] sm:text-[11px] font-bold block truncate leading-tight ${colorClass}`}>
                   {card.label}
                 </span>
-                <p className="text-lg sm:text-2xl font-black text-slate-900 mt-1 font-mono tabular-nums leading-none">
+                <p className="text-lg sm:text-2xl font-black text-slate-900 mt-1.5 font-mono tabular-nums leading-none">
                   {card.count}
                 </p>
               </div>
@@ -96,3 +185,4 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
     </div>
   );
 };
+

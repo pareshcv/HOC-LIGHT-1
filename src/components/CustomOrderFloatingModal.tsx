@@ -23,7 +23,9 @@ import {
   Trash2,
   Save,
   RotateCcw,
-  ShoppingCart
+  ShoppingCart,
+  AlertTriangle,
+  Lock
 } from 'lucide-react';
 
 export interface OrderLineItem {
@@ -56,7 +58,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
     isRepAuthenticated,
     isMemberAuthenticated,
     assignedRep,
-    openAuthModal
+    openAuthModal,
+    isOrderingBlockedDueToRep
   } = useCustomerAuth();
   const { isAdminAuthenticated, adminUser } = useCatalogue();
   const { addToWishlist, addMultipleToWishlist, openWishlist, wishlist } = useWishlist();
@@ -515,6 +518,28 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 </div>
               )}
 
+              {/* Inactive Sales Representative Ordering Freeze Notice */}
+              {isOrderingBlockedDueToRep && (
+                <div className="p-3.5 bg-amber-500/10 border border-amber-500/40 text-amber-950 rounded-2xl flex items-start gap-2.5 text-xs font-semibold animate-in fade-in">
+                  <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <span className="font-extrabold text-amber-900 block">Ordering Temporarily Paused</span>
+                    <span className="text-[11px] text-slate-600 leading-relaxed block">
+                      Your account is assigned to Sales Representative <strong>{assignedRep?.name || 'Representative'}</strong>, whose account is currently inactive. You can continue viewing products, but custom factory order placement is temporarily held. Please contact our factory administration.
+                    </span>
+                    <a
+                      href={`https://wa.me/917990101414?text=${encodeURIComponent(`Hello Admin, my assigned sales representative (${assignedRep?.name || 'Representative'}) is inactive. Please assist with my custom order for ${currentUser?.shopName || 'Shop'}.`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-bold text-[11px] rounded-lg mt-1"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" />
+                      <span>Contact Factory Admin on WhatsApp</span>
+                    </a>
+                  </div>
+                </div>
+              )}
+
               {/* ========================================================================= */}
               {/* SECTION A: SALES REP / ADMIN CLIENT SELECTION HEADER                     */}
               {/* ========================================================================= */}
@@ -953,16 +978,31 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   <div className="space-y-2">
                     <button
                       type="button"
-                      disabled={loading || orderRows.every(r => !r.description.trim())}
+                      disabled={isOrderingBlockedDueToRep || loading || orderRows.every(r => !r.description.trim())}
                       onClick={handleAddOrderToCart}
-                      className="w-full py-3.5 px-6 bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 hover:from-blue-500 hover:to-blue-400 text-white font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 shadow-lg active:scale-98 transition-all cursor-pointer disabled:opacity-50"
+                      className={`w-full py-3.5 px-6 font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 shadow-lg transition-all ${
+                        isOrderingBlockedDueToRep
+                          ? 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed shadow-none'
+                          : 'bg-gradient-to-r from-blue-600 via-blue-500 to-blue-600 hover:from-blue-500 hover:to-blue-400 text-white cursor-pointer active:scale-98 disabled:opacity-50'
+                      }`}
                       id="btn-modal-add-to-cart"
                     >
-                      <ShoppingCart className="w-5 h-5 text-white" />
-                      <span>Add Your Order to Cart</span>
+                      {isOrderingBlockedDueToRep ? (
+                        <>
+                          <Lock className="w-5 h-5 text-slate-400" />
+                          <span>Ordering Paused (Rep Inactive)</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShoppingCart className="w-5 h-5 text-white" />
+                          <span>Add Your Order to Cart</span>
+                        </>
+                      )}
                     </button>
                     <p className="text-[11px] text-slate-500 text-center">
-                      All item lines will be added directly into your cart alongside any existing items.
+                      {isOrderingBlockedDueToRep 
+                        ? 'Order items cannot be added while representative is inactive.' 
+                        : 'All item lines will be added directly into your cart alongside any existing items.'}
                     </p>
                   </div>
                 ) : isCustomerLoggedIn ? (
@@ -970,15 +1010,30 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   <div className="space-y-2">
                     <button
                       type="button"
-                      disabled={loading || orderRows.every(r => !r.description.trim())}
+                      disabled={isOrderingBlockedDueToRep || loading || orderRows.every(r => !r.description.trim())}
                       onClick={() => handleSubmit(true)}
-                      className="w-full py-3.5 px-6 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 shadow-lg active:scale-98 transition-all cursor-pointer disabled:opacity-50"
+                      className={`w-full py-3.5 px-6 font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 shadow-lg transition-all ${
+                        isOrderingBlockedDueToRep
+                          ? 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed shadow-none'
+                          : 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 cursor-pointer active:scale-98 disabled:opacity-50'
+                      }`}
                     >
-                      <MessageSquare className="w-4 h-4 fill-slate-950" />
-                      <span>{loading ? 'Submitting Order...' : 'Send Inquiry to Sales Representative (WhatsApp & CRM)'}</span>
+                      {isOrderingBlockedDueToRep ? (
+                        <>
+                          <Lock className="w-4 h-4 text-slate-400" />
+                          <span>Ordering Paused (Rep Inactive)</span>
+                        </>
+                      ) : (
+                        <>
+                          <MessageSquare className="w-4 h-4 fill-slate-950" />
+                          <span>{loading ? 'Submitting Order...' : 'Send Inquiry to Sales Representative (WhatsApp & CRM)'}</span>
+                        </>
+                      )}
                     </button>
                     <p className="text-[11px] text-slate-500 text-center">
-                      Submitting will automatically log the order items in your sales representative's dashboard and forward via WhatsApp.
+                      {isOrderingBlockedDueToRep
+                        ? 'Ordering is locked because your assigned sales representative is inactive.'
+                        : 'Submitting will automatically log the order items in your sales representative\'s dashboard and forward via WhatsApp.'}
                     </p>
                   </div>
                 ) : (

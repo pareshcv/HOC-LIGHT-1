@@ -1218,7 +1218,8 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
           if (token) activeSessions.delete(token);
           return res.status(401).json({ 
             error: 'INVALID_SESSION', 
-            message: 'Invalid Session' 
+            message: 'Invalid Session or Account Deactivated',
+            deactivated: true
           });
         }
       }
@@ -1520,6 +1521,20 @@ export function createCrmRouter(
         c.referenceId = rep.mobile;
       }
     });
+
+    // If deactivated, invalidate all active sessions for this rep immediately across all devices
+    if (rep.status === 'inactive') {
+      for (const [tokenKey, session] of activeSessions.entries()) {
+        if (
+          session.userId === rep.id || 
+          session.userId === `member-${rep.id}` || 
+          session.identifier === rep.employeeId ||
+          (rep.mobile && session.identifier === rep.mobile)
+        ) {
+          activeSessions.delete(tokenKey);
+        }
+      }
+    }
 
     logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Updated Sales Representative: ${rep.name} (${rep.employeeId})`, getClientIp(req));
     saveDatabase(db);
@@ -1907,7 +1922,7 @@ export function createCrmRouter(
     }
 
     if (customer.status === 'inactive') {
-      return res.status(403).json({ error: 'Invalid Session' });
+      return res.status(401).json({ error: 'Invalid ID or password' });
     }
 
     if (!customer.isVerified) {
@@ -1935,11 +1950,15 @@ export function createCrmRouter(
 
     customer.lastLogin = new Date().toISOString();
     const token = `cust-token-${customer.id}-${Date.now()}`;
+    registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile);
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
 
     // Get assigned sales rep info
-    const assignedRep = db.salesReps.find(r => r.id === customer.assignedSalesRepId);
+    const assignedRep = db.salesReps.find(r => 
+      r.id === customer.assignedSalesRepId || 
+      normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
+    );
 
     const { passwordHash: _, ...safeCustomer } = customer;
     return res.json({
@@ -1948,6 +1967,14 @@ export function createCrmRouter(
       customer: {
         ...safeCustomer,
       },
+      assignedRep: assignedRep ? {
+        id: assignedRep.id,
+        name: assignedRep.name,
+        employeeId: assignedRep.employeeId,
+        mobile: assignedRep.mobile,
+        whatsappNumber: assignedRep.whatsappNumber,
+        status: assignedRep.status
+      } : null,
       assignedSalesRep: assignedRep
     });
   });
@@ -2330,7 +2357,7 @@ export function createCrmRouter(
     }
 
     if (rep.status === 'inactive') {
-      return res.status(403).json({ error: 'Invalid Session' });
+      return res.status(401).json({ error: 'Invalid ID or password' });
     }
 
     const token = `rep-token-${rep.id}-${Date.now()}`;
@@ -2421,7 +2448,7 @@ export function createCrmRouter(
       }
 
       if (matchedRep.status === 'inactive') {
-        return res.status(403).json({ error: 'Invalid Session' });
+        return res.status(401).json({ error: 'Invalid ID or password' });
       }
 
       const token = `member-rep-token-${matchedRep.id}-${Date.now()}`;
@@ -2475,7 +2502,7 @@ export function createCrmRouter(
         }
 
         if (customer.status === 'inactive') {
-          return res.status(403).json({ error: 'Invalid Session' });
+          return res.status(401).json({ error: 'Invalid ID or password' });
         }
 
         customer.lastLogin = new Date().toISOString();
@@ -2526,7 +2553,7 @@ export function createCrmRouter(
     }
 
     if (member.status === 'inactive') {
-      return res.status(403).json({ error: 'Invalid Session' });
+      return res.status(401).json({ error: 'Invalid ID or password' });
     }
 
     // If member is a sales rep, synchronize with salesReps
@@ -2573,14 +2600,31 @@ export function createCrmRouter(
       if (!customer || customer.status === 'inactive') {
         return res.json({ valid: false, reason: 'customer_deleted_or_inactive' });
       }
+      const assignedRep = db.salesReps.find(r => 
+        r.id === customer.assignedSalesRepId || 
+        normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
+      );
+      const isRepInactive = Boolean(assignedRep && assignedRep.status === 'inactive');
+
       return res.json({ 
         valid: true, 
         customer: { 
           id: customer.id, 
           fullName: customer.fullName, 
           shopName: customer.shopName, 
-          status: customer.status 
-        } 
+          status: customer.status,
+          assignedSalesRepId: customer.assignedSalesRepId,
+          referenceId: customer.referenceId
+        },
+        assignedRep: assignedRep ? {
+          id: assignedRep.id,
+          name: assignedRep.name,
+          employeeId: assignedRep.employeeId,
+          mobile: assignedRep.mobile,
+          whatsappNumber: assignedRep.whatsappNumber,
+          status: assignedRep.status
+        } : null,
+        isRepInactive
       });
     }
 
@@ -2885,7 +2929,21 @@ export function createCrmRouter(
     let assignedRep: SalesRepresentative | undefined;
 
     if (customer) {
-      assignedRep = db.salesReps.find(r => r.id === customer!.assignedSalesRepId);
+      if (customer.status === 'inactive') {
+        return res.status(403).json({ error: 'Your customer account is currently inactive. Please contact administration.' });
+      }
+      assignedRep = db.salesReps.find(r => 
+        r.id === customer!.assignedSalesRepId ||
+        normalizeMobile(r.mobile) === normalizeMobile(customer!.referenceId)
+      );
+
+      if (assignedRep && assignedRep.status === 'inactive') {
+        return res.status(403).json({ 
+          error: `Ordering is temporarily paused because your assigned sales representative (${assignedRep.name}) is currently inactive. Please contact administration to reactivate ordering privileges.`,
+          repInactive: true,
+          repName: assignedRep.name
+        });
+      }
     }
 
     // Fallback to first active rep if no assigned rep found
@@ -4149,7 +4207,22 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Customer not found.' });
     }
 
-    const assignedRep = db.salesReps.find(r => r.id === customer.assignedSalesRepId) || defaultSalesReps[0];
+    if (customer.status === 'inactive') {
+      return res.status(403).json({ error: 'Your customer account is currently inactive. Please contact administration.' });
+    }
+
+    const assignedRep = db.salesReps.find(r => 
+      r.id === customer.assignedSalesRepId || 
+      normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
+    ) || defaultSalesReps[0];
+
+    if (assignedRep && assignedRep.status === 'inactive') {
+      return res.status(403).json({ 
+        error: `Ordering is temporarily paused because your assigned sales representative (${assignedRep.name}) is currently inactive. Please contact your sales representative or admin to reactivate ordering privileges.`,
+        repInactive: true,
+        repName: assignedRep.name
+      });
+    }
 
     const finalInstructions = shareInstructions && String(shareInstructions).trim() 
       ? String(shareInstructions).trim() 
@@ -6687,6 +6760,15 @@ export function createCrmRouter(
     }
 
     customer.status = status === 'inactive' ? 'inactive' : 'active';
+
+    if (customer.status === 'inactive') {
+      for (const [tokenKey, session] of activeSessions.entries()) {
+        if (session.userId === customer.id || session.identifier === customer.mobile) {
+          activeSessions.delete(tokenKey);
+        }
+      }
+    }
+
     const actor = editorName || 'Admin';
     const actorRole = (editorRole === 'sales_rep' ? 'sales_rep' : 'super_admin') as any;
     logAudit(db, actor, actorRole, 'ADMIN_ACTION', `Customer ${customer.fullName} (${customer.shopName}) marked ${customer.status}`, getClientIp(req));
