@@ -1685,9 +1685,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     <Target className="w-4 h-4 text-amber-500" />
                     <span>Monthly Sales Targets & Performance Achievements</span>
                   </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Track your monthly progress, achievements, and pending goals dynamically.
-                  </p>
                 </div>
 
                 {/* Month Dropdown Filter */}
@@ -3556,9 +3553,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   <Key className="w-5 h-5 text-amber-500" />
                   <span>Representative Account & Password Settings</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Manage your personal credentials, view your assigned reference ID, and update your login password.
-                </p>
               </div>
 
               {/* Rep Info Summary Card */}

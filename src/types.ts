@@ -602,6 +602,8 @@ export interface SalesRepresentative {
   monthlyAmountTarget?: number;
   photoUrl?: string;
   avatarUrl?: string;
+  canPlaceDirectFactoryOrder?: boolean;
+  canPlaceCustomOrder?: boolean;
   createdAt: string;
 }
 
@@ -668,6 +670,13 @@ export interface OrderItem {
   quantity: string | number;
   unit?: string;
   notes?: string;
+  // Universal Item Attributes
+  wattage?: string;
+  shape?: string;
+  bodyColor?: string;
+  reflectorColor?: string;
+  cct?: string;
+  driverType?: string;
   // Item-Level Checklists & Quantity Ledger
   checked?: boolean;
   onHold?: boolean;
@@ -704,6 +713,13 @@ export interface InquiryItemRow {
   itemType?: 'Finish' | 'SKD' | string;
   quantity: number | string;
   unit?: string;
+  // Universal Item Attributes
+  wattage?: string;
+  shape?: string;
+  bodyColor?: string;
+  reflectorColor?: string;
+  cct?: string;
+  driverType?: string;
   status?: 'active' | 'rejected';
   rejected?: boolean;
   rejectionReason?: string;
@@ -718,6 +734,7 @@ export interface OrderRecord {
   shopName?: string;
   customerMobile: string;
   customerCity?: string;
+  customerAddress?: string;
   city?: string;
   salesRepId: string;
   salesRepName: string;
@@ -748,6 +765,7 @@ export interface OrderRecord {
   orderSource?: 'PRODUCTION' | 'DIRECT_SKD';
   createdAt: string;
   updatedAt?: string;
+  completedAt?: string;
 
   // Enterprise Workflow Extensions
   masterOrderId?: string;
@@ -958,6 +976,8 @@ export interface MemberUser {
   plainPassword?: string;
   photoUrl?: string;
   avatarUrl?: string;
+  canPlaceDirectFactoryOrder?: boolean;
+  canPlaceCustomOrder?: boolean;
   createdAt: string;
   lastLogin?: string;
 }

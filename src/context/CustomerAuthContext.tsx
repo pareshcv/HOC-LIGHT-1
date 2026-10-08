@@ -394,14 +394,17 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         localStorage.setItem('hoc_admin_user', JSON.stringify(member));
         window.location.hash = '#admin';
       } else if (mRole === 'SALES_REPRESENTATIVE') {
-        const repData = rep || {
-          id: member.id,
-          employeeId: member.memberId,
-          name: member.name,
-          mobile: member.mobile,
-          email: member.email || '',
-          city: 'Surat',
-          status: 'active'
+        const repData: SalesRepresentative = {
+          ...(rep || {}),
+          id: rep?.id || member.id,
+          employeeId: rep?.employeeId || member.memberId,
+          name: rep?.name || member.name,
+          mobile: rep?.mobile || member.mobile,
+          email: rep?.email || member.email || '',
+          city: rep?.city || 'Surat',
+          status: rep?.status || 'active',
+          canPlaceDirectFactoryOrder: rep?.canPlaceDirectFactoryOrder ?? member.canPlaceDirectFactoryOrder ?? false,
+          canPlaceCustomOrder: rep?.canPlaceCustomOrder ?? member.canPlaceCustomOrder ?? true
         };
         setSalesRepUser(repData);
         localStorage.setItem('hoc_rep_token', token);

@@ -9,15 +9,15 @@
       "categoryName": "LED Panels",
       "shortDescription": "Ultra-slim die-cast architectural LED panel with 125 lm/W and strip SMD technology.",
       "description": "The 101 Slim Classic Panel delivers uniform diffuse illumination engineered for premium residential, commercial and corporate ceilings. Manufactured with high-purity aluminium die-casting for superior thermal dissipation and extended LED lifespan.",
-      "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
+      "mainImage": "/uploads/101_main_1791452189511_ok44xy.svg",
       "images": [
-        "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20"
+        "/uploads/101_img1_1791452189512_jrkyjp.svg"
       ],
       "status": "active",
       "featured": true,
       "displayOrder": 1,
-      "wattage": "8W / 15W / 22W",
-      "cct": "3K / 4K / 6K / 3IN1",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "8W",
@@ -65,16 +65,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round / Square"
-        },
-        {
           "name": "LED Type",
           "value": "Strip (SMD)"
-        },
-        {
-          "name": "Body Color",
-          "value": "White"
         },
         {
           "name": "Beam Angle",
@@ -83,10 +75,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF / LPF"
         },
         {
           "name": "Brightness",
@@ -103,11 +91,75 @@
       "viewsCount": 142,
       "enquiriesCount": 28,
       "createdAt": "2026-01-10T10:00:00Z",
-      "updatedAt": "2026-01-10T10:00:00Z",
+      "updatedAt": "2026-10-08T09:36:29.512Z",
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "showShortDescription": true,
+      "showDescription": true,
+      "showVariantsTable": true,
+      "showTechSpecsTable": true,
+      "showHighlightsCards": true,
+      "showWhatsAppButton": true,
+      "showDirectPhoneButton": true,
+      "showEmailQuoteButton": true,
+      "showFactorySupplyNotice": true,
+      "factorySupplyNoticeText": "We manufacture in Surat and supply architectural & commercial LED luminaires across India. Custom finishes, OEM laser marking, and SKD knocked-down supply available on request.",
+      "showQualitySeals": true,
+      "showQualitySeal1": true,
+      "qualitySealText1": "Up to 4KV Surge",
+      "qualitySealSubtext1": "High voltage protection",
+      "qualitySealIcon1": "shield",
+      "showQualitySeal2": true,
+      "qualitySealText2": "130 Lumens/Watt",
+      "qualitySealSubtext2": "High efficiency output",
+      "qualitySealIcon2": "zap",
+      "showVariantCustomizer": true,
+      "showQuantitySelector": true,
+      "whatsAppButtonText": "",
+      "directPhoneButtonText": "",
+      "emailQuoteButtonText": "",
+      "descriptionTitle": "Product Overview & Description",
+      "factorySupplyNoticeTitle": "Factory Direct Supply & OEM SKD Advantage",
+      "featuresTitle": "Key Technical Features",
+      "applicationsTitle": "Recommended Applications",
+      "variantsTableTitle": "Model Dimensions & Available Variants",
+      "variantsTableSubtitle": "Catalogue Matrix",
+      "techSpecsTitle": "Specifications & Materials",
+      "showSkdNotice": true,
+      "skdNoticeTitle": "Factory Direct Supply & OEM Customization",
+      "skdNoticeText": "",
+      "showRelatedProducts": true,
+      "relatedProductsTitle": "",
+      "customBlocks": [],
+      "skdMoq": "50 Sets",
+      "housingMoq": "50 Pcs",
+      "isTopSearched": false,
+      "isCustomerPick": false,
+      "isTopInquired": false,
+      "isTopMoving": false,
+      "shape": "",
+      "showShapeOption": false,
+      "showBodyColorOption": true,
+      "showReflectorOption": true,
+      "showWattageOption": true,
+      "showCctOption": true,
+      "showDriverOption": true,
+      "ledType": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "beamAngle": "",
+      "cri": "",
+      "driverOption": "",
+      "brightness": "130 Lumens Per Watt",
+      "bodyMaterial": "Aluminium Die-Casting",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-102",
@@ -125,8 +177,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 2,
-      "wattage": "12W / 18W / 24W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tuneable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "12W",
@@ -174,16 +226,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "Aluminium PCB (SMD)"
-        },
-        {
-          "name": "Body Color",
-          "value": "White / Black"
         },
         {
           "name": "Beam Angle",
@@ -192,10 +236,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -216,7 +256,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-103",
@@ -234,8 +284,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 3,
-      "wattage": "12W / 18W / 24W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tuneable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "12W",
@@ -283,16 +333,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "Aluminium PCB (SMD)"
-        },
-        {
-          "name": "Body Color",
-          "value": "White / Black"
         },
         {
           "name": "Beam Angle",
@@ -301,10 +343,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -325,7 +363,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-152-eco",
@@ -343,8 +391,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 4,
-      "wattage": "8W / 15W / 22W",
-      "cct": "3K / 4K / 6K",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "8W",
@@ -392,16 +440,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round / Square"
-        },
-        {
           "name": "LED Type",
           "value": "Strip (SMD)"
-        },
-        {
-          "name": "Body Color",
-          "value": "White"
         },
         {
           "name": "Beam Angle",
@@ -410,10 +450,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF / LPF"
         },
         {
           "name": "Brightness",
@@ -434,7 +470,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-152-prem",
@@ -452,8 +498,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 5,
-      "wattage": "15W / 22W",
-      "cct": "3K / 4K / 6K",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "15W",
@@ -494,16 +540,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "Strip (SMD)"
-        },
-        {
-          "name": "Body Color",
-          "value": "White"
         },
         {
           "name": "Beam Angle",
@@ -512,10 +550,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF / LPF"
         },
         {
           "name": "Brightness",
@@ -536,7 +570,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-3w-striker",
@@ -554,8 +598,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 6,
-      "wattage": "3W",
-      "cct": "3K / 4K / 3IN1",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "3W",
@@ -589,16 +633,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "DOB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Matt Black"
         },
         {
           "name": "Beam Angle",
@@ -627,7 +663,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-502",
@@ -645,8 +691,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 7,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -701,16 +747,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "Aluminium PCB (SMD)"
-        },
-        {
-          "name": "Body Color",
-          "value": "White / Black"
         },
         {
           "name": "Beam Angle",
@@ -719,10 +757,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -743,7 +777,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-203",
@@ -761,8 +805,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 8,
-      "wattage": "6W / 10W / 20W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tuneable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "6W",
@@ -810,20 +854,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Rectangle"
-        },
-        {
           "name": "LED Type",
           "value": "Aluminium PCB (SMD)"
-        },
-        {
-          "name": "Body Color",
-          "value": "White / Black"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "White / Black / Copper"
         },
         {
           "name": "Beam Angle",
@@ -832,10 +864,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -856,7 +884,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-203fd",
@@ -874,8 +912,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 9,
-      "wattage": "2W / 4W / 8W / 18W",
-      "cct": "3K / 4K / 5K / 6K (2W, 4W) / 4K (8W, 18W)",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "2W",
@@ -930,20 +968,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Square / Rectangle"
-        },
-        {
           "name": "LED Type",
           "value": "Aluminium PCB (SMD)"
-        },
-        {
-          "name": "Body Color",
-          "value": "White / Black"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "White / Black / WH+BK"
         },
         {
           "name": "Beam Angle",
@@ -952,10 +978,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -976,7 +998,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-204",
@@ -994,8 +1026,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 10,
-      "wattage": "7W / 12W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -1036,20 +1068,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "White / Black"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "Honeycomb"
         },
         {
           "name": "Beam Angle",
@@ -1058,10 +1078,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -1082,7 +1098,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-205",
@@ -1100,8 +1126,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 11,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -1149,16 +1175,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "White / Black"
         },
         {
           "name": "Beam Angle",
@@ -1167,10 +1185,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -1191,7 +1205,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-205-btn",
@@ -1209,8 +1233,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 12,
-      "wattage": "3W",
-      "cct": "3K / 4K / 3IN1",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "3W",
@@ -1244,16 +1268,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "DOB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Matt Black / Gun Black / White / Copper"
         },
         {
           "name": "Beam Angle",
@@ -1282,7 +1298,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-205c",
@@ -1300,8 +1326,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 13,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -1349,20 +1375,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "White / Black"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "Gun Black / Copper"
         },
         {
           "name": "Beam Angle",
@@ -1371,10 +1385,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -1395,7 +1405,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-206",
@@ -1413,8 +1433,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 14,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 (7W) | Tunable (12W/18W)",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -1462,16 +1482,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "White / Black"
         },
         {
           "name": "Beam Angle",
@@ -1480,10 +1492,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -1504,7 +1512,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-208-reg",
@@ -1522,8 +1540,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 15,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -1564,20 +1582,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "White"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "White / Black"
         },
         {
           "name": "Beam Angle",
@@ -1586,10 +1592,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -1610,7 +1612,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-208-trimless",
@@ -1628,8 +1640,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 16,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -1670,20 +1682,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "White"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "White / Black"
         },
         {
           "name": "Beam Angle",
@@ -1692,10 +1692,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -1716,7 +1712,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-209",
@@ -1734,8 +1740,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 17,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -1783,20 +1789,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "White / Black"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "Gun Black / Matt Black / White / Gold / Copper"
         },
         {
           "name": "Beam Angle",
@@ -1805,10 +1799,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -1829,7 +1819,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-210-lens",
@@ -1847,8 +1847,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 18,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -1896,20 +1896,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "White / Black"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "Gun Black / Gold / Copper"
         },
         {
           "name": "Beam Angle",
@@ -1918,10 +1906,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF / LPF"
         },
         {
           "name": "Brightness",
@@ -1942,7 +1926,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-210-3w",
@@ -1960,8 +1954,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 19,
-      "wattage": "3W",
-      "cct": "3K / 4K / 3IN1",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "3W",
@@ -1995,20 +1989,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "DOB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Black"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "Gun Black"
         },
         {
           "name": "Beam Angle",
@@ -2037,7 +2019,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-210-30w",
@@ -2055,8 +2047,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 20,
-      "wattage": "30W",
-      "cct": "3K / 4K / 5K / 6K",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "30W",
@@ -2090,20 +2082,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Black / White"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "Matt Black / Matt White"
         },
         {
           "name": "Beam Angle",
@@ -2112,10 +2092,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF"
         },
         {
           "name": "Brightness",
@@ -2136,7 +2112,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-210-ip65",
@@ -2154,8 +2140,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 21,
-      "wattage": "12W / 18W",
-      "cct": "3K / 4K / 5K / 6K",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "12W",
@@ -2196,20 +2182,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Black / White"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "Gun Black"
         },
         {
           "name": "Beam Angle",
@@ -2218,10 +2192,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF"
         },
         {
           "name": "Brightness",
@@ -2242,7 +2212,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-210l",
@@ -2260,8 +2240,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 22,
-      "wattage": "10W/20W / 24W/30W / 40W/50W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "10W/20W",
@@ -2309,20 +2289,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Black / White"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "Metal Silver Reflector"
         },
         {
           "name": "Beam Angle",
@@ -2331,10 +2299,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF"
         },
         {
           "name": "Brightness",
@@ -2355,7 +2319,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-213",
@@ -2373,8 +2347,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 23,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -2422,20 +2396,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Black / White"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "Gun Black / White / Gold"
         },
         {
           "name": "Beam Angle",
@@ -2444,10 +2406,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -2468,7 +2426,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-214",
@@ -2486,8 +2454,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 24,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -2535,16 +2503,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Gun Black / Matt Black / White / White+Black"
         },
         {
           "name": "Beam Angle",
@@ -2553,10 +2513,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -2577,7 +2533,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-214l",
@@ -2595,8 +2561,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 25,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -2644,16 +2610,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Black / White"
         },
         {
           "name": "Beam Angle",
@@ -2662,10 +2620,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -2686,7 +2640,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-217",
@@ -2704,8 +2668,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 26,
-      "wattage": "7W / 12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 (7W) | Tunable (12W/18W)",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "7W",
@@ -2753,20 +2717,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Black / White"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "Gun Black"
         },
         {
           "name": "Beam Angle",
@@ -2775,10 +2727,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -2799,7 +2747,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-218",
@@ -2817,8 +2775,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 27,
-      "wattage": "12W / 18W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "12W",
@@ -2859,20 +2817,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Black / White"
-        },
-        {
-          "name": "Reflector Color",
-          "value": "Gun Black"
         },
         {
           "name": "Beam Angle",
@@ -2881,10 +2827,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -2905,7 +2847,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-219",
@@ -2923,8 +2875,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 28,
-      "wattage": "10W / 20W / 30W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable (10W, 20W) | 3K/4K/5K/6K (30W)",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "10W",
@@ -2972,16 +2924,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "White"
         },
         {
           "name": "Beam Angle",
@@ -2990,10 +2934,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -3014,7 +2954,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-221",
@@ -3032,8 +2982,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 29,
-      "wattage": "3W",
-      "cct": "3K / 4K",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "3W",
@@ -3067,16 +3017,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Matt Black / Gun Black / White / Copper"
         },
         {
           "name": "Beam Angle",
@@ -3085,10 +3027,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "LPF"
         },
         {
           "name": "Brightness",
@@ -3109,7 +3047,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-222",
@@ -3127,8 +3075,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 30,
-      "wattage": "12W RD / 12W SQ / 12W*2",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 / Tunable",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "12W RD",
@@ -3176,16 +3124,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round / Square / Rectangle"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "White"
         },
         {
           "name": "Beam Angle",
@@ -3194,10 +3134,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF/LPF/PHILIPS/B.A.G/FULHAMS/EAGLERISE"
         },
         {
           "name": "Brightness",
@@ -3218,7 +3154,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-503",
@@ -3236,8 +3182,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 31,
-      "wattage": "10W / 20W / 30W",
-      "cct": "3K / 4K / 5K / 6K / 3IN1 (10W, 20W) | 3K/4K/5K/6K (30W)",
+      "wattage": "",
+      "cct": "",
       "variants": [
         {
           "watt": "10W",
@@ -3285,16 +3231,8 @@
       ],
       "specifications": [
         {
-          "name": "Shape",
-          "value": "Round"
-        },
-        {
           "name": "LED Type",
           "value": "COB Chip"
-        },
-        {
-          "name": "Body Color",
-          "value": "Black / White"
         },
         {
           "name": "Beam Angle",
@@ -3303,10 +3241,6 @@
         {
           "name": "CRI",
           "value": "≥ 80"
-        },
-        {
-          "name": "Driver Option",
-          "value": "HPF / LPF"
         },
         {
           "name": "Brightness",
@@ -3327,7 +3261,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-driver-flicker-free",
@@ -3345,8 +3289,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 32,
-      "wattage": "4W to 50W",
-      "driverOption": "Isolated / Non-Isolated / 3in1 ISO",
+      "wattage": "",
+      "driverOption": "",
       "features": [
         "High Voltage Immunity 100-440V",
         "True Flicker-Free Zero Strobe Circuitry",
@@ -3526,7 +3470,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "cct": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-driver-smart-prem",
@@ -3544,8 +3498,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 33,
-      "wattage": "5-15W / 7-18W",
-      "driverOption": "Isolated Smart CCT Driver",
+      "wattage": "",
+      "driverOption": "",
       "remoteControl": "Infrared + Bluetooth Remote Control",
       "mobileApp": "eWeLink (Available for Android and iOS)",
       "pairingTechnology": "Bluetooth",
@@ -3646,7 +3600,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "cct": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-driver-smart-eco",
@@ -3664,8 +3628,8 @@
       "status": "active",
       "featured": false,
       "displayOrder": 34,
-      "wattage": "8-24W",
-      "driverOption": "Non-Isolated Smart Driver",
+      "wattage": "",
+      "driverOption": "",
       "remoteControl": "Bluetooth Remote Control",
       "mobileApp": "LampSmart Pro (Available for Android and iOS)",
       "pairingTechnology": "Bluetooth",
@@ -3752,7 +3716,17 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "cct": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-strip-light",
@@ -3770,7 +3744,7 @@
       "status": "active",
       "featured": true,
       "displayOrder": 35,
-      "wattage": "20-24Watt Per Meter",
+      "wattage": "",
       "brightness": "26-28 Lumens Out-Put",
       "cri": "≥ 80",
       "features": [
@@ -3902,7 +3876,18 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "cct": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     },
     {
       "id": "prod-power-supply",
@@ -3920,7 +3905,7 @@
       "status": "active",
       "featured": true,
       "displayOrder": 36,
-      "wattage": "36W to 400W",
+      "wattage": "",
       "features": [
         "HIGH EFFICIENCY & STABLE POWER OUTPUT",
         "COMPACT & SPACE SAVING DESIGN",
@@ -4041,7 +4026,18 @@
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
-      "hasHousingOnly": true
+      "hasHousingOnly": true,
+      "shape": "",
+      "bodyColor": "",
+      "reflectorColor": "",
+      "cct": "",
+      "driverOption": "",
+      "availableShapes": [],
+      "availableBodyColors": [],
+      "availableReflectorColors": [],
+      "availableWattages": [],
+      "availableCcts": [],
+      "availableDrivers": []
     }
   ],
   "categories": [
@@ -4705,9 +4701,162 @@
       "plainPassword": "test_supriya4"
     }
   ],
-  "orders": [],
+  "orders": [
+    {
+      "id": "OD0602081026_001",
+      "masterOrderId": "OD0602081026_001",
+      "customerId": "test_paresh1",
+      "customerName": "Nimisha",
+      "customerShopName": "Lumix Illumination",
+      "customerMobile": "9800010001",
+      "customerCity": "Surat",
+      "customerAddress": "Shop 12, Golden Point Commercial Hub, Ring Road",
+      "salesRepId": "rep-1",
+      "salesRepName": "Field Representative",
+      "salesRepMobile": "9978771770",
+      "referenceId": "9978771770",
+      "items": [
+        {
+          "productName": "Down light",
+          "modelNumber": "102",
+          "variant": "18w bk 4k",
+          "quantity": 100,
+          "unit": "Pcs",
+          "isRejected": false,
+          "status": "active",
+          "id": "item-OD0602081026_001-1",
+          "checked": true,
+          "orderedQuantity": 100,
+          "acceptedQuantity": 100,
+          "balanceQuantity": 0,
+          "producedQuantity": 0,
+          "qcPassedQuantity": 0,
+          "packedQuantity": 0,
+          "dispatchedQuantity": 0,
+          "billedQuantity": 0
+        },
+        {
+          "productName": "Cob",
+          "modelNumber": "209",
+          "variant": "12w bk bk 4k",
+          "quantity": 100,
+          "unit": "Pcs",
+          "isRejected": false,
+          "status": "active",
+          "id": "item-OD0602081026_001-2",
+          "checked": true,
+          "orderedQuantity": 100,
+          "acceptedQuantity": 100,
+          "balanceQuantity": 0,
+          "producedQuantity": 0,
+          "qcPassedQuantity": 0,
+          "packedQuantity": 0,
+          "dispatchedQuantity": 0,
+          "billedQuantity": 0
+        }
+      ],
+      "totalQuantity": "200 Units",
+      "totalOrderedQty": 200,
+      "totalDeliverableQty": 200,
+      "acceptedQuantity": 200,
+      "readyStockQty": 0,
+      "toManufactureQty": 200,
+      "orderStatus": "pending",
+      "date": "08/10/2026",
+      "time": "06:02 am",
+      "createdAt": "2026-10-08T00:32:08.995Z",
+      "piRequired": false,
+      "piStatus": "PI_NOT_REQUIRED",
+      "factoryStage": "order_confirmed",
+      "billingStatus": "NOT_TRIGGERED",
+      "approvalPendingStatus": "NONE",
+      "deliveryTimeline": 1,
+      "emergencyProduction": false,
+      "dueDate": "2026-10-09",
+      "orderAuditTrail": [
+        {
+          "id": "ev-1791419529018-103",
+          "stage": "ORDER_PLACED",
+          "title": "Direct Factory Order Placed",
+          "description": "Direct Factory Order OD0602081026_001 placed by Sales Representative. Client: Lumix Illumination (Surat). PI Decision: Direct to Factory Floor. [Ready: 0, Fresh: 200, Total: 200]",
+          "timestamp": "2026-10-08T00:32:09.018Z",
+          "formattedDate": "08/10/2026 06:02 am",
+          "actorName": "Sales Representative",
+          "actorRole": "MAIN_ADMIN",
+          "metadata": {
+            "isPiRequired": false,
+            "factoryInstructions": "",
+            "readyQty": 0,
+            "prodQty": 200,
+            "totalQty": 200,
+            "client": "Lumix Illumination"
+          }
+        }
+      ],
+      "stockJvRecords": [],
+      "holdHistory": [],
+      "orderType": "FINISHED",
+      "deliveryParts": [],
+      "factoryPhotos": [],
+      "piRevisions": [],
+      "modificationRequests": [],
+      "auditTrail": [],
+      "priorityStatus": "NORMAL",
+      "materialStatus": "PENDING"
+    }
+  ],
   "otpLogs": [],
   "auditLogs": [
+    {
+      "id": "audit-1791451985129-156",
+      "date": "08/10/2026",
+      "time": "03:03 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login",
+      "ip": "103.238.108.249"
+    },
+    {
+      "id": "audit-1791450568678-561",
+      "date": "08/10/2026",
+      "time": "02:39 pm",
+      "user": "Paresh V (Head of Sales)",
+      "role": "sales_rep",
+      "action": "LOGIN",
+      "details": "Member Login: Paresh V (Head of Sales) (SALES_REPRESENTATIVE)",
+      "ip": "2402:a00:173:23e:e449:5e9c:f551:822"
+    },
+    {
+      "id": "audit-1791450261359-865",
+      "date": "08/10/2026",
+      "time": "02:34 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login",
+      "ip": "2402:a00:173:23e:e449:5e9c:f551:822"
+    },
+    {
+      "id": "audit-1791445611193-964",
+      "date": "08/10/2026",
+      "time": "01:16 pm",
+      "user": "Kishore Patel (Factory Head)",
+      "role": "factory_manager",
+      "action": "LOGIN",
+      "details": "Member Login: Kishore Patel (Factory Head) (FACTORY_MANAGER)",
+      "ip": "2402:a00:173:23e:e449:5e9c:f551:822"
+    },
+    {
+      "id": "audit-1791419529018-829",
+      "date": "08/10/2026",
+      "time": "06:02 am",
+      "user": "Sales Representative",
+      "role": "super_admin",
+      "action": "ORDER_PLACED",
+      "details": "Direct Factory Order OD0602081026_001 placed for Lumix Illumination (200 units)",
+      "ip": "150.107.232.204"
+    },
     {
       "id": "audit-1791196125427-995",
       "date": "05/10/2026",
@@ -4929,12 +5078,25 @@
     }
   ],
   "orderRequests": [],
-  "notifications": [],
+  "notifications": [
+    {
+      "id": "notif-1791419529018-49",
+      "recipientRole": "FACTORY_MANAGER",
+      "title": "New Direct Factory Order: OD0602081026_001",
+      "message": "Direct factory order for Lumix Illumination. Fresh production needed: 200 pcs (Ready stock: 0 pcs).",
+      "type": "factory",
+      "masterOrderId": "OD0602081026_001",
+      "read": false,
+      "createdAt": "2026-10-08T00:32:08.995Z"
+    }
+  ],
   "materialRequests": [],
   "stockGeneral": [],
   "stockJvRecords": [],
   "approvalRequests": [],
-  "orderCounters": {},
+  "orderCounters": {
+    "2026": 1
+  },
   "compatibilityRules": [
     {
       "id": "rule-1790707108582-483",
@@ -4970,7 +5132,7 @@
         ],
         "isActive": true,
         "createdAt": "2026-10-03T05:37:07.130Z",
-        "updatedAt": "2026-10-03T21:25:37.617Z"
+        "updatedAt": "2026-10-08T09:34:51.250Z"
       },
       {
         "id": "rule-1791005750871-666",
@@ -5039,7 +5201,7 @@
         "notes": "3 in 1 CCT strictly requires 3 In 1 Driver",
         "isActive": true,
         "createdAt": "2026-09-30T15:39:27.583Z",
-        "updatedAt": "2026-09-30T15:39:27.583Z"
+        "updatedAt": "2026-10-08T09:34:06.209Z"
       },
       {
         "id": "cct-drv-smart",
@@ -5050,7 +5212,7 @@
         "notes": "Smart Tuneable CCT strictly requires Smart Driver",
         "isActive": true,
         "createdAt": "2026-09-30T15:39:27.583Z",
-        "updatedAt": "2026-09-30T15:39:27.583Z"
+        "updatedAt": "2026-10-08T09:34:21.353Z"
       }
     ]
   }

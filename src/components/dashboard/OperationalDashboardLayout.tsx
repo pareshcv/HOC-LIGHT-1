@@ -4,7 +4,8 @@ import {
   Menu, 
   X, 
   RefreshCw, 
-  LogOut 
+  LogOut,
+  Scan 
 } from 'lucide-react';
 import { DynamicBrandLogo } from '../logos/DynamicBrandLogo';
 
@@ -28,6 +29,7 @@ export interface OperationalDashboardLayoutProps {
   onLogout?: () => void;
   syncing?: boolean;
   embeddedInAdmin?: boolean;
+  onScanClick?: () => void;
   children: React.ReactNode;
 }
 
@@ -44,6 +46,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
   onLogout,
   syncing = false,
   embeddedInAdmin = false,
+  onScanClick,
   children
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -71,6 +74,15 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
         </div>
 
         <div className="flex items-center gap-2">
+          {onScanClick && (
+            <button
+              onClick={onScanClick}
+              className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-lg text-xs flex items-center gap-1 cursor-pointer shadow-xs"
+            >
+              <Scan className="w-3.5 h-3.5" />
+              <span>Scan QR</span>
+            </button>
+          )}
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             className="p-1.5 rounded-lg text-slate-300 hover:text-white cursor-pointer"
@@ -119,6 +131,16 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
               <p className="text-[10px] text-slate-400 truncate">Ref: +91 {userMobile}</p>
             </div>
           </div>
+
+          {onScanClick && (
+            <button
+              onClick={onScanClick}
+              className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl flex items-center justify-center gap-2 text-xs transition-all shadow-xs cursor-pointer"
+            >
+              <Scan className="w-4 h-4" />
+              <span>Scan Packing Slip QR</span>
+            </button>
+          )}
 
           {/* Navigation Items */}
           <nav className="space-y-1">

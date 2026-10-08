@@ -38,6 +38,7 @@ import {
   Lock
 } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
 import { useWishlist, CartTargetCustomer } from '../context/WishlistContext';
 import { ShareProductModal } from '../components/ShareProductModal';
 import { SelectCustomerForCartModal } from '../components/SelectCustomerForCartModal';
@@ -96,16 +97,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
   const availableModesCount = [allowFinished, allowSkd, allowHousing].filter(Boolean).length;
 
-  // Dynamic available options computed for this product
+  // Dynamic available options computed for this product strictly from catalogue data (no hardcoded presets)
   const options = useMemo(() => {
     if (!product) {
       return {
-        shapes: ['Round', 'Square'],
-        bodyColors: ['White Body', 'Black Body'],
-        reflectorColors: ['Black Reflector', 'White Reflector', 'Gold Reflector'],
-        wattages: ['7W', '12W', '18W'],
-        ccts: ['3K CCT', '4K CCT', '6K CCT'],
-        drivers: ['HPF Driver', 'LPF Driver']
+        shapes: [],
+        bodyColors: [],
+        reflectorColors: [],
+        wattages: [],
+        ccts: [],
+        drivers: []
       };
     }
 
@@ -114,51 +115,51 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       ? product.availableShapes
       : (product.shape
           ? product.shape.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
-          : ['Round', 'Square']);
+          : []);
 
     // Body colors
     const bodyColors = (product.availableBodyColors && product.availableBodyColors.length > 0)
       ? product.availableBodyColors
       : (product.bodyColor 
-          ? product.bodyColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean).map(s => /body/i.test(s) ? s : `${s} Body`)
-          : ['White Body', 'Black Body']);
+          ? product.bodyColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
+          : []);
 
     // Reflector colors
     const reflectorColors = (product.availableReflectorColors && product.availableReflectorColors.length > 0)
       ? product.availableReflectorColors
       : (product.reflectorColor
-          ? product.reflectorColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean).map(s => /reflector/i.test(s) ? s : `${s} Reflector`)
-          : ['Black Reflector', 'White Reflector', 'Gold Reflector', 'Copper Reflector']);
+          ? product.reflectorColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
+          : []);
 
-    // Wattages
+    // Wattages (from explicit wattage or variant table matrix)
     const matrixWatts = product.variants ? product.variants.map(v => v.watt).filter((w): w is string => Boolean(w)) : [];
     const wattages = (product.availableWattages && product.availableWattages.length > 0)
       ? product.availableWattages
-      : (matrixWatts.length > 0
-          ? Array.from(new Set(matrixWatts))
-          : (product.wattage ? product.wattage.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : ['7W', '12W', '18W']));
+      : (product.wattage
+          ? product.wattage.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
+          : (matrixWatts.length > 0 ? Array.from(new Set(matrixWatts)) : []));
 
     // CCTs
     const ccts = (product.availableCcts && product.availableCcts.length > 0)
       ? product.availableCcts
       : (product.cct
-          ? product.cct.split(/[\/,]/).map(s => s.trim()).filter(Boolean).map(s => /cct|k\b/i.test(s) ? s : `${s} CCT`)
-          : ['3K CCT', '4K CCT', '6K CCT', '3IN1 Multi-CCT']);
+          ? product.cct.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
+          : []);
 
     // Drivers
     const drivers = (product.availableDrivers && product.availableDrivers.length > 0)
       ? product.availableDrivers
       : (product.driverOption
-          ? product.driverOption.split(/[\/,]/).map(s => s.trim()).filter(Boolean).map(s => /driver/i.test(s) ? s : `${s} Driver`)
-          : ['HPF Driver', 'LPF Driver', 'Philips Driver', 'Fulham Driver']);
+          ? product.driverOption.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
+          : []);
 
     return {
-      shapes: Array.from(new Set(shapes.length > 0 ? shapes : ['Round', 'Square'])),
-      bodyColors: Array.from(new Set(bodyColors.length > 0 ? bodyColors : ['White Body', 'Black Body'])),
-      reflectorColors: Array.from(new Set(reflectorColors.length > 0 ? reflectorColors : ['Black Reflector', 'White Reflector'])),
-      wattages: Array.from(new Set(wattages.length > 0 ? wattages.filter(Boolean) : ['7W', '12W', '18W'])),
-      ccts: Array.from(new Set(ccts.length > 0 ? ccts : ['3K CCT', '4K CCT', '6K CCT'])),
-      drivers: Array.from(new Set(drivers.length > 0 ? drivers : ['HPF Driver', 'LPF Driver']))
+      shapes: Array.from(new Set(shapes.filter(Boolean))),
+      bodyColors: Array.from(new Set(bodyColors.filter(Boolean))),
+      reflectorColors: Array.from(new Set(reflectorColors.filter(Boolean))),
+      wattages: Array.from(new Set(wattages.filter(Boolean))),
+      ccts: Array.from(new Set(ccts.filter(Boolean))),
+      drivers: Array.from(new Set(drivers.filter(Boolean)))
     };
   }, [product]);
 
@@ -266,9 +267,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     ) || null;
   }, [selectedCct, comprehensiveLogic.cctDriverRules]);
 
-  // Cascading Available CCTs: Intersection of Product CCTs + Model Rule + Wattage Rule
+  // Cascading Available CCTs: Intersection of Product CCTs + Model Rule + Wattage Rule (strictly empty if product has no CCT configured)
   const compatibleCcts = useMemo(() => {
-    const baseCcts = options.ccts && options.ccts.length > 0 ? options.ccts : Array.from(UNIVERSAL_CCTS);
+    const baseCcts = options.ccts && options.ccts.length > 0 ? options.ccts : [];
+    if (baseCcts.length === 0) return [];
     let filtered = baseCcts;
 
     // Apply Model -> CCT rule
@@ -280,7 +282,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           allowed.toLowerCase().includes(c.toLowerCase().split(' ')[0])
         )
       );
-      if (filtered.length === 0) filtered = activeModelCctRule.allowedCcts;
     }
 
     // Apply Wattage -> CCT rule
@@ -298,9 +299,10 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     return filtered.length > 0 ? filtered : baseCcts;
   }, [options.ccts, activeModelCctRule, activeWattRule]);
 
-  // Cascading Available Drivers: Intersection of Product Drivers + Model Rule + CCT Rule
+  // Cascading Available Drivers: Intersection of Product Drivers + Model Rule + CCT Rule (strictly empty if product has no driver configured)
   const compatibleDrivers = useMemo(() => {
-    const baseDrivers = options.drivers && options.drivers.length > 0 ? options.drivers : Array.from(UNIVERSAL_DRIVERS);
+    const baseDrivers = options.drivers && options.drivers.length > 0 ? options.drivers : [];
+    if (baseDrivers.length === 0) return [];
     let filtered = baseDrivers;
 
     // Apply Model -> Driver rule
@@ -312,7 +314,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           allowed.toLowerCase().includes(d.toLowerCase().split(' ')[0])
         )
       );
-      if (filtered.length === 0) filtered = activeModelDriverRule.allowedDrivers;
     }
 
     // Apply CCT -> Driver rule
@@ -428,8 +429,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const showBodyColor = product.showBodyColorOption !== false && options.bodyColors.length > 0;
   const showReflector = product.showReflectorOption !== false && options.reflectorColors.length > 0;
   const showWattage = product.showWattageOption !== false && options.wattages.length > 0;
-  const showCct = product.showCctOption !== false && options.ccts.length > 0;
-  const showDriver = product.showDriverOption !== false && options.drivers.length > 0;
+  const showCct = product.showCctOption !== false && compatibleCcts.length > 0;
+  const showDriver = product.showDriverOption !== false && compatibleDrivers.length > 0;
 
   const isHousingMode = manufacturingMode === 'housing';
   const isSkdMode = manufacturingMode === 'skd';
@@ -439,8 +440,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const activeWatt = selectedWattage || options.wattages[0] || '';
   const activeBody = selectedBodyColor || options.bodyColors[0] || '';
   const activeReflector = selectedReflector || options.reflectorColors[0] || '';
-  const activeCct = selectedCct || options.ccts[0] || '';
-  const activeDriver = selectedDriver || options.drivers[0] || '';
+  const activeCct = selectedCct || compatibleCcts[0] || '';
+  const activeDriver = selectedDriver || compatibleDrivers[0] || '';
 
   const is3In1Selected = /3in1|multi/i.test(activeCct);
 
@@ -1011,14 +1012,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </div>
 
             {/* Specifications Dropdowns Grid */}
-            {product.showVariantCustomizer !== false && (
+            {product.showVariantCustomizer !== false && (showShape || showBodyColor || showReflector || showWattage || showCct || showDriver) && (
               <div className="space-y-2 pt-3 border-t border-slate-100">
                 <span className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                   <Sliders className="w-3.5 h-3.5 text-slate-600" />
                   <span>Product Attributes & Options</span>
                 </span>
 
-                <div className="grid grid-cols-3 gap-2.5 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                   {/* Shape */}
                   {showShape && (
                     <div className="space-y-1">
@@ -2058,7 +2059,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             </h2>
           </div>
 
-          <div className="overflow-x-auto">
+          <MatrixScrollContainer minWidth="min-w-[480px]">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 text-slate-500 bg-slate-50">
@@ -2117,7 +2118,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 })}
               </tbody>
             </table>
-          </div>
+          </MatrixScrollContainer>
         </div>
       )}
 

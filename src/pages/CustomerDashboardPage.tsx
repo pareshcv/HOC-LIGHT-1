@@ -974,9 +974,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
             <div className="max-w-xl mx-auto space-y-4">
               <div>
                 <h3 className="font-bold text-slate-900 text-base">Submit Quick Order Request</h3>
-                <p className="text-xs text-slate-500">
-                  This request will be automatically dispatched to {assignedRep?.name || currentUser.assignedSalesRepName} with full commercial shop details.
-                </p>
               </div>
 
               {/* Inactive Sales Representative Notice */}
@@ -1071,13 +1068,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                   />
                 </div>
 
-                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-1">
-                  <p className="font-bold text-amber-900 text-xs">Dynamic Routing Guarantee:</p>
-                  <p className="text-[11px] text-amber-800">
-                    Your shop ({currentUser.shopName}) is permanently linked to Sales Rep <strong>{assignedRep?.name || currentUser.assignedSalesRepName}</strong> ({currentUser.referenceId}). This order will route directly to their WhatsApp and CRM dashboard.
-                  </p>
-                </div>
-
                 <button
                   type="submit"
                   disabled={isOrderingBlockedDueToRep || orderSubmitting}
@@ -1109,9 +1099,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-bold text-slate-900 text-base">Shop & Contact Profile</h3>
-                  <p className="text-xs text-slate-500">
-                    Update your business registration and delivery address.
-                  </p>
                 </div>
                 {!isEditingProfile ? (
                   <button
@@ -1306,9 +1293,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                   <Key className="w-5 h-5 text-amber-500" />
                   <span>Change Account Password</span>
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Update your personal login password. Keep your login credentials safe and secure.
-                </p>
               </div>
 
               {/* User Account Info Chip */}

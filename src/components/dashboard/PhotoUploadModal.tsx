@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Camera, Image as ImageIcon, Upload, X, Check, AlertCircle, Trash2, Plus } from 'lucide-react';
+import { Camera, Image as ImageIcon, Upload, X, Check, AlertCircle, Trash2, Plus, Eye } from 'lucide-react';
 import { compressImageFile } from '../../utils/imageCompression';
+import { useDocumentViewer } from '../../context/DocumentViewerContext';
 
 export interface PhotoUploadModalProps {
   isOpen: boolean;
@@ -28,6 +29,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
   const [photoList, setPhotoList] = useState<string[]>([]);
   const [uploading, setUploading] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
+  const { openDocumentViewer } = useDocumentViewer();
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
@@ -168,19 +170,36 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
 
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {photoList.map((url, idx) => (
-                  <div key={idx} className="relative rounded-2xl overflow-hidden border-2 border-emerald-500 bg-slate-900 group h-32">
+                  <div key={idx} className="relative rounded-2xl overflow-hidden border-2 border-emerald-500 bg-slate-900 group h-32 shadow-2xs">
                     <img
                       src={url}
                       alt={`Packing Photo #${idx + 1}`}
-                      className="w-full h-full object-cover bg-slate-950"
+                      onClick={() => openDocumentViewer({
+                        url,
+                        images: photoList,
+                        initialIndex: idx,
+                        title: `${title} #${idx + 1} (${idx + 1}/${photoList.length})`,
+                        orderNumber: orderNumber,
+                        documentType: 'PHOTO'
+                      })}
+                      className="w-full h-full object-cover bg-slate-950 cursor-pointer group-hover:scale-105 transition-transform"
                     />
-                    <div className="absolute top-1.5 left-1.5 bg-slate-900/80 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md">
+                    <div className="absolute top-1.5 left-1.5 bg-slate-900/80 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md pointer-events-none">
                       #{idx + 1}
+                    </div>
+                    <div className="absolute inset-0 bg-slate-950/30 opacity-0 group-hover:opacity-100 flex items-center justify-center pointer-events-none transition-opacity">
+                      <span className="px-2 py-1 bg-slate-900/90 text-white text-[9px] font-bold rounded-lg flex items-center gap-1">
+                        <Eye className="w-3 h-3 text-amber-400" />
+                        <span>View ({idx + 1}/{photoList.length})</span>
+                      </span>
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleRemovePhoto(idx)}
-                      className="absolute top-1.5 right-1.5 p-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-colors cursor-pointer shadow-xs"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemovePhoto(idx);
+                      }}
+                      className="absolute top-1.5 right-1.5 p-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg transition-colors cursor-pointer shadow-xs z-10"
                       title="Remove Photo"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

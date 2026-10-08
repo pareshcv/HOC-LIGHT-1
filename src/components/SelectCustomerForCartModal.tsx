@@ -125,9 +125,6 @@ export const SelectCustomerForCartModal: React.FC<SelectCustomerForCartModalProp
                 Select Customer for Cart
               </h3>
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Choose the buyer to compile multi-fixture orders and send WhatsApp quotes
-            </p>
           </div>
           <button
             type="button"

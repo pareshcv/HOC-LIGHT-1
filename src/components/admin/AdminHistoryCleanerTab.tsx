@@ -331,7 +331,6 @@ export const AdminHistoryCleanerTab: React.FC = () => {
               </div>
               <div>
                 <h3 className="text-sm font-black text-slate-900">2. Target Pipelines & Data Categories</h3>
-                <p className="text-xs text-slate-500">Choose which pipelines and data tables to include in this wipe.</p>
               </div>
             </div>
 

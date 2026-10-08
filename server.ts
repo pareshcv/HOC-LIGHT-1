@@ -570,6 +570,31 @@ app.delete('/api/products/:id', (req: Request, res: Response, next: NextFunction
   res.json({ success: true, message: 'Product deleted successfully' });
 });
 
+app.post('/api/products/clear-configurations', (req: Request, res: Response) => {
+  const db = getDatabase();
+  db.products = db.products.map(p => ({
+    ...p,
+    shape: '',
+    bodyColor: '',
+    reflectorColor: '',
+    wattage: '',
+    cct: '',
+    driverOption: '',
+    availableShapes: [],
+    availableBodyColors: [],
+    availableReflectorColors: [],
+    availableWattages: [],
+    availableCcts: [],
+    availableDrivers: [],
+    specifications: Array.isArray(p.specifications) ? p.specifications.filter(s => {
+      const name = (s.name || '').trim().toLowerCase();
+      return !['shape', 'body color', 'reflector color', 'reflector', 'wattage', 'voltage', 'cct', 'driver option', 'driver', 'led driver', 'led color'].includes(name);
+    }) : []
+  }));
+  saveDatabase(db);
+  res.json({ success: true, message: 'All preset configurations cleared across all products' });
+});
+
 app.post('/api/products/:id/duplicate', (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;

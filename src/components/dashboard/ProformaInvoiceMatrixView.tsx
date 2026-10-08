@@ -1,6 +1,7 @@
 import React from 'react';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
 import { OrderItem } from '../../types';
+import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
 import { 
   FileText, 
   CheckCircle2, 
@@ -126,8 +127,8 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
         </div>
       </div>
 
-      {/* Row-Wise Item Matrix Table (Matching Production Line Accepted Order) */}
-      <div className="overflow-x-auto scrollbar-thin w-full">
+      {/* Row-Wise Item Matrix Table with Unified Mobile Scroll-Fix */}
+      <MatrixScrollContainer minWidth="min-w-[580px]">
         <table className="w-full text-left border-collapse min-w-[580px]">
           <thead>
             <tr className="bg-slate-100/90 text-slate-700 text-[10px] uppercase font-extrabold tracking-wider border-b border-slate-200">
@@ -232,7 +233,7 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
             )}
           </tbody>
         </table>
-      </div>
+      </MatrixScrollContainer>
 
       {/* Summary Footer */}
       <div className="p-3 sm:p-4 bg-slate-50/90 border-t border-slate-200 space-y-3">

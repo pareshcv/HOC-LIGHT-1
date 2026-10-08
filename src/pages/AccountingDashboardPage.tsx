@@ -47,12 +47,14 @@ import { OperationalDashboardLayout, NavItem } from '../components/dashboard/Ope
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
+import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
 import { compressImageFile } from '../utils/imageCompression';
 import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoiceMatrixView';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
+import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 
 export interface AccountingDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -73,6 +75,26 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
+
+  const handleScanSuccess = (scannedText: string) => {
+    setIsScannerOpen(false);
+    const q = scannedText.toLowerCase().trim();
+    const matched = orders.find(o => 
+      String(o.id).toLowerCase() === q || 
+      String(o.masterOrderId).toLowerCase() === q ||
+      String((o as any).orderNumber || '').toLowerCase() === q
+    );
+    if (matched) {
+      if (setCurrentView) {
+        setCurrentView('order-detail', matched.id);
+      } else {
+        window.location.hash = `order-detail/${matched.id}`;
+      }
+    } else {
+      alert('Order not in your dashboard');
+    }
+  };
 
   // Tab 1: Inquiry PI State
   const [selectedInquiryForPi, setSelectedInquiryForPi] = useState<EnquiryRecord | null>(null);
@@ -821,6 +843,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
       onLogout={logout}
       syncing={syncing}
       embeddedInAdmin={embeddedInAdmin}
+      onScanClick={() => setIsScannerOpen(true)}
     >
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
@@ -896,7 +919,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Lead Inquiries Awaiting Estimate PI</h2>
-                  <p className="text-xs text-slate-500">Attach proforma invoices for pending commercial inquiries before master order creation</p>
                 </div>
                 <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold">
                   {pendingInquiryPis.length} Inquiries Pending
@@ -969,7 +991,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Official Master Orders Awaiting Initial / Revised PI</h2>
-                  <p className="text-xs text-slate-500">Issue official commercial Proforma Invoices with payment terms to Sales Representatives</p>
                 </div>
                 <span className="px-2.5 py-1 bg-orange-50 text-orange-800 border border-orange-200 rounded-full text-xs font-bold">
                   {orderPiPendingOrders.length} Orders Pending
@@ -1065,7 +1086,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Inventory Stock Journal (JV) Consumption Queue</h2>
-                  <p className="text-xs text-slate-500">Orders with components issued by Store Keeper awaiting formal stock ledger deduction</p>
                 </div>
                 <span className="px-2.5 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold">
                   {stockJvPendingOrders.length} Postings Pending
@@ -1139,7 +1159,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Commercial Tax Billing & Invoice Clearance Queue</h2>
-                  <p className="text-xs text-slate-500">Auto-triggered from Production Line (QC Inspection) and Raw Material SKD Line (Packing)</p>
                 </div>
                 <span className="px-2.5 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full text-xs font-bold">
                   {billingPendingOrders.length} Invoices Pending
@@ -1219,7 +1238,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Proforma Invoice History & Version Chains</h2>
-                  <p className="text-xs text-slate-500">Issued Inquiry Estimate PIs and Factory Order PIs with sales rep verification status</p>
                 </div>
                 {/* Sub-tab filter buttons */}
                 <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto text-xs font-bold">
@@ -1433,7 +1451,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Permanent Stock Journal (JV) Consumption Ledger</h2>
-                  <p className="text-xs text-slate-500">Official accounting record of inventory materials issued to production lines</p>
                 </div>
               </div>
 
@@ -1487,7 +1504,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm sm:text-base text-slate-900">7. Billing Detail History (Tax Invoice Registry)</h2>
-                  <p className="text-xs text-slate-500">Official accounting register of submitted commercial tax invoices, amounts, and audit records</p>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-xs font-bold font-mono">
@@ -1629,7 +1645,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">8. Commercial Transport & Dispatch Audit</h2>
-                  <p className="text-xs text-slate-500">Monitor invoice clearance, transporter receipts (Bilty / LR), and parcel verification</p>
                 </div>
                 <span className="px-2.5 py-1 bg-rose-50 text-rose-800 border border-rose-200 rounded-full text-xs font-bold">
                   {dispatchOrders.length} Shipments Monitored
@@ -2059,9 +2074,9 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     </span>
                   </div>
 
-                  {/* Desktop Table View (Only visible on sm screens and up) */}
-                  <div className="hidden sm:block border border-slate-200 rounded-xl overflow-hidden shadow-2xs bg-white">
-                    <div className="overflow-x-auto scrollbar-thin max-h-72 sm:max-h-80 w-full">
+                  {/* Production Items Matrix View with Unified Scroll-Fix */}
+                  <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs bg-white">
+                    <MatrixScrollContainer minWidth="min-w-[620px]" maxHeightClass="max-h-72 sm:max-h-80">
                       <table className="w-full text-left border-collapse text-xs min-w-[620px]">
                         <thead className="sticky top-0 z-10 bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 shadow-2xs">
                           <tr>
@@ -2187,7 +2202,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                           </tr>
                         </tfoot>
                       </table>
-                    </div>
+                    </MatrixScrollContainer>
                   </div>
 
                   {/* Mobile-optimized Card List View (Visible only on mobile screen widths) */}
@@ -2639,8 +2654,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 </div>
 
                 <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-                  <div className="overflow-x-auto scrollbar-thin max-h-72 sm:max-h-80">
-                    <table className="w-full text-left border-collapse text-xs">
+                  <MatrixScrollContainer minWidth="min-w-[620px]" maxHeightClass="max-h-72 sm:max-h-80">
+                    <table className="w-full text-left border-collapse text-xs min-w-[620px]">
                       <thead className="sticky top-0 z-10 bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 shadow-2xs">
                         <tr>
                           <th className="py-1 px-1.5 w-8 text-center">
@@ -2773,7 +2788,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         })}
                       </tbody>
                     </table>
-                  </div>
+                  </MatrixScrollContainer>
                 </div>
               </div>
 
@@ -3413,6 +3428,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
       )}
       </div>
       )}
+
+      <QrCodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScanSuccess={handleScanSuccess}
+      />
     </OperationalDashboardLayout>
   );
 };

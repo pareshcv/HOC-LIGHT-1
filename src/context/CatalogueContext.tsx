@@ -19,6 +19,7 @@ interface CatalogueContextType {
   duplicateProduct: (id: string) => Promise<Product>;
   toggleProductStatus: (id: string) => Promise<Product>;
   reorderProducts: (orderedIds: string[]) => Promise<boolean>;
+  clearAllProductConfigurations: () => Promise<void>;
   
   // Category Operations
   addCategory: (category: Partial<Category>) => Promise<Category>;
@@ -66,11 +67,35 @@ const CatalogueContext = createContext<CatalogueContextType | undefined>(undefin
 
 export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [products, setProducts] = useState<Product[]>(() => {
-    const saved = localStorage.getItem('hoc_products');
+    // Migration: Ensure all preset configurations are wiped to blank boxes across all models
+    const CONFIG_VERSION_KEY = 'hoc_configurations_cleared_v4';
+    if (typeof window !== 'undefined' && !localStorage.getItem(CONFIG_VERSION_KEY)) {
+      localStorage.setItem(CONFIG_VERSION_KEY, 'true');
+      localStorage.removeItem('hoc_products');
+      return initialProducts.map(p => ({
+        ...p,
+        shape: '',
+        bodyColor: '',
+        reflectorColor: '',
+        wattage: '',
+        cct: '',
+        driverOption: '',
+        availableShapes: [],
+        availableBodyColors: [],
+        availableReflectorColors: [],
+        availableWattages: [],
+        availableCcts: [],
+        availableDrivers: []
+      }));
+    }
+
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('hoc_products') : null;
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed;
+        }
       } catch (e) { /* fallback */ }
     }
     return initialProducts;
@@ -411,6 +436,37 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
 
     return true;
+  };
+
+  const clearAllProductConfigurations = async (): Promise<void> => {
+    const updated = products.map(p => ({
+      ...p,
+      shape: '',
+      bodyColor: '',
+      reflectorColor: '',
+      wattage: '',
+      cct: '',
+      driverOption: '',
+      availableShapes: [],
+      availableBodyColors: [],
+      availableReflectorColors: [],
+      availableWattages: [],
+      availableCcts: [],
+      availableDrivers: [],
+      specifications: Array.isArray(p.specifications) ? p.specifications.filter(s => {
+        const name = (s.name || '').trim().toLowerCase();
+        return !['shape', 'body color', 'reflector color', 'reflector', 'wattage', 'voltage', 'cct', 'driver option', 'driver', 'led driver', 'led color'].includes(name);
+      }) : []
+    }));
+    setProducts(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('hoc_products', JSON.stringify(updated));
+    }
+    try {
+      await fetch('/api/products/clear-configurations', { method: 'POST' });
+    } catch (e) {
+      console.warn('Failed to post clear-configurations to server:', e);
+    }
   };
 
   // Category Actions
@@ -803,6 +859,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         duplicateProduct,
         toggleProductStatus,
         reorderProducts,
+        clearAllProductConfigurations,
         addCategory,
         updateCategory,
         deleteCategory,

@@ -35,6 +35,8 @@ import { OperationalDashboardLayout, NavItem } from '../components/dashboard/Ope
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
+import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
+import { compressImageFile } from '../utils/imageCompression';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
@@ -42,6 +44,7 @@ import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceI
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
+import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 
 export interface ProductionManagerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -62,6 +65,26 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [copyToast, setCopyToast] = useState<string>('');
+  const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
+
+  const handleScanSuccess = (scannedText: string) => {
+    setIsScannerOpen(false);
+    const q = scannedText.toLowerCase().trim();
+    const matched = orders.find(o => 
+      String(o.id).toLowerCase() === q || 
+      String(o.masterOrderId).toLowerCase() === q ||
+      String((o as any).orderNumber || '').toLowerCase() === q
+    );
+    if (matched) {
+      if (setCurrentView) {
+        setCurrentView('order-detail', matched.id);
+      } else {
+        window.location.hash = `order-detail/${matched.id}`;
+      }
+    } else {
+      alert('Order not in your dashboard');
+    }
+  };
 
   // Active stage filter (default to first step 1. New / Stock Check)
   const [activeStage, setActiveStage] = useState<string>('stock_check');
@@ -574,6 +597,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       onLogout={logout}
       syncing={syncing}
       embeddedInAdmin={embeddedInAdmin}
+      onScanClick={() => setIsScannerOpen(true)}
     >
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
@@ -699,10 +723,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 {filteredOrders.length}
               </span>
             </div>
-
-            <span className="text-xs text-slate-400 hidden sm:inline">
-              Sorted by Latest Factory Updates
-            </span>
           </div>
 
           {/* Orders List */}
@@ -1080,8 +1100,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   </span>
                 </div>
 
-                <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs max-h-60 overflow-y-auto">
-                  <table className="w-full text-left text-xs">
+                <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
+                  <MatrixScrollContainer minWidth="min-w-[500px]" maxHeightClass="max-h-60">
+                    <table className="w-full text-left text-xs min-w-[500px]">
                     <thead className="bg-slate-100 text-[10px] uppercase font-bold text-slate-600 border-b border-slate-200 sticky top-0">
                       <tr>
                         <th className="p-2.5">Model & Product</th>
@@ -1179,7 +1200,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       </tr>
                     </tfoot>
                   </table>
-                </div>
+                </MatrixScrollContainer>
+              </div>
               </div>
 
               {/* Calculated Total Deliverable */}
@@ -1314,7 +1336,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     );
                   })}
                 </div>
-                <span className="text-[10px] text-slate-400 block italic">Please check off and confirm you have verified all materials row-by-row before continuing.</span>
               </div>
 
               <div className="text-[11px] text-cyan-700 bg-cyan-50/50 p-2.5 rounded-xl border border-cyan-100">
@@ -1408,15 +1429,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   disabled={true}
                   className="w-full px-3 py-2 text-sm bg-slate-100 border border-slate-300 rounded-xl font-bold text-blue-900 cursor-not-allowed"
                 />
-                <span className="text-[10px] text-slate-400 block mt-1">This quantity is locked to the actual material issued by the storekeeper ({completingOrder.materialIssuedQty || completingOrder.toManufactureQty} pcs).</span>
-              </div>
-
-              <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl">
-                <span className="text-[10px] uppercase font-bold text-amber-800 block">Automatic Billing Rule</span>
-                <p className="text-xs text-amber-900 font-medium mt-0.5">
-                  Completing production triggers this order into <strong>Accounting Billing Pending</strong> for{' '}
-                  <strong>{(completingOrder.readyStockQty || 0) + (Number(producedQuantityInput) || 0)} units</strong>.
-                </p>
               </div>
 
               <div>
@@ -1477,9 +1489,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             </div>
 
             <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain">
-              <p className="text-xs text-slate-600">
-                Inspect physical product assembly against customer order specifications. All 4 checks must pass to forward to Packaging.
-              </p>
 
               {/* 4 Checkpoints */}
               <div className="space-y-2.5">
@@ -1655,15 +1664,22 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         alt={`Parcel #${pIdx + 1}`} 
                         onClick={() => openDocumentViewer({
                           url,
-                          title: `Parcel Photo #${pIdx + 1}`,
+                          images: parcelPhotos,
+                          initialIndex: pIdx,
+                          title: `Parcel Box Photo #${pIdx + 1} (${pIdx + 1}/${parcelPhotos.length})`,
+                          orderNumber: dispatchOrder.masterOrderId || dispatchOrder.id,
+                          customerName: dispatchOrder.customerShopName || dispatchOrder.customerName,
                           documentType: 'PARCEL'
                         })}
                         className="w-full h-full object-cover cursor-pointer group-hover:scale-105 transition-transform" 
                       />
+                      <span className="absolute bottom-1 left-1 bg-slate-900/85 text-emerald-300 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded shadow-xs">
+                        #{pIdx + 1}
+                      </span>
                       <button
                         type="button"
                         onClick={() => setParcelPhotos(prev => prev.filter((_, idx) => idx !== pIdx))}
-                        className="absolute top-1 right-1 bg-slate-900/90 text-white p-1 rounded-md text-xs hover:bg-rose-600 cursor-pointer"
+                        className="absolute top-1 right-1 bg-slate-900/90 text-white p-1 rounded-md text-xs hover:bg-rose-600 cursor-pointer shadow-xs"
                         title="Remove photo"
                       >
                         <X className="w-3 h-3" />
@@ -1684,18 +1700,23 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       onChange={async (e) => {
                         const files = Array.from(e.target.files || []);
                         if (files.length === 0) return;
+                        const uploaded: string[] = [];
                         for (const file of files) {
-                          const reader = new FileReader();
-                          reader.onload = async () => {
+                          try {
+                            const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
                             const res = await fetch('/api/upload', {
                               method: 'POST',
                               headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ dataUrl: reader.result, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
+                              body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
                             });
                             const d = await res.json();
-                            if (d.url) setParcelPhotos(prev => [...prev, d.url]);
-                          };
-                          reader.readAsDataURL(file);
+                            if (d.url) uploaded.push(d.url);
+                          } catch (uploadErr) {
+                            console.error('Error uploading parcel photo:', uploadErr);
+                          }
+                        }
+                        if (uploaded.length > 0) {
+                          setParcelPhotos(prev => [...prev, ...uploaded]);
                         }
                         e.target.value = '';
                       }}
@@ -1889,7 +1910,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                   return (
                     <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                      <div className="overflow-x-auto scrollbar-thin w-full max-h-96">
+                      <MatrixScrollContainer minWidth="min-w-[800px]" maxHeightClass="max-h-96">
                         <table className="w-full min-w-[800px] text-left border-collapse text-xs">
                           <thead>
                             <tr className="bg-slate-200/90 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
@@ -1999,7 +2020,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             </tr>
                           </tfoot>
                         </table>
-                      </div>
+                      </MatrixScrollContainer>
                     </div>
                   );
                 })()}
@@ -2130,6 +2151,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       )}
       </div>
       )}
+
+      <QrCodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScanSuccess={handleScanSuccess}
+      />
     </OperationalDashboardLayout>
   );
 };

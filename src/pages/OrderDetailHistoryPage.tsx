@@ -1847,9 +1847,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </button>
             </div>
 
-            <p className="text-xs text-slate-600">
-              In accordance with enterprise governance, orders cannot be directly cancelled without Main Admin review. Please provide a formal reason.
-            </p>
+
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">

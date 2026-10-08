@@ -64,7 +64,9 @@ export const AdminMemberManagementTab: React.FC = () => {
     monthlyTarget: 30,
     monthlyInquiryTarget: 50,
     monthlyOrderTarget: 20,
-    monthlyAmountTarget: 500000
+    monthlyAmountTarget: 500000,
+    canPlaceDirectFactoryOrder: false,
+    canPlaceCustomOrder: false
   });
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -116,7 +118,9 @@ export const AdminMemberManagementTab: React.FC = () => {
       monthlyTarget: 30,
       monthlyInquiryTarget: 50,
       monthlyOrderTarget: 20,
-      monthlyAmountTarget: 500000
+      monthlyAmountTarget: 500000,
+      canPlaceDirectFactoryOrder: false,
+      canPlaceCustomOrder: false
     });
     setFormError('');
     setIsAddModalOpen(true);
@@ -185,7 +189,9 @@ export const AdminMemberManagementTab: React.FC = () => {
       monthlyTarget: (member as any).monthlyTarget || 30,
       monthlyInquiryTarget: (member as any).monthlyInquiryTarget || 50,
       monthlyOrderTarget: (member as any).monthlyOrderTarget || 20,
-      monthlyAmountTarget: (member as any).monthlyAmountTarget || 500000
+      monthlyAmountTarget: (member as any).monthlyAmountTarget || 500000,
+      canPlaceDirectFactoryOrder: Boolean(member.canPlaceDirectFactoryOrder),
+      canPlaceCustomOrder: Boolean(member.canPlaceCustomOrder)
     });
     setFormError('');
   };
@@ -213,7 +219,9 @@ export const AdminMemberManagementTab: React.FC = () => {
           monthlyTarget: formData.monthlyTarget,
           monthlyInquiryTarget: formData.monthlyInquiryTarget,
           monthlyOrderTarget: formData.monthlyOrderTarget,
-          monthlyAmountTarget: formData.monthlyAmountTarget
+          monthlyAmountTarget: formData.monthlyAmountTarget,
+          canPlaceDirectFactoryOrder: formData.canPlaceDirectFactoryOrder,
+          canPlaceCustomOrder: formData.canPlaceCustomOrder
         })
       });
       const data = await res.json();
@@ -607,214 +615,255 @@ export const AdminMemberManagementTab: React.FC = () => {
 
       {/* CREATE MEMBER MODAL */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 border border-slate-200 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-                <UserPlus className="w-5 h-5 text-amber-500" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto overscroll-contain">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto min-w-0">
+            {/* Modal Sticky Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
+              <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2 truncate">
+                <UserPlus className="w-5 h-5 text-amber-500 shrink-0" />
                 <span>Create New Staff Member</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setIsAddModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {formError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{formError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleCreateMember} className="space-y-3 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Member ID / Login Code *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. factory_mgr / 9909922050"
-                    value={formData.memberId}
-                    onChange={(e) => setFormData({ ...formData, memberId: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 font-mono text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Enterprise Role *
-                  </label>
-                  <select
-                    value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value as MemberRole })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs font-semibold cursor-pointer"
-                  >
-                    {(Object.keys(ROLE_INFO) as MemberRole[]).map(r => (
-                      <option key={r} value={r}>{ROLE_INFO[r].label}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {formData.role === 'SALES_REPRESENTATIVE' && (
-                <div className="space-y-3 bg-indigo-50/50 p-4 rounded-2xl border border-indigo-200">
-                  <span className="text-[10px] font-black uppercase text-indigo-700 tracking-wider block">
-                    🎯 Monthly Target Quotas Setup (Compulsory)
-                  </span>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px]">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Inquiries Target *
-                      </label>
-                      <input
-                        type="number"
-                        required
-                        min={0}
-                        value={formData.monthlyInquiryTarget}
-                        onChange={(e) => setFormData({ ...formData, monthlyInquiryTarget: Number(e.target.value) })}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Orders Target *
-                      </label>
-                      <input
-                        type="number"
-                        required
-                        min={0}
-                        value={formData.monthlyOrderTarget}
-                        onChange={(e) => setFormData({ ...formData, monthlyOrderTarget: Number(e.target.value) })}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Amount Target (₹) *
-                      </label>
-                      <input
-                        type="number"
-                        required
-                        min={0}
-                        value={formData.monthlyAmountTarget}
-                        onChange={(e) => setFormData({ ...formData, monthlyAmountTarget: Number(e.target.value) })}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
-                      />
-                    </div>
+            {/* Form with Scrollable Body and Sticky Footer */}
+            <form onSubmit={handleCreateMember} className="flex-1 flex flex-col min-h-0 overflow-hidden text-xs">
+              <div className="flex-1 overflow-y-auto overflow-x-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4 min-h-0 overscroll-contain">
+                {formError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{formError}</span>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Staff Photo Upload */}
-              <PhotoUploadInput
-                label="Staff Profile Photo (સ્ટાફ પ્રોફાઇલ ફોટો)"
-                subLabel="Upload profile picture (Optional)"
-                value={formData.photoUrl}
-                onChange={(url) => setFormData({ ...formData, photoUrl: url })}
-              />
-
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Rahul Sharma"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Mobile Number (10 digits) *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="e.g. 9876543210"
-                    value={formData.mobile}
-                    onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 font-mono text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Email Address (Optional)
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="e.g. staff@lactoenterprise.com"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Department / Floor (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. SKD Assembly Floor"
-                    value={formData.department}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Initial Password *
-                  </label>
-                  <div className="relative">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Member ID / Login Code *
+                    </label>
                     <input
-                      type={showPassword ? 'text' : 'password'}
+                      type="text"
                       required
-                      placeholder="Minimum 4 characters"
-                      value={formData.password}
-                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs pr-8"
+                      placeholder="e.g. factory_mgr / 9909922050"
+                      value={formData.memberId}
+                      onChange={(e) => setFormData({ ...formData, memberId: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 font-mono text-xs"
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Enterprise Role *
+                    </label>
+                    <select
+                      value={formData.role}
+                      onChange={(e) => setFormData({ ...formData, role: e.target.value as MemberRole })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs font-semibold cursor-pointer"
                     >
-                      {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                    </button>
+                      {(Object.keys(ROLE_INFO) as MemberRole[]).map(r => (
+                        <option key={r} value={r}>{ROLE_INFO[r].label}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {formData.role === 'SALES_REPRESENTATIVE' && (
+                  <div className="space-y-3 bg-indigo-50/50 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-indigo-200 min-w-0">
+                    <span className="text-[10px] font-black uppercase text-indigo-700 tracking-wider block">
+                      🎯 Monthly Target Quotas Setup (Compulsory)
+                    </span>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-[11px] min-w-0">
+                      <div>
+                        <label className="font-bold text-slate-700 block mb-1">
+                          Inquiries Target *
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min={0}
+                          value={formData.monthlyInquiryTarget}
+                          onChange={(e) => setFormData({ ...formData, monthlyInquiryTarget: Number(e.target.value) })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-slate-700 block mb-1">
+                          Orders Target *
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min={0}
+                          value={formData.monthlyOrderTarget}
+                          onChange={(e) => setFormData({ ...formData, monthlyOrderTarget: Number(e.target.value) })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-slate-700 block mb-1">
+                          Amount Target (₹) *
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min={0}
+                          value={formData.monthlyAmountTarget}
+                          onChange={(e) => setFormData({ ...formData, monthlyAmountTarget: Number(e.target.value) })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Order Placement Access Rights */}
+                    <div className="pt-2 border-t border-indigo-200/60 min-w-0">
+                      <span className="text-[10px] font-black uppercase text-indigo-900 tracking-wider flex items-center gap-1.5 mb-2">
+                        <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                        <span>Order Creation Permissions (ઓર્ડર અધિકારો)</span>
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] min-w-0">
+                        <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-indigo-200 cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(formData.canPlaceDirectFactoryOrder)}
+                            onChange={(e) => setFormData({ ...formData, canPlaceDirectFactoryOrder: e.target.checked })}
+                            className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900">Direct Factory Order</div>
+                            <div className="text-[10px] text-slate-500">Enable 1-click Direct Factory Order button</div>
+                          </div>
+                        </label>
+
+                        <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-indigo-200 cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(formData.canPlaceCustomOrder)}
+                            onChange={(e) => setFormData({ ...formData, canPlaceCustomOrder: e.target.checked })}
+                            className="mt-0.5 rounded text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900">Place Custom Order</div>
+                            <div className="text-[10px] text-slate-500">Enable Place Custom Order button</div>
+                          </div>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Staff Photo Upload */}
+                <PhotoUploadInput
+                  label="Staff Profile Photo (સ્ટાફ પ્રોફાઇલ ફોટો)"
+                  subLabel="Upload profile picture (Optional)"
+                  value={formData.photoUrl}
+                  onChange={(url) => setFormData({ ...formData, photoUrl: url })}
+                />
+
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Rahul Sharma"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Mobile Number (10 digits) *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      placeholder="e.g. 9876543210"
+                      value={formData.mobile}
+                      onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 font-mono text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Email Address (Optional)
+                    </label>
+                    <input
+                      type="email"
+                      placeholder="e.g. staff@lactoenterprise.com"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Department / Floor (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. SKD Assembly Floor"
+                      value={formData.department}
+                      onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Initial Password *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        placeholder="Minimum 4 characters"
+                        value={formData.password}
+                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                        className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs pr-8"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              {/* Modal Sticky Footer */}
+              <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50/80 sm:bg-white shrink-0 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl"
+                  className="px-4 py-2 bg-white sm:bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl border border-slate-200 sm:border-transparent text-xs cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer text-xs transition-colors"
                 >
                   {submitting ? 'Creating...' : 'Create Member Account'}
                 </button>
@@ -826,171 +875,212 @@ export const AdminMemberManagementTab: React.FC = () => {
 
       {/* EDIT MEMBER MODAL */}
       {editingMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 border border-slate-200 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-                <Edit2 className="w-5 h-5 text-blue-500" />
-                <span>Edit Member Details ({editingMember.memberId})</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto overscroll-contain">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto min-w-0">
+            {/* Modal Sticky Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
+              <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2 truncate">
+                <Edit2 className="w-5 h-5 text-blue-500 shrink-0" />
+                <span className="truncate">Edit Member ({editingMember.memberId})</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setEditingMember(null)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
+                aria-label="Close modal"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {formError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{formError}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleUpdateMember} className="space-y-3 text-xs">
-              {/* Staff Photo Upload */}
-              <PhotoUploadInput
-                label="Staff Profile Photo (સ્ટાફ પ્રોફાઇલ ફોટો)"
-                subLabel="Update profile picture (Optional)"
-                value={formData.photoUrl}
-                onChange={(url) => setFormData({ ...formData, photoUrl: url })}
-              />
-
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Role *
-                  </label>
-                  <select
-                    value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value as MemberRole })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs font-semibold cursor-pointer"
-                  >
-                    {(Object.keys(ROLE_INFO) as MemberRole[]).map(r => (
-                      <option key={r} value={r}>{ROLE_INFO[r].label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Mobile Number *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={formData.mobile}
-                    onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 font-mono text-xs"
-                  />
-                </div>
-              </div>
-
-              {formData.role === 'SALES_REPRESENTATIVE' && (
-                <div className="space-y-3 bg-indigo-50/50 p-4 rounded-2xl border border-indigo-200">
-                  <span className="text-[10px] font-black uppercase text-indigo-700 tracking-wider block">
-                    🎯 Monthly Target Quotas Setup (Compulsory)
-                  </span>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[11px]">
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Inquiries Target *
-                      </label>
-                      <input
-                        type="number"
-                        required
-                        min={0}
-                        value={formData.monthlyInquiryTarget}
-                        onChange={(e) => setFormData({ ...formData, monthlyInquiryTarget: Number(e.target.value) })}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Orders Target *
-                      </label>
-                      <input
-                        type="number"
-                        required
-                        min={0}
-                        value={formData.monthlyOrderTarget}
-                        onChange={(e) => setFormData({ ...formData, monthlyOrderTarget: Number(e.target.value) })}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="font-bold text-slate-700 block mb-1">
-                        Amount Target (₹) *
-                      </label>
-                      <input
-                        type="number"
-                        required
-                        min={0}
-                        value={formData.monthlyAmountTarget}
-                        onChange={(e) => setFormData({ ...formData, monthlyAmountTarget: Number(e.target.value) })}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
-                      />
-                    </div>
+            {/* Form with Scrollable Body and Sticky Footer */}
+            <form onSubmit={handleUpdateMember} className="flex-1 flex flex-col min-h-0 overflow-hidden text-xs">
+              <div className="flex-1 overflow-y-auto overflow-x-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4 min-h-0 overscroll-contain">
+                {formError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{formError}</span>
                   </div>
-                </div>
-              )}
+                )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Email Address
-                  </label>
-                  <input
-                    type="email"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs"
-                  />
-                </div>
+                {/* Staff Photo Upload */}
+                <PhotoUploadInput
+                  label="Staff Profile Photo (સ્ટાફ પ્રોફાઇલ ફોટો)"
+                  subLabel="Update profile picture (Optional)"
+                  value={formData.photoUrl}
+                  onChange={(url) => setFormData({ ...formData, photoUrl: url })}
+                />
 
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">
-                    Department
+                    Full Name *
                   </label>
                   <input
                     type="text"
-                    value={formData.department}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                    required
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs"
                   />
                 </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Role *
+                    </label>
+                    <select
+                      value={formData.role}
+                      onChange={(e) => setFormData({ ...formData, role: e.target.value as MemberRole })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs font-semibold cursor-pointer"
+                    >
+                      {(Object.keys(ROLE_INFO) as MemberRole[]).map(r => (
+                        <option key={r} value={r}>{ROLE_INFO[r].label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Mobile Number *
+                    </label>
+                    <input
+                      type="tel"
+                      required
+                      value={formData.mobile}
+                      onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                {formData.role === 'SALES_REPRESENTATIVE' && (
+                  <div className="space-y-3 bg-indigo-50/50 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-indigo-200 min-w-0">
+                    <span className="text-[10px] font-black uppercase text-indigo-700 tracking-wider block">
+                      🎯 Monthly Target Quotas Setup (Compulsory)
+                    </span>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-[11px] min-w-0">
+                      <div>
+                        <label className="font-bold text-slate-700 block mb-1">
+                          Inquiries Target *
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min={0}
+                          value={formData.monthlyInquiryTarget}
+                          onChange={(e) => setFormData({ ...formData, monthlyInquiryTarget: Number(e.target.value) })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-slate-700 block mb-1">
+                          Orders Target *
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min={0}
+                          value={formData.monthlyOrderTarget}
+                          onChange={(e) => setFormData({ ...formData, monthlyOrderTarget: Number(e.target.value) })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="font-bold text-slate-700 block mb-1">
+                          Amount Target (₹) *
+                        </label>
+                        <input
+                          type="number"
+                          required
+                          min={0}
+                          value={formData.monthlyAmountTarget}
+                          onChange={(e) => setFormData({ ...formData, monthlyAmountTarget: Number(e.target.value) })}
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-indigo-500 font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Order Placement Access Rights */}
+                    <div className="pt-2 border-t border-indigo-200/60 min-w-0">
+                      <span className="text-[10px] font-black uppercase text-indigo-900 tracking-wider flex items-center gap-1.5 mb-2">
+                        <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                        <span>Order Creation Permissions (ઓર્ડર અધિકારો)</span>
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] min-w-0">
+                        <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-indigo-200 cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(formData.canPlaceDirectFactoryOrder)}
+                            onChange={(e) => setFormData({ ...formData, canPlaceDirectFactoryOrder: e.target.checked })}
+                            className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900">Direct Factory Order</div>
+                            <div className="text-[10px] text-slate-500">Enable 1-click Direct Factory Order button</div>
+                          </div>
+                        </label>
+
+                        <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-indigo-200 cursor-pointer hover:bg-indigo-50/40 transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(formData.canPlaceCustomOrder)}
+                            onChange={(e) => setFormData({ ...formData, canPlaceCustomOrder: e.target.checked })}
+                            className="mt-0.5 rounded text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900">Place Custom Order</div>
+                            <div className="text-[10px] text-slate-500">Enable Place Custom Order button</div>
+                          </div>
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Email Address
+                    </label>
+                    <input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Department
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.department}
+                      onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs"
+                    />
+                  </div>
+                </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              {/* Modal Sticky Footer */}
+              <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50/80 sm:bg-white shrink-0 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingMember(null)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl"
+                  className="px-4 py-2 bg-white sm:bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl border border-slate-200 sm:border-transparent text-xs cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer text-xs transition-colors"
                 >
                   {submitting ? 'Saving...' : 'Save Changes'}
                 </button>
@@ -1002,69 +1092,71 @@ export const AdminMemberManagementTab: React.FC = () => {
 
       {/* RESET PASSWORD MODAL */}
       {resettingMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 border border-slate-200 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-                <Key className="w-5 h-5 text-amber-500" />
-                <span>Reset Password: {resettingMember.name}</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto overscroll-contain">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto min-w-0">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
+              <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2 truncate">
+                <Key className="w-5 h-5 text-amber-500 shrink-0" />
+                <span className="truncate">Reset Password: {resettingMember.name}</span>
               </h3>
               <button
                 type="button"
                 onClick={() => setResettingMember(null)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {formError && (
-              <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{formError}</span>
-              </div>
-            )}
+            <form onSubmit={handleResetPassword} className="flex-1 flex flex-col min-h-0 overflow-hidden text-xs">
+              <div className="flex-1 overflow-y-auto overflow-x-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4 min-h-0 overscroll-contain">
+                {formError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-xl flex items-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{formError}</span>
+                  </div>
+                )}
 
-            <form onSubmit={handleResetPassword} className="space-y-3 text-xs">
-              <p className="text-slate-600">
-                Enter a new password for member <strong>{resettingMember.name}</strong> ({resettingMember.memberId}). Once saved, a direct WhatsApp sharing link will be generated.
-              </p>
+                <p className="text-slate-600">
+                  Enter a new password for member <strong>{resettingMember.name}</strong> ({resettingMember.memberId}). Once saved, a direct WhatsApp sharing link will be generated.
+                </p>
 
-              <div>
-                <label className="font-semibold text-slate-700 block mb-1">
-                  New Password *
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    placeholder="Enter new password (min 4 chars)"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs pr-8"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  >
-                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-                  </button>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">
+                    New Password *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      placeholder="Enter new password (min 4 chars)"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs pr-8"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50/80 sm:bg-white shrink-0 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setResettingMember(null)}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl"
+                  className="px-4 py-2 bg-white sm:bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl border border-slate-200 sm:border-transparent text-xs cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer"
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl shadow-xs disabled:opacity-50 cursor-pointer text-xs transition-colors"
                 >
                   {submitting ? 'Resetting...' : 'Save & Generate WhatsApp Link'}
                 </button>
@@ -1076,40 +1168,42 @@ export const AdminMemberManagementTab: React.FC = () => {
 
       {/* ONE-TIME CREDENTIAL WHATSAPP DISPATCH MODAL */}
       {credentialDispatch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 border border-slate-200 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                <h3 className="font-bold text-slate-900 text-base">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto overscroll-contain">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto min-w-0">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <h3 className="font-bold text-slate-900 text-sm sm:text-base truncate">
                   Member Credentials Ready
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setCredentialDispatch(null)}
-                className="text-slate-400 hover:text-slate-600 p-1"
+                className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition-colors shrink-0 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <p className="text-xs text-slate-600">
-              Account has been securely updated. You can send login credentials directly to the staff member's WhatsApp now:
-            </p>
+            <div className="flex-1 overflow-y-auto overflow-x-auto p-4 sm:p-6 space-y-4 min-h-0 overscroll-contain text-xs">
+              <p className="text-xs text-slate-600">
+                Account has been securely updated. You can send login credentials directly to the staff member's WhatsApp now:
+              </p>
 
-            <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 font-mono text-xs text-slate-800">
-              <div>👤 <strong>Name:</strong> {credentialDispatch.name}</div>
-              <div>🆔 <strong>Member ID:</strong> {credentialDispatch.memberId}</div>
-              <div>🔑 <strong>Password:</strong> {credentialDispatch.password}</div>
-              <div>🏢 <strong>Role:</strong> {credentialDispatch.role}</div>
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 font-mono text-xs text-slate-800 break-words">
+                <div>👤 <strong>Name:</strong> {credentialDispatch.name}</div>
+                <div>🆔 <strong>Member ID:</strong> {credentialDispatch.memberId}</div>
+                <div>🔑 <strong>Password:</strong> {credentialDispatch.password}</div>
+                <div>🏢 <strong>Role:</strong> {credentialDispatch.role}</div>
+              </div>
             </div>
 
-            <div className="flex justify-between items-center gap-2 pt-2">
+            <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50/80 sm:bg-white shrink-0 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setCredentialDispatch(null)}
-                className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs"
+                className="px-3.5 py-2 bg-white sm:bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs border border-slate-200 sm:border-transparent cursor-pointer transition-colors"
               >
                 Dismiss
               </button>
@@ -1119,11 +1213,11 @@ export const AdminMemberManagementTab: React.FC = () => {
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => setCredentialDispatch(null)}
-                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-xs flex items-center gap-1.5"
+                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors"
               >
-                <MessageSquare className="w-4 h-4" />
+                <MessageSquare className="w-4 h-4 shrink-0" />
                 <span>Send on WhatsApp</span>
-                <ExternalLink className="w-3.5 h-3.5 ml-0.5" />
+                <ExternalLink className="w-3.5 h-3.5 ml-0.5 shrink-0" />
               </a>
             </div>
           </div>

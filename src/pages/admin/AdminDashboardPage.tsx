@@ -163,9 +163,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             Administrator Dashboard
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Real-time catalogue overview, WhatsApp trade inquiries, and product management.
-          </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -448,9 +445,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 Master Order Tracking Console
               </h2>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Live enterprise search across Order IDs (<span className="font-mono text-slate-700">OD...</span>), Shop Name, City, Product Models & Transporter LR.
-            </p>
           </div>
 
           {/* Right Side Upper Corner: Circle Order Counter Widget + Refresh Button */}

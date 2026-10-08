@@ -55,7 +55,8 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
     updateProduct, 
     deleteProduct, 
     duplicateProduct,
-    openGallery
+    openGallery,
+    clearAllProductConfigurations
   } = useCatalogue();
 
   const [catalogueSubTab, setCatalogueSubTab] = useState<'products' | 'compatibility_logic'>('products');
@@ -103,13 +104,24 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       ...product,
       images: initialImages,
       mainImage: product.mainImage || initialImages[0] || '',
+      shape: product.shape || (product.availableShapes && product.availableShapes.length > 0 ? product.availableShapes.join(', ') : ''),
+      bodyColor: product.bodyColor || (product.availableBodyColors && product.availableBodyColors.length > 0 ? product.availableBodyColors.join(', ') : ''),
+      reflectorColor: product.reflectorColor || (product.availableReflectorColors && product.availableReflectorColors.length > 0 ? product.availableReflectorColors.join(', ') : ''),
+      wattage: product.wattage || (product.availableWattages && product.availableWattages.length > 0 ? product.availableWattages.join(' / ') : ''),
+      cct: product.cct || (product.availableCcts && product.availableCcts.length > 0 ? product.availableCcts.join(', ') : ''),
+      driverOption: product.driverOption || (product.availableDrivers && product.availableDrivers.length > 0 ? product.availableDrivers.join(', ') : ''),
+      availableShapes: product.availableShapes || [],
+      availableBodyColors: product.availableBodyColors || [],
+      availableReflectorColors: product.availableReflectorColors || [],
+      availableWattages: product.availableWattages || [],
+      availableCcts: product.availableCcts || [],
+      availableDrivers: product.availableDrivers || [],
       showShapeOption: product.showShapeOption !== undefined ? product.showShapeOption : !!product.shape,
       showBodyColorOption: product.showBodyColorOption !== undefined ? product.showBodyColorOption : true,
       showReflectorOption: product.showReflectorOption !== undefined ? product.showReflectorOption : true,
       showWattageOption: product.showWattageOption !== undefined ? product.showWattageOption : true,
       showCctOption: product.showCctOption !== undefined ? product.showCctOption : true,
       showDriverOption: product.showDriverOption !== undefined ? product.showDriverOption : true,
-      shape: product.shape || 'Round, Square',
       shortDescription: product.shortDescription || '',
       description: product.description || '',
       showShortDescription: product.showShortDescription !== false,
@@ -223,8 +235,9 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       showRelatedProducts: true,
       relatedProductsTitle: '',
       customBlocks: [],
-      wattage: '12W',
-      shape: 'Round, Square',
+      wattage: '',
+      shape: '',
+      cct: '',
       showShapeOption: true,
       showBodyColorOption: true,
       showReflectorOption: true,
@@ -232,11 +245,11 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       showCctOption: true,
       showDriverOption: true,
       ledType: 'COB Bridgelux/Cree',
-      bodyColor: 'White, Black',
-      reflectorColor: 'Gun Black, Copper, Gold, Matt Black, White',
+      bodyColor: '',
+      reflectorColor: '',
       beamAngle: '24° / 36°',
       cri: '≥ 80',
-      driverOption: 'HPF / LPF / Philips / B.A.G / Fulhams',
+      driverOption: '',
       brightness: '130 Lumens Per Watt',
       bodyMaterial: 'Aluminium Die-Casting',
       mainImage: '',
@@ -346,7 +359,17 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       isTopInquired: formData.isTopInquired || false,
       isTopMoving: formData.isTopMoving || false,
       wattage: formData.wattage || '',
+      availableWattages: formData.wattage ? formData.wattage.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
       shape: formData.shape || '',
+      availableShapes: formData.shape ? formData.shape.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
+      bodyColor: formData.bodyColor || '',
+      availableBodyColors: formData.bodyColor ? formData.bodyColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
+      reflectorColor: formData.reflectorColor || '',
+      availableReflectorColors: formData.reflectorColor ? formData.reflectorColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
+      cct: formData.cct || '',
+      availableCcts: formData.cct ? formData.cct.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
+      driverOption: formData.driverOption || '',
+      availableDrivers: formData.driverOption ? formData.driverOption.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
       showShapeOption: formData.showShapeOption !== undefined ? formData.showShapeOption : true,
       showBodyColorOption: formData.showBodyColorOption !== undefined ? formData.showBodyColorOption : true,
       showReflectorOption: formData.showReflectorOption !== undefined ? formData.showReflectorOption : true,
@@ -354,11 +377,8 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       showCctOption: formData.showCctOption !== undefined ? formData.showCctOption : true,
       showDriverOption: formData.showDriverOption !== undefined ? formData.showDriverOption : true,
       ledType: formData.ledType || '',
-      bodyColor: formData.bodyColor || '',
-      reflectorColor: formData.reflectorColor || '',
       beamAngle: formData.beamAngle || '',
       cri: formData.cri || '',
-      driverOption: formData.driverOption || '',
       brightness: formData.brightness || '130 Lumens Per Watt',
       bodyMaterial: formData.bodyMaterial || 'Aluminium Die-Casting',
       mainImage: finalMainImage,
@@ -483,14 +503,33 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
           </p>
         </div>
 
-        <button
-          onClick={handleStartCreate}
-          className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 transition-all cursor-pointer"
-          id="btn-add-new-product"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add New Luminaire</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              if (window.confirm('Are you sure you want to remove all preset values for Shape, Body Color, Reflector, Wattage, CCT, and LED Driver across ALL models? All 6 configuration boxes will become completely blank so you can enter your custom options.')) {
+                if (clearAllProductConfigurations) {
+                  await clearAllProductConfigurations();
+                  showToast('All 6 preset configurations cleared across all products! All boxes are now blank.');
+                }
+              }
+            }}
+            className="px-3.5 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs rounded-xl border border-rose-200 transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+            title="Clear all 6 configurations across all listed products"
+          >
+            <Trash2 className="w-4 h-4 text-rose-600" />
+            <span>Clear Preset Configurations</span>
+          </button>
+
+          <button
+            onClick={handleStartCreate}
+            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+            id="btn-add-new-product"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add New Luminaire</span>
+          </button>
+        </div>
       </div>
 
       {/* Sub-tab Navigation */}
@@ -675,7 +714,13 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
 
                   {/* Specs */}
                   <td className="py-3 px-4 text-slate-500 text-[11px]">
-                    <div>{product.wattage} • {product.shape}</div>
+                    <div>
+                      {product.wattage || product.shape ? (
+                        <span>{[product.wattage, product.shape].filter(Boolean).join(' • ')}</span>
+                      ) : (
+                        <span className="text-slate-400 italic text-[10px]">No presets set (Blank)</span>
+                      )}
+                    </div>
                     <div className="text-emerald-700">{product.brightness}</div>
                   </td>
 
@@ -1095,9 +1140,37 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       </p>
                     </div>
                   </div>
-                  <span className="text-[10px] font-bold text-amber-900 bg-amber-200/80 px-2.5 py-1 rounded-full border border-amber-300 whitespace-nowrap self-start sm:self-auto">
-                    Live Customer Dropdown Controls
-                  </span>
+                  <div className="flex items-center gap-2 self-start sm:self-auto">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFormData(prev => ({
+                          ...prev,
+                          shape: '',
+                          bodyColor: '',
+                          reflectorColor: '',
+                          wattage: '',
+                          cct: '',
+                          driverOption: '',
+                          availableShapes: [],
+                          availableBodyColors: [],
+                          availableReflectorColors: [],
+                          availableWattages: [],
+                          availableCcts: [],
+                          availableDrivers: []
+                        }));
+                        showToast('All 6 configuration boxes cleared to blank.');
+                      }}
+                      className="px-2.5 py-1 bg-white hover:bg-rose-50 text-rose-700 hover:text-rose-800 border border-rose-300 rounded-lg text-[11px] font-bold transition-all shadow-2xs flex items-center gap-1 cursor-pointer"
+                      title="Clear all 6 boxes to blank"
+                    >
+                      <Trash2 className="w-3 h-3 text-rose-600" />
+                      <span>Clear All 6 Fields</span>
+                    </button>
+                    <span className="text-[10px] font-bold text-amber-900 bg-amber-200/80 px-2.5 py-1 rounded-full border border-amber-300 whitespace-nowrap">
+                      Live Customer Dropdown Controls
+                    </span>
+                  </div>
                 </div>
 
                 <div className="space-y-4 text-xs">
@@ -1134,7 +1207,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                         </div>
                         <input
                           type="text"
-                          placeholder="e.g. Round, Square, Rectangular, Linear"
+                          placeholder="Leave blank or enter shapes (e.g. Round, Square)"
                           value={formData.shape || ''}
                           onChange={(e) => setFormData({ ...formData, shape: e.target.value })}
                           className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold focus:border-amber-500 focus:outline-hidden"
@@ -1189,7 +1262,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                         </div>
                         <input
                           type="text"
-                          placeholder="e.g. White, Black, Gun Black, Matt Silver"
+                          placeholder="Leave blank or enter body colors (e.g. White, Black, Gun Black)"
                           value={formData.bodyColor || ''}
                           onChange={(e) => setFormData({ ...formData, bodyColor: e.target.value })}
                           className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold focus:border-amber-500 focus:outline-hidden"
@@ -1249,7 +1322,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                         </div>
                         <input
                           type="text"
-                          placeholder="e.g. Gun Black, Copper, Gold, Matt Black, White"
+                          placeholder="Leave blank or enter reflector finishes (e.g. Gun Black, Copper, Gold)"
                           value={formData.reflectorColor || ''}
                           onChange={(e) => setFormData({ ...formData, reflectorColor: e.target.value })}
                           className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold focus:border-amber-500 focus:outline-hidden"
@@ -1304,7 +1377,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                         </div>
                         <input
                           type="text"
-                          placeholder="e.g. 3W / 7W / 12W / 18W / 24W"
+                          placeholder="Leave blank or enter wattages (e.g. 3W / 7W / 12W / 18W / 24W)"
                           value={formData.wattage || ''}
                           onChange={(e) => setFormData({ ...formData, wattage: e.target.value })}
                           className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold focus:border-amber-500 focus:outline-hidden"
@@ -1359,7 +1432,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                         </div>
                         <input
                           type="text"
-                          placeholder="e.g. 3K, 4K, 5K, 6K, 3 in 1, SMART TUNEABLE"
+                          placeholder="Leave blank or enter CCT temperatures (e.g. 3K, 4K, 5K, 6K, 3 in 1)"
                           value={formData.cct || ''}
                           onChange={(e) => setFormData({ ...formData, cct: e.target.value })}
                           className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold focus:border-amber-500 focus:outline-hidden"
@@ -1414,7 +1487,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                         </div>
                         <input
                           type="text"
-                          placeholder="e.g. HPF Driver, LPF Driver, Philips Driver, Fulham Drivers"
+                          placeholder="Leave blank or enter driver options (e.g. HPF Driver, LPF Driver, Philips Driver)"
                           value={formData.driverOption || ''}
                           onChange={(e) => setFormData({ ...formData, driverOption: e.target.value })}
                           className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold focus:border-amber-500 focus:outline-hidden"
@@ -1470,7 +1543,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       </div>
                       <span className="font-bold text-white truncate block">
                         {formData.showShapeOption !== false
-                          ? `${(formData.shape || 'Round, Square').split(/[,/]/).filter(s => s.trim()).length} options`
+                          ? (formData.shape?.trim() ? `${formData.shape.split(/[,/]/).filter(s => s.trim()).length} options` : 'Blank (No preset)')
                           : 'Hidden'}
                       </span>
                     </div>
@@ -1489,7 +1562,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       </div>
                       <span className="font-bold text-white truncate block">
                         {formData.showBodyColorOption !== false
-                          ? `${(formData.bodyColor || 'White, Black').split(/[,/]/).filter(s => s.trim()).length} options`
+                          ? (formData.bodyColor?.trim() ? `${formData.bodyColor.split(/[,/]/).filter(s => s.trim()).length} options` : 'Blank (No preset)')
                           : 'Hidden'}
                       </span>
                     </div>
@@ -1508,7 +1581,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       </div>
                       <span className="font-bold text-white truncate block">
                         {formData.showReflectorOption !== false
-                          ? `${(formData.reflectorColor || 'Gun Black, Copper').split(/[,/]/).filter(s => s.trim()).length} options`
+                          ? (formData.reflectorColor?.trim() ? `${formData.reflectorColor.split(/[,/]/).filter(s => s.trim()).length} options` : 'Blank (No preset)')
                           : 'Hidden'}
                       </span>
                     </div>
@@ -1527,7 +1600,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       </div>
                       <span className="font-bold text-white truncate block">
                         {formData.showWattageOption !== false
-                          ? `${(formData.wattage || '12W').split(/[,/]/).filter(s => s.trim()).length} options`
+                          ? (formData.wattage?.trim() ? `${formData.wattage.split(/[,/]/).filter(s => s.trim()).length} options` : 'Blank (No preset)')
                           : 'Hidden'}
                       </span>
                     </div>
@@ -1546,7 +1619,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       </div>
                       <span className="font-bold text-white truncate block">
                         {formData.showCctOption !== false
-                          ? `${(formData.cct || '3K / 4K / 6K').split(/[,/]/).filter(s => s.trim()).length} options`
+                          ? (formData.cct?.trim() ? `${formData.cct.split(/[,/]/).filter(s => s.trim()).length} options` : 'Blank (No preset)')
                           : 'Hidden'}
                       </span>
                     </div>
@@ -1565,7 +1638,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       </div>
                       <span className="font-bold text-white truncate block">
                         {formData.showDriverOption !== false
-                          ? `${(formData.driverOption || 'HPF, Philips').split(/[,/]/).filter(s => s.trim()).length} options`
+                          ? (formData.driverOption?.trim() ? `${formData.driverOption.split(/[,/]/).filter(s => s.trim()).length} options` : 'Blank (No preset)')
                           : 'Hidden'}
                       </span>
                     </div>

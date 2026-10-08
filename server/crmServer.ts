@@ -1357,7 +1357,9 @@ export function createCrmRouter(
       monthlyOrderTarget,
       monthlyAmountTarget,
       photoUrl,
-      avatarUrl
+      avatarUrl,
+      canPlaceDirectFactoryOrder,
+      canPlaceCustomOrder
     } = req.body;
 
     if (!name || !employeeId || !mobile || !whatsappNumber || !email) {
@@ -1397,6 +1399,8 @@ export function createCrmRouter(
       monthlyAmountTarget: Number(monthlyAmountTarget) || 500000,
       photoUrl: photoUrl ? String(photoUrl).trim() : undefined,
       avatarUrl: avatarUrl ? String(avatarUrl).trim() : undefined,
+      canPlaceDirectFactoryOrder: Boolean(canPlaceDirectFactoryOrder),
+      canPlaceCustomOrder: Boolean(canPlaceCustomOrder),
       createdAt: new Date().toISOString()
     };
 
@@ -1417,6 +1421,8 @@ export function createCrmRouter(
       plainPassword: newRep.plainPassword,
       photoUrl: newRep.photoUrl,
       avatarUrl: newRep.avatarUrl,
+      canPlaceDirectFactoryOrder: newRep.canPlaceDirectFactoryOrder,
+      canPlaceCustomOrder: newRep.canPlaceCustomOrder,
       createdAt: newRep.createdAt,
       // Sync these target fields so they are accessible inside member object as well
       ...({
@@ -1457,7 +1463,9 @@ export function createCrmRouter(
       monthlyTarget,
       monthlyInquiryTarget,
       monthlyOrderTarget,
-      monthlyAmountTarget
+      monthlyAmountTarget,
+      canPlaceDirectFactoryOrder,
+      canPlaceCustomOrder
     } = req.body;
 
     if (mobile) {
@@ -1484,6 +1492,8 @@ export function createCrmRouter(
     if (monthlyAmountTarget !== undefined) rep.monthlyAmountTarget = Number(monthlyAmountTarget);
     if (req.body.photoUrl !== undefined) rep.photoUrl = req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined;
     if (req.body.avatarUrl !== undefined) rep.avatarUrl = req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined;
+    if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = Boolean(canPlaceDirectFactoryOrder);
+    if (canPlaceCustomOrder !== undefined) rep.canPlaceCustomOrder = Boolean(canPlaceCustomOrder);
     if (password) {
       rep.passwordHash = hashPassword(password);
       rep.plainPassword = String(password).trim();
@@ -1500,6 +1510,8 @@ export function createCrmRouter(
       if (status) member.status = rep.status;
       if (rep.photoUrl !== undefined) member.photoUrl = rep.photoUrl;
       if (rep.avatarUrl !== undefined) member.avatarUrl = rep.avatarUrl;
+      if (rep.canPlaceDirectFactoryOrder !== undefined) member.canPlaceDirectFactoryOrder = rep.canPlaceDirectFactoryOrder;
+      if (rep.canPlaceCustomOrder !== undefined) member.canPlaceCustomOrder = rep.canPlaceCustomOrder;
       if (password) {
         member.passwordHash = rep.passwordHash;
         member.plainPassword = rep.plainPassword;
@@ -3466,6 +3478,168 @@ export function createCrmRouter(
 
     saveDatabase(db);
     return res.json({ success: true, order: newOrder, enquiry });
+  });
+
+  // Direct Factory Order (Create Order Directly Without Prior Inquiry by Authorized Sales Rep or Admin)
+  router.post('/crm/direct-factory-order', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const {
+      customerId,
+      customerName,
+      customerShopName,
+      customerMobile,
+      customerCity,
+      customerAddress,
+      salesRepId,
+      salesRepName,
+      salesRepMobile,
+      items,
+      makePi,
+      piRequired,
+      piInstructions,
+      factoryInstructions,
+      shareInstructions,
+      notes,
+      readyStockQty = 0,
+      toManufactureQty,
+      deliveryTimeline,
+      emergencyProduction,
+      createdBy,
+      createdRole = 'sales_rep'
+    } = req.body;
+
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+    const orderId = generateEnterpriseOrderId(db, now);
+
+    let orderItems = Array.isArray(items) && items.length > 0 ? items : [];
+    orderItems = orderItems.map((it: any) => ({
+      productName: String(it.productName || it.description || 'Custom LED Fitting').trim(),
+      modelNumber: String(it.modelNumber || 'HOC-CUSTOM').trim(),
+      variant: String(it.variant || it.itemType || 'Finished').trim(),
+      quantity: Math.max(1, Number(it.quantity) || 1),
+      unit: String(it.unit || 'Pcs').trim(),
+      isRejected: Boolean(it.isRejected || it.status === 'rejected'),
+      status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
+    }));
+
+    if (orderItems.length === 0) {
+      return res.status(400).json({ error: 'At least one item is required to place a direct factory order.' });
+    }
+
+    const activeItems = orderItems.filter((it: any) => !it.isRejected && it.status !== 'rejected');
+    if (activeItems.length === 0) {
+      return res.status(400).json({ error: 'At least one active item is required.' });
+    }
+
+    const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+    const readyQty = Math.min(totalQty, Math.max(0, Number(readyStockQty) || 0));
+    const prodQty = typeof toManufactureQty === 'number' ? Math.max(0, toManufactureQty) : Math.max(0, totalQty - readyQty);
+
+    const isPiRequired = Boolean(makePi ?? piRequired);
+    const timelineVal = deliveryTimeline !== undefined ? Number(deliveryTimeline) : 4;
+    const isEmergency = Boolean(emergencyProduction);
+    const orderDueDate = new Date(now.getTime() + timelineVal * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+    // Resolve Sales Rep
+    const rep = (salesRepId ? db.salesReps.find(r => r.id === salesRepId || r.mobile === salesRepMobile) : null) || defaultSalesReps[0];
+
+    const finalShopName = String(customerShopName || customerName || 'Direct Factory Order Client').trim();
+    const finalCustName = String(customerName || customerShopName || 'Direct Client').trim();
+    const finalMobile = String(customerMobile || '').trim();
+    const finalCity = String(customerCity || 'Surat').trim();
+
+    const newOrder: OrderRecord = {
+      id: orderId,
+      masterOrderId: orderId,
+      customerId: customerId || `cust-${Date.now()}`,
+      customerName: finalCustName,
+      customerShopName: finalShopName,
+      customerMobile: finalMobile,
+      customerCity: finalCity,
+      customerAddress: customerAddress ? String(customerAddress).trim() : undefined,
+      salesRepId: rep.id,
+      salesRepName: salesRepName || rep.name,
+      salesRepMobile: salesRepMobile || rep.mobile,
+      referenceId: rep.mobile,
+      items: orderItems,
+      totalQuantity: `${totalQty} Units`,
+      totalOrderedQty: totalQty,
+      totalDeliverableQty: totalQty,
+      acceptedQuantity: totalQty,
+      readyStockQty: readyQty,
+      toManufactureQty: prodQty,
+      orderStatus: 'pending',
+      date: dateStr,
+      time: timeStr,
+      createdAt: now.toISOString(),
+      piRequired: isPiRequired,
+      piStatus: isPiRequired ? 'PI_PENDING' : 'PI_NOT_REQUIRED',
+      piInstructions: isPiRequired ? (piInstructions ? String(piInstructions).trim() : '') : undefined,
+      factoryInstructions: factoryInstructions ? String(factoryInstructions).trim() : undefined,
+      shareInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
+      notes: notes || factoryInstructions || shareInstructions,
+      factoryStage: isPiRequired ? 'new_order' : 'order_confirmed',
+      billingStatus: 'NOT_TRIGGERED',
+      approvalPendingStatus: 'NONE',
+      deliveryTimeline: timelineVal,
+      emergencyProduction: isEmergency,
+      dueDate: orderDueDate,
+      orderAuditTrail: [],
+      stockJvRecords: [],
+      holdHistory: []
+    };
+
+    appendOrderAudit(
+      newOrder,
+      'ORDER_PLACED',
+      'Direct Factory Order Placed',
+      `Direct Factory Order ${orderId} placed by ${createdBy || rep.name}. Client: ${finalShopName} (${finalCity}). PI Decision: ${isPiRequired ? 'PI Required (Pending)' : 'Direct to Factory Floor'}. [Ready: ${readyQty}, Fresh: ${prodQty}, Total: ${totalQty}]`,
+      createdBy || rep.name,
+      createdRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE',
+      { isPiRequired, piInstructions, factoryInstructions, readyQty, prodQty, totalQty, client: finalShopName }
+    );
+
+    if (!db.orders) db.orders = [];
+    db.orders.unshift(newOrder);
+
+    logAudit(
+      db,
+      createdBy || rep.name,
+      createdRole === 'admin' ? 'super_admin' : 'sales_rep',
+      'ORDER_PLACED',
+      `Direct Factory Order ${orderId} placed for ${newOrder.customerShopName} (${totalQty} units)`,
+      getClientIp(req)
+    );
+
+    // Notifications
+    if (!db.notifications) db.notifications = [];
+    if (isPiRequired) {
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'ACCOUNTING',
+        title: `Proforma Invoice Required: ${orderId}`,
+        message: `Commercial PI requested for Direct Factory Order ${newOrder.customerShopName} (${totalQty} units). Instructions: ${piInstructions || 'Standard Rates'}`,
+        type: 'pi',
+        masterOrderId: orderId,
+        read: false,
+        createdAt: now.toISOString()
+      });
+    } else {
+      db.notifications.unshift({
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        recipientRole: 'FACTORY_MANAGER',
+        title: `New Direct Factory Order: ${orderId}`,
+        message: `Direct factory order for ${newOrder.customerShopName}. Fresh production needed: ${prodQty} pcs (Ready stock: ${readyQty} pcs).`,
+        type: 'factory',
+        masterOrderId: orderId,
+        read: false,
+        createdAt: now.toISOString()
+      });
+    }
+
+    saveDatabase(db);
+    return res.status(201).json({ success: true, order: newOrder, message: `Direct Factory Order #${orderId} created successfully.` });
   });
 
   // Update Inquiry Items (Inline Edits, Adding New Item, Quantities & Strikethrough Rejections)
@@ -6332,7 +6506,8 @@ export function createCrmRouter(
     const db = ensureCrmDataInitialized(getDatabase());
     const { 
       memberId, name, role, mobile, email, department, password, photoUrl, avatarUrl, 
-      monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget 
+      monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
+      canPlaceDirectFactoryOrder, canPlaceCustomOrder
     } = req.body;
 
     if (!memberId || !name || !role || !password) {
@@ -6362,6 +6537,8 @@ export function createCrmRouter(
       plainPassword: String(password).trim(),
       photoUrl: photoUrl ? String(photoUrl).trim() : undefined,
       avatarUrl: avatarUrl ? String(avatarUrl).trim() : undefined,
+      canPlaceDirectFactoryOrder: Boolean(canPlaceDirectFactoryOrder),
+      canPlaceCustomOrder: Boolean(canPlaceCustomOrder),
       createdAt: new Date().toISOString(),
       monthlyTarget: targetVal,
       monthlyInquiryTarget: inquiryVal,
@@ -6395,6 +6572,8 @@ export function createCrmRouter(
           monthlyAmountTarget: amountVal,
           photoUrl: newMember.photoUrl,
           avatarUrl: newMember.avatarUrl,
+          canPlaceDirectFactoryOrder: newMember.canPlaceDirectFactoryOrder,
+          canPlaceCustomOrder: newMember.canPlaceCustomOrder,
           createdAt: newMember.createdAt
         };
         db.salesReps.push(newRep as any);
@@ -7157,7 +7336,8 @@ export function createCrmRouter(
     const { id } = req.params;
     const { 
       name, role, mobile, email, department, 
-      monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget 
+      monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
+      canPlaceDirectFactoryOrder, canPlaceCustomOrder
     } = req.body;
 
     const member = (db.members || []).find(m => m.id === id || m.memberId === id);
@@ -7180,6 +7360,8 @@ export function createCrmRouter(
     if (department !== undefined) member.department = department ? String(department).trim() : undefined;
     if (req.body.photoUrl !== undefined) member.photoUrl = req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined;
     if (req.body.avatarUrl !== undefined) member.avatarUrl = req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined;
+    if (canPlaceDirectFactoryOrder !== undefined) member.canPlaceDirectFactoryOrder = Boolean(canPlaceDirectFactoryOrder);
+    if (canPlaceCustomOrder !== undefined) member.canPlaceCustomOrder = Boolean(canPlaceCustomOrder);
     if (monthlyTarget !== undefined) {
       (member as any).monthlyTarget = Number(monthlyTarget) || 0;
     }
@@ -7193,12 +7375,14 @@ export function createCrmRouter(
       (member as any).monthlyAmountTarget = Number(monthlyAmountTarget) || 0;
     }
 
-    // If this member is linked to a sales rep, also sync photo & targets to sales rep
+    // If this member is linked to a sales rep, also sync photo, targets & permissions to sales rep
     if (member.role === 'SALES_REPRESENTATIVE') {
       const rep = (db.salesReps || []).find(r => r.id === member.id.replace('member-', '') || r.mobile === member.mobile);
       if (rep) {
         if (req.body.photoUrl !== undefined) rep.photoUrl = member.photoUrl;
         if (req.body.avatarUrl !== undefined) rep.avatarUrl = member.avatarUrl;
+        if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = member.canPlaceDirectFactoryOrder;
+        if (canPlaceCustomOrder !== undefined) rep.canPlaceCustomOrder = member.canPlaceCustomOrder;
         if (monthlyTarget !== undefined) {
           rep.monthlyTarget = Number(monthlyTarget) || 30;
         }

@@ -33,17 +33,22 @@ import {
   ExternalLink,
   AlertTriangle,
   XCircle,
-  RefreshCw
+  RefreshCw,
+  Printer
 } from 'lucide-react';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
+import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { ProductionManagerDashboardPage } from './ProductionManagerDashboardPage';
 import { StoreKeeperDashboardPage } from './StoreKeeperDashboardPage';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
+import { PrintOrderSelectorModal } from '../components/dashboard/PrintOrderSelectorModal';
+import { ThermalPrintModal } from '../components/dashboard/ThermalPrintModal';
+import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 
 export interface FactoryManagerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -63,6 +68,26 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [searchQuery, setSearchQuery] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [copyToast, setCopyToast] = useState<string>('');
+  const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
+
+  const handleScanSuccess = (scannedText: string) => {
+    setIsScannerOpen(false);
+    const q = scannedText.toLowerCase().trim();
+    const matched = orders.find(o => 
+      String(o.id).toLowerCase() === q || 
+      String(o.masterOrderId).toLowerCase() === q ||
+      String((o as any).orderNumber || '').toLowerCase() === q
+    );
+    if (matched) {
+      if (setCurrentView) {
+        setCurrentView('order-detail', matched.id);
+      } else {
+        window.location.hash = `order-detail/${matched.id}`;
+      }
+    } else {
+      alert('Order not in your dashboard');
+    }
+  };
 
   // Active stage filter within selected pipeline (default to first active step, not 'all')
   const [activeProdStage, setActiveProdStage] = useState<string>('order_confirmed');
@@ -79,6 +104,11 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [cancellingOrder, setCancellingOrder] = useState<OrderRecord | null>(null);
   const [cancellationReason, setCancellationReason] = useState<string>('');
   const [submittingCancellation, setSubmittingCancellation] = useState<boolean>(false);
+
+  // Thermal Packing Slip Print States (4-Inch Thermal Printer Engine)
+  const [isPrintSelectorOpen, setIsPrintSelectorOpen] = useState(false);
+  const [directPrintOrder, setDirectPrintOrder] = useState<OrderRecord | null>(null);
+  const [directPrintRoute, setDirectPrintRoute] = useState<'SKD' | 'FINISH' | undefined>(undefined);
 
   const handleConfirmCancellationRequest = async () => {
     if (!cancellingOrder) return;
@@ -320,6 +350,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       onLogout={logout}
       syncing={syncing}
       embeddedInAdmin={embeddedInAdmin}
+      onScanClick={() => setIsScannerOpen(true)}
     >
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
@@ -432,9 +463,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               <h3 className="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
                 New Incoming Orders (Pending Route)
               </h3>
-              <p className="text-[11px] text-amber-600 font-semibold mt-0.5">
-                Every WON order from Sales Reps requires routing to either Production Line or SKD Line.
-              </p>
             </div>
             <span className="text-xs font-semibold text-slate-500">
               Total: <strong className="text-slate-900 font-mono">{newOrders.length}</strong> New
@@ -498,6 +526,17 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               ))}
             </select>
           </div>
+
+          {/* Top Bar: Print Packing Slip Button */}
+          <button
+            type="button"
+            onClick={() => setIsPrintSelectorOpen(true)}
+            className="px-4 py-2 bg-slate-950 hover:bg-slate-900 text-amber-400 text-xs font-black rounded-xl border border-slate-800 flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-98 transition-all shrink-0"
+            title="Open running jobs to print packing slip"
+          >
+            <Printer className="w-4 h-4 text-amber-400" />
+            <span>Print Packing Slip</span>
+          </button>
         </div>
 
         {/* Orders List / Empty State */}
@@ -575,7 +614,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         >
                           #{masterId}
                         </button>
-                        {(() => {
+                        {order.factoryDivision && (() => {
                           const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
                           return (
                             <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full tracking-wider shrink-0 ${
@@ -593,6 +632,20 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                             </span>
                           );
                         })()}
+                        {order.factoryDivision && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDirectPrintOrder(order);
+                            }}
+                            className="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-[10px] rounded-md flex items-center gap-1 cursor-pointer shadow-3xs"
+                            title="Print packing slip"
+                          >
+                            <Printer className="w-3 h-3 text-amber-400" />
+                            <span>Print Packing Slip</span>
+                          </button>
+                        )}
                       </div>
                       <div className="text-right font-mono text-[10px] text-slate-500 shrink-0 leading-tight">
                         <span className="font-bold text-slate-700 block">{order.date}</span>
@@ -616,7 +669,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       >
                         #{masterId}
                       </button>
-                      {(() => {
+                      {order.factoryDivision && (() => {
                         const isSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD' || order.orderType === 'SKD';
                         return (
                           <span className={`text-xs font-black uppercase px-2.5 py-0.5 rounded-full tracking-wider shrink-0 ${
@@ -638,6 +691,20 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">
                           Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
                         </span>
+                      )}
+                      {order.factoryDivision && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDirectPrintOrder(order);
+                          }}
+                          className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-xs rounded-lg flex items-center gap-1.5 cursor-pointer shadow-3xs ml-auto transition-all"
+                          title="Print packing slip"
+                        >
+                          <Printer className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Print Packing Slip</span>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -719,6 +786,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                           <OrderItemMatrixTable
                             items={order.items || []}
                             isSkdOrder={isSkdOrder}
+                            factoryDivision={order.factoryDivision}
+                            isAllocated={Boolean(order.factoryDivision)}
                           />
                         </div>
 
@@ -861,10 +930,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
             </div>
 
             <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain">
-              <p className="text-xs text-slate-600">
-                Choose the operational pipeline that will receive and process this order. Only the selected pipeline receives the order.
-              </p>
-
               {/* 2 Routing Choices */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div
@@ -877,9 +942,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 >
                   <Factory className={`w-6 h-6 mb-2 ${selectedDivision === 'PRODUCTION_LINE' ? 'text-blue-600' : 'text-slate-400'}`} />
                   <h4 className="font-bold text-xs text-slate-900">PRODUCTION LINE</h4>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Assembly, Ready Stock Check, Technical QC, and Packaging.
-                  </p>
                 </div>
 
                 <div
@@ -892,9 +954,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 >
                   <Boxes className={`w-6 h-6 mb-2 ${selectedDivision === 'RAW_MATERIAL' ? 'text-purple-600' : 'text-slate-400'}`} />
                   <h4 className="font-bold text-xs text-slate-900">RAW MATERIAL / SKD</h4>
-                  <p className="text-[11px] text-slate-500 mt-1">
-                    Direct warehouse forwarding, Knocked-Down SKD kits, and housing supply.
-                  </p>
                 </div>
               </div>
 
@@ -912,20 +971,41 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               </div>
             </div>
 
-            <div className="bg-slate-50 p-3 sm:p-4 border-t border-slate-200 flex justify-end gap-2 shrink-0">
+            <div className="bg-slate-50 p-2.5 sm:p-4 border-t border-slate-200 flex flex-row items-center gap-2 sm:gap-3 shrink-0">
+              {/* 1. First: Print Order Slip */}
               <button
-                onClick={() => setRoutingOrder(null)}
-                disabled={routingSubmitting}
-                className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
+                type="button"
+                onClick={() => {
+                  setDirectPrintOrder(routingOrder);
+                  setDirectPrintRoute(selectedDivision === 'PRODUCTION_LINE' ? 'FINISH' : 'SKD');
+                }}
+                className="flex-1 min-w-0 py-2 sm:py-2.5 px-2 sm:px-3 bg-slate-950 hover:bg-slate-900 text-amber-400 text-[11px] sm:text-xs font-black rounded-xl border border-slate-800 flex items-center justify-center gap-1 sm:gap-1.5 shadow-xs cursor-pointer active:scale-98 transition-all text-center leading-tight whitespace-normal"
+                title="Print order slip"
               >
-                Cancel
+                <Printer className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
+                <span className="text-center">Print Order Slip</span>
               </button>
+
+              {/* 2. Second: Confirm Route to SKD or Production Line (wraps cleanly inside button) */}
               <button
+                type="button"
                 onClick={handleConfirmRouting}
                 disabled={routingSubmitting}
-                className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl shadow-xs cursor-pointer active:scale-98 transition-all"
+                className="flex-[1.4] min-w-0 py-2 sm:py-2.5 px-2 sm:px-3 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] sm:text-xs font-black rounded-xl shadow-xs cursor-pointer active:scale-98 transition-all flex items-center justify-center text-center leading-tight whitespace-normal break-words"
               >
-                {routingSubmitting ? 'Routing...' : `Confirm Route to ${selectedDivision === 'PRODUCTION_LINE' ? 'Production' : 'SKD'}`}
+                {routingSubmitting
+                  ? 'Routing...'
+                  : (selectedDivision === 'PRODUCTION_LINE' ? 'Confirm Route to Production Line' : 'Confirm Route to SKD Line')}
+              </button>
+
+              {/* 3. Third: Cancel */}
+              <button
+                type="button"
+                onClick={() => setRoutingOrder(null)}
+                disabled={routingSubmitting}
+                className="py-2 sm:py-2.5 px-3 sm:px-4 text-[11px] sm:text-xs font-bold text-slate-700 hover:bg-slate-200 bg-white border border-slate-300 rounded-xl cursor-pointer active:scale-98 transition-all shrink-0 whitespace-nowrap"
+              >
+                Cancel
               </button>
             </div>
           </div>
@@ -941,13 +1021,15 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               <div className="min-w-0 pr-2">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="font-bold text-sm text-white">Full Order Details: #{inspectingOrder.id}</h3>
-                  <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full shadow-xs tracking-wider ${
-                    inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-red-600 text-white'
-                  }`}>
-                    {inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD' ? 'SKD Line' : 'Production Finish'}
-                  </span>
+                  {inspectingOrder.factoryDivision && (
+                    <span className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full shadow-xs tracking-wider ${
+                      inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD'
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-red-600 text-white'
+                    }`}>
+                      {inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderSource === 'DIRECT_SKD' ? 'SKD Line' : 'Production Finish'}
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] text-amber-400 font-mono mt-0.5 truncate">
                   Client: {inspectingOrder.customerShopName || inspectingOrder.customerName} ({inspectingOrder.customerCity || 'Surat'})
@@ -956,10 +1038,19 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
+                  onClick={() => setDirectPrintOrder(inspectingOrder)}
+                  className="px-3 py-1.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-lg transition-all flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                  title="Print packing slip"
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-950" />
+                  <span>Print Packing Slip</span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     window.location.hash = `order-detail/${inspectingOrder.id}`;
                   }}
-                  className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer border border-slate-700"
                   title="Open full timeline history page"
                 >
                   <ExternalLink className="w-3 h-3" />
@@ -1044,7 +1135,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
                       return (
                         <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                          <div className="overflow-x-auto scrollbar-thin w-full max-h-96">
+                          <MatrixScrollContainer minWidth="min-w-[800px]" maxHeightClass="max-h-96">
                             <table className="w-full min-w-[800px] text-left border-collapse text-xs">
                               <thead>
                                 <tr className="bg-slate-200/90 text-slate-950 font-extrabold uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
@@ -1148,7 +1239,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                                 </tr>
                               </tfoot>
                             </table>
-                          </div>
+                          </MatrixScrollContainer>
                         </div>
                       );
                     })()}
@@ -1254,9 +1345,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
             </div>
 
             <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain">
-              <div className="bg-rose-50 border border-rose-200 p-3 rounded-xl text-xs text-rose-800 space-y-1 font-medium">
-                <p className="font-bold">⚠️ Factory Head Cancellation Request</p>
-                <p>This request requires Admin approval. Enter a valid explanation for cancelling/rejecting this order. If approved by Admin, the order will be cancelled. If declined, it continues in active production flow.</p>
+              <div className="bg-rose-50 border border-rose-200 p-2.5 rounded-xl text-xs text-rose-800 font-bold">
+                ⚠️ Factory Head Cancellation Request (Requires Admin Approval)
               </div>
 
               <div className="space-y-1">
@@ -1305,6 +1395,26 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         </div>
       )}
 
+      {/* MODAL 4: Factory Head Order Print Selector (Running & Recent 48h Deliveries) */}
+      {isPrintSelectorOpen && (
+        <PrintOrderSelectorModal
+          orders={orders}
+          onClose={() => setIsPrintSelectorOpen(false)}
+        />
+      )}
+
+      {/* MODAL 5: Direct 4-Inch Thermal Packing Slip Print Preview & Export */}
+      {directPrintOrder && (
+        <ThermalPrintModal
+          orders={[directPrintOrder]}
+          overrideRoute={directPrintRoute}
+          onClose={() => {
+            setDirectPrintOrder(null);
+            setDirectPrintRoute(undefined);
+          }}
+        />
+      )}
+
       {/* Tap-to-Copy Feedback Toast */}
       {copyToast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] bg-slate-900/95 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2 border border-slate-700">
@@ -1312,6 +1422,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           <span>{copyToast}</span>
         </div>
       )}
+
+      <QrCodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScanSuccess={handleScanSuccess}
+      />
     </OperationalDashboardLayout>
   );
 };

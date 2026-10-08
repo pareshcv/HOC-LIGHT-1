@@ -398,7 +398,9 @@ export const CrmManagementTab: React.FC = () => {
     monthlyAmountTarget: 500000,
     password: '',
     status: 'active' as 'active' | 'inactive',
-    photoUrl: ''
+    photoUrl: '',
+    canPlaceDirectFactoryOrder: false,
+    canPlaceCustomOrder: false
   });
 
   // Customer Filters & Reassign Modal
@@ -485,7 +487,9 @@ export const CrmManagementTab: React.FC = () => {
       monthlyAmountTarget: 500000,
       password: 'rep123',
       status: 'active',
-      photoUrl: ''
+      photoUrl: '',
+      canPlaceDirectFactoryOrder: false,
+      canPlaceCustomOrder: false
     });
     setIsRepModalOpen(true);
   };
@@ -505,7 +509,9 @@ export const CrmManagementTab: React.FC = () => {
       monthlyAmountTarget: rep.monthlyAmountTarget || 500000,
       password: '',
       status: rep.status,
-      photoUrl: rep.photoUrl || rep.avatarUrl || ''
+      photoUrl: rep.photoUrl || rep.avatarUrl || '',
+      canPlaceDirectFactoryOrder: Boolean(rep.canPlaceDirectFactoryOrder),
+      canPlaceCustomOrder: Boolean(rep.canPlaceCustomOrder)
     });
     setIsRepModalOpen(true);
   };
@@ -1706,31 +1712,31 @@ export const CrmManagementTab: React.FC = () => {
 
       {/* SALES REPRESENTATIVE MODAL (CREATE / EDIT) */}
       {isRepModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto overscroll-contain">
+          <div className="w-full max-w-xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92dvh] sm:max-h-[92vh] my-auto min-w-0">
             {/* Modal Header */}
-            <div className="bg-slate-950 text-white p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
-              <div className="flex items-center gap-2">
-                <Briefcase className="w-5 h-5 text-amber-400" />
-                <div>
-                  <h3 className="font-bold text-sm text-white">
+            <div className="bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2 truncate">
+                <Briefcase className="w-5 h-5 text-amber-400 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="font-bold text-sm text-white truncate">
                     {editingRep ? 'Edit Sales Representative' : 'Add New Sales Representative'}
                   </h3>
-                  <p className="text-[10px] text-amber-400 mt-0.5">
+                  <p className="text-[10px] text-amber-400 mt-0.5 truncate">
                     Configure staff identity, reference directory and target quotas.
                   </p>
                 </div>
               </div>
               <button
                 onClick={() => setIsRepModalOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-white transition-colors cursor-pointer text-sm"
+                className="p-1.5 text-slate-400 hover:text-white transition-colors cursor-pointer text-sm shrink-0"
               >
                 ✕
               </button>
             </div>
 
             {/* Modal Body */}
-            <form onSubmit={handleSaveRep} className="p-6 space-y-5 overflow-y-auto flex-1 text-xs">
+            <form onSubmit={handleSaveRep} className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto overflow-x-auto flex-1 text-xs overscroll-contain min-w-0">
               {/* SECTION 1: Personal & Territory Info */}
               <div className="space-y-3">
                 <span className="text-[10px] font-black uppercase text-slate-400 tracking-wider block">
@@ -1913,6 +1919,52 @@ export const CrmManagementTab: React.FC = () => {
                       <option value="inactive">Inactive / Deactivated</option>
                     </select>
                   </div>
+                </div>
+              </div>
+
+              {/* SECTION 4: Order Placement Access Rights */}
+              <div className="space-y-3 bg-amber-50/60 p-4 rounded-2xl border border-amber-200">
+                <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
+                  <span>4. Order Placement Access Rights (ઓર્ડર બનાવવાના અધિકારો)</span>
+                </span>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
+                  <label className="flex items-start gap-2.5 p-3 bg-white rounded-xl border border-amber-200 cursor-pointer hover:bg-amber-50/50 transition-colors shadow-xs">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(repForm.canPlaceDirectFactoryOrder)}
+                      onChange={(e) => setRepForm({ ...repForm, canPlaceDirectFactoryOrder: e.target.checked })}
+                      className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+                    />
+                    <div>
+                      <div className="font-bold text-slate-900 flex items-center gap-1">
+                        <span>Allow Direct Factory Order</span>
+                        <span className="text-[9px] bg-blue-100 text-blue-800 px-1 rounded font-mono">1-Click</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 mt-0.5 leading-tight">
+                        Enables the floating Direct Factory Order button across all pages to place production orders without inquiry
+                      </div>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-2.5 p-3 bg-white rounded-xl border border-amber-200 cursor-pointer hover:bg-amber-50/50 transition-colors shadow-xs">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(repForm.canPlaceCustomOrder)}
+                      onChange={(e) => setRepForm({ ...repForm, canPlaceCustomOrder: e.target.checked })}
+                      className="mt-0.5 rounded text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer"
+                    />
+                    <div>
+                      <div className="font-bold text-slate-900 flex items-center gap-1">
+                        <span>Allow Place Custom Order</span>
+                        <span className="text-[9px] bg-amber-100 text-amber-800 px-1 rounded font-mono">Custom</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 mt-0.5 leading-tight">
+                        Enables the floating Place Custom Order button across all pages for custom unlisted items
+                      </div>
+                    </div>
+                  </label>
                 </div>
               </div>
 

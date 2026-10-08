@@ -14,12 +14,14 @@ import {
   X, 
   RefreshCw,
   Eye,
-  AlertTriangle
+  AlertTriangle,
+  Scan
 } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
+import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 
 export interface UniversalOrderSearchPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -44,6 +46,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [copyToast, setCopyToast] = useState<string>('');
+  const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
   const [salesRepsList, setSalesRepsList] = useState<{ id: string; name: string }[]>([]);
 
   // Determine user display info
@@ -272,6 +275,14 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               </span>
             </div>
             <button
+              onClick={() => setIsScannerOpen(true)}
+              className="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer text-xs shadow-xs"
+              title="Scan Packing Slip QR Code"
+            >
+              <Scan className="w-4 h-4" />
+              <span className="hidden sm:inline">Scan QR</span>
+            </button>
+            <button
               onClick={fetchAllOrders}
               disabled={loading}
               className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition-all cursor-pointer"
@@ -393,8 +404,8 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               <ShoppingBag className="w-6 h-6" />
             </div>
             <h3 className="text-sm font-black text-slate-800">No Orders Matched Your Search</h3>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Try searching with another keyword (e.g. 10-digit mobile number, shop name, customer name, or master order ID like #ORD-1001).
+            <p className="text-xs text-slate-400 max-w-md mx-auto">
+              No results found for current search criteria.
             </p>
             {searchQuery && (
               <button
@@ -565,6 +576,15 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
         )}
 
       </main>
+
+      <QrCodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScanSuccess={(scannedText) => {
+          setSearchQuery(scannedText);
+          setIsScannerOpen(false);
+        }}
+      />
     </div>
   );
 };

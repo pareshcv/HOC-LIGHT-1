@@ -25,32 +25,33 @@ import {
   RotateCcw,
   ShoppingCart,
   AlertTriangle,
-  Lock
+  Lock,
+  Factory
 } from 'lucide-react';
+import { DirectFactoryOrderModal } from './DirectFactoryOrderModal';
 
 export interface OrderLineItem {
   id: string;
-  itemType: 'Finish' | 'SKD';
   description: string;
   quantity: string;
   unit: string;
 }
 
 const DEFAULT_UNITS = [
-  'Pcs',
-  'Mtrs',
-  'Kgs',
-  'Ft',
-  'Gms',
-  'Sets',
-  'Kits',
-  'Boxes'
+  'PCS',
+  'MTR',
+  'FT',
+  'KG',
+  'GM',
+  'SET',
+  'BOX'
 ];
 
 export const CustomOrderFloatingModal: React.FC = () => {
   const { 
     currentUser, 
     salesRepUser, 
+    memberUser,
     memberRole,
     role, 
     isAuthenticated, 
@@ -64,17 +65,88 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const { isAdminAuthenticated, adminUser } = useCatalogue();
   const { addToWishlist, addMultipleToWishlist, openWishlist, wishlist } = useWishlist();
 
+  const effectiveSalesRepUser: SalesRepresentative | null = salesRepUser || (
+    memberUser && (memberRole === 'SALES_REPRESENTATIVE' || (memberUser as any).role === 'SALES_REPRESENTATIVE')
+      ? {
+          id: memberUser.id,
+          employeeId: memberUser.memberId,
+          name: memberUser.name,
+          mobile: memberUser.mobile || '',
+          whatsappNumber: memberUser.mobile || '',
+          email: memberUser.email || '',
+          city: 'Surat',
+          status: 'active',
+          monthlyTarget: (memberUser as any).monthlyOrderTarget || (memberUser as any).monthlyTarget || 30,
+          createdAt: memberUser.createdAt || new Date().toISOString(),
+          canPlaceDirectFactoryOrder: memberUser.canPlaceDirectFactoryOrder,
+          canPlaceCustomOrder: memberUser.canPlaceCustomOrder
+        }
+      : null
+  );
+
   // Check role authorization
   const isCustomerLoggedIn = Boolean(currentUser || role === 'customer' || isCustomerAuthenticated);
-  const isRepLoggedIn = Boolean(salesRepUser || role === 'sales_rep' || memberRole === 'SALES_REPRESENTATIVE' || isRepAuthenticated || Boolean(localStorage.getItem('hoc_sales_rep_auth')) || Boolean(localStorage.getItem('hoc_rep_user')));
+  const isRepLoggedIn = Boolean(
+    effectiveSalesRepUser || 
+    role === 'sales_rep' || 
+    memberRole === 'SALES_REPRESENTATIVE' || 
+    isRepAuthenticated || 
+    Boolean(localStorage.getItem('hoc_rep_user'))
+  );
   const isAdminLoggedIn = Boolean(isAdminAuthenticated || adminUser || role === 'admin' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token')));
   const isAnyUserLoggedIn = isCustomerLoggedIn || isRepLoggedIn || isAdminLoggedIn || Boolean(isAuthenticated) || Boolean(isMemberAuthenticated);
 
   const [isOpen, setIsOpen] = useState(false);
+  const [isDirectFactoryOrderOpen, setIsDirectFactoryOrderOpen] = useState(false);
   const [isCartMode, setIsCartMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Dynamic permission states for sales rep
+  const [repPermissions, setRepPermissions] = useState<{ canPlaceDirectFactoryOrder?: boolean; canPlaceCustomOrder?: boolean }>({
+    canPlaceDirectFactoryOrder: Boolean(effectiveSalesRepUser?.canPlaceDirectFactoryOrder || memberUser?.canPlaceDirectFactoryOrder),
+    canPlaceCustomOrder: effectiveSalesRepUser?.canPlaceCustomOrder !== undefined 
+      ? Boolean(effectiveSalesRepUser.canPlaceCustomOrder) 
+      : (memberUser?.canPlaceCustomOrder !== undefined ? Boolean(memberUser.canPlaceCustomOrder) : true)
+  });
+
+  useEffect(() => {
+    const rep = effectiveSalesRepUser || memberUser;
+    if (rep) {
+      setRepPermissions({
+        canPlaceDirectFactoryOrder: Boolean(rep.canPlaceDirectFactoryOrder),
+        canPlaceCustomOrder: rep.canPlaceCustomOrder !== undefined ? Boolean(rep.canPlaceCustomOrder) : true
+      });
+      fetch('/api/sales-reps')
+        .then(r => r.json())
+        .then(data => {
+          if (Array.isArray(data)) {
+            const found = data.find((r: any) => 
+              (rep.id && (r.id === rep.id || r.employeeId === (rep as any).employeeId || r.employeeId === (rep as any).memberId)) || 
+              (rep.mobile && r.mobile === rep.mobile)
+            );
+            if (found) {
+              setRepPermissions({
+                canPlaceDirectFactoryOrder: Boolean(found.canPlaceDirectFactoryOrder),
+                canPlaceCustomOrder: found.canPlaceCustomOrder !== undefined ? Boolean(found.canPlaceCustomOrder) : true
+              });
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }, [salesRepUser, memberUser]);
+
+  // Place Custom Order button visibility:
+  const canPlaceCustomOrder = isCustomerLoggedIn || isAdminLoggedIn || (isRepLoggedIn && repPermissions.canPlaceCustomOrder);
+
+  // Direct Factory Order button visibility:
+  // Strictly visible ONLY for authorized Sales Representatives (and Admin)
+  const canShowDirectFactoryOrder = Boolean(
+    (isRepLoggedIn && (repPermissions.canPlaceDirectFactoryOrder || effectiveSalesRepUser?.canPlaceDirectFactoryOrder || memberUser?.canPlaceDirectFactoryOrder)) ||
+    isAdminLoggedIn
+  );
 
   // Listen for open-custom-order-modal event from cart or other components
   useEffect(() => {
@@ -95,15 +167,15 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   // Tabbed Order Lines (Sequence: Number -> Dropdown Finish/SKD -> Description -> Quantity -> Unit) - Default to 3 rows
   const initialCustomerRows: OrderLineItem[] = [
-    { id: '1', itemType: 'Finish', description: '', quantity: '', unit: 'Pcs' },
-    { id: '2', itemType: 'Finish', description: '', quantity: '', unit: 'Pcs' },
-    { id: '3', itemType: 'Finish', description: '', quantity: '', unit: 'Pcs' }
+    { id: '1', description: '', quantity: '', unit: 'PCS' },
+    { id: '2', description: '', quantity: '', unit: 'PCS' },
+    { id: '3', description: '', quantity: '', unit: 'PCS' }
   ];
 
   const initialRepRows: OrderLineItem[] = [
-    { id: '1', itemType: 'Finish', description: '', quantity: '', unit: 'Pcs' },
-    { id: '2', itemType: 'Finish', description: '', quantity: '', unit: 'Pcs' },
-    { id: '3', itemType: 'Finish', description: '', quantity: '', unit: 'Pcs' }
+    { id: '1', description: '', quantity: '', unit: 'PCS' },
+    { id: '2', description: '', quantity: '', unit: 'PCS' },
+    { id: '3', description: '', quantity: '', unit: 'PCS' }
   ];
 
   const [orderRows, setOrderRows] = useState<OrderLineItem[]>(initialCustomerRows);
@@ -186,7 +258,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   const handleAddRow = () => {
     const newId = String(Date.now() + Math.random());
-    setOrderRows(prev => [...prev, { id: newId, itemType: 'Finish', description: '', quantity: '', unit: 'Pcs' }]);
+    setOrderRows(prev => [...prev, { id: newId, description: '', quantity: '', unit: 'PCS' }]);
   };
 
   const handleRemoveRow = (id: string) => {
@@ -224,16 +296,15 @@ export const CustomOrderFloatingModal: React.FC = () => {
     c.mobile.includes(customerSearchQuery)
   );
 
-  // Compile formatted multi-row order string with numbering and Finish/SKD prefix
+  // Compile formatted multi-row order string with numbering
   const getCompiledOrderLines = () => {
     const validRows = orderRows.filter(r => r.description.trim().length > 0);
     return validRows.map((row, index) => {
-      const type = row.itemType || 'Finish';
       const desc = row.description.trim();
-      const qtyStr = row.quantity.trim() ? ` · ${row.quantity.trim()} ${row.unit || 'Pcs'}` : '';
-      const hasPrefix = desc.toLowerCase().startsWith('finish') || desc.toLowerCase().startsWith('skd');
-      const prefix = hasPrefix ? '' : `${type} `;
-      return `${index + 1}. ${prefix}${desc}${qtyStr}`;
+      const qty = row.quantity.trim();
+      const unit = row.unit || 'PCS';
+      const qtyStr = qty ? ` · ${qty}${unit}` : '';
+      return `${index + 1}. ${desc}${qtyStr}`;
     }).join('\n');
   };
 
@@ -276,16 +347,15 @@ export const CustomOrderFloatingModal: React.FC = () => {
     try {
       const validRows = orderRows.filter(r => r.description.trim().length > 0);
       const structuredItems = validRows.map((r, idx) => {
-        const type = r.itemType || 'Finish';
         const desc = r.description.trim();
         const rawQty = parseInt(r.quantity.replace(/[^0-9]/g, ''), 10);
         const parsedQty = !isNaN(rawQty) && rawQty > 0 ? rawQty : 1;
-        const unit = r.unit?.trim() || 'Pcs';
+        const unit = r.unit?.trim() || 'PCS';
         return {
           id: `item-${Date.now()}-${idx + 1}`,
           isCustom: true,
-          itemType: type,
-          modelNumber: type,
+          itemType: 'Finish',
+          modelNumber: 'Custom',
           productName: desc,
           variant: desc,
           description: desc,
@@ -384,18 +454,16 @@ export const CustomOrderFloatingModal: React.FC = () => {
     const itemsToAdd = validRows.map((row, idx) => {
       const rawQty = parseInt(row.quantity.replace(/[^0-9]/g, ''), 10);
       const parsedQty = !isNaN(rawQty) && rawQty > 0 ? rawQty : 1;
-      const cleanUnit = row.unit?.trim() || 'Pcs';
+      const cleanUnit = row.unit?.trim() || 'PCS';
       const desc = row.description.trim();
 
-      const rowType = row.itemType || 'Finish';
-      const isSkd = rowType === 'SKD';
       const rowItemNumber = existingCustomCount + idx + 1;
 
       const timestamp = Date.now();
       const uniqueSuffix = Math.random().toString(36).substring(2, 8);
       const customProduct: Product = {
         id: `custom-${timestamp}-${rowItemNumber}-${uniqueSuffix}`,
-        modelNumber: rowType,
+        modelNumber: 'Custom',
         name: desc,
         categoryId: 'custom-factory-order',
         categoryName: 'Custom Factory Order',
@@ -421,10 +489,10 @@ export const CustomOrderFloatingModal: React.FC = () => {
         options: {
           quantity: parsedQty,
           customUnit: cleanUnit,
-          supplyMode: (isSkd ? 'skd' : 'finished') as 'skd' | 'finished',
-          supplyPrefix: rowType,
+          supplyMode: 'finished' as 'skd' | 'finished',
+          supplyPrefix: 'Finish',
           configSummary: desc,
-          formattedLine: `${rowType} ${desc} · ${parsedQty} ${cleanUnit}`
+          formattedLine: `${desc} · ${parsedQty}${cleanUnit}`
         }
       };
     });
@@ -435,31 +503,43 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   return (
     <>
-      {/* 1. RECTANGULAR FLOATING BUTTON FOR LOGGED IN USERS */}
-      {isAnyUserLoggedIn && (
-        <div className="fixed bottom-20 sm:bottom-6 right-4 sm:right-6 z-40 flex items-center group">
-          <button
-            onClick={() => {
-              setIsCartMode(false);
-              setIsOpen(true);
-            }}
-            className="group flex items-center gap-3 px-4 sm:px-5 py-3 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-xs sm:text-sm rounded-2xl shadow-xl shadow-amber-500/30 hover:shadow-amber-500/50 hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer border border-amber-300"
-            aria-label="Place Custom Order"
-            id="btn-place-custom-order"
-          >
-            <div className="w-8 h-8 rounded-xl bg-slate-950 text-amber-400 flex items-center justify-center shrink-0 shadow-xs">
-              <PackagePlus className="w-4 h-4" />
-            </div>
-            <div className="text-left">
-              <div className="font-extrabold tracking-tight leading-none text-slate-950 flex items-center gap-1.5">
-                <span>Place Custom Order</span>
-                <span className="inline-block w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-              </div>
-              <div className="text-[10px] font-bold text-slate-800 opacity-90 mt-0.5 leading-none">
-                Unlisted Factory Models & SKD
-              </div>
-            </div>
-          </button>
+      {/* 1. COMPACT FLOATING ACTION BUTTONS (BOTTOM RIGHT) */}
+      {isAnyUserLoggedIn && (canPlaceCustomOrder || canShowDirectFactoryOrder) && (
+        <div className="fixed bottom-20 sm:bottom-6 right-3 sm:right-6 z-40 flex flex-col items-end gap-2 group">
+          {/* Button 1: Place Custom Order (Amber / Yellow - Slim Compact Capsule) */}
+          {canPlaceCustomOrder && (
+            <button
+              onClick={() => {
+                setIsCartMode(false);
+                setIsOpen(true);
+              }}
+              className="flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-xs rounded-xl shadow-lg shadow-amber-500/20 hover:shadow-amber-500/40 hover:scale-102 active:scale-98 transition-all duration-150 cursor-pointer border border-amber-300 shrink-0"
+              aria-label="Place Custom Order"
+              id="btn-place-custom-order"
+            >
+              <PackagePlus className="w-4 h-4 text-slate-950 shrink-0" />
+              <span className="whitespace-nowrap tracking-tight font-extrabold text-[11px] sm:text-xs">
+                Place Custom Order
+              </span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-700 animate-pulse shrink-0 ml-0.5" />
+            </button>
+          )}
+
+          {/* Button 2: Direct Factory Order (Blue - Matching Size Capsule - Strictly Sales Reps Only) */}
+          {canShowDirectFactoryOrder && (
+            <button
+              onClick={() => setIsDirectFactoryOrderOpen(true)}
+              className="flex items-center gap-2 px-3 py-1.5 sm:px-3.5 sm:py-2 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 text-white font-black text-xs rounded-xl shadow-lg shadow-blue-500/25 hover:shadow-blue-500/45 hover:scale-102 active:scale-98 transition-all duration-150 cursor-pointer border border-blue-400/40 shrink-0"
+              aria-label="Direct Factory Order"
+              id="btn-direct-factory-order"
+            >
+              <Factory className="w-4 h-4 text-blue-200 shrink-0" />
+              <span className="whitespace-nowrap tracking-tight font-extrabold text-[11px] sm:text-xs">
+                Direct Factory Order
+              </span>
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse shrink-0 ml-0.5" />
+            </button>
+          )}
         </div>
       )}
 
@@ -803,8 +883,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 {/* Table Header */}
                 <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                   <div className="col-span-1 text-center">#</div>
-                  <div className="col-span-2">Type</div>
-                  <div className="col-span-5">Product Details & Specifications</div>
+                  <div className="col-span-7">Product Details & Specifications</div>
                   <div className="col-span-2 text-center">Quantity</div>
                   <div className="col-span-2 text-center">Unit</div>
                 </div>
@@ -834,20 +913,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         )}
                       </div>
 
-                      {/* 2. Type Dropdown: Finish or SKD (Default: Finish) */}
-                      <div className="w-full sm:w-28 shrink-0">
-                        <select
-                          value={row.itemType || 'Finish'}
-                          onChange={(e) => handleRowChange(row.id, 'itemType', e.target.value as 'Finish' | 'SKD')}
-                          className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer shadow-2xs"
-                          title="Select Finish or SKD"
-                        >
-                          <option value="Finish">Finish</option>
-                          <option value="SKD">SKD</option>
-                        </select>
-                      </div>
-
-                      {/* 3. Order Line Description */}
+                      {/* 2. Order Line Description */}
                       <div className="flex-1 min-w-0">
                         <input
                           type="text"
@@ -1064,6 +1130,16 @@ export const CustomOrderFloatingModal: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* 3. DIRECT FACTORY ORDER MODAL (EXCLUSIVE FOR AUTHORIZED SALES REPS) */}
+      {isDirectFactoryOrderOpen && (
+        <DirectFactoryOrderModal
+          isOpen={isDirectFactoryOrderOpen}
+          onClose={() => setIsDirectFactoryOrderOpen(false)}
+          salesRepUser={effectiveSalesRepUser}
+          isAdmin={isAdminLoggedIn}
+        />
       )}
     </>
   );

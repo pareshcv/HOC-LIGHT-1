@@ -1,0 +1,193 @@
+import React, { useState } from 'react';
+import { X, Printer, Download, CheckCircle, AlertCircle } from 'lucide-react';
+import { OrderRecord } from '../../types';
+import { ThermalPackingSlip } from './ThermalPackingSlip';
+import { generateThermalPackingSlipPdf, downloadPdfBlob } from '../../utils/thermalPdfGenerator';
+
+interface ThermalPrintModalProps {
+  orders: OrderRecord[];
+  overrideRoute?: 'SKD' | 'FINISH';
+  onClose: () => void;
+}
+
+export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
+  orders,
+  overrideRoute,
+  onClose,
+}) => {
+  const [downloading, setDownloading] = useState(false);
+  const [downloadSuccess, setDownloadSuccess] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleBrowserPrint = () => {
+    window.print();
+  };
+
+  const handleDownloadPdf = async () => {
+    try {
+      setDownloading(true);
+      setErrorMsg('');
+      const pdfBytes = await generateThermalPackingSlipPdf(orders, { overrideRoute });
+      const filename = orders.length === 1
+        ? `ThermalSlip_${orders[0].masterOrderId || orders[0].id}.pdf`
+        : `Batch_ThermalSlips_${orders.length}_Orders.pdf`;
+      downloadPdfBlob(pdfBytes, filename);
+      setDownloadSuccess(true);
+      setTimeout(() => setDownloadSuccess(false), 3000);
+    } catch (err: any) {
+      console.error('Failed to generate thermal packing slip PDF:', err);
+      setErrorMsg(err?.message || 'Could not generate PDF. Please try browser print.');
+    } finally {
+      setDownloading(false);
+    }
+  };
+
+  return (
+    <>
+      {/* Global Print Style for 4-Inch Thermal Printers */}
+      <style>{`
+        @media print {
+          @page {
+            size: 104mm auto;
+            margin: 0mm;
+          }
+          html, body {
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            color: #000000 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          /* Hide all application elements except thermal slips */
+          body > * {
+            display: none !important;
+          }
+          #thermal-print-portal, #thermal-print-portal * {
+            display: block !important;
+          }
+          .no-print {
+            display: none !important;
+          }
+          .thermal-packing-slip {
+            width: 100mm !important;
+            max-width: 100mm !important;
+            margin: 0 auto !important;
+            padding: 3mm !important;
+            border: 2px solid #000000 !important;
+            page-break-after: always !important;
+            break-after: page !important;
+          }
+          .thermal-packing-slip table {
+            display: table !important;
+          }
+          .thermal-packing-slip tr {
+            display: table-row !important;
+          }
+          .thermal-packing-slip td, .thermal-packing-slip th {
+            display: table-cell !important;
+          }
+        }
+      `}</style>
+
+      <div
+        id="thermal-print-portal"
+        className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto"
+      >
+        <div className="bg-white w-full max-w-2xl my-auto max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+          {/* Header */}
+          <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0 no-print">
+            <div className="flex items-center gap-2">
+              <Printer className="w-5 h-5 text-amber-400" />
+              <div>
+                <h3 className="font-bold text-sm">
+                  Packing Slip Preview
+                </h3>
+                <p className="text-[11px] text-slate-400">
+                  {orders.length === 1
+                    ? `Order #${orders[0].masterOrderId || orders[0].id} • Ready to print packing slip`
+                    : `Batch Print: ${orders.length} Orders Selected`}
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={onClose}
+              className="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer transition-colors"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Action Bar */}
+          <div className="p-3 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0 no-print">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>Packing Slip (100mm / 4" Format)</span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                disabled={downloading}
+                className="px-3.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-bold rounded-xl flex items-center gap-1.5 shadow-2xs cursor-pointer active:scale-98 transition-all disabled:opacity-50"
+              >
+                <Download className="w-4 h-4 text-slate-600" />
+                <span>{downloading ? 'Building PDF...' : 'Download PDF'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleBrowserPrint}
+                className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-98 transition-all"
+              >
+                <Printer className="w-4 h-4 text-slate-950" />
+                <span>Print Packing Slip</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Alert / Feedback */}
+          {downloadSuccess && (
+            <div className="bg-emerald-50 border-b border-emerald-200 px-4 py-2 text-xs font-bold text-emerald-800 flex items-center gap-2 no-print">
+              <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Packing slip PDF downloaded successfully! Check your downloads folder.</span>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="bg-rose-50 border-b border-rose-200 px-4 py-2 text-xs font-bold text-rose-800 flex items-center gap-2 no-print">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          {/* Slip Content Viewport */}
+          <div className="p-3 sm:p-5 overflow-y-auto min-h-0 flex-1 bg-slate-200/70 flex flex-col items-center gap-4">
+            {orders.map((ord, idx) => (
+              <ThermalPackingSlip
+                key={ord.id || idx}
+                order={ord}
+                overrideRoute={overrideRoute}
+                isBatch={orders.length > 1}
+              />
+            ))}
+          </div>
+
+          {/* Footer */}
+          <div className="bg-slate-50 p-3 sm:p-4 border-t border-slate-200 flex items-center justify-between shrink-0 no-print">
+            <span className="text-[11px] text-slate-500">
+              Format: Standard 4" Slip • Single Row Per Item • Scannable QR Code
+            </span>
+            <button
+              onClick={onClose}
+              className="px-4 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+};

@@ -1,9 +1,13 @@
 import React from 'react';
 import { calculateItemQuantities } from '../../utils/orderQuantityUtils';
+import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
+import { formatUniversalItemLine, formatQuantityUnit } from '../../utils/universalOrderItemUtils';
 
 export interface OrderItemMatrixTableProps {
   items: any[];
   isSkdOrder?: boolean;
+  factoryDivision?: 'PRODUCTION_LINE' | 'RAW_MATERIAL' | string;
+  isAllocated?: boolean;
   title?: string;
   showTitleHeader?: boolean;
   maxHeightClass?: string;
@@ -12,33 +16,30 @@ export interface OrderItemMatrixTableProps {
 export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
   items = [],
   isSkdOrder = false,
+  factoryDivision,
+  isAllocated,
   title,
   showTitleHeader = true,
   maxHeightClass = 'max-h-72'
 }) => {
+  // Determine if the order has been allocated to a division yet
+  const allocated = isAllocated !== undefined
+    ? isAllocated
+    : (factoryDivision !== undefined ? Boolean(factoryDivision) : true);
+
+  const isActuallySkd = isSkdOrder || factoryDivision === 'RAW_MATERIAL';
+
   // Process item quantities cleanly
   const processedItems = (items || []).map(it => {
     const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
-    const q = calculateItemQuantities(it, isSkdOrder);
+    const q = calculateItemQuantities(it, isActuallySkd);
     
-    const modelStr = (it.modelNumber || '').trim();
-    const nameStr = (it.productName || it.name || '').trim();
-    const varStr = (it.variant || '').trim();
-    const showModel = Boolean(modelStr && modelStr !== nameStr && !nameStr.includes(modelStr));
-
-    const isSkdItem = isSkdOrder || it.itemType === 'SKD' || it.supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
-    const finishSkdBadge = isSkdItem ? 'SKD' : 'Finish';
-    const showVariant = Boolean(varStr && varStr !== nameStr && varStr !== modelStr && !nameStr.includes(varStr));
+    const universalLine = formatUniversalItemLine(it, { includeQuantity: false });
 
     return {
       it,
       isRej,
-      modelStr,
-      nameStr,
-      varStr,
-      showModel,
-      finishSkdBadge,
-      showVariant,
+      universalLine,
       ordQty: q.ordQty,
       readyQty: q.readyQty,
       reqQty: q.reqQty,
@@ -73,12 +74,12 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
       )}
 
       <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs">
-        {/* Scrollable Container with horizontal touch scroll on mobile */}
-        <div className={`overflow-x-auto scrollbar-thin w-full ${maxHeightClass}`}>
+        {/* Unified Scroll-Fix Container ensuring seamless mobile page scroll */}
+        <MatrixScrollContainer maxHeightClass={maxHeightClass} minWidth="min-w-[620px]">
           <table className="w-full min-w-[620px] text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
-                <th className="py-2 px-2.5 min-w-[180px] text-slate-950 font-black">Item Specification / Product Name</th>
+                <th className="py-2 px-2.5 min-w-[220px] text-slate-950 font-black">Universal Item Line Specification</th>
                 <th className="py-2 px-2 text-slate-950 font-black">Line / Type</th>
                 <th className="py-2 px-2 text-right text-slate-950 font-black">Order Quantity</th>
                 <th className="py-2 px-2 text-right text-emerald-950 font-black bg-emerald-100/90">Ready Stock</th>
@@ -94,7 +95,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                   </td>
                 </tr>
               ) : (
-                processedItems.map(({ it, isRej, modelStr, nameStr, varStr, showModel, finishSkdBadge, showVariant, ordQty, readyQty, reqQty, issuedQty, deliverableQty }, idx) => (
+                processedItems.map(({ it, isRej, universalLine, ordQty, readyQty, reqQty, issuedQty, deliverableQty }, idx) => (
                   <tr
                     key={it.id || idx}
                     className={`transition-colors whitespace-nowrap ${
@@ -105,39 +106,26 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                   >
                     <td className="py-2 px-2.5">
                       <div className="flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
-                        <span className={`font-mono font-black px-1.5 py-0.5 rounded text-[10px] uppercase shrink-0 ${
-                          isRej 
-                            ? 'text-slate-400 line-through bg-slate-100' 
-                            : finishSkdBadge === 'SKD' || isSkdOrder
-                            ? 'text-blue-900 bg-blue-100 border border-blue-300 font-black' 
-                            : 'text-red-900 bg-red-100 border border-red-300 font-black'
-                        }`}>
-                          {finishSkdBadge}
+                        <span className={`font-mono font-bold text-xs shrink-0 ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
+                          {universalLine || 'Item'}
                         </span>
-                        <span className={`font-bold text-xs shrink-0 ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
-                          {nameStr || 'Item'}
-                        </span>
-                        {showModel && (
-                          <span className={`text-[11px] font-mono font-semibold shrink-0 ${isRej ? 'text-slate-400 line-through' : 'text-slate-600'}`}>
-                            [{modelStr}]
-                          </span>
-                        )}
-                        {showVariant && (
-                          <span className={`text-[11px] shrink-0 ${isRej ? 'text-slate-400 line-through' : 'text-slate-500'}`}>
-                            ({varStr})
-                          </span>
-                        )}
                       </div>
                     </td>
                     <td className="py-2 px-2">
-                      <span className={`inline-block px-1.5 py-0.5 text-[10px] font-bold rounded-md ${
-                        it.itemType === 'SKD' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
-                      }`}>
-                        {it.itemType || (isSkdOrder ? 'SKD' : 'Finish')}
-                      </span>
+                      {!allocated ? (
+                        <span className="inline-block px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-200">
+                          Pending
+                        </span>
+                      ) : (
+                        <span className={`inline-block px-1.5 py-0.5 text-[10px] font-bold rounded-md ${
+                          isActuallySkd ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-amber-100 text-amber-800 border border-amber-200'
+                        }`}>
+                          {isActuallySkd ? 'SKD' : 'Finish'}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2 px-2 text-right font-mono font-bold text-slate-900">
-                      {isRej ? <span className="text-slate-400 line-through">{ordQty} pcs</span> : `${ordQty} pcs`}
+                      {isRej ? <span className="text-slate-400 line-through">{formatQuantityUnit(ordQty, it.unit)}</span> : formatQuantityUnit(ordQty, it.unit)}
                     </td>
                     <td className="py-2 px-2 text-right font-mono font-bold text-emerald-800 bg-emerald-50/40">
                       {isRej ? '0 pcs' : `${readyQty} pcs`}
@@ -179,7 +167,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
               </tr>
             </tfoot>
           </table>
-        </div>
+        </MatrixScrollContainer>
       </div>
     </div>
   );
