@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
-import { X, MessageSquare, Send, CheckCircle2, Phone, Mail, Building, MapPin, Hash, FileText } from 'lucide-react';
+import { X, MessageSquare, Send, CheckCircle2, Phone, Mail, Building, MapPin, Hash, FileText, Box } from 'lucide-react';
 
 export const EnquiryModal: React.FC = () => {
   const { 
@@ -296,11 +296,17 @@ export const EnquiryModal: React.FC = () => {
               {/* Product Info Preview */}
               {currentProduct && (
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center gap-3">
-                  <img
-                    src={currentProduct.mainImage}
-                    alt={currentProduct.name}
-                    className="w-14 h-14 object-contain bg-white rounded-lg border border-slate-200 p-1 shrink-0"
-                  />
+                  {currentProduct.mainImage && currentProduct.mainImage.trim() ? (
+                    <img
+                      src={currentProduct.mainImage.trim()}
+                      alt={currentProduct.name}
+                      className="w-14 h-14 object-contain bg-white rounded-lg border border-slate-200 p-1 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-14 h-14 bg-white rounded-lg border border-slate-200 p-1 shrink-0 flex items-center justify-center text-slate-400">
+                      <Box className="w-6 h-6 stroke-[1.2]" />
+                    </div>
+                  )}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                       <span className="bg-amber-100 text-amber-900 text-[10px] font-extrabold px-1.5 py-0.5 rounded">
@@ -318,34 +324,70 @@ export const EnquiryModal: React.FC = () => {
                 </div>
               )}
 
-              {/* Variant Selector (if product has multiple variants) */}
-              {currentProduct?.variants && currentProduct.variants.length > 0 && (
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Select Preferred Model Variant / Wattage:
-                  </label>
-                  <select
-                    value={selectedVariant}
-                    onChange={(e) => setSelectedVariant(e.target.value)}
-                    className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
-                  >
-                    <option value="">-- Any / All Variants in Catalogue --</option>
-                    {currentProduct.variants.map((v, idx) => {
-                      const label = [
-                        v.watt ? `Watt: ${v.watt}` : '',
-                        v.voltage ? `Volt: ${v.voltage}` : '',
-                        v.cutout ? `Cutout: ${v.cutout}` : '',
-                        v.cct ? `CCT: ${v.cct}` : ''
-                      ].filter(Boolean).join(' | ');
-                      return (
-                        <option key={idx} value={label}>
-                          Variant #{idx + 1}: {label}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-              )}
+              {/* Wattage / Variant Selector (Only shown if admin entered wattages or variants) */}
+              {(() => {
+                const adminWattages = (currentProduct?.availableWattages && currentProduct.availableWattages.length > 0)
+                  ? currentProduct.availableWattages.filter(Boolean)
+                  : (currentProduct?.wattage
+                      ? currentProduct.wattage.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
+                      : []);
+                
+                const validVariants = (currentProduct?.variants || []).filter(v => 
+                  Boolean(v.watt?.trim() || v.voltage?.trim() || v.cutout?.trim() || v.cct?.trim())
+                );
+
+                if (adminWattages.length === 0 && validVariants.length === 0) return null;
+
+                if (adminWattages.length > 0) {
+                  return (
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Select Preferred Wattage:
+                      </label>
+                      <select
+                        value={selectedVariant}
+                        onChange={(e) => setSelectedVariant(e.target.value)}
+                        className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                      >
+                        <option value="">-- Any / All Wattages in Catalogue --</option>
+                        {adminWattages.map((watt, idx) => (
+                          <option key={idx} value={watt}>
+                            {watt}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Select Preferred Model Variant:
+                    </label>
+                    <select
+                      value={selectedVariant}
+                      onChange={(e) => setSelectedVariant(e.target.value)}
+                      className="w-full text-xs p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:border-amber-500 focus:outline-hidden"
+                    >
+                      <option value="">-- Any / All Variants in Catalogue --</option>
+                      {validVariants.map((v, idx) => {
+                        const label = [
+                          v.watt ? `Watt: ${v.watt}` : '',
+                          v.voltage ? `Volt: ${v.voltage}` : '',
+                          v.cutout ? `Cutout: ${v.cutout}` : '',
+                          v.cct ? `CCT: ${v.cct}` : ''
+                        ].filter(Boolean).join(' | ');
+                        return (
+                          <option key={idx} value={label}>
+                            Variant #{idx + 1}: {label}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+                );
+              })()}
 
               {/* Contact Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

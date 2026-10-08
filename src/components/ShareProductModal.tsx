@@ -16,7 +16,8 @@ import {
   MapPin, 
   Zap,
   Send,
-  Sparkles
+  Sparkles,
+  Package
 } from 'lucide-react';
 
 interface ShareProductModalProps {
@@ -226,14 +227,12 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
   const handleCustomerInquiryToRep = () => {
     const shop = currentUser?.shopName || 'B2B Client';
     const city = currentUser?.city || 'Surat';
-    const wattageDisplay = product.wattage || (product.variants?.map(v => v.watt).filter(Boolean).join(' / ')) || '12W / 18W / 24W';
-
     const inquiryMsg = [
       `🏬 *Shop:* ${shop}`,
       `📍 *City:*  ${city}`,
       ``,
       `📦 *Inquiry:* ${product.modelNumber} - ${product.name}`,
-      `⚡ *Wattage:* ${wattageDisplay}`,
+      ...(product.wattage ? [`⚡ *Wattage:* ${product.wattage}`] : []),
       ``,
       `🔗 *Link:* ${productUrl}`,
       ``,
@@ -294,11 +293,17 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
 
         {/* Product Snapshot Card */}
         <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center gap-3 shrink-0">
-          <img 
-            src={product.mainImage} 
-            alt={product.name} 
-            className="w-14 h-14 rounded-xl bg-white border border-slate-200 object-contain p-1 shrink-0"
-          />
+          {product.mainImage && product.mainImage.trim() ? (
+            <img 
+              src={product.mainImage.trim()} 
+              alt={product.name} 
+              className="w-14 h-14 rounded-xl bg-white border border-slate-200 object-contain p-1 shrink-0"
+            />
+          ) : (
+            <div className="w-14 h-14 rounded-xl bg-white border border-slate-200 shrink-0 flex items-center justify-center text-slate-400">
+              <Package className="w-6 h-6 stroke-[1.2]" />
+            </div>
+          )}
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="px-2 py-0.5 bg-slate-900 text-amber-400 font-mono font-bold text-[10px] rounded">

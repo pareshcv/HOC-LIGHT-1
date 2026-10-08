@@ -28,9 +28,9 @@ export const productsChunk2: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + Metal Reflector',
     variants: [
-      { watt: '7W', cct: '', outer: '75MM', cutout: '65MM', height: '60MM' },
-      { watt: '12W', cct: '', outer: '85MM', cutout: '75MM', height: '78MM' },
-      { watt: '18W', cct: '', outer: '90MM', cutout: '80MM', height: '88MM' },
+      { watt: '', cct: '', outer: '75MM', cutout: '65MM', height: '60MM' },
+      { watt: '', cct: '', outer: '85MM', cutout: '75MM', height: '78MM' },
+      { watt: '', cct: '', outer: '90MM', cutout: '80MM', height: '88MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -79,9 +79,9 @@ export const productsChunk2: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting',
     variants: [
-      { watt: '7W', cct: '', outer: '45MM', cutout: '35MM', height: '90MM' },
-      { watt: '12W', cct: '', outer: '65MM', cutout: '55MM', height: '100MM' },
-      { watt: '18W', cct: '', outer: '80MM', cutout: '70MM', height: '110MM' },
+      { watt: '', cct: '', outer: '45MM', cutout: '35MM', height: '90MM' },
+      { watt: '', cct: '', outer: '65MM', cutout: '55MM', height: '100MM' },
+      { watt: '', cct: '', outer: '80MM', cutout: '70MM', height: '110MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -131,8 +131,8 @@ export const productsChunk2: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Reflector',
     variants: [
-      { watt: '7W', cct: '', outer: '65MM', cutout: '55MM', height: '78MM' },
-      { watt: '12W/18W', cct: '', outer: '85MM', cutout: '75MM', height: '95MM' },
+      { watt: '', cct: '', outer: '65MM', cutout: '55MM', height: '78MM' },
+      { watt: '', cct: '', outer: '85MM', cutout: '75MM', height: '95MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -182,8 +182,8 @@ export const productsChunk2: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Reflector',
     variants: [
-      { watt: '7W', cct: '', outer: '-', cutout: '55MM', height: '78MM' },
-      { watt: '12W/18W', cct: '', outer: '-', cutout: '75MM', height: '95MM' },
+      { watt: '', cct: '', outer: '-', cutout: '55MM', height: '78MM' },
+      { watt: '', cct: '', outer: '-', cutout: '75MM', height: '95MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -233,9 +233,9 @@ export const productsChunk2: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Reflector',
     variants: [
-      { watt: '7W', cct: '', outer: '70MM', cutout: '60MM', height: '50MM' },
-      { watt: '12W', cct: '', outer: '85MM', cutout: '75MM', height: '65MM' },
-      { watt: '18W', cct: '', outer: '95MM', cutout: '85MM', height: '75MM' },
+      { watt: '', cct: '', outer: '70MM', cutout: '60MM', height: '50MM' },
+      { watt: '', cct: '', outer: '85MM', cutout: '75MM', height: '65MM' },
+      { watt: '', cct: '', outer: '95MM', cutout: '85MM', height: '75MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -285,9 +285,9 @@ export const productsChunk2: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Reflector',
     variants: [
-      { watt: '7W', cct: '', outer: '60MM', cutout: '-', height: '70MM' },
-      { watt: '12W', cct: '', outer: '72MM', cutout: '-', height: '85MM' },
-      { watt: '18W', cct: '', outer: '85MM', cutout: '-', height: '100MM' },
+      { watt: '', cct: '', outer: '60MM', cutout: '-', height: '70MM' },
+      { watt: '', cct: '', outer: '72MM', cutout: '-', height: '85MM' },
+      { watt: '', cct: '', outer: '85MM', cutout: '-', height: '100MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -336,7 +336,7 @@ export const productsChunk2: Product[] = [
     brightness: '120 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Reflector',
     variants: [
-      { watt: '3W', cct: '', outer: '35MM', cutout: '-', height: '48MM' },
+      { watt: '', cct: '', outer: '35MM', cutout: '-', height: '48MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -386,7 +386,7 @@ export const productsChunk2: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Reflector',
     variants: [
-      { watt: '30W', cct: '', outer: '115MM', cutout: '-', height: '120MM' },
+      { watt: '', cct: '', outer: '115MM', cutout: '-', height: '120MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -436,8 +436,8 @@ export const productsChunk2: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Reflector',
     variants: [
-      { watt: '12W', cct: '', outer: '72MM', cutout: '-', height: '85MM' },
-      { watt: '18W', cct: '', outer: '82MM', cutout: '-', height: '95MM' },
+      { watt: '', cct: '', outer: '72MM', cutout: '-', height: '85MM' },
+      { watt: '', cct: '', outer: '82MM', cutout: '-', height: '95MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -487,9 +487,9 @@ export const productsChunk2: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Ring',
     variants: [
-      { watt: '10W/20W', cct: '', outer: '73MM', cutout: '-', height: '130MM' },
-      { watt: '24W/30W', cct: '', outer: '92MM', cutout: '-', height: '150MM' },
-      { watt: '40W/50W', cct: '', outer: '140MM', cutout: '-', height: '160MM' },
+      { watt: '', cct: '', outer: '73MM', cutout: '-', height: '130MM' },
+      { watt: '', cct: '', outer: '92MM', cutout: '-', height: '150MM' },
+      { watt: '', cct: '', outer: '140MM', cutout: '-', height: '160MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -539,9 +539,9 @@ export const productsChunk2: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Reflector',
     variants: [
-      { watt: '7W', cct: '', outer: '60MM', cutout: '52MM', height: '58MM' },
-      { watt: '12W', cct: '', outer: '85MM', cutout: '75MM', height: '60MM' },
-      { watt: '18W', cct: '', outer: '105MM', cutout: '95MM', height: '66MM' },
+      { watt: '', cct: '', outer: '60MM', cutout: '52MM', height: '58MM' },
+      { watt: '', cct: '', outer: '85MM', cutout: '75MM', height: '60MM' },
+      { watt: '', cct: '', outer: '105MM', cutout: '95MM', height: '66MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -590,9 +590,9 @@ export const productsChunk2: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + Metal Ring',
     variants: [
-      { watt: '7W', cct: '', outer: '66MM', cutout: '60MM', height: '46MM' },
-      { watt: '12W', cct: '', outer: '82MM', cutout: '74MM', height: '54MM' },
-      { watt: '18W', cct: '', outer: '92MM', cutout: '84MM', height: '60MM' },
+      { watt: '', cct: '', outer: '66MM', cutout: '60MM', height: '46MM' },
+      { watt: '', cct: '', outer: '82MM', cutout: '74MM', height: '54MM' },
+      { watt: '', cct: '', outer: '92MM', cutout: '84MM', height: '60MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },

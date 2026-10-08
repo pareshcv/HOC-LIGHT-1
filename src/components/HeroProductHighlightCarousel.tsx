@@ -11,7 +11,8 @@ import {
   TrendingUp,
   Zap,
   Sparkles,
-  Layers
+  Layers,
+  Package
 } from 'lucide-react';
 
 interface HeroProductHighlightCarouselProps {
@@ -256,13 +257,19 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
                 key={`img-${product.id}`} 
                 className="w-full h-full flex items-center justify-center transition-all duration-500 ease-out animate-in fade-in zoom-in-95 duration-500"
               >
-                <img
-                  src={product.mainImage}
-                  alt={`${product.name} - Model ${product.modelNumber}`}
-                  onClick={handleOpenDetail}
-                  className="max-h-full max-w-full object-contain relative z-10 transition-transform duration-500 ease-out group-hover/stage:scale-105 cursor-pointer drop-shadow-[0_12px_24px_rgba(0,0,0,0.85)]"
-                  loading="eager"
-                />
+                {product.mainImage && product.mainImage.trim() ? (
+                  <img
+                    src={product.mainImage.trim()}
+                    alt={`${product.name} - Model ${product.modelNumber}`}
+                    onClick={handleOpenDetail}
+                    className="max-h-full max-w-full object-contain relative z-10 transition-transform duration-500 ease-out group-hover/stage:scale-105 cursor-pointer drop-shadow-[0_12px_24px_rgba(0,0,0,0.85)]"
+                    loading="eager"
+                  />
+                ) : (
+                  <div className="w-32 h-32 flex items-center justify-center text-slate-500">
+                    <Package className="w-16 h-16 stroke-[1.2]" />
+                  </div>
+                )}
               </div>
 
               {/* Right Arrow: 15-25% idle opacity, 100% on hover/tap */}
@@ -351,11 +358,15 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
                       }`}
                     >
                       <div className="w-6 h-6 rounded bg-slate-900 p-0.5 border border-slate-800 flex items-center justify-center shrink-0">
-                        <img
-                          src={item.product.mainImage}
-                          alt={item.product.modelNumber}
-                          className="w-full h-full object-contain"
-                        />
+                        {item.product.mainImage && item.product.mainImage.trim() ? (
+                          <img
+                            src={item.product.mainImage.trim()}
+                            alt={item.product.modelNumber}
+                            className="w-full h-full object-contain"
+                          />
+                        ) : (
+                          <Package className="w-3.5 h-3.5 text-slate-500" />
+                        )}
                       </div>
                       <span className={`text-[10px] font-bold truncate ${isSelected ? 'text-amber-400' : 'text-slate-300'}`}>
                         {item.product.modelNumber}

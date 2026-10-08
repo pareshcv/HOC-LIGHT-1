@@ -35,7 +35,8 @@ import {
   Sparkles,
   ShoppingCart,
   AlertTriangle,
-  Lock
+  Lock,
+  Box
 } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
@@ -131,13 +132,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           ? product.reflectorColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
           : []);
 
-    // Wattages (from explicit wattage or variant table matrix)
-    const matrixWatts = product.variants ? product.variants.map(v => v.watt).filter((w): w is string => Boolean(w)) : [];
+    // Wattages (strictly from admin-entered wattage configuration, no automatic matrix extraction)
     const wattages = (product.availableWattages && product.availableWattages.length > 0)
       ? product.availableWattages
       : (product.wattage
           ? product.wattage.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
-          : (matrixWatts.length > 0 ? Array.from(new Set(matrixWatts)) : []));
+          : []);
 
     // CCTs
     const ccts = (product.availableCcts && product.availableCcts.length > 0)
@@ -170,7 +170,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const [selectedReflector, setSelectedReflector] = useState<string>('');
   const [selectedCct, setSelectedCct] = useState<string>('');
   const [selectedDriver, setSelectedDriver] = useState<string>('');
-  const [quantity, setQuantity] = useState<number>(100);
+  const [quantity, setQuantity] = useState<number | ''>('');
 
   // Dynamic Product Compatibility Rules (4-Tier Engine + Backward Compatible Legacy Rules)
   const [compatibilityRules, setCompatibilityRules] = useState<ProductCompatibilityRule[]>([]);
@@ -473,14 +473,22 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     if (showDriver && !is3In1Selected && activeDriver) configParts.push(cleanOption(activeDriver));
   }
   const summaryOrderLineWithoutQty = configParts.join(' · ');
-  const summaryOrderLine = `${summaryOrderLineWithoutQty} • ${quantity || 10} pcs`;
+  const summaryOrderLine = quantity
+    ? `${summaryOrderLineWithoutQty} • ${quantity} pcs`
+    : summaryOrderLineWithoutQty;
 
   const handleIncrementQty = () => {
-    setQuantity(prev => (typeof prev === 'number' ? prev + 10 : 10));
+    setQuantity(prev => {
+      const n = typeof prev === 'number' ? prev : (parseInt(String(prev), 10) || 0);
+      return n + 10;
+    });
   };
 
   const handleDecrementQty = () => {
-    setQuantity(prev => (typeof prev === 'number' && prev > 10 ? prev - 10 : 1));
+    setQuantity(prev => {
+      const n = typeof prev === 'number' ? prev : (parseInt(String(prev), 10) || 0);
+      return n > 10 ? n - 10 : (n > 1 ? n - 1 : '');
+    });
   };
 
   const handleRepAddToCart = () => {
@@ -488,7 +496,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       setIsCustomerModalOpen(true);
       return;
     }
-    const cleanQty = typeof quantity === 'number' && !isNaN(quantity) && quantity > 0 ? quantity : 10;
+    const numQty = typeof quantity === 'number' ? quantity : parseInt(String(quantity), 10);
+    if (!numQty || isNaN(numQty) || numQty <= 0) {
+      setAddSuccessToast('Please enter required quantity');
+      setTimeout(() => setAddSuccessToast(''), 3000);
+      return;
+    }
+    const cleanQty = Math.max(1, numQty);
     const noteSuffix = customInquiryInstructions.trim() ? ` · Note: ${customInquiryInstructions.trim()}` : '';
     addToWishlist(product, {
       supplyMode: manufacturingMode,
@@ -509,7 +523,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
   const handleSelectCustomerFromModal = (cust: CartTargetCustomer) => {
     setTargetCustomer(cust);
-    const cleanQty = typeof quantity === 'number' && !isNaN(quantity) && quantity > 0 ? quantity : 10;
+    const numQty = typeof quantity === 'number' ? quantity : parseInt(String(quantity), 10);
+    if (!numQty || isNaN(numQty) || numQty <= 0) {
+      setAddSuccessToast('Please enter required quantity');
+      setTimeout(() => setAddSuccessToast(''), 3000);
+      return;
+    }
+    const cleanQty = Math.max(1, numQty);
     addToWishlist(product, {
       supplyMode: manufacturingMode,
       supplyPrefix,
@@ -553,8 +573,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     const specPart = specsText ? ` · ${specsText}` : '';
     const cleanModel = (product.modelNumber || '').replace(/^Model\s+/i, '').trim();
 
+    const numQty = typeof quantity === 'number' ? quantity : parseInt(String(quantity), 10);
+    if (!numQty || isNaN(numQty) || numQty <= 0) {
+      setAddSuccessToast('Please enter required quantity');
+      setTimeout(() => setAddSuccessToast(''), 3000);
+      return;
+    }
+    const cleanQty = Math.max(1, numQty);
+
     // Clean single product line: supplyPrefix + Model + specs + qty + Pcs
-    const singleProductLine = `${supplyPrefix} ${cleanModel}${specPart} · ${quantity} Pcs`;
+    const singleProductLine = `${supplyPrefix} ${cleanModel}${specPart} · ${cleanQty} Pcs`;
 
     // Routing sales rep phone
     const routingRepMobile = 
@@ -566,10 +594,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       '917990101414';
     const cleanDigits = routingRepMobile.replace(/[^0-9]/g, '').slice(-10);
     const cleanPhone = `91${cleanDigits}`;
-
-    const cleanQty = typeof quantity === 'number' && !isNaN(quantity) && quantity > 0
-      ? Math.round(quantity)
-      : (parseInt(String(quantity || '10').replace(/[^0-9]/g, ''), 10) || 10);
 
     const instructionNotes = customInquiryInstructions.trim();
 
@@ -734,17 +758,23 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               )}
 
               {/* Main Visual Image */}
-              <img
-                src={product.images?.[activeImageIndex] || product.mainImage}
-                alt={`${product.modelNumber} - ${product.name}`}
-                className="w-full h-full object-contain p-3 transition-all duration-300 group-hover/detailImg:scale-105"
-              />
+              {((product.images?.[activeImageIndex] || product.mainImage) || '').trim() ? (
+                <img
+                  src={((product.images?.[activeImageIndex] || product.mainImage) || '').trim()}
+                  alt={`${product.modelNumber} - ${product.name}`}
+                  className="w-full h-full object-contain p-3 transition-all duration-300 group-hover/detailImg:scale-105"
+                />
+              ) : (
+                <div className="w-full h-full flex items-center justify-center text-slate-300">
+                  <Box className="w-16 h-16 stroke-[1.2]" />
+                </div>
+              )}
             </div>
 
             {/* Gallery Thumbnails */}
-            {product.images && product.images.length > 1 && (
+            {product.images && product.images.filter(img => Boolean(img && img.trim())).length > 1 && (
               <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar pt-1">
-                {product.images.map((img, idx) => (
+                {product.images.filter(img => Boolean(img && img.trim())).map((img, idx) => (
                   <button
                     key={idx}
                     type="button"
@@ -756,7 +786,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     }`}
                     title={`Photo ${idx + 1}`}
                   >
-                    <img src={img} alt={`thumb-${idx}`} className="w-full h-full object-contain" />
+                    <img src={img.trim()} alt={`thumb-${idx}`} className="w-full h-full object-contain" />
                   </button>
                 ))}
               </div>
@@ -1206,14 +1236,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   type="number"
                   min="1"
                   step="1"
-                  value={quantity || ''}
+                  placeholder="Qty"
+                  value={quantity}
                   onChange={(e) => {
                     const val = e.target.value;
                     if (val === '') {
-                      setQuantity('' as any);
+                      setQuantity('');
                     } else {
                       const num = parseInt(val, 10);
-                      setQuantity(isNaN(num) ? ('' as any) : Math.max(1, num));
+                      setQuantity(isNaN(num) || num <= 0 ? '' : num);
                     }
                   }}
                   className="w-20 text-center py-1.5 bg-slate-50 border border-slate-300 font-extrabold text-sm rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500/20"
@@ -1368,7 +1399,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                         alert(`Ordering is temporarily paused because your assigned sales representative (${assignedRep?.name || 'Representative'}) is currently inactive.`);
                         return;
                       }
-                      const cleanQty = typeof quantity === 'number' && !isNaN(quantity) && quantity > 0 ? quantity : 10;
+                      const numQty = typeof quantity === 'number' ? quantity : parseInt(String(quantity), 10);
+                      if (!numQty || isNaN(numQty) || numQty <= 0) {
+                        setAddSuccessToast('Please enter required quantity');
+                        setTimeout(() => setAddSuccessToast(''), 3000);
+                        return;
+                      }
+                      const cleanQty = Math.max(1, numQty);
                       const noteSuffix = customInquiryInstructions.trim() ? ` · Note: ${customInquiryInstructions.trim()}` : '';
                       addToWishlist(product, {
                         supplyMode: manufacturingMode,
@@ -1400,7 +1437,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     ) : (
                       <>
                         <ShoppingCart className="w-4 h-4 shrink-0" />
-                        <span>Add to Cart / RFQ ({quantity || 10} pcs)</span>
+                        <span>Add to Cart / RFQ{quantity ? ` (${quantity} pcs)` : ''}</span>
                       </>
                     )}
                   </button>
@@ -1594,17 +1631,19 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               </>
             )}
 
-            <img
-              src={product.images?.[activeImageIndex] || product.mainImage}
-              alt={product.name}
-              className="w-full h-full object-contain p-2"
-            />
+            {((product.images?.[activeImageIndex] || product.mainImage) || '').trim() ? (
+              <img
+                src={((product.images?.[activeImageIndex] || product.mainImage) || '').trim()}
+                alt={product.name}
+                className="w-full h-full object-contain p-2"
+              />
+            ) : null}
           </div>
 
           {/* Mini-Thumbnails Strip */}
-          {product.images && product.images.length > 1 && (
+          {product.images && product.images.filter(img => Boolean(img && img.trim())).length > 1 && (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
-              {product.images.map((img, idx) => (
+              {product.images.filter(img => Boolean(img && img.trim())).map((img, idx) => (
                 <button
                   key={idx}
                   type="button"
@@ -1613,7 +1652,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     activeImageIndex === idx ? 'border-amber-500 ring-2 ring-amber-500/30' : 'border-slate-200 opacity-60'
                   }`}
                 >
-                  <img src={img} alt="" className="w-full h-full object-contain" />
+                  <img src={img.trim()} alt="" className="w-full h-full object-contain" />
                 </button>
               ))}
             </div>
@@ -1841,14 +1880,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 type="number"
                 min="1"
                 step="1"
-                value={quantity || ''}
+                placeholder="Qty"
+                value={quantity}
                 onChange={(e) => {
                   const val = e.target.value;
                   if (val === '') {
-                    setQuantity('' as any);
+                    setQuantity('');
                   } else {
                     const num = parseInt(val, 10);
-                    setQuantity(isNaN(num) ? ('' as any) : Math.max(1, num));
+                    setQuantity(isNaN(num) || num <= 0 ? '' : num);
                   }
                 }}
                 className="w-16 text-center py-1 bg-slate-50 border border-slate-300 font-bold text-xs rounded-lg"
@@ -1936,7 +1976,13 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      const cleanQty = typeof quantity === 'number' && !isNaN(quantity) && quantity > 0 ? quantity : 10;
+                      const numQty = typeof quantity === 'number' ? quantity : parseInt(String(quantity), 10);
+                      if (!numQty || isNaN(numQty) || numQty <= 0) {
+                        setAddSuccessToast('Please enter required quantity');
+                        setTimeout(() => setAddSuccessToast(''), 3000);
+                        return;
+                      }
+                      const cleanQty = Math.max(1, numQty);
                       const noteSuffix = customInquiryInstructions.trim() ? ` · Note: ${customInquiryInstructions.trim()}` : '';
                       addToWishlist(product, {
                         supplyMode: manufacturingMode,
@@ -1957,7 +2003,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     className="w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer bg-blue-600 hover:bg-blue-500 text-white shadow-xs"
                   >
                     <ShoppingCart className="w-4 h-4 shrink-0" />
-                    <span>Add to Cart ({quantity || 10} pcs)</span>
+                    <span>Add to Cart{quantity ? ` (${quantity} pcs)` : ''}</span>
                   </button>
                 </>
               )}
@@ -2149,11 +2195,17 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 onClick={() => onOpenProduct(rel.slug)}
                 className="bg-white rounded-2xl p-2.5 sm:p-3 border border-slate-200 hover:border-amber-400 shadow-2xs hover:shadow-xs transition-all cursor-pointer space-y-1.5"
               >
-                <img
-                  src={rel.mainImage}
-                  alt={rel.name}
-                  className="w-full h-24 sm:h-28 object-contain bg-slate-50 rounded-xl p-1.5"
-                />
+                {rel.mainImage && rel.mainImage.trim() ? (
+                  <img
+                    src={rel.mainImage.trim()}
+                    alt={rel.name}
+                    className="w-full h-24 sm:h-28 object-contain bg-slate-50 rounded-xl p-1.5"
+                  />
+                ) : (
+                  <div className="w-full h-24 sm:h-28 flex items-center justify-center bg-slate-50 rounded-xl text-slate-300">
+                    <Box className="w-8 h-8 stroke-[1.2]" />
+                  </div>
+                )}
                 <div>
                   <span className="text-[10px] font-extrabold text-amber-800 bg-amber-50 border border-amber-200/60 px-1.5 py-0.5 rounded">
                     {rel.modelNumber}
@@ -2176,7 +2228,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           supplyMode: manufacturingMode,
           supplyPrefix,
           configSummary: summaryOrderLine,
-          quantity: typeof quantity === 'number' ? quantity : 100,
+          quantity: typeof quantity === 'number' && quantity > 0 ? quantity : (parseInt(String(quantity), 10) || undefined),
           instructions: customInquiryInstructions.trim()
         }}
       />

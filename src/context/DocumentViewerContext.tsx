@@ -809,11 +809,17 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
           >
             {isPdf ? (
               <div className="w-full h-full max-w-5xl bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col border border-slate-700">
-                <iframe
-                  src={activeUrl}
-                  className="w-full h-full flex-1"
-                  title={currentDocument.title}
-                />
+                {activeUrl && activeUrl.trim() ? (
+                  <iframe
+                    src={activeUrl.trim()}
+                    className="w-full h-full flex-1"
+                    title={currentDocument.title}
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-slate-400">
+                    <FileText className="w-16 h-16" />
+                  </div>
+                )}
               </div>
             ) : (
               <div 
@@ -823,22 +829,28 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                   cursor: isZoomed ? (isMouseDown || isPanning ? 'grabbing' : 'grab') : 'zoom-in'
                 }}
               >
-                <img
-                  src={activeUrl}
-                  alt={currentDocument.title}
-                  onLoad={(e) => {
-                    const target = e.target as HTMLImageElement;
-                    setImgNaturalSize({
-                      width: target.naturalWidth || 800,
-                      height: target.naturalHeight || 800
-                    });
-                  }}
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = 'https://placehold.co/800x600?text=Photo+Unavailable';
-                  }}
-                  className="max-h-[72vh] sm:max-h-[78vh] max-w-full object-contain rounded-xl shadow-2xl pointer-events-none select-none"
-                  draggable={false}
-                />
+                {activeUrl && activeUrl.trim() ? (
+                  <img
+                    src={activeUrl.trim()}
+                    alt={currentDocument.title}
+                    onLoad={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      setImgNaturalSize({
+                        width: target.naturalWidth || 800,
+                        height: target.naturalHeight || 800
+                      });
+                    }}
+                    onError={(e) => {
+                      (e.target as HTMLImageElement).src = 'https://placehold.co/800x600?text=Photo+Unavailable';
+                    }}
+                    className="max-h-[72vh] sm:max-h-[78vh] max-w-full object-contain rounded-xl shadow-2xl pointer-events-none select-none"
+                    draggable={false}
+                  />
+                ) : (
+                  <div className="w-48 h-48 flex items-center justify-center text-slate-500">
+                    <FileText className="w-16 h-16" />
+                  </div>
+                )}
               </div>
             )}
 
@@ -891,11 +903,17 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                         : 'border-white/20 opacity-60 hover:opacity-100'
                     }`}
                   >
-                    <img
-                      src={img}
-                      alt={`Thumb ${idx + 1}`}
-                      className="w-full h-full object-cover"
-                    />
+                    {img && img.trim() ? (
+                      <img
+                        src={img.trim()}
+                        alt={`Thumb ${idx + 1}`}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-slate-800 text-slate-500">
+                        <FileText className="w-4 h-4" />
+                      </div>
+                    )}
                   </button>
                 ))}
               </div>

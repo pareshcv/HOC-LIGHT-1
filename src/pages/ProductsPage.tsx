@@ -48,14 +48,68 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
-  // Extract unique filter options from active products
+  // Extract unique filter options dynamically strictly from active products entered by admin
   const activeProducts = useMemo(() => products.filter(p => p.status === 'active'), [products]);
 
-  const uniqueWattages = ['3W', '7W', '10W', '12W', '18W', '20W', '24W', '30W', '40W', '50W'];
-  const uniqueShapes = ['Round', 'Square', 'Rectangle'];
-  const uniqueCcts = ['3K', '4K', '5K', '6K', '3IN1', 'Tunable'];
-  const uniqueBodyColors = ['White', 'Black', 'Matt Black', 'Gun Black', 'Copper'];
-  const uniqueReflectors = ['Gun Black', 'Copper', 'Gold', 'Matt Black', 'White'];
+  const uniqueWattages = useMemo(() => {
+    const set = new Set<string>();
+    activeProducts.forEach(p => {
+      if (p.availableWattages && p.availableWattages.length > 0) {
+        p.availableWattages.forEach(w => w && set.add(w.trim()));
+      } else if (p.wattage) {
+        p.wattage.split(/[\/,]/).map(s => s.trim()).filter(Boolean).forEach(w => set.add(w));
+      }
+    });
+    return Array.from(set);
+  }, [activeProducts]);
+
+  const uniqueShapes = useMemo(() => {
+    const set = new Set<string>();
+    activeProducts.forEach(p => {
+      if (p.availableShapes && p.availableShapes.length > 0) {
+        p.availableShapes.forEach(s => s && set.add(s.trim()));
+      } else if (p.shape) {
+        p.shape.split(/[\/,]/).map(s => s.trim()).filter(Boolean).forEach(s => set.add(s));
+      }
+    });
+    return Array.from(set);
+  }, [activeProducts]);
+
+  const uniqueCcts = useMemo(() => {
+    const set = new Set<string>();
+    activeProducts.forEach(p => {
+      if (p.availableCcts && p.availableCcts.length > 0) {
+        p.availableCcts.forEach(c => c && set.add(c.trim()));
+      } else if (p.cct) {
+        p.cct.split(/[\/,]/).map(s => s.trim()).filter(Boolean).forEach(c => set.add(c));
+      }
+    });
+    return Array.from(set);
+  }, [activeProducts]);
+
+  const uniqueBodyColors = useMemo(() => {
+    const set = new Set<string>();
+    activeProducts.forEach(p => {
+      if (p.availableBodyColors && p.availableBodyColors.length > 0) {
+        p.availableBodyColors.forEach(c => c && set.add(c.trim()));
+      } else if (p.bodyColor) {
+        p.bodyColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean).forEach(c => set.add(c));
+      }
+    });
+    return Array.from(set);
+  }, [activeProducts]);
+
+  const uniqueReflectors = useMemo(() => {
+    const set = new Set<string>();
+    activeProducts.forEach(p => {
+      if (p.availableReflectorColors && p.availableReflectorColors.length > 0) {
+        p.availableReflectorColors.forEach(c => c && set.add(c.trim()));
+      } else if (p.reflectorColor) {
+        p.reflectorColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean).forEach(c => set.add(c));
+      }
+    });
+    return Array.from(set);
+  }, [activeProducts]);
 
   // Filtered and Sorted products
   const filteredProducts = useMemo(() => {
@@ -80,24 +134,24 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
           }
         }
 
-        // Wattage Filter
+        // Wattage Filter (strictly from admin-configured wattages)
         if (selectedWattage !== 'all') {
-          const hasWatt = p.wattage?.toUpperCase().includes(selectedWattage.toUpperCase()) ||
-            p.variants?.some(v => v.watt?.toUpperCase().includes(selectedWattage.toUpperCase()));
+          const hasWatt = (p.availableWattages && p.availableWattages.some(w => w.toUpperCase() === selectedWattage.toUpperCase())) ||
+            (p.wattage && p.wattage.toUpperCase().includes(selectedWattage.toUpperCase()));
           if (!hasWatt) return false;
         }
 
         // Shape Filter
         if (selectedShape !== 'all') {
-          if (!p.shape?.toLowerCase().includes(selectedShape.toLowerCase())) {
-            return false;
-          }
+          const hasShape = (p.availableShapes && p.availableShapes.some(s => s.toLowerCase() === selectedShape.toLowerCase())) ||
+            (p.shape && p.shape.toLowerCase().includes(selectedShape.toLowerCase()));
+          if (!hasShape) return false;
         }
 
         // CCT Filter
         if (selectedCct !== 'all') {
-          const hasCct = p.cct?.toUpperCase().includes(selectedCct.toUpperCase()) ||
-            p.variants?.some(v => v.cct?.toUpperCase().includes(selectedCct.toUpperCase()));
+          const hasCct = (p.availableCcts && p.availableCcts.some(c => c.toUpperCase() === selectedCct.toUpperCase())) ||
+            (p.cct && p.cct.toUpperCase().includes(selectedCct.toUpperCase()));
           if (!hasCct) return false;
         }
 
@@ -229,133 +283,175 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
             </div>
           </div>
 
-          {/* Wattage Filter */}
-          <div className="space-y-2 pt-2 border-t border-slate-100">
-            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-              Wattage
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                onClick={() => setSelectedWattage('all')}
-                className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
-                  selectedWattage === 'all'
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                All
-              </button>
-              {uniqueWattages.map(watt => (
+          {/* Wattage Filter (only shown if admin configured wattages) */}
+          {uniqueWattages.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                Wattage
+              </label>
+              <div className="flex flex-wrap gap-1.5">
                 <button
-                  key={watt}
-                  onClick={() => setSelectedWattage(watt === selectedWattage ? 'all' : watt)}
+                  onClick={() => setSelectedWattage('all')}
                   className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
-                    selectedWattage === watt
-                      ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                    selectedWattage === 'all'
+                      ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
-                  {watt}
+                  All
                 </button>
-              ))}
+                {uniqueWattages.map(watt => (
+                  <button
+                    key={watt}
+                    onClick={() => setSelectedWattage(watt === selectedWattage ? 'all' : watt)}
+                    className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                      selectedWattage === watt
+                        ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {watt}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Shape Filter */}
-          <div className="space-y-2 pt-2 border-t border-slate-100">
-            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-              Shape
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                onClick={() => setSelectedShape('all')}
-                className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
-                  selectedShape === 'all'
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                All
-              </button>
-              {uniqueShapes.map(sh => (
+          {/* Shape Filter (only shown if admin configured shapes) */}
+          {uniqueShapes.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                Shape
+              </label>
+              <div className="flex flex-wrap gap-1.5">
                 <button
-                  key={sh}
-                  onClick={() => setSelectedShape(sh === selectedShape ? 'all' : sh)}
+                  onClick={() => setSelectedShape('all')}
                   className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
-                    selectedShape === sh
-                      ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                    selectedShape === 'all'
+                      ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
-                  {sh}
+                  All
                 </button>
-              ))}
+                {uniqueShapes.map(sh => (
+                  <button
+                    key={sh}
+                    onClick={() => setSelectedShape(sh === selectedShape ? 'all' : sh)}
+                    className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                      selectedShape === sh
+                        ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {sh}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* CCT Filter */}
-          <div className="space-y-2 pt-2 border-t border-slate-100">
-            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-              Color Temperature (CCT)
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                onClick={() => setSelectedCct('all')}
-                className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
-                  selectedCct === 'all'
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                All
-              </button>
-              {uniqueCcts.map(cct => (
+          {/* CCT Filter (only shown if admin configured CCTs) */}
+          {uniqueCcts.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                Color Temperature (CCT)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
                 <button
-                  key={cct}
-                  onClick={() => setSelectedCct(cct === selectedCct ? 'all' : cct)}
+                  onClick={() => setSelectedCct('all')}
                   className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
-                    selectedCct === cct
-                      ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                    selectedCct === 'all'
+                      ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
-                  {cct}
+                  All
                 </button>
-              ))}
+                {uniqueCcts.map(cct => (
+                  <button
+                    key={cct}
+                    onClick={() => setSelectedCct(cct === selectedCct ? 'all' : cct)}
+                    className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                      selectedCct === cct
+                        ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {cct}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Reflector Color Filter */}
-          <div className="space-y-2 pt-2 border-t border-slate-100">
-            <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-              Reflector Color
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                onClick={() => setSelectedReflector('all')}
-                className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
-                  selectedReflector === 'all'
-                    ? 'bg-slate-900 text-white border-slate-900'
-                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                All
-              </button>
-              {uniqueReflectors.map(ref => (
+          {/* Reflector Color Filter (only shown if admin configured reflectors) */}
+          {uniqueReflectors.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                Reflector Color
+              </label>
+              <div className="flex flex-wrap gap-1.5">
                 <button
-                  key={ref}
-                  onClick={() => setSelectedReflector(ref === selectedReflector ? 'all' : ref)}
-                  className={`text-[11px] px-2 py-1 rounded-md border font-medium cursor-pointer ${
-                    selectedReflector === ref
-                      ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                  onClick={() => setSelectedReflector('all')}
+                  className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                    selectedReflector === 'all'
+                      ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
-                  {ref}
+                  All
                 </button>
-              ))}
+                {uniqueReflectors.map(ref => (
+                  <button
+                    key={ref}
+                    onClick={() => setSelectedReflector(ref === selectedReflector ? 'all' : ref)}
+                    className={`text-[11px] px-2 py-1 rounded-md border font-medium cursor-pointer ${
+                      selectedReflector === ref
+                        ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {ref}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
+
+          {/* Body Color Filter (only shown if admin configured body colors) */}
+          {uniqueBodyColors.length > 0 && (
+            <div className="space-y-2 pt-2 border-t border-slate-100">
+              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                Body Color
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  onClick={() => setSelectedBodyColor('all')}
+                  className={`text-[11px] px-2.5 py-1 rounded-md border font-medium cursor-pointer ${
+                    selectedBodyColor === 'all'
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  All
+                </button>
+                {uniqueBodyColors.map(bc => (
+                  <button
+                    key={bc}
+                    onClick={() => setSelectedBodyColor(bc === selectedBodyColor ? 'all' : bc)}
+                    className={`text-[11px] px-2 py-1 rounded-md border font-medium cursor-pointer ${
+                      selectedBodyColor === bc
+                        ? 'bg-amber-500 text-slate-950 font-bold border-amber-500'
+                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {bc}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Right Product Grid Area */}
@@ -507,11 +603,17 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                   className="bg-white rounded-2xl p-4 border border-slate-200 hover:border-amber-400 shadow-2xs hover:shadow-md transition-all flex flex-col sm:flex-row items-center justify-between gap-4 cursor-pointer"
                 >
                   <div className="flex items-center gap-4 w-full sm:w-auto">
-                    <img
-                      src={product.mainImage}
-                      alt={product.name}
-                      className="w-20 h-20 object-contain bg-slate-50 rounded-xl border border-slate-100 p-1 shrink-0"
-                    />
+                    {product.mainImage && product.mainImage.trim() ? (
+                      <img
+                        src={product.mainImage.trim()}
+                        alt={product.name}
+                        className="w-20 h-20 object-contain bg-slate-50 rounded-xl border border-slate-100 p-1 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-20 h-20 flex items-center justify-center bg-slate-100 rounded-xl border border-slate-200 text-slate-400 shrink-0">
+                        <Box className="w-8 h-8 stroke-[1.2]" />
+                      </div>
+                    )}
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-extrabold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md">
@@ -611,29 +713,31 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
               </div>
             </div>
 
-            {/* Mobile Wattages */}
-            <div className="space-y-2 pt-2 border-t border-slate-100">
-              <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
-                Wattage
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                <button
-                  onClick={() => setSelectedWattage('all')}
-                  className={`text-xs px-3 py-1.5 rounded-lg border ${selectedWattage === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700'}`}
-                >
-                  All
-                </button>
-                {uniqueWattages.map(w => (
+            {/* Mobile Wattages (only if configured by admin) */}
+            {uniqueWattages.length > 0 && (
+              <div className="space-y-2 pt-2 border-t border-slate-100">
+                <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                  Wattage
+                </label>
+                <div className="flex flex-wrap gap-1.5">
                   <button
-                    key={w}
-                    onClick={() => setSelectedWattage(w === selectedWattage ? 'all' : w)}
-                    className={`text-xs px-3 py-1.5 rounded-lg border ${selectedWattage === w ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-50 text-slate-700'}`}
+                    onClick={() => setSelectedWattage('all')}
+                    className={`text-xs px-3 py-1.5 rounded-lg border ${selectedWattage === 'all' ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-700'}`}
                   >
-                    {w}
+                    All
                   </button>
-                ))}
+                  {uniqueWattages.map(w => (
+                    <button
+                      key={w}
+                      onClick={() => setSelectedWattage(w === selectedWattage ? 'all' : w)}
+                      className={`text-xs px-3 py-1.5 rounded-lg border ${selectedWattage === w ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-slate-50 text-slate-700'}`}
+                    >
+                      {w}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Actions */}
             <div className="pt-6 border-t border-slate-100 space-y-2">

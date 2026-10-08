@@ -13,7 +13,8 @@ import {
   Briefcase, 
   LogIn, 
   ChevronRight,
-  ShieldCheck
+  ShieldCheck,
+  Package
 } from 'lucide-react';
 import { UserAvatar } from './common/UserAvatar';
 
@@ -180,11 +181,17 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                       onClick={() => handleSelectProduct(prod.slug)}
                       className="p-2.5 hover:bg-amber-50/60 cursor-pointer flex items-center gap-3 transition-colors group"
                     >
-                      <img
-                        src={prod.mainImage}
-                        alt={prod.name}
-                        className="w-9 h-9 object-contain rounded-lg bg-slate-50 p-1 border border-slate-100 shrink-0"
-                      />
+                      {prod.mainImage && prod.mainImage.trim() ? (
+                        <img
+                          src={prod.mainImage.trim()}
+                          alt={prod.name}
+                          className="w-9 h-9 object-contain rounded-lg bg-slate-50 p-1 border border-slate-100 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-lg bg-slate-50 border border-slate-100 shrink-0 flex items-center justify-center text-slate-400">
+                          <Package className="w-4 h-4" />
+                        </div>
+                      )}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="font-mono font-bold text-slate-900 text-xs group-hover:text-amber-700">
@@ -380,11 +387,17 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                     onClick={() => handleSelectProduct(prod.slug)}
                     className="p-2 hover:bg-amber-50/60 cursor-pointer flex items-center gap-2.5"
                   >
-                    <img
-                      src={prod.mainImage}
-                      alt={prod.name}
-                      className="w-8 h-8 object-contain rounded bg-slate-50 p-0.5 border border-slate-100 shrink-0"
-                    />
+                    {prod.mainImage && prod.mainImage.trim() ? (
+                      <img
+                        src={prod.mainImage.trim()}
+                        alt={prod.name}
+                        className="w-8 h-8 object-contain rounded bg-slate-50 p-0.5 border border-slate-100 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-8 h-8 rounded bg-slate-50 border border-slate-100 shrink-0 flex items-center justify-center text-slate-400">
+                        <Package className="w-4 h-4" />
+                      </div>
+                    )}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono font-bold text-slate-900 text-xs">{prod.modelNumber}</span>

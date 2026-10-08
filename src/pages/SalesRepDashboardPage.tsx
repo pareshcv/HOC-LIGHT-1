@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { Customer, EnquiryRecord, OrderRecord, EnquiryStatus } from '../types';
@@ -6,7 +6,8 @@ import { CustomOrderFloatingModal } from '../components/CustomOrderFloatingModal
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
-  sortByOldestFirst 
+  sortByOldestFirst,
+  getItemTimestamp
 } from '../utils/pipelineDateUtils';
 import { 
   Briefcase, 
@@ -53,7 +54,11 @@ import {
   Truck,
   Plus,
   Download,
-  ArrowLeft
+  ArrowLeft,
+  ArrowUpDown,
+  Calendar,
+  Layers,
+  SortAsc
 } from 'lucide-react';
 import { AddCustomerModal } from '../components/admin/AddCustomerModal';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
@@ -327,6 +332,25 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [editItemQuantity, setEditItemQuantity] = useState<number>(10);
   const [editItemUnit, setEditItemUnit] = useState<string>('Pcs');
   const [savingItemKey, setSavingItemKey] = useState<string | null>(null);
+
+  // Customer Orders Tab Sorting & Search State (Day Wise, Process Stage, New First, Old First, Party Name)
+  const [orderSortMethod, setOrderSortMethod] = useState<'day_wise' | 'stage_wise' | 'newest' | 'oldest' | 'party_name'>(() => {
+    try {
+      const saved = localStorage.getItem('rep_orders_sort_method');
+      if (saved && ['day_wise', 'stage_wise', 'newest', 'oldest', 'party_name'].includes(saved)) {
+        return saved as any;
+      }
+    } catch (e) {}
+    return 'newest';
+  });
+  const [orderSearchText, setOrderSearchText] = useState<string>('');
+
+  const handleSetOrderSortMethod = (method: 'day_wise' | 'stage_wise' | 'newest' | 'oldest' | 'party_name') => {
+    setOrderSortMethod(method);
+    try {
+      localStorage.setItem('rep_orders_sort_method', method);
+    } catch (e) {}
+  };
 
   const handleStartEditItem = (inqId: string, idx: number, item: any) => {
     setEditingItemKey(`${inqId}-${idx}`);

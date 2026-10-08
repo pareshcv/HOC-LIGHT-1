@@ -7,7 +7,12 @@ export const initialProducts: Product[] = [
   ...productsChunk1,
   ...productsChunk2,
   ...productsChunk3,
-];
+].map(p => ({
+  ...p,
+  showShapeOption: true,
+  shape: '',
+  availableShapes: []
+}));
 
 export { initialCategories } from './categoriesData';
 export { initialSettings } from './defaultSettings';

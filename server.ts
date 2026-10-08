@@ -574,6 +574,7 @@ app.post('/api/products/clear-configurations', (req: Request, res: Response) => 
   const db = getDatabase();
   db.products = db.products.map(p => ({
     ...p,
+    showShapeOption: true,
     shape: '',
     bodyColor: '',
     reflectorColor: '',
@@ -586,6 +587,7 @@ app.post('/api/products/clear-configurations', (req: Request, res: Response) => 
     availableWattages: [],
     availableCcts: [],
     availableDrivers: [],
+    variants: Array.isArray(p.variants) ? p.variants.map(v => ({ ...v, watt: '' })) : [],
     specifications: Array.isArray(p.specifications) ? p.specifications.filter(s => {
       const name = (s.name || '').trim().toLowerCase();
       return !['shape', 'body color', 'reflector color', 'reflector', 'wattage', 'voltage', 'cct', 'driver option', 'driver', 'led driver', 'led color'].includes(name);

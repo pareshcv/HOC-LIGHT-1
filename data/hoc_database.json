@@ -20,21 +20,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "8W",
+          "watt": "",
           "cct": "3K/4K/6K/3IN1",
           "outer": "120MM",
           "cutout": "105MM",
           "height": "22MM"
         },
         {
-          "watt": "15W",
+          "watt": "",
           "cct": "3K/4K/6K/3IN1",
           "outer": "170MM",
           "cutout": "155MM",
           "height": "22MM"
         },
         {
-          "watt": "22W",
+          "watt": "",
           "cct": "3K/4K/6K",
           "outer": "224MM",
           "cutout": "205MM",
@@ -91,7 +91,7 @@
       "viewsCount": 142,
       "enquiriesCount": 28,
       "createdAt": "2026-01-10T10:00:00Z",
-      "updatedAt": "2026-10-08T09:36:29.512Z",
+      "updatedAt": "2026-10-08T11:50:22.357Z",
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
@@ -140,7 +140,7 @@
       "isTopInquired": false,
       "isTopMoving": false,
       "shape": "",
-      "showShapeOption": false,
+      "showShapeOption": true,
       "showBodyColorOption": true,
       "showReflectorOption": true,
       "showWattageOption": true,
@@ -170,9 +170,9 @@
       "categoryName": "Downlights",
       "shortDescription": "Anti-glare deep recessed architectural downlight offering 135 lm/W with multi-driver compatibility.",
       "description": "Deep recessed architecture minimizes glare and directs high-lumen light with precision. Equipped with high-conductivity aluminium PCB SMD chips and premium driver choices including Philips, B.A.G, Fulhams and Eaglerise.",
-      "mainImage": "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20",
+      "mainImage": "/uploads/102_main_1791462334272_k2i55g.svg",
       "images": [
-        "data:image/svg+xml;utf8,%0A%20%20%20%20%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20400%20300%22%20width%3D%22100%25%22%20height%3D%22100%25%22%3E%0A%20%20%20%20%20%20%3Cdefs%3E%0A%20%20%20%20%20%20%20%20%3CradialGradient%20id%3D%22beamGrad%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23fffbeb%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%2250%25%22%20stop-color%3D%22%23fef08a%22%20stop-opacity%3D%220.8%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23ca8a04%22%20stop-opacity%3D%220.3%22%20%2F%3E%0A%20%20%20%20%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%20%20%3C%2Fdefs%3E%0A%20%20%20%20%20%20%3Crect%20width%3D%22400%22%20height%3D%22300%22%20fill%3D%22%23f8fafc%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%22105%22%20fill%3D%22%23ffffff%22%20stroke%3D%22%23e2e8f0%22%20stroke-width%3D%226%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2292%22%20fill%3D%22%231e293b%22%20stroke%3D%22%23334155%22%20stroke-width%3D%224%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2270%22%20fill%3D%22%230f172a%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2242%22%20fill%3D%22url(%23beamGrad)%22%20stroke%3D%22%23eab308%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%20%20%20%20%3Ccircle%20cx%3D%22200%22%20cy%3D%22150%22%20r%3D%2222%22%20fill%3D%22%23eab308%22%2F%3E%0A%20%20%20%20%20%20%3C!--%20clips%20--%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%2280%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%20%20%3Crect%20x%3D%22304%22%20y%3D%22142%22%20width%3D%2216%22%20height%3D%2216%22%20rx%3D%223%22%20fill%3D%22%23ea580c%22%2F%3E%0A%20%20%20%20%3C%2Fsvg%3E%0A%20%20"
+        "/uploads/102_img1_1791462334273_ytvg39.svg"
       ],
       "status": "active",
       "featured": true,
@@ -181,21 +181,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tuneable",
           "outer": "120MM",
           "cutout": "110MM",
           "height": "50MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tuneable",
           "outer": "155MM",
           "cutout": "145MM",
           "height": "52MM"
         },
         {
-          "watt": "24W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "175MM",
           "cutout": "165MM",
@@ -252,7 +252,7 @@
       "viewsCount": 98,
       "enquiriesCount": 15,
       "createdAt": "2026-01-10T10:00:00Z",
-      "updatedAt": "2026-01-10T10:00:00Z",
+      "updatedAt": "2026-10-08T12:25:54.271Z",
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
@@ -266,7 +266,61 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShortDescription": true,
+      "showDescription": true,
+      "showVariantsTable": true,
+      "showTechSpecsTable": true,
+      "showHighlightsCards": true,
+      "showWhatsAppButton": true,
+      "showDirectPhoneButton": true,
+      "showEmailQuoteButton": true,
+      "showFactorySupplyNotice": true,
+      "factorySupplyNoticeText": "We manufacture in Surat and supply architectural & commercial LED luminaires across India. Custom finishes, OEM laser marking, and SKD knocked-down supply available on request.",
+      "showQualitySeals": true,
+      "showQualitySeal1": true,
+      "qualitySealText1": "Up to 4KV Surge",
+      "qualitySealSubtext1": "High voltage protection",
+      "qualitySealIcon1": "shield",
+      "showQualitySeal2": true,
+      "qualitySealText2": "130 Lumens/Watt",
+      "qualitySealSubtext2": "High efficiency output",
+      "qualitySealIcon2": "zap",
+      "showVariantCustomizer": true,
+      "showQuantitySelector": true,
+      "whatsAppButtonText": "",
+      "directPhoneButtonText": "",
+      "emailQuoteButtonText": "",
+      "descriptionTitle": "Product Overview & Description",
+      "factorySupplyNoticeTitle": "Factory Direct Supply & OEM SKD Advantage",
+      "featuresTitle": "Key Technical Features",
+      "applicationsTitle": "Recommended Applications",
+      "variantsTableTitle": "Model Dimensions & Available Variants",
+      "variantsTableSubtitle": "Catalogue Matrix",
+      "techSpecsTitle": "Specifications & Materials",
+      "showSkdNotice": true,
+      "skdNoticeTitle": "Factory Direct Supply & OEM Customization",
+      "skdNoticeText": "",
+      "showRelatedProducts": true,
+      "relatedProductsTitle": "",
+      "customBlocks": [],
+      "skdMoq": "50 Sets",
+      "housingMoq": "50 Pcs",
+      "isTopSearched": false,
+      "isCustomerPick": false,
+      "isTopInquired": false,
+      "isTopMoving": false,
+      "showShapeOption": true,
+      "showBodyColorOption": true,
+      "showReflectorOption": true,
+      "showWattageOption": true,
+      "showCctOption": true,
+      "showDriverOption": true,
+      "ledType": "",
+      "beamAngle": "",
+      "cri": "",
+      "brightness": "130 Lumens Per Watt",
+      "bodyMaterial": "Aluminium Die-Casting"
     },
     {
       "id": "prod-103",
@@ -288,21 +342,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tuneable",
           "outer": "117MM",
           "cutout": "110MM",
           "height": "30MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tuneable",
           "outer": "136MM",
           "cutout": "128MM",
           "height": "30MM"
         },
         {
-          "watt": "24W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "158MM",
           "cutout": "150MM",
@@ -373,7 +427,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-152-eco",
@@ -395,21 +450,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "8W",
+          "watt": "",
           "cct": "3K/4K/6K",
           "outer": "110MM",
           "cutout": "-",
           "height": "25MM"
         },
         {
-          "watt": "15W",
+          "watt": "",
           "cct": "3K/4K/6K",
           "outer": "155MM",
           "cutout": "-",
           "height": "25MM"
         },
         {
-          "watt": "22W",
+          "watt": "",
           "cct": "3K/4K/6K",
           "outer": "220MM",
           "cutout": "-",
@@ -480,7 +535,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-152-prem",
@@ -502,14 +558,14 @@
       "cct": "",
       "variants": [
         {
-          "watt": "15W",
+          "watt": "",
           "cct": "3K/4K/6K",
           "outer": "170MM",
           "cutout": "-",
           "height": "35MM"
         },
         {
-          "watt": "22W",
+          "watt": "",
           "cct": "3K/4K/6K",
           "outer": "225MM",
           "cutout": "-",
@@ -580,7 +636,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-3w-striker",
@@ -602,7 +659,7 @@
       "cct": "",
       "variants": [
         {
-          "watt": "3W",
+          "watt": "",
           "cct": "3K/4K/3IN1",
           "outer": "58MM",
           "cutout": "-",
@@ -673,7 +730,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-502",
@@ -695,28 +753,28 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "80MM",
           "cutout": "72MM",
           "height": "45MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "80MM",
           "cutout": "72MM",
           "height": "45MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "90MM",
           "cutout": "80MM",
           "height": "50MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "102MM",
           "cutout": "90MM",
@@ -787,7 +845,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-203",
@@ -809,21 +868,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "6W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "L95*W45",
           "cutout": "L85*W35",
           "height": "32"
         },
         {
-          "watt": "10W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tuneable",
           "outer": "L148*W45",
           "cutout": "L140*W35",
           "height": "32"
         },
         {
-          "watt": "20W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tuneable",
           "outer": "L280*W45",
           "cutout": "L270*W35",
@@ -894,7 +953,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-203fd",
@@ -916,28 +976,28 @@
       "cct": "",
       "variants": [
         {
-          "watt": "2W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "L45*W45",
           "cutout": "L35*W35",
           "height": "32"
         },
         {
-          "watt": "4W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "L68*W45",
           "cutout": "L60*W35",
           "height": "32"
         },
         {
-          "watt": "8W",
+          "watt": "",
           "cct": "4K",
           "outer": "L78*W78",
           "cutout": "L70*W70",
           "height": "52"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "4K",
           "outer": "L108*W108",
           "cutout": "L100*W100",
@@ -1008,7 +1068,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-204",
@@ -1030,14 +1091,14 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "70MM",
           "cutout": "60MM",
           "height": "45MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "85MM",
           "cutout": "75MM",
@@ -1108,7 +1169,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-205",
@@ -1130,21 +1192,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "65MM",
           "cutout": "55MM",
           "height": "58MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "85MM",
           "cutout": "75MM",
           "height": "75MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "90MM",
           "cutout": "80MM",
@@ -1215,7 +1277,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-205-btn",
@@ -1237,7 +1300,7 @@
       "cct": "",
       "variants": [
         {
-          "watt": "3W",
+          "watt": "",
           "cct": "3K/4K/3IN1",
           "outer": "40MM",
           "cutout": "35MM",
@@ -1308,7 +1371,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-205c",
@@ -1330,21 +1394,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "75MM",
           "cutout": "65MM",
           "height": "60MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "85MM",
           "cutout": "75MM",
           "height": "78MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "90MM",
           "cutout": "80MM",
@@ -1415,7 +1479,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-206",
@@ -1437,21 +1502,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1",
           "outer": "45MM",
           "cutout": "35MM",
           "height": "90MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "65MM",
           "cutout": "55MM",
           "height": "100MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "80MM",
           "cutout": "70MM",
@@ -1522,7 +1587,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-208-reg",
@@ -1544,14 +1610,14 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "65MM",
           "cutout": "55MM",
           "height": "78MM"
         },
         {
-          "watt": "12W/18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "85MM",
           "cutout": "75MM",
@@ -1622,7 +1688,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-208-trimless",
@@ -1644,14 +1711,14 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "-",
           "cutout": "55MM",
           "height": "78MM"
         },
         {
-          "watt": "12W/18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "-",
           "cutout": "75MM",
@@ -1722,7 +1789,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-209",
@@ -1744,21 +1812,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "70MM",
           "cutout": "60MM",
           "height": "50MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "85MM",
           "cutout": "75MM",
           "height": "65MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "95MM",
           "cutout": "85MM",
@@ -1829,7 +1897,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-210-lens",
@@ -1851,21 +1920,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1",
           "outer": "60MM",
           "cutout": "-",
           "height": "70MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1",
           "outer": "72MM",
           "cutout": "-",
           "height": "85MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1",
           "outer": "85MM",
           "cutout": "-",
@@ -1936,7 +2005,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-210-3w",
@@ -1958,7 +2028,7 @@
       "cct": "",
       "variants": [
         {
-          "watt": "3W",
+          "watt": "",
           "cct": "3K/4K/3IN1",
           "outer": "35MM",
           "cutout": "-",
@@ -2029,7 +2099,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-210-30w",
@@ -2051,7 +2122,7 @@
       "cct": "",
       "variants": [
         {
-          "watt": "30W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "115MM",
           "cutout": "-",
@@ -2122,7 +2193,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-210-ip65",
@@ -2144,14 +2216,14 @@
       "cct": "",
       "variants": [
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "72MM",
           "cutout": "-",
           "height": "85MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "82MM",
           "cutout": "-",
@@ -2222,7 +2294,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-210l",
@@ -2244,21 +2317,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "10W/20W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1",
           "outer": "73MM",
           "cutout": "-",
           "height": "130MM"
         },
         {
-          "watt": "24W/30W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "92MM",
           "cutout": "-",
           "height": "150MM"
         },
         {
-          "watt": "40W/50W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "140MM",
           "cutout": "-",
@@ -2329,7 +2402,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-213",
@@ -2351,21 +2425,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "60MM",
           "cutout": "52MM",
           "height": "58MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "85MM",
           "cutout": "75MM",
           "height": "60MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "105MM",
           "cutout": "95MM",
@@ -2436,7 +2510,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-214",
@@ -2458,21 +2533,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "66MM",
           "cutout": "60MM",
           "height": "46MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "82MM",
           "cutout": "74MM",
           "height": "54MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "92MM",
           "cutout": "84MM",
@@ -2543,7 +2618,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-214l",
@@ -2565,21 +2641,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "70MM",
           "cutout": "60MM",
           "height": "60MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "80MM",
           "cutout": "70MM",
           "height": "70MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "90MM",
           "cutout": "80MM",
@@ -2650,7 +2726,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-217",
@@ -2672,21 +2749,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "7W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1",
           "outer": "40MM",
           "cutout": "35MM",
           "height": "60MM"
         },
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "50MM",
           "cutout": "44MM",
           "height": "70MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "60MM",
           "cutout": "54MM",
@@ -2757,7 +2834,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-218",
@@ -2779,14 +2857,14 @@
       "cct": "",
       "variants": [
         {
-          "watt": "12W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "85MM",
           "cutout": "72MM",
           "height": "46MM"
         },
         {
-          "watt": "18W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "105MM",
           "cutout": "92MM",
@@ -2857,7 +2935,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-219",
@@ -2879,21 +2958,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "10W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "90MM",
           "cutout": "75MM",
           "height": "80MM"
         },
         {
-          "watt": "20W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "110MM",
           "cutout": "90MM",
           "height": "90MM"
         },
         {
-          "watt": "30W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "135MM",
           "cutout": "115MM",
@@ -2964,7 +3043,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-221",
@@ -2986,7 +3066,7 @@
       "cct": "",
       "variants": [
         {
-          "watt": "3W",
+          "watt": "",
           "cct": "3K/4K",
           "outer": "38MM",
           "cutout": "30MM",
@@ -3057,7 +3137,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-222",
@@ -3079,21 +3160,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "12W RD",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "85MM",
           "cutout": "75MM",
           "height": "90MM"
         },
         {
-          "watt": "12W SQ",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "92*92MM",
           "cutout": "80*80MM",
           "height": "95MM"
         },
         {
-          "watt": "12W*2",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1/Tunable",
           "outer": "92*175MM",
           "cutout": "80*160MM",
@@ -3164,7 +3245,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-503",
@@ -3186,21 +3268,21 @@
       "cct": "",
       "variants": [
         {
-          "watt": "10W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1",
           "outer": "50MM",
           "length": "125MM",
           "height": "135MM"
         },
         {
-          "watt": "20W",
+          "watt": "",
           "cct": "3K/4K/5K/6K/3IN1",
           "outer": "65MM",
           "length": "156MM",
           "height": "150MM"
         },
         {
-          "watt": "30W",
+          "watt": "",
           "cct": "3K/4K/5K/6K",
           "outer": "75MM",
           "length": "178MM",
@@ -3271,7 +3353,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-driver-flicker-free",
@@ -3300,7 +3383,7 @@
       ],
       "variants": [
         {
-          "watt": "4-7W ISOLATED",
+          "watt": "",
           "voltage": "100-440V",
           "vdc": "12-25V",
           "pf": "0.95",
@@ -3308,7 +3391,7 @@
           "surge": "4KV"
         },
         {
-          "watt": "8-12W ISOLATED",
+          "watt": "",
           "voltage": "100-440V",
           "vdc": "24-45V",
           "pf": "0.95",
@@ -3316,7 +3399,7 @@
           "surge": "4KV"
         },
         {
-          "watt": "13-18W ISOLATED",
+          "watt": "",
           "voltage": "100-440V",
           "vdc": "30-58V",
           "pf": "0.95",
@@ -3324,7 +3407,7 @@
           "surge": "4KV"
         },
         {
-          "watt": "19-24W ISOLATED",
+          "watt": "",
           "voltage": "100-440V",
           "vdc": "50-72V",
           "pf": "0.95",
@@ -3332,7 +3415,7 @@
           "surge": "4KV"
         },
         {
-          "watt": "30-36W ISOLATED",
+          "watt": "",
           "voltage": "100-440V",
           "vdc": "36-48V",
           "pf": "0.95",
@@ -3340,7 +3423,7 @@
           "surge": "4KV"
         },
         {
-          "watt": "37-50W ISOLATED",
+          "watt": "",
           "voltage": "100-440V",
           "vdc": "36-48V",
           "pf": "0.95",
@@ -3348,7 +3431,7 @@
           "surge": "4KV"
         },
         {
-          "watt": "8-24W NON-ISO",
+          "watt": "",
           "voltage": "100-280V",
           "vdc": "24-75V",
           "pf": "0.95",
@@ -3356,7 +3439,7 @@
           "surge": "4KV"
         },
         {
-          "watt": "4-7W ISOLATED",
+          "watt": "",
           "voltage": "100-280V",
           "vdc": "12-25V",
           "pf": "0.60",
@@ -3364,7 +3447,7 @@
           "surge": "2.5KV"
         },
         {
-          "watt": "8-12W ISOLATED",
+          "watt": "",
           "voltage": "100-280V",
           "vdc": "24-45V",
           "pf": "0.60",
@@ -3372,7 +3455,7 @@
           "surge": "2.5KV"
         },
         {
-          "watt": "13-18W ISOLATED",
+          "watt": "",
           "voltage": "100-280V",
           "vdc": "30-58V",
           "pf": "0.60",
@@ -3380,7 +3463,7 @@
           "surge": "2.5KV"
         },
         {
-          "watt": "4-7W 3IN1 ISO",
+          "watt": "",
           "voltage": "100-280V",
           "vdc": "12-25V",
           "pf": "0.60",
@@ -3388,7 +3471,7 @@
           "surge": "2.5KV"
         },
         {
-          "watt": "8-12W 3IN1 ISO",
+          "watt": "",
           "voltage": "100-280V",
           "vdc": "24-45V",
           "pf": "0.60",
@@ -3396,7 +3479,7 @@
           "surge": "2.5KV"
         },
         {
-          "watt": "13-18W 3IN1 ISO",
+          "watt": "",
           "voltage": "100-280V",
           "vdc": "30-58V",
           "pf": "0.60",
@@ -3404,7 +3487,7 @@
           "surge": "2.5KV"
         },
         {
-          "watt": "8-24W 3IN1 NON-ISO",
+          "watt": "",
           "voltage": "100-280V",
           "vdc": "24-75V",
           "pf": "0.6",
@@ -3480,7 +3563,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-driver-smart-prem",
@@ -3514,7 +3598,7 @@
       ],
       "variants": [
         {
-          "watt": "5-15W ISOLATED",
+          "watt": "",
           "voltage": "110-330V",
           "vdc": "30-40V",
           "pf": "0.6",
@@ -3522,7 +3606,7 @@
           "surge": "2.5KV"
         },
         {
-          "watt": "7-18W ISOLATED",
+          "watt": "",
           "voltage": "110-330V",
           "vdc": "42-54V",
           "pf": "0.6",
@@ -3610,7 +3694,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-driver-smart-eco",
@@ -3642,7 +3727,7 @@
       ],
       "variants": [
         {
-          "watt": "8-24W NON-ISO",
+          "watt": "",
           "voltage": "110-280V",
           "vdc": "24-75V",
           "pf": "0.6",
@@ -3726,7 +3811,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-strip-light",
@@ -3887,7 +3973,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     },
     {
       "id": "prod-power-supply",
@@ -3917,67 +4004,67 @@
         {
           "voltage": "12V",
           "amp": "3amp",
-          "watt": "36W"
+          "watt": ""
         },
         {
           "voltage": "12V",
           "amp": "5amp",
-          "watt": "60W"
+          "watt": ""
         },
         {
           "voltage": "12V",
           "amp": "8.3amp",
-          "watt": "100W"
+          "watt": ""
         },
         {
           "voltage": "12V",
           "amp": "10amp",
-          "watt": "120W"
+          "watt": ""
         },
         {
           "voltage": "12V",
           "amp": "12.5amp",
-          "watt": "150W"
+          "watt": ""
         },
         {
           "voltage": "12V",
           "amp": "16.6/20.8amp",
-          "watt": "200/250W"
+          "watt": ""
         },
         {
           "voltage": "12V",
           "amp": "25amp",
-          "watt": "300W"
+          "watt": ""
         },
         {
           "voltage": "12V",
           "amp": "33.3amp",
-          "watt": "400W"
+          "watt": ""
         },
         {
           "voltage": "24V",
           "amp": "2.5amp",
-          "watt": "60W"
+          "watt": ""
         },
         {
           "voltage": "24V",
           "amp": "4.16amp",
-          "watt": "100W"
+          "watt": ""
         },
         {
           "voltage": "24V",
           "amp": "6.25amp",
-          "watt": "150W"
+          "watt": ""
         },
         {
           "voltage": "24V",
           "amp": "10.4amp",
-          "watt": "250W"
+          "watt": ""
         },
         {
           "voltage": "24V",
           "amp": "16.6amp",
-          "watt": "400W"
+          "watt": ""
         }
       ],
       "variantColumns": [
@@ -4037,7 +4124,8 @@
       "availableReflectorColors": [],
       "availableWattages": [],
       "availableCcts": [],
-      "availableDrivers": []
+      "availableDrivers": [],
+      "showShapeOption": true
     }
   ],
   "categories": [

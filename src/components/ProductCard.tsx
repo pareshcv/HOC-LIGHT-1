@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Product } from '../types';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
-import { MessageSquare, ArrowRight, Eye, Images, Share2, Lock, Zap } from 'lucide-react';
+import { MessageSquare, ArrowRight, Eye, Images, Share2, Lock, Zap, Box } from 'lucide-react';
 import { ShareProductModal } from './ShareProductModal';
 
 interface ProductCardProps {
@@ -66,14 +66,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
 
     const cleanCity = currentUser?.city || 'Surat';
     const productUrl = `${window.location.origin}/#product/${product.slug}`;
-    const wattageDisplay = product.wattage || (product.variants?.map(v => v.watt).filter(Boolean).join(' / ')) || '12W / 18W / 24W';
-    
     const msg = [
       currentUser?.shopName ? `🏬 *Shop:* ${currentUser.shopName}` : `🏬 *Shop:* B2B Client`,
       `📍 *City:*  ${cleanCity}`,
       ``,
       `📦 *Inquiry:* ${product.modelNumber} - ${product.name}`,
-      `⚡ *Wattage:* ${wattageDisplay}`,
+      ...(product.wattage ? [`⚡ *Wattage:* ${product.wattage}`] : []),
       ``,
       `🔗 *Link:* ${productUrl}`,
       ``,
@@ -133,12 +131,18 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
             </div>
 
             {/* Main Product Image (dominant visual focus, crisp, centered, smooth scale) */}
-            <img
-              src={product.mainImage}
-              alt={`${product.modelNumber} - ${product.name}`}
-              className="w-full h-full object-contain p-2 transition-transform duration-300 group-hover/media:scale-104"
-              loading="lazy"
-            />
+            {product.mainImage && product.mainImage.trim() ? (
+              <img
+                src={product.mainImage.trim()}
+                alt={`${product.modelNumber} - ${product.name}`}
+                className="w-full h-full object-contain p-2 transition-transform duration-300 group-hover/media:scale-104"
+                loading="lazy"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-slate-300">
+                <Box className="w-12 h-12 stroke-[1.2]" />
+              </div>
+            )}
 
             {/* Photo Count Badge (if multiple photos exist) */}
             {photoCount > 1 && (

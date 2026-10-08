@@ -116,7 +116,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       availableWattages: product.availableWattages || [],
       availableCcts: product.availableCcts || [],
       availableDrivers: product.availableDrivers || [],
-      showShapeOption: product.showShapeOption !== undefined ? product.showShapeOption : !!product.shape,
+      showShapeOption: product.showShapeOption !== undefined ? product.showShapeOption : true,
       showBodyColorOption: product.showBodyColorOption !== undefined ? product.showBodyColorOption : true,
       showReflectorOption: product.showReflectorOption !== undefined ? product.showReflectorOption : true,
       showWattageOption: product.showWattageOption !== undefined ? product.showWattageOption : true,
@@ -451,7 +451,7 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
 
   // Variant helpers
   const handleAddVariant = () => {
-    setVariantsList([...variantsList, { watt: '12W', cct: '3K / 4K / 6K' }]);
+    setVariantsList([...variantsList, { watt: '', cct: '' }]);
   };
 
   const handleUpdateVariantField = (index: number, field: string, val: string) => {
@@ -665,11 +665,17 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       className="cursor-pointer group relative block"
                       title="Click to view high-res product photo in gallery viewer"
                     >
-                      <img
-                        src={product.mainImage}
-                        alt={product.name}
-                        className="w-12 h-12 object-contain bg-slate-50 rounded-lg border border-slate-200 p-0.5 group-hover:scale-105 group-hover:border-amber-400 transition-all shadow-2xs"
-                      />
+                      {product.mainImage && product.mainImage.trim() ? (
+                        <img
+                          src={product.mainImage.trim()}
+                          alt={product.name}
+                          className="w-12 h-12 object-contain bg-slate-50 rounded-lg border border-slate-200 p-0.5 group-hover:scale-105 group-hover:border-amber-400 transition-all shadow-2xs"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 flex items-center justify-center bg-slate-100 rounded-lg border border-slate-200 text-slate-400">
+                          <ImageIcon className="w-5 h-5" />
+                        </div>
+                      )}
                     </button>
                   </td>
 

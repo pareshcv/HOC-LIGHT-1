@@ -62,26 +62,27 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
     if (onClick) {
       e.stopPropagation();
       onClick();
-    } else if (enableEnlarge && src && !imgError) {
+    } else if (enableEnlarge && src && typeof src === 'string' && src.trim() && !imgError) {
       e.stopPropagation();
       docViewer.openDocumentViewer({
-        url: src,
+        url: src.trim(),
         title: name || 'Profile / Shop Logo',
         documentType: 'PHOTO'
       });
     }
   };
 
-  const isClickable = Boolean(onClick || (enableEnlarge && src && !imgError));
+  const hasValidSrc = Boolean(src && typeof src === 'string' && src.trim().length > 0);
+  const isClickable = Boolean(onClick || (enableEnlarge && hasValidSrc && !imgError));
 
   return (
     <div 
       onClick={isClickable ? handleClick : undefined}
       className={`relative inline-flex shrink-0 ${isClickable ? 'cursor-pointer hover:opacity-90 active:scale-95 transition-transform' : ''} ${className}`}
     >
-      {src && !imgError ? (
+      {hasValidSrc && !imgError ? (
         <img
-          src={src}
+          src={src.trim()}
           alt={name}
           onError={() => setImgError(true)}
           className={`${sizeClasses[size]} ${roundedClass} object-cover border border-slate-200/80 shadow-2xs bg-white`}

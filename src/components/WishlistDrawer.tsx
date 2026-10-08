@@ -22,7 +22,8 @@ import {
   Layers,
   AlertTriangle,
   Lock,
-  ShieldAlert
+  ShieldAlert,
+  Package
 } from 'lucide-react';
 import { SelectCustomerForCartModal } from './SelectCustomerForCartModal';
 
@@ -508,11 +509,17 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
                   key={item.wishlistId || item.id}
                   className="p-3 bg-white border border-slate-200 hover:border-amber-300 rounded-2xl flex items-center gap-3 transition-colors shadow-2xs group"
                 >
-                  <img 
-                    src={item.mainImage} 
-                    alt={item.name}
-                    className="w-16 h-16 object-contain bg-slate-50 rounded-xl p-1 shrink-0 border border-slate-100" 
-                  />
+                  {item.mainImage && item.mainImage.trim() ? (
+                    <img 
+                      src={item.mainImage.trim()} 
+                      alt={item.name}
+                      className="w-16 h-16 object-contain bg-slate-50 rounded-xl p-1 shrink-0 border border-slate-100" 
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded-xl bg-slate-50 border border-slate-100 shrink-0 flex items-center justify-center text-slate-400">
+                      <Package className="w-6 h-6 stroke-[1.2]" />
+                    </div>
+                  )}
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">

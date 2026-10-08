@@ -27,9 +27,9 @@ export const productsChunk3: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + Metal Ring',
     variants: [
-      { watt: '7W', cct: '', outer: '70MM', cutout: '60MM', height: '60MM' },
-      { watt: '12W', cct: '', outer: '80MM', cutout: '70MM', height: '70MM' },
-      { watt: '18W', cct: '', outer: '90MM', cutout: '80MM', height: '80MM' },
+      { watt: '', cct: '', outer: '70MM', cutout: '60MM', height: '60MM' },
+      { watt: '', cct: '', outer: '80MM', cutout: '70MM', height: '70MM' },
+      { watt: '', cct: '', outer: '90MM', cutout: '80MM', height: '80MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -79,9 +79,9 @@ export const productsChunk3: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + Metal Reflector',
     variants: [
-      { watt: '7W', cct: '', outer: '40MM', cutout: '35MM', height: '60MM' },
-      { watt: '12W', cct: '', outer: '50MM', cutout: '44MM', height: '70MM' },
-      { watt: '18W', cct: '', outer: '60MM', cutout: '54MM', height: '85MM' },
+      { watt: '', cct: '', outer: '40MM', cutout: '35MM', height: '60MM' },
+      { watt: '', cct: '', outer: '50MM', cutout: '44MM', height: '70MM' },
+      { watt: '', cct: '', outer: '60MM', cutout: '54MM', height: '85MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -131,8 +131,8 @@ export const productsChunk3: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Reflector',
     variants: [
-      { watt: '12W', cct: '', outer: '85MM', cutout: '72MM', height: '46MM' },
-      { watt: '18W', cct: '', outer: '105MM', cutout: '92MM', height: '50MM' },
+      { watt: '', cct: '', outer: '85MM', cutout: '72MM', height: '46MM' },
+      { watt: '', cct: '', outer: '105MM', cutout: '92MM', height: '50MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -181,9 +181,9 @@ export const productsChunk3: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Ring',
     variants: [
-      { watt: '10W', cct: '', outer: '90MM', cutout: '75MM', height: '80MM' },
-      { watt: '20W', cct: '', outer: '110MM', cutout: '90MM', height: '90MM' },
-      { watt: '30W', cct: '', outer: '135MM', cutout: '115MM', height: '110MM' },
+      { watt: '', cct: '', outer: '90MM', cutout: '75MM', height: '80MM' },
+      { watt: '', cct: '', outer: '110MM', cutout: '90MM', height: '90MM' },
+      { watt: '', cct: '', outer: '135MM', cutout: '115MM', height: '110MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -232,7 +232,7 @@ export const productsChunk3: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting',
     variants: [
-      { watt: '3W', cct: '', outer: '38MM', cutout: '30MM', height: '30MM' },
+      { watt: '', cct: '', outer: '38MM', cutout: '30MM', height: '30MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -281,9 +281,9 @@ export const productsChunk3: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting',
     variants: [
-      { watt: '12W RD', cct: '', outer: '85MM', cutout: '75MM', height: '90MM' },
-      { watt: '12W SQ', cct: '', outer: '92*92MM', cutout: '80*80MM', height: '95MM' },
-      { watt: '12W*2', cct: '', outer: '92*175MM', cutout: '80*160MM', height: '95MM' },
+      { watt: '', cct: '', outer: '85MM', cutout: '75MM', height: '90MM' },
+      { watt: '', cct: '', outer: '92*92MM', cutout: '80*80MM', height: '95MM' },
+      { watt: '', cct: '', outer: '92*175MM', cutout: '80*160MM', height: '95MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -332,9 +332,9 @@ export const productsChunk3: Product[] = [
     brightness: '130 Lumens Per Watt',
     bodyMaterial: 'Aluminium Die-Casting + PC Ring',
     variants: [
-      { watt: '10W', cct: '', outer: '50MM', length: '125MM', height: '135MM' },
-      { watt: '20W', cct: '', outer: '65MM', length: '156MM', height: '150MM' },
-      { watt: '30W', cct: '', outer: '75MM', length: '178MM', height: '175MM' },
+      { watt: '', cct: '', outer: '50MM', length: '125MM', height: '135MM' },
+      { watt: '', cct: '', outer: '65MM', length: '156MM', height: '150MM' },
+      { watt: '', cct: '', outer: '75MM', length: '178MM', height: '175MM' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Watt' },
@@ -382,20 +382,20 @@ export const productsChunk3: Product[] = [
       'Current Ratings 300mA, 750mA, 1200mA'
     ],
     variants: [
-      { watt: '4-7W ISOLATED', voltage: '100-440V', vdc: '12-25V', pf: '0.95', cc: '300Ma', surge: '4KV' },
-      { watt: '8-12W ISOLATED', voltage: '100-440V', vdc: '24-45V', pf: '0.95', cc: '300Ma', surge: '4KV' },
-      { watt: '13-18W ISOLATED', voltage: '100-440V', vdc: '30-58V', pf: '0.95', cc: '300Ma', surge: '4KV' },
-      { watt: '19-24W ISOLATED', voltage: '100-440V', vdc: '50-72V', pf: '0.95', cc: '300Ma', surge: '4KV' },
-      { watt: '30-36W ISOLATED', voltage: '100-440V', vdc: '36-48V', pf: '0.95', cc: '750Ma', surge: '4KV' },
-      { watt: '37-50W ISOLATED', voltage: '100-440V', vdc: '36-48V', pf: '0.95', cc: '1200Ma', surge: '4KV' },
-      { watt: '8-24W NON-ISO', voltage: '100-280V', vdc: '24-75V', pf: '0.95', cc: '300Ma', surge: '4KV' },
-      { watt: '4-7W ISOLATED', voltage: '100-280V', vdc: '12-25V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
-      { watt: '8-12W ISOLATED', voltage: '100-280V', vdc: '24-45V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
-      { watt: '13-18W ISOLATED', voltage: '100-280V', vdc: '30-58V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
-      { watt: '4-7W 3IN1 ISO', voltage: '100-280V', vdc: '12-25V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
-      { watt: '8-12W 3IN1 ISO', voltage: '100-280V', vdc: '24-45V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
-      { watt: '13-18W 3IN1 ISO', voltage: '100-280V', vdc: '30-58V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
-      { watt: '8-24W 3IN1 NON-ISO', voltage: '100-280V', vdc: '24-75V', pf: '0.6', cc: '300Ma', surge: '2.5KV' },
+      { watt: '', voltage: '100-440V', vdc: '12-25V', pf: '0.95', cc: '300Ma', surge: '4KV' },
+      { watt: '', voltage: '100-440V', vdc: '24-45V', pf: '0.95', cc: '300Ma', surge: '4KV' },
+      { watt: '', voltage: '100-440V', vdc: '30-58V', pf: '0.95', cc: '300Ma', surge: '4KV' },
+      { watt: '', voltage: '100-440V', vdc: '50-72V', pf: '0.95', cc: '300Ma', surge: '4KV' },
+      { watt: '', voltage: '100-440V', vdc: '36-48V', pf: '0.95', cc: '750Ma', surge: '4KV' },
+      { watt: '', voltage: '100-440V', vdc: '36-48V', pf: '0.95', cc: '1200Ma', surge: '4KV' },
+      { watt: '', voltage: '100-280V', vdc: '24-75V', pf: '0.95', cc: '300Ma', surge: '4KV' },
+      { watt: '', voltage: '100-280V', vdc: '12-25V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
+      { watt: '', voltage: '100-280V', vdc: '24-45V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
+      { watt: '', voltage: '100-280V', vdc: '30-58V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
+      { watt: '', voltage: '100-280V', vdc: '12-25V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
+      { watt: '', voltage: '100-280V', vdc: '24-45V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
+      { watt: '', voltage: '100-280V', vdc: '30-58V', pf: '0.60', cc: '300Ma', surge: '2.5KV' },
+      { watt: '', voltage: '100-280V', vdc: '24-75V', pf: '0.6', cc: '300Ma', surge: '2.5KV' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Power' },
@@ -449,8 +449,8 @@ export const productsChunk3: Product[] = [
       'DIMMING AND TUNNING (2700K TO 6500K)'
     ],
     variants: [
-      { watt: '5-15W ISOLATED', voltage: '110-330V', vdc: '30-40V', pf: '0.6', cc: '110-330Ma', surge: '2.5KV' },
-      { watt: '7-18W ISOLATED', voltage: '110-330V', vdc: '42-54V', pf: '0.6', cc: '100-300Ma', surge: '2.5KV' },
+      { watt: '', voltage: '110-330V', vdc: '30-40V', pf: '0.6', cc: '110-330Ma', surge: '2.5KV' },
+      { watt: '', voltage: '110-330V', vdc: '42-54V', pf: '0.6', cc: '100-300Ma', surge: '2.5KV' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Power' },
@@ -505,7 +505,7 @@ export const productsChunk3: Product[] = [
       'DIMMING AND TUNNING (2700K TO 6500K)'
     ],
     variants: [
-      { watt: '8-24W NON-ISO', voltage: '110-280V', vdc: '24-75V', pf: '0.6', cc: '300Ma', surge: '2.5KV' },
+      { watt: '', voltage: '110-280V', vdc: '24-75V', pf: '0.6', cc: '300Ma', surge: '2.5KV' },
     ],
     variantColumns: [
       { key: 'watt', label: 'Power' },
@@ -612,19 +612,19 @@ export const productsChunk3: Product[] = [
       'OVP (OVER VOLTAGE PROTECTION - AUTO SHUTDOWN)'
     ],
     variants: [
-      { voltage: '12V', amp: '3amp', watt: '36W' },
-      { voltage: '12V', amp: '5amp', watt: '60W' },
-      { voltage: '12V', amp: '8.3amp', watt: '100W' },
-      { voltage: '12V', amp: '10amp', watt: '120W' },
-      { voltage: '12V', amp: '12.5amp', watt: '150W' },
-      { voltage: '12V', amp: '16.6/20.8amp', watt: '200/250W' },
-      { voltage: '12V', amp: '25amp', watt: '300W' },
-      { voltage: '12V', amp: '33.3amp', watt: '400W' },
-      { voltage: '24V', amp: '2.5amp', watt: '60W' },
-      { voltage: '24V', amp: '4.16amp', watt: '100W' },
-      { voltage: '24V', amp: '6.25amp', watt: '150W' },
-      { voltage: '24V', amp: '10.4amp', watt: '250W' },
-      { voltage: '24V', amp: '16.6amp', watt: '400W' },
+      { voltage: '12V', amp: '3amp', watt: '' },
+      { voltage: '12V', amp: '5amp', watt: '' },
+      { voltage: '12V', amp: '8.3amp', watt: '' },
+      { voltage: '12V', amp: '10amp', watt: '' },
+      { voltage: '12V', amp: '12.5amp', watt: '' },
+      { voltage: '12V', amp: '16.6/20.8amp', watt: '' },
+      { voltage: '12V', amp: '25amp', watt: '' },
+      { voltage: '12V', amp: '33.3amp', watt: '' },
+      { voltage: '24V', amp: '2.5amp', watt: '' },
+      { voltage: '24V', amp: '4.16amp', watt: '' },
+      { voltage: '24V', amp: '6.25amp', watt: '' },
+      { voltage: '24V', amp: '10.4amp', watt: '' },
+      { voltage: '24V', amp: '16.6amp', watt: '' },
     ],
     variantColumns: [
       { key: 'voltage', label: 'Volt' },

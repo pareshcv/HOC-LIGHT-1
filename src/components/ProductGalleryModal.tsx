@@ -8,7 +8,8 @@ import {
   Check,
   ZoomIn,
   ZoomOut,
-  RotateCcw
+  RotateCcw,
+  Box
 } from 'lucide-react';
 
 interface ProductGalleryModalProps {
@@ -501,7 +502,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
         )}
 
         {/* Previous Image Peek (Reveals smoothly during slow right swipe) */}
-        {!isZoomed && images.length > 1 && (
+        {!isZoomed && images.length > 1 && images[prevIdx] && images[prevIdx].trim() && (
           <div
             className="absolute inset-0 flex items-center justify-center pointer-events-none"
             style={{
@@ -511,7 +512,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
             }}
           >
             <img
-              src={images[prevIdx]}
+              src={images[prevIdx].trim()}
               alt=""
               className="max-h-[82vh] max-w-[94vw] object-contain drop-shadow-2xl"
             />
@@ -529,24 +530,30 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
             transformOrigin: 'center center'
           }}
         >
-          <img
-            key={currentImage}
-            src={currentImage}
-            alt={`${product.modelNumber || 'Photo'} - ${product.name || 'Gallery'}`}
-            onLoad={(e) => {
-              const target = e.currentTarget;
-              setImgNaturalSize({
-                width: target.naturalWidth || 800,
-                height: target.naturalHeight || 800
-              });
-            }}
-            className="max-h-[82vh] max-w-[94vw] object-contain pointer-events-none drop-shadow-2xl select-none animate-in fade-in duration-350"
-            draggable={false}
-          />
+          {currentImage && currentImage.trim() ? (
+            <img
+              key={currentImage}
+              src={currentImage.trim()}
+              alt={`${product.modelNumber || 'Photo'} - ${product.name || 'Gallery'}`}
+              onLoad={(e) => {
+                const target = e.currentTarget;
+                setImgNaturalSize({
+                  width: target.naturalWidth || 800,
+                  height: target.naturalHeight || 800
+                });
+              }}
+              className="max-h-[82vh] max-w-[94vw] object-contain pointer-events-none drop-shadow-2xl select-none animate-in fade-in duration-350"
+              draggable={false}
+            />
+          ) : (
+            <div className="w-48 h-48 flex items-center justify-center text-slate-500">
+              <Box className="w-16 h-16" />
+            </div>
+          )}
         </div>
 
         {/* Next Image Peek (Reveals smoothly during slow left swipe) */}
-        {!isZoomed && images.length > 1 && (
+        {!isZoomed && images.length > 1 && images[nextIdx] && images[nextIdx].trim() && (
           <div
             className="absolute inset-0 flex items-center justify-center pointer-events-none"
             style={{
@@ -556,7 +563,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
             }}
           >
             <img
-              src={images[nextIdx]}
+              src={images[nextIdx].trim()}
               alt=""
               className="max-h-[82vh] max-w-[94vw] object-contain drop-shadow-2xl"
             />
@@ -600,11 +607,13 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
                 }`}
                 title={`Photo ${idx + 1}`}
               >
-                <img
-                  src={img}
-                  alt=""
-                  className="w-full h-full object-contain"
-                />
+                {img && img.trim() ? (
+                  <img
+                    src={img.trim()}
+                    alt=""
+                    className="w-full h-full object-contain"
+                  />
+                ) : null}
               </button>
             ))}
           </div>

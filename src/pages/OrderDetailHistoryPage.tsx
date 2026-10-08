@@ -351,25 +351,31 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <div className="flex items-center justify-between gap-2 sm:gap-3 w-full pb-2 border-b border-slate-100 flex-nowrap">
               <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
                 {/* 1. Shop Logo / Photo */}
-                {(order.shopLogoUrl || (order as any).customerPhotoUrl) ? (
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 shadow-2xs flex items-center justify-center">
-                    <img
-                      src={order.shopLogoUrl || (order as any).customerPhotoUrl}
-                      alt={order.customerShopName || order.shopName || 'Shop'}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                        if (e.currentTarget.parentElement) {
-                          e.currentTarget.parentElement.classList.add('bg-amber-500', 'text-slate-950');
-                        }
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-sm shrink-0 shadow-2xs border border-amber-300">
-                    <Store className="w-5 h-5 sm:w-6 sm:h-6 text-slate-950 shrink-0" />
-                  </div>
-                )}
+                {(() => {
+                  const logoUrl = (order.shopLogoUrl || (order as any).customerPhotoUrl || '').trim();
+                  if (!logoUrl) {
+                    return (
+                      <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-sm shadow-2xs border border-amber-300 shrink-0">
+                        {(order.customerShopName || order.shopName || 'S').charAt(0).toUpperCase()}
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 shadow-2xs flex items-center justify-center">
+                      <img
+                        src={logoUrl}
+                        alt={order.customerShopName || order.shopName || 'Shop'}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                          if (e.currentTarget.parentElement) {
+                            e.currentTarget.parentElement.classList.add('bg-amber-500', 'text-slate-950');
+                          }
+                        }}
+                      />
+                    </div>
+                  );
+                })()}
 
                 {/* 2. Shop Name */}
                 <h2 className="text-lg sm:text-2xl font-black text-slate-950 tracking-tight leading-tight truncate shrink min-w-0">
@@ -534,25 +540,31 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <div className="flex items-center gap-3 lg:gap-4 min-w-0 shrink-0">
               {/* 1. Shop Logo / Photo */}
               <div className="shrink-0">
-                {(order.shopLogoUrl || (order as any).customerPhotoUrl) ? (
-                  <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shadow-2xs flex items-center justify-center">
-                    <img
-                      src={order.shopLogoUrl || (order as any).customerPhotoUrl}
-                      alt={order.customerShopName || order.shopName || 'Shop'}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                        if (e.currentTarget.parentElement) {
-                          e.currentTarget.parentElement.classList.add('bg-amber-500', 'text-slate-950');
-                        }
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-lg shadow-2xs border border-amber-300">
-                    <Store className="w-6 h-6 lg:w-7 lg:h-7 text-slate-950 shrink-0" />
-                  </div>
-                )}
+                {(() => {
+                  const logoUrl = (order.shopLogoUrl || (order as any).customerPhotoUrl || '').trim();
+                  if (!logoUrl) {
+                    return (
+                      <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-black text-lg shadow-2xs border border-amber-300">
+                        <Store className="w-6 h-6 lg:w-7 lg:h-7 text-slate-950 shrink-0" />
+                      </div>
+                    );
+                  }
+                  return (
+                    <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shadow-2xs flex items-center justify-center">
+                      <img
+                        src={logoUrl}
+                        alt={order.customerShopName || order.shopName || 'Shop'}
+                        className="w-full h-full object-cover"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                          if (e.currentTarget.parentElement) {
+                            e.currentTarget.parentElement.classList.add('bg-amber-500', 'text-slate-950');
+                          }
+                        }}
+                      />
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* 2. Shop Name (Sufficient Space) */}

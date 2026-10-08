@@ -67,13 +67,14 @@ const CatalogueContext = createContext<CatalogueContextType | undefined>(undefin
 
 export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [products, setProducts] = useState<Product[]>(() => {
-    // Migration: Ensure all preset configurations are wiped to blank boxes across all models
-    const CONFIG_VERSION_KEY = 'hoc_configurations_cleared_v4';
+    // Migration: Ensure showShapeOption is ON by default and all preset configurations are blank
+    const CONFIG_VERSION_KEY = 'hoc_configurations_cleared_v8';
     if (typeof window !== 'undefined' && !localStorage.getItem(CONFIG_VERSION_KEY)) {
       localStorage.setItem(CONFIG_VERSION_KEY, 'true');
       localStorage.removeItem('hoc_products');
       return initialProducts.map(p => ({
         ...p,
+        showShapeOption: true,
         shape: '',
         bodyColor: '',
         reflectorColor: '',
@@ -85,7 +86,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         availableReflectorColors: [],
         availableWattages: [],
         availableCcts: [],
-        availableDrivers: []
+        availableDrivers: [],
+        variants: Array.isArray(p.variants) ? p.variants.map(v => ({ ...v, watt: '' })) : []
       }));
     }
 
@@ -94,7 +96,12 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          return parsed.map((p: Product) => ({
+            ...p,
+            showShapeOption: p.showShapeOption !== undefined ? p.showShapeOption : true,
+            shape: p.shape || '',
+            availableShapes: Array.isArray(p.availableShapes) ? p.availableShapes : []
+          }));
         }
       } catch (e) { /* fallback */ }
     }
@@ -453,6 +460,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       availableWattages: [],
       availableCcts: [],
       availableDrivers: [],
+      variants: Array.isArray(p.variants) ? p.variants.map(v => ({ ...v, watt: '' })) : [],
       specifications: Array.isArray(p.specifications) ? p.specifications.filter(s => {
         const name = (s.name || '').trim().toLowerCase();
         return !['shape', 'body color', 'reflector color', 'reflector', 'wattage', 'voltage', 'cct', 'driver option', 'driver', 'led driver', 'led color'].includes(name);

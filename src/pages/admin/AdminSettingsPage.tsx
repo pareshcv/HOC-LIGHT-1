@@ -1216,11 +1216,15 @@ export const AdminSettingsPage: React.FC = () => {
                 {/* 1. Android Adaptive Circle */}
                 <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 flex flex-col items-center">
                   <div className="w-14 h-14 rounded-full bg-slate-950 p-2 border border-slate-700 shadow-md flex items-center justify-center overflow-hidden">
-                    <img
-                      src={pwaIconPreview}
-                      alt="Android Round Icon Preview"
-                      className="w-full h-full object-contain"
-                    />
+                    {pwaIconPreview && typeof pwaIconPreview === 'string' && pwaIconPreview.trim() ? (
+                      <img
+                        src={pwaIconPreview.trim()}
+                        alt="Android Round Icon Preview"
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <span className="text-[10px] text-slate-500 font-bold">Icon</span>
+                    )}
                   </div>
                   <span className="text-[11px] font-bold text-white mt-2 truncate max-w-full">
                     {pwaAppShortName || 'HOC Light'}
@@ -1231,11 +1235,15 @@ export const AdminSettingsPage: React.FC = () => {
                 {/* 2. iOS Squircle */}
                 <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 flex flex-col items-center">
                   <div className="w-14 h-14 rounded-2xl bg-slate-950 p-2 border border-slate-700 shadow-md flex items-center justify-center overflow-hidden">
-                    <img
-                      src={pwaIconPreview}
-                      alt="iOS Squircle Preview"
-                      className="w-full h-full object-contain"
-                    />
+                    {pwaIconPreview && typeof pwaIconPreview === 'string' && pwaIconPreview.trim() ? (
+                      <img
+                        src={pwaIconPreview.trim()}
+                        alt="iOS Squircle Preview"
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <span className="text-[10px] text-slate-500 font-bold">Icon</span>
+                    )}
                   </div>
                   <span className="text-[11px] font-bold text-white mt-2 truncate max-w-full">
                     {pwaAppShortName || 'HOC Light'}
