@@ -154,10 +154,10 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
 
     const supplyMode = options?.supplyMode || (product.hasFinishedLight !== false ? 'finished' : (product.hasSkdKit ? 'skd' : 'housing'));
-    const supplyPrefix = options?.supplyPrefix || (supplyMode === 'skd' ? 'Complete SKD' : (supplyMode === 'housing' ? 'Housing' : 'Finish'));
+    const supplyPrefix = options?.supplyPrefix || (supplyMode === 'skd' ? 'SKD' : (supplyMode === 'housing' ? 'Housing' : 'Finish'));
     const orderQuantity = typeof options?.quantity === 'number' && !isNaN(options.quantity) && options.quantity > 0
       ? Math.round(options.quantity)
-      : (parseInt(String(options?.quantity || '10').replace(/[^0-9]/g, ''), 10) || 10);
+      : (parseInt(String(options?.quantity || '1').replace(/[^0-9]/g, ''), 10) || 1);
 
     const cleanWatt = options?.selectedWattage?.trim() || (product.wattage ? product.wattage.split(/[\/,]/)[0].trim() : '');
     const cleanShape = options?.selectedShape?.trim() || (product.shape ? product.shape.split(/[\/,]/)[0].trim() : '');
@@ -184,7 +184,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const existingIndex = isCustom ? -1 : wishlist.findIndex(p => p.wishlistId === uniqueWishlistId || (p.id === product.id && p.supplyMode === supplyMode && p.configSummary === configSummary));
     if (existingIndex >= 0) {
       const updated = [...wishlist];
-      const currentQty = updated[existingIndex].orderQuantity || 10;
+      const currentQty = updated[existingIndex].orderQuantity || 1;
       updated[existingIndex] = {
         ...updated[existingIndex],
         orderQuantity: currentQty + orderQuantity,
@@ -245,10 +245,10 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       for (const { product, options } of itemsToAdd) {
         const supplyMode = options?.supplyMode || (product.hasFinishedLight !== false ? 'finished' : (product.hasSkdKit ? 'skd' : 'housing'));
-        const supplyPrefix = options?.supplyPrefix || (supplyMode === 'skd' ? 'Complete SKD' : (supplyMode === 'housing' ? 'Housing' : 'Finish'));
+        const supplyPrefix = options?.supplyPrefix || (supplyMode === 'skd' ? 'SKD' : (supplyMode === 'housing' ? 'Housing' : 'Finish'));
         const orderQuantity = typeof options?.quantity === 'number' && !isNaN(options.quantity) && options.quantity > 0
           ? Math.round(options.quantity)
-          : (parseInt(String(options?.quantity || '10').replace(/[^0-9]/g, ''), 10) || 10);
+          : (parseInt(String(options?.quantity || '1').replace(/[^0-9]/g, ''), 10) || 1);
 
         const cleanWatt = options?.selectedWattage?.trim() || (product.wattage ? product.wattage.split(/[\/,]/)[0].trim() : '');
         const cleanShape = options?.selectedShape?.trim() || (product.shape ? product.shape.split(/[\/,]/)[0].trim() : '');

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { X, MessageSquare, Send, CheckCircle2, Phone, Mail, Building, MapPin, Hash, FileText, Box } from 'lucide-react';
+import { formatUniversalItemLine, normalizeSupplyType } from '../utils/universalOrderItemUtils';
 
 export const EnquiryModal: React.FC = () => {
   const { 
@@ -119,33 +120,40 @@ export const EnquiryModal: React.FC = () => {
       console.error('Failed to record CRM enquiry:', e);
     }
 
-    // Build structured WhatsApp message
-    let cleanSpecs = selectedVariant || '';
-    cleanSpecs = cleanSpecs.replace(/Housing Only\s*\(Without LED\/Driver\)/gi, '');
-    cleanSpecs = cleanSpecs.replace(/Housing Only/gi, '');
-    cleanSpecs = cleanSpecs.replace(/\(Without LED\/Driver\)/gi, '');
-    cleanSpecs = cleanSpecs.replace(/Without LED\/Driver/gi, '');
-    cleanSpecs = cleanSpecs.split(/[·•]/).map(s => s.trim()).filter(Boolean).join(' · ');
+    // Build universal format item line
+    const rawSupply = selectedVariant?.toLowerCase().includes('skd') ? 'SKD' : selectedVariant?.toLowerCase().includes('housing') ? 'Housing' : 'Finish';
+    const universalLine = formatUniversalItemLine(
+      {
+        modelNumber: currentProduct?.modelNumber || 'ITEM',
+        productName: currentProduct?.name || selectedVariant,
+        configSummary: selectedVariant,
+        supplyType: normalizeSupplyType(rawSupply),
+        quantity: cleanNumQty,
+        unit: 'PCS'
+      },
+      {
+        index: 1,
+        includeIndex: true,
+        includeQuantity: true
+      }
+    );
 
     const lines: string[] = [
-      `*Product Enquiry - Lacto Enterprise & HOC Light*`,
-      `---------------------------------------`,
-      company ? `*Shop / Firm:* ${company}` : null,
-      name ? `*Customer Name:* ${name}` : null,
-      phone ? `*Mobile Number:* +91 ${phone}` : null,
-      city ? `*City / Location:* ${city}` : null,
-      currentUser?.referenceId ? `*Client Ref:* ${currentUser.referenceId}` : null,
-      `---------------------------------------`,
-      currentProduct 
-        ? `*Model No:* ${currentProduct.modelNumber}\n*Product:* ${currentProduct.name}`
-        : `*Interest:* General Products Catalogue`,
-      cleanSpecs ? `*Specification:* ${cleanSpecs}` : null,
-      `*Required Quantity:* ${cleanNumQty} pcs`,
-      inquiryPiRequired ? `📑 *Estimate PI Requested:* Yes${inquiryPiInstructions ? `\n📝 *PI Terms / Instructions:* ${inquiryPiInstructions}` : ''}` : null,
-      message ? `*Notes:* ${message}` : null,
-      `---------------------------------------`,
-      `Please provide best commercial quotation, B2B price, and availability.`
-    ].filter(Boolean) as string[];
+      `🏢 *Shop:* ${company || currentUser?.shopName || 'B2B Client'}`,
+      `📍 *City:* ${city || currentUser?.city || 'Surat'}`,
+      universalLine
+    ];
+
+    if (message && message.trim()) {
+      lines.push(`📝 *Notes:* ${message.trim()}`);
+    }
+
+    if (inquiryPiRequired) {
+      lines.push(`📊 *Estimate PI Requested:* Yes`);
+      if (inquiryPiInstructions && inquiryPiInstructions.trim()) {
+        lines.push(`📋 *PI Instructions:* ${inquiryPiInstructions.trim()}`);
+      }
+    }
 
     const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(lines.join('\n'))}`;
     

@@ -723,43 +723,43 @@ export const AdminMemberManagementTab: React.FC = () => {
                         />
                       </div>
                     </div>
-
-                    {/* Order Placement Access Rights */}
-                    <div className="pt-2 border-t border-indigo-200/60 min-w-0">
-                      <span className="text-[10px] font-black uppercase text-indigo-900 tracking-wider flex items-center gap-1.5 mb-2">
-                        <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                        <span>Order Creation Permissions (ઓર્ડર અધિકારો)</span>
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] min-w-0">
-                        <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-indigo-200 cursor-pointer hover:bg-indigo-50/40 transition-colors">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(formData.canPlaceDirectFactoryOrder)}
-                            onChange={(e) => setFormData({ ...formData, canPlaceDirectFactoryOrder: e.target.checked })}
-                            className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="font-bold text-slate-900">Direct Factory Order</div>
-                            <div className="text-[10px] text-slate-500">Enable 1-click Direct Factory Order button</div>
-                          </div>
-                        </label>
-
-                        <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-indigo-200 cursor-pointer hover:bg-indigo-50/40 transition-colors">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(formData.canPlaceCustomOrder)}
-                            onChange={(e) => setFormData({ ...formData, canPlaceCustomOrder: e.target.checked })}
-                            className="mt-0.5 rounded text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="font-bold text-slate-900">Place Custom Order</div>
-                            <div className="text-[10px] text-slate-500">Enable Place Custom Order button</div>
-                          </div>
-                        </label>
-                      </div>
-                    </div>
                   </div>
                 )}
+
+                {/* Order Placement Access Rights (Configurable for ALL Staff Roles) */}
+                <div className="space-y-2 bg-amber-50/40 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-amber-200/80 min-w-0">
+                  <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider flex items-center gap-1.5 mb-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>Order Creation & Floating Button Access (ઓર્ડર અને બટન અધિકારો)</span>
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] min-w-0">
+                    <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-amber-200 cursor-pointer hover:bg-amber-50/50 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.canPlaceCustomOrder)}
+                        onChange={(e) => setFormData({ ...formData, canPlaceCustomOrder: e.target.checked })}
+                        className="mt-0.5 rounded text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900">Custom Factory Order Button</div>
+                        <div className="text-[10px] text-slate-500">Show/Hide single "Place Custom Order" floating button</div>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-amber-200 cursor-pointer hover:bg-amber-50/50 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.canPlaceDirectFactoryOrder)}
+                        onChange={(e) => setFormData({ ...formData, canPlaceDirectFactoryOrder: e.target.checked })}
+                        className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900">Direct Factory Order Option</div>
+                        <div className="text-[10px] text-slate-500">Enable Direct Factory Order option inside modal</div>
+                      </div>
+                    </label>
+                  </div>
+                </div>
 
                 {/* Staff Photo Upload */}
                 <PhotoUploadInput
@@ -1003,43 +1003,43 @@ export const AdminMemberManagementTab: React.FC = () => {
                         />
                       </div>
                     </div>
-
-                    {/* Order Placement Access Rights */}
-                    <div className="pt-2 border-t border-indigo-200/60 min-w-0">
-                      <span className="text-[10px] font-black uppercase text-indigo-900 tracking-wider flex items-center gap-1.5 mb-2">
-                        <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                        <span>Order Creation Permissions (ઓર્ડર અધિકારો)</span>
-                      </span>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] min-w-0">
-                        <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-indigo-200 cursor-pointer hover:bg-indigo-50/40 transition-colors">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(formData.canPlaceDirectFactoryOrder)}
-                            onChange={(e) => setFormData({ ...formData, canPlaceDirectFactoryOrder: e.target.checked })}
-                            className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="font-bold text-slate-900">Direct Factory Order</div>
-                            <div className="text-[10px] text-slate-500">Enable 1-click Direct Factory Order button</div>
-                          </div>
-                        </label>
-
-                        <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-indigo-200 cursor-pointer hover:bg-indigo-50/40 transition-colors">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(formData.canPlaceCustomOrder)}
-                            onChange={(e) => setFormData({ ...formData, canPlaceCustomOrder: e.target.checked })}
-                            className="mt-0.5 rounded text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0"
-                          />
-                          <div className="min-w-0">
-                            <div className="font-bold text-slate-900">Place Custom Order</div>
-                            <div className="text-[10px] text-slate-500">Enable Place Custom Order button</div>
-                          </div>
-                        </label>
-                      </div>
-                    </div>
                   </div>
                 )}
+
+                {/* Order Placement Access Rights (Configurable for ALL Staff Roles) */}
+                <div className="space-y-2 bg-amber-50/40 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-amber-200/80 min-w-0">
+                  <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider flex items-center gap-1.5 mb-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <span>Order Creation & Floating Button Access (ઓર્ડર અને બટન અધિકારો)</span>
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] min-w-0">
+                    <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-amber-200 cursor-pointer hover:bg-amber-50/50 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.canPlaceCustomOrder)}
+                        onChange={(e) => setFormData({ ...formData, canPlaceCustomOrder: e.target.checked })}
+                        className="mt-0.5 rounded text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900">Custom Factory Order Button</div>
+                        <div className="text-[10px] text-slate-500">Show/Hide single "Place Custom Order" floating button</div>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-amber-200 cursor-pointer hover:bg-amber-50/50 transition-colors">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.canPlaceDirectFactoryOrder)}
+                        onChange={(e) => setFormData({ ...formData, canPlaceDirectFactoryOrder: e.target.checked })}
+                        className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900">Direct Factory Order Option</div>
+                        <div className="text-[10px] text-slate-500">Enable Direct Factory Order option inside modal</div>
+                      </div>
+                    </label>
+                  </div>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
                   <div>

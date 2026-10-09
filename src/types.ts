@@ -1091,7 +1091,7 @@ export interface CrmStats {
 export interface WishlistItem extends Product {
   wishlistId?: string;
   supplyMode?: 'finished' | 'skd' | 'housing';
-  supplyPrefix?: string; // 'Finish' | 'Complete SKD' | 'Housing'
+  supplyPrefix?: string; // 'Finish' | 'SKD' | 'Housing'
   orderQuantity?: number;
   configSummary?: string;
   formattedLine?: string;

@@ -278,13 +278,18 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     : inquiryPis.filter(i => isItemInSelectedMonth(i, selectedMonth))
   ).slice().sort(sortByOldestFirst);
 
-  // Dataset calculations
+  // Dataset calculations (Converted/Won inquiries move to Order PI and are excluded from Inquiry PI Pending)
   const pendingInquiryPis = monthFilteredInquiryPis.filter(i => 
     i.inquiryPiRequired && 
+    i.status !== 'converted' &&
+    !i.wonOrderId &&
     (i.inquiryPiStatus === 'PENDING' || !i.inquiryPiStatus || i.inquiryPiStatus === 'NONE' || i.inquiryPiStatus === 'REJECTED')
   );
   const doneInquiryPis = monthFilteredInquiryPis.filter(i => 
-    i.inquiryPiRequired && (i.inquiryPiStatus === 'GENERATED' || i.inquiryPiStatus === 'VERIFIED')
+    i.inquiryPiRequired && 
+    i.status !== 'converted' &&
+    !i.wonOrderId &&
+    (i.inquiryPiStatus === 'GENERATED' || i.inquiryPiStatus === 'VERIFIED')
   );
   
   const orderPiPendingOrders = monthFilteredOrders.filter(o => {

@@ -1,5 +1,39 @@
+export type SupplyType = 'Finish' | 'SKD' | 'Housing';
+
+export const SUPPLY_TYPES: SupplyType[] = ['Finish', 'SKD', 'Housing'];
+
+export const DEFAULT_UNITS = [
+  'PCS',
+  'MTR',
+  'FT',
+  'KG',
+  'GM',
+  'SET',
+  'BOX'
+];
+
+/**
+ * Normalizes any supply type to 'Finish' | 'SKD' | 'Housing'.
+ * Strictly removes the word 'Complete' and normalizes:
+ * - 'Complete' / 'Full Finish' / 'Finished' -> 'Finish'
+ * - 'Complete SKD' / 'SKD' -> 'SKD'
+ * - 'Housing' / 'Housing Only' -> 'Housing'
+ */
+export function normalizeSupplyType(type?: string): SupplyType {
+  if (!type) return 'Finish';
+  const t = type.trim().toLowerCase();
+  if (t === 'skd' || t.includes('skd')) return 'SKD';
+  if (t === 'housing' || t.includes('housing')) return 'Housing';
+  // All finished variants (including legacy 'complete', 'finish', 'finished', etc.) normalize to 'Finish'
+  return 'Finish';
+}
+
 export interface UniversalOrderItem {
-  modelNumber: string;
+  seq?: number;
+  supplyType?: SupplyType | string;
+  isCustom?: boolean;
+  modelNumber?: string;
+  customName?: string;
   wattage?: string;
   shape?: string;
   bodyColor?: string;
@@ -37,29 +71,95 @@ export function formatQuantityUnit(qty: number | string, unit?: string): string 
 }
 
 /**
+ * Helper to clean a single attribute token (stripping redundant labels like "Body", "Reflector", slashes)
+ */
+function cleanAttr(val?: string, stripWord?: string): string | undefined {
+  if (!val) return undefined;
+  let str = val.trim();
+  // If multiple slash/comma separated options, take first
+  if (str.includes('/') || str.includes(',')) {
+    str = str.split(/[\/,]/)[0].trim();
+  }
+  if (stripWord) {
+    str = str.replace(new RegExp(`\\b${stripWord}\\b`, 'gi'), '').trim();
+  }
+  // Strip Housing notices
+  str = str.replace(/Housing Only\s*\(Without LED\/Driver\)/gi, '')
+           .replace(/\(Without LED\/Driver\)/gi, '')
+           .replace(/Without LED\/Driver/gi, '')
+           .trim();
+  return str || undefined;
+}
+
+/**
  * Parses any legacy item record or structured item into UniversalOrderItem format.
  */
 export function parseToUniversalItem(item: any): UniversalOrderItem {
   if (!item) {
     return {
+      supplyType: 'Finish',
       modelNumber: '',
       quantity: 1,
       unit: 'PCS'
     };
   }
 
-  // If already structured with individual universal fields
-  const modelNumber = (item.modelNumber || item.model || '').trim();
-  const wattage = (item.wattage || '').trim();
-  const shape = (item.shape || '').trim();
-  const bodyColor = (item.bodyColor || '').trim();
-  const reflectorColor = (item.reflectorColor || '').trim();
-  const cct = (item.cct || item.ledColor || '').trim();
-  const driverType = (item.driverType || '').trim();
-  const quantity = item.quantity !== undefined ? item.quantity : (item.orderedQuantity || 1);
-  const unit = normalizeShortUnit(item.unit);
+  // Determine supply type
+  const rawSupply = item.supplyType || item.supply_type || item.itemType || item.supplyPrefix || 
+    (item.supplyMode === 'skd' ? 'SKD' : item.supplyMode === 'housing' ? 'Housing' : 'Finish');
+  const supplyType = normalizeSupplyType(rawSupply);
 
-  // If fields are empty, attempt parsing from variant, description, or productName string for backward compatibility
+  // Check if item is Custom / Non-Catalog
+  const isCustom = Boolean(
+    item.isCustom || 
+    item.isCustomItem ||
+    item.categoryId === 'custom-factory-order' ||
+    item.categoryName?.toLowerCase().includes('custom') ||
+    item.modelNumber === 'Custom' ||
+    item.modelNumber === 'Finish' ||
+    item.modelNumber === 'SKD' ||
+    item.modelNumber === 'Housing' ||
+    item.modelNumber?.toUpperCase().startsWith('CUSTOM-') ||
+    item.productModel?.toUpperCase().startsWith('CUSTOM-') ||
+    (!item.modelNumber && (item.productName || item.description || item.name))
+  );
+
+  const rawQty = item.quantity !== undefined ? item.quantity : (item.orderedQuantity || item.orderQuantity || 1);
+  const quantity = Math.max(1, Number(rawQty) || 1);
+  const unit = normalizeShortUnit(item.unit || item.customUnit);
+
+  if (isCustom) {
+    let customName = (item.customName || item.productName || item.name || item.description || item.variant || '').trim();
+    // Strip leading supply prefixes and custom model noise
+    customName = customName
+      .replace(/^(?:Finish|SKD|Housing|Complete)\s*[·•|-]?\s*/i, '')
+      .replace(/^Model\s+custom-[\w-]+\s*[·•|-]?\s*/i, '')
+      .replace(/^CUSTOM-FACTORY-ORDER\s*[·•|-]?\s*/i, '')
+      .trim();
+    if (!customName) customName = 'Custom Luminaire Specification';
+
+    return {
+      isCustom: true,
+      supplyType,
+      customName,
+      modelNumber: 'Custom',
+      quantity,
+      unit
+    };
+  }
+
+  // Standard Catalog item
+  const rawModel = (item.modelNumber || item.model || item.productModel || '').trim();
+  const cleanModel = rawModel.replace(/^Model\s+/i, '').trim() || (item.name || 'HOC-ITEM');
+
+  const wattage = cleanAttr(item.wattage || item.selectedWattage);
+  const shape = cleanAttr(item.shape || item.selectedShape);
+  const bodyColor = cleanAttr(item.bodyColor || item.selectedBodyColor, 'Body');
+  const reflectorColor = cleanAttr(item.reflectorColor || item.selectedReflector, 'Reflector');
+  const cct = cleanAttr(item.cct || item.selectedCct || item.ledColor);
+  const driverType = cleanAttr(item.driverType || item.selectedDriver || item.driverOption);
+
+  // Fallback parsing from configSummary or text if individual specs are absent
   let parsedWatt = wattage;
   let parsedShape = shape;
   let parsedBody = bodyColor;
@@ -67,10 +167,9 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
   let parsedCct = cct;
   let parsedDriver = driverType;
 
-  const rawText = [item.productName, item.name, item.variant, item.description, item.notes].filter(Boolean).join(' ');
+  const rawText = [item.configSummary, item.variant, item.description, item.notes].filter(Boolean).join(' ');
 
   if (rawText && (!parsedWatt || !parsedBody)) {
-    // Basic smart regex heuristics if specific fields aren't populated
     const wMatch = rawText.match(/(\d+)\s*(?:W|Watt|watt)/i);
     if (wMatch && !parsedWatt) parsedWatt = `${wMatch[1]}W`;
 
@@ -94,7 +193,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
       }
     }
 
-    const cctList = ['3K', '4K', '5K', '6K', '3-in-1', 'RGB'];
+    const cctList = ['3000K', '4000K', '5000K', '6000K', '6500K', '3K', '4K', '5K', '6K', '3-in-1', 'RGB'];
     if (!parsedCct) {
       for (const c of cctList) {
         if (new RegExp(`\\b${c}\\b`, 'i').test(rawText)) {
@@ -106,13 +205,15 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
   }
 
   return {
-    modelNumber: modelNumber || (rawText ? rawText.split(' ')[0] : 'ITEM'),
-    wattage: parsedWatt || undefined,
-    shape: parsedShape || undefined,
-    bodyColor: parsedBody || undefined,
-    reflectorColor: parsedReflector || undefined,
-    cct: parsedCct || undefined,
-    driverType: parsedDriver || undefined,
+    isCustom: false,
+    supplyType,
+    modelNumber: cleanModel,
+    wattage: parsedWatt,
+    shape: parsedShape,
+    bodyColor: parsedBody,
+    reflectorColor: parsedReflector,
+    cct: supplyType === 'Housing' ? undefined : parsedCct,
+    driverType: supplyType === 'Housing' ? undefined : parsedDriver,
     quantity,
     unit
   };
@@ -120,25 +221,174 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
 
 /**
  * Formats an order/inquiry item into the universal single-space separated string.
- * Omits any missing or blank attributes completely without leaving extra spaces.
- * Sequence: Model Watt Shape BodyColor ReflectorColor CCT DriverType QuantityUnit
+ *
+ * A) Standard Catalog Product:
+ *    [ક્રમ]. [સપ્લાય ટાઈપ] [મોડલ નંબર] [વોટ્સ] [શેપ] [બોડી કલર] [રિફ્લેક્ટર] [CCT કલર] [ડ્રાઈવર] [ક્વોન્ટિટી][યુનિટ]
+ *
+ * B) Custom / Non-Catalog Product:
+ *    [ક્રમ]. [સપ્લાય ટાઈપ] [આઈટમનું નામ / ટેકનિકલ સ્પેસિફિકેશન] [ક્વોન્ટિટી][યુનિટ]
+ *
+ * Omits any missing or blank attributes completely without leaving extra spaces or middle dots.
  */
-export function formatUniversalItemLine(item: any, options?: { includeQuantity?: boolean }): string {
+export function formatUniversalItemLine(
+  item: any,
+  options?: {
+    index?: number;
+    includeIndex?: boolean;
+    includeQuantity?: boolean;
+  }
+): string {
   const u = parseToUniversalItem(item);
-  const parts: (string | undefined | null)[] = [
-    u.modelNumber,
-    u.wattage,
-    u.shape,
-    u.bodyColor,
-    u.reflectorColor,
-    u.cct,
-    u.driverType
-  ];
+  const parts: (string | undefined | null)[] = [];
 
+  // Prefix index if requested: e.g. "1."
+  if (options?.includeIndex && options?.index !== undefined) {
+    parts.push(`${options.index}.`);
+  }
+
+  // Supply Type is mandatory: Finish, SKD, or Housing
+  parts.push(u.supplyType || 'Finish');
+
+  if (u.isCustom) {
+    // Format B: [Supply Type] [Custom Name / Technical Spec] [Quantity][Unit]
+    parts.push(u.customName || 'Custom Luminaire Specification');
+  } else {
+    // Format A: [Supply Type] [Model] [Watts] [Shape] [Body] [Reflector] [CCT] [Driver] [Quantity][Unit]
+    parts.push(u.modelNumber);
+    if (u.wattage) parts.push(u.wattage);
+    if (u.shape) parts.push(u.shape);
+    if (u.bodyColor) parts.push(u.bodyColor);
+    if (u.reflectorColor) parts.push(u.reflectorColor);
+    if (u.cct) parts.push(u.cct);
+    if (u.driverType) parts.push(u.driverType);
+  }
+
+  // Add Quantity & Unit joined without spaces (e.g. 50PCS)
   if (options?.includeQuantity !== false && u.quantity !== undefined && u.quantity !== null) {
     parts.push(formatQuantityUnit(u.quantity, u.unit));
   }
 
-  // Filter out any undefined, null, or empty string attributes, then join with a single space
-  return parts.filter(p => p !== undefined && p !== null && String(p).trim() !== '').join(' ');
+  // Filter out empty tokens and join with single space
+  return parts
+    .filter(p => p !== undefined && p !== null && String(p).trim() !== '')
+    .map(p => String(p).trim())
+    .join(' ');
+}
+
+/**
+ * Formats a list of items into universal numbered lines.
+ */
+export function formatUniversalItemList(
+  items: any[],
+  options?: { startIndex?: number; includeQuantity?: boolean }
+): string {
+  if (!Array.isArray(items) || items.length === 0) return '';
+  const start = options?.startIndex ?? 1;
+  return items
+    .map((item, idx) =>
+      formatUniversalItemLine(item, {
+        index: start + idx,
+        includeIndex: true,
+        includeQuantity: options?.includeQuantity !== false
+      })
+    )
+    .join('\n');
+}
+
+/**
+ * Parses a universal string line back into item attributes.
+ * Handles both Format A and Format B.
+ */
+export function parseUniversalItemLine(line: string): Partial<UniversalOrderItem> | null {
+  if (!line || !line.trim()) return null;
+  let text = line.trim();
+
+  // Extract index if present (e.g. "1. ")
+  let seq: number | undefined;
+  const seqMatch = text.match(/^(\d+)\.\s+/);
+  if (seqMatch) {
+    seq = parseInt(seqMatch[1], 10);
+    text = text.substring(seqMatch[0].length).trim();
+  }
+
+  // Extract trailing quantity+unit (e.g. "50PCS", "100MTR")
+  let quantity: number = 1;
+  let unit: string = 'PCS';
+  const qtyUnitMatch = text.match(/\s+(\d+)\s*([A-Za-z]+)$/);
+  if (qtyUnitMatch) {
+    quantity = parseInt(qtyUnitMatch[1], 10) || 1;
+    unit = normalizeShortUnit(qtyUnitMatch[2]);
+    text = text.substring(0, text.length - qtyUnitMatch[0].length).trim();
+  }
+
+  // Extract leading supply type (Finish, SKD, Housing)
+  let supplyType: SupplyType = 'Finish';
+  const supplyMatch = text.match(/^(Finish|SKD|Housing)\b/i);
+  if (supplyMatch) {
+    supplyType = normalizeSupplyType(supplyMatch[1]);
+    text = text.substring(supplyMatch[0].length).trim();
+  }
+
+  const tokens = text.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) {
+    return { seq, supplyType, quantity, unit, modelNumber: 'HOC-ITEM' };
+  }
+
+  // Heuristic: If first token looks like model code (contains DL, BL, CL, SL, PL, HOC, or numbers/hyphens)
+  const firstToken = tokens[0];
+  const isCatalogModel = /^[A-Za-z0-9]+-[A-Za-z0-9-]+$/i.test(firstToken) || 
+                         /^(HOC|DL|BL|CL|PL|SL|GL|TL|ML|NL|RL|WL)\b/i.test(firstToken) ||
+                         /^\d{2,4}$/.test(firstToken);
+
+  if (isCatalogModel) {
+    const modelNumber = firstToken;
+    let wattage: string | undefined;
+    let shape: string | undefined;
+    let bodyColor: string | undefined;
+    let reflectorColor: string | undefined;
+    let cct: string | undefined;
+    let driverType: string | undefined;
+
+    const remaining = tokens.slice(1);
+    for (const t of remaining) {
+      if (/^\d+W$/i.test(t)) {
+        wattage = t.toUpperCase();
+      } else if (/^(Round|Square|Linear|Rectangle|Panel|Cylinder)$/i.test(t)) {
+        shape = t;
+      } else if (/^(3000K|4000K|5000K|6000K|6500K|3K|4K|5K|6K|3-in-1|RGB)$/i.test(t)) {
+        cct = t;
+      } else if (/^(HPF|LPF|Philips|BAG|Osram|Isolated|Non-Isolated)$/i.test(t)) {
+        driverType = t;
+      } else if (!bodyColor) {
+        bodyColor = t;
+      } else if (!reflectorColor) {
+        reflectorColor = t;
+      }
+    }
+
+    return {
+      seq,
+      supplyType,
+      isCustom: false,
+      modelNumber,
+      wattage,
+      shape,
+      bodyColor,
+      reflectorColor,
+      cct,
+      driverType,
+      quantity,
+      unit
+    };
+  }
+
+  // Custom / Non-Catalog
+  return {
+    seq,
+    supplyType,
+    isCustom: true,
+    customName: text,
+    quantity,
+    unit
+  };
 }

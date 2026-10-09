@@ -3437,7 +3437,7 @@ export function createCrmRouter(
     enquiry.inquiryItems = orderItems;
     if (isPiRequired) {
       enquiry.inquiryPiRequired = true;
-      enquiry.inquiryPiStatus = 'PENDING';
+      enquiry.inquiryPiStatus = 'ACCEPTED';
       enquiry.inquiryPiInstructions = piInstructions;
     }
 
@@ -3699,11 +3699,11 @@ export function createCrmRouter(
   router.get('/crm/inquiry-pis', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { status } = req.query;
-    let pis = (db.enquiries || []).filter(e => e.inquiryPiRequired);
+    let pis = (db.enquiries || []).filter(e => e.inquiryPiRequired && e.status !== 'converted' && !e.wonOrderId);
     if (status === 'pending') {
       pis = pis.filter(e => e.inquiryPiStatus === 'PENDING' || !e.inquiryPiStatus);
     } else if (status === 'done') {
-      pis = pis.filter(e => e.inquiryPiStatus === 'GENERATED');
+      pis = pis.filter(e => e.inquiryPiStatus === 'GENERATED' || e.inquiryPiStatus === 'VERIFIED');
     }
     return res.json(pis);
   });
@@ -4191,7 +4191,7 @@ export function createCrmRouter(
       // Inquiry-Stage Estimate PI Support
       inquiryPiRequired: Boolean(req.body.inquiryPiRequired),
       inquiryPiInstructions: req.body.inquiryPiInstructions ? String(req.body.inquiryPiInstructions).trim() : undefined,
-      inquiryPiStatus: req.body.inquiryPiRequired ? 'PENDING' : undefined,
+      inquiryPiStatus: req.body.inquiryPiRequired ? (status === 'converted' ? 'ACCEPTED' : 'PENDING') : undefined,
 
       customerId: finalCustomerId,
       customerName: finalCustomerName,
@@ -4211,8 +4211,8 @@ export function createCrmRouter(
     if (!db.enquiries) db.enquiries = [];
     db.enquiries.unshift(newEnquiry);
 
-    // If PI is requested, notify Accounting immediately
-    if (newEnquiry.inquiryPiRequired) {
+    // If Estimate PI is requested for a NEW inquiry (not direct converted order), notify Accounting
+    if (newEnquiry.inquiryPiRequired && status !== 'converted') {
       if (!db.notifications) db.notifications = [];
       db.notifications.unshift({
         id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,

@@ -104,12 +104,12 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       ...product,
       images: initialImages,
       mainImage: product.mainImage || initialImages[0] || '',
-      shape: product.shape || (product.availableShapes && product.availableShapes.length > 0 ? product.availableShapes.join(', ') : ''),
-      bodyColor: product.bodyColor || (product.availableBodyColors && product.availableBodyColors.length > 0 ? product.availableBodyColors.join(', ') : ''),
-      reflectorColor: product.reflectorColor || (product.availableReflectorColors && product.availableReflectorColors.length > 0 ? product.availableReflectorColors.join(', ') : ''),
-      wattage: product.wattage || (product.availableWattages && product.availableWattages.length > 0 ? product.availableWattages.join(' / ') : ''),
-      cct: product.cct || (product.availableCcts && product.availableCcts.length > 0 ? product.availableCcts.join(', ') : ''),
-      driverOption: product.driverOption || (product.availableDrivers && product.availableDrivers.length > 0 ? product.availableDrivers.join(', ') : ''),
+      shape: (product.availableShapes && product.availableShapes.length > 0) ? product.availableShapes.join(', ') : (product.shape || ''),
+      bodyColor: (product.availableBodyColors && product.availableBodyColors.length > 0) ? product.availableBodyColors.join(', ') : (product.bodyColor || ''),
+      reflectorColor: (product.availableReflectorColors && product.availableReflectorColors.length > 0) ? product.availableReflectorColors.join(', ') : (product.reflectorColor || ''),
+      wattage: (product.availableWattages && product.availableWattages.length > 0) ? product.availableWattages.join(', ') : (product.wattage || ''),
+      cct: (product.availableCcts && product.availableCcts.length > 0) ? product.availableCcts.join(', ') : (product.cct || ''),
+      driverOption: (product.availableDrivers && product.availableDrivers.length > 0) ? product.availableDrivers.join(', ') : (product.driverOption || ''),
       availableShapes: product.availableShapes || [],
       availableBodyColors: product.availableBodyColors || [],
       availableReflectorColors: product.availableReflectorColors || [],
@@ -359,17 +359,17 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
       isTopInquired: formData.isTopInquired || false,
       isTopMoving: formData.isTopMoving || false,
       wattage: formData.wattage || '',
-      availableWattages: formData.wattage ? formData.wattage.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
+      availableWattages: formData.wattage ? formData.wattage.split(/[\/,\n\r;]+/).map(s => s.trim()).filter(Boolean) : [],
       shape: formData.shape || '',
-      availableShapes: formData.shape ? formData.shape.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
+      availableShapes: formData.shape ? formData.shape.split(/[\/,\n\r;]+/).map(s => s.trim()).filter(Boolean) : [],
       bodyColor: formData.bodyColor || '',
-      availableBodyColors: formData.bodyColor ? formData.bodyColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
+      availableBodyColors: formData.bodyColor ? formData.bodyColor.split(/[\/,\n\r;]+/).map(s => s.trim()).filter(Boolean) : [],
       reflectorColor: formData.reflectorColor || '',
-      availableReflectorColors: formData.reflectorColor ? formData.reflectorColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
+      availableReflectorColors: formData.reflectorColor ? formData.reflectorColor.split(/[\/,\n\r;]+/).map(s => s.trim()).filter(Boolean) : [],
       cct: formData.cct || '',
-      availableCcts: formData.cct ? formData.cct.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
+      availableCcts: formData.cct ? formData.cct.split(/[\/,\n\r;]+/).map(s => s.trim()).filter(Boolean) : [],
       driverOption: formData.driverOption || '',
-      availableDrivers: formData.driverOption ? formData.driverOption.split(/[\/,]/).map(s => s.trim()).filter(Boolean) : [],
+      availableDrivers: formData.driverOption ? formData.driverOption.split(/[\/,\n\r;]+/).map(s => s.trim()).filter(Boolean) : [],
       showShapeOption: formData.showShapeOption !== undefined ? formData.showShapeOption : true,
       showBodyColorOption: formData.showBodyColorOption !== undefined ? formData.showBodyColorOption : true,
       showReflectorOption: formData.showReflectorOption !== undefined ? formData.showReflectorOption : true,
@@ -1434,11 +1434,11 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       <div className="space-y-2 pt-1 border-t border-slate-100">
                         <div className="flex justify-between items-center text-[11px]">
                           <span className="text-slate-600 font-medium">Available CCT Temperatures (comma-separated):</span>
-                          <span className="text-[10px] text-slate-400">e.g. 3K, 4K, 6K, 3 in 1</span>
+                          <span className="text-[10px] text-slate-400">e.g. 3K, 4K, 6K, 3in1, D&T Eco</span>
                         </div>
                         <input
                           type="text"
-                          placeholder="Leave blank or enter CCT temperatures (e.g. 3K, 4K, 5K, 6K, 3 in 1)"
+                          placeholder="Leave blank or enter CCT temperatures (e.g. 3K, 4K, 5K, 6K, 3in1, D&T Eco, D&T Prm)"
                           value={formData.cct || ''}
                           onChange={(e) => setFormData({ ...formData, cct: e.target.value })}
                           className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold focus:border-amber-500 focus:outline-hidden"
@@ -1489,11 +1489,11 @@ export const AdminProductsPage: React.FC<AdminProductsPageProps> = ({
                       <div className="space-y-2 pt-1 border-t border-slate-100">
                         <div className="flex justify-between items-center text-[11px]">
                           <span className="text-slate-600 font-medium">Available Driver Options (comma or slash separated):</span>
-                          <span className="text-[10px] text-slate-400">e.g. HPF Driver, Philips Driver</span>
+                          <span className="text-[10px] text-slate-400">e.g. HPF, LPF, Philips, B.A.G</span>
                         </div>
                         <input
                           type="text"
-                          placeholder="Leave blank or enter driver options (e.g. HPF Driver, LPF Driver, Philips Driver)"
+                          placeholder="Leave blank or enter driver options (e.g. HPF, LPF, Common, B.A.G, Philips, Fulham, EagleRise)"
                           value={formData.driverOption || ''}
                           onChange={(e) => setFormData({ ...formData, driverOption: e.target.value })}
                           className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg font-semibold focus:border-amber-500 focus:outline-hidden"

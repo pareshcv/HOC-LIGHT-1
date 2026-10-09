@@ -1,57 +1,51 @@
-# Master Implementation Plan: Universal Inquiry & Order System
+# 4-Tier Product Compatibility & Logic Engine - Dynamic Dropdown Options Implementation Plan
 
-This document provides the complete, cumulative master specification of all features, formatting rules, UI refinements, and navigation behaviors implemented across the entire HOC Lighting Solutions platform.
-
----
-
-## User Review & Critical Decisions
-
-> [!IMPORTANT]
-> **Cumulative Summary of All Requirements & Confirmed Rules:**
-> 1. **Universal Item Specification Sequence & Omission Rule**:
->    - 1. `[Model Number]` (e.g., `209`, `101`)
->    - 2. `[Wattage]` (e.g., `12W`, `15W`)
->    - 3. `[Shape]` (e.g., `Round`, `Square` — **Omitted entirely if missing/not applicable**)
->    - 4. `[Body Color]` (e.g., `White`, `Black`)
->    - 5. `[Reflector Color]` (e.g., `Black`, `Chrome` — **Omitted entirely if missing/not applicable**)
->    - 6. `[CCT / LED Color]` (e.g., `4K`, `3K`, `3-in-1`)
->    - 7. `[Driver Type]` (e.g., `HPF`, `LPF`)
->    - 8. `[Quantity + Unit]` (**NO space** between quantity and unit, e.g., `100PCS`, `500MTR`, `10KG`, `50FT`, `100GM`, `10SET`, `5BOX`)
->    - **Delimiter**: Single space only between present attributes. Zero extra spaces or blank tokens when an attribute is missing.
-> 2. **Direct Factory Order Modal Refinements**:
->    - **Blank Initial State**: New item rows start completely empty with zero pre-filled default data.
->    - **Proportional Input Widths**: Input fields sized appropriately for data length.
->    - **Mobile 2-Row Grid Alignment**: Row 1 (Model, Watt, Shape, Body); Row 2 (Reflector, LED, Driver, Qty + Unit).
->    - **Fast Space/Enter Navigation**: Pressing **Space** or **Enter** in any input field instantly shifts cursor focus to the next field in sequence.
-> 3. **Custom Factory Order Modal Refinements**:
->    - Removed the Finish/SKD dropdown from order item rows for a clean, direct specification flow.
-> 4. **Dashboard Matrix & Thermal Packing Slip Parity**:
->    - Unifies Factory Head, Production Manager, Storekeeper, and Accounting dashboards (`OrderItemMatrixTable.tsx`, `ThermalPackingSlip.tsx`, `ProformaInvoiceMatrixView.tsx`) to render the exact universal string format.
+## Overview
+This plan transitions the 4-Tier Product Logic & Compatibility Rules Engine (Model -> CCT, Model -> Driver, Wattage -> CCT, CCT -> Driver) from displaying informational warning/alert banners to **directly modifying and filtering the selectable options inside the product attribute dropdowns** (Wattage, CCT, LED Driver) in real-time across the application.
 
 ---
 
-## 1. Overview & Core Concept
-
-- **What It Does**: Unifies every manufacturing order and customer inquiry into an identical, standardized data syntax and provides ultra-fast data entry workflows for sales reps and factory staff.
-- **Target Audience**: Sales Representatives, Admin Team, Accounting Officers, Factory Head, Production Supervisors, Storekeepers, and Customers.
-
----
-
-## 2. Technical Architecture & Data Strategy
-
-### Centralized Utility (`src/utils/universalOrderItemUtils.ts`)
-- `formatUniversalItemLine(item)`: Automatically sequences present attributes, filters out missing ones, and joins them with single spaces.
-- `formatQuantityUnit(qty, unit)`: Combines quantity and normalized short unit without spaces (`100PCS`, `500MTR`, etc.).
+## User Requirements & Clarifications
+1. **Dynamic Dropdown Option Filtering**: When rules are configured in Admin ("Product Logic & Compatibility Rules"), the dropdowns on product pages/customizers must dynamically show ONLY compatible allowed options.
+2. **Quiet Auto-Selection**: All warning messages, notices, and alert banners (`cctWarning`, `AlertCircle`) are removed. If a user changes an attribute (e.g. Wattage) making the currently selected CCT or Driver invalid under the rules, the system quietly auto-selects the first valid option without displaying any popups or warning banners.
+3. **Application-Wide Enforcement**: This dynamic dropdown behavior applies to `ProductDetailPage.tsx` and all product variant customizers (e.g., Quick View Modal, Share Product Modal) across the entire platform.
 
 ---
 
-## 3. Scope of Implemented Components
+## Proposed Changes & Architecture
 
-| Component / File | Purpose & Implemented Features |
-| :--- | :--- |
-| `src/utils/universalOrderItemUtils.ts` | Core parsing, short unit normalization, and single-space string builder. |
-| `src/types.ts` | Expanded `OrderItem` and `InquiryItemRow` with universal attribute fields. |
-| `src/components/DirectFactoryOrderModal.tsx` | Blank initial rows, proportional inputs, 2-row mobile grid, and **Space/Enter key navigation**. |
-| `src/components/CustomOrderFloatingModal.tsx` | Clean multi-row specification table without Finish/SKD dropdowns. |
-| `src/components/dashboard/OrderItemMatrixTable.tsx` | Universal string rendering across manager dashboards. |
-| `src/components/dashboard/ThermalPackingSlip.tsx` | Exact 1-row item specification matching thermal printer specs. |
+### 1. Unified Compatibility Engine Utility (`src/utils/compatibilityEngineUtils.ts`)
+Create a central helper to evaluate the 4-tier rules and return strictly valid options for Wattage, CCT, and Driver:
+- **Tier 1 (Model -> CCT)**: Filters CCT options based on Model Number.
+- **Tier 2 (Model -> Driver)**: Filters Driver options based on Model Number.
+- **Tier 3 (Wattage -> CCT)**: Filters CCT options based on selected Wattage.
+- **Tier 4 (CCT -> Driver)**: Filters Driver options based on selected CCT.
+
+**Key Helper Functions:**
+- `getCompatibleCcts(baseCcts, modelNumber, selectedWattage, logicData)`
+- `getCompatibleDrivers(baseDrivers, modelNumber, selectedCct, logicData)`
+- `getValidSelectionOrFirst(currentSelection, allowedOptions)`
+
+### 2. Product Detail Page (`src/pages/ProductDetailPage.tsx`)
+- Remove all warning state (`cctWarning`, `setCctWarning`) and yellow alert banner UI components.
+- Compute reactive `compatibleCcts` and `compatibleDrivers` using the 4-tier rules.
+- Update `handleWattageSelect` and `handleCctSelect`:
+  - When Wattage changes -> filter CCT dropdown -> if current CCT is invalid, quietly set `selectedCct = compatibleCcts[0]`.
+  - When CCT changes -> filter Driver dropdown -> if current Driver is invalid, quietly set `selectedDriver = compatibleDrivers[0]`.
+- Update CCT and Driver `<select>` elements to render ONLY `compatibleCcts` and `compatibleDrivers`.
+
+### 3. Variant Customizers & Modals (`ShareProductModal.tsx`, etc.)
+- Wire the 4-tier logic engine into `ShareProductModal.tsx` and any other variant selector components so dropdown options automatically adjust according to the active rules.
+
+---
+
+## Verification Plan
+
+### Automated Compilation & Linting
+- Execute `compile_applet` to verify zero TypeScript errors and successful Vite build.
+
+### Functional Testing Steps
+1. **Model -> CCT Rule Test**: Set a rule in Admin for Model `102` allowing only `3000K` & `4000K`. Open Model `102` Product Page -> Verify CCT dropdown contains ONLY `3000K` and `4000K` (no warning banner).
+2. **Wattage -> CCT Rule Test**: Set a rule where `30W` allows only `6000K`. Select `30W` -> Verify CCT dropdown updates to show only `6000K` and quietly auto-selects `6000K`.
+3. **CCT -> Driver Rule Test**: Set a rule where `RGB` allows only `Isolated Driver`. Select `RGB` -> Verify Driver dropdown updates to show only `Isolated Driver` and quietly auto-selects it.
+4. **Order Placement Test**: Add configured fixture to Cart / Inquiry -> Verify selected variant details remain accurate in CRM and WhatsApp output.

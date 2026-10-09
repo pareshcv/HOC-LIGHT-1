@@ -71,6 +71,7 @@ import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
+import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine } from '../utils/universalOrderItemUtils';
 
 export interface SalesRepDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -148,7 +149,7 @@ export const parseInquiryItemsFromText = (
         modelNumber: fallbackModel,
         productName: fallbackProductName || fallbackModel,
         variant: fallbackVariant || 'Standard',
-        quantity: parseCleanQty(fallbackQty, 10),
+        quantity: parseCleanQty(fallbackQty, 1),
         unit: unitMatch?.[2] || 'Pcs',
         status: 'active'
       }];
@@ -161,6 +162,32 @@ export const parseInquiryItemsFromText = (
   lines.forEach((rawLine, idx) => {
     const line = rawLine.trim();
     if (!line || line.startsWith('*') || line.startsWith('http') || line.startsWith('📝') || line.startsWith('📍') || line.startsWith('🏬') || line.startsWith('🏢') || line.startsWith('📊') || line.startsWith('📋') || line.startsWith('---')) return;
+
+    // Check if line matches universal item line format
+    const parsedUniversal = parseUniversalItemLine(line);
+    if (parsedUniversal && (parsedUniversal.modelNumber || parsedUniversal.customName)) {
+      items.push({
+        id: `item-${idx + 1}`,
+        isCustom: parsedUniversal.isCustom,
+        supplyType: parsedUniversal.supplyType || 'Finish',
+        itemType: parsedUniversal.supplyType || 'Finish',
+        modelNumber: parsedUniversal.modelNumber || (parsedUniversal.isCustom ? 'Custom' : 'Item'),
+        productName: parsedUniversal.isCustom ? (parsedUniversal.customName || 'Custom Luminaire Specification') : (parsedUniversal.modelNumber || 'Item'),
+        customName: parsedUniversal.customName,
+        wattage: parsedUniversal.wattage,
+        shape: parsedUniversal.shape,
+        bodyColor: parsedUniversal.bodyColor,
+        reflectorColor: parsedUniversal.reflectorColor,
+        cct: parsedUniversal.cct,
+        driverType: parsedUniversal.driverType,
+        variant: formatUniversalItemLine(parsedUniversal, { includeIndex: false, includeQuantity: false }),
+        description: parsedUniversal.customName,
+        quantity: parsedUniversal.quantity || 1,
+        unit: parsedUniversal.unit || 'PCS',
+        status: 'active'
+      });
+      return;
+    }
 
     let rest = line;
     const numMatch = line.match(/^(\d+)\.\s*(.+)$/);
@@ -245,7 +272,7 @@ export const parseInquiryItemsFromText = (
       modelNumber: fallbackModel,
       productName: fallbackProductName || fallbackModel,
       variant: fallbackVariant || 'Standard',
-      quantity: parseCleanQty(fallbackQty, 10),
+      quantity: parseCleanQty(fallbackQty, 1),
       unit: unitMatch?.[2] || 'Pcs',
       status: 'active'
     }];
@@ -326,11 +353,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [convertingInquiry, setConvertingInquiry] = useState<EnquiryRecord | null>(null);
 
   // Inline Item Row Editing State (Phase Evolution)
+  // Inline Item Row Editing State (Universal Single-String Editing)
   const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
-  const [editItemModel, setEditItemModel] = useState<string>('');
-  const [editItemVariant, setEditItemVariant] = useState<string>('');
-  const [editItemQuantity, setEditItemQuantity] = useState<number>(10);
-  const [editItemUnit, setEditItemUnit] = useState<string>('Pcs');
+  const [editItemFullString, setEditItemFullString] = useState<string>('');
+  const [editItemQuantity, setEditItemQuantity] = useState<number>(1);
+  const [editItemUnit, setEditItemUnit] = useState<string>('PCS');
   const [savingItemKey, setSavingItemKey] = useState<string | null>(null);
 
   // Customer Orders Tab Sorting & Search State (Day Wise, Process Stage, New First, Old First, Party Name)
@@ -354,25 +381,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const handleStartEditItem = (inqId: string, idx: number, item: any) => {
     setEditingItemKey(`${inqId}-${idx}`);
-    const isCustom = Boolean(
-      item.isCustom || 
-      item.itemType || 
-      item.modelNumber === 'Finish' || 
-      item.modelNumber === 'SKD' || 
-      item.modelNumber?.toUpperCase().startsWith('CUSTOM-') ||
-      item.productModel?.toUpperCase().startsWith('CUSTOM-')
-    );
-    const customType = item.itemType || (item.modelNumber === 'SKD' ? 'SKD' : 'Finish');
-    let desc = item.productName || item.description || item.variant || '';
-    if (desc === 'Finish' || desc === 'SKD' || desc === 'CUSTOM-FACTORY-ORDER' || desc.startsWith('Model custom')) {
-      desc = item.description || item.variant || '';
-    }
-    desc = desc.replace(/^(?:Finish|SKD)\s*[·•|-]?\s*/i, '').replace(/^Model\s+custom-\d+\s*[·•|-]?\s*/i, '').trim();
-
-    setEditItemModel(isCustom ? customType : (item.modelNumber || ''));
-    setEditItemVariant(isCustom ? desc : (item.variant || ''));
-    setEditItemQuantity(Number(item.quantity) || 10);
-    setEditItemUnit(item.unit || 'Pcs');
+    const lineStr = formatUniversalItemLine(item, { includeIndex: false, includeQuantity: false });
+    setEditItemFullString(lineStr);
+    setEditItemQuantity(Number(item.quantity) || 1);
+    setEditItemUnit(item.unit || 'PCS');
   };
 
   const handleCancelEditItem = () => {
@@ -449,7 +461,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         modelNumber: 'NEW-MODEL',
         productName: 'Custom Luminaire Specification',
         variant: 'Standard',
-        quantity: 10,
+        quantity: 1,
         unit: 'Pcs',
         isRejected: false,
         status: 'active'
@@ -461,27 +473,30 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     const key = `${inq.id}-${idx}`;
     setSavingItemKey(key);
     const updated = [...currentItems];
-    const isCustom = Boolean(
-      updated[idx].isCustom || 
-      updated[idx].itemType || 
-      editItemModel === 'Finish' || 
-      editItemModel === 'SKD' ||
-      updated[idx].modelNumber === 'Finish' || 
-      updated[idx].modelNumber === 'SKD' ||
-      updated[idx].modelNumber?.toUpperCase().startsWith('CUSTOM-')
-    );
-    const cleanModel = editItemModel.trim();
-    const cleanVariant = editItemVariant.trim();
+    const cleanFullStr = editItemFullString.trim();
+    const parsed = parseUniversalItemLine(cleanFullStr);
+    const supplyType = normalizeSupplyType(parsed?.supplyType);
+    const isCustom = parsed ? Boolean(parsed.isCustom) : Boolean(updated[idx].isCustom);
+    const cleanModel = parsed?.modelNumber || (isCustom ? 'Custom' : (updated[idx].modelNumber || ''));
+    const cleanDesc = parsed?.customName || cleanFullStr;
+
     updated[idx] = {
       ...updated[idx],
       isCustom,
-      itemType: (cleanModel === 'SKD' || cleanModel === 'Finish') ? cleanModel : (updated[idx].itemType || (isCustom ? 'Finish' : undefined)),
-      modelNumber: cleanModel || updated[idx].modelNumber,
-      productName: isCustom ? (cleanVariant || cleanModel) : (updated[idx].productName || cleanModel),
-      variant: cleanVariant || updated[idx].variant,
-      description: isCustom ? cleanVariant : updated[idx].description,
+      supplyType,
+      itemType: supplyType,
+      modelNumber: cleanModel,
+      wattage: parsed?.wattage || updated[idx].wattage,
+      shape: parsed?.shape || updated[idx].shape,
+      bodyColor: parsed?.bodyColor || updated[idx].bodyColor,
+      reflectorColor: parsed?.reflectorColor || updated[idx].reflectorColor,
+      cct: parsed?.cct || updated[idx].cct,
+      driverType: parsed?.driverType || updated[idx].driverType,
+      productName: isCustom ? cleanDesc : (updated[idx].productName || cleanModel),
+      variant: cleanFullStr,
+      description: cleanDesc,
       quantity: Math.max(1, Number(editItemQuantity) || 1),
-      unit: editItemUnit.trim() || updated[idx].unit || 'Pcs'
+      unit: editItemUnit.trim() || updated[idx].unit || 'PCS'
     };
 
     try {
@@ -2253,21 +2268,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               </span>
                                             </div>
 
-                                            {/* 2. Description (Model + Specs Inputs) */}
-                                            <div className="flex-1 min-w-0 flex items-center gap-2">
+                                            {/* 2. Description - Single Text Input without separate tags/dropdowns */}
+                                            <div className="flex-1 min-w-0">
                                               <input
                                                 type="text"
-                                                value={editItemModel}
-                                                onChange={(e) => setEditItemModel(e.target.value)}
-                                                placeholder="Model..."
-                                                className="w-1/3 px-2 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
-                                              />
-                                              <input
-                                                type="text"
-                                                value={editItemVariant}
-                                                onChange={(e) => setEditItemVariant(e.target.value)}
-                                                placeholder="Specs & details..."
-                                                className="flex-1 px-2 py-1 bg-white border border-amber-300 rounded text-xs text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+                                                value={editItemFullString}
+                                                onChange={(e) => setEditItemFullString(e.target.value)}
+                                                placeholder="Finish 102 12W Round White RoseGold 3000K Philips"
+                                                className="w-full px-2.5 py-1 bg-white border border-amber-300 rounded text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 shadow-2xs"
                                               />
                                             </div>
 
@@ -2337,56 +2345,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                               </span>
                                             </div>
 
-                                            {/* 2. Description */}
+                                            {/* 2. Description - Unified Plain Text Format */}
                                             <div className="flex-1 min-w-0">
-                                              <div className={`flex items-center gap-1.5 truncate ${isRejected ? 'line-through opacity-60' : ''}`}>
-                                                {(() => {
-                                                  const isCustomItem = Boolean(
-                                                    item.isCustom || 
-                                                    item.itemType || 
-                                                    item.modelNumber === 'Finish' || 
-                                                    item.modelNumber === 'SKD' || 
-                                                    item.modelNumber?.toUpperCase().startsWith('CUSTOM-') ||
-                                                    item.productModel?.toUpperCase().startsWith('CUSTOM-')
-                                                  );
-                                                  const customType = item.itemType || (item.modelNumber === 'SKD' ? 'SKD' : 'Finish');
-                                                  let displayDesc = item.productName || item.description || item.variant || '';
-                                                  if (displayDesc === 'Finish' || displayDesc === 'SKD' || displayDesc === 'CUSTOM-FACTORY-ORDER' || displayDesc.startsWith('Model custom')) {
-                                                    displayDesc = item.description || item.variant || '';
-                                                  }
-                                                  displayDesc = displayDesc.replace(/^(?:Finish|SKD)\s*[·•|-]?\s*/i, '').replace(/^Model\s+custom-\d+\s*[·•|-]?\s*/i, '').trim();
-                                                  if (!displayDesc) displayDesc = 'Custom Item';
-
-                                                  if (isCustomItem) {
-                                                    return (
-                                                      <div className="flex items-center gap-1.5 truncate">
-                                                        <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider shrink-0 ${
-                                                          customType === 'SKD'
-                                                            ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                                                            : 'bg-amber-100 text-amber-900 border border-amber-300'
-                                                        }`}>
-                                                          {customType}
-                                                        </span>
-                                                        <span className="font-extrabold text-slate-900 text-xs truncate">
-                                                          {displayDesc}
-                                                        </span>
-                                                      </div>
-                                                    );
-                                                  }
-
-                                                  return (
-                                                    <div className="flex items-center gap-1.5 truncate">
-                                                      <span className="font-extrabold text-slate-900 text-xs truncate">
-                                                        Model {item.modelNumber?.replace(/^Model\s+/i, '') || item.productName || `Item ${idx + 1}`}
-                                                      </span>
-                                                      {item.variant && (
-                                                        <span className="text-slate-600 text-xs truncate">
-                                                          • {item.variant}
-                                                        </span>
-                                                      )}
-                                                    </div>
-                                                  );
-                                                })()}
+                                              <div className="flex items-center gap-1.5 truncate">
+                                                <span className={`text-xs font-semibold text-slate-900 truncate ${isRejected ? 'line-through opacity-60' : ''}`}>
+                                                  {formatUniversalItemLine(item, { includeIndex: false, includeQuantity: false })}
+                                                </span>
                                                 {isRejected && (
                                                   <span className="no-underline px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200 uppercase shrink-0">
                                                     REJECTED
@@ -2397,12 +2361,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                                             {/* 3. Quantity */}
                                             <div className="w-16 sm:w-20 shrink-0 text-center font-mono font-bold text-xs text-slate-900 bg-slate-50 py-1 rounded border border-slate-200">
-                                              {item.quantity}
+                                              {item.quantity || 1}
                                             </div>
 
                                             {/* 4. Unit */}
                                             <div className="w-16 sm:w-20 shrink-0 text-center text-xs font-semibold text-slate-700 bg-slate-50 py-1 rounded border border-slate-200">
-                                              {item.unit || 'Pcs'}
+                                              {item.unit || 'PCS'}
                                             </div>
 
                                             {/* 5. Same Row Right Buttons: Edit, Save (disabled in view), Reject */}

@@ -71,7 +71,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
   const [selectedModel, setSelectedModel] = useState('');
   const [customModelInput, setCustomModelInput] = useState('');
   const [selectedWattage, setSelectedWattage] = useState<UniversalWattage>('18W');
-  const [selectedCct, setSelectedCct] = useState<UniversalCct>('3 in 1');
+  const [selectedCct, setSelectedCct] = useState<UniversalCct>('3in1');
   const [selectedAllowedCcts, setSelectedAllowedCcts] = useState<string[]>([]);
   const [selectedAllowedDrivers, setSelectedAllowedDrivers] = useState<string[]>([]);
   const [ruleNotes, setRuleNotes] = useState('');
@@ -115,7 +115,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
     setSelectedModel(catalogueModelNumbers[0] || '');
     setCustomModelInput('');
     setSelectedWattage('18W');
-    setSelectedCct('3 in 1');
+    setSelectedCct('3in1');
     setSelectedAllowedCcts([]);
     setSelectedAllowedDrivers([]);
     setRuleNotes('');
@@ -128,11 +128,11 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
     if (activeTab === 'model_cct') {
       setSelectedAllowedCcts(['3K', '4K', '6K']);
     } else if (activeTab === 'model_driver') {
-      setSelectedAllowedDrivers(['HPF Driver', 'LPF Driver']);
+      setSelectedAllowedDrivers(['HPF', 'LPF']);
     } else if (activeTab === 'wattage_cct') {
       setSelectedAllowedCcts(['3K', '4K', '6K']);
     } else if (activeTab === 'cct_driver') {
-      setSelectedAllowedDrivers(['3 In 1 DRIVER']);
+      setSelectedAllowedDrivers(['HPF']);
     }
   };
 
@@ -164,7 +164,7 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
       setSelectedWattage(rule.wattage || '18W');
       setSelectedAllowedCcts(rule.allowedCcts || []);
     } else if (activeTab === 'cct_driver') {
-      setSelectedCct(rule.cct || '3 in 1');
+      setSelectedCct(rule.cct || '3in1');
       setSelectedAllowedDrivers(rule.allowedDrivers || []);
     }
   };

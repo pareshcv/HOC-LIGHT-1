@@ -6,6 +6,7 @@
  */
 
 export const UNIVERSAL_WATTAGES = [
+  '1W',
   '2W',
   '3W',
   '4W',
@@ -20,6 +21,7 @@ export const UNIVERSAL_WATTAGES = [
   '22W',
   '24W',
   '30W',
+  '36W',
   '40W',
   '50W'
 ] as const;
@@ -31,22 +33,21 @@ export const UNIVERSAL_CCTS = [
   '4K',
   '5K',
   '6K',
-  '3 in 1',
-  'SMART TUNEABLE'
+  '3in1',
+  'D&T Eco',
+  'D&T Prm'
 ] as const;
 
 export type UniversalCct = typeof UNIVERSAL_CCTS[number];
 
 export const UNIVERSAL_DRIVERS = [
-  'HPF Driver',
-  'LPF Driver',
-  'Common Driver',
-  '3 In 1 DRIVER',
-  'SMART DRIVER',
-  'Philips Driver',
-  'Fulham Drivers',
-  'EagleRise Driver',
-  'B.A.G Drivers'
+  'HPF',
+  'LPF',
+  'Common',
+  'B.A.G',
+  'Philips',
+  'Fulham',
+  'EagleRise'
 ] as const;
 
 export type UniversalDriver = typeof UNIVERSAL_DRIVERS[number];
@@ -59,11 +60,14 @@ export function normalizeCct(val: string): UniversalCct | string {
   const clean = val.trim();
   const lower = clean.toLowerCase();
 
-  if (lower.includes('smart') || lower.includes('tuneable') || lower.includes('tunable')) {
-    return 'SMART TUNEABLE';
+  if (lower.includes('d&t eco') || lower.includes('dim & tune eco') || lower.includes('d & t eco') || lower.includes('dt eco')) {
+    return 'D&T Eco';
   }
-  if (lower.includes('3 in 1') || lower.includes('3-in-1') || lower.includes('three in one') || lower.includes('multi color') || lower.includes('multicolor')) {
-    return '3 in 1';
+  if (lower.includes('d&t prm') || lower.includes('dim & tune prm') || lower.includes('d & t prm') || lower.includes('dt prm') || lower.includes('premium')) {
+    return 'D&T Prm';
+  }
+  if (lower.includes('3in1') || lower.includes('3 in 1') || lower.includes('3-in-1') || lower.includes('multi color') || lower.includes('multicolor')) {
+    return '3in1';
   }
   if (lower.includes('3000k') || lower.includes('warm white') || lower === '3k') {
     return '3K';
@@ -87,36 +91,30 @@ export function normalizeCct(val: string): UniversalCct | string {
  * Normalizes legacy Driver strings into strict universal Driver options
  */
 export function normalizeDriver(val: string): UniversalDriver | string {
-  if (!val) return 'HPF Driver';
+  if (!val) return 'HPF';
   const clean = val.trim();
   const lower = clean.toLowerCase();
 
-  if (lower.includes('3 in 1') || lower.includes('3-in-1')) {
-    return '3 In 1 DRIVER';
-  }
-  if (lower.includes('smart') || lower.includes('tuneable') || lower.includes('tunable') || lower.includes('dali') || lower.includes('0-10v')) {
-    return 'SMART DRIVER';
-  }
   if (lower.includes('philips') || lower.includes('xitanium')) {
-    return 'Philips Driver';
+    return 'Philips';
   }
   if (lower.includes('fulham') || lower.includes('industrial')) {
-    return 'Fulham Drivers';
+    return 'Fulham';
   }
   if (lower.includes('eaglerise') || lower.includes('eagle rise')) {
-    return 'EagleRise Driver';
+    return 'EagleRise';
   }
   if (lower.includes('b.a.g') || lower.includes('bag')) {
-    return 'B.A.G Drivers';
+    return 'B.A.G';
   }
   if (lower.includes('lpf') || lower.includes('economy') || lower.includes('non-isolated')) {
-    return 'LPF Driver';
+    return 'LPF';
   }
   if (lower.includes('common') || lower.includes('standard')) {
-    return 'Common Driver';
+    return 'Common';
   }
   if (lower.includes('hpf') || lower.includes('ripple-free') || lower.includes('isolated')) {
-    return 'HPF Driver';
+    return 'HPF';
   }
 
   const match = UNIVERSAL_DRIVERS.find(d => d.toLowerCase() === lower);
@@ -132,7 +130,7 @@ export function normalizeWattage(val: string): UniversalWattage | string {
   const numMatch = clean.match(/(\d+)/);
   if (numMatch) {
     const candidate = `${numMatch[1]}W` as UniversalWattage;
-    if (UNIVERSAL_WATTAGES.includes(candidate)) {
+    if (UNIVERSAL_WATTAGES.includes(candidate as any)) {
       return candidate;
     }
   }

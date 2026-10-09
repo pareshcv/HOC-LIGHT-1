@@ -11,6 +11,9 @@ export interface OrderItemMatrixTableProps {
   title?: string;
   showTitleHeader?: boolean;
   maxHeightClass?: string;
+  headerAction?: React.ReactNode;
+  hideMatrixTitle?: boolean;
+  showTitleText?: boolean;
 }
 
 export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
@@ -20,7 +23,10 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
   isAllocated,
   title,
   showTitleHeader = true,
-  maxHeightClass = 'max-h-72'
+  maxHeightClass = 'max-h-72',
+  headerAction,
+  hideMatrixTitle = false,
+  showTitleText = true
 }) => {
   // Determine if the order has been allocated to a division yet
   const allocated = isAllocated !== undefined
@@ -54,21 +60,36 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
   const totalIssued = processedItems.reduce((acc, i) => acc + (i.isRej ? 0 : (i.issuedQty || i.reqQty)), 0);
   const totalBill = processedItems.reduce((acc, i) => acc + (i.isRej ? 0 : i.deliverableQty), 0);
 
+  const shouldShowTitleText = !hideMatrixTitle && showTitleText && title !== '';
+
   return (
-    <div className="space-y-1.5 w-full">
+    <div className="space-y-1 w-full">
       {showTitleHeader && (
-        <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-slate-100/90 rounded-xl border border-slate-200/80 mb-1.5">
-          <div className="min-w-0 flex-1 flex flex-col">
-            <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-900 leading-tight">
-              {title || "PRODUCT ITEM MATRIX"}
-            </span>
-            <span className="text-[10px] font-bold text-slate-500 font-mono leading-tight mt-0.5">
-              {activeItems.length} Active out of {processedItems.length} Lines
-            </span>
-          </div>
-          <div className="flex flex-col items-end shrink-0 bg-amber-500/15 px-3 py-1 rounded-lg border border-amber-500/30 text-right">
-            <span className="text-[9px] uppercase font-bold text-amber-900 tracking-wider leading-tight">DELIVERABLE BILL QTY</span>
-            <span className="text-xs font-black text-amber-950 font-mono leading-tight">{totalBill} UNITS</span>
+        <div className="flex items-center justify-between gap-2 px-2 sm:px-2.5 py-1 bg-slate-100/90 rounded-xl border border-slate-200/80 mb-1">
+          {shouldShowTitleText ? (
+            <div className="min-w-0 flex-1 flex flex-col mr-2">
+              <span className="text-[11px] sm:text-xs font-black uppercase tracking-wide text-slate-900 leading-tight truncate">
+                {title || "PRODUCT ITEM MATRIX"}
+              </span>
+              <span className="text-[10px] font-bold text-slate-500 font-mono leading-tight mt-0.5">
+                {activeItems.length} Active out of {processedItems.length} Lines
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 shrink-0">
+              {headerAction}
+            </div>
+          )}
+          <div className="flex items-center gap-2 shrink-0 ml-auto">
+            {shouldShowTitleText && headerAction}
+            <div className="flex flex-col items-end justify-center bg-amber-500/15 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border border-amber-500/30 text-right shrink-0">
+              <span className="text-[8px] sm:text-[9px] uppercase font-bold text-amber-900 tracking-wider leading-none mb-0.5">
+                DELIVERABLE BILL QTY
+              </span>
+              <span className="text-xs sm:text-sm font-black text-amber-950 font-mono leading-none">
+                {totalBill} Pcs Units
+              </span>
+            </div>
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@ import { useCatalogue } from '../context/CatalogueContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { MessageSquare, ArrowRight, Eye, Images, Share2, Lock, Zap, Box } from 'lucide-react';
 import { ShareProductModal } from './ShareProductModal';
+import { formatUniversalItemLine } from '../utils/universalOrderItemUtils';
 
 interface ProductCardProps {
   product: Product;
@@ -66,16 +67,26 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
 
     const cleanCity = currentUser?.city || 'Surat';
     const productUrl = `${window.location.origin}/#product/${product.slug}`;
+    const productLine = formatUniversalItemLine(
+      {
+        modelNumber: product.modelNumber,
+        wattage: product.wattage,
+        supplyType: 'Finish',
+        quantity: '',
+        unit: 'PCS'
+      },
+      {
+        index: 1,
+        includeIndex: true,
+        includeQuantity: false
+      }
+    );
+
     const msg = [
-      currentUser?.shopName ? `🏬 *Shop:* ${currentUser.shopName}` : `🏬 *Shop:* B2B Client`,
-      `📍 *City:*  ${cleanCity}`,
-      ``,
-      `📦 *Inquiry:* ${product.modelNumber} - ${product.name}`,
-      ...(product.wattage ? [`⚡ *Wattage:* ${product.wattage}`] : []),
-      ``,
-      `🔗 *Link:* ${productUrl}`,
-      ``,
-      `Please provide quotation & stock availability.`
+      currentUser?.shopName ? `🏢 *Shop:* ${currentUser.shopName}` : `🏢 *Shop:* B2B Client`,
+      `📍 *City:* ${cleanCity}`,
+      productLine,
+      `🔗 *Link:* ${productUrl}`
     ].join('\n');
 
     const url = `https://wa.me/${targetPhone}?text=${encodeURIComponent(msg)}`;

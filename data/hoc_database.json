@@ -177,8 +177,8 @@
       "status": "active",
       "featured": true,
       "displayOrder": 2,
-      "wattage": "",
-      "cct": "",
+      "wattage": "12W, 18W, 24W",
+      "cct": "3K, 4K, 5K, 6K, 3in1, D&T Eco, D&T Prm",
       "variants": [
         {
           "watt": "",
@@ -250,23 +250,44 @@
       "seoDescription": "102 Deep Down Light in 12W, 18W, 24W with 135 lm/W. Low UGR commercial lighting.",
       "seoKeywords": "102 deep downlight, anti glare, recessed light, hoc lighting",
       "viewsCount": 98,
-      "enquiriesCount": 15,
+      "enquiriesCount": 16,
       "createdAt": "2026-01-10T10:00:00Z",
-      "updatedAt": "2026-10-08T12:25:54.271Z",
+      "updatedAt": "2026-10-09T06:41:12.916Z",
       "division": "both",
       "hasFinishedLight": true,
       "hasSkdKit": true,
       "hasHousingOnly": true,
       "shape": "",
-      "bodyColor": "",
+      "bodyColor": "WH, BK",
       "reflectorColor": "",
-      "driverOption": "",
+      "driverOption": "HPF, LPF, PHILIPS, B.A.G, FULHAMS",
       "availableShapes": [],
-      "availableBodyColors": [],
+      "availableBodyColors": [
+        "WH",
+        "BK"
+      ],
       "availableReflectorColors": [],
-      "availableWattages": [],
-      "availableCcts": [],
-      "availableDrivers": [],
+      "availableWattages": [
+        "12W",
+        "18W",
+        "24W"
+      ],
+      "availableCcts": [
+        "3K",
+        "4K",
+        "5K",
+        "6K",
+        "3in1",
+        "D&T Eco",
+        "D&T Prm"
+      ],
+      "availableDrivers": [
+        "HPF",
+        "LPF",
+        "PHILIPS",
+        "B.A.G",
+        "FULHAMS"
+      ],
       "showShortDescription": true,
       "showDescription": true,
       "showVariantsTable": true,
@@ -310,15 +331,15 @@
       "isCustomerPick": false,
       "isTopInquired": false,
       "isTopMoving": false,
-      "showShapeOption": true,
+      "showShapeOption": false,
       "showBodyColorOption": true,
-      "showReflectorOption": true,
+      "showReflectorOption": false,
       "showWattageOption": true,
       "showCctOption": true,
       "showDriverOption": true,
-      "ledType": "",
-      "beamAngle": "",
-      "cri": "",
+      "ledType": "ALLUMINIUM PCB WITH EVERBRITE SMD",
+      "beamAngle": "120",
+      "cri": ">80",
       "brightness": "130 Lumens Per Watt",
       "bodyMaterial": "Aluminium Die-Casting"
     },
@@ -4494,7 +4515,7 @@
       "isVerified": true,
       "city": "Surat",
       "pincode": "395002",
-      "lastLogin": "2026-10-03T18:57:34.810Z",
+      "lastLogin": "2026-10-09T04:45:37.555Z",
       "email": "test_paresh1@hocclient.in",
       "fullName": "Nimisha",
       "id": "test_paresh1",
@@ -4789,263 +4810,9 @@
       "plainPassword": "test_supriya4"
     }
   ],
-  "orders": [
-    {
-      "id": "OD0602081026_001",
-      "masterOrderId": "OD0602081026_001",
-      "customerId": "test_paresh1",
-      "customerName": "Nimisha",
-      "customerShopName": "Lumix Illumination",
-      "customerMobile": "9800010001",
-      "customerCity": "Surat",
-      "customerAddress": "Shop 12, Golden Point Commercial Hub, Ring Road",
-      "salesRepId": "rep-1",
-      "salesRepName": "Field Representative",
-      "salesRepMobile": "9978771770",
-      "referenceId": "9978771770",
-      "items": [
-        {
-          "productName": "Down light",
-          "modelNumber": "102",
-          "variant": "18w bk 4k",
-          "quantity": 100,
-          "unit": "Pcs",
-          "isRejected": false,
-          "status": "active",
-          "id": "item-OD0602081026_001-1",
-          "checked": true,
-          "orderedQuantity": 100,
-          "acceptedQuantity": 100,
-          "balanceQuantity": 0,
-          "producedQuantity": 0,
-          "qcPassedQuantity": 0,
-          "packedQuantity": 0,
-          "dispatchedQuantity": 0,
-          "billedQuantity": 0
-        },
-        {
-          "productName": "Cob",
-          "modelNumber": "209",
-          "variant": "12w bk bk 4k",
-          "quantity": 100,
-          "unit": "Pcs",
-          "isRejected": false,
-          "status": "active",
-          "id": "item-OD0602081026_001-2",
-          "checked": true,
-          "orderedQuantity": 100,
-          "acceptedQuantity": 100,
-          "balanceQuantity": 0,
-          "producedQuantity": 0,
-          "qcPassedQuantity": 0,
-          "packedQuantity": 0,
-          "dispatchedQuantity": 0,
-          "billedQuantity": 0
-        }
-      ],
-      "totalQuantity": "200 Units",
-      "totalOrderedQty": 200,
-      "totalDeliverableQty": 200,
-      "acceptedQuantity": 200,
-      "readyStockQty": 0,
-      "toManufactureQty": 200,
-      "orderStatus": "pending",
-      "date": "08/10/2026",
-      "time": "06:02 am",
-      "createdAt": "2026-10-08T00:32:08.995Z",
-      "piRequired": false,
-      "piStatus": "PI_NOT_REQUIRED",
-      "factoryStage": "order_confirmed",
-      "billingStatus": "NOT_TRIGGERED",
-      "approvalPendingStatus": "NONE",
-      "deliveryTimeline": 1,
-      "emergencyProduction": false,
-      "dueDate": "2026-10-09",
-      "orderAuditTrail": [
-        {
-          "id": "ev-1791419529018-103",
-          "stage": "ORDER_PLACED",
-          "title": "Direct Factory Order Placed",
-          "description": "Direct Factory Order OD0602081026_001 placed by Sales Representative. Client: Lumix Illumination (Surat). PI Decision: Direct to Factory Floor. [Ready: 0, Fresh: 200, Total: 200]",
-          "timestamp": "2026-10-08T00:32:09.018Z",
-          "formattedDate": "08/10/2026 06:02 am",
-          "actorName": "Sales Representative",
-          "actorRole": "MAIN_ADMIN",
-          "metadata": {
-            "isPiRequired": false,
-            "factoryInstructions": "",
-            "readyQty": 0,
-            "prodQty": 200,
-            "totalQty": 200,
-            "client": "Lumix Illumination"
-          }
-        }
-      ],
-      "stockJvRecords": [],
-      "holdHistory": [],
-      "orderType": "FINISHED",
-      "deliveryParts": [],
-      "factoryPhotos": [],
-      "piRevisions": [],
-      "modificationRequests": [],
-      "auditTrail": [],
-      "priorityStatus": "NORMAL",
-      "materialStatus": "PENDING"
-    }
-  ],
+  "orders": [],
   "otpLogs": [],
-  "auditLogs": [
-    {
-      "id": "audit-1791451985129-156",
-      "date": "08/10/2026",
-      "time": "03:03 pm",
-      "user": "Super Admin",
-      "role": "super_admin",
-      "action": "LOGIN",
-      "details": "Admin Member Login",
-      "ip": "103.238.108.249"
-    },
-    {
-      "id": "audit-1791450568678-561",
-      "date": "08/10/2026",
-      "time": "02:39 pm",
-      "user": "Paresh V (Head of Sales)",
-      "role": "sales_rep",
-      "action": "LOGIN",
-      "details": "Member Login: Paresh V (Head of Sales) (SALES_REPRESENTATIVE)",
-      "ip": "2402:a00:173:23e:e449:5e9c:f551:822"
-    },
-    {
-      "id": "audit-1791450261359-865",
-      "date": "08/10/2026",
-      "time": "02:34 pm",
-      "user": "Super Admin",
-      "role": "super_admin",
-      "action": "LOGIN",
-      "details": "Admin Member Login",
-      "ip": "2402:a00:173:23e:e449:5e9c:f551:822"
-    },
-    {
-      "id": "audit-1791445611193-964",
-      "date": "08/10/2026",
-      "time": "01:16 pm",
-      "user": "Kishore Patel (Factory Head)",
-      "role": "factory_manager",
-      "action": "LOGIN",
-      "details": "Member Login: Kishore Patel (Factory Head) (FACTORY_MANAGER)",
-      "ip": "2402:a00:173:23e:e449:5e9c:f551:822"
-    },
-    {
-      "id": "audit-1791419529018-829",
-      "date": "08/10/2026",
-      "time": "06:02 am",
-      "user": "Sales Representative",
-      "role": "super_admin",
-      "action": "ORDER_PLACED",
-      "details": "Direct Factory Order OD0602081026_001 placed for Lumix Illumination (200 units)",
-      "ip": "150.107.232.204"
-    },
-    {
-      "id": "audit-1791196125427-995",
-      "date": "05/10/2026",
-      "time": "03:58 pm",
-      "user": "Super Admin",
-      "role": "super_admin",
-      "action": "LOGIN",
-      "details": "Admin Member Login",
-      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
-    },
-    {
-      "id": "audit-1791196066020-679",
-      "date": "05/10/2026",
-      "time": "03:57 pm",
-      "user": "Paresh V (Head of Sales)",
-      "role": "sales_rep",
-      "action": "LOGIN",
-      "details": "Member Login: Paresh V (Head of Sales) (SALES_REPRESENTATIVE)",
-      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
-    },
-    {
-      "id": "audit-1791196036901-98",
-      "date": "05/10/2026",
-      "time": "03:57 pm",
-      "user": "Super Admin",
-      "role": "super_admin",
-      "action": "LOGIN",
-      "details": "Admin Member Login",
-      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
-    },
-    {
-      "id": "audit-1791195769378-895",
-      "date": "05/10/2026",
-      "time": "03:52 pm",
-      "user": "Super Admin",
-      "role": "super_admin",
-      "action": "LOGIN",
-      "details": "Admin Member Login",
-      "ip": "103.240.76.162"
-    },
-    {
-      "id": "audit-1791195403293-208",
-      "date": "05/10/2026",
-      "time": "03:46 pm",
-      "user": "Paresh V (Head of Sales)",
-      "role": "sales_rep",
-      "action": "LOGIN",
-      "details": "Member Login: Paresh V (Head of Sales) (SALES_REPRESENTATIVE)",
-      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
-    },
-    {
-      "id": "audit-1791195068492-856",
-      "date": "05/10/2026",
-      "time": "03:41 pm",
-      "user": "Super Admin",
-      "role": "super_admin",
-      "action": "LOGIN",
-      "details": "Admin Member Login",
-      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
-    },
-    {
-      "id": "audit-1791194504977-35",
-      "date": "05/10/2026",
-      "time": "03:31 pm",
-      "user": "Paresh V (Head of Sales)",
-      "role": "sales_rep",
-      "action": "LOGIN",
-      "details": "Member Login: Paresh V (Head of Sales) (SALES_REPRESENTATIVE)",
-      "ip": "103.240.76.162"
-    },
-    {
-      "id": "audit-1791193908554-460",
-      "date": "05/10/2026",
-      "time": "03:21 pm",
-      "user": "Super Admin",
-      "role": "super_admin",
-      "action": "LOGIN",
-      "details": "Admin Member Login",
-      "ip": "103.240.76.162"
-    },
-    {
-      "id": "audit-1791193709906-897",
-      "date": "05/10/2026",
-      "time": "03:18 pm",
-      "user": "Paresh V (Head of Sales)",
-      "role": "sales_rep",
-      "action": "LOGIN",
-      "details": "Member Login: Paresh V (Head of Sales) (SALES_REPRESENTATIVE)",
-      "ip": "103.240.76.162"
-    },
-    {
-      "id": "audit-1791174780497-399",
-      "date": "05/10/2026",
-      "time": "10:03 am",
-      "user": "Super Admin",
-      "role": "super_admin",
-      "action": "LOGIN",
-      "details": "Admin Member Login",
-      "ip": "2402:a00:173:23e:c1d6:a43e:dd6f:c610"
-    }
-  ],
+  "auditLogs": [],
   "members": [
     {
       "status": "active",
@@ -5166,25 +4933,12 @@
     }
   ],
   "orderRequests": [],
-  "notifications": [
-    {
-      "id": "notif-1791419529018-49",
-      "recipientRole": "FACTORY_MANAGER",
-      "title": "New Direct Factory Order: OD0602081026_001",
-      "message": "Direct factory order for Lumix Illumination. Fresh production needed: 200 pcs (Ready stock: 0 pcs).",
-      "type": "factory",
-      "masterOrderId": "OD0602081026_001",
-      "read": false,
-      "createdAt": "2026-10-08T00:32:08.995Z"
-    }
-  ],
+  "notifications": [],
   "materialRequests": [],
   "stockGeneral": [],
   "stockJvRecords": [],
   "approvalRequests": [],
-  "orderCounters": {
-    "2026": 1
-  },
+  "orderCounters": {},
   "compatibilityRules": [
     {
       "id": "rule-1790707108582-483",
@@ -5207,21 +4961,6 @@
   "quotations": [],
   "comprehensiveLogic": {
     "modelCctRules": [
-      {
-        "id": "rule-1791005827130-376",
-        "modelNumber": "102",
-        "allowedCcts": [
-          "3K",
-          "6K",
-          "4K",
-          "5K",
-          "3 in 1",
-          "SMART TUNEABLE"
-        ],
-        "isActive": true,
-        "createdAt": "2026-10-03T05:37:07.130Z",
-        "updatedAt": "2026-10-08T09:34:51.250Z"
-      },
       {
         "id": "rule-1791005750871-666",
         "modelNumber": "3W STRIKER",
@@ -5257,10 +4996,9 @@
           "3K",
           "4K"
         ],
-        "notes": "Low wattage miniature fixture - Single CCTs only",
         "isActive": true,
         "createdAt": "2026-09-30T15:39:27.583Z",
-        "updatedAt": "2026-09-30T15:39:27.583Z"
+        "updatedAt": "2026-10-09T05:56:55.215Z"
       },
       {
         "id": "w-cct-18w",
@@ -5270,38 +5008,41 @@
           "4K",
           "5K",
           "6K",
-          "3 in 1",
-          "SMART TUNEABLE"
+          "3in1",
+          "D&T Eco",
+          "D&T Prm"
         ],
-        "notes": "Standard 18W supports all CCT options",
         "isActive": true,
         "createdAt": "2026-09-30T15:39:27.583Z",
-        "updatedAt": "2026-09-30T15:39:27.583Z"
+        "updatedAt": "2026-10-09T05:57:17.610Z"
       }
     ],
     "cctDriverRules": [
       {
-        "id": "cct-drv-3in1",
-        "cct": "3 in 1",
-        "allowedDrivers": [
-          "3 In 1 DRIVER"
-        ],
-        "notes": "3 in 1 CCT strictly requires 3 In 1 Driver",
+        "id": "rule-1791525373494-777",
+        "cct": "D&T Prm",
+        "allowedDrivers": [],
         "isActive": true,
-        "createdAt": "2026-09-30T15:39:27.583Z",
-        "updatedAt": "2026-10-08T09:34:06.209Z"
+        "createdAt": "2026-10-09T05:56:13.494Z",
+        "updatedAt": "2026-10-09T05:56:13.494Z"
       },
       {
-        "id": "cct-drv-smart",
-        "cct": "SMART TUNEABLE",
-        "allowedDrivers": [
-          "SMART DRIVER"
-        ],
-        "notes": "Smart Tuneable CCT strictly requires Smart Driver",
+        "id": "rule-1791525365878-516",
+        "cct": "D&T Eco",
+        "allowedDrivers": [],
+        "isActive": true,
+        "createdAt": "2026-10-09T05:56:05.878Z",
+        "updatedAt": "2026-10-09T05:56:05.878Z"
+      },
+      {
+        "id": "rule-1791525359295-63",
+        "cct": "3in1",
+        "allowedDrivers": [],
         "isActive": true,
         "createdAt": "2026-09-30T15:39:27.583Z",
-        "updatedAt": "2026-10-08T09:34:21.353Z"
+        "updatedAt": "2026-10-09T05:55:59.295Z"
       }
     ]
-  }
+  },
+  "inquiryCounters": {}
 }

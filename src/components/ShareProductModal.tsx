@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Product, Customer } from '../types';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
+import { formatUniversalItemLine, normalizeSupplyType } from '../utils/universalOrderItemUtils';
 import { 
   X, 
   Share2, 
@@ -141,14 +142,14 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
             productModel: product.modelNumber,
             productName: product.name,
             selectedVariant: `${selectedConfig?.supplyPrefix || 'Finish'}: ${selectedConfig?.configSummary || 'Catalog Specs'}`,
-            quantity: Number(selectedConfig?.quantity) || 100,
+            quantity: Number(selectedConfig?.quantity) || 1,
             orderInstructions: selectedConfig?.instructions || undefined,
             items: [{
               id: `item-${Date.now()}-1`,
               modelNumber: product.modelNumber,
               productName: product.name,
               variant: `${selectedConfig?.supplyPrefix || 'Finish'}: ${selectedConfig?.configSummary || 'Catalog Specs'}`,
-              quantity: Number(selectedConfig?.quantity) || 100,
+              quantity: Number(selectedConfig?.quantity) || 1,
               status: 'active'
             }],
             message: `Product Shared by ${senderName} with client ${customer.shopName} via WhatsApp${selectedConfig?.instructions ? ` · Instructions: ${selectedConfig.instructions}` : ''}`,
@@ -190,14 +191,14 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
             productModel: product.modelNumber,
             productName: product.name,
             selectedVariant: `${selectedConfig?.supplyPrefix || 'Finish'}: ${selectedConfig?.configSummary || 'Catalog Specs'}`,
-            quantity: Number(selectedConfig?.quantity) || 100,
+            quantity: Number(selectedConfig?.quantity) || 1,
             orderInstructions: selectedConfig?.instructions || undefined,
             items: [{
               id: `item-${Date.now()}-1`,
               modelNumber: product.modelNumber,
               productName: product.name,
               variant: `${selectedConfig?.supplyPrefix || 'Finish'}: ${selectedConfig?.configSummary || 'Catalog Specs'}`,
-              quantity: Number(selectedConfig?.quantity) || 100,
+              quantity: Number(selectedConfig?.quantity) || 1,
               status: 'active'
             }],
             message: `Product Shared by ${senderName} with new mobile ${cleanMobile}${selectedConfig?.instructions ? ` · Instructions: ${selectedConfig.instructions}` : ''}`,
@@ -227,16 +228,32 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
   const handleCustomerInquiryToRep = () => {
     const shop = currentUser?.shopName || 'B2B Client';
     const city = currentUser?.city || 'Surat';
+    const supply = normalizeSupplyType(selectedConfig?.supplyPrefix || 'Finish');
+    const hasQty = Boolean(selectedConfig?.quantity && Number(selectedConfig.quantity) > 0);
+    const cleanQty = hasQty ? Number(selectedConfig?.quantity) : '';
+
+    const universalLine = formatUniversalItemLine(
+      {
+        modelNumber: product.modelNumber,
+        productName: product.name,
+        wattage: product.wattage,
+        configSummary: selectedConfig?.configSummary,
+        supplyType: supply,
+        quantity: cleanQty,
+        unit: 'PCS'
+      },
+      {
+        index: 1,
+        includeIndex: true,
+        includeQuantity: hasQty
+      }
+    );
+
     const inquiryMsg = [
-      `🏬 *Shop:* ${shop}`,
-      `📍 *City:*  ${city}`,
-      ``,
-      `📦 *Inquiry:* ${product.modelNumber} - ${product.name}`,
-      ...(product.wattage ? [`⚡ *Wattage:* ${product.wattage}`] : []),
-      ``,
-      `🔗 *Link:* ${productUrl}`,
-      ``,
-      `Please provide quotation & stock availability.`
+      `🏢 *Shop:* ${shop}`,
+      `📍 *City:* ${city}`,
+      universalLine,
+      `🔗 *Link:* ${productUrl}`
     ].join('\n');
 
     const waUrl = `https://wa.me/91${cleanRepDigits}?text=${encodeURIComponent(inquiryMsg)}`;

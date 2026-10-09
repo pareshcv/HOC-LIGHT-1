@@ -6,6 +6,8 @@ import {
   UNIVERSAL_CCTS, 
   UNIVERSAL_DRIVERS 
 } from '../constants/universalSpecs';
+import { formatUniversalItemLine, normalizeSupplyType } from '../utils/universalOrderItemUtils';
+import { getCompatibleCcts, getCompatibleDrivers, getValidSelectionOrFirst } from '../utils/compatibilityEngineUtils';
 import { 
   ArrowLeft, 
   MessageSquare, 
@@ -99,6 +101,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const availableModesCount = [allowFinished, allowSkd, allowHousing].filter(Boolean).length;
 
   // Dynamic available options computed for this product strictly from catalogue data (no hardcoded presets)
+  // Dynamic available options computed for this product strictly from catalogue data (no hardcoded presets)
   const options = useMemo(() => {
     if (!product) {
       return {
@@ -111,55 +114,51 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
       };
     }
 
+    const parseOptStr = (str?: string) => str ? str.split(/[\/,\n\r;]+/).map(s => s.trim()).filter(Boolean) : [];
+
     // Shapes
-    const shapes = (product.availableShapes && product.availableShapes.length > 0)
-      ? product.availableShapes
-      : (product.shape
-          ? product.shape.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
-          : []);
+    const shapes = Array.from(new Set([
+      ...(product.availableShapes || []),
+      ...parseOptStr(product.shape)
+    ]));
 
     // Body colors
-    const bodyColors = (product.availableBodyColors && product.availableBodyColors.length > 0)
-      ? product.availableBodyColors
-      : (product.bodyColor 
-          ? product.bodyColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
-          : []);
+    const bodyColors = Array.from(new Set([
+      ...(product.availableBodyColors || []),
+      ...parseOptStr(product.bodyColor)
+    ]));
 
     // Reflector colors
-    const reflectorColors = (product.availableReflectorColors && product.availableReflectorColors.length > 0)
-      ? product.availableReflectorColors
-      : (product.reflectorColor
-          ? product.reflectorColor.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
-          : []);
+    const reflectorColors = Array.from(new Set([
+      ...(product.availableReflectorColors || []),
+      ...parseOptStr(product.reflectorColor)
+    ]));
 
-    // Wattages (strictly from admin-entered wattage configuration, no automatic matrix extraction)
-    const wattages = (product.availableWattages && product.availableWattages.length > 0)
-      ? product.availableWattages
-      : (product.wattage
-          ? product.wattage.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
-          : []);
+    // Wattages
+    const wattages = Array.from(new Set([
+      ...(product.availableWattages || []),
+      ...parseOptStr(product.wattage)
+    ]));
 
     // CCTs
-    const ccts = (product.availableCcts && product.availableCcts.length > 0)
-      ? product.availableCcts
-      : (product.cct
-          ? product.cct.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
-          : []);
+    const ccts = Array.from(new Set([
+      ...(product.availableCcts || []),
+      ...parseOptStr(product.cct)
+    ]));
 
     // Drivers
-    const drivers = (product.availableDrivers && product.availableDrivers.length > 0)
-      ? product.availableDrivers
-      : (product.driverOption
-          ? product.driverOption.split(/[\/,]/).map(s => s.trim()).filter(Boolean)
-          : []);
+    const drivers = Array.from(new Set([
+      ...(product.availableDrivers || []),
+      ...parseOptStr(product.driverOption)
+    ]));
 
     return {
-      shapes: Array.from(new Set(shapes.filter(Boolean))),
-      bodyColors: Array.from(new Set(bodyColors.filter(Boolean))),
-      reflectorColors: Array.from(new Set(reflectorColors.filter(Boolean))),
-      wattages: Array.from(new Set(wattages.filter(Boolean))),
-      ccts: Array.from(new Set(ccts.filter(Boolean))),
-      drivers: Array.from(new Set(drivers.filter(Boolean)))
+      shapes,
+      bodyColors,
+      reflectorColors,
+      wattages,
+      ccts,
+      drivers
     };
   }, [product]);
 
@@ -180,7 +179,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     wattageCctRules: [],
     cctDriverRules: []
   });
-  const [cctWarning, setCctWarning] = useState<string>('');
+
 
   useEffect(() => {
     // 1. Fetch Comprehensive 4-Tier Logic
@@ -267,117 +266,72 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     ) || null;
   }, [selectedCct, comprehensiveLogic.cctDriverRules]);
 
-  // Cascading Available CCTs: Intersection of Product CCTs + Model Rule + Wattage Rule (strictly empty if product has no CCT configured)
+  // Cascading Available CCTs: Intersection of Product CCTs + Model Rule + Wattage Rule
   const compatibleCcts = useMemo(() => {
-    const baseCcts = options.ccts && options.ccts.length > 0 ? options.ccts : [];
-    if (baseCcts.length === 0) return [];
-    let filtered = baseCcts;
+    return getCompatibleCcts(
+      options.ccts,
+      product?.modelNumber,
+      selectedWattage,
+      comprehensiveLogic,
+      compatibilityRules
+    );
+  }, [options.ccts, product?.modelNumber, selectedWattage, comprehensiveLogic, compatibilityRules]);
 
-    // Apply Model -> CCT rule
-    if (activeModelCctRule && activeModelCctRule.allowedCcts && activeModelCctRule.allowedCcts.length > 0) {
-      filtered = filtered.filter(c => 
-        activeModelCctRule.allowedCcts.some(allowed => 
-          c.toLowerCase().trim() === allowed.toLowerCase().trim() ||
-          c.toLowerCase().includes(allowed.toLowerCase().split(' ')[0]) || 
-          allowed.toLowerCase().includes(c.toLowerCase().split(' ')[0])
-        )
-      );
-    }
-
-    // Apply Wattage -> CCT rule
-    if (activeWattRule && activeWattRule.allowedCCTs && activeWattRule.allowedCCTs.length > 0) {
-      const wattFiltered = filtered.filter(c => 
-        activeWattRule.allowedCCTs.some(allowed => 
-          c.toLowerCase().trim() === allowed.toLowerCase().trim() ||
-          c.toLowerCase().includes(allowed.toLowerCase().split(' ')[0]) || 
-          allowed.toLowerCase().includes(c.toLowerCase().split(' ')[0])
-        )
-      );
-      if (wattFiltered.length > 0) filtered = wattFiltered;
-    }
-
-    return filtered.length > 0 ? filtered : baseCcts;
-  }, [options.ccts, activeModelCctRule, activeWattRule]);
-
-  // Cascading Available Drivers: Intersection of Product Drivers + Model Rule + CCT Rule (strictly empty if product has no driver configured)
+  // Cascading Available Drivers: Intersection of Product Drivers + Model Rule + CCT Rule
   const compatibleDrivers = useMemo(() => {
-    const baseDrivers = options.drivers && options.drivers.length > 0 ? options.drivers : [];
-    if (baseDrivers.length === 0) return [];
-    let filtered = baseDrivers;
-
-    // Apply Model -> Driver rule
-    if (activeModelDriverRule && activeModelDriverRule.allowedDrivers && activeModelDriverRule.allowedDrivers.length > 0) {
-      filtered = filtered.filter(d => 
-        activeModelDriverRule.allowedDrivers.some(allowed => 
-          d.toLowerCase().trim() === allowed.toLowerCase().trim() ||
-          d.toLowerCase().includes(allowed.toLowerCase().split(' ')[0]) || 
-          allowed.toLowerCase().includes(d.toLowerCase().split(' ')[0])
-        )
-      );
-    }
-
-    // Apply CCT -> Driver rule
-    if (activeCctDriverRule && activeCctDriverRule.allowedDrivers && activeCctDriverRule.allowedDrivers.length > 0) {
-      const cctFiltered = filtered.filter(d => 
-        activeCctDriverRule.allowedDrivers.some(allowed => 
-          d.toLowerCase().trim() === allowed.toLowerCase().trim() ||
-          d.toLowerCase().includes(allowed.toLowerCase().split(' ')[0]) || 
-          allowed.toLowerCase().includes(d.toLowerCase().split(' ')[0])
-        )
-      );
-      if (cctFiltered.length > 0) filtered = cctFiltered;
-    }
-
-    return filtered.length > 0 ? filtered : baseDrivers;
-  }, [options.drivers, activeModelDriverRule, activeCctDriverRule]);
+    return getCompatibleDrivers(
+      options.drivers,
+      product?.modelNumber,
+      selectedCct,
+      comprehensiveLogic
+    );
+  }, [options.drivers, product?.modelNumber, selectedCct, comprehensiveLogic]);
 
   const handleWattageSelect = (newWatt: string) => {
     setSelectedWattage(newWatt);
-    const cleanNewWatt = newWatt.replace(/[^0-9]/g, '');
 
-    // Check if new wattage has CCT limits
-    const compMatch = comprehensiveLogic.wattageCctRules.find(r => 
-      r.isActive !== false && 
-      (r.wattage.replace(/[^0-9]/g, '') === cleanNewWatt || r.wattage.toLowerCase().trim() === newWatt.toLowerCase().trim())
+    // 1. Compute new valid CCTs for this Wattage + Model
+    const validCcts = getCompatibleCcts(
+      options.ccts,
+      product?.modelNumber,
+      newWatt,
+      comprehensiveLogic,
+      compatibilityRules
     );
-    const allowed = compMatch?.allowedCcts || compatibilityRules.find(r => r.wattage.replace(/[^0-9]/g, '') === cleanNewWatt)?.allowedCCTs;
 
-    if (allowed && allowed.length > 0) {
-      const isStillValid = allowed.some(a => 
-        selectedCct && (
-          selectedCct.toLowerCase().trim() === a.toLowerCase().trim() ||
-          selectedCct.toLowerCase().includes(a.toLowerCase().split(' ')[0]) ||
-          a.toLowerCase().includes(selectedCct.toLowerCase().split(' ')[0])
-        )
-      );
-      if (!isStillValid) {
-        setSelectedCct(allowed[0] || '');
-        setCctWarning(`Wattage changed to ${newWatt}. CCT adjusted to ${allowed[0]} to match compatibility.`);
-        setTimeout(() => setCctWarning(''), 5000);
-      }
+    const validCct = getValidSelectionOrFirst(selectedCct, validCcts);
+    if (validCct !== selectedCct) {
+      setSelectedCct(validCct);
+    }
+
+    // 2. Compute new valid Drivers for this valid CCT + Model
+    const validDrivers = getCompatibleDrivers(
+      options.drivers,
+      product?.modelNumber,
+      validCct,
+      comprehensiveLogic
+    );
+
+    const validDriver = getValidSelectionOrFirst(selectedDriver, validDrivers);
+    if (validDriver !== selectedDriver) {
+      setSelectedDriver(validDriver);
     }
   };
 
   const handleCctSelect = (newCct: string) => {
     setSelectedCct(newCct);
-    const cleanCct = newCct.toLowerCase().trim();
-    const cctRule = comprehensiveLogic.cctDriverRules.find(r => 
-      r.isActive !== false && 
-      (r.cct.toLowerCase().trim() === cleanCct || cleanCct.includes(r.cct.toLowerCase().trim()))
+
+    // Compute new valid Drivers for this new CCT + Model
+    const validDrivers = getCompatibleDrivers(
+      options.drivers,
+      product?.modelNumber,
+      newCct,
+      comprehensiveLogic
     );
-    if (cctRule && cctRule.allowedDrivers && cctRule.allowedDrivers.length > 0) {
-      const isStillValid = cctRule.allowedDrivers.some(a => 
-        selectedDriver && (
-          selectedDriver.toLowerCase().trim() === a.toLowerCase().trim() ||
-          selectedDriver.toLowerCase().includes(a.toLowerCase().split(' ')[0]) ||
-          a.toLowerCase().includes(selectedDriver.toLowerCase().split(' ')[0])
-        )
-      );
-      if (!isStillValid) {
-        setSelectedDriver(cctRule.allowedDrivers[0] || '');
-        setCctWarning(`CCT set to ${newCct}. Driver automatically paired to ${cctRule.allowedDrivers[0]}.`);
-        setTimeout(() => setCctWarning(''), 5000);
-      }
+
+    const validDriver = getValidSelectionOrFirst(selectedDriver, validDrivers);
+    if (validDriver !== selectedDriver) {
+      setSelectedDriver(validDriver);
     }
   };
 
@@ -429,8 +383,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const showBodyColor = product.showBodyColorOption !== false && options.bodyColors.length > 0;
   const showReflector = product.showReflectorOption !== false && options.reflectorColors.length > 0;
   const showWattage = product.showWattageOption !== false && options.wattages.length > 0;
-  const showCct = product.showCctOption !== false && compatibleCcts.length > 0;
-  const showDriver = product.showDriverOption !== false && compatibleDrivers.length > 0;
+  const showCct = product.showCctOption !== false && options.ccts.length > 0;
+  const showDriver = product.showDriverOption !== false && options.drivers.length > 0;
 
   const isHousingMode = manufacturingMode === 'housing';
   const isSkdMode = manufacturingMode === 'skd';
@@ -445,14 +399,14 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
   const is3In1Selected = /3in1|multi/i.test(activeCct);
 
-  // Prefix naming: "Finish", "Complete SKD", or "Housing"
-  const supplyPrefix = isSkdMode ? 'Complete SKD' : (isHousingMode ? 'Housing' : 'Finish');
+  // Prefix naming: Strictly "Finish", "SKD", or "Housing"
+  const supplyPrefix: 'Finish' | 'SKD' | 'Housing' = isSkdMode ? 'SKD' : (isHousingMode ? 'Housing' : 'Finish');
 
   const activeSupplyTitle = isSkdMode
-    ? (settings.supplySkdTitle ? `${settings.supplySkdTitle} (Lacto Enterprise Surat)` : 'Complete SKD Kit (Lacto Enterprise Surat)')
+    ? (settings.supplySkdTitle ? `${settings.supplySkdTitle} (Lacto Enterprise Surat)` : 'SKD Kit (Lacto Enterprise Surat)')
     : isHousingMode
     ? (settings.supplyHousingTitle ? `${settings.supplyHousingTitle} (Lacto Enterprise Surat)` : 'ADC12 Die-Cast Housing Only (Lacto Enterprise Surat)')
-    : (settings.supplyFinishedTitle ? `${settings.supplyFinishedTitle} (HOC Light)` : 'Finished Ready Luminaire (HOC Light)');
+    : (settings.supplyFinishedTitle ? `${settings.supplyFinishedTitle} (HOC Light)` : 'Finish Ready Luminaire (HOC Light)');
 
   // Helper to ensure clean single variant without slash lists
   const cleanOption = (val?: string) => {
@@ -581,8 +535,27 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     }
     const cleanQty = Math.max(1, numQty);
 
-    // Clean single product line: supplyPrefix + Model + specs + qty + Pcs
-    const singleProductLine = `${supplyPrefix} ${cleanModel}${specPart} · ${cleanQty} Pcs`;
+    // Clean single product line: Format A (Standard Catalog)
+    // [ક્રમ]. [સપ્લાય ટાઈપ] [મોડલ નંબર] [વોટ્સ] [શેપ] [બોડી કલર] [રિફ્લેક્ટર] [CCT કલર] [ડ્રાઈવર] [ક્વોન્ટિટી][યુનિટ]
+    const singleProductLine = formatUniversalItemLine(
+      {
+        modelNumber: cleanModel,
+        wattage: showWattage ? activeWatt : undefined,
+        shape: showShape ? activeShape : undefined,
+        bodyColor: showBodyColor ? activeBody : undefined,
+        reflectorColor: showReflector ? activeReflector : undefined,
+        cct: !isHousingMode && showCct ? activeCct : undefined,
+        driverType: !isHousingMode && showDriver && !is3In1Selected ? activeDriver : undefined,
+        supplyType: supplyPrefix,
+        quantity: cleanQty,
+        unit: 'PCS'
+      },
+      {
+        index: 1,
+        includeIndex: true,
+        includeQuantity: true
+      }
+    );
 
     // Routing sales rep phone
     const routingRepMobile = 
@@ -614,13 +587,62 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           productId: product.id,
           selectedVariant: `${supplyPrefix}: ${cleanModel}${specPart}`,
           quantity: cleanQty,
-          orderInstructions: instructionNotes || undefined,
+          inquiryItems: [{
+            id: `item-${Date.now()}-1`,
+            isCustom: false,
+            supplyType: supplyPrefix,
+            itemType: supplyPrefix,
+            modelNumber: cleanModel,
+            wattage: showWattage ? cleanOption(activeWatt) : undefined,
+            shape: showShape ? cleanOption(activeShape) : undefined,
+            bodyColor: showBodyColor ? cleanOption(activeBody) : undefined,
+            reflectorColor: showReflector ? cleanOption(activeReflector) : undefined,
+            cct: !isHousingMode && showCct ? cleanOption(activeCct) : undefined,
+            driverType: !isHousingMode && showDriver && !is3In1Selected ? cleanOption(activeDriver) : undefined,
+            productName: product.name,
+            variant: formatUniversalItemLine({
+              supplyType: supplyPrefix,
+              modelNumber: cleanModel,
+              wattage: showWattage ? cleanOption(activeWatt) : undefined,
+              shape: showShape ? cleanOption(activeShape) : undefined,
+              bodyColor: showBodyColor ? cleanOption(activeBody) : undefined,
+              reflectorColor: showReflector ? cleanOption(activeReflector) : undefined,
+              cct: !isHousingMode && showCct ? cleanOption(activeCct) : undefined,
+              driverType: !isHousingMode && showDriver && !is3In1Selected ? cleanOption(activeDriver) : undefined,
+              quantity: cleanQty,
+              unit: 'PCS'
+            }, { includeIndex: false, includeQuantity: false }),
+            quantity: cleanQty,
+            unit: 'PCS',
+            status: 'active'
+          }],
           items: [{
             id: `item-${Date.now()}-1`,
-            modelNumber: product.modelNumber,
+            isCustom: false,
+            supplyType: supplyPrefix,
+            itemType: supplyPrefix,
+            modelNumber: cleanModel,
+            wattage: showWattage ? cleanOption(activeWatt) : undefined,
+            shape: showShape ? cleanOption(activeShape) : undefined,
+            bodyColor: showBodyColor ? cleanOption(activeBody) : undefined,
+            reflectorColor: showReflector ? cleanOption(activeReflector) : undefined,
+            cct: !isHousingMode && showCct ? cleanOption(activeCct) : undefined,
+            driverType: !isHousingMode && showDriver && !is3In1Selected ? cleanOption(activeDriver) : undefined,
             productName: product.name,
-            variant: `${supplyPrefix}: ${cleanModel}${specPart}`,
+            variant: formatUniversalItemLine({
+              supplyType: supplyPrefix,
+              modelNumber: cleanModel,
+              wattage: showWattage ? cleanOption(activeWatt) : undefined,
+              shape: showShape ? cleanOption(activeShape) : undefined,
+              bodyColor: showBodyColor ? cleanOption(activeBody) : undefined,
+              reflectorColor: showReflector ? cleanOption(activeReflector) : undefined,
+              cct: !isHousingMode && showCct ? cleanOption(activeCct) : undefined,
+              driverType: !isHousingMode && showDriver && !is3In1Selected ? cleanOption(activeDriver) : undefined,
+              quantity: cleanQty,
+              unit: 'PCS'
+            }, { includeIndex: false, includeQuantity: false }),
             quantity: cleanQty,
+            unit: 'PCS',
             status: 'active'
           }],
           message: `Product Detail Direct Order: ${singleProductLine}${instructionNotes ? ` · Instructions: ${instructionNotes}` : ''}`,
@@ -646,7 +668,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     window.open(url, '_blank', 'noopener,noreferrer');
 
     // Auto-reset configuration after WhatsApp share
-    setQuantity(10);
+    setQuantity('');
     setCustomInquiryInstructions('');
     setAddSuccessToast(`Order inquiry sent for Model ${product.modelNumber}!`);
     setTimeout(() => setAddSuccessToast(''), 4000);
@@ -985,7 +1007,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-extrabold text-xs">Complete SKD</span>
+                      <span className="font-extrabold text-xs">SKD</span>
                       <div className={`w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
                         manufacturingMode === 'skd' ? 'bg-amber-600 text-white' : 'border border-slate-300'
                       }`}>
@@ -1147,15 +1169,19 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                       </label>
                       <div className="relative">
                         <select
-                          value={isHousingMode ? 'Housing Only' : selectedCct}
-                          disabled={isHousingMode}
+                          value={isHousingMode ? 'Housing Only' : (compatibleCcts.length === 0 ? '' : selectedCct)}
+                          disabled={isHousingMode || compatibleCcts.length === 0}
                           onChange={(e) => handleCctSelect(e.target.value)}
-                          className={`w-full p-2 bg-slate-50 border rounded-xl font-semibold text-slate-900 focus:outline-hidden cursor-pointer appearance-none pr-6 text-xs disabled:opacity-50 ${
-                            !selectedCct ? 'border-amber-400 bg-amber-50/50' : 'border-slate-200 hover:border-amber-400'
+                          className={`w-full p-2 border rounded-xl font-semibold text-xs appearance-none pr-6 ${
+                            isHousingMode || compatibleCcts.length === 0
+                              ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-75'
+                              : (!selectedCct ? 'bg-amber-50/50 border-amber-400 text-slate-900 cursor-pointer hover:border-amber-400' : 'bg-slate-50 border-slate-200 text-slate-900 cursor-pointer hover:border-amber-400')
                           }`}
                         >
                           {isHousingMode ? (
                             <option value="Housing Only">Without LED</option>
+                          ) : compatibleCcts.length === 0 ? (
+                            <option value="" disabled>Blocked by Rule (Not Available)</option>
                           ) : (
                             <>
                               {!selectedCct && <option value="">-- Choose Compatible CCT --</option>}
@@ -1172,14 +1198,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     </div>
                   )}
 
-                  {/* Compatibility Alert Banner */}
-                  {cctWarning && (
-                    <div className="col-span-full p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs flex items-center gap-2 animate-in fade-in">
-                      <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-                      <span>{cctWarning}</span>
-                    </div>
-                  )}
-
                   {/* Driver */}
                   {showDriver && (
                     <div className="space-y-1">
@@ -1189,13 +1207,19 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                       </label>
                       <div className="relative">
                         <select
-                          value={isHousingMode ? 'Without Driver' : selectedDriver}
-                          disabled={isHousingMode}
+                          value={isHousingMode ? 'Without Driver' : (compatibleDrivers.length === 0 ? '' : selectedDriver)}
+                          disabled={isHousingMode || compatibleDrivers.length === 0}
                           onChange={(e) => setSelectedDriver(e.target.value)}
-                          className="w-full p-2 bg-slate-50 border border-slate-200 hover:border-amber-400 rounded-xl font-semibold text-slate-900 focus:outline-hidden cursor-pointer appearance-none pr-6 text-xs disabled:opacity-50"
+                          className={`w-full p-2 border rounded-xl font-semibold text-xs appearance-none pr-6 ${
+                            isHousingMode || compatibleDrivers.length === 0
+                              ? 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed opacity-75'
+                              : 'bg-slate-50 border-slate-200 text-slate-900 cursor-pointer hover:border-amber-400'
+                          }`}
                         >
                           {isHousingMode ? (
                             <option value="Without Driver">Without Driver</option>
+                          ) : compatibleDrivers.length === 0 ? (
+                            <option value="" disabled>Blocked by Rule (Not Available)</option>
                           ) : (
                             compatibleDrivers.map((drv, idx) => (
                               <option key={idx} value={drv}>{drv}</option>
@@ -1723,7 +1747,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
-                Complete SKD
+                SKD
               </button>
             )}
             {allowHousing && (
@@ -1832,12 +1856,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 </div>
               )}
 
-              {cctWarning && (
-                <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs flex items-center gap-1.5">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
-                  <span>{cctWarning}</span>
-                </div>
-              )}
+
 
               {showDriver && (
                 <div>
