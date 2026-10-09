@@ -223,10 +223,10 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
  * Formats an order/inquiry item into the universal single-space separated string.
  *
  * A) Standard Catalog Product:
- *    [ક્રમ]. [સપ્લાય ટાઈપ] [મોડલ નંબર] [વોટ્સ] [શેપ] [બોડી કલર] [રિફ્લેક્ટર] [CCT કલર] [ડ્રાઈવર] [ક્વોન્ટિટી][યુનિટ]
+ *    [#]. [Supply Type] [Model No] [Watts] [Shape] [Body Color] [Reflector] [CCT Color] [Driver] [Quantity][Unit]
  *
  * B) Custom / Non-Catalog Product:
- *    [ક્રમ]. [સપ્લાય ટાઈપ] [આઈટમનું નામ / ટેકનિકલ સ્પેસિફિકેશન] [ક્વોન્ટિટી][યુનિટ]
+ *    [#]. [Supply Type] [Item Name / Technical Specification] [Quantity][Unit]
  *
  * Omits any missing or blank attributes completely without leaving extra spaces or middle dots.
  */
@@ -391,4 +391,47 @@ export function parseUniversalItemLine(line: string): Partial<UniversalOrderItem
     quantity,
     unit
   };
+}
+
+/**
+ * Safely extracts genuine order/factory instructions, excluding raw auto-generated order-line lists.
+ * Auto-generated lists typically start with `#1` or `#1 [` or match raw order line lists.
+ */
+export function getCleanOrderInstructions(orderOrEnquiry?: any): string | undefined {
+  if (!orderOrEnquiry) return undefined;
+
+  const rawText = orderOrEnquiry.orderInstructions ||
+                  orderOrEnquiry.factoryInstructions ||
+                  orderOrEnquiry.shareInstructions ||
+                  orderOrEnquiry.notes;
+
+  const isRawOrderLineList = (text: string) => {
+    const trimmed = text.trim();
+    if (/^#1\s*(\[|\w+|-|\(|\d)/i.test(trimmed)) return true;
+    if (trimmed.includes('#1 ') && trimmed.includes('#2 ') && !trimmed.includes('📝 Instructions:')) return true;
+    if (trimmed.includes('· #2') && !trimmed.includes('📝 Instructions:')) return true;
+    if (trimmed.includes('Unlisted Factory Model') || trimmed.includes('CUSTOM-FACTORY-ORDER')) return true;
+    return false;
+  };
+
+  if (rawText && typeof rawText === 'string' && rawText.trim()) {
+    const trimmed = rawText.trim();
+    if (!isRawOrderLineList(trimmed)) {
+      return trimmed;
+    }
+  }
+
+  // If rawText was a line list or empty, attempt to extract explicit instructions from message
+  const msg = orderOrEnquiry.message;
+  if (msg && typeof msg === 'string') {
+    const match = msg.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
+    if (match && match[1] && match[1].trim()) {
+      const extracted = match[1].trim();
+      if (!isRawOrderLineList(extracted)) {
+        return extracted;
+      }
+    }
+  }
+
+  return undefined;
 }

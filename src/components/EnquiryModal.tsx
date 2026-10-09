@@ -4,6 +4,8 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { X, MessageSquare, Send, CheckCircle2, Phone, Mail, Building, MapPin, Hash, FileText, Box } from 'lucide-react';
 import { formatUniversalItemLine, normalizeSupplyType } from '../utils/universalOrderItemUtils';
 
+import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
+
 export const EnquiryModal: React.FC = () => {
   const { 
     isEnquiryModalOpen, 
@@ -17,6 +19,7 @@ export const EnquiryModal: React.FC = () => {
 
   const { currentUser, assignedRep } = useCustomerAuth();
 
+  const [sendWhatsapp, setSendWhatsapp] = useState(true);
   const [selectedProductId, setSelectedProductId] = useState<string>('');
   const [name, setName] = useState(currentUser?.fullName || '');
   const [phone, setPhone] = useState(currentUser?.mobile || '');
@@ -565,27 +568,24 @@ export const EnquiryModal: React.FC = () => {
                 )}
               </div>
 
-              {/* Action Buttons */}
-              <div className="pt-2 space-y-2">
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer"
-                  id="submit-whatsapp-enquiry-btn"
-                >
-                  <MessageSquare className="w-4 h-4 fill-white" />
-                  <span>Send Inquiry on WhatsApp</span>
-                </button>
+              {/* WhatsApp Toggle Option */}
+              <WhatsAppToggleCheckbox
+                checked={sendWhatsapp}
+                onChange={setSendWhatsapp}
+                label="Send WhatsApp Notification"
+              />
 
+              {/* Action Buttons */}
+              <div className="pt-1 space-y-2">
                 <button
                   type="button"
-                  onClick={handleOnlineSubmit}
+                  onClick={(e) => sendWhatsapp ? handleWhatsAppSubmit(e) : handleOnlineSubmit(e)}
                   disabled={submitting}
-                  className="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                  id="submit-online-quote-btn"
+                  className={`w-full py-3 px-4 ${sendWhatsapp ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-800'} text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all cursor-pointer`}
+                  id="submit-whatsapp-enquiry-btn"
                 >
-                  <Send className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Send Inquiry</span>
+                  {sendWhatsapp ? <MessageSquare className="w-4 h-4 fill-white" /> : <Send className="w-4 h-4 text-white" />}
+                  <span>{sendWhatsapp ? 'Send Inquiry on WhatsApp' : 'Submit Inquiry directly to CRM'}</span>
                 </button>
               </div>
             </form>

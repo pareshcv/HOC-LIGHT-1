@@ -296,7 +296,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
 
               {/* Photo / Shop Logo Upload (Optional) */}
               <PhotoUploadInput
-                label="Shop Logo / Customer Photo (શોપ લોગો / ફોટો)"
+                label="Shop Logo / Customer Photo"
                 subLabel="Upload client store logo or photo (Optional)"
                 value={formData.photoUrl}
                 onChange={(url) => setFormData({ ...formData, photoUrl: url })}

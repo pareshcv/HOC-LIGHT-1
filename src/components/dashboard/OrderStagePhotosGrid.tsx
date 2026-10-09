@@ -271,9 +271,6 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
               {photos.length} Total Photo{photos.length > 1 ? 's' : ''}
             </span>
           </div>
-          <span className="text-[11px] text-slate-500 font-medium">
-            Tap photo to open multi-photo swipeable gallery
-          </span>
         </div>
       )}
 

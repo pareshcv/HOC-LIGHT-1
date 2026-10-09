@@ -1745,7 +1745,7 @@ export const CrmManagementTab: React.FC = () => {
 
                 {/* Sales Rep Photo Upload */}
                 <PhotoUploadInput
-                  label="Representative Photo (સેલ્સ રિપ્રેઝન્ટેટિવ ફોટો)"
+                  label="Representative Photo"
                   subLabel="Upload profile photo (Optional)"
                   value={repForm.photoUrl}
                   onChange={(url) => setRepForm({ ...repForm, photoUrl: url })}
@@ -1926,7 +1926,7 @@ export const CrmManagementTab: React.FC = () => {
               <div className="space-y-3 bg-amber-50/60 p-4 rounded-2xl border border-amber-200">
                 <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-                  <span>4. Order Placement Access Rights (ઓર્ડર બનાવવાના અધિકારો)</span>
+                  <span>4. Order Placement Access Rights</span>
                 </span>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">

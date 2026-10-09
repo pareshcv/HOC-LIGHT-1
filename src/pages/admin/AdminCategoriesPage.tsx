@@ -122,13 +122,6 @@ export const AdminCategoriesPage: React.FC = () => {
 
       {/* Category List - Horizontally scrollable internally on mobile */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
-        {/* Mobile Swipe Notice Bar */}
-        <div className="sm:hidden px-4 py-2 bg-gradient-to-r from-amber-50 to-amber-100/60 border-b border-amber-200/60 flex items-center justify-between text-[11px] text-amber-900 font-semibold">
-          <span>👈 Scroll left/right inside to view all details & edit 👉</span>
-          <span className="font-bold text-[10px] bg-amber-300/80 px-2 py-0.5 rounded-full text-slate-950">
-            {categories.length} Total
-          </span>
-        </div>
 
         {/* Scrollable table container */}
         <div className="overflow-x-auto scrollbar-thin">

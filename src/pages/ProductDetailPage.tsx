@@ -8,6 +8,7 @@ import {
 } from '../constants/universalSpecs';
 import { formatUniversalItemLine, normalizeSupplyType } from '../utils/universalOrderItemUtils';
 import { getCompatibleCcts, getCompatibleDrivers, getValidSelectionOrFirst } from '../utils/compatibilityEngineUtils';
+import { WhatsAppToggleCheckbox } from '../components/common/WhatsAppToggleCheckbox';
 import { 
   ArrowLeft, 
   MessageSquare, 
@@ -170,6 +171,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   const [selectedCct, setSelectedCct] = useState<string>('');
   const [selectedDriver, setSelectedDriver] = useState<string>('');
   const [quantity, setQuantity] = useState<number | ''>('');
+  const [sendWhatsapp, setSendWhatsapp] = useState(true);
 
   // Dynamic Product Compatibility Rules (4-Tier Engine + Backward Compatible Legacy Rules)
   const [compatibilityRules, setCompatibilityRules] = useState<ProductCompatibilityRule[]>([]);
@@ -536,7 +538,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     const cleanQty = Math.max(1, numQty);
 
     // Clean single product line: Format A (Standard Catalog)
-    // [ક્રમ]. [સપ્લાય ટાઈપ] [મોડલ નંબર] [વોટ્સ] [શેપ] [બોડી કલર] [રિફ્લેક્ટર] [CCT કલર] [ડ્રાઈવર] [ક્વોન્ટિટી][યુનિટ]
+    // [#]. [Supply Type] [Model No] [Watts] [Shape] [Body Color] [Reflector] [CCT Color] [Driver] [Quantity][Unit]
     const singleProductLine = formatUniversalItemLine(
       {
         modelNumber: cleanModel,
@@ -664,13 +666,15 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
     const msg = msgLines.join('\n');
 
-    const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    if (sendWhatsapp) {
+      const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
 
-    // Auto-reset configuration after WhatsApp share
+    // Auto-reset configuration after submission
     setQuantity('');
     setCustomInquiryInstructions('');
-    setAddSuccessToast(`Order inquiry sent for Model ${product.modelNumber}!`);
+    setAddSuccessToast(`Order inquiry successfully registered into CRM for Model ${product.modelNumber}!`);
     setTimeout(() => setAddSuccessToast(''), 4000);
   };
 
@@ -1386,8 +1390,16 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     </p>
                   </div>
                 )}
+
+                {/* WhatsApp Notification Option */}
+                <WhatsAppToggleCheckbox
+                  checked={sendWhatsapp}
+                  onChange={setSendWhatsapp}
+                  label="Send WhatsApp Notification"
+                />
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Send WhatsApp Enquiry */}
+                  {/* Send WhatsApp / CRM Enquiry */}
                   {product.showWhatsAppButton !== false && (
                     <button
                       type="button"
@@ -1396,9 +1408,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                       className={`py-3.5 px-5 font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 shadow-md transition-all ${
                         isOrderingBlockedDueToRep
                           ? 'bg-slate-200 text-slate-500 cursor-not-allowed border border-slate-300'
-                          : 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer hover:scale-[1.01]'
+                          : sendWhatsapp
+                            ? 'bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer hover:scale-[1.01]'
+                            : 'bg-slate-900 hover:bg-slate-800 text-white cursor-pointer hover:scale-[1.01]'
                       }`}
-                      title={isOrderingBlockedDueToRep ? "Ordering paused due to inactive representative" : "Send WhatsApp trade inquiry with selected configuration and custom instructions"}
+                      title={isOrderingBlockedDueToRep ? "Ordering paused due to inactive representative" : "Submit trade inquiry with selected configuration"}
                     >
                       {isOrderingBlockedDueToRep ? (
                         <>
@@ -1407,8 +1421,8 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                         </>
                       ) : (
                         <>
-                          <MessageSquare className="w-5 h-5 fill-white shrink-0" />
-                          <span>Send Inquiry on WhatsApp</span>
+                          {sendWhatsapp ? <MessageSquare className="w-5 h-5 fill-white shrink-0" /> : <FileText className="w-5 h-5 text-amber-400 shrink-0" />}
+                          <span>{sendWhatsapp ? 'Send Inquiry on WhatsApp' : 'Submit Inquiry to CRM'}</span>
                         </>
                       )}
                     </button>

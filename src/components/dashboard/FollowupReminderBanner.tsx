@@ -195,7 +195,7 @@ export const FollowupReminderBanner: React.FC<FollowupReminderBannerProps> = ({
                         title="Mark follow-up done without moving stage"
                       >
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                        <span>Done (પૂર્ણ)</span>
+                        <span>Done</span>
                       </button>
 
                       <button

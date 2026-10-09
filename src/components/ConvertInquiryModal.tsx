@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { EnquiryRecord, OrderItem } from '../types';
+import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
 import { 
   X, 
   CheckCircle2, 
@@ -64,7 +65,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
   const [items, setItems] = useState<EditableInquiryItem[]>(initialItems);
   const [makePi, setMakePi] = useState<boolean>(false);
   const [piInstructions, setPiInstructions] = useState<string>(enquiry.inquiryPiInstructions || '');
-  const [factoryInstructions, setFactoryInstructions] = useState<string>(enquiry.shareInstructions || '');
+  const [factoryInstructions, setFactoryInstructions] = useState<string>(getCleanOrderInstructions(enquiry) || '');
   const [readyStockQty, setReadyStockQty] = useState<number>(0);
   const [deliveryTimeline, setDeliveryTimeline] = useState<number>(4);
   const [emergencyProduction, setEmergencyProduction] = useState<boolean>(false);

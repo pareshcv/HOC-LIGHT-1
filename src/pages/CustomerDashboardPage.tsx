@@ -3,6 +3,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { EnquiryRecord, OrderRecord, Product } from '../types';
+import { WhatsAppToggleCheckbox } from '../components/common/WhatsAppToggleCheckbox';
 import { 
   User, 
   Store, 
@@ -87,6 +88,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
   const [orderNotes, setOrderNotes] = useState('');
   const [orderSubmitting, setOrderSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState<string | null>(null);
+  const [sendWhatsapp, setSendWhatsapp] = useState(true);
 
   // Cancellation Request State
   const [cancelOrderId, setCancelOrderId] = useState<string | null>(null);
@@ -228,7 +230,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       if (res.ok) {
         setOrderSuccess(data.whatsappUrl || null);
         fetchUserData();
-        if (data.whatsappUrl) {
+        if (sendWhatsapp && data.whatsappUrl) {
           window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer');
         }
       } else {
@@ -1068,6 +1070,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                   />
                 </div>
 
+                <WhatsAppToggleCheckbox
+                  checked={sendWhatsapp}
+                  onChange={setSendWhatsapp}
+                  label="Send WhatsApp Notification"
+                />
+
                 <button
                   type="submit"
                   disabled={isOrderingBlockedDueToRep || orderSubmitting}
@@ -1128,7 +1136,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               <form onSubmit={handleProfileSave} className="space-y-4 text-xs">
                 {isEditingProfile ? (
                   <PhotoUploadInput
-                    label="Shop Logo / Profile Photo (શોપ લોગો / પ્રોફાઇલ ફોટો)"
+                    label="Shop Logo / Profile Photo"
                     subLabel="Upload store logo or profile photo (Optional)"
                     value={profileForm.photoUrl}
                     onChange={(url) => setProfileForm({ ...profileForm, photoUrl: url })}

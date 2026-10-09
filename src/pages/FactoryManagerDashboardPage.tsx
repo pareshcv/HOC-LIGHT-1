@@ -8,6 +8,7 @@ import {
   sortByOldestFirst 
 } from '../utils/pipelineDateUtils';
 import { getOrderUrgencyInfo, sortOrdersByUrgency, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
+import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { 
   Factory, 
@@ -77,16 +78,46 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     const matched = orders.find(o => 
       String(o.id).toLowerCase() === q || 
       String(o.masterOrderId).toLowerCase() === q ||
-      String((o as any).orderNumber || '').toLowerCase() === q
+      String((o as any).orderNumber || '').toLowerCase() === q ||
+      q.includes(String(o.id).toLowerCase()) ||
+      (o.masterOrderId && q.includes(String(o.masterOrderId).toLowerCase()))
     );
+
     if (matched) {
-      if (setCurrentView) {
-        setCurrentView('order-detail', matched.id);
+      const isNew = !matched.factoryDivision || matched.factoryStage === 'new_order';
+      const isProd = matched.factoryDivision === 'PRODUCTION_LINE' || matched.orderSource === 'PRODUCTION';
+      const isSkd = matched.factoryDivision === 'RAW_MATERIAL' || matched.orderSource === 'DIRECT_SKD';
+      const isComp = matched.orderStatus === 'completed' || matched.factoryStage === 'completed';
+
+      if (isNew) {
+        setActiveNavTab('new_orders');
+      } else if (isProd) {
+        setActiveNavTab('production_line');
+        setActiveProdStage('all');
+      } else if (isSkd) {
+        setActiveNavTab('skd_line');
+        setActiveSkdStage('all');
+      } else if (isComp) {
+        setActiveNavTab('completed');
       } else {
-        window.location.hash = `order-detail/${matched.id}`;
+        setActiveNavTab('all_orders');
       }
+
+      setSearchQuery(matched.masterOrderId || matched.id);
+      setCopyToast(`Order #${matched.masterOrderId || matched.id} located on dashboard`);
+      setTimeout(() => setCopyToast(''), 4000);
+
+      setTimeout(() => {
+        const el = document.getElementById(`order-card-${matched.id}`) || document.getElementById(`order-card-${matched.masterOrderId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('ring-4', 'ring-amber-400');
+          setTimeout(() => el.classList.remove('ring-4', 'ring-amber-400'), 3000);
+        }
+      }, 300);
     } else {
-      alert('Order not in your dashboard');
+      setCopyToast(`Order "${scannedText}" is not in your factory queue`);
+      setTimeout(() => setCopyToast(''), 4000);
     }
   };
 
@@ -565,6 +596,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               return (
                 <div
                   key={order.id}
+                  id={`order-card-${order.id}`}
                   className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden"
                 >
                   {/* Urgent Overlapping Stamp for active running orders */}
@@ -709,67 +741,110 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     </div>
                   </div>
 
-                  {/* Multi-Item Specifications Breakdown Matrix Table */}
+                  {/* Multi-Item Specifications Breakdown Matrix Table & Action Buttons */}
                   {(() => {
                     const isSkdOrder = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
 
+                    const matrixElement = (
+                      <OrderItemMatrixTable
+                        items={order.items || []}
+                        isSkdOrder={isSkdOrder}
+                        factoryDivision={order.factoryDivision}
+                        isAllocated={Boolean(order.factoryDivision)}
+                        hideMatrixTitle={true}
+                        headerAction={
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setInspectingOrder(order);
+                            }}
+                            className="px-2 sm:px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] sm:text-xs font-black rounded-lg flex items-center gap-1 sm:gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
+                            title="View complete specifications and order line items"
+                          >
+                            <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+                            <span className="whitespace-nowrap">Order Details</span>
+                          </button>
+                        }
+                      />
+                    );
+
+                    if (!order.factoryDivision) {
+                      return (
+                        <>
+                          {/* Desktop View: Item matrix on left (slightly smaller flex-1), Where to Send & Reject Order stacked on right */}
+                          <div className="hidden sm:flex sm:items-center sm:gap-3.5">
+                            <div className="flex-1 min-w-0">
+                              {matrixElement}
+                            </div>
+                            <div className="w-48 md:w-56 shrink-0 bg-slate-50/80 p-2.5 rounded-xl border border-slate-200/80 flex flex-col justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setRoutingOrder(order);
+                                  setSelectedDivision(order.orderSource === 'DIRECT_SKD' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
+                                  setRoutingNotes(order.factoryInstructions || '');
+                                }}
+                                className="w-full py-2.5 px-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
+                              >
+                                <Send className="w-4 h-4 shrink-0" />
+                                <span>Where to Send</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCancellingOrder(order);
+                                  setCancellationReason('');
+                                }}
+                                className="w-full py-2.5 px-3 bg-white hover:bg-rose-50 active:scale-[0.99] text-rose-700 hover:text-rose-800 border border-rose-300 font-bold text-xs sm:text-sm rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
+                              >
+                                <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                                <span>Reject Order</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          {/* Mobile View: Item matrix full width, 2 buttons side-by-side underneath (unchanged) */}
+                          <div className="block sm:hidden space-y-2">
+                            {matrixElement}
+                            <div className="pt-1.5 border-t border-slate-100">
+                              <div className="grid grid-cols-2 gap-2 w-full">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRoutingOrder(order);
+                                    setSelectedDivision(order.orderSource === 'DIRECT_SKD' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
+                                    setRoutingNotes(order.factoryInstructions || '');
+                                  }}
+                                  className="w-full py-2 px-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
+                                >
+                                  <Send className="w-4 h-4 shrink-0" />
+                                  <span>Where to Send</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCancellingOrder(order);
+                                    setCancellationReason('');
+                                  }}
+                                  className="w-full py-2 px-3 bg-white hover:bg-rose-50 active:scale-[0.99] text-rose-700 hover:text-rose-800 border border-rose-300 font-bold text-xs rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
+                                >
+                                  <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                                  <span>Reject Order</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </>
+                      );
+                    }
+
                     return (
                       <div>
-                        <OrderItemMatrixTable
-                          items={order.items || []}
-                          isSkdOrder={isSkdOrder}
-                          factoryDivision={order.factoryDivision}
-                          isAllocated={Boolean(order.factoryDivision)}
-                          hideMatrixTitle={true}
-                          headerAction={
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setInspectingOrder(order);
-                              }}
-                              className="px-2 sm:px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] sm:text-xs font-black rounded-lg flex items-center gap-1 sm:gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
-                              title="View complete specifications and order line items"
-                            >
-                              <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                              <span className="whitespace-nowrap">Order Details</span>
-                            </button>
-                          }
-                        />
+                        {matrixElement}
                       </div>
                     );
                   })()}
-
-                  {/* Action Bar for Unrouted New Orders: 2 equal-width modern buttons */}
-                  {!order.factoryDivision && (
-                    <div className="pt-1.5 border-t border-slate-100">
-                      <div className="grid grid-cols-2 gap-2 sm:gap-3 w-full">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRoutingOrder(order);
-                            setSelectedDivision(order.orderSource === 'DIRECT_SKD' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
-                            setRoutingNotes(order.factoryInstructions || '');
-                          }}
-                          className="w-full py-2 px-3 bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-700 hover:from-blue-500 hover:to-indigo-500 active:scale-[0.99] text-white font-black text-xs sm:text-sm rounded-xl shadow-xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
-                        >
-                          <Send className="w-4 h-4 shrink-0" />
-                          <span>Where to Send</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCancellingOrder(order);
-                            setCancellationReason('');
-                          }}
-                          className="w-full py-2 px-3 bg-white hover:bg-rose-50 active:scale-[0.99] text-rose-700 hover:text-rose-800 border border-rose-300 font-bold text-xs sm:text-sm rounded-xl shadow-2xs cursor-pointer flex items-center justify-center gap-1.5 transition-all"
-                        >
-                          <XCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                          <span>Reject Order</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
 
                   {/* If Order IS Diverted/Routed: The two big routing buttons are removed, and current department + edit button is shown */}
                   {order.factoryDivision && (
@@ -1181,16 +1256,20 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   </div>
 
                   {/* Instructions / Remarks */}
-                  {(inspectingOrder.factoryInstructions || inspectingOrder.shareInstructions || inspectingOrder.notes) && (
-                    <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
-                      <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
-                        Special Client & Factory Instructions
-                      </span>
-                      <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
-                        {inspectingOrder.factoryInstructions || inspectingOrder.shareInstructions || inspectingOrder.notes}
-                      </p>
-                    </div>
-                  )}
+                  {(() => {
+                    const cleanInst = getCleanOrderInstructions(inspectingOrder);
+                    if (!cleanInst) return null;
+                    return (
+                      <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
+                        <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
+                          Special Client & Factory Instructions
+                        </span>
+                        <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
+                          {cleanInst}
+                        </p>
+                      </div>
+                    );
+                  })()}
 
                   {/* Operations, Packing, Parcel & Bilty Photos Gallery */}
                   <OrderStagePhotosGrid 

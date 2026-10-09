@@ -7,6 +7,7 @@ import {
   isItemInSelectedMonth, 
   sortByOldestFirst 
 } from '../utils/pipelineDateUtils';
+import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
 import { 
   Wrench, 
   Factory, 
@@ -73,16 +74,29 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     const matched = orders.find(o => 
       String(o.id).toLowerCase() === q || 
       String(o.masterOrderId).toLowerCase() === q ||
-      String((o as any).orderNumber || '').toLowerCase() === q
+      String((o as any).orderNumber || '').toLowerCase() === q ||
+      q.includes(String(o.id).toLowerCase()) ||
+      (o.masterOrderId && q.includes(String(o.masterOrderId).toLowerCase()))
     );
+
     if (matched) {
-      if (setCurrentView) {
-        setCurrentView('order-detail', matched.id);
-      } else {
-        window.location.hash = `order-detail/${matched.id}`;
-      }
+      setActiveStage('all');
+      setActiveNavTab('all_orders');
+      setSearchQuery(matched.masterOrderId || matched.id);
+      setCopyToast(`Order #${matched.masterOrderId || matched.id} located on dashboard`);
+      setTimeout(() => setCopyToast(''), 4000);
+
+      setTimeout(() => {
+        const el = document.getElementById(`order-card-${matched.id}`) || document.getElementById(`order-card-${matched.masterOrderId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('ring-4', 'ring-amber-400');
+          setTimeout(() => el.classList.remove('ring-4', 'ring-amber-400'), 3000);
+        }
+      }, 300);
     } else {
-      alert('Order not in your dashboard');
+      setCopyToast(`Order "${scannedText}" is not in your production queue`);
+      setTimeout(() => setCopyToast(''), 4000);
     }
   };
 
@@ -755,7 +769,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 const isOrderCompleted = perfInfo.isCompleted;
 
                 return (
-                  <div key={order.id} className="p-2 sm:p-4 md:p-6 hover:bg-slate-50/60 transition-colors relative border-b border-slate-100 overflow-hidden">
+                  <div key={order.id} id={`order-card-${order.id}`} className="p-2 sm:p-4 md:p-6 hover:bg-slate-50/60 transition-colors relative border-b border-slate-100 overflow-hidden">
                     {/* Urgency Overlapping Stamp (Only for active running orders) */}
                     {!isOrderCompleted && (
                       <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
@@ -896,47 +910,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           />
                         </div>
 
-                        {/* QUANTITY RULE BREAKDOWN: Clear, distinct, verifiable metrics */}
-                        <div className="pt-2">
-                          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2 bg-slate-50 p-2.5 rounded-2xl border border-slate-200/60 text-center">
-                            <div className="p-1">
-                              <span className="block text-[9px] uppercase font-bold text-slate-400">Ordered Qty</span>
-                              <span className="text-xs font-black text-slate-900">{orderedQty}</span>
-                            </div>
-                            <div className="p-1 border-l border-slate-200/60">
-                              <span className="block text-[9px] uppercase font-bold text-blue-500">Ready Stock</span>
-                              <span className="text-xs font-black text-blue-700">{rQty}</span>
-                            </div>
-                            <div className="p-1 border-l border-slate-200/60">
-                              <span className="block text-[9px] uppercase font-bold text-orange-500">To Mfg Qty</span>
-                              <span className="text-xs font-black text-orange-700">{mQty}</span>
-                            </div>
-                            <div className="p-1 border-l border-slate-200/60">
-                              <span className="block text-[9px] uppercase font-bold text-cyan-600">Mat Issued</span>
-                              <span className="text-xs font-black text-cyan-700">{issuedQty}</span>
-                            </div>
-                            <div className="p-1 border-l border-slate-200/60">
-                              <span className="block text-[9px] uppercase font-bold text-purple-600">Produced</span>
-                              <span className="text-xs font-black text-purple-700">{producedQty}</span>
-                            </div>
-                            <div className="p-1 border-l border-slate-200/60">
-                              <span className="block text-[9px] uppercase font-bold text-indigo-600">QC Status</span>
-                              <span className="text-xs font-black text-indigo-700">{order.qcStatus || 'Pending'}</span>
-                            </div>
-                            <div className="p-1 border-l border-slate-200/60 bg-amber-500/10 rounded-lg">
-                              <span className="block text-[9px] uppercase font-bold text-amber-800">Deliverable</span>
-                              <span className="text-xs font-black text-amber-900">{deliverableQty}</span>
-                            </div>
-                          </div>
-
-                          {/* Attached Operations, Packing & Parcel Photos */}
-                          <OrderStagePhotosGrid 
-                            order={order} 
-                            variant="compact" 
-                            showTitle={false} 
-                            className="pt-1"
-                          />
-                        </div>
+                        {/* Attached Operations, Packing & Parcel Photos */}
+                        <OrderStagePhotosGrid 
+                          order={order} 
+                          variant="compact" 
+                          showTitle={false} 
+                          className="pt-2"
+                        />
                       </div>
 
                       {/* Right: Stage-Specific Action Buttons */}
@@ -2061,16 +2041,20 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               })()}
 
               {/* Special Instructions */}
-              {(inspectingOrder.factoryInstructions || inspectingOrder.shareInstructions || inspectingOrder.notes) && (
-                <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
-                  <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
-                    Special Operations Instructions
-                  </span>
-                  <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
-                    {inspectingOrder.factoryInstructions || inspectingOrder.shareInstructions || inspectingOrder.notes}
-                  </p>
-                </div>
-              )}
+              {(() => {
+                const cleanInst = getCleanOrderInstructions(inspectingOrder);
+                if (!cleanInst) return null;
+                return (
+                  <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
+                    <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
+                      Special Operations Instructions
+                    </span>
+                    <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
+                      {cleanInst}
+                    </p>
+                  </div>
+                );
+              })()}
 
               {/* All Packing, Parcel, Bilty & Production Photos Grid */}
               <OrderStagePhotosGrid 

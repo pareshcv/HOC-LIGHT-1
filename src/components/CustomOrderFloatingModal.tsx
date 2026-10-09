@@ -24,6 +24,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { formatUniversalItemLine, normalizeSupplyType, SUPPLY_TYPES, DEFAULT_UNITS, SupplyType } from '../utils/universalOrderItemUtils';
+import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
 
 export interface OrderLineItem {
   id: string;
@@ -82,10 +83,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const isAdminLoggedIn = Boolean(isAdminAuthenticated || adminUser || role === 'admin' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token')));
   const isAnyUserLoggedIn = isCustomerLoggedIn || isRepLoggedIn || isAdminLoggedIn || Boolean(isAuthenticated) || Boolean(isMemberAuthenticated);
 
+  const [sendWhatsapp, setSendWhatsapp] = useState(true);
   const [isOpen, setIsOpen] = useState(false);
   const [isCartMode, setIsCartMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submittingAction, setSubmittingAction] = useState<'crm' | 'factory' | 'cart' | null>(null);
+  const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -209,22 +212,24 @@ export const CustomOrderFloatingModal: React.FC = () => {
   }, [isAnyUserLoggedIn, openAuthModal]);
 
   // Tabbed Order Lines (Sequence: # -> Supply Type [Finish, SKD, Housing] -> Description -> Quantity -> Unit)
-  const createDefaultRow = (id: string, supplyType: SupplyType = 'Finish'): OrderLineItem => ({
+  const createDefaultRow = (id: string, supplyType: SupplyType | '' = ''): OrderLineItem => ({
     id,
-    supplyType,
+    supplyType: supplyType as any,
     description: '',
     quantity: '',
     unit: 'PCS'
   });
 
   const initialRows: OrderLineItem[] = [
-    createDefaultRow('1', 'Finish'),
-    createDefaultRow('2', 'SKD'),
-    createDefaultRow('3', 'Housing')
+    createDefaultRow('1', ''),
+    createDefaultRow('2', ''),
+    createDefaultRow('3', '')
   ];
 
   const [orderRows, setOrderRows] = useState<OrderLineItem[]>(initialRows);
   const [shareInstructions, setShareInstructions] = useState('');
+  const [deliveryTimeline, setDeliveryTimeline] = useState<number>(4);
+  const [emergencyProduction, setEmergencyProduction] = useState<boolean>(false);
 
   // Rep / Admin client management
   const [clientType, setClientType] = useState<'existing' | 'unregistered'>('existing');
@@ -295,7 +300,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   const handleAddRow = () => {
     const newId = String(Date.now() + Math.random());
-    setOrderRows(prev => [...prev, createDefaultRow(newId, 'Finish')]);
+    setOrderRows(prev => [...prev, createDefaultRow(newId, '')]);
   };
 
   const handleRemoveRow = (id: string) => {
@@ -305,9 +310,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   const resetForm = () => {
     setOrderRows([
-      createDefaultRow('1', 'Finish'),
-      createDefaultRow('2', 'SKD'),
-      createDefaultRow('3', 'Housing')
+      createDefaultRow('1', ''),
+      createDefaultRow('2', ''),
+      createDefaultRow('3', '')
     ]);
     setUnregisteredName('');
     setUnregisteredShop('');
@@ -315,10 +320,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
     setUnregisteredCity('');
     setUnregisteredAddress('');
     setShareInstructions('');
+    setDeliveryTimeline(4);
+    setEmergencyProduction(false);
     setInquiryPiRequired(false);
     setInquiryPiInstructions('');
     setCustomerSearchQuery('');
     setIsSelectingCustomer(false);
+    setShowSlaPriorityPopup(false);
     setSuccessMessage(null);
     setErrorMessage(null);
     setSubmittingAction(null);
@@ -339,16 +347,16 @@ export const CustomOrderFloatingModal: React.FC = () => {
   );
 
   // Compile formatted multi-row order string according to Format B (Custom Items):
-  // [ક્રમ]. [સપ્લાય ટાઈપ] [આઈટમનું નામ / ટેકનિકલ સ્પેસિફિકેશન] [ક્વોન્ટિટી][યુનિટ]
+  // [#]. [Supply Type] [Item Name / Technical Specification] [Quantity][Unit]
   const getCompiledOrderLines = () => {
     const validRows = orderRows.filter(r => r.description.trim().length > 0);
     return validRows.map((row, index) => {
-      const supplyType = row.supplyType || 'Finish';
+      const supplyPrefix = row.supplyType ? `${row.supplyType} ` : '';
       const desc = row.description.trim();
       const rawQty = parseInt(row.quantity.replace(/[^0-9]/g, ''), 10);
       const qty = !isNaN(rawQty) && rawQty > 0 ? rawQty : 1;
       const unit = row.unit || 'PCS';
-      return `${index + 1}. ${supplyType} ${desc} ${qty}${unit}`;
+      return `${index + 1}. ${supplyPrefix}${desc} ${qty}${unit}`;
     }).join('\n');
   };
 
@@ -430,7 +438,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
         status: 'pending',
         shareInstructions: shareInstructions.trim() || undefined,
         inquiryPiRequired,
-        inquiryPiInstructions: inquiryPiRequired ? inquiryPiInstructions.trim() : undefined
+        inquiryPiInstructions: inquiryPiRequired ? inquiryPiInstructions.trim() : undefined,
+        deliveryTimeline: Number(deliveryTimeline),
+        emergencyProduction: Boolean(emergencyProduction)
       };
 
       if (isCustomerLoggedIn) {
@@ -551,8 +561,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
         shareInstructions: shareInstructions.trim() || undefined,
         notes: shareInstructions.trim() || undefined,
         readyStockQty: 0,
-        deliveryTimeline: 4,
-        emergencyProduction: false,
+        deliveryTimeline: Number(deliveryTimeline),
+        emergencyProduction: Boolean(emergencyProduction),
         createdBy: repObj?.name || adminUser?.name || 'Sales Representative',
         createdRole: isAdminLoggedIn ? 'admin' : 'sales_rep'
       };
@@ -690,21 +700,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   <PackagePlus className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-black text-sm sm:text-base text-white tracking-tight flex items-center gap-2">
-                    <span>
-                      {isCartMode 
-                        ? 'Add Custom Factory Items to Cart' 
-                        : (isRepLoggedIn || isAdminLoggedIn ? 'Factory Order & Inquiry Portal' : 'Place Custom Factory Order')}
-                    </span>
-                    <span className="text-[10px] bg-amber-400/20 text-amber-400 border border-amber-400/30 px-2 py-0.5 rounded-full font-bold">
-                      Finish • SKD • Housing
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <h3 className="font-black text-sm sm:text-base text-white tracking-tight">
                     {isCartMode 
-                      ? 'Configure Finish, SKD, or Housing items to add directly into your cart' 
-                      : 'Place direct factory orders or register inquiries with exact supply mode & technical specs'}
-                  </p>
+                      ? 'Add Custom Factory Items to Cart' 
+                      : (isRepLoggedIn || isAdminLoggedIn ? 'Factory Order & Inquiry Portal' : 'Place Custom Factory Order')}
+                  </h3>
                 </div>
               </div>
               <button 
@@ -761,26 +761,26 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           setClientType('existing');
                           setIsSelectingCustomer(false);
                         }}
-                        className={`p-2.5 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        className={`p-2 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                           clientType === 'existing'
                             ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs'
                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
                         <Store className="w-3.5 h-3.5" />
-                        <span>Existing Registered Customer</span>
+                        <span>Existing Customer</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setClientType('unregistered')}
-                        className={`p-2.5 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        className={`p-2 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                           clientType === 'unregistered'
                             ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs'
                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
                         <User className="w-3.5 h-3.5" />
-                        <span>Unregistered / Walk-in Client</span>
+                        <span>Walk-in Client</span>
                       </button>
                     </div>
                   </div>
@@ -833,7 +833,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                             <input
                               type="text"
-                              placeholder="Search shop, name, mobile, city..."
+                              placeholder=""
                               value={customerSearchQuery}
                               onChange={(e) => setCustomerSearchQuery(e.target.value)}
                               className="w-full pl-9 pr-3 py-2 bg-white text-xs border border-slate-300 rounded-xl outline-none focus:ring-1 focus:ring-amber-500"
@@ -884,7 +884,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             type="text"
                             value={unregisteredShop}
                             onChange={(e) => setUnregisteredShop(e.target.value)}
-                            placeholder="e.g. Royal Electrical Traders"
+                            placeholder=""
                             className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
@@ -896,7 +896,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             type="text"
                             value={unregisteredName}
                             onChange={(e) => setUnregisteredName(e.target.value)}
-                            placeholder="e.g. Ramesh Patel"
+                            placeholder=""
                             className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
@@ -909,7 +909,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             maxLength={10}
                             value={unregisteredMobile}
                             onChange={(e) => setUnregisteredMobile(e.target.value.replace(/[^0-9]/g, ''))}
-                            placeholder="98XXXXXXXX"
+                            placeholder=""
                             className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
@@ -921,7 +921,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             type="text"
                             value={unregisteredCity}
                             onChange={(e) => setUnregisteredCity(e.target.value)}
-                            placeholder="e.g. Surat / Ring Road"
+                            placeholder=""
                             className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
@@ -949,16 +949,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 </div>
               )}
 
-              {/* SECTION B: UNIFIED ORDER LINES TABLE (EXACT SAME FIELDS IN BOTH PLACES) */}
-              {/* Fields: ક્રમ (#) -> સપ્લાય ટાઈપ (Finish / SKD / Housing) -> આઈટમનું નામ / ટેકનિકલ સ્પેસિફિકેશન -> ક્વોન્ટિટી -> યુનિટ */}
+              {/* SECTION B: UNIFIED ORDER LINES TABLE */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <label className="block text-xs font-black text-slate-900 uppercase tracking-wider">
                     Order Lines & Item Specifications <span className="text-red-500">*</span>
                   </label>
-                  <span className="text-[11px] text-slate-500">
-                    Finish • SKD • Housing
-                  </span>
                 </div>
 
                 {/* Table Header */}
@@ -995,19 +991,22 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         )}
                       </div>
 
-                      {/* 2. Supply Type Selector (Finish / SKD / Housing) */}
-                      <div className="w-full sm:w-32 shrink-0">
+                      {/* 2. Supply Type Selector */}
+                      <div className="w-full sm:w-36 shrink-0">
                         <select
-                          value={row.supplyType}
-                          onChange={(e) => handleRowChange(row.id, 'supplyType', normalizeSupplyType(e.target.value))}
-                          className={`w-full px-2.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider border cursor-pointer transition-colors ${
+                          value={row.supplyType || ''}
+                          onChange={(e) => handleRowChange(row.id, 'supplyType', e.target.value)}
+                          className={`w-full px-2.5 py-2 rounded-xl text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
                             row.supplyType === 'SKD'
-                              ? 'bg-blue-50 text-blue-900 border-blue-300 focus:ring-1 focus:ring-blue-500'
+                              ? 'bg-blue-50 text-blue-900 border-blue-300 font-black focus:ring-1 focus:ring-blue-500'
                               : row.supplyType === 'Housing'
-                              ? 'bg-amber-50 text-amber-950 border-amber-300 focus:ring-1 focus:ring-amber-500'
-                              : 'bg-emerald-50 text-emerald-950 border-emerald-300 focus:ring-1 focus:ring-emerald-500'
+                              ? 'bg-amber-50 text-amber-950 border-amber-300 font-black focus:ring-1 focus:ring-amber-500'
+                              : row.supplyType === 'Finish'
+                              ? 'bg-emerald-50 text-emerald-950 border-emerald-300 font-black focus:ring-1 focus:ring-emerald-500'
+                              : 'bg-white text-slate-600 border-slate-300 font-semibold focus:ring-1 focus:ring-amber-500'
                           }`}
                         >
+                          <option value="">-- Select Type --</option>
                           <option value="Finish">Finish</option>
                           <option value="SKD">SKD</option>
                           <option value="Housing">Housing</option>
@@ -1020,8 +1019,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           type="text"
                           value={row.description}
                           onChange={(e) => handleRowChange(row.id, 'description', e.target.value)}
-                          placeholder={`Item ${idx + 1}: Name / technical specs (e.g. 12W COB Downlight Isolated)`}
-                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium"
+                          placeholder=""
+                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium"
                         />
                       </div>
 
@@ -1067,7 +1066,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   ))}
                 </div>
 
-                {/* + Add More Item Button (Available in both places) */}
+                {/* + Add More Item Button */}
                 <div className="pt-1 flex items-center justify-between">
                   <button
                     type="button"
@@ -1096,9 +1095,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
                     <textarea
                       value={shareInstructions}
                       onChange={(e) => setShareInstructions(e.target.value)}
-                      placeholder="Add specific factory production notes, packaging preferences, preferred transport LR, or urgent dispatch instructions..."
+                      placeholder=""
                       rows={2}
-                      className="w-full px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:ring-1 focus:ring-amber-500 outline-none resize-none shadow-2xs"
+                      className="w-full px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs text-slate-900 focus:ring-1 focus:ring-amber-500 outline-none resize-none shadow-2xs"
                     />
                   </div>
                 )}
@@ -1106,30 +1105,25 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 {/* Commercial Estimate PI Checkbox */}
                 {!isCartMode && (
                   <div className="mt-2 p-3 bg-blue-50/80 border border-blue-200 rounded-2xl space-y-2 shadow-2xs">
-                    <label className="flex items-start gap-2.5 cursor-pointer">
+                    <label className="flex items-center gap-2.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={inquiryPiRequired}
                         onChange={(e) => setInquiryPiRequired(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
+                        className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
                       />
-                      <div>
-                        <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
-                          <FileText className="w-3.5 h-3.5 text-blue-600" />
-                          Request Estimate PI / Commercial Proforma Invoice from Accounting
-                        </span>
-                        <span className="text-[11px] text-slate-600 block mt-0.5">
-                          Sends inquiry to Accounting "Inquiry PI Pending" & Sales Rep "New Inquiry".
-                        </span>
-                      </div>
+                      <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+                        <FileText className="w-3.5 h-3.5 text-blue-600" />
+                        Request Proforma Invoice
+                      </span>
                     </label>
                     {inquiryPiRequired && (
                       <input
                         type="text"
                         value={inquiryPiInstructions}
                         onChange={(e) => setInquiryPiInstructions(e.target.value)}
-                        placeholder="Optional PI instructions: custom rates per model, advance terms, or GST notes..."
-                        className="w-full px-3 py-1.5 bg-white border border-blue-300 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:ring-1 focus:ring-blue-500 outline-none"
+                        placeholder=""
+                        className="w-full px-3 py-1.5 bg-white border border-blue-300 rounded-xl text-xs text-slate-900 focus:ring-1 focus:ring-blue-500 outline-none"
                       />
                     )}
                   </div>
@@ -1164,17 +1158,19 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         </>
                       )}
                     </button>
-                    <p className="text-[11px] text-slate-500 text-center">
-                      All item lines with Finish, SKD, or Housing will be added directly into your cart.
-                    </p>
                   </div>
                 ) : isCustomerLoggedIn ? (
                   /* Mode 2: Customer Standalone - Send Inquiry to Sales Rep */
-                  <div className="space-y-2">
+                  <div className="space-y-2.5">
+                    <WhatsAppToggleCheckbox
+                      checked={sendWhatsapp}
+                      onChange={setSendWhatsapp}
+                      label="Send WhatsApp Notification"
+                    />
                     <button
                       type="button"
                       disabled={isOrderingBlockedDueToRep || loading || orderRows.every(r => !r.description.trim())}
-                      onClick={() => handleSubmitToCrm(true)}
+                      onClick={() => handleSubmitToCrm(sendWhatsapp)}
                       className={`w-full py-3.5 px-6 font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 shadow-lg transition-all ${
                         isOrderingBlockedDueToRep
                           ? 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed shadow-none'
@@ -1189,65 +1185,151 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       ) : (
                         <>
                           <MessageSquare className="w-4 h-4 fill-slate-950" />
-                          <span>{loading ? 'Submitting Order...' : 'Send Inquiry to Sales Representative (WhatsApp & CRM)'}</span>
+                          <span>{loading ? 'Submitting Order...' : sendWhatsapp ? 'Send Inquiry to Sales Representative' : 'Send Inquiry (CRM Only)'}</span>
                         </>
                       )}
                     </button>
                   </div>
                 ) : (
-                  /* Mode 3: Sales Rep & Admin - UNIFIED SINGLE BUTTON AREA WITH DUAL CLEAR OPTIONS */
+                  /* Mode 3: Sales Rep & Admin - UNIFIED DUAL BUTTON AREA (SIDE BY SIDE ON MOBILE) */
                   <div className="space-y-2.5">
-                    <div className="text-[11px] font-bold text-slate-600 flex items-center gap-1.5">
-                      <span>Select Action for Sales Rep / Admin:</span>
-                    </div>
+                    <WhatsAppToggleCheckbox
+                      checked={sendWhatsapp}
+                      onChange={setSendWhatsapp}
+                      label="Send WhatsApp Notification"
+                    />
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {/* Option 1: Send to CRM Dashboard (New Inquiry) */}
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                      {/* Option 1: Send to CRM */}
                       <button
                         type="button"
                         disabled={loading || orderRows.every(r => !r.description.trim())}
-                        onClick={() => handleSubmitToCrm(true)}
-                        className="p-3.5 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:to-slate-700 text-white font-extrabold text-xs rounded-2xl flex flex-col items-start gap-1 transition-all cursor-pointer shadow-md border border-slate-700 disabled:opacity-50 text-left group"
-                        title="Log as New Inquiry in Sales Rep CRM Dashboard"
+                        onClick={() => handleSubmitToCrm(sendWhatsapp)}
+                        className="py-3 px-3 sm:p-3.5 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:to-slate-700 text-white font-extrabold text-xs rounded-2xl flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md border border-slate-700 disabled:opacity-50 text-center"
+                        title="Send to CRM"
                       >
-                        <div className="flex items-center justify-between w-full">
-                          <div className="flex items-center gap-2 text-amber-400">
-                            <Send className="w-4 h-4" />
-                            <span className="font-black text-xs text-white">Send to CRM Dashboard</span>
-                          </div>
-                          <span className="text-[10px] bg-amber-400/20 text-amber-300 px-2 py-0.5 rounded-full font-bold">
-                            New Inquiry
-                          </span>
-                        </div>
-                        <span className="text-[11px] text-slate-300 mt-0.5">
-                          {submittingAction === 'crm' ? 'Sending...' : 'Logs as New Inquiry in Rep Dashboard & opens WhatsApp'}
-                        </span>
+                        <Send className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span className="font-black text-xs text-white truncate">Send to CRM</span>
                       </button>
 
-                      {/* Option 2: Place Direct Factory Order (Factory Head Dashboard) */}
+                      {/* Option 2: Place Direct Order */}
                       <button
                         type="button"
                         disabled={loading || orderRows.every(r => !r.description.trim())}
-                        onClick={handlePlaceDirectFactoryOrder}
-                        className="p-3.5 bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-700 hover:from-blue-600 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl flex flex-col items-start gap-1 transition-all cursor-pointer shadow-lg shadow-blue-900/30 border border-blue-500/40 disabled:opacity-50 text-left group"
-                        title="Send Directly to Factory Head Dashboard as Confirmed Factory Order"
+                        onClick={() => {
+                          if (validateInputs()) {
+                            setShowSlaPriorityPopup(true);
+                          }
+                        }}
+                        className="py-3 px-3 sm:p-3.5 bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-700 hover:from-blue-600 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-lg shadow-blue-900/30 border border-blue-500/40 disabled:opacity-50 text-center"
+                        title="Place Direct Order"
                       >
-                        <div className="flex items-center justify-between w-full">
-                          <div className="flex items-center gap-2 text-blue-200">
-                            <Factory className="w-4 h-4 text-cyan-300" />
-                            <span className="font-black text-xs text-white">Place Direct Factory Order</span>
-                          </div>
-                          <span className="text-[10px] bg-cyan-400/20 text-cyan-300 px-2 py-0.5 rounded-full font-bold">
-                            Factory Head
-                          </span>
-                        </div>
-                        <span className="text-[11px] text-blue-100 mt-0.5">
-                          {submittingAction === 'factory' ? 'Processing...' : 'Directly forwards to Factory Head pipeline for production'}
-                        </span>
+                        <Factory className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                        <span className="font-black text-xs text-white truncate">Place Direct Order</span>
                       </button>
                     </div>
                   </div>
                 )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3. SLA & EMERGENCY PRIORITY POPUP MODAL (Triggers when clicking 'Place Direct Factory Order') */}
+      {showSlaPriorityPopup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-xs animate-in fade-in duration-150">
+          <div 
+            className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-amber-300 flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Popup Header */}
+            <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black shadow-md shrink-0">
+                  <Factory className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-black text-sm text-white tracking-tight">
+                    Select Delivery Timeline & Emergency Priority
+                  </h3>
+                  <p className="text-[11px] text-amber-400 font-semibold">
+                    Direct Factory Dispatch Options
+                  </p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setShowSlaPriorityPopup(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Popup Body */}
+            <div className="p-5 space-y-4">
+              {/* Delivery Timeline SLA Dropdown */}
+              <div className="space-y-1.5 bg-amber-50/80 border border-amber-200/90 rounded-2xl p-3.5">
+                <label className="text-xs font-black text-slate-900 block uppercase tracking-wider">
+                  Select Delivery Timeline SLA (Days)
+                </label>
+                <select
+                  value={deliveryTimeline}
+                  onChange={(e) => setDeliveryTimeline(Number(e.target.value))}
+                  className="w-full p-2.5 bg-white border border-amber-300 rounded-xl text-xs font-bold text-slate-900 focus:ring-2 focus:ring-amber-500 outline-none cursor-pointer shadow-2xs"
+                >
+                  <option value={0}>0 Days (Deliver TODAY - Very Urgent) 🚨</option>
+                  <option value={1}>1 Day (Deliver TOMORROW - Very Urgent) ⚡</option>
+                  <option value={2}>2 Days (Deliver Day After Tomorrow)</option>
+                  <option value={3}>3 Days (Deliver in 3 Days)</option>
+                  <option value={4}>4 Days (4 Days - Standard Factory SLA) [Default]</option>
+                  <option value={5}>5 Days (Deliver in 5 Days)</option>
+                  <option value={7}>7 Days (Deliver in 7 Days)</option>
+                  <option value={10}>10 Days (Deliver in 10 Days)</option>
+                </select>
+                <p className="text-[10px] text-amber-900 font-medium italic">
+                  Default factory SLA is 4 Days. Select 0 or 1 Day for urgent project dispatches.
+                </p>
+              </div>
+
+              {/* Emergency Production Priority Checkbox */}
+              <div className="p-3.5 bg-red-50/80 border border-red-200 rounded-2xl flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  id="popup_emergency_priority"
+                  checked={emergencyProduction}
+                  onChange={(e) => setEmergencyProduction(e.target.checked)}
+                  className="w-4 h-4 rounded text-red-600 focus:ring-red-500 border-red-300 cursor-pointer mt-0.5"
+                />
+                <label htmlFor="popup_emergency_priority" className="text-xs font-bold text-slate-900 cursor-pointer select-none">
+                  <span className="text-red-600 font-black block">🚨 EMERGENCY PRODUCTION PRIORITY</span>
+                  <span className="text-[11px] text-slate-600 font-medium block mt-0.5 leading-snug">
+                    Mark order with urgent priority stamp to bypass standard production queue in Factory Head Dashboard.
+                  </span>
+                </label>
+              </div>
+
+              {/* Actions in Popup */}
+              <div className="pt-2 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setShowSlaPriorityPopup(false)}
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={async () => {
+                    setShowSlaPriorityPopup(false);
+                    await handlePlaceDirectFactoryOrder();
+                  }}
+                  className="px-5 py-2.5 bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-700 hover:from-blue-600 hover:to-indigo-500 text-white font-extrabold text-xs rounded-xl flex items-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <Factory className="w-4 h-4 text-cyan-300" />
+                  <span>{loading ? 'Processing...' : 'Send Direct to Factory'}</span>
+                </button>
               </div>
             </div>
           </div>

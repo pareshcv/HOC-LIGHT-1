@@ -6,6 +6,7 @@ import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
+import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { 
@@ -1043,19 +1044,23 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         </div>
 
         {/* SPECIAL PRODUCTION, PACKAGING & DISPATCH INSTRUCTIONS */}
-        {(order.shareInstructions || order.notes) && (
-          <div className="bg-amber-50 border border-amber-200 p-4 sm:p-5 rounded-2xl flex items-start gap-3 shadow-xs">
-            <FileText className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-            <div className="flex-1 min-w-0">
-              <h3 className="font-extrabold text-sm text-amber-900 uppercase tracking-wide">
-                Customer & Sales Rep Special Instructions
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-800 mt-1 whitespace-pre-line leading-relaxed font-medium">
-                {order.shareInstructions || order.notes}
-              </p>
+        {(() => {
+          const cleanInst = getCleanOrderInstructions(order);
+          if (!cleanInst) return null;
+          return (
+            <div className="bg-amber-50 border border-amber-200 p-4 sm:p-5 rounded-2xl flex items-start gap-3 shadow-xs">
+              <FileText className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <h3 className="font-extrabold text-sm text-amber-900 uppercase tracking-wide">
+                  Customer & Sales Rep Special Instructions
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-800 mt-1 whitespace-pre-line leading-relaxed font-medium">
+                  {cleanInst}
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* ORDER ITEMS & MODELS TABLE */}
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
@@ -1146,7 +1151,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   return (
                     <tr>
                       <td colSpan={4} className="p-3 text-slate-700 font-extrabold text-left uppercase tracking-wider">
-                        Total Sum Compilation (કુલ બિલિંગ સરવાળો):
+                        Total Sum Compilation:
                       </td>
                       <td className="p-3 font-mono font-bold text-right text-slate-900">
                         {sumOrdered} pcs

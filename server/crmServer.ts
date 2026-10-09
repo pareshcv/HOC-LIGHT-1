@@ -3392,9 +3392,66 @@ export function createCrmRouter(
       piRequired: isPiRequired,
       piStatus: isPiRequired ? 'PI_PENDING' : 'PI_NOT_REQUIRED',
       piInstructions: isPiRequired ? (piInstructions ? String(piInstructions).trim() : '') : undefined,
-      factoryInstructions: factoryInstructions ? String(factoryInstructions).trim() : undefined,
-      shareInstructions: shareInstructions ? String(shareInstructions).trim() : undefined,
-      notes: notes || factoryInstructions || shareInstructions || enquiry.message,
+      factoryInstructions: (() => {
+        const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
+        const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
+        const cleanNote = notes ? String(notes).trim() : undefined;
+        const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
+
+        if (cleanFact && !isLineList(cleanFact)) return cleanFact;
+        if (cleanShare && !isLineList(cleanShare)) return cleanShare;
+        if (cleanNote && !isLineList(cleanNote)) return cleanNote;
+        if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
+        if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
+
+        if (enquiry.message) {
+          const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
+          if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
+            return match[1].trim();
+          }
+        }
+        return undefined;
+      })(),
+      shareInstructions: (() => {
+        const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
+        const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
+        const cleanNote = notes ? String(notes).trim() : undefined;
+        const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
+
+        if (cleanShare && !isLineList(cleanShare)) return cleanShare;
+        if (cleanFact && !isLineList(cleanFact)) return cleanFact;
+        if (cleanNote && !isLineList(cleanNote)) return cleanNote;
+        if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
+        if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
+
+        if (enquiry.message) {
+          const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
+          if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
+            return match[1].trim();
+          }
+        }
+        return undefined;
+      })(),
+      notes: (() => {
+        const cleanFact = factoryInstructions ? String(factoryInstructions).trim() : undefined;
+        const cleanShare = shareInstructions ? String(shareInstructions).trim() : undefined;
+        const cleanNote = notes ? String(notes).trim() : undefined;
+        const isLineList = (str?: string) => str ? /^#1\s*(\[|\w+|-|\(|\d)/i.test(str.trim()) || (str.includes('#1 ') && str.includes('#2 ') && !str.includes('📝 Instructions:')) : false;
+
+        if (cleanNote && !isLineList(cleanNote)) return cleanNote;
+        if (cleanFact && !isLineList(cleanFact)) return cleanFact;
+        if (cleanShare && !isLineList(cleanShare)) return cleanShare;
+        if (enquiry.shareInstructions && !isLineList(enquiry.shareInstructions)) return String(enquiry.shareInstructions).trim();
+        if (enquiry.orderInstructions && !isLineList(enquiry.orderInstructions)) return String(enquiry.orderInstructions).trim();
+
+        if (enquiry.message) {
+          const match = enquiry.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
+          if (match && match[1] && match[1].trim() && !isLineList(match[1])) {
+            return match[1].trim();
+          }
+        }
+        return undefined;
+      })(),
       factoryStage: isPiRequired ? 'new_order' : 'order_confirmed',
       billingStatus: 'NOT_TRIGGERED',
       approvalPendingStatus: 'NONE',
@@ -7450,7 +7507,7 @@ export function createCrmRouter(
     });
   });
 
-  // Delete / Permanent Deactivate Member
+  // Delete Member Endpoint
   router.delete('/members/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
@@ -7465,11 +7522,18 @@ export function createCrmRouter(
       return res.status(403).json({ error: 'Primary Master Admin account cannot be deleted.' });
     }
 
-    member.status = 'inactive';
-    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Deactivated member: ${member.name} (${member.memberId})`, getClientIp(req));
+    const deletedMember = db.members.splice(idx, 1)[0];
+    if (db.salesReps) {
+      const repIdx = db.salesReps.findIndex((r: any) => r.id === `rep-${deletedMember.memberId}` || r.id === deletedMember.id || r.mobile === deletedMember.mobile);
+      if (repIdx !== -1) {
+        db.salesReps.splice(repIdx, 1);
+      }
+    }
+
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Deleted member: ${deletedMember.name} (${deletedMember.memberId})`, getClientIp(req));
     saveDatabase(db);
 
-    return res.json({ success: true, message: `Member ${member.name} deactivated.` });
+    return res.json({ success: true, message: `Member ${deletedMember.name} (${deletedMember.memberId}) deleted successfully.` });
   });
 
   // ==========================================

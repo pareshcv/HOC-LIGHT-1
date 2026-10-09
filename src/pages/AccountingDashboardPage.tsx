@@ -7,6 +7,7 @@ import {
   isItemInSelectedMonth, 
   sortByOldestFirst 
 } from '../utils/pipelineDateUtils';
+import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
 import { 
   FileText, 
   Receipt, 
@@ -55,6 +56,7 @@ import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
+import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox';
 
 export interface AccountingDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -77,22 +79,49 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const [syncing, setSyncing] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
 
+  const [copyToast, setCopyToast] = useState<string>('');
+
   const handleScanSuccess = (scannedText: string) => {
     setIsScannerOpen(false);
     const q = scannedText.toLowerCase().trim();
     const matched = orders.find(o => 
       String(o.id).toLowerCase() === q || 
       String(o.masterOrderId).toLowerCase() === q ||
-      String((o as any).orderNumber || '').toLowerCase() === q
+      String((o as any).orderNumber || '').toLowerCase() === q ||
+      q.includes(String(o.id).toLowerCase()) ||
+      (o.masterOrderId && q.includes(String(o.masterOrderId).toLowerCase()))
     );
+
     if (matched) {
-      if (setCurrentView) {
-        setCurrentView('order-detail', matched.id);
+      if (orderPiPendingOrders.some(o => o.id === matched.id)) {
+        setActiveNavTab('order_pi');
+      } else if (stockJvPendingOrders.some(o => o.id === matched.id)) {
+        setActiveNavTab('stock_jv');
+      } else if (billingPendingOrders.some(o => o.id === matched.id)) {
+        setActiveNavTab('billing');
+      } else if (completedBillingOrders.some(o => o.id === matched.id)) {
+        setActiveNavTab('billing_history');
+      } else if (dispatchOrders.some(o => o.id === matched.id)) {
+        setActiveNavTab('delivery_dispatch');
       } else {
-        window.location.hash = `order-detail/${matched.id}`;
+        setActiveNavTab('order_pi');
       }
+
+      setSearchQuery(matched.masterOrderId || matched.id);
+      setCopyToast(`Order #${matched.masterOrderId || matched.id} located on dashboard`);
+      setTimeout(() => setCopyToast(''), 4000);
+
+      setTimeout(() => {
+        const el = document.getElementById(`order-card-${matched.id}`) || document.getElementById(`order-card-${matched.masterOrderId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('ring-4', 'ring-amber-400');
+          setTimeout(() => el.classList.remove('ring-4', 'ring-amber-400'), 3000);
+        }
+      }, 300);
     } else {
-      alert('Order not in your dashboard');
+      setCopyToast(`Order "${scannedText}" is not in your accounting queue`);
+      setTimeout(() => setCopyToast(''), 4000);
     }
   };
 
@@ -1019,7 +1048,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         : (order.totalOrderedQty || 100);
 
                       return (
-                        <div key={order.id} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div key={order.id} id={`order-card-${order.id}`} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-2 flex-1">
                             {/* Primary Card Title: Shop Logo + Big Shop Name */}
                             <div className="pb-1.5 border-b border-slate-100">
@@ -1118,7 +1147,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                                 : (order.totalOrderedQty || 100)));
 
                       return (
-                        <div key={order.id} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div key={order.id} id={`order-card-${order.id}`} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md">
@@ -1185,7 +1214,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                       const deliverableQty = calculateOrderDeliverableQty(order);
 
                       return (
-                        <div key={order.id} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div key={order.id} id={`order-card-${order.id}`} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md">
@@ -1227,7 +1256,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             className="px-4 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 shrink-0"
                           >
                             <DollarSign className="w-3.5 h-3.5" />
-                            <span>View Matrix & Add Invoice (બિલિંગ)</span>
+                            <span>View Matrix & Add Invoice</span>
                           </button>
                         </div>
                       );
@@ -1383,7 +1412,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         .map((order) => {
                           const isApproved = order.piStatus === 'PI_APPROVED';
                           return (
-                            <div key={order.id} className="pt-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div key={order.id} id={`order-card-${order.id}`} className="pt-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                               <div className="space-y-1">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md">
@@ -1554,7 +1583,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             const hasPdf = Boolean(order.invoicePdfUrl);
 
                             return (
-                              <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
+                              <tr key={order.id} id={`order-card-${order.id}`} className="hover:bg-slate-50/80 transition-colors">
                                 <td className="p-3 font-mono font-bold">
                                   <button
                                     type="button"
@@ -1666,7 +1695,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   {dispatchOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
                     .map((order) => (
-                      <div key={order.id} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                      <div key={order.id} id={`order-card-${order.id}`} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div className="space-y-1.5 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-xs font-bold font-mono text-rose-800 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md">
@@ -1811,21 +1840,18 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
                 )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Upload PI Document (PDF / Scan) *</label>
-                  <input
-                    type="file"
-                    accept="application/pdf,image/*"
-                    onChange={(e) => handleFileUpload(e, (url, name) => {
-                      setInquiryPiFile(url);
-                      setInquiryPiFileName(name);
-                    })}
-                    className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-500 file:text-slate-950 cursor-pointer"
-                  />
-                  {inquiryPiFileName && (
-                    <span className="text-[11px] text-emerald-700 font-bold block mt-1">✓ Attached: {inquiryPiFileName}</span>
-                  )}
-                </div>
+                <RichWhatsAppPasteBox
+                  label="Upload Estimate PI Document (PDF / Scan / Excel Paste)"
+                  required={true}
+                  accentColor="amber"
+                  fileUrl={inquiryPiFile}
+                  fileName={inquiryPiFileName}
+                  onFileSelect={(url, name) => {
+                    setInquiryPiFile(url);
+                    setInquiryPiFileName(name);
+                  }}
+                  placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
+                />
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Notes / Terms</label>
@@ -1908,21 +1934,18 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
                 )}
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Upload PI Document (PDF / Scan) *</label>
-                  <input
-                    type="file"
-                    accept="application/pdf,image/*"
-                    onChange={(e) => handleFileUpload(e, (url, name) => {
-                      setPiFileUrl(url);
-                      setPiFileName(name);
-                    })}
-                    className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-orange-600 file:text-white cursor-pointer"
-                  />
-                  {piFileName && (
-                    <span className="text-[11px] text-emerald-700 font-bold block mt-1">✓ Attached: {piFileName}</span>
-                  )}
-                </div>
+                <RichWhatsAppPasteBox
+                  label="Upload Order Proforma Invoice (PDF / Scan / Excel Paste)"
+                  required={true}
+                  accentColor="orange"
+                  fileUrl={piFileUrl}
+                  fileName={piFileName}
+                  onFileSelect={(url, name) => {
+                    setPiFileUrl(url);
+                    setPiFileName(name);
+                  }}
+                  placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
+                />
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Payment Terms & Message *</label>
@@ -2069,7 +2092,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-                      <span>Product Item Matrix (એક્ચ્યુઅલ પ્રોડક્શન લિસ્ટ)</span>
+                      <span>Product Item Matrix</span>
                       <span className="text-[10px] font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
                         {billingItems.length} Items
                       </span>
@@ -2183,7 +2206,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         <tfoot className="bg-slate-200/95 font-bold border-t-2 border-slate-300 text-xs sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
                           <tr>
                             <td colSpan={3} className="py-2 px-2 text-slate-950 font-black text-left uppercase">
-                              Total Sum Compilation (કુલ બિલિંગ સરવાળો):
+                              Total Sum Compilation:
                             </td>
                             <td className="py-2 px-1.5 text-right font-mono text-slate-950 font-black bg-slate-100">
                               {billingItems.reduce((acc: number, it: any) => acc + (it.isRejected || it.status === 'rejected' || it.rejected ? 0 : (Number(it.quantity) || 0)), 0)} pcs
@@ -2365,59 +2388,18 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 </div>
 
                 {/* Optional File Upload */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-bold text-slate-700">
-                      Choose Invoice File <span className="text-slate-400 font-normal">(Optional)</span>
-                    </label>
-                    {invoiceFileName && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInvoiceFileName('');
-                          setInvoicePdfUrl('');
-                        }}
-                        className="text-[11px] text-rose-600 hover:text-rose-700 font-semibold cursor-pointer"
-                      >
-                        Remove Attached File
-                      </button>
-                    )}
-                  </div>
-                  <input
-                    type="file"
-                    accept="application/pdf,image/*"
-                    onChange={(e) => {
-                      const fName = e.target.files?.[0]?.name || '';
-                      setInvoiceFileName(fName);
-                      handleFileUpload(e, (url, name) => {
-                        setInvoicePdfUrl(url);
-                        if (name) setInvoiceFileName(name);
-                      });
-                    }}
-                    className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white cursor-pointer"
-                  />
-                  {invoiceFileName && (
-                    <div 
-                      onClick={() => {
-                        if (invoicePdfUrl) {
-                          openDocumentViewer({
-                            url: invoicePdfUrl,
-                            title: invoiceFileName || 'Uploaded Invoice Preview',
-                            documentType: 'INVOICE'
-                          });
-                        }
-                      }}
-                      className="mt-2 flex items-center justify-between p-2 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 font-medium cursor-pointer hover:bg-blue-100/70 transition-colors"
-                      title="Click to preview uploaded invoice in gallery viewer"
-                    >
-                      <div className="flex items-center gap-2 truncate">
-                        <FileText className="w-4 h-4 text-blue-600 shrink-0" />
-                        <span className="truncate">{invoiceFileName}</span>
-                      </div>
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Preview Attached</span>
-                    </div>
-                  )}
-                </div>
+                <RichWhatsAppPasteBox
+                  label="Attach Tax Invoice Document (PDF / Scan / Excel Paste)"
+                  required={false}
+                  accentColor="blue"
+                  fileUrl={invoicePdfUrl}
+                  fileName={invoiceFileName}
+                  onFileSelect={(url, name) => {
+                    setInvoicePdfUrl(url);
+                    setInvoiceFileName(name);
+                  }}
+                  placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
+                />
 
                 {/* Attached Proforma Invoices (Enquiry & Order PI) for Billing Verification */}
                 {(() => {
@@ -2545,7 +2527,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     className="px-6 py-2.5 text-xs font-bold bg-blue-600 hover:bg-blue-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{billingSubmitting ? 'Recording...' : 'Billing Done (બિલિંગ ડન)'}</span>
+                    <span>{billingSubmitting ? 'Recording...' : 'Billing Done'}</span>
                   </button>
                 </div>
               </form>
@@ -2860,7 +2842,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   className="px-6 py-2.5 text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{jvSubmitting ? 'Posting JV...' : 'JV Done / Post Stock Journal (જેવી ડન)'}</span>
+                  <span>{jvSubmitting ? 'Posting JV...' : 'JV Done / Post Stock Journal'}</span>
                 </button>
               </div>
             </form>
@@ -3132,16 +3114,20 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 })()}
               </div>
 
-              {(inspectingOrder.shareInstructions || inspectingOrder.notes) && (
-                <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
-                  <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
-                    Order Remarks & Instructions
-                  </span>
-                  <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
-                    {inspectingOrder.shareInstructions || inspectingOrder.notes}
-                  </p>
-                </div>
-              )}
+              {(() => {
+                const cleanInst = getCleanOrderInstructions(inspectingOrder);
+                if (!cleanInst) return null;
+                return (
+                  <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
+                    <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
+                      Order Remarks & Instructions
+                    </span>
+                    <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
+                      {cleanInst}
+                    </p>
+                  </div>
+                );
+              })()}
 
               {/* Attached Photos & Documents (Direct Multi-Photo Gallery Viewer & Grid) */}
               {(() => {
@@ -3432,6 +3418,13 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
         </div>
       )}
       </div>
+      )}
+
+      {copyToast && (
+        <div className="fixed bottom-6 right-6 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-2xl z-[9999] flex items-center gap-2 text-xs sm:text-sm font-medium animate-in fade-in slide-in-from-bottom-4">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{copyToast}</span>
+        </div>
       )}
 
       <QrCodeScannerModal

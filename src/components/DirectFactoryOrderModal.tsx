@@ -22,6 +22,8 @@ import {
   Building
 } from 'lucide-react';
 
+import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
+
 export interface DirectOrderItem {
   id: string;
   productName: string;
@@ -52,6 +54,9 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
   salesRepUser,
   isAdmin = false
 }) => {
+  // WhatsApp Notification Toggle State
+  const [sendWhatsapp, setSendWhatsapp] = useState(true);
+
   // Client selection mode
   const [clientMode, setClientMode] = useState<'existing' | 'manual'>('existing');
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -297,6 +302,10 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         setErrorMessage(data.error || 'Failed to place direct factory order.');
       } else {
         setSuccessMessage(`Order #${data.order?.id || 'Created'} successfully placed!`);
+        // If sendWhatsapp is checked and whatsappUrl is provided by server, open it
+        if (sendWhatsapp && data.whatsappUrl) {
+          window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer');
+        }
         // Notify pipeline components
         window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
         setTimeout(() => {
@@ -325,15 +334,12 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="font-black text-sm sm:text-base text-white tracking-tight">
-                  Direct Factory Order (ડાયરેક્ટ ફેક્ટરી ઓર્ડર)
+                  Direct Factory Order
                 </h3>
                 <span className="text-[10px] bg-blue-500/20 text-blue-400 border border-blue-400/30 px-2 py-0.5 rounded-full font-black uppercase tracking-wider">
                   Sales Rep Portal
                 </span>
               </div>
-              <p className="text-[11px] text-slate-300 mt-0.5">
-                Place instant commercial production orders directly to factory pipeline without prior inquiry
-              </p>
             </div>
           </div>
           <button 
@@ -366,7 +372,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase text-blue-600 tracking-wider flex items-center gap-1.5">
                 <Store className="w-3.5 h-3.5 text-blue-600" />
-                <span>1. Customer & Delivery Destination (ગ્રાહકની વિગત)</span>
+                <span>1. Customer & Delivery Destination</span>
               </span>
               <div className="flex bg-slate-200/80 p-0.5 rounded-lg text-[10px] font-bold">
                 <button
@@ -545,7 +551,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider flex items-center gap-1.5">
                 <Sliders className="w-3.5 h-3.5 text-blue-600" />
-                <span>2. Order Line Items & Specifications (પ્રોડક્ટ આઈટમ્સ)</span>
+                <span>2. Order Line Items & Specifications</span>
               </span>
               <span className="text-[11px] text-slate-500">
                 Row-by-row specification with quantity & unit
@@ -656,7 +662,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
           <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
             <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider flex items-center gap-1.5">
               <Factory className="w-3.5 h-3.5 text-blue-600" />
-              <span>3. Factory Stock & Manufacturing Breakdown (સ્ટોક વિતરણ)</span>
+              <span>3. Factory Stock & Manufacturing Breakdown</span>
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -667,7 +673,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
 
               <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200">
                 <label className="text-emerald-800 font-bold block text-[10px] uppercase mb-1">
-                  Ready Stock Available (ઇન્સ્ટન્ટ સ્ટોક)
+                  Ready Stock Available
                 </label>
                 <input
                   type="number"
@@ -695,8 +701,8 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                   onChange={(e) => setDeliveryTimeline(Number(e.target.value))}
                   className="w-full p-2.5 text-xs bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none font-semibold text-slate-800"
                 >
-                  <option value={0}>0 Days (Deliver TODAY - Very, Very Urgent) 🚨</option>
-                  <option value={1}>1 Day (Deliver TOMORROW - Very Urgent) ⚡</option>
+                  <option value={0}>0 Days (Deliver TODAY)</option>
+                  <option value={1}>1 Day (Deliver TOMORROW)</option>
                   <option value={2}>2 Days (Deliver Day After Tomorrow)</option>
                   <option value={3}>3 Days (Deliver in 3 Days)</option>
                   <option value={4}>4 Days (4 Days - Standard Factory SLA) [Default]</option>
@@ -704,9 +710,6 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                   <option value={7}>7 Days (Deliver in 7 Days)</option>
                   <option value={10}>10 Days (Deliver in 10 Days)</option>
                 </select>
-                <p className="text-[10px] text-amber-800 italic mt-1">
-                  0 Days = Deliver Today. 1 Day = Deliver Tomorrow. Compulsory default is 4 Days.
-                </p>
               </div>
 
               <div className="flex items-center">
@@ -722,19 +725,24 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                       <Zap className="w-3.5 h-3.5 text-rose-600" />
                       <span>Urgent / Emergency Priority</span>
                     </div>
-                    <div className="text-[10px] text-slate-500 leading-tight">Flags order for expedited floor assembly</div>
                   </div>
                 </label>
               </div>
             </div>
           </div>
 
-          {/* SECTION 4: Accounting & Commercial PI Decision */}
+          {/* SECTION 4: Accounting & Communication Options */}
           <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
             <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5 text-emerald-600" />
-              <span>4. Accounting & Proforma Invoice (પીઆઈ વિકલ્પ)</span>
+              <span>4. Accounting & Communication Options</span>
             </span>
+
+            <WhatsAppToggleCheckbox
+              checked={sendWhatsapp}
+              onChange={setSendWhatsapp}
+              label="Send WhatsApp Notification"
+            />
 
             <label className="flex items-start gap-2.5 p-3 bg-white rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-100 transition-colors">
               <input
@@ -745,7 +753,6 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
               />
               <div>
                 <div className="font-bold text-slate-900">Require Proforma Invoice (PI) from Accounting</div>
-                <div className="text-[10px] text-slate-500">Route order to Accounting Dashboard for commercial PI before production start</div>
               </div>
             </label>
 
@@ -754,7 +761,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                 <label className="font-bold text-slate-700 block mb-1">PI Special Instructions / Rates</label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Apply 12% dealer discount, add GST 18%, mention special transport terms..."
+                  placeholder=""
                   value={piInstructions}
                   onChange={(e) => setPiInstructions(e.target.value)}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none focus:border-emerald-500"
@@ -763,10 +770,10 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
             )}
 
             <div>
-              <label className="font-bold text-slate-700 block mb-1">Factory Floor Assembly Instructions (ઓર્ડર સૂચના)</label>
+              <label className="font-bold text-slate-700 block mb-1">Factory Floor Assembly Instructions</label>
               <textarea
                 rows={2}
-                placeholder="e.g. Special packaging with laser branding, test 100% on high voltage bench..."
+                placeholder=""
                 value={factoryInstructions}
                 onChange={(e) => setFactoryInstructions(e.target.value)}
                 className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs outline-none focus:border-blue-500"

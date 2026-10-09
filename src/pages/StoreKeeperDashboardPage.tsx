@@ -83,16 +83,42 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     const matched = orders.find(o => 
       String(o.id).toLowerCase() === q || 
       String(o.masterOrderId).toLowerCase() === q ||
-      String((o as any).orderNumber || '').toLowerCase() === q
+      String((o as any).orderNumber || '').toLowerCase() === q ||
+      q.includes(String(o.id).toLowerCase()) ||
+      (o.masterOrderId && q.includes(String(o.masterOrderId).toLowerCase()))
     );
+
     if (matched) {
-      if (setCurrentView) {
-        setCurrentView('order-detail', matched.id);
+      if (typeof isStoreNew === 'function' && isStoreNew(matched)) {
+        setActiveNavTab('new_requests');
+      } else if (typeof isStoreIssued === 'function' && isStoreIssued(matched)) {
+        setActiveNavTab('issued_requests');
+      } else if (typeof isStorePacking === 'function' && isStorePacking(matched)) {
+        setActiveNavTab('packing');
+      } else if (typeof isStoreDispatch === 'function' && isStoreDispatch(matched)) {
+        setActiveNavTab('dispatch');
+      } else if (typeof isStoreCompleted === 'function' && isStoreCompleted(matched)) {
+        setActiveNavTab('completed');
       } else {
-        window.location.hash = `order-detail/${matched.id}`;
+        setActiveNavTab('all_orders');
       }
+
+      setActiveStage('all');
+      setSearchQuery(matched.masterOrderId || matched.id);
+      setCopyToast(`Order #${matched.masterOrderId || matched.id} located on dashboard`);
+      setTimeout(() => setCopyToast(''), 4000);
+
+      setTimeout(() => {
+        const el = document.getElementById(`order-card-${matched.id}`) || document.getElementById(`order-card-${matched.masterOrderId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          el.classList.add('ring-4', 'ring-amber-400');
+          setTimeout(() => el.classList.remove('ring-4', 'ring-amber-400'), 3000);
+        }
+      }, 300);
     } else {
-      alert('Order not in your dashboard');
+      setCopyToast(`Order "${scannedText}" is not in your store keeper queue`);
+      setTimeout(() => setCopyToast(''), 4000);
     }
   };
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
@@ -672,6 +698,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               return (
                 <div
                   key={order.id}
+                  id={`order-card-${order.id}`}
                   className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden"
                 >
                   {/* Urgency Overlapping Stamp (Only for active running orders) */}

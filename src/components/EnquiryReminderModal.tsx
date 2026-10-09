@@ -74,7 +74,7 @@ export const EnquiryReminderModal: React.FC<EnquiryReminderModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDate) {
-      alert('કૃપા કરીને ફોલોઅપ માટે તારીખ સિલેક્ટ કરો (Please select a follow-up date).');
+      alert('Please select a follow-up date.');
       return;
     }
     setIsSubmitting(true);
@@ -136,9 +136,6 @@ export const EnquiryReminderModal: React.FC<EnquiryReminderModalProps> = ({
             <div>
               <h3 className="font-extrabold text-base sm:text-lg flex items-center gap-2">
                 <span>Set Follow-up Reminder & Alarm</span>
-                <span className="text-xs font-semibold bg-white/20 px-2 py-0.5 rounded-full">
-                  🔔 એલાર્મ / રિમાઇન્ડર
-                </span>
               </h3>
               <p className="text-xs text-amber-100 font-medium">
                 Within 5 days selectable follow-up with conversation notes
@@ -188,7 +185,7 @@ export const EnquiryReminderModal: React.FC<EnquiryReminderModalProps> = ({
                 onClick={handleComplete}
                 className="text-[11px] font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-100 hover:bg-emerald-200 px-2 py-0.5 rounded cursor-pointer transition-colors"
               >
-                Mark Done (પૂર્ણ)
+                Mark Done
               </button>
             )}
           </div>
@@ -201,9 +198,6 @@ export const EnquiryReminderModal: React.FC<EnquiryReminderModalProps> = ({
               <span className="flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-amber-600" />
                 Select Follow-up Date (Next 5 Days Only)
-              </span>
-              <span className="text-[11px] text-amber-700 font-semibold normal-case">
-                * પાંચ જ દિવસમાંથી તારીખ સિલેક્ટ કરો
               </span>
             </label>
 
@@ -260,21 +254,16 @@ export const EnquiryReminderModal: React.FC<EnquiryReminderModalProps> = ({
 
           {/* 2. Large Text Box for Instructions & Description */}
           <div className="space-y-1.5">
-            <label htmlFor="reminder-instructions-area" className="block text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between">
-              <span className="flex items-center gap-1.5">
-                <MessageSquare className="w-3.5 h-3.5 text-amber-600" />
-                Conversation Details & Next Action Notes
-              </span>
-              <span className="text-[11px] text-slate-400 font-medium normal-case">
-                ટેક્સ્ટ બોક્સ
-              </span>
+            <label htmlFor="reminder-instructions-area" className="block text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+              <MessageSquare className="w-3.5 h-3.5 text-amber-600" />
+              <span>Conversation Details & Next Action Notes</span>
             </label>
             <textarea
               id="reminder-instructions-area"
               rows={4}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="ગ્રાહક સાથે શું વાત થઈતી? કોની સાથે વાત થઈતી? શું રેટ આપ્યા છે? આગળના ફોલોઅપ વખતે શું વાત કરવાની છે? તે બધી વિગત અહીં ટાઈપ કરો... (Type instructions and conversation details here)"
+              placeholder=""
               className="w-full p-3 text-xs sm:text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-amber-500 transition-all resize-y"
             />
           </div>
@@ -321,7 +310,7 @@ export const EnquiryReminderModal: React.FC<EnquiryReminderModalProps> = ({
                 className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm rounded-xl flex items-center gap-2 transition-all shadow-md hover:shadow-lg active:scale-98 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Check className="w-4 h-4 stroke-[3]" />
-                <span>{isSubmitting ? 'Saving...' : 'OK / Set Reminder (સેટ રિમાઇન્ડર)'}</span>
+                <span>{isSubmitting ? 'Saving...' : 'Set Reminder'}</span>
               </button>
             </div>
           </div>

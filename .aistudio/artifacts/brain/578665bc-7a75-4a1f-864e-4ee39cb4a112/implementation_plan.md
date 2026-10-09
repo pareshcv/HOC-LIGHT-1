@@ -1,51 +1,105 @@
-# 4-Tier Product Compatibility & Logic Engine - Dynamic Dropdown Options Implementation Plan
+# UI Cleanup, Placeholder Purge, Instruction Removal & Mobile Button Alignment
 
-## Overview
-This plan transitions the 4-Tier Product Logic & Compatibility Rules Engine (Model -> CCT, Model -> Driver, Wattage -> CCT, CCT -> Driver) from displaying informational warning/alert banners to **directly modifying and filtering the selectable options inside the product attribute dropdowns** (Wattage, CCT, LED Driver) in real-time across the application.
+Implementation plan for refining the "Factory Order & Inquiry Portal" modal according to the provided screenshots, purging pre-filled placeholder suggestions, removing all website-wide instruction texts & Gujarati translations, and aligning mobile action buttons side-by-side.
 
----
-
-## User Requirements & Clarifications
-1. **Dynamic Dropdown Option Filtering**: When rules are configured in Admin ("Product Logic & Compatibility Rules"), the dropdowns on product pages/customizers must dynamically show ONLY compatible allowed options.
-2. **Quiet Auto-Selection**: All warning messages, notices, and alert banners (`cctWarning`, `AlertCircle`) are removed. If a user changes an attribute (e.g. Wattage) making the currently selected CCT or Driver invalid under the rules, the system quietly auto-selects the first valid option without displaying any popups or warning banners.
-3. **Application-Wide Enforcement**: This dynamic dropdown behavior applies to `ProductDetailPage.tsx` and all product variant customizers (e.g., Quick View Modal, Share Product Modal) across the entire platform.
+> [!IMPORTANT]
+> All user preferences from Phase 1 clarifications have been confirmed and incorporated:
+> - **Input Placeholders**: Completely blank input placeholders across the entire application without pre-filled example suggestions.
+> - **Mobile Action Buttons**: `Send to CRM` and `Place Direct Order` buttons arranged side-by-side in an equal 2-column grid (`grid grid-cols-2 gap-2`) on mobile screens.
+> - **Website-Wide Cleanup**: Comprehensive removal of instruction texts, swipe hint banners, helper tips, and Gujarati translations across all pages and components.
 
 ---
 
-## Proposed Changes & Architecture
+## 1. Overview & Core Concept
 
-### 1. Unified Compatibility Engine Utility (`src/utils/compatibilityEngineUtils.ts`)
-Create a central helper to evaluate the 4-tier rules and return strictly valid options for Wattage, CCT, and Driver:
-- **Tier 1 (Model -> CCT)**: Filters CCT options based on Model Number.
-- **Tier 2 (Model -> Driver)**: Filters Driver options based on Model Number.
-- **Tier 3 (Wattage -> CCT)**: Filters CCT options based on selected Wattage.
-- **Tier 4 (CCT -> Driver)**: Filters Driver options based on selected CCT.
-
-**Key Helper Functions:**
-- `getCompatibleCcts(baseCcts, modelNumber, selectedWattage, logicData)`
-- `getCompatibleDrivers(baseDrivers, modelNumber, selectedCct, logicData)`
-- `getValidSelectionOrFirst(currentSelection, allowedOptions)`
-
-### 2. Product Detail Page (`src/pages/ProductDetailPage.tsx`)
-- Remove all warning state (`cctWarning`, `setCctWarning`) and yellow alert banner UI components.
-- Compute reactive `compatibleCcts` and `compatibleDrivers` using the 4-tier rules.
-- Update `handleWattageSelect` and `handleCctSelect`:
-  - When Wattage changes -> filter CCT dropdown -> if current CCT is invalid, quietly set `selectedCct = compatibleCcts[0]`.
-  - When CCT changes -> filter Driver dropdown -> if current Driver is invalid, quietly set `selectedDriver = compatibleDrivers[0]`.
-- Update CCT and Driver `<select>` elements to render ONLY `compatibleCcts` and `compatibleDrivers`.
-
-### 3. Variant Customizers & Modals (`ShareProductModal.tsx`, etc.)
-- Wire the 4-tier logic engine into `ShareProductModal.tsx` and any other variant selector components so dropdown options automatically adjust according to the active rules.
+This update streamlines the **Factory Order & Inquiry Portal** modal and cleans up the visual design across the entire application. Based on the user's annotated screenshots and requests:
+1. **Modal Header & Client Selection**: Remove yellow badges (`Finish • SKD • Housing`) and subtext lines. Shorten client type buttons to `Existing Customer` and `Walk-in Client` with compact vertical padding.
+2. **Clean Text Inputs**: Remove pre-filled suggestions and example placeholders from order item specifications and production instruction text boxes. Extend this clean input policy website-wide.
+3. **Streamlined Options & Checkboxes**: Simplify checkbox labels (`Request Proforma Invoice` and `Send WhatsApp Notification`) and eliminate explanatory subtexts and Gujarati translation text.
+4. **Action Buttons**: Simplify primary CTA labels to `Send to CRM` and `Place Direct Order` (removing badge tags and subtext), and position them side-by-side in a 2-column layout on mobile view.
+5. **Global Removal of Instructions & Gujarati**: Audit and remove all swipe hint banners ("swipe left to view more"), guidance callouts, and Gujarati text strings website-wide for a clean, professional English interface.
 
 ---
 
-## Verification Plan
+## 2. User Experience & Visual Design
 
-### Automated Compilation & Linting
-- Execute `compile_applet` to verify zero TypeScript errors and successful Vite build.
+### A. Factory Order & Inquiry Portal Modal (`CustomOrderFloatingModal.tsx`)
+- **Header**: Clean single-line header title `Factory Order & Inquiry Portal` beside the package icon. (No yellow capsule badge, no subtext line).
+- **Client Type Selection**:
+  - Button 1: `Existing Customer` (formerly `Existing Registered Customer`).
+  - Button 2: `Walk-in Client` (formerly `Unregistered / Walk-in Client`).
+  - Reduced vertical padding (`py-2 px-3`) for compact appearance.
+- **Section Headers**:
+  - `ORDER LINES & ITEM SPECIFICATIONS *` title with badge removed.
+  - Item specification input: blank placeholder without example suggestions (`Item 1: Name / technical specs (e.g. 12W COB Downlight)` -> `""`).
+- **Production Notes**:
+  - Clean, blank textarea without example suggestions.
+- **Checkboxes**:
+  - `Request Proforma Invoice` (removed subtext `Sends inquiry to Accounting...`).
+  - `Send WhatsApp Notification` (removed Gujarati text `(વોટ્સએપ નોટિફિકેશન મોકલો)` and subtext `When checked, launches WhatsApp window...`).
+- **Footer Action Buttons**:
+  - Button 1: `Send to CRM` (removed badge `New Inquiry` and subtext `Logs as New Inquiry in Rep Dashboard...`).
+  - Button 2: `Place Direct Order` (removed badge `Factory Head` and subtext `Directly forwards to Factory Head...`).
+  - **Mobile Layout**: Configured as `grid grid-cols-2 gap-2` on mobile screens (`block sm:flex` or `grid grid-cols-2` as needed) so both buttons sit side-by-side horizontally.
 
-### Functional Testing Steps
-1. **Model -> CCT Rule Test**: Set a rule in Admin for Model `102` allowing only `3000K` & `4000K`. Open Model `102` Product Page -> Verify CCT dropdown contains ONLY `3000K` and `4000K` (no warning banner).
-2. **Wattage -> CCT Rule Test**: Set a rule where `30W` allows only `6000K`. Select `30W` -> Verify CCT dropdown updates to show only `6000K` and quietly auto-selects `6000K`.
-3. **CCT -> Driver Rule Test**: Set a rule where `RGB` allows only `Isolated Driver`. Select `RGB` -> Verify Driver dropdown updates to show only `Isolated Driver` and quietly auto-selects it.
-4. **Order Placement Test**: Add configured fixture to Cart / Inquiry -> Verify selected variant details remain accurate in CRM and WhatsApp output.
+### B. Global Website Cleanups
+- **Placeholder Purge**: Audit input fields across all forms (`DirectFactoryOrderModal.tsx`, `CrmManagementTab.tsx`, `AdminMemberManagementTab.tsx`, etc.) and set clean, blank placeholders without pre-filled example prompts.
+- **Instruction Banner Removal**: Scan and purge swipe hints (e.g., `Swipe left to view more`, `Horizontal scroll`), guided tour tips, and helper banners from tables and admin management dashboards.
+- **Language Uniformity**: Remove Gujarati translation strings across the codebase to maintain a 100% clean English interface.
+
+---
+
+## 3. Key Product Decisions & Trade-Offs
+
+- **Blank Placeholders**: Removing example suggestions prevents accidental submission of placeholder text and creates a distraction-free data entry workflow.
+- **Side-by-Side Mobile CTAs**: Placing the primary action buttons in a 2-column grid on mobile view reduces scrolling height while keeping both key submission paths immediately visible.
+- **Pure English Interface**: Eliminating mixed Gujarati strings ensures consistent typography and clean layout presentation.
+
+---
+
+## 4. Technical Architecture & Component Changes
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                      CustomOrderFloatingModal.tsx                       │
+├─────────────────────────────────────────────────────────────────────────┤
+│ [Header] Single-line "Factory Order & Inquiry Portal"                   │
+│                                                                         │
+│ [Client Type] Grid: [Existing Customer] [Walk-in Client] (Narrow py-2)  │
+│                                                                         │
+│ [Item Lines] Clean input field (No suggestion placeholder)              │
+│                                                                         │
+│ [Notes] Clean textarea (No pre-filled suggestion text)                 │
+│                                                                         │
+│ [Checkboxes]                                                            │
+│   ☑ Request Proforma Invoice (No subtext)                               │
+│   ☑ Send WhatsApp Notification (No Gujarati & no subtext)               │
+│                                                                         │
+│ [Mobile Actions Grid: grid-cols-2 gap-2]                                │
+│   ┌──────────────────────────────┬──────────────────────────────────┐   │
+│   │   [ Send to CRM ]            │   [ Place Direct Order ]         │   │
+│   └──────────────────────────────┴──────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+### Targeted File Modifications:
+1. `src/components/CustomOrderFloatingModal.tsx`: Update modal header, client type buttons, item input placeholders, instruction removal, checkbox labels, and mobile 2-column action button grid.
+2. `src/components/DirectFactoryOrderModal.tsx`: Clean up input placeholders, section badges, and helper subtexts.
+3. `src/components/admin/AdminMemberManagementTab.tsx`: Purge instruction notes, swipe hints, and pre-filled inputs.
+4. `src/components/admin/CrmManagementTab.tsx`: Purge swipe banners and helper instructions.
+5. `src/pages/SalesRepDashboardPage.tsx` & `src/pages/CustomerDashboardPage.tsx`: Purge helper notes, swipe indicators, and Gujarati strings.
+
+---
+
+## 5. Verification Plan
+
+1. **Modal UI Verification**: Open the "Factory Order & Inquiry Portal" modal and verify:
+   - Header is clean single-line text without yellow badges or subtext.
+   - Client buttons read `Existing Customer` and `Walk-in Client`.
+   - Text inputs and textareas have blank placeholders.
+   - Checkbox options have clean titles with no subtexts or Gujarati text.
+   - Action buttons read `Send to CRM` and `Place Direct Order` and render side-by-side in a 2-column layout on mobile view.
+2. **Website-Wide Verification**:
+   - Check input fields across product catalog, admin tabs, and order creation forms for zero pre-filled suggestion text.
+   - Confirm all swipe hints, instruction banners, and Gujarati translations are removed.
+3. **Build & Compilation**: Run `compile_applet` to ensure zero syntax or type errors.

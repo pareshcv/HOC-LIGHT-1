@@ -200,12 +200,11 @@ export const parseInquiryItemsFromText = (
     let unit = 'Pcs';
     let content = rest;
 
-    const endMatch = rest.match(/(?:[·•|,-]\s*)?(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces|Units|Unit|પીસ)?\s*$/i);
+    const endMatch = rest.match(/(?:[·•|,-]\s*)?(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces|Units|Unit)?\s*$/i);
     if (endMatch) {
       qty = parseInt(endMatch[1], 10) || 10;
       if (endMatch[2]) {
         unit = endMatch[2].trim();
-        if (unit === 'પીસ') unit = 'Pcs';
       }
       content = rest.substring(0, endMatch.index).trim();
     }
@@ -281,16 +280,11 @@ export const parseInquiryItemsFromText = (
   return [];
 };
 
+import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
+
 // Helper to extract clean single order instructions
 export const extractOrderInstructions = (inq: EnquiryRecord): string | undefined => {
-  if (inq.orderInstructions && inq.orderInstructions.trim()) return inq.orderInstructions.trim();
-  if (inq.shareInstructions && inq.shareInstructions.trim()) return inq.shareInstructions.trim();
-  if (!inq.message) return undefined;
-  const match = inq.message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
-  if (match && match[1]) {
-    return match[1].replace(/Please share commercial.*$/i, '').trim();
-  }
-  return undefined;
+  return getCleanOrderInstructions(inq);
 };
 
 // Helper to extract Estimate PI info
@@ -407,7 +401,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const handleStartEditOrder = (ord: OrderRecord) => {
     setEditingOrder(ord);
     setEditOrderItems(JSON.parse(JSON.stringify(ord.items || [])));
-    setEditOrderInstructions(ord.shareInstructions || ord.notes || ord.factoryInstructions || '');
+    setEditOrderInstructions(getCleanOrderInstructions(ord) || '');
     setOrderEditError('');
   };
 
@@ -3236,19 +3230,23 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           })}
                         </div>
 
-                        {(ord.shareInstructions || ord.notes) && (
-                          <div className="bg-amber-50/70 border border-amber-200/90 rounded-lg p-2.5 flex items-start gap-2 text-xs text-amber-950">
-                            <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                            <div className="flex-1 min-w-0">
-                              <span className="font-extrabold text-amber-900 block text-[10px] uppercase tracking-wide">
-                                Production, Packaging & Dispatch Instructions:
-                              </span>
-                              <p className="whitespace-pre-line text-slate-800 font-medium">
-                                {ord.shareInstructions || ord.notes}
-                              </p>
+                        {(() => {
+                          const cleanInst = getCleanOrderInstructions(ord);
+                          if (!cleanInst) return null;
+                          return (
+                            <div className="bg-amber-50/70 border border-amber-200/90 rounded-lg p-2.5 flex items-start gap-2 text-xs text-amber-950">
+                              <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                              <div className="flex-1 min-w-0">
+                                <span className="font-extrabold text-amber-900 block text-[10px] uppercase tracking-wide">
+                                  Production, Packaging & Dispatch Instructions:
+                                </span>
+                                <p className="whitespace-pre-line text-slate-800 font-medium">
+                                  {cleanInst}
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                        )}
+                          );
+                        })()}
 
                         {/* COMMERCIAL DECISION / PI WORKFLOW PANEL */}
                         <div className="pt-2">
@@ -3807,7 +3805,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             <form onSubmit={handleSaveCustomerEdit} className="space-y-3">
               {/* Photo / Shop Logo Upload */}
               <PhotoUploadInput
-                label="Shop Logo / Customer Photo (શોપ લોગો / ફોટો)"
+                label="Shop Logo / Customer Photo"
                 subLabel="Upload client logo or photo"
                 value={editPhotoUrl}
                 onChange={setEditPhotoUrl}
@@ -3823,7 +3821,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   value={editShopName}
                   onChange={(e) => setEditShopName(e.target.value)}
                   className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
-                  placeholder="e.g. Royal Electricals"
+                  placeholder=""
                 />
               </div>
 
@@ -3837,7 +3835,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   value={editFullName}
                   onChange={(e) => setEditFullName(e.target.value)}
                   className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
-                  placeholder="e.g. Ramesh Patel"
+                  placeholder=""
                 />
               </div>
 
@@ -3853,7 +3851,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     value={editMobile}
                     onChange={(e) => setEditMobile(e.target.value.replace(/[^0-9]/g, ''))}
                     className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono font-bold"
-                    placeholder="98XXXXXXXX"
+                    placeholder=""
                   />
                 </div>
 
@@ -3867,7 +3865,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     value={editCity}
                     onChange={(e) => setEditCity(e.target.value)}
                     className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
-                    placeholder="e.g. Surat"
+                    placeholder=""
                   />
                 </div>
               </div>
@@ -3881,13 +3879,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   value={editAddress}
                   onChange={(e) => setEditAddress(e.target.value)}
                   className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
-                  placeholder="Shop number, market, road..."
+                  placeholder=""
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Portal Password (પોર્ટલ પાસવર્ડ) *
+                  Portal Password *
                 </label>
                 <input
                   type="text"
