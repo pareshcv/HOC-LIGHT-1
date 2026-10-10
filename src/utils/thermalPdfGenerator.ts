@@ -7,6 +7,7 @@ import { ThermalPackingSlip } from '../components/dashboard/ThermalPackingSlip';
 
 export interface PrintSlipOptions {
   overrideRoute?: 'SKD' | 'FINISH';
+  excludeRejected?: boolean;
 }
 
 /**
@@ -15,7 +16,8 @@ export interface PrintSlipOptions {
  */
 async function renderSlipOffscreen(
   order: OrderRecord,
-  overrideRoute?: 'SKD' | 'FINISH'
+  overrideRoute?: 'SKD' | 'FINISH',
+  excludeRejected: boolean = true
 ): Promise<{ element: HTMLElement; cleanup: () => void }> {
   const container = document.createElement('div');
   container.style.position = 'fixed';
@@ -32,6 +34,7 @@ async function renderSlipOffscreen(
     React.createElement(ThermalPackingSlip, {
       order,
       overrideRoute,
+      excludeRejected,
     })
   );
 
@@ -132,8 +135,8 @@ export async function generateThermalPackingSlipPdf(
     let cleanupFn: (() => void) | null = null;
 
     if (!slipEl) {
-      // If not in DOM, render offscreen temporarily
-      const offscreen = await renderSlipOffscreen(order, options?.overrideRoute);
+      // If not in DOM, render offscreen temporarily (default excludeRejected: true)
+      const offscreen = await renderSlipOffscreen(order, options?.overrideRoute, options?.excludeRejected ?? true);
       slipEl = offscreen.element;
       cleanupFn = offscreen.cleanup;
     }

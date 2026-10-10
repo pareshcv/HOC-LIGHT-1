@@ -4812,7 +4812,18 @@
   ],
   "orders": [],
   "otpLogs": [],
-  "auditLogs": [],
+  "auditLogs": [
+    {
+      "id": "audit-1791577446038-262",
+      "date": "10/10/2026",
+      "time": "01:54 am",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login",
+      "ip": "127.0.0.1"
+    }
+  ],
   "members": [
     {
       "status": "active",

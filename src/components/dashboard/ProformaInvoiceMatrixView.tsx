@@ -1,7 +1,7 @@
 import React from 'react';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
 import { OrderItem } from '../../types';
-import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
+import { OrderItemMatrixTable } from './OrderItemMatrixTable';
 import { 
   FileText, 
   CheckCircle2, 
@@ -51,11 +51,9 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
   const { openDocumentViewer } = useDocumentViewer();
   // Separate active and rejected items
   const activeItems = items.filter(it => !it.isRejected && it.status !== 'rejected' && !it.rejected);
-  const rejectedItems = items.filter(it => Boolean(it.isRejected || it.status === 'rejected' || it.rejected));
 
   // Active pieces calculation strictly excludes all rejected/struck-through items
   const activePieces = activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
-  const rejectedPieces = rejectedItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden text-xs">
@@ -127,132 +125,18 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
         </div>
       </div>
 
-      {/* Row-Wise Item Matrix Table with Unified Mobile Scroll-Fix */}
-      <MatrixScrollContainer minWidth="min-w-[580px]">
-        <table className="w-full text-left border-collapse min-w-[580px]">
-          <thead>
-            <tr className="bg-slate-100/90 text-slate-700 text-[10px] uppercase font-extrabold tracking-wider border-b border-slate-200">
-              <th className="py-2.5 px-3 w-10 text-center">#</th>
-              <th className="py-2.5 px-3 min-w-[120px]">Model Number</th>
-              <th className="py-2.5 px-3 min-w-[200px]">Item Description & Technical Specifications</th>
-              <th className="py-2.5 px-3 text-center w-24">Deliverable Qty</th>
-              <th className="py-2.5 px-3 text-right w-32">Item Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {items.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="py-6 text-center text-slate-400 italic">
-                  No items listed in this matrix.
-                </td>
-              </tr>
-            ) : (
-              items.map((it, idx) => {
-                const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
-                const qty = Number(it.quantity) || 0;
-
-                return (
-                  <tr
-                    key={it.id || idx}
-                    className={`transition-colors ${
-                      isRej
-                        ? 'bg-rose-50/70 text-slate-400 line-through decoration-rose-500 decoration-2 opacity-75'
-                        : 'hover:bg-slate-50/80 text-slate-800'
-                    }`}
-                  >
-                    {/* Index */}
-                    <td className={`py-3 px-3 text-center font-mono font-bold ${isRej ? 'text-slate-400' : 'text-slate-500'}`}>
-                      {idx + 1}
-                    </td>
-
-                    {/* Model Number */}
-                    <td className="py-3 px-3">
-                      <span className={`font-mono font-bold px-2 py-0.5 rounded text-xs inline-block ${
-                        isRej
-                          ? 'bg-slate-100 text-slate-400 line-through border border-slate-200'
-                          : 'bg-amber-50 text-amber-900 border border-amber-200/80'
-                      }`}>
-                        {it.modelNumber || 'HOC-SPEC'}
-                      </span>
-                    </td>
-
-                    {/* Description & Technical Specifications */}
-                    <td className="py-3 px-3">
-                      <div className="space-y-0.5">
-                        <span className={`font-semibold block ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
-                          {it.productName || it.name || 'Commercial LED Luminaire'}
-                        </span>
-                        {it.variant && (
-                          <span className={`text-[11px] block ${isRej ? 'text-slate-400 line-through' : 'text-slate-500'}`}>
-                            Specs: {it.variant}
-                          </span>
-                        )}
-                        {it.notes && (
-                          <span className="text-[10px] text-slate-400 italic block">
-                            Note: {it.notes}
-                          </span>
-                        )}
-                        {isRej && it.rejectionReason && (
-                          <span className="no-underline text-[10px] font-bold text-rose-600 block mt-0.5">
-                            Rejection Reason: {it.rejectionReason}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-
-                    {/* Quantity */}
-                    <td className="py-3 px-3 text-center">
-                      {isRej ? (
-                        <span className="line-through text-slate-400 font-mono">
-                          {qty} {it.unit || 'pcs'}
-                        </span>
-                      ) : (
-                        <span className="font-mono font-black text-slate-900 bg-white px-2.5 py-1 rounded-lg border border-slate-200 shadow-2xs inline-block">
-                          {qty} {it.unit || 'pcs'}
-                        </span>
-                      )}
-                    </td>
-
-                    {/* Status Badge */}
-                    <td className="py-3 px-3 text-right">
-                      {isRej ? (
-                        <span className="no-underline inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider shadow-2xs">
-                          <AlertCircle className="w-3 h-3 text-rose-600 shrink-0" />
-                          <span>REJECTED</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 uppercase tracking-wide">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" />
-                          <span>TO BE DELIVERED</span>
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </MatrixScrollContainer>
+      {/* Standard Universal Product Item Matrix Table */}
+      <div className="p-2 sm:p-3">
+        <OrderItemMatrixTable
+          items={items}
+          title="Product Item Matrix"
+          showTitleHeader={true}
+          maxHeightClass="max-h-80 sm:max-h-96"
+        />
+      </div>
 
       {/* Summary Footer */}
       <div className="p-3 sm:p-4 bg-slate-50/90 border-t border-slate-200 space-y-3">
-
-        {/* Quantities & Row Summary Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-3 text-slate-600 font-medium">
-            <span>Total Item Rows: <strong className="text-slate-900">{items.length}</strong></span>
-            <span>•</span>
-            <span>Active Rows: <strong className="text-emerald-700">{activeItems.length}</strong></span>
-          </div>
-
-          <div className="flex items-center gap-2 font-mono">
-            <span className="text-slate-500 font-sans text-xs">Total Deliverable Pieces:</span>
-            <span className="px-3 py-1 bg-slate-900 text-amber-300 font-black text-sm rounded-lg shadow-2xs">
-              {activePieces} Units
-            </span>
-          </div>
-        </div>
 
         {/* Commercial Payment Terms or Notes */}
         {terms && (

@@ -2233,126 +2233,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     </MatrixScrollContainer>
                   </div>
 
-                  {/* Mobile-optimized Card List View (Visible only on mobile screen widths) */}
-                  <div className="sm:hidden space-y-3">
-                    {billingItems.map((it: any, idx: number) => {
-                      const { readyQty, prodQty, totalBillQty, ordQty, isRej } = getItemQuantities(it);
-                      const modelStr = (it.modelNumber || '').trim();
-                      const nameStr = (it.productName || it.name || '').trim();
-                      const varStr = (it.variant || '').trim();
-                      const showModel = Boolean(modelStr && modelStr !== nameStr && !nameStr.includes(modelStr));
-                      const isSkdItem = (it.itemType === 'SKD' || selectedOrderForBilling.orderType === 'SKD' || (modelStr && modelStr.toLowerCase().includes('skd')));
-                      const finishSkdBadge = isSkdItem ? 'SKD' : 'Finish';
-                      const showVariant = Boolean(varStr && varStr !== nameStr && varStr !== modelStr && !nameStr.includes(varStr));
-
-                      return (
-                        <div 
-                          key={it.id || idx} 
-                          className={`p-3.5 rounded-xl border transition-all ${
-                            isRej 
-                              ? 'bg-rose-50/50 border-rose-100 opacity-75' 
-                              : 'bg-slate-50/70 hover:bg-white border-slate-200 shadow-3xs'
-                          }`}
-                        >
-                          {/* Item Specification & Product Name */}
-                          <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-200/60">
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className={`font-mono font-black px-1.5 py-0.5 rounded text-[9px] uppercase shrink-0 ${
-                                  isRej 
-                                    ? 'text-slate-400 line-through bg-slate-100' 
-                                    : isSkdItem
-                                    ? 'text-blue-900 bg-blue-100 border border-blue-200' 
-                                    : 'text-red-900 bg-red-100 border border-red-200'
-                                }`}>
-                                  {finishSkdBadge}
-                                </span>
-                                <span className="inline-block px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-amber-100 text-amber-800">
-                                  Line Type: {it.itemType || selectedOrderForBilling.orderType || 'Finish'}
-                                </span>
-                              </div>
-                              <h4 className={`text-xs font-black ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
-                                {nameStr || 'Product Name'}
-                              </h4>
-                              {(showModel || showVariant) && (
-                                <p className="text-[11px] text-slate-500 font-medium">
-                                  {showModel && <span className="font-mono">[{modelStr}]</span>}
-                                  {showModel && showVariant && <span className="mx-1">•</span>}
-                                  {showVariant && <span>({varStr})</span>}
-                                </p>
-                              )}
-                            </div>
-                            <span className="text-[10px] font-mono font-bold text-slate-400">
-                              #{idx + 1}
-                            </span>
-                          </div>
-
-                          {/* Quantities Layout */}
-                          <div className="grid grid-cols-2 gap-2.5 pt-2.5">
-                            <div className="bg-white p-2 rounded-lg border border-slate-100">
-                              <span className="text-[10px] text-slate-400 font-bold block uppercase">Order Quantity:</span>
-                              <span className={`text-xs font-mono font-black ${isRej ? 'text-slate-400 line-through' : 'text-slate-800'}`}>
-                                {ordQty} {it.unit || 'pcs'}
-                              </span>
-                            </div>
-
-                            <div className="bg-emerald-50/50 p-2 rounded-lg border border-emerald-100/50">
-                              <span className="text-[10px] text-emerald-800 font-bold block uppercase">Ready Stock:</span>
-                              <span className="text-xs font-mono font-black text-emerald-700">
-                                {isRej ? '0 pcs' : `${readyQty} ${it.unit || 'pcs'}`}
-                              </span>
-                            </div>
-
-                            <div className="bg-blue-50/50 p-2 rounded-lg border border-blue-100/50 col-span-1">
-                              <span className="text-[10px] text-blue-800 font-bold block uppercase">Actual Produce Quantity:</span>
-                              <span className="text-xs font-mono font-black text-blue-700">
-                                {isRej ? '0 pcs' : `${prodQty} ${it.unit || 'pcs'}`}
-                              </span>
-                            </div>
-
-                            <div className="bg-emerald-100/40 p-2 rounded-lg border border-emerald-200 col-span-1">
-                              <span className="text-[10px] text-emerald-900 font-bold block uppercase">Total Bill Quantity:</span>
-                              <span className="text-xs font-mono font-black text-emerald-800">
-                                {isRej ? '0 pcs' : `${totalBillQty} ${it.unit || 'pcs'}`}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-
-                    {/* Compilation summary card for mobile */}
-                    <div className="p-3 bg-slate-900 text-slate-100 rounded-xl border border-slate-850 shadow-sm space-y-2">
-                      <h5 className="text-[10px] font-bold uppercase tracking-wider text-amber-400">Total Sum Compilation:</h5>
-                      <div className="grid grid-cols-2 gap-2.5 text-xs font-semibold">
-                        <div>
-                          <span className="text-slate-400 block text-[9px] uppercase">Order Qty Sum:</span>
-                          <span className="font-mono text-white font-bold">
-                            {billingItems.reduce((acc: number, it: any) => acc + (it.isRejected || it.status === 'rejected' || it.rejected ? 0 : (Number(it.quantity) || 0)), 0)} pcs
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block text-[9px] uppercase">Ready Stock Sum:</span>
-                          <span className="font-mono text-emerald-400 font-bold">
-                            {billingItems.reduce((acc: number, it: any) => acc + (it.isRejected || it.status === 'rejected' || it.rejected ? 0 : (isSkd ? 0 : (Number(it.readyStockQty) || 0))), 0)} pcs
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block text-[9px] uppercase">Actual Produced Sum:</span>
-                          <span className="font-mono text-blue-400 font-bold">
-                            {billingItems.reduce((acc: number, it: any) => acc + getItemQuantities(it).prodQty, 0)} pcs
-                          </span>
-                        </div>
-                        <div>
-                          <span className="text-amber-300 block text-[9px] uppercase font-black">Total Bill Qty Sum:</span>
-                          <span className="font-mono text-emerald-300 font-black text-sm">
-                            {billingItems.reduce((acc: number, it: any) => acc + getItemQuantities(it).totalBillQty, 0)} pcs
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
                 </div>
 
                 {/* Mandatory Billing Input Fields */}
@@ -2387,19 +2267,99 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
                 </div>
 
-                {/* Optional File Upload */}
-                <RichWhatsAppPasteBox
-                  label="Attach Tax Invoice Document (PDF / Scan / Excel Paste)"
-                  required={false}
-                  accentColor="blue"
-                  fileUrl={invoicePdfUrl}
-                  fileName={invoiceFileName}
-                  onFileSelect={(url, name) => {
-                    setInvoicePdfUrl(url);
-                    setInvoiceFileName(name);
-                  }}
-                  placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
-                />
+                {/* Dedicated Tax Invoice PDF Document Upload (Simple Browse PDF Only) */}
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Attach Tax Invoice PDF <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                      PDF Document Only
+                    </span>
+                  </div>
+
+                  {invoicePdfUrl ? (
+                    <div className="flex items-center justify-between p-3 bg-emerald-50 border border-emerald-200 rounded-2xl shadow-2xs">
+                      <div className="flex items-center gap-2.5 truncate">
+                        <FileText className="w-5 h-5 text-emerald-600 shrink-0" />
+                        <div className="truncate">
+                          <p className="text-xs font-bold text-slate-900 truncate">
+                            {invoiceFileName || 'Tax_Invoice.pdf'}
+                          </p>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <span className="text-[10px] text-emerald-700 font-bold">✓ PDF Ready</span>
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: invoicePdfUrl,
+                                title: `Tax Invoice - #${invoiceNumber || 'Final'}`,
+                                subtitle: invoiceFileName || 'Tax_Invoice.pdf',
+                                fileName: invoiceFileName || 'Tax_Invoice.pdf',
+                                customerName: selectedOrderForBilling?.customerShopName || selectedOrderForBilling?.customerName,
+                                documentType: 'INVOICE'
+                              })}
+                              className="text-[10px] text-emerald-700 font-bold hover:underline cursor-pointer flex items-center gap-1"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>Preview PDF</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setInvoicePdfUrl('');
+                          setInvoiceFileName('');
+                        }}
+                        className="px-2.5 py-1.5 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 rounded-xl text-xs font-bold cursor-pointer shrink-0 transition-colors"
+                      >
+                        Remove / Replace
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex flex-col items-center justify-center p-4 sm:p-5 border-2 border-dashed border-slate-300 hover:border-blue-500 rounded-2xl cursor-pointer bg-slate-50 hover:bg-blue-50/40 transition-all text-center group">
+                      <div className="w-10 h-10 rounded-full bg-blue-100 group-hover:bg-blue-200 flex items-center justify-center text-blue-600 mb-1.5 transition-colors">
+                        <Upload className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-bold text-slate-800 group-hover:text-blue-700">
+                        Choose PDF File / Browse PDF
+                      </span>
+                      <span className="text-[10px] text-slate-400 mt-0.5">
+                        Click to browse Tax Invoice PDF from device
+                      </span>
+                      <input
+                        type="file"
+                        accept="application/pdf"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setInvoiceFileName(file.name);
+                          const reader = new FileReader();
+                          reader.onload = async () => {
+                            try {
+                              const res = await fetch('/api/upload', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ dataUrl: reader.result, name: `inv_${Date.now()}_${file.name}` })
+                              });
+                              const d = await res.json();
+                              if (d.url) {
+                                setInvoicePdfUrl(d.url);
+                              } else {
+                                setInvoicePdfUrl(reader.result as string);
+                              }
+                            } catch {
+                              setInvoicePdfUrl(reader.result as string);
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
 
                 {/* Attached Proforma Invoices (Enquiry & Order PI) for Billing Verification */}
                 {(() => {

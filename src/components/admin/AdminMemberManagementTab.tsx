@@ -68,7 +68,8 @@ export const AdminMemberManagementTab: React.FC = () => {
     monthlyOrderTarget: 20,
     monthlyAmountTarget: 500000,
     canPlaceDirectFactoryOrder: false,
-    canPlaceCustomOrder: false
+    canPlaceCustomOrder: false,
+    canViewOrderHistoryTimeline: true
   });
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -122,7 +123,8 @@ export const AdminMemberManagementTab: React.FC = () => {
       monthlyOrderTarget: 20,
       monthlyAmountTarget: 500000,
       canPlaceDirectFactoryOrder: false,
-      canPlaceCustomOrder: false
+      canPlaceCustomOrder: false,
+      canViewOrderHistoryTimeline: true
     });
     setFormError('');
     setIsAddModalOpen(true);
@@ -179,6 +181,7 @@ export const AdminMemberManagementTab: React.FC = () => {
 
   const handleOpenEdit = (member: MemberUser) => {
     setEditingMember(member);
+    const defaultHistoryAccess = (member.role === 'MAIN_ADMIN' || member.role === 'SALES_REPRESENTATIVE' || member.role === 'ACCOUNTING');
     setFormData({
       memberId: member.memberId,
       name: member.name,
@@ -193,7 +196,8 @@ export const AdminMemberManagementTab: React.FC = () => {
       monthlyOrderTarget: (member as any).monthlyOrderTarget || 20,
       monthlyAmountTarget: (member as any).monthlyAmountTarget || 500000,
       canPlaceDirectFactoryOrder: Boolean(member.canPlaceDirectFactoryOrder),
-      canPlaceCustomOrder: Boolean(member.canPlaceCustomOrder)
+      canPlaceCustomOrder: Boolean(member.canPlaceCustomOrder),
+      canViewOrderHistoryTimeline: member.canViewOrderHistoryTimeline !== undefined ? Boolean(member.canViewOrderHistoryTimeline) : defaultHistoryAccess
     });
     setFormError('');
   };
@@ -223,7 +227,8 @@ export const AdminMemberManagementTab: React.FC = () => {
           monthlyOrderTarget: formData.monthlyOrderTarget,
           monthlyAmountTarget: formData.monthlyAmountTarget,
           canPlaceDirectFactoryOrder: formData.canPlaceDirectFactoryOrder,
-          canPlaceCustomOrder: formData.canPlaceCustomOrder
+          canPlaceCustomOrder: formData.canPlaceCustomOrder,
+          canViewOrderHistoryTimeline: formData.canViewOrderHistoryTimeline
         })
       });
       const data = await res.json();
@@ -802,6 +807,19 @@ export const AdminMemberManagementTab: React.FC = () => {
                         <div className="text-[10px] text-slate-500">Enable Direct Factory Order option inside modal</div>
                       </div>
                     </label>
+
+                    <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-amber-200 cursor-pointer hover:bg-amber-50/50 transition-colors col-span-1 sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.canViewOrderHistoryTimeline)}
+                        onChange={(e) => setFormData({ ...formData, canViewOrderHistoryTimeline: e.target.checked })}
+                        className="mt-0.5 rounded text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900">Order History & Timeline Access</div>
+                        <div className="text-[10px] text-slate-500">Allow staff member to view full Order History, Timeline audit, attachments & billing details</div>
+                      </div>
+                    </label>
                   </div>
                 </div>
 
@@ -1080,6 +1098,19 @@ export const AdminMemberManagementTab: React.FC = () => {
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900">Direct Factory Order Option</div>
                         <div className="text-[10px] text-slate-500">Enable Direct Factory Order option inside modal</div>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-amber-200 cursor-pointer hover:bg-amber-50/50 transition-colors col-span-1 sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.canViewOrderHistoryTimeline)}
+                        onChange={(e) => setFormData({ ...formData, canViewOrderHistoryTimeline: e.target.checked })}
+                        className="mt-0.5 rounded text-amber-600 focus:ring-amber-500 w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900">Order History & Timeline Access</div>
+                        <div className="text-[10px] text-slate-500">Allow staff member to view full Order History, Timeline audit, attachments & billing details</div>
                       </div>
                     </label>
                   </div>

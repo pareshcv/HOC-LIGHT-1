@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Printer, Download, CheckCircle, AlertCircle } from 'lucide-react';
+import { X, Printer, Download, CheckCircle, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { OrderRecord } from '../../types';
 import { ThermalPackingSlip } from './ThermalPackingSlip';
 import { generateThermalPackingSlipPdf, downloadPdfBlob } from '../../utils/thermalPdfGenerator';
@@ -19,6 +19,14 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
   const [downloadSuccess, setDownloadSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  // Check if any order has rejected items
+  const hasRejectedItems = orders.some(o => 
+    (o.items || []).some(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected))
+  );
+
+  // Preference: Whether to omit rejected items from the printed slip (default true for clean factory floor routing)
+  const [excludeRejected, setExcludeRejected] = useState(true);
+
   const handleBrowserPrint = () => {
     window.print();
   };
@@ -27,7 +35,10 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
     try {
       setDownloading(true);
       setErrorMsg('');
-      const pdfBytes = await generateThermalPackingSlipPdf(orders, { overrideRoute });
+      const pdfBytes = await generateThermalPackingSlipPdf(orders, { 
+        overrideRoute, 
+        excludeRejected 
+      });
       const filename = orders.length === 1
         ? `ThermalSlip_${orders[0].masterOrderId || orders[0].id}.pdf`
         : `Batch_ThermalSlips_${orders.length}_Orders.pdf`;
@@ -60,11 +71,25 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             print-color-adjust: exact !important;
           }
           /* Hide all application elements except thermal slips */
-          body > * {
+          body > *:not(#thermal-print-portal) {
             display: none !important;
           }
-          #thermal-print-portal, #thermal-print-portal * {
+          #thermal-print-portal {
             display: block !important;
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
+            width: 100% !important;
+            background: #ffffff !important;
+            padding: 0 !important;
+            margin: 0 !important;
+          }
+          #thermal-print-portal > div {
+            box-shadow: none !important;
+            border: none !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
           }
           .no-print {
             display: none !important;
@@ -77,9 +102,20 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             border: 2px solid #000000 !important;
             page-break-after: always !important;
             break-after: page !important;
+            display: block !important;
           }
           .thermal-packing-slip table {
             display: table !important;
+            width: 100% !important;
+          }
+          .thermal-packing-slip thead {
+            display: table-header-group !important;
+          }
+          .thermal-packing-slip tbody {
+            display: table-row-group !important;
+          }
+          .thermal-packing-slip tfoot {
+            display: table-footer-group !important;
           }
           .thermal-packing-slip tr {
             display: table-row !important;
@@ -101,7 +137,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
               <Printer className="w-5 h-5 text-amber-400" />
               <div>
                 <h3 className="font-bold text-sm">
-                  Packing Slip Preview
+                  Packing Slip Print Preview
                 </h3>
                 <p className="text-[11px] text-slate-400">
                   {orders.length === 1
@@ -120,9 +156,37 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
 
           {/* Action Bar */}
           <div className="p-3 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0 no-print">
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-              <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>Packing Slip (100mm / 4" Format)</span>
+            <div className="flex items-center gap-3 text-xs font-semibold text-slate-700">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>Packing Slip (100mm / 4")</span>
+              </div>
+
+              {/* Rejected Items Display Option */}
+              {hasRejectedItems && (
+                <button
+                  type="button"
+                  onClick={() => setExcludeRejected(!excludeRejected)}
+                  className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer ${
+                    excludeRejected
+                      ? 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                  title={excludeRejected ? "Click to show rejected rows with strike-through" : "Click to hide rejected rows completely from print"}
+                >
+                  {excludeRejected ? (
+                    <>
+                      <EyeOff className="w-3.5 h-3.5 text-amber-700" />
+                      <span>Rejected Rows Hidden ✓</span>
+                    </>
+                  ) : (
+                    <>
+                      <Eye className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Showing Strikethrough (0 Pcs)</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
@@ -162,6 +226,22 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             </div>
           )}
 
+          {/* Notice if rejected items exist */}
+          {hasRejectedItems && (
+            <div className="bg-amber-50/80 border-b border-amber-200 px-4 py-1.5 text-[11px] text-amber-900 font-medium flex items-center justify-between no-print">
+              <span>
+                ⚠️ This order contains rejected / cancelled line item(s). {excludeRejected ? 'They are excluded from the job card to prevent factory misproduction.' : 'They are printed with bold strikethrough, 0 qty, and rejected badge.'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setExcludeRejected(!excludeRejected)}
+                className="font-bold underline text-amber-950 cursor-pointer ml-2 text-[10px]"
+              >
+                {excludeRejected ? 'Show Strikethrough' : 'Hide Them'}
+              </button>
+            </div>
+          )}
+
           {/* Slip Content Viewport */}
           <div className="p-3 sm:p-5 overflow-y-auto min-h-0 flex-1 bg-slate-200/70 flex flex-col items-center gap-4">
             {orders.map((ord, idx) => (
@@ -170,6 +250,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
                 order={ord}
                 overrideRoute={overrideRoute}
                 isBatch={orders.length > 1}
+                excludeRejected={excludeRejected}
               />
             ))}
           </div>

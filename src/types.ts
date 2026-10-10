@@ -604,6 +604,7 @@ export interface SalesRepresentative {
   avatarUrl?: string;
   canPlaceDirectFactoryOrder?: boolean;
   canPlaceCustomOrder?: boolean;
+  canViewOrderHistoryTimeline?: boolean;
   createdAt: string;
 }
 
@@ -978,6 +979,7 @@ export interface MemberUser {
   avatarUrl?: string;
   canPlaceDirectFactoryOrder?: boolean;
   canPlaceCustomOrder?: boolean;
+  canViewOrderHistoryTimeline?: boolean;
   createdAt: string;
   lastLogin?: string;
 }

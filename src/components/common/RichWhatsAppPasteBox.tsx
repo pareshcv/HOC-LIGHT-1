@@ -7,9 +7,9 @@ import {
   X, 
   CheckCircle2, 
   Eye, 
-  Sparkles, 
   Clipboard, 
-  Table as TableIcon
+  Check,
+  RefreshCw
 } from 'lucide-react';
 import html2canvas from 'html2canvas';
 import { compressImageFile } from '../../utils/imageCompression';
@@ -31,16 +31,16 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
   label = 'Upload PI Document (PDF / Scan / Excel Paste)',
   required = false,
   accentColor = 'amber',
-  placeholderText = 'Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file...'
+  placeholderText = 'Tap here & long-press to Paste copied Excel cells, or click Paste button...'
 }) => {
-  const [isHovered, setIsHovered] = useState(false);
-  const [isFocused, setIsFocused] = useState(false);
+  const [pasteInputText, setPasteInputText] = useState<string>('');
   const [pastedTableData, setPastedTableData] = useState<string[][] | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusNote, setStatusNote] = useState<string>('');
   const [previewModalOpen, setPreviewModalOpen] = useState(false);
+  const [clipboardSuccess, setClipboardSuccess] = useState(false);
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const tableRenderRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -109,14 +109,14 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
         const compressed = await compressImageFile(file, { maxDimension: 1200, quality: 0.82 });
         const finalUrl = await uploadDataUrl(compressed.dataUrl, file.name);
         onFileSelect(finalUrl, file.name, 'image');
-        setStatusNote(`✓ Image attached successfully`);
+        setStatusNote(`✓ Image attached: ${file.name}`);
       } else if (file.type === 'application/pdf') {
         const reader = new FileReader();
         reader.onload = async (e) => {
           const res = e.target?.result as string;
           const finalUrl = await uploadDataUrl(res, file.name);
           onFileSelect(finalUrl, file.name, 'pdf');
-          setStatusNote(`✓ PDF document attached`);
+          setStatusNote(`✓ PDF document attached: ${file.name}`);
         };
         reader.readAsDataURL(file);
       } else {
@@ -125,7 +125,7 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
           const res = e.target?.result as string;
           const finalUrl = await uploadDataUrl(res, file.name);
           onFileSelect(finalUrl, file.name, file.type);
-          setStatusNote(`✓ File attached: ${file.name}`);
+          setStatusNote(`✓ Document attached: ${file.name}`);
         };
         reader.readAsDataURL(file);
       }
@@ -139,7 +139,7 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
 
   // Convert tab-separated text (Excel copy) to structured array
   const parseTSV = (text: string): string[][] => {
-    const lines = text.trim().split(/\r?\n/);
+    const lines = text.trim().split(/\r?\n/).filter(line => line.trim().length > 0);
     return lines.map(line => line.split('\t').map(cell => cell.trim()));
   };
 
@@ -147,7 +147,7 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
   const renderTableToImage = async (rows: string[][]): Promise<{ dataUrl: string; name: string }> => {
     if (!tableRenderRef.current) throw new Error('Render container missing');
 
-    await new Promise(resolve => setTimeout(resolve, 60));
+    await new Promise(resolve => setTimeout(resolve, 80));
 
     const canvas = await html2canvas(tableRenderRef.current, {
       scale: 2, // High DPI capture
@@ -158,143 +158,195 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
 
     const dataUrl = canvas.toDataURL('image/png', 0.95);
     const timestamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
-    const name = `Excel_Pasted_PI_Table_${timestamp}.png`;
+    const name = `Excel_Pasted_PI_${timestamp}.png`;
     return { dataUrl, name };
   };
 
-  // Paste Event Handler (WhatsApp-style)
-  const handlePaste = async (e: React.ClipboardEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const clipboardData = e.clipboardData;
-    if (!clipboardData) return;
+  // Process text data (from textarea paste, onChange, or clipboard API)
+  const processPastedText = async (rawText: string) => {
+    if (!rawText || rawText.trim().length === 0) return;
 
     setIsProcessing(true);
-    setStatusNote('Pasting clipboard content...');
+    setStatusNote('Converting pasted content...');
 
     try {
-      // 1. Check for pasted image files or screenshots
-      const items = Array.from(clipboardData.items || []);
-      const imageItem = items.find(item => item.type.startsWith('image/'));
-
-      if (imageItem) {
-        const file = imageItem.getAsFile();
-        if (file) {
-          const timestamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
-          const screenshotName = `Pasted_Screenshot_${timestamp}.png`;
-          const compressed = await compressImageFile(file, { maxDimension: 1200, quality: 0.82 });
-          const finalUrl = await uploadDataUrl(compressed.dataUrl, screenshotName);
-          onFileSelect(finalUrl, screenshotName, 'image');
-          setPastedTableData(null);
-          setStatusNote('✓ Screenshot image pasted successfully!');
-          setIsProcessing(false);
-          return;
-        }
-      }
-
-      // 2. Check for pasted Excel table or TSV data
-      const pastedHtml = clipboardData.getData('text/html');
-      const pastedPlain = clipboardData.getData('text/plain');
-
-      if (pastedHtml && pastedHtml.includes('<table')) {
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(pastedHtml, 'text/html');
-        const table = doc.querySelector('table');
-        if (table) {
-          const rowsArr: string[][] = [];
-          const trs = table.querySelectorAll('tr');
-          trs.forEach(tr => {
-            const rowCells: string[] = [];
-            const tds = tr.querySelectorAll('th, td');
-            tds.forEach(td => rowCells.push(td.textContent?.trim() || ''));
-            if (rowCells.length > 0) rowsArr.push(rowCells);
-          });
-
-          if (rowsArr.length > 0) {
-            setPastedTableData(rowsArr);
-            setTimeout(async () => {
-              try {
-                const { dataUrl, name } = await renderTableToImage(rowsArr);
-                const finalUrl = await uploadDataUrl(dataUrl, name);
-                onFileSelect(finalUrl, name, 'image');
-                setStatusNote(`✓ Pasted Excel Table (${rowsArr.length} rows) converted to PI document image!`);
-              } catch (renderErr) {
-                console.error('Table capture error:', renderErr);
-                setStatusNote('Failed to capture table image');
-              } finally {
-                setIsProcessing(false);
-              }
-            }, 100);
-            return;
-          }
-        }
-      }
-
-      // 3. Check for TSV plain text (Excel / Spreadsheet cell copy)
-      if (pastedPlain && (pastedPlain.includes('\t') || pastedPlain.includes('\n'))) {
-        const rowsArr = parseTSV(pastedPlain);
-        if (rowsArr.length > 0 && rowsArr[0].length > 1) {
+      // 1. Check for TSV table structure (Excel / Google Sheets / Numbers copied cells)
+      if (rawText.includes('\t') || rawText.includes('\n')) {
+        const rowsArr = parseTSV(rawText);
+        if (rowsArr.length > 0 && (rowsArr[0].length > 1 || rowsArr.length > 1)) {
           setPastedTableData(rowsArr);
           setTimeout(async () => {
             try {
               const { dataUrl, name } = await renderTableToImage(rowsArr);
               const finalUrl = await uploadDataUrl(dataUrl, name);
               onFileSelect(finalUrl, name, 'image');
-              setStatusNote(`✓ Pasted Excel Table (${rowsArr.length} rows) converted to PI document image!`);
+              setStatusNote(`✓ Pasted Excel Table (${rowsArr.length} rows) converted to document!`);
+              setPasteInputText('');
             } catch (renderErr) {
-              console.error('TSV table capture error:', renderErr);
-              setStatusNote('Failed to capture table image');
+              console.error('Table capture error:', renderErr);
+              setStatusNote('Failed to convert table to image');
             } finally {
               setIsProcessing(false);
             }
-          }, 100);
+          }, 120);
           return;
         }
       }
 
-      // 4. Plain Text fallback
-      if (pastedPlain && pastedPlain.trim().length > 0) {
-        const textRows = [[ 'Pasted Proforma Text Note' ], [ pastedPlain.trim() ]];
-        setPastedTableData(textRows);
-        setTimeout(async () => {
-          try {
-            const { dataUrl, name } = await renderTableToImage(textRows);
-            const finalUrl = await uploadDataUrl(dataUrl, name);
-            onFileSelect(finalUrl, name, 'image');
-            setStatusNote('✓ Pasted text rendered as document image!');
-          } catch (renderErr) {
-            console.error('Text capture error:', renderErr);
-          } finally {
-            setIsProcessing(false);
-          }
-        }, 100);
-        return;
-      }
-
-      setStatusNote('No compatible image, file, or Excel table found in clipboard.');
+      // 2. Plain Text / Notes fallback
+      const textRows = [['PROFORMA INVOICE / STATEMENT NOTE'], [rawText.trim()]];
+      setPastedTableData(textRows);
+      setTimeout(async () => {
+        try {
+          const { dataUrl, name } = await renderTableToImage(textRows);
+          const finalUrl = await uploadDataUrl(dataUrl, name);
+          onFileSelect(finalUrl, name, 'image');
+          setStatusNote('✓ Pasted text saved as document!');
+          setPasteInputText('');
+        } catch (renderErr) {
+          console.error('Text capture error:', renderErr);
+          setStatusNote('Failed to capture document');
+        } finally {
+          setIsProcessing(false);
+        }
+      }, 120);
     } catch (err) {
-      console.error('Paste handler error:', err);
-      setStatusNote('Error handling paste');
-    } finally {
+      console.error('Text processing error:', err);
+      setStatusNote('Error processing pasted text');
       setIsProcessing(false);
     }
   };
 
-  // Handle Drag & Drop
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsHovered(false);
+  // Native onPaste event handler for textarea/box
+  const handlePasteEvent = async (e: React.ClipboardEvent) => {
+    const clipboardData = e.clipboardData;
+    if (!clipboardData) return;
 
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      handleFile(e.dataTransfer.files[0]);
+    // 1. Check for clipboard image files or screenshots
+    const items = Array.from(clipboardData.items || []);
+    const imageItem = items.find(item => item.type.startsWith('image/'));
+
+    if (imageItem) {
+      e.preventDefault();
+      const file = imageItem.getAsFile();
+      if (file) {
+        setIsProcessing(true);
+        setStatusNote('Attaching pasted screenshot/image...');
+        const timestamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
+        const screenshotName = `Pasted_Screenshot_${timestamp}.png`;
+        const compressed = await compressImageFile(file, { maxDimension: 1200, quality: 0.82 });
+        const finalUrl = await uploadDataUrl(compressed.dataUrl, screenshotName);
+        onFileSelect(finalUrl, screenshotName, 'image');
+        setPastedTableData(null);
+        setPasteInputText('');
+        setStatusNote('✓ Screenshot image attached!');
+        setIsProcessing(false);
+        return;
+      }
+    }
+
+    // 2. Check for HTML Table
+    const pastedHtml = clipboardData.getData('text/html');
+    if (pastedHtml && pastedHtml.includes('<table')) {
+      e.preventDefault();
+      setIsProcessing(true);
+      setStatusNote('Converting copied table...');
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(pastedHtml, 'text/html');
+      const table = doc.querySelector('table');
+      if (table) {
+        const rowsArr: string[][] = [];
+        const trs = table.querySelectorAll('tr');
+        trs.forEach(tr => {
+          const rowCells: string[] = [];
+          const tds = tr.querySelectorAll('th, td');
+          tds.forEach(td => rowCells.push(td.textContent?.trim() || ''));
+          if (rowCells.length > 0) rowsArr.push(rowCells);
+        });
+
+        if (rowsArr.length > 0) {
+          setPastedTableData(rowsArr);
+          setTimeout(async () => {
+            try {
+              const { dataUrl, name } = await renderTableToImage(rowsArr);
+              const finalUrl = await uploadDataUrl(dataUrl, name);
+              onFileSelect(finalUrl, name, 'image');
+              setStatusNote(`✓ Pasted Table (${rowsArr.length} rows) converted to document!`);
+              setPasteInputText('');
+            } catch (renderErr) {
+              console.error('Table capture error:', renderErr);
+              setStatusNote('Failed to capture table image');
+            } finally {
+              setIsProcessing(false);
+            }
+          }, 120);
+          return;
+        }
+      }
+    }
+
+    // 3. Let plain text paste into textarea, then handle via processPastedText
+    const pastedPlain = clipboardData.getData('text/plain');
+    if (pastedPlain && (pastedPlain.includes('\t') || pastedPlain.includes('\n'))) {
+      e.preventDefault();
+      await processPastedText(pastedPlain);
+    }
+  };
+
+  // Direct Button: Paste from Clipboard (Desktop + Mobile navigator.clipboard API)
+  const handleDirectClipboardPaste = async () => {
+    setIsProcessing(true);
+    setStatusNote('Reading clipboard...');
+
+    try {
+      // 1. Try reading clipboard items (checks for images)
+      if (navigator.clipboard && navigator.clipboard.read) {
+        try {
+          const items = await navigator.clipboard.read();
+          for (const item of items) {
+            const imageType = item.types.find(t => t.startsWith('image/'));
+            if (imageType) {
+              const blob = await item.getType(imageType);
+              const file = new File([blob], `Pasted_Image_${Date.now()}.png`, { type: imageType });
+              await handleFile(file);
+              setClipboardSuccess(true);
+              setTimeout(() => setClipboardSuccess(false), 2000);
+              return;
+            }
+          }
+        } catch {
+          // If read() was rejected (common on some mobile browsers), fallback to readText()
+        }
+      }
+
+      // 2. Try reading clipboard text (Excel rows, CSV, or text)
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        const text = await navigator.clipboard.readText();
+        if (text && text.trim().length > 0) {
+          setPasteInputText(text);
+          await processPastedText(text);
+          setClipboardSuccess(true);
+          setTimeout(() => setClipboardSuccess(false), 2000);
+          return;
+        }
+      }
+
+      // 3. Fallback: focus textarea for mobile long-press
+      textareaRef.current?.focus();
+      setStatusNote('Please tap & long-press in the box below, then select "Paste"');
+    } catch (err: any) {
+      console.warn('Clipboard read permission or API failed:', err);
+      textareaRef.current?.focus();
+      setStatusNote('Clipboard auto-read blocked: Long-press in the box below to paste');
+    } finally {
+      setIsProcessing(false);
     }
   };
 
   const clearAttachment = () => {
     onFileSelect('', '', '');
     setPastedTableData(null);
+    setPasteInputText('');
     setStatusNote('');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -303,185 +355,187 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
   const isPdf = fileUrl.startsWith('data:application/pdf') || fileUrl.match(/\.pdf$/i);
 
   return (
-    <div className="space-y-1.5 w-full">
+    <div className="space-y-2 w-full">
+      {/* Field Label & Quick Status */}
       {label && (
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <label className="block text-xs font-bold text-slate-800">
             {label} {required && <span className="text-rose-500">*</span>}
           </label>
-          <span className="text-[10px] text-slate-500 font-medium flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-emerald-600 animate-pulse" />
-            WhatsApp Paste (Ctrl+V) Enabled
+          <span className="text-[10px] text-emerald-700 font-bold bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+            Excel & Mobile Paste Ready
           </span>
         </div>
       )}
 
-      {/* Main WhatsApp Style Paste Box */}
-      <div
-        ref={containerRef}
-        tabIndex={0}
-        onFocus={() => setIsFocused(true)}
-        onBlur={() => setIsFocused(false)}
-        onPaste={handlePaste}
-        onDragOver={(e) => { e.preventDefault(); setIsHovered(true); }}
-        onDragLeave={() => setIsHovered(false)}
-        onDrop={handleDrop}
-        className={`relative rounded-2xl border-2 transition-all cursor-pointer p-3 sm:p-4 outline-none ${
-          isHovered 
-            ? 'border-emerald-500 bg-emerald-50/50 shadow-md' 
-            : isFocused 
-              ? `${currentTheme.border} bg-slate-50/90 shadow-md ring-2` 
-              : fileUrl 
-                ? 'border-emerald-300 bg-emerald-50/30' 
-                : 'border-slate-300 bg-slate-50 hover:border-slate-400 hover:bg-slate-100/80'
-        }`}
-      >
-        {/* Hidden File Input */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/pdf,image/*,.csv,.xlsx"
-          onChange={(e) => {
-            if (e.target.files && e.target.files[0]) {
-              handleFile(e.target.files[0]);
-            }
-          }}
-          className="hidden"
-        />
+      {/* Hidden File Input */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/pdf,image/*,.csv,.xlsx"
+        onChange={(e) => {
+          if (e.target.files && e.target.files[0]) {
+            handleFile(e.target.files[0]);
+          }
+        }}
+        className="hidden"
+      />
 
-        {/* State A: File or Image or Pasted Data is Already Attached */}
-        {fileUrl ? (
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between bg-white p-3 rounded-xl border border-emerald-200 shadow-xs">
-              <div className="flex items-center gap-3 overflow-hidden">
-                {isImage ? (
-                  <div className="relative w-12 h-12 rounded-lg bg-slate-100 overflow-hidden shrink-0 border border-slate-200">
-                    <img src={fileUrl} alt="PI Preview" className="w-full h-full object-cover" />
-                  </div>
-                ) : isPdf ? (
-                  <div className="w-12 h-12 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
-                    <FileText className="w-6 h-6" />
-                  </div>
-                ) : (
-                  <div className="w-12 h-12 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shrink-0">
-                    <FileSpreadsheet className="w-6 h-6" />
-                  </div>
-                )}
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span className="text-xs font-bold text-slate-900 truncate">{fileName || 'Attached PI Document'}</span>
-                  </div>
-                  <p className="text-[10px] text-emerald-700 font-medium truncate mt-0.5">
-                    {isImage ? '✓ Image Document Ready' : isPdf ? '✓ PDF Document Attached' : '✓ Document Attached'}
-                  </p>
+      {/* STATE A: Document is Attached */}
+      {fileUrl ? (
+        <div className="bg-white rounded-2xl border-2 border-emerald-300 p-3 shadow-xs space-y-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              {isImage ? (
+                <div 
+                  onClick={() => setPreviewModalOpen(true)}
+                  className="relative w-12 h-12 rounded-xl bg-slate-100 overflow-hidden shrink-0 border border-slate-200 cursor-pointer hover:opacity-90 transition-opacity"
+                  title="Click to view image"
+                >
+                  <img src={fileUrl} alt="PI Document Preview" className="w-full h-full object-cover" />
                 </div>
-              </div>
+              ) : isPdf ? (
+                <div className="w-12 h-12 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
+                  <FileText className="w-6 h-6" />
+                </div>
+              ) : (
+                <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shrink-0">
+                  <FileSpreadsheet className="w-6 h-6" />
+                </div>
+              )}
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                {isImage && (
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); setPreviewModalOpen(true); }}
-                    className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg cursor-pointer transition-colors"
-                    title="View Full Preview"
-                  >
-                    <Eye className="w-4 h-4" />
-                  </button>
-                )}
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span className="text-xs font-bold text-slate-900 truncate">
+                    {fileName || 'Attached PI Document'}
+                  </span>
+                </div>
+                <p className="text-[10px] text-emerald-700 font-medium truncate mt-0.5">
+                  {isImage ? '✓ Ready as Document Image' : isPdf ? '✓ PDF Attached' : '✓ Document Attached'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {isImage && (
                 <button
                   type="button"
-                  onClick={(e) => { e.stopPropagation(); clearAttachment(); }}
-                  className="p-2 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer transition-colors"
-                  title="Remove Attachment"
+                  onClick={() => setPreviewModalOpen(true)}
+                  className="p-2 text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl cursor-pointer transition-colors border border-slate-200"
+                  title="View Full Preview"
                 >
-                  <X className="w-4 h-4" />
+                  <Eye className="w-4 h-4" />
                 </button>
-              </div>
-            </div>
-
-            {/* Hint to paste over or re-upload */}
-            <div className="flex items-center justify-between text-[11px] text-slate-500 px-1">
-              <span>Need to change? Press <strong>Ctrl + V</strong> to paste new screenshot/Excel, or drop new file.</span>
+              )}
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
-                className="text-emerald-700 font-bold hover:underline cursor-pointer"
+                onClick={clearAttachment}
+                className="p-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 rounded-xl cursor-pointer transition-colors border border-rose-200"
+                title="Remove & Replace"
               >
-                Browse File
+                <X className="w-4 h-4" />
               </button>
             </div>
           </div>
-        ) : (
-          /* State B: Empty Box waiting for Paste / Drop / File Select */
-          <div className="flex flex-col items-center justify-center py-3 text-center space-y-3">
-            <div className="flex items-center justify-center gap-2">
-              <div className="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shadow-xs">
-                <Clipboard className="w-5 h-5 animate-bounce" />
-              </div>
-              <div className="w-9 h-9 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center shadow-xs">
-                <ImageIcon className="w-5 h-5" />
-              </div>
-              <div className="w-9 h-9 rounded-full bg-blue-100 text-blue-800 flex items-center justify-center shadow-xs">
-                <TableIcon className="w-5 h-5" />
-              </div>
-            </div>
 
-            <div>
-              <p className="text-xs font-bold text-slate-900">
-                {placeholderText}
-              </p>
-              <p className="text-[11px] text-slate-500 mt-1 max-w-md">
-                Copy rows from <strong>Excel</strong> or take a <strong>Screenshot</strong> & press <kbd className="px-1.5 py-0.5 bg-slate-200 border border-slate-300 rounded-md text-[10px] font-mono text-slate-800 font-bold">Ctrl + V</kbd> directly inside this box!
-              </p>
-            </div>
-
-            {/* Quick Action Buttons */}
-            <div className="flex items-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); fileInputRef.current?.click(); }}
-                className={`px-4 py-1.5 text-xs font-bold rounded-xl shadow-xs transition-all flex items-center gap-1.5 cursor-pointer ${currentTheme.btn}`}
-              >
-                <Paperclip className="w-3.5 h-3.5" />
-                Choose File (PDF/Image)
-              </button>
-            </div>
-
-            {/* Supported Badges */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <TableIcon className="w-3 h-3" /> Excel Direct Paste
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                <ImageIcon className="w-3 h-3" /> Screenshot Paste
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                <FileText className="w-3 h-3" /> PDF / Images / Drag-Drop
-              </span>
-            </div>
+          <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+            <span>To replace, paste new content or choose another file.</span>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="font-bold text-emerald-700 hover:underline cursor-pointer"
+            >
+              Browse New File
+            </button>
           </div>
-        )}
+        </div>
+      ) : (
+        /* STATE B: Clean, Uncluttered Mobile & Desktop Paste Box */
+        <div className="bg-slate-50 rounded-2xl border-2 border-slate-300 p-3 sm:p-4 space-y-3 transition-all focus-within:border-amber-500 focus-within:bg-white shadow-xs">
+          {/* Top Quick Actions Bar: Large Paste Button & Choose File Button */}
+          <div className="flex items-center gap-2">
+            {/* Primary Mobile + Desktop Paste Button */}
+            <button
+              type="button"
+              onClick={handleDirectClipboardPaste}
+              disabled={isProcessing}
+              className={`flex-1 py-2 px-3 text-xs font-black rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer active:scale-98 ${currentTheme.btn}`}
+              title="Paste directly from clipboard (Android / iPhone / Desktop)"
+            >
+              {clipboardSuccess ? (
+                <>
+                  <Check className="w-4 h-4 text-emerald-950" />
+                  <span>Pasted Successfully!</span>
+                </>
+              ) : isProcessing ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Pasting...</span>
+                </>
+              ) : (
+                <>
+                  <Clipboard className="w-4 h-4" />
+                  <span>📋 Paste from Clipboard</span>
+                </>
+              )}
+            </button>
 
-        {/* Processing Indicator */}
-        {isProcessing && (
-          <div className="absolute inset-0 bg-white/90 backdrop-blur-xs rounded-2xl flex items-center justify-center gap-2 z-10">
-            <div className="w-5 h-5 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
-            <span className="text-xs font-bold text-emerald-900">{statusNote || 'Processing paste...'}</span>
+            {/* Choose File (PDF / Gallery Image) */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isProcessing}
+              className="py-2 px-3 bg-white hover:bg-slate-100 active:scale-98 text-slate-700 font-bold text-xs rounded-xl border border-slate-300 shadow-2xs flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
+              title="Upload PDF, Image or Scan"
+            >
+              <Paperclip className="w-3.5 h-3.5 text-slate-500" />
+              <span>Choose File</span>
+            </button>
           </div>
-        )}
-      </div>
 
-      {/* Status note banner if present */}
-      {statusNote && !isProcessing && (
-        <div className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center justify-between ${
+          {/* Interactive Textbox with Visible Blinking Cursor for Mobile Long-Press / Native Paste */}
+          <div className="relative">
+            <textarea
+              ref={textareaRef}
+              rows={2}
+              value={pasteInputText}
+              onChange={(e) => {
+                const val = e.target.value;
+                setPasteInputText(val);
+                // If user pasted multi-line Excel TSV or content into the box
+                if (val && (val.includes('\t') || val.includes('\n') || val.length > 20)) {
+                  processPastedText(val);
+                }
+              }}
+              onPaste={handlePasteEvent}
+              placeholder={placeholderText}
+              className="w-full p-2.5 bg-white border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-200/50 rounded-xl text-xs font-sans text-slate-800 placeholder:text-slate-400 outline-none resize-none transition-all leading-relaxed"
+            />
+          </div>
+
+          <div className="flex items-center justify-between text-[10px] text-slate-500 px-0.5">
+            <span>💡 <strong>Mobile tip:</strong> Tap the box above, long-press, & tap <strong>Paste</strong>.</span>
+            <span>Supports Excel, PDF & Images</span>
+          </div>
+        </div>
+      )}
+
+      {/* Status note toast if active */}
+      {statusNote && (
+        <div className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold flex items-center justify-between transition-all ${
           statusNote.includes('✓') 
             ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' 
-            : 'bg-slate-100 border border-slate-200 text-slate-700'
+            : statusNote.includes('Error') || statusNote.includes('blocked')
+              ? 'bg-amber-50 border border-amber-200 text-amber-900'
+              : 'bg-slate-100 border border-slate-200 text-slate-700'
         }`}>
           <span>{statusNote}</span>
-          <button onClick={() => setStatusNote('')} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+          <button 
+            type="button" 
+            onClick={() => setStatusNote('')} 
+            className="text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer ml-2"
+          >
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -497,7 +551,7 @@ export const RichWhatsAppPasteBox: React.FC<RichWhatsAppPasteBoxProps> = ({
           <div className="flex items-center justify-between border-b-2 border-slate-900 pb-3 mb-4">
             <div>
               <h2 className="text-lg font-bold text-slate-900">PROFORMA INVOICE / EXCEL STATEMENT</h2>
-              <p className="text-xs text-slate-500 font-mono">Pasted directly from spreadsheet • {new Date().toLocaleDateString()}</p>
+              <p className="text-xs text-slate-500 font-mono">Pasted from spreadsheet • {new Date().toLocaleDateString('en-GB')}</p>
             </div>
             <span className="px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-lg border border-emerald-300">
               COMMERCIAL DOCUMENT

@@ -8,6 +8,7 @@ interface ThermalPackingSlipProps {
   overrideRoute?: 'SKD' | 'FINISH';
   className?: string;
   isBatch?: boolean;
+  excludeRejected?: boolean;
 }
 
 export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
@@ -15,6 +16,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
   overrideRoute,
   className = '',
   isBatch = false,
+  excludeRejected = true,
 }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
 
@@ -50,19 +52,41 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
     };
   }, [orderId]);
 
-  const items: OrderItem[] = order.items && order.items.length > 0 ? order.items : [];
+  const rawItems: OrderItem[] = order.items && order.items.length > 0 ? order.items : [];
+
+  const checkIsRejected = (item: any) => Boolean(
+    item.isRejected || 
+    item.status === 'rejected' || 
+    item.rejected || 
+    item.itemStatus === 'rejected' || 
+    item.isCancelled || 
+    item.cancelled ||
+    item.cancellationStatus === 'APPROVED'
+  );
+
+  // Filter items based on excludeRejected preference (DEFAULT: TRUE so cancelled/rejected items are excluded from print)
+  const items: OrderItem[] = excludeRejected
+    ? rawItems.filter(item => !checkIsRejected(item))
+    : rawItems;
+
+  const activeItemsCount = rawItems.filter(item => !checkIsRejected(item)).length;
+  const rejectedItemsCount = rawItems.length - activeItemsCount;
 
   let totalOrdered = 0;
   let totalReady = 0;
   let totalToMake = 0;
 
-  items.forEach((item) => {
-    const q = Number(item.quantity) || item.orderedQuantity || 0;
-    const r = item.readyStockQty ?? 0;
-    const m = item.toManufactureQty ?? (q - r > 0 ? q - r : 0);
-    totalOrdered += q;
-    totalReady += r;
-    totalToMake += m;
+  // Strict calculation: Rejected / cancelled items are NEVER added to totals
+  rawItems.forEach((item) => {
+    const isRej = checkIsRejected(item);
+    if (!isRej) {
+      const q = Number(item.quantity) || item.orderedQuantity || 0;
+      const r = item.readyStockQty ?? 0;
+      const m = item.toManufactureQty ?? (q - r > 0 ? q - r : 0);
+      totalOrdered += q;
+      totalReady += r;
+      totalToMake += m;
+    }
   });
 
   const shopName = (order.customerShopName || order.shopName || order.customerName || 'DIRECT CUSTOMER').toUpperCase();
@@ -183,9 +207,16 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
         </div>
       </div>
 
-      {/* 5. SUMMARY QUANTITIES */}
+      {/* 5. SUMMARY QUANTITIES - STRICTLY NON-REJECTED TOTALS */}
       <div className="border-b-2 border-black py-1.5 bg-gray-100 font-mono text-[11px] px-1 font-bold flex items-center justify-between">
-        <span>ORDER TOTALS:</span>
+        <div className="flex items-center gap-1">
+          <span>ORDER TOTALS:</span>
+          {rejectedItemsCount > 0 && (
+            <span className="text-[9px] bg-black text-white px-1 py-0.2 rounded-none font-sans font-bold">
+              {rejectedItemsCount} REJ EXCLUDED
+            </span>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           <span>Ord: <strong className="font-black text-black">{totalOrdered}</strong></span>
           <span>|</span>
@@ -201,7 +232,9 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
       <div className="py-2 border-b-2 border-black">
         <div className="text-[9px] font-black uppercase tracking-wider mb-1 flex items-center justify-between">
           <span>ORDER LINE ITEMS (1 ROW PER ITEM):</span>
-          <span className="font-mono">{items.length} ITEM{items.length === 1 ? '' : 'S'}</span>
+          <span className="font-mono">
+            {activeItemsCount} ACTIVE{rejectedItemsCount > 0 ? ` (${rejectedItemsCount} REJECTED)` : ''}
+          </span>
         </div>
 
         <table className="w-full border-collapse text-[10px] table-fixed">
@@ -216,6 +249,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
           </thead>
           <tbody>
             {items.map((item, idx) => {
+              const isRej = checkIsRejected(item);
               const q = Number(item.quantity) || item.orderedQuantity || 0;
               const r = item.readyStockQty ?? 0;
               const m = item.toManufactureQty ?? (q - r > 0 ? q - r : 0);
@@ -225,25 +259,74 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
               return (
                 <tr
                   key={item.id || idx}
-                  className="border-b border-black hover:bg-gray-50"
-                  style={{ pageBreakInside: 'avoid' }}
+                  className={`border-b border-black ${isRej ? 'bg-gray-100 text-gray-500' : 'hover:bg-gray-50'}`}
+                  style={{
+                    pageBreakInside: 'avoid',
+                    ...(isRej ? { backgroundColor: '#f3f4f6', color: '#6b7280' } : {})
+                  }}
                 >
-                  <td className="py-1 px-1 text-center font-bold font-mono border-r border-black align-middle text-[10px]">
+                  <td 
+                    className="py-1 px-1 text-center font-bold font-mono border-r border-black align-middle text-[10px]"
+                    style={isRej ? { textDecoration: 'line-through', textDecorationThickness: '2px', textDecorationColor: '#000000', color: '#888888' } : undefined}
+                  >
                     {idx + 1}
                   </td>
-                  <td className="py-1 px-1 font-semibold text-black border-r border-black align-middle leading-tight break-words">
-                    <div className="font-mono font-black text-[11px] text-black tracking-tight">
-                      {universalLine || item.modelNumber || `Item #${idx + 1}`}
+                  <td className="py-1 px-1 font-semibold border-r border-black align-middle leading-tight break-words">
+                    <div 
+                      className={`font-mono font-black text-[11px] tracking-tight flex items-center gap-1.5 flex-wrap ${
+                        isRej ? 'text-gray-600' : 'text-black'
+                      }`}
+                      style={isRej ? { textDecoration: 'line-through', textDecorationThickness: '2.5px', textDecorationColor: '#000000', color: '#4b5563' } : undefined}
+                    >
+                      <span style={isRej ? { textDecoration: 'line-through', textDecorationThickness: '2.5px', textDecorationColor: '#000000' } : undefined}>
+                        {universalLine || item.modelNumber || `Item #${idx + 1}`}
+                      </span>
+                      {isRej && (
+                        <span 
+                          className="no-underline inline-block px-1 py-0.5 bg-black text-white text-[8px] font-mono font-black uppercase tracking-wider rounded-none shrink-0"
+                          style={{ textDecoration: 'none' }}
+                        >
+                          ❌ REJECTED (0 PCS)
+                        </span>
+                      )}
                     </div>
+                    {item.notes && (
+                      <div 
+                        className={`text-[9px] ${isRej ? 'text-gray-400' : 'text-gray-600'} italic`}
+                        style={isRej ? { textDecoration: 'line-through', textDecorationThickness: '1.5px', textDecorationColor: '#000000' } : undefined}
+                      >
+                        Note: {item.notes}
+                      </div>
+                    )}
                   </td>
-                  <td className="py-1 px-0.5 text-center font-black font-mono border-r border-black align-middle text-[11px]">
-                    {q}
+                  <td 
+                    className="py-1 px-0.5 text-center font-black font-mono border-r border-black align-middle text-[11px]"
+                    style={isRej ? { textDecoration: 'line-through', textDecorationThickness: '2px', textDecorationColor: '#000000', color: '#000000' } : undefined}
+                  >
+                    {isRej ? (
+                      <div className="flex flex-col items-center leading-none">
+                        <span className="text-[8px] line-through text-gray-500" style={{ textDecoration: 'line-through', textDecorationColor: '#000' }}>
+                          {q}
+                        </span>
+                        <span className="text-[10px] font-black text-black">
+                          0
+                        </span>
+                      </div>
+                    ) : (
+                      q
+                    )}
                   </td>
-                  <td className="py-1 px-0.5 text-center font-bold font-mono border-r border-black align-middle text-[11px] text-gray-700">
-                    {r}
+                  <td 
+                    className="py-1 px-0.5 text-center font-bold font-mono border-r border-black align-middle text-[11px]"
+                    style={isRej ? { textDecoration: 'line-through', textDecorationThickness: '1.5px', textDecorationColor: '#000000', color: '#888888' } : undefined}
+                  >
+                    {isRej ? 0 : r}
                   </td>
-                  <td className="py-1 px-0.5 text-center font-black font-mono align-middle text-[11px]">
-                    {m}
+                  <td 
+                    className="py-1 px-0.5 text-center font-black font-mono align-middle text-[11px]"
+                    style={isRej ? { textDecoration: 'line-through', textDecorationThickness: '1.5px', textDecorationColor: '#000000', color: '#888888' } : undefined}
+                  >
+                    {isRej ? 0 : m}
                   </td>
                 </tr>
               );
@@ -252,11 +335,12 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
           <tfoot>
             <tr className="border-t-2 border-black bg-gray-100 font-black font-mono text-[10px]">
               <td colSpan={2} className="py-1 px-1.5 text-left border-r border-black">
-                TOTAL: {items.length} ITEMS
+                TOTAL: {activeItemsCount} ACTIVE ITEMS
+                {rejectedItemsCount > 0 && ` (${rejectedItemsCount} REJECTED EXCLUDED)`}
               </td>
-              <td className="py-1 text-center border-r border-black text-[11px]">{totalOrdered}</td>
-              <td className="py-1 text-center border-r border-black text-[11px]">{totalReady}</td>
-              <td className="py-1 text-center text-[11px]">{totalToMake}</td>
+              <td className="py-1 text-center border-r border-black text-[11px] font-black">{totalOrdered}</td>
+              <td className="py-1 text-center border-r border-black text-[11px] font-bold">{totalReady}</td>
+              <td className="py-1 text-center text-[11px] font-black">{totalToMake}</td>
             </tr>
           </tfoot>
         </table>

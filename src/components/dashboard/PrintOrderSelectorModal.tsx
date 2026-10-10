@@ -120,7 +120,7 @@ export const PrintOrderSelectorModal: React.FC<PrintOrderSelectorModalProps> = (
     if (selectedOrders.length === 0) return;
     try {
       setIsExportingPdf(true);
-      const pdfBytes = await generateThermalPackingSlipPdf(selectedOrders);
+      const pdfBytes = await generateThermalPackingSlipPdf(selectedOrders, { excludeRejected: true });
       downloadPdfBlob(
         pdfBytes,
         `Factory_Packing_Slips_${selectedOrders.length}_Orders.pdf`

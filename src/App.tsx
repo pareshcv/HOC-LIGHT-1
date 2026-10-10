@@ -36,6 +36,7 @@ import { CrmManagementTab } from './components/admin/CrmManagementTab';
 import { AdminOrderRequestsTab } from './components/admin/AdminOrderRequestsTab';
 import { AdminMemberManagementTab } from './components/admin/AdminMemberManagementTab';
 import { AdminHistoryCleanerTab } from './components/admin/AdminHistoryCleanerTab';
+import { AdminDeviceSecurityTab } from './components/admin/AdminDeviceSecurityTab';
 import { OrderDetailHistoryPage } from './pages/OrderDetailHistoryPage';
 import { UniversalOrderSearchPage } from './pages/UniversalOrderSearchPage';
 
@@ -328,6 +329,7 @@ function CatalogueAppContent() {
             }}
           />
         )}
+        {adminActiveTab === 'device_security' && <AdminDeviceSecurityTab />}
         {adminActiveTab === 'members' && <AdminMemberManagementTab />}
         {adminActiveTab === 'order_requests' && <AdminOrderRequestsTab />}
         {adminActiveTab === 'accounting_hub' && <AccountingDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
@@ -406,9 +408,9 @@ function CatalogueAppContent() {
     return <SalesRepDashboardPage setCurrentView={navigateTo} />;
   }
 
-  // 5. Accounting & PI Dashboard View
+  // 5. Accounting & PI Dashboard View (Strictly Gated)
   if (currentView === 'accounting-dashboard') {
-    const isAccountingOrAdmin = memberRole === 'ACCOUNTING' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isAccountingOrAdmin = (isMemberAuthenticated && (memberRole === 'ACCOUNTING' || memberRole === 'MAIN_ADMIN')) || isAdminAuthenticated;
     if (!isAccountingOrAdmin) {
       return (
         <AuthPortal
@@ -421,9 +423,9 @@ function CatalogueAppContent() {
     return <AccountingDashboardPage setCurrentView={navigateTo} />;
   }
 
-  // 6. Factory Manager Operational Dashboard View
+  // 6. Factory Manager Operational Dashboard View (Strictly Gated)
   if (currentView === 'factory-manager') {
-    const isFMOrAdmin = memberRole === 'FACTORY_MANAGER' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isFMOrAdmin = (isMemberAuthenticated && (memberRole === 'FACTORY_MANAGER' || memberRole === 'MAIN_ADMIN')) || isAdminAuthenticated;
     if (!isFMOrAdmin) {
       return (
         <AuthPortal
@@ -436,9 +438,9 @@ function CatalogueAppContent() {
     return <FactoryManagerDashboardPage setCurrentView={navigateTo} />;
   }
 
-  // 7. Store Keeper Operational Dashboard View
+  // 7. Store Keeper Operational Dashboard View (Strictly Gated)
   if (currentView === 'store-keeper') {
-    const isSKOrAdmin = memberRole === 'STORE_KEEPER_WAREHOUSE' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isSKOrAdmin = (isMemberAuthenticated && (memberRole === 'STORE_KEEPER_WAREHOUSE' || memberRole === 'MAIN_ADMIN')) || isAdminAuthenticated;
     if (!isSKOrAdmin) {
       return (
         <AuthPortal
@@ -451,9 +453,9 @@ function CatalogueAppContent() {
     return <StoreKeeperDashboardPage setCurrentView={navigateTo} />;
   }
 
-  // 8. Production Manager Operational Dashboard View
+  // 8. Production Manager Operational Dashboard View (Strictly Gated)
   if (currentView === 'production-manager') {
-    const isPMOrAdmin = memberRole === 'PRODUCTION_TEAM' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isPMOrAdmin = (isMemberAuthenticated && (memberRole === 'PRODUCTION_TEAM' || memberRole === 'MAIN_ADMIN')) || isAdminAuthenticated;
     if (!isPMOrAdmin) {
       return (
         <AuthPortal
@@ -468,7 +470,7 @@ function CatalogueAppContent() {
 
   // 9. Legacy / General Factory Operations Dashboard View - permanently routed to modern dedicated dashboards
   if (currentView === 'factory-dashboard') {
-    const isFactoryStaff = isMemberAuthenticated || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isFactoryStaff = (isMemberAuthenticated && (memberRole === 'FACTORY_MANAGER' || memberRole === 'STORE_KEEPER_WAREHOUSE' || memberRole === 'PRODUCTION_TEAM' || memberRole === 'MAIN_ADMIN')) || isAdminAuthenticated;
     if (!isFactoryStaff) {
       return (
         <AuthPortal
@@ -555,7 +557,7 @@ function CatalogueAppContent() {
 
   // 12. Universal Order Search (Accessible for all 6 Staff Roles: Admin, Sales Rep, Factory Manager, Accounting, Production, Storekeeper)
   if (currentView === 'order-search' || currentView === 'search-orders') {
-    const isStaffAuthed = isAdminAuthenticated || isRepAuthenticated || isMemberAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isStaffAuthed = isAdminAuthenticated || isRepAuthenticated || isMemberAuthenticated;
     if (!isStaffAuthed) {
       return (
         <AuthPortal

@@ -904,7 +904,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 <div>
                   <h3 className="font-bold text-sm">Route Order #{routingOrder.masterOrderId || routingOrder.id}</h3>
                   <p className="text-[11px] text-slate-400">
-                    {routingOrder.customerShopName || routingOrder.customerName || 'Customer'} • {routingOrder.items?.reduce((s, i) => s + (Number(i.quantity) || 0), 0) || 0} Pcs
+                    {routingOrder.customerShopName || routingOrder.customerName || 'Customer'} • {routingOrder.items?.reduce((s, i) => s + ((i.isRejected || i.status === 'rejected' || i.rejected) ? 0 : (Number(i.quantity) || 0)), 0) || 0} Pcs Active
                   </p>
                 </div>
               </div>

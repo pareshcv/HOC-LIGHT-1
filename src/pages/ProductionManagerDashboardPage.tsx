@@ -151,7 +151,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [dispatchOrder, setDispatchOrder] = useState<OrderRecord | null>(null);
   const [parcelPhotos, setParcelPhotos] = useState<string[]>([]);
   const [biltyPhoto, setBiltyPhoto] = useState<string>('');
-  const [transporterName, setTransporterName] = useState<string>('Express Transport');
+  const [transporterName, setTransporterName] = useState<string>('');
   const [lrNumber, setLrNumber] = useState<string>('');
   const [submittingDispatch, setSubmittingDispatch] = useState<boolean>(false);
 
@@ -586,6 +586,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       setDispatchOrder(null);
       setParcelPhotos([]);
       setBiltyPhoto('');
+      setTransporterName('');
+      setLrNumber('');
       await fetchOrders();
     } catch (err: any) {
       alert(err.message || 'Error confirming dispatch');
@@ -1005,7 +1007,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               setDispatchOrder(order);
                               setParcelPhotos([]);
                               setBiltyPhoto('');
-                              setLrNumber('');
+                              setTransporterName(order.transporterName || '');
+                              setLrNumber(order.lrNumber || '');
                             }}
                             className="px-3.5 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                           >
@@ -1612,7 +1615,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 </div>
               </div>
               <button
-                onClick={() => setDispatchOrder(null)}
+                onClick={() => { setDispatchOrder(null); setTransporterName(''); setLrNumber(''); }}
                 className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -1774,7 +1777,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     type="text"
                     value={transporterName}
                     onChange={(e) => setTransporterName(e.target.value)}
-                    placeholder="e.g. V-Trans, DTDC, Express"
+                    placeholder="Enter Transporter Name"
+                    autoComplete="off"
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-rose-500 text-slate-900 font-semibold"
                   />
                 </div>
@@ -1784,7 +1788,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     type="text"
                     value={lrNumber}
                     onChange={(e) => setLrNumber(e.target.value)}
-                    placeholder="e.g. LR-98214"
+                    placeholder="Enter LR / Bilty Number"
+                    autoComplete="off"
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-rose-500 text-slate-900 font-mono"
                   />
                 </div>
@@ -1794,7 +1799,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setDispatchOrder(null)}
+                onClick={() => {
+                  setDispatchOrder(null);
+                  setTransporterName('');
+                  setLrNumber('');
+                }}
                 className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
               >
                 Cancel

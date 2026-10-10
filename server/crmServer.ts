@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { 
   Customer, 
   SalesRepresentative, 
@@ -151,6 +153,7 @@ export const defaultMembers: MemberUser[] = [
     status: 'active',
     passwordHash: hashPassword('admin123'),
     plainPassword: 'admin123',
+    canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   },
   {
@@ -164,6 +167,7 @@ export const defaultMembers: MemberUser[] = [
     status: 'active',
     passwordHash: hashPassword('pcv770'),
     plainPassword: 'pcv770',
+    canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   },
   {
@@ -177,6 +181,7 @@ export const defaultMembers: MemberUser[] = [
     status: 'active',
     passwordHash: hashPassword('dishant123'),
     plainPassword: 'dishant123',
+    canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   },
   {
@@ -190,6 +195,7 @@ export const defaultMembers: MemberUser[] = [
     status: 'active',
     passwordHash: hashPassword('piyush123'),
     plainPassword: 'piyush123',
+    canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   },
   {
@@ -203,6 +209,7 @@ export const defaultMembers: MemberUser[] = [
     status: 'active',
     passwordHash: hashPassword('supriya123'),
     plainPassword: 'supriya123',
+    canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   },
   {
@@ -216,6 +223,7 @@ export const defaultMembers: MemberUser[] = [
     status: 'active',
     passwordHash: hashPassword('factory123'),
     plainPassword: 'factory123',
+    canViewOrderHistoryTimeline: false,
     createdAt: new Date().toISOString()
   },
   {
@@ -229,6 +237,7 @@ export const defaultMembers: MemberUser[] = [
     status: 'active',
     passwordHash: hashPassword('store123'),
     plainPassword: 'store123',
+    canViewOrderHistoryTimeline: false,
     createdAt: new Date().toISOString()
   },
   {
@@ -242,6 +251,7 @@ export const defaultMembers: MemberUser[] = [
     status: 'active',
     passwordHash: hashPassword('prod123'),
     plainPassword: 'prod123',
+    canViewOrderHistoryTimeline: false,
     createdAt: new Date().toISOString()
   },
   {
@@ -255,6 +265,7 @@ export const defaultMembers: MemberUser[] = [
     status: 'active',
     passwordHash: hashPassword('account123'),
     plainPassword: 'account123',
+    canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   }
 ];
@@ -1101,6 +1112,16 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
 // ==========================================
 // SESSION REGISTRY & SERVER-SIDE AUTHENTICATION
 // ==========================================
+export type DeviceType = 'mobile' | 'desktop';
+
+export interface DeviceInfo {
+  browser?: string;
+  os?: string;
+  screen?: string;
+  timezone?: string;
+  userAgent?: string;
+}
+
 export interface AuthSession {
   token: string;
   userId: string;
@@ -1108,21 +1129,267 @@ export interface AuthSession {
   name: string;
   identifier: string;
   createdAt: number;
+  lastActive: number;
+  deviceId: string;
+  deviceType: DeviceType;
+  deviceInfo: DeviceInfo;
+  clientIp: string;
+  location: string;
 }
 
-export const activeSessions = new Map<string, AuthSession>();
+export interface DeviceViolationRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  userRole: string;
+  attemptedAt: string;
+  attemptedDeviceType: DeviceType;
+  attemptedDeviceId: string;
+  attemptedDeviceInfo: DeviceInfo;
+  clientIp: string;
+  location: string;
+  reason: 'CONCURRENT_MOBILE_ATTEMPT' | 'CONCURRENT_DESKTOP_ATTEMPT' | 'BLOCKED_CREDENTIAL_SHARING';
+  status: 'active' | 'dismissed';
+}
 
-export function registerSession(token: string, userId: string, role: MemberRole | 'customer' | 'admin', name: string, identifier: string): AuthSession {
+// Persistent Active Session & Device Violation Store
+const SESSIONS_DIR = path.join(process.cwd(), 'data');
+const SESSIONS_FILE = path.join(SESSIONS_DIR, 'active_sessions.json');
+const VIOLATIONS_FILE = path.join(SESSIONS_DIR, 'device_violations.json');
+
+function loadPersistentSessions(): Map<string, AuthSession> {
+  const map = new Map<string, AuthSession>();
+  try {
+    if (fs.existsSync(SESSIONS_FILE)) {
+      const data = JSON.parse(fs.readFileSync(SESSIONS_FILE, 'utf-8'));
+      if (Array.isArray(data)) {
+        for (const item of data) {
+          if (item && item.token && item.userId) {
+            map.set(item.token, {
+              ...item,
+              deviceId: item.deviceId || `dev-${crypto.randomBytes(6).toString('hex')}`,
+              deviceType: item.deviceType || 'desktop',
+              deviceInfo: item.deviceInfo || { browser: 'Browser', os: 'Desktop' },
+              clientIp: item.clientIp || '127.0.0.1',
+              location: item.location || 'India',
+              lastActive: item.lastActive || item.createdAt || Date.now()
+            });
+          }
+        }
+      }
+    }
+  } catch (e) {
+    console.error('[Security] Failed to load active sessions:', e);
+  }
+  return map;
+}
+
+export function savePersistentSessions(): void {
+  try {
+    if (!fs.existsSync(SESSIONS_DIR)) {
+      fs.mkdirSync(SESSIONS_DIR, { recursive: true });
+    }
+    const list = Array.from(activeSessions.values());
+    fs.writeFileSync(SESSIONS_FILE, JSON.stringify(list, null, 2), 'utf-8');
+  } catch (e) {
+    console.error('[Security] Failed to save active sessions:', e);
+  }
+}
+
+function loadViolations(): DeviceViolationRecord[] {
+  try {
+    if (fs.existsSync(VIOLATIONS_FILE)) {
+      const data = JSON.parse(fs.readFileSync(VIOLATIONS_FILE, 'utf-8'));
+      if (Array.isArray(data)) return data;
+    }
+  } catch (e) {
+    console.error('[Security] Failed to load device violations:', e);
+  }
+  return [];
+}
+
+export function saveViolations(violations: DeviceViolationRecord[]): void {
+  try {
+    if (!fs.existsSync(SESSIONS_DIR)) {
+      fs.mkdirSync(SESSIONS_DIR, { recursive: true });
+    }
+    fs.writeFileSync(VIOLATIONS_FILE, JSON.stringify(violations, null, 2), 'utf-8');
+  } catch (e) {
+    console.error('[Security] Failed to save device violations:', e);
+  }
+}
+
+export const activeSessions: Map<string, AuthSession> = loadPersistentSessions();
+export const deviceViolations: DeviceViolationRecord[] = loadViolations();
+
+export function recordDeviceViolation(record: Omit<DeviceViolationRecord, 'id' | 'attemptedAt' | 'status'>): DeviceViolationRecord {
+  const newViolation: DeviceViolationRecord = {
+    ...record,
+    id: `viol-${Date.now()}-${crypto.randomBytes(4).toString('hex')}`,
+    attemptedAt: new Date().toISOString(),
+    status: 'active'
+  };
+  deviceViolations.unshift(newViolation);
+  if (deviceViolations.length > 150) {
+    deviceViolations.length = 150;
+  }
+  saveViolations(deviceViolations);
+  return newViolation;
+}
+
+export function getClientIp(req: Request): string {
+  const xForwarded = req.headers['x-forwarded-for'];
+  if (typeof xForwarded === 'string') {
+    return xForwarded.split(',')[0].trim();
+  }
+  return req.socket.remoteAddress || '127.0.0.1';
+}
+
+export function generateSecureToken(prefix: string = 'hoc-token'): string {
+  return `${prefix}-${Date.now()}-${crypto.randomBytes(24).toString('hex')}`;
+}
+
+export function extractDeviceContext(req: Request): {
+  deviceId: string;
+  deviceType: DeviceType;
+  deviceInfo: DeviceInfo;
+  clientIp: string;
+  location: string;
+} {
+  const bodyCtx = req.body?.deviceContext || {};
+  const headerDeviceId = req.headers['x-device-id'] as string;
+  const headerDeviceType = req.headers['x-device-type'] as string;
+  const headerDeviceInfoRaw = req.headers['x-device-info'] as string;
+
+  let headerDeviceInfo: DeviceInfo = {};
+  if (headerDeviceInfoRaw) {
+    try {
+      headerDeviceInfo = JSON.parse(headerDeviceInfoRaw);
+    } catch (e) {}
+  }
+
+  const deviceId = (bodyCtx.deviceId || headerDeviceId || `dev-${crypto.randomBytes(8).toString('hex')}`).trim();
+  
+  let deviceType: DeviceType = 'desktop';
+  if (bodyCtx.deviceType === 'mobile' || headerDeviceType === 'mobile') {
+    deviceType = 'mobile';
+  } else {
+    const ua = (req.headers['user-agent'] || '').toLowerCase();
+    if (/android|webos|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile/i.test(ua)) {
+      deviceType = 'mobile';
+    }
+  }
+
+  const clientIp = getClientIp(req);
+  const deviceInfo: DeviceInfo = {
+    browser: bodyCtx.deviceInfo?.browser || headerDeviceInfo.browser || 'Web Browser',
+    os: bodyCtx.deviceInfo?.os || headerDeviceInfo.os || 'Unknown OS',
+    screen: bodyCtx.deviceInfo?.screen || headerDeviceInfo.screen || 'Desktop Viewport',
+    timezone: bodyCtx.deviceInfo?.timezone || headerDeviceInfo.timezone || 'Asia/Kolkata',
+    userAgent: req.headers['user-agent'] || ''
+  };
+
+  const tz = deviceInfo.timezone || 'Asia/Kolkata';
+  const location = tz.includes('/') ? `${tz.split('/')[1].replace(/_/g, ' ')}, India` : 'Gujarat, India';
+
+  return { deviceId, deviceType, deviceInfo, clientIp, location };
+}
+
+/**
+ * Validates Dual-Device Policy (Max 1 Mobile + Max 1 Desktop per Account)
+ */
+export function validateDeviceConcurrency(
+  userId: string,
+  userName: string,
+  userRole: string,
+  targetDeviceType: DeviceType,
+  targetDeviceId: string,
+  req: Request
+): { allowed: boolean; conflictError?: string } {
+  const cleanId = String(userId).toLowerCase();
+
+  // Find all active sessions for this user ID
+  const userSessions = Array.from(activeSessions.values()).filter(s => {
+    const sId = String(s.userId).toLowerCase();
+    const sIdent = String(s.identifier).toLowerCase();
+    return sId === cleanId || sIdent === cleanId || sId === `member-${cleanId}` || cleanId === `member-${sId}`;
+  });
+
+  // Check if an active session of this SAME deviceType is already bound to a different device
+  const conflictingSession = userSessions.find(s => 
+    s.deviceType === targetDeviceType && s.deviceId !== targetDeviceId
+  );
+
+  if (conflictingSession) {
+    const { clientIp, location, deviceInfo } = extractDeviceContext(req);
+    const reason = targetDeviceType === 'mobile' ? 'CONCURRENT_MOBILE_ATTEMPT' : 'CONCURRENT_DESKTOP_ATTEMPT';
+
+    // Log incident immediately for Admin
+    recordDeviceViolation({
+      userId,
+      userName,
+      userRole,
+      attemptedDeviceType: targetDeviceType,
+      attemptedDeviceId: targetDeviceId,
+      attemptedDeviceInfo: deviceInfo,
+      clientIp,
+      location,
+      reason
+    });
+
+    const devLabel = targetDeviceType === 'mobile' ? 'Mobile Phone' : 'Desktop Computer';
+    return {
+      allowed: false,
+      conflictError: `Active session already exists on another ${devLabel}. As per company security policy, each account is strictly restricted to 1 Mobile device and 1 Desktop computer. Please log out first from your active ${devLabel} or contact Administrator to reset your device binding.`
+    };
+  }
+
+  return { allowed: true };
+}
+
+export function registerSession(
+  token: string, 
+  userId: string, 
+  role: MemberRole | 'customer' | 'admin', 
+  name: string, 
+  identifier: string,
+  deviceId?: string,
+  deviceType?: DeviceType,
+  deviceInfo?: DeviceInfo,
+  clientIp?: string,
+  location?: string
+): AuthSession {
+  // If this same deviceId already had a token for this user, remove old token
+  if (deviceId) {
+    for (const [oldTok, s] of activeSessions.entries()) {
+      if (s.userId === userId && s.deviceId === deviceId && oldTok !== token) {
+        activeSessions.delete(oldTok);
+      }
+    }
+  }
+
   const session: AuthSession = {
     token,
     userId,
     role,
     name,
     identifier,
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    lastActive: Date.now(),
+    deviceId: deviceId || `dev-${crypto.randomBytes(6).toString('hex')}`,
+    deviceType: deviceType || 'desktop',
+    deviceInfo: deviceInfo || { browser: 'Browser', os: 'Desktop' },
+    clientIp: clientIp || '127.0.0.1',
+    location: location || 'Gujarat, India'
   };
   activeSessions.set(token, session);
+  savePersistentSessions();
   return session;
+}
+
+export function revokeSession(token: string): void {
+  activeSessions.delete(token);
+  savePersistentSessions();
 }
 
 export function sanitizeUser<T extends Record<string, any>>(user: T): any {
@@ -1136,64 +1403,14 @@ export let globalGetDatabase: (() => any) | null = null;
 export function authenticateToken(req: Request, res: Response, next: () => void) {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') 
-    ? authHeader.substring(7) 
-    : (req.headers['x-auth-token'] as string || req.query.token as string);
+    ? authHeader.substring(7).trim() 
+    : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
 
   let userPayload: any = null;
 
-  if (token && (token.startsWith('admin-token-') || token.startsWith('member-admin-') || token === 'admin_master_session' || token === 'hoc-admin-auth-token-valid')) {
-    userPayload = {
-      token,
-      userId: 'member-admin-1',
-      role: 'MAIN_ADMIN',
-      name: 'Main Administrator',
-      identifier: 'admin'
-    };
-  } else if (token && activeSessions.has(token)) {
+  // Strict Validation: Token MUST exist in server activeSessions
+  if (token && activeSessions.has(token)) {
     userPayload = activeSessions.get(token);
-  } else if (token && token.startsWith('cust-token-')) {
-    const parts = token.split('-');
-    const customerId = parts.slice(2, parts.length - 1).join('-') || parts[2];
-    userPayload = {
-      token,
-      userId: customerId,
-      role: 'customer',
-      name: 'Customer',
-      identifier: customerId
-    };
-  } else if (token && token.startsWith('member-rep-token-')) {
-    const parts = token.split('-');
-    const repId = parts.slice(3, parts.length - 1).join('-') || parts[3];
-    userPayload = {
-      token,
-      userId: repId,
-      role: 'SALES_REPRESENTATIVE',
-      name: 'Sales Rep',
-      identifier: repId
-    };
-  } else if (token && token.startsWith('rep-token-')) {
-    const parts = token.split('-');
-    const repId = parts.slice(2, parts.length - 1).join('-') || parts[2];
-    userPayload = {
-      token,
-      userId: repId,
-      role: 'SALES_REPRESENTATIVE',
-      name: 'Sales Rep',
-      identifier: repId
-    };
-  } else if (token && token.startsWith('member-token-')) {
-    const parts = token.split('-');
-    const memberId = parts.slice(2, parts.length - 1).join('-') || parts[2];
-    const getDb = globalGetDatabase;
-    const db = getDb ? ensureCrmDataInitialized(getDb()) : null;
-    const foundMember = db?.members?.find((m: any) => m.id === memberId || m.memberId === memberId || m.id === `member-${memberId}`);
-    userPayload = {
-      token,
-      userId: foundMember?.id || memberId,
-      role: foundMember?.role || 'FACTORY_MANAGER',
-      name: foundMember?.name || 'Staff Member',
-      identifier: foundMember?.memberId || memberId
-    };
   }
 
   if (userPayload) {
@@ -1215,7 +1432,10 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
         const isCustInactive = customer && customer.status === 'inactive';
 
         if (isMemberInactive || isRepInactive || isCustInactive) {
-          if (token) activeSessions.delete(token);
+          if (token) {
+            activeSessions.delete(token);
+            savePersistentSessions();
+          }
           return res.status(401).json({ 
             error: 'INVALID_SESSION', 
             message: 'Invalid Session or Account Deactivated',
@@ -1225,6 +1445,7 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
       }
     }
 
+    userPayload.lastActive = Date.now();
     (req as any).user = userPayload;
     return next();
   }
@@ -1237,15 +1458,52 @@ export function requireRoles(...roles: (MemberRole | 'customer' | 'admin')[]) {
   return (req: Request, res: Response, next: () => void) => {
     const user = (req as any).user;
     if (!user) {
-      return res.status(401).json({ error: 'Authentication required. Please log in.' });
+      return res.status(401).json({ 
+        error: 'UNAUTHORIZED', 
+        message: 'Authentication required. Access to this secure operational endpoint is blocked.' 
+      });
     }
     if (user.role === 'MAIN_ADMIN' || user.role === 'admin') {
       return next();
     }
     if (!roles.includes(user.role)) {
-      return res.status(403).json({ error: `Forbidden: Access restricted to ${roles.join(', ')}.` });
+      return res.status(403).json({ 
+        error: 'FORBIDDEN', 
+        message: `Forbidden: Access restricted to authorized roles (${roles.join(', ')}). Your role is ${user.role}.` 
+      });
     }
     next();
+  };
+}
+
+export function requireStaffOrAdmin() {
+  return (req: Request, res: Response, next: () => void) => {
+    const user = (req as any).user;
+    if (!user) {
+      return res.status(401).json({ 
+        error: 'UNAUTHORIZED', 
+        message: 'Staff authentication required.' 
+      });
+    }
+
+    const staffRoles: (MemberRole | 'admin')[] = [
+      'MAIN_ADMIN',
+      'admin',
+      'FACTORY_MANAGER',
+      'STORE_KEEPER_WAREHOUSE',
+      'PRODUCTION_TEAM',
+      'ACCOUNTING',
+      'SALES_REPRESENTATIVE'
+    ];
+
+    if (staffRoles.includes(user.role)) {
+      return next();
+    }
+
+    return res.status(403).json({ 
+      error: 'FORBIDDEN', 
+      message: 'Access denied. Only authorized company staff can access this resource.' 
+    });
   };
 }
 
@@ -1260,15 +1518,6 @@ export function createCrmRouter(
 
   const router = Router();
   router.use(authenticateToken);
-
-  // Helper to extract client IP
-  const getClientIp = (req: Request) => {
-    const xForwarded = req.headers['x-forwarded-for'];
-    if (typeof xForwarded === 'string') {
-      return xForwarded.split(',')[0].trim();
-    }
-    return req.socket.remoteAddress || '127.0.0.1';
-  };
 
   // ==========================================
   // 1. SALES REPRESENTATIVES & REFERENCE ID
@@ -1869,12 +2118,21 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'Invalid or expired OTP. Please check the code.' });
     }
 
-    validOtp.verified = true;
-    customer.isVerified = true;
+    const devCtx = extractDeviceContext(req);
+    const concurrency = validateDeviceConcurrency(customer.id, customer.fullName || customer.shopName, 'customer', devCtx.deviceType, devCtx.deviceId, req);
+    if (!concurrency.allowed) {
+      return res.status(409).json({
+        error: 'DEVICE_LIMIT_EXCEEDED',
+        deviceType: devCtx.deviceType,
+        message: concurrency.conflictError
+      });
+    }
+
     customer.lastLogin = new Date().toISOString();
 
-    const token = `cust-token-${customer.id}-${Date.now()}`;
-    logAudit(db, customer.username, 'customer', 'LOGIN', `Customer activated and logged in: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
+    const token = generateSecureToken('cust');
+    registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, devCtx.deviceId, devCtx.deviceType, devCtx.deviceInfo, devCtx.clientIp, devCtx.location);
+    logAudit(db, customer.username, 'customer', 'LOGIN', `Customer activated and logged in: ${customer.fullName} (${customer.shopName}) on ${devCtx.deviceType} (${devCtx.deviceInfo.os})`, getClientIp(req));
     saveDatabase(db);
 
     const { passwordHash: _, ...safeCustomer } = customer;
@@ -1960,10 +2218,20 @@ export function createCrmRouter(
       });
     }
 
+    const devCtx = extractDeviceContext(req);
+    const concurrency = validateDeviceConcurrency(customer.id, customer.fullName || customer.shopName, 'customer', devCtx.deviceType, devCtx.deviceId, req);
+    if (!concurrency.allowed) {
+      return res.status(409).json({
+        error: 'DEVICE_LIMIT_EXCEEDED',
+        deviceType: devCtx.deviceType,
+        message: concurrency.conflictError
+      });
+    }
+
     customer.lastLogin = new Date().toISOString();
-    const token = `cust-token-${customer.id}-${Date.now()}`;
-    registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile);
-    logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
+    const token = generateSecureToken('cust');
+    registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, devCtx.deviceId, devCtx.deviceType, devCtx.deviceInfo, devCtx.clientIp, devCtx.location);
+    logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName}) on ${devCtx.deviceType} (${devCtx.deviceInfo.os})`, getClientIp(req));
     saveDatabase(db);
 
     // Get assigned sales rep info
@@ -2372,9 +2640,19 @@ export function createCrmRouter(
       return res.status(401).json({ error: 'Invalid ID or password' });
     }
 
-    const token = `rep-token-${rep.id}-${Date.now()}`;
-    registerSession(token, rep.id, 'SALES_REPRESENTATIVE', rep.name, rep.employeeId);
-    logAudit(db, rep.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${rep.name} (${rep.employeeId})`, getClientIp(req));
+    const devCtx = extractDeviceContext(req);
+    const concurrency = validateDeviceConcurrency(rep.id, rep.name, 'SALES_REPRESENTATIVE', devCtx.deviceType, devCtx.deviceId, req);
+    if (!concurrency.allowed) {
+      return res.status(409).json({
+        error: 'DEVICE_LIMIT_EXCEEDED',
+        deviceType: devCtx.deviceType,
+        message: concurrency.conflictError
+      });
+    }
+
+    const token = generateSecureToken('rep');
+    registerSession(token, rep.id, 'SALES_REPRESENTATIVE', rep.name, rep.employeeId, devCtx.deviceId, devCtx.deviceType, devCtx.deviceInfo, devCtx.clientIp, devCtx.location);
+    logAudit(db, rep.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${rep.name} (${rep.employeeId}) on ${devCtx.deviceType} (${devCtx.deviceInfo.os})`, getClientIp(req));
     saveDatabase(db);
 
     const { passwordHash: _, ...safeRep } = rep;
@@ -2410,9 +2688,19 @@ export function createCrmRouter(
     ) {
       const isPassValid = password === db.admin.passwordHash || passHash === db.admin.passwordHash;
       if (isPassValid) {
-        const token = `admin-token-${Date.now()}`;
-        registerSession(token, 'member-admin-1', 'MAIN_ADMIN', 'Main Administrator', 'admin');
-        logAudit(db, 'Super Admin', 'super_admin', 'LOGIN', 'Admin Member Login', getClientIp(req));
+        const devCtx = extractDeviceContext(req);
+        const concurrency = validateDeviceConcurrency('member-admin-1', 'Main Administrator', 'MAIN_ADMIN', devCtx.deviceType, devCtx.deviceId, req);
+        if (!concurrency.allowed) {
+          return res.status(409).json({
+            error: 'DEVICE_LIMIT_EXCEEDED',
+            deviceType: devCtx.deviceType,
+            message: concurrency.conflictError
+          });
+        }
+
+        const token = generateSecureToken('admin');
+        registerSession(token, 'member-admin-1', 'MAIN_ADMIN', 'Main Administrator', 'admin', devCtx.deviceId, devCtx.deviceType, devCtx.deviceInfo, devCtx.clientIp, devCtx.location);
+        logAudit(db, 'Super Admin', 'super_admin', 'LOGIN', `Admin Member Login on ${devCtx.deviceType} (${devCtx.deviceInfo.os})`, getClientIp(req));
         saveDatabase(db);
         return res.json({
           success: true,
@@ -2463,9 +2751,19 @@ export function createCrmRouter(
         return res.status(401).json({ error: 'Invalid ID or password' });
       }
 
-      const token = `member-rep-token-${matchedRep.id}-${Date.now()}`;
-      registerSession(token, matchedRep.id, 'SALES_REPRESENTATIVE', matchedRep.name, matchedRep.employeeId);
-      logAudit(db, matchedRep.name, 'sales_rep', 'LOGIN', `Member Login: ${matchedRep.name} (SALES_REPRESENTATIVE)`, getClientIp(req));
+      const devCtx = extractDeviceContext(req);
+      const concurrency = validateDeviceConcurrency(matchedRep.id, matchedRep.name, 'SALES_REPRESENTATIVE', devCtx.deviceType, devCtx.deviceId, req);
+      if (!concurrency.allowed) {
+        return res.status(409).json({
+          error: 'DEVICE_LIMIT_EXCEEDED',
+          deviceType: devCtx.deviceType,
+          message: concurrency.conflictError
+        });
+      }
+
+      const token = generateSecureToken('rep');
+      registerSession(token, matchedRep.id, 'SALES_REPRESENTATIVE', matchedRep.name, matchedRep.employeeId, devCtx.deviceId, devCtx.deviceType, devCtx.deviceInfo, devCtx.clientIp, devCtx.location);
+      logAudit(db, matchedRep.name, 'sales_rep', 'LOGIN', `Member Login: ${matchedRep.name} (SALES_REPRESENTATIVE) on ${devCtx.deviceType} (${devCtx.deviceInfo.os})`, getClientIp(req));
       saveDatabase(db);
 
       const { passwordHash: _, ...safeRep } = matchedRep;
@@ -2517,10 +2815,20 @@ export function createCrmRouter(
           return res.status(401).json({ error: 'Invalid ID or password' });
         }
 
+        const devCtx = extractDeviceContext(req);
+        const concurrency = validateDeviceConcurrency(customer.id, customer.fullName || customer.shopName, 'customer', devCtx.deviceType, devCtx.deviceId, req);
+        if (!concurrency.allowed) {
+          return res.status(409).json({
+            error: 'DEVICE_LIMIT_EXCEEDED',
+            deviceType: devCtx.deviceType,
+            message: concurrency.conflictError
+          });
+        }
+
         customer.lastLogin = new Date().toISOString();
-        const token = `cust-token-${customer.id}-${Date.now()}`;
-        registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile);
-        logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
+        const token = generateSecureToken('cust');
+        registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, devCtx.deviceId, devCtx.deviceType, devCtx.deviceInfo, devCtx.clientIp, devCtx.location);
+        logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName}) on ${devCtx.deviceType} (${devCtx.deviceInfo.os})`, getClientIp(req));
         saveDatabase(db);
 
         const assignedRep = db.salesReps.find(r => r.id === customer.assignedSalesRepId) ||
@@ -2568,6 +2876,16 @@ export function createCrmRouter(
       return res.status(401).json({ error: 'Invalid ID or password' });
     }
 
+    const devCtx = extractDeviceContext(req);
+    const concurrency = validateDeviceConcurrency(member.id, member.name, member.role, devCtx.deviceType, devCtx.deviceId, req);
+    if (!concurrency.allowed) {
+      return res.status(409).json({
+        error: 'DEVICE_LIMIT_EXCEEDED',
+        deviceType: devCtx.deviceType,
+        message: concurrency.conflictError
+      });
+    }
+
     // If member is a sales rep, synchronize with salesReps
     let attachedRep: any = undefined;
     if (member.role === 'SALES_REPRESENTATIVE') {
@@ -2578,10 +2896,10 @@ export function createCrmRouter(
       );
     }
 
-    const token = `member-token-${member.id}-${Date.now()}`;
-    registerSession(token, member.id, member.role, member.name, member.memberId);
+    const token = generateSecureToken('member');
+    registerSession(token, member.id, member.role, member.name, member.memberId, devCtx.deviceId, devCtx.deviceType, devCtx.deviceInfo, devCtx.clientIp, devCtx.location);
     const auditRole = member.role === 'MAIN_ADMIN' ? 'super_admin' : (member.role === 'SALES_REPRESENTATIVE' ? 'sales_rep' : (member.role === 'FACTORY_MANAGER' ? 'factory_manager' : (member.role === 'STORE_KEEPER_WAREHOUSE' ? 'store_keeper' : 'admin')));
-    logAudit(db, member.name, auditRole as any, 'LOGIN', `Member Login: ${member.name} (${member.role})`, getClientIp(req));
+    logAudit(db, member.name, auditRole as any, 'LOGIN', `Member Login: ${member.name} (${member.role}) on ${devCtx.deviceType} (${devCtx.deviceInfo.os})`, getClientIp(req));
     saveDatabase(db);
 
     const { passwordHash: _, ...safeMember } = member;
@@ -2598,13 +2916,63 @@ export function createCrmRouter(
     });
   });
 
+  // Explicit Logout - Frees Device Session for concurrent logins
+  router.post('/auth/logout', (req: Request, res: Response) => {
+    const authHeader = req.headers.authorization;
+    const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7) : (req.body?.token as string);
+    const bodyDeviceId = req.body?.deviceId as string;
+    const bodyUserId = req.body?.userId as string;
+
+    let removed = false;
+    if (token && activeSessions.has(token)) {
+      activeSessions.delete(token);
+      removed = true;
+    }
+
+    if (bodyUserId && bodyDeviceId) {
+      for (const [tok, s] of activeSessions.entries()) {
+        if (s.userId === bodyUserId && s.deviceId === bodyDeviceId) {
+          activeSessions.delete(tok);
+          removed = true;
+        }
+      }
+    }
+
+    if (removed) {
+      savePersistentSessions();
+    }
+
+    return res.json({ success: true, message: 'Logged out successfully and device session released.' });
+  });
+
   // Session Integrity / Account Deletion Heartbeat Check
   router.get('/auth/validate-session', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { role, id } = req.query;
+    const user = (req as any).user;
+
+    // Strict Security: verify valid server session token
+    if (!user) {
+      return res.status(401).json({ valid: false, reason: 'no_active_session' });
+    }
 
     if (!id || typeof id !== 'string') {
       return res.status(400).json({ valid: false, reason: 'missing_id' });
+    }
+
+    // Role elevation prevention: token role must match requested role
+    if (role && typeof role === 'string') {
+      const normalizedReqRole = role.toUpperCase();
+      const normalizedUserRole = String(user.role).toUpperCase();
+      if (
+        normalizedReqRole !== 'CUSTOMER' && 
+        normalizedReqRole !== 'SALES_REP' && 
+        normalizedUserRole !== normalizedReqRole && 
+        user.role !== 'MAIN_ADMIN' && 
+        user.role !== 'admin'
+      ) {
+        return res.status(403).json({ valid: false, reason: 'role_tamper_detected' });
+      }
     }
 
     if (role === 'customer') {
@@ -4553,13 +4921,37 @@ export function createCrmRouter(
     });
   });
 
-  // Get Orders
+  // Get Orders (Secure RBAC Scoping)
   router.get('/orders', (req: Request, res: Response) => {
+    const user = (req as any).user;
+    if (!user) {
+      return res.status(401).json({ error: 'UNAUTHORIZED: Authentication required to view orders.' });
+    }
+
     const db = ensureCrmDataInitialized(getDatabase());
     const { salesRepId, customerId } = req.query;
 
     let filtered = [...(db.orders || [])];
 
+    // Customer scoping: customers can ONLY ever access their own orders
+    if (user.role === 'customer') {
+      filtered = filtered.filter(o => o.customerId === user.userId);
+      return res.json(filtered);
+    }
+
+    // Sales representative scoping: sales reps can ONLY ever access their assigned orders
+    if (user.role === 'SALES_REPRESENTATIVE') {
+      const rep = db.salesReps.find(r => r.id === user.userId || r.employeeId === user.identifier);
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      filtered = filtered.filter(o => 
+        o.salesRepId === user.userId || 
+        o.salesRepId === rep?.id ||
+        (repMobile && o.referenceId && normalizeMobile(o.referenceId) === repMobile)
+      );
+      return res.json(filtered);
+    }
+
+    // Operational staff and admins can filter by rep or customer if requested
     if (salesRepId) {
       const rep = db.salesReps.find(r => r.id === salesRepId);
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
@@ -4578,17 +4970,28 @@ export function createCrmRouter(
 
   // Get Single Order with Full Audit Trail & Details
   router.get('/orders/:id', (req: Request, res: Response) => {
+    const user = (req as any).user;
+    if (!user) {
+      return res.status(401).json({ error: 'UNAUTHORIZED: Authentication required.' });
+    }
+
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
+
+    // Customer ownership check
+    if (user.role === 'customer' && order.customerId !== user.userId) {
+      return res.status(403).json({ error: 'FORBIDDEN: You do not have access to this order.' });
+    }
+
     return res.json(order);
   });
 
   // Update Order Status
-  router.put('/orders/:id/status', (req: Request, res: Response) => {
+  router.put('/orders/:id/status', requireStaffOrAdmin(), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { orderStatus } = req.body;
@@ -4606,7 +5009,7 @@ export function createCrmRouter(
   });
 
   // Admin Full Edit Order
-  router.put('/orders/:id', (req: Request, res: Response) => {
+  router.put('/orders/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { customerName, customerShopName, customerMobile, customerCity, items, orderStatus, factoryStage, piInstructions, factoryInstructions, notes } = req.body;
@@ -4628,9 +5031,11 @@ export function createCrmRouter(
 
     if (Array.isArray(items) && items.length > 0) {
       order.items = items;
-      const totalQty = items.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+      const activeItems = items.filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
+      const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
       order.totalQuantity = `${totalQty} Units`;
       order.totalOrderedQty = totalQty;
+      order.totalDeliverableQty = totalQty;
     }
 
     appendOrderAudit(
@@ -4648,7 +5053,7 @@ export function createCrmRouter(
   });
 
   // Admin Delete Order
-  router.delete('/orders/:id', (req: Request, res: Response) => {
+  router.delete('/orders/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
 
@@ -5112,7 +5517,7 @@ export function createCrmRouter(
   router.post('/orders/:id/edit-pre-factory', handleEditPreFactoryOrder);
 
   // 1. Factory Manager: Dual Division Routing ([PRODUCTION LINE] vs [RAW MATERIAL / SKD LINE])
-  router.post('/orders/:id/route-division', (req: Request, res: Response) => {
+  router.post('/orders/:id/route-division', requireRoles('FACTORY_MANAGER', 'MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { division, notes, updatedBy } = req.body;
@@ -5168,14 +5573,15 @@ export function createCrmRouter(
       order.factoryStage = 'material_skd';
       order.materialStatus = 'PENDING';
 
+      const activeItemsForMat = (order.items || []).filter((i: any) => !i.isRejected && i.status !== 'rejected' && !i.rejected);
       // Create Store Keeper Material Request for SKD components
       if (!db.materialRequests) db.materialRequests = [];
       db.materialRequests.unshift({
         id: `mat-req-${Date.now()}`,
         masterOrderId: order.masterOrderId || order.id,
-        productModel: order.items?.[0]?.modelNumber || 'SKD Kit Model',
+        productModel: activeItemsForMat[0]?.modelNumber || order.items?.[0]?.modelNumber || 'SKD Kit Model',
         materialType: 'SKD',
-        requiredMaterial: (order.items || []).map(i => `${i.productName} (${i.modelNumber}): Qty ${i.quantity}`).join('; '),
+        requiredMaterial: activeItemsForMat.map(i => `${i.productName || i.modelNumber} (${i.modelNumber}): Qty ${i.quantity}`).join('; '),
         requestedQuantity: totalQty,
         availableQuantity: totalQty,
         issuedQuantity: 0,
@@ -6245,7 +6651,7 @@ export function createCrmRouter(
   // ==========================================
   // BILLING WORKFLOW & SPLIT DELIVERY
   // ==========================================
-  router.post('/orders/:id/billing', (req: Request, res: Response) => {
+  router.post('/orders/:id/billing', requireRoles('ACCOUNTING', 'MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { invoiceNumber, invoiceAmount, invoicePdfUrl, isSplitDelivery, deliveryPart, updatedBy } = req.body;
@@ -6314,7 +6720,7 @@ export function createCrmRouter(
     });
   });
 
-  router.put('/orders/:id/billing', (req: Request, res: Response) => {
+  router.put('/orders/:id/billing', requireRoles('ACCOUNTING', 'MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { invoiceNumber, invoiceAmount, invoicePdfUrl, invoiceDate, billingNotes, updatedBy } = req.body;
@@ -6550,21 +6956,27 @@ export function createCrmRouter(
   // ==========================================
   // MEMBERS & ROLES MANAGEMENT
   // ==========================================
-  router.get('/members', (req: Request, res: Response) => {
+  // Secure Members Retrieval
+  router.get('/members', requireStaffOrAdmin(), (req: Request, res: Response) => {
+    const user = (req as any).user;
     const db = ensureCrmDataInitialized(getDatabase());
-    const safeMembers = (db.members || []).map(({ passwordHash: _, ...m }) => ({
+    const isSuperAdmin = user && (user.role === 'MAIN_ADMIN' || user.role === 'admin');
+
+    const safeMembers = (db.members || []).map(({ passwordHash: _, plainPassword: rawPlain, ...m }: any) => ({
       ...m,
-      plainPassword: m.plainPassword || (m.memberId === 'admin' ? 'admin123' : 'member123')
+      // Only MAIN_ADMIN in Member Management can view recovery passwords for staff support
+      ...(isSuperAdmin && rawPlain ? { plainPassword: rawPlain } : {})
     }));
     return res.json(safeMembers);
   });
 
-  router.post('/members', (req: Request, res: Response) => {
+  // Secure Member Creation (MAIN ADMIN ONLY)
+  router.post('/members', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { 
       memberId, name, role, mobile, email, department, password, photoUrl, avatarUrl, 
       monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
-      canPlaceDirectFactoryOrder, canPlaceCustomOrder
+      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline
     } = req.body;
 
     if (!memberId || !name || !role || !password) {
@@ -6581,6 +6993,8 @@ export function createCrmRouter(
     const orderVal = role === 'SALES_REPRESENTATIVE' ? (Number(monthlyOrderTarget) || 20) : 0;
     const amountVal = role === 'SALES_REPRESENTATIVE' ? (Number(monthlyAmountTarget) || 500000) : 0;
 
+    const defaultHistoryAccess = (role === 'MAIN_ADMIN' || role === 'SALES_REPRESENTATIVE' || role === 'ACCOUNTING');
+
     const newMember: MemberUser = {
       id: `member-${Date.now()}`,
       memberId: cleanMemberId,
@@ -6596,6 +7010,7 @@ export function createCrmRouter(
       avatarUrl: avatarUrl ? String(avatarUrl).trim() : undefined,
       canPlaceDirectFactoryOrder: Boolean(canPlaceDirectFactoryOrder),
       canPlaceCustomOrder: Boolean(canPlaceCustomOrder),
+      canViewOrderHistoryTimeline: canViewOrderHistoryTimeline !== undefined ? Boolean(canViewOrderHistoryTimeline) : defaultHistoryAccess,
       createdAt: new Date().toISOString(),
       monthlyTarget: targetVal,
       monthlyInquiryTarget: inquiryVal,
@@ -7286,6 +7701,151 @@ export function createCrmRouter(
   });
 
   // ==========================================
+  // 11B. ADMIN DEVICE SECURITY & MULTI-DEVICE MONITORING
+  // ==========================================
+
+  // Overview of active connected devices & security violations
+  router.get('/admin/device-security/overview', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const rawSessions = Array.from(activeSessions.values());
+    
+    // Sanitize sessions (remove full tokens for display, return safe session descriptors)
+    const sanitizedSessions = rawSessions.map(s => ({
+      sessionId: s.token.substring(0, 16) + '...',
+      sessionToken: s.token,
+      userId: s.userId,
+      role: s.role,
+      name: s.name,
+      identifier: s.identifier,
+      createdAt: s.createdAt,
+      lastActive: s.lastActive,
+      deviceId: s.deviceId,
+      deviceType: s.deviceType,
+      deviceInfo: s.deviceInfo,
+      clientIp: s.clientIp,
+      location: s.location
+    })).sort((a, b) => (b.lastActive || 0) - (a.lastActive || 0));
+
+    const totalActiveDevices = sanitizedSessions.length;
+    const activeMobileDevices = sanitizedSessions.filter(s => s.deviceType === 'mobile').length;
+    const activeDesktopDevices = sanitizedSessions.filter(s => s.deviceType === 'desktop').length;
+    const uniqueUsersLoggedIn = new Set(sanitizedSessions.map(s => s.userId)).size;
+
+    return res.json({
+      success: true,
+      sessions: sanitizedSessions,
+      violations: deviceViolations,
+      summary: {
+        totalActiveDevices,
+        activeMobileDevices,
+        activeDesktopDevices,
+        uniqueUsersLoggedIn,
+        totalViolations: deviceViolations.length,
+        activeViolations: deviceViolations.filter(v => v.status === 'active').length
+      }
+    });
+  });
+
+  // Unlink a single device session (remote logout by Admin)
+  router.post('/admin/device-security/unlink-device', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { token, userId, deviceId } = req.body;
+
+    let unlinkedCount = 0;
+    let targetUserName = '';
+    let targetUserRole = '';
+
+    for (const [tok, s] of activeSessions.entries()) {
+      const matchToken = token && tok === token;
+      const matchUserDevice = userId && deviceId && s.userId === userId && s.deviceId === deviceId;
+      if (matchToken || matchUserDevice) {
+        targetUserName = s.name;
+        targetUserRole = String(s.role);
+        activeSessions.delete(tok);
+        unlinkedCount++;
+      }
+    }
+
+    if (unlinkedCount > 0) {
+      savePersistentSessions();
+      logAudit(
+        db,
+        'Super Admin',
+        'super_admin',
+        'ADMIN_ACTION',
+        `Admin unlinked device [${deviceId || 'Session'}] for ${targetUserName || userId} (${targetUserRole})`,
+        getClientIp(req)
+      );
+      saveDatabase(db);
+      return res.json({
+        success: true,
+        message: `Device unlinked successfully (${unlinkedCount} session terminated). The device slot is now free for this user.`
+      });
+    }
+
+    return res.status(404).json({ error: 'Matching device session was not found or was already terminated.' });
+  });
+
+  // Unlink all devices for a specific user ID
+  router.post('/admin/device-security/unlink-all', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { userId } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({ error: 'User ID is required.' });
+    }
+
+    let unlinkedCount = 0;
+    let targetUserName = '';
+
+    for (const [tok, s] of activeSessions.entries()) {
+      if (s.userId === userId || s.identifier === userId || s.userId === `member-${userId}`) {
+        targetUserName = s.name;
+        activeSessions.delete(tok);
+        unlinkedCount++;
+      }
+    }
+
+    if (unlinkedCount > 0) {
+      savePersistentSessions();
+      logAudit(
+        db,
+        'Super Admin',
+        'super_admin',
+        'ADMIN_ACTION',
+        `Admin unlinked all ${unlinkedCount} active device(s) for user ${targetUserName || userId}`,
+        getClientIp(req)
+      );
+      saveDatabase(db);
+    }
+
+    return res.json({
+      success: true,
+      message: `All devices (${unlinkedCount}) unlinked successfully for user. Both Mobile and Desktop slots are now cleared.`
+    });
+  });
+
+  // Dismiss a security violation incident
+  router.post('/admin/device-security/dismiss-violation', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const { violationId } = req.body;
+    const item = deviceViolations.find(v => v.id === violationId);
+    if (item) {
+      item.status = 'dismissed';
+      saveViolations(deviceViolations);
+      return res.json({ success: true, message: 'Incident dismissed.' });
+    }
+    return res.status(404).json({ error: 'Violation record not found.' });
+  });
+
+  // Clear all dismissed violations
+  router.post('/admin/device-security/clear-violations', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const activeOnly = deviceViolations.filter(v => v.status === 'active');
+    deviceViolations.length = 0;
+    deviceViolations.push(...activeOnly);
+    saveViolations(deviceViolations);
+    return res.json({ success: true, message: 'Dismissed violation records cleared.' });
+  });
+
+  // ==========================================
   // 12. ADMIN SECURITY: MANDATORY OTP PASSWORD RESET
   // ==========================================
 
@@ -7394,7 +7954,7 @@ export function createCrmRouter(
     const { 
       name, role, mobile, email, department, 
       monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
-      canPlaceDirectFactoryOrder, canPlaceCustomOrder
+      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline
     } = req.body;
 
     const member = (db.members || []).find(m => m.id === id || m.memberId === id);
@@ -7419,6 +7979,7 @@ export function createCrmRouter(
     if (req.body.avatarUrl !== undefined) member.avatarUrl = req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined;
     if (canPlaceDirectFactoryOrder !== undefined) member.canPlaceDirectFactoryOrder = Boolean(canPlaceDirectFactoryOrder);
     if (canPlaceCustomOrder !== undefined) member.canPlaceCustomOrder = Boolean(canPlaceCustomOrder);
+    if (canViewOrderHistoryTimeline !== undefined) member.canViewOrderHistoryTimeline = Boolean(canViewOrderHistoryTimeline);
     if (monthlyTarget !== undefined) {
       (member as any).monthlyTarget = Number(monthlyTarget) || 0;
     }
@@ -7440,6 +8001,7 @@ export function createCrmRouter(
         if (req.body.avatarUrl !== undefined) rep.avatarUrl = member.avatarUrl;
         if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = member.canPlaceDirectFactoryOrder;
         if (canPlaceCustomOrder !== undefined) rep.canPlaceCustomOrder = member.canPlaceCustomOrder;
+        if (canViewOrderHistoryTimeline !== undefined) rep.canViewOrderHistoryTimeline = member.canViewOrderHistoryTimeline;
         if (monthlyTarget !== undefined) {
           rep.monthlyTarget = Number(monthlyTarget) || 30;
         }

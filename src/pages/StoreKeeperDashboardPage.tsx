@@ -151,7 +151,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const [dispatchOrder, setDispatchOrder] = useState<OrderRecord | null>(null);
   const [parcelPhotos, setParcelPhotos] = useState<string[]>([]);
   const [biltyPhoto, setBiltyPhoto] = useState<string>('');
-  const [transporterName, setTransporterName] = useState<string>('Express Transport');
+  const [transporterName, setTransporterName] = useState<string>('');
   const [lrNumber, setLrNumber] = useState<string>('');
   const [submittingDispatch, setSubmittingDispatch] = useState<boolean>(false);
 
@@ -554,6 +554,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       setDispatchOrder(null);
       setParcelPhotos([]);
       setBiltyPhoto('');
+      setTransporterName('');
       setLrNumber('');
       await fetchOrders();
     } catch (err: any) {
@@ -951,7 +952,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             setDispatchOrder(order);
                             setParcelPhotos([]);
                             setBiltyPhoto('');
-                            setLrNumber(order.lrNumber || `LR-${Date.now().toString().slice(-6)}`);
+                            setTransporterName(order.transporterName || '');
+                            setLrNumber(order.lrNumber || '');
                           }}
                           className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
                         >
@@ -1318,7 +1320,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <Truck className="w-5 h-5 text-amber-400" />
                 <h3 className="font-bold text-sm">Dispatch & Bilty: #{dispatchOrder.masterOrderId || dispatchOrder.id}</h3>
               </div>
-              <button onClick={() => setDispatchOrder(null)} className="text-slate-400 hover:text-white p-1 cursor-pointer">
+              <button onClick={() => { setDispatchOrder(null); setTransporterName(''); setLrNumber(''); }} className="text-slate-400 hover:text-white p-1 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1332,7 +1334,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     type="text"
                     value={transporterName}
                     onChange={(e) => setTransporterName(e.target.value)}
-                    placeholder="e.g. V-Trans, ARC, DTDC..."
+                    placeholder="Enter Transporter Name"
+                    autoComplete="off"
                     className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold"
                   />
                 </div>
@@ -1342,7 +1345,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     type="text"
                     value={lrNumber}
                     onChange={(e) => setLrNumber(e.target.value)}
-                    placeholder="e.g. LR-998822"
+                    placeholder="Enter Bilty / LR Number"
+                    autoComplete="off"
                     className="w-full p-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold"
                   />
                 </div>
@@ -1495,7 +1499,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             <div className="bg-slate-50 p-3.5 sm:p-4 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setDispatchOrder(null)}
+                onClick={() => {
+                  setDispatchOrder(null);
+                  setTransporterName('');
+                  setLrNumber('');
+                }}
                 className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
               >
                 Cancel

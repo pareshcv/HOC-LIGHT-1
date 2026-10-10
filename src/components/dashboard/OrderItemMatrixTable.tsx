@@ -100,6 +100,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
           <table className="w-full min-w-[620px] text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
+                <th className="py-2 px-1.5 w-8 text-slate-950 font-black text-center">#</th>
                 <th className="py-2 px-2.5 min-w-[220px] text-slate-950 font-black">Universal Item Line Specification</th>
                 <th className="py-2 px-2 text-slate-950 font-black">Line / Type</th>
                 <th className="py-2 px-2 text-right text-slate-950 font-black">Order Quantity</th>
@@ -111,7 +112,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
             <tbody className="divide-y divide-slate-100 font-medium">
               {processedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-4 text-center text-slate-400 italic">
+                  <td colSpan={7} className="py-4 text-center text-slate-400 italic">
                     No order items available.
                   </td>
                 </tr>
@@ -125,6 +126,9 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                         : 'hover:bg-slate-50 text-slate-800'
                     }`}
                   >
+                    <td className="py-2 px-1.5 text-center text-slate-500 font-mono font-bold text-xs">
+                      #{idx + 1}
+                    </td>
                     <td className="py-2 px-2.5">
                       <div className="flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
                         <span className={`font-mono font-bold text-xs shrink-0 ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
@@ -170,7 +174,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
             {/* Last Row: Column-wise Totals Summary */}
             <tfoot>
               <tr className="bg-slate-200/95 text-slate-950 font-bold border-t-2 border-slate-300 sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
-                <td colSpan={2} className="py-2.5 px-2.5 uppercase tracking-wider text-[11px] text-slate-950 font-black">
+                <td colSpan={3} className="py-2.5 px-2.5 uppercase tracking-wider text-[11px] text-slate-950 font-black">
                   Total Quantities Summary:
                 </td>
                 <td className="py-2.5 px-2 text-right font-mono text-xs text-slate-950 font-black">

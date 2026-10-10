@@ -5,7 +5,7 @@ import { createServer as createViteServer } from 'vite';
 import { initialProducts, initialCategories, initialSettings } from './src/data/catalogueData';
 import { Product, Category, WebsiteSettings, EnquiryRecord } from './src/types';
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
-import { createCrmRouter, ensureCrmDataInitialized } from './server/crmServer';
+import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken } from './server/crmServer';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
 import { 
@@ -23,10 +23,38 @@ const app = express();
 // Enterprise Security Headers Firewall & Transmission Protection
 app.use((req: Request, res: Response, next: NextFunction) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  
+  // Protect all API routes from browser caching of sensitive business data
+  if (req.path.startsWith('/api/')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
   next();
 });
+
+// Admin Authorization Guard Middleware for Catalog & System Settings
+function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith('Bearer ') 
+    ? authHeader.substring(7).trim() 
+    : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
+
+  if (token && activeSessions.has(token)) {
+    const session = activeSessions.get(token);
+    if (session && (session.role === 'MAIN_ADMIN' || session.role === 'admin')) {
+      return next();
+    }
+  }
+
+  return res.status(403).json({ 
+    error: 'FORBIDDEN', 
+    message: 'Access denied: Administrator privileges required to modify catalogue, settings, or upload resources.' 
+  });
+}
 
 // Anti-Brute-Force Rate Limiting Firewall on Auth endpoints
 const authRateLimitMap: Record<string, { count: number; firstAttempt: number }> = {};
@@ -72,7 +100,7 @@ ensureDefaultBrochureExists(BROCHURE_FILE).catch(err => {
 });
 
 // 1. Direct raw binary stream upload for PDF brochure (Placed BEFORE json body parser so stream is unconsumed & uses zero RAM)
-app.post('/api/brochure/upload-raw', (req: Request, res: Response) => {
+app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Response) => {
   try {
     const rawFileNameHeader = req.headers['x-file-name'] as string;
     const rawFileName = rawFileNameHeader ? decodeURIComponent(rawFileNameHeader) : 'HOC_Lighting_Brochure.pdf';
@@ -355,7 +383,7 @@ app.get('/api/admin/firestore-status', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/admin/firestore-sync', async (req: Request, res: Response) => {
+app.post('/api/admin/firestore-sync', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { action } = req.body || {};
     const db = getDatabase();
@@ -490,7 +518,7 @@ app.post(['/api/upload', '/api/upload/image'], (req: Request, res: Response) => 
   }
 });
 
-app.post('/api/products', (req: Request, res: Response) => {
+app.post('/api/products', requireAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const productData = req.body;
   const normalized = normalizeProductImages(productData);
@@ -514,7 +542,7 @@ app.post('/api/products', (req: Request, res: Response) => {
   res.status(201).json(newProduct);
 });
 
-app.put('/api/products/:id', (req: Request, res: Response, next: NextFunction) => {
+app.put('/api/products/:id', requireAdminAuth, (req: Request, res: Response, next: NextFunction) => {
   const { id } = req.params;
   if (id === 'compatibility-rules' || id === 'compatibility-logic' || id.startsWith('compatibility-logic/') || id.includes('compatibility-logic')) {
     return next();
@@ -552,7 +580,7 @@ app.put('/api/products/:id', (req: Request, res: Response, next: NextFunction) =
   res.json(db.products[index]);
 });
 
-app.delete('/api/products/:id', (req: Request, res: Response, next: NextFunction) => {
+app.delete('/api/products/:id', requireAdminAuth, (req: Request, res: Response, next: NextFunction) => {
   const { id } = req.params;
   if (id === 'compatibility-rules' || id === 'compatibility-logic' || id.startsWith('compatibility-logic/') || id.includes('compatibility-logic')) {
     return next();
@@ -570,7 +598,7 @@ app.delete('/api/products/:id', (req: Request, res: Response, next: NextFunction
   res.json({ success: true, message: 'Product deleted successfully' });
 });
 
-app.post('/api/products/clear-configurations', (req: Request, res: Response) => {
+app.post('/api/products/clear-configurations', requireAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   db.products = db.products.map(p => ({
     ...p,
@@ -597,7 +625,7 @@ app.post('/api/products/clear-configurations', (req: Request, res: Response) => 
   res.json({ success: true, message: 'All preset configurations cleared across all products' });
 });
 
-app.post('/api/products/:id/duplicate', (req: Request, res: Response) => {
+app.post('/api/products/:id/duplicate', requireAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;
   const source = db.products.find(p => p.id === id);
@@ -623,7 +651,7 @@ app.post('/api/products/:id/duplicate', (req: Request, res: Response) => {
   res.status(201).json(duplicated);
 });
 
-app.put('/api/products/reorder', (req: Request, res: Response) => {
+app.put('/api/products/reorder', requireAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const { orderedIds } = req.body; // array of product ids in order
 
@@ -649,7 +677,7 @@ app.get('/api/categories', (req: Request, res: Response) => {
   res.json(sorted);
 });
 
-app.post('/api/categories', (req: Request, res: Response) => {
+app.post('/api/categories', requireAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const newCat: Category = {
     ...req.body,
@@ -661,7 +689,7 @@ app.post('/api/categories', (req: Request, res: Response) => {
   res.status(201).json(newCat);
 });
 
-app.put('/api/categories/:id', (req: Request, res: Response) => {
+app.put('/api/categories/:id', requireAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;
   const index = db.categories.findIndex(c => c.id === id);
@@ -671,7 +699,7 @@ app.put('/api/categories/:id', (req: Request, res: Response) => {
   res.json(db.categories[index]);
 });
 
-app.delete('/api/categories/:id', (req: Request, res: Response) => {
+app.delete('/api/categories/:id', requireAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;
   db.categories = db.categories.filter(c => c.id !== id);
@@ -727,7 +755,7 @@ app.get('/api/settings', (req: Request, res: Response) => {
   res.json({ ...initialSettings, ...db.settings });
 });
 
-app.put('/api/settings', (req: Request, res: Response) => {
+app.put('/api/settings', requireAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   db.settings = normalizeSettings({ ...db.settings, ...req.body });
   saveDatabase(db);
@@ -745,7 +773,7 @@ app.put('/api/settings', (req: Request, res: Response) => {
 });
 
 // PWA Icon & App Name Customization Endpoint
-app.post('/api/settings/pwa-icon', async (req: Request, res: Response) => {
+app.post('/api/settings/pwa-icon', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const { iconBase64, appName, appShortName, resetToDefault } = req.body;
     const db = getDatabase();
@@ -1121,8 +1149,10 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
     (activeOtpCode && rawPassword === activeOtpCode);
 
   if (isPasswordValid) {
+    const token = generateSecureToken('admin');
+    registerSession(token, 'member-admin-1', 'MAIN_ADMIN', 'Main Administrator', 'admin');
     return res.json({
-      token: 'hoc-admin-auth-token-valid',
+      token,
       user: {
         id: 'admin-1',
         email: adminDbEmail,
