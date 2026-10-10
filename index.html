@@ -26,6 +26,41 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      (function() {
+        const originalFetch = window.fetch;
+        window.fetch = async function(...args) {
+          try {
+            const response = await originalFetch(...args);
+            if (response.status === 401 || response.status === 403) {
+              const clone = response.clone();
+              try {
+                const text = await clone.text();
+                if (text.includes('ACCOUNT_DEACTIVATED') || text.includes('deactivated')) {
+                  localStorage.removeItem('hoc_customer_token');
+                  localStorage.removeItem('hoc_customer_user');
+                  localStorage.removeItem('hoc_customer_rep');
+                  localStorage.removeItem('hoc_rep_token');
+                  localStorage.removeItem('hoc_rep_user');
+                  localStorage.removeItem('hoc_admin_token');
+                  localStorage.removeItem('hoc_admin_user');
+                  localStorage.removeItem('hoc_member_token');
+                  localStorage.removeItem('hoc_member_user');
+                  localStorage.removeItem('hoc_member_role');
+                  
+                  sessionStorage.clear();
+                  window.location.hash = 'auth';
+                  window.location.reload();
+                }
+              } catch (e) {}
+            }
+            return response;
+          } catch (err) {
+            throw err;
+          }
+        };
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
     <script>
       if ('serviceWorker' in navigator) {

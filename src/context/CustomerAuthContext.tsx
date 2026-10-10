@@ -435,25 +435,6 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
 
   // Logout
   const logout = () => {
-    // Notify server to release device session binding immediately
-    const token = 
-      localStorage.getItem('hoc_member_token') ||
-      localStorage.getItem('hoc_customer_token') ||
-      localStorage.getItem('hoc_rep_token') ||
-      localStorage.getItem('hoc_admin_token');
-
-    if (token) {
-      try {
-        fetch('/api/auth/logout', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token })
-        }).catch(() => {/* fire and forget */});
-      } catch (e) {
-        /* ignore */
-      }
-    }
-
     setCurrentUser(null);
     setSalesRepUser(null);
     setAssignedRep(null);

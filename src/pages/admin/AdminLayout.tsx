@@ -46,7 +46,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const navItems = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { id: 'device_security', label: 'Device Security & Monitor', icon: ShieldCheck },
     { id: 'members', label: 'Member Management', icon: Users },
     { id: 'order_requests', label: 'Order Approvals & Requests', icon: ShieldCheck },
     { id: 'crm', label: 'CRM & Sales Reps', icon: Briefcase },

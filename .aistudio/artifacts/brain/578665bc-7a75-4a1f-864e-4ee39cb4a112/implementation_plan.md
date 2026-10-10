@@ -1,171 +1,91 @@
-# Dual-Device Binding & Security Session Monitor
+# Order History & Timeline Access Control & Seamless Financial Data Redaction
 
-Enforces strict single-device-per-category concurrency (maximum 1 Mobile + 1 Desktop simultaneously per Customer or Staff account) and provides a centralized Admin Security Console to monitor active devices, track blocked unauthorized login attempts with IP and location details, and remotely unlink/reset devices.
-
-## User Review & Critical Decisions
+Implementation plan for restricting Order History & Timeline access across staff dashboards, introducing a configurable `Order History & Timeline Access` right in Admin Member Management, and seamlessly redacting billing/PI financial details without any warning banners or notices.
 
 > [!IMPORTANT]
-> The following user preferences were confirmed during Phase 1:
-> - **Login Conflict Policy**: When a login is attempted on an already-active device type (e.g. a 2nd mobile), the system **strictly blocks** the new login with an error alert (`Active session already exists on another mobile/desktop device. Please log out first from that device or contact Administrator`).
-> - **Device Unlink & Reset Authority**: Strictly restricted to **Main Admin only** via the new Admin Device Security & Session Monitor console.
-
-- **Confirmed Decision 1**: Simultaneous logins are capped at **exactly 1 Mobile device AND 1 Desktop device** per account. Multiple mobile devices or multiple desktop devices for the same user ID are strictly prohibited.
-- **Confirmed Decision 2**: Any blocked attempt (or unauthorized device access) is captured as a Security Incident with Device ID, Device Model/OS, IP Address, and Location, and surfaced directly in the Admin Panel.
+> User-confirmed requirements & adjustments:
+> - **Default Role Access**: Enabled by default for **Admin**, **Sales Representatives**, and **Accounting**; disabled by default for **Factory Head / Manager**, **Production Manager**, and **Storekeeper / Warehouse**.
+> - **Permission Setting**: Named **`Order History & Timeline Access`** toggle checkbox under Staff Rights in Admin Member Management and Sales Rep Settings.
+> - **Seamless Redacted View (Zero Notices)**: When viewed by an unauthorized staff member (e.g. via direct link or QR scan), the page displays basic order specifications, quantities, units, and production stage progress **seamlessly**. All financial amounts, billing numbers, proforma invoices (PIs), and accounting notes are hidden with **NO warning banners, notices, or restriction alerts**.
 
 ---
 
 ## 1. Overview & Core Concept
 
-- **What It Does**: 
-  - Every Customer (retailer, dealer) and Staff Member (Factory Manager, Store Keeper, Production Team, Accounting, Sales Rep) can log into their account from at most **one mobile device** and **one desktop computer** at any given time.
-  - If a user shares their credentials with friends, relatives, or unauthorized third parties, subsequent logins on a second mobile phone or second desktop computer are immediately rejected with an explicit security notice.
-  - A real-time audit log of all blocked multi-device attempts, complete with device fingerprint, browser/OS details, IP address, and location, is displayed in a dedicated **Device Security & Session Monitor** console in the Admin panel.
-  - The Main Admin can inspect all active sessions across the enterprise and unlink/revoke device bindings whenever a client or employee replaces their phone or workstation.
-
-- **Target Audience**: 
-  - **Main Admin**: Full visibility over all active company devices, fraud attempts, and remote unbinding control.
-  - **Customers & Operational Staff**: Legitimate access on their shop workstation and personal mobile, while protecting company pricing, trade secrets, and order timelines against credential sharing.
+This update establishes role-based privacy and access boundaries for the Order Detail History & Timeline page (`OrderDetailHistoryPage`):
+1. **Configurable Staff Permission**: Add `canViewOrderHistory` permission setting to member models and admin editing forms, allowing Admins to explicitly grant or revoke timeline/history access for any staff member.
+2. **Dashboard Navigation Cleanup**: Remove "View Timeline", "Order History", and history links from Factory Head, Production Manager, and Storekeeper pipelines and stage matrices so factory operators focus strictly on manufacturing without commercial exposure.
+3. **Seamless Redacted Financial Data Mode**: On `OrderDetailHistoryPage`, check user permissions. If the user does not have `canViewOrderHistory` rights, render basic product specs, quantities, supply types, and stage completion status cleanly without rendering any billing totals, PI documents, rate notes, or restriction banners.
 
 ---
 
 ## 2. User Experience & Visual Design
 
-### Key User Flows
+### A. Staff Rights Setting in Admin Member Management (`AdminMemberManagementTab.tsx` & `CrmManagementTab.tsx`)
+- Add a new permission checkbox under **Order Placement & Access Rights**:
+  - Checkbox Label: **`Order History & Timeline Access`**
+  - Subtext: `Allow member to view full order history timeline, uploaded PIs, and billing documents.`
+- Set default value based on role:
+  - `ADMIN`, `SALES_REPRESENTATIVE`, `ACCOUNTING` -> `true`
+  - `FACTORY_MANAGER`, `PRODUCTION_MANAGER`, `STOREKEEPER` -> `false` (configurable by Admin).
 
-1. **Compliant Dual-Device Login**:
-   - User logs in from Shop PC (Desktop) $\rightarrow$ Desktop session registered successfully.
-   - Same user logs in from Android/iOS phone (Mobile) $\rightarrow$ Mobile session registered successfully.
-   - Both devices work smoothly concurrently (1 Desktop + 1 Mobile).
+### B. Navigation & Action Link Removal on Factory Dashboards
+- **Factory Manager / Head Dashboard (`FactoryManagerDashboardPage.tsx`)**: Remove "View History / Timeline" buttons from order cards, stage modals, and matrix rows unless `canViewOrderHistory` is explicitly enabled.
+- **Storekeeper / Warehouse Dashboard (`StoreKeeperDashboardPage.tsx`)**: Hide history/timeline links from dispatch and material issue rows.
 
-2. **Blocked Extra-Device Attempt (Security Trigger)**:
-   - User gives credentials to a relative or colleague on another mobile phone.
-   - 2nd phone attempts login $\rightarrow$ System detects an existing active Mobile session with a different device fingerprint.
-   - System immediately blocks the login and displays a high-visibility modal toast:
-     > *"🔒 Active Session Detected: This account is already active on another mobile device. As per security policy, only 1 mobile and 1 desktop are permitted. Please log out from your first device or contact Administrator."*
-   - Server registers a **Security Alert** event with offending Device ID, Browser/OS, IP, and Location.
-
-3. **Admin Device Security & Session Monitor**:
-   - Admin opens Admin Panel $\rightarrow$ Clicks new sidebar tab: **"Device Security & Monitor"**.
-   - **Active Devices Matrix**: Tabular view of all logged-in devices across Customers and Staff with device icons (`Smartphone` vs `Monitor`), IP, location, and an **"Unlink Device"** button.
-   - **Unauthorized Access & Incident Alerts**: Real-time flagged list of blocked login attempts showing who tried to log in, from what device, at what IP/location, and when.
-
----
-
-## 3. Key Product Decisions & Trade-Offs
-
-- **Decision 1: Device Classification & Fingerprinting**
-  - *Chosen Approach*: Multi-attribute client fingerprint combining persistent device identifier (`localStorage` + Secure Cookie) with user-agent client hints (`Mobile`, `Tablet`, `Windows`, `Mac`, `Linux`, `Android`, `iOS`) and screen viewport geometry.
-  - *Why*: Reliable differentiation between Desktop and Mobile without intrusive permissions, resilient to browser refreshes.
-
-- **Decision 2: Strict Blocking vs. Automatic Disconnect**
-  - *Chosen Approach*: Strict blocking of the new device attempt (as confirmed by user).
-  - *Why*: Prevents session hijacking and stops authorized users at the shop counter from having their active session abruptly disconnected if someone else enters their credentials elsewhere.
-
-- **Decision 3: Server Authoritative Session Store**
-  - *Chosen Approach*: Persist bound device sessions in `data/active_sessions.json` and security violation incident logs in `data/device_violations.json`.
-  - *Why*: State survives server restarts and dev server reloads without losing active bindings or security logs.
+### C. Seamless View in `OrderDetailHistoryPage.tsx`
+- For users without `canViewOrderHistory` permission:
+  - **Visible**: Order ID, Customer/Shop Name, City, Order Date, Item Specifications (Name, Quantity, Unit, Supply Type), and Stage Completion Checklist.
+  - **Completely Omitted**:
+    - Commercial Billing Summary (Total Amount ₹, Rate per Item, GST notes, Payment Status, Billing Invoice Number).
+    - Proforma Invoice (PI) Documents & Attachment Previews.
+    - Financial Revision History & Commercial Accounting Notes.
+  - **Zero Restriction Banners**: Do NOT display any "Access Restricted" or "Financial Data Hidden" notices. The page renders naturally and complete for their scope.
 
 ---
 
-## 4. Technical Architecture & Data Strategy
-
-### System Architecture Diagram
+## 3. Technical Architecture & Data Model Changes
 
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│                          CLIENT APPLICATION                            │
-│                                                                        │
-│  [Device Fingerprinter]                                                │
-│  ├── Detects: Mobile vs Desktop                                        │
-│  ├── Collects: Device ID, Browser, OS, Screen, Timezone                │
-│  └── Attaches to Auth Headers: (X-Device-Id, X-Device-Type)            │
-└──────────────────────────────────┬─────────────────────────────────────┘
-                                   │ Login Request with Device Context
-                                   ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                          SERVER GATEWAY                                │
-│                                                                        │
-│  [Device Concurrency Validator]                                        │
-│  ├── Checks active sessions for User ID                                │
-│  ├── Evaluates: count(active mobile) <= 1 && count(active desktop) <= 1│
-│  ├── If Device ID matches existing session -> Refresh Token (OK)       │
-│  ├── If Device Type slot is empty -> Register Device Session (OK)      │
-│  └── If Device Type slot is occupied by different device:              │
-│       ├── REJECT LOGIN (HTTP 409 Conflict)                             │
-│       └── Log Incident to [data/device_violations.json]                │
-└──────────────────────────────────┬─────────────────────────────────────┘
-                                   │
-                                   ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                    ADMIN SECURITY CONSOLE                              │
-│                                                                        │
-│  [Device Security & Session Monitor Tab]                               │
-│  ├── View: All Active Sessions (Mobile & Desktop)                      │
-│  ├── View: Flagged Multi-Device Violation Incidents with IP & Location │
-│  └── Action: Revoke / Unlink Device Session                            │
-└────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                      Admin Member Management Tab                            │
+│  ☑ Order History & Timeline Access (canViewOrderHistory)                    │
+└──────────────────────────────────────┬──────────────────────────────────────┘
+                                       │
+                                       ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          User Context & Role Rights                         │
+│  Admin / Rep / Accounting ──► Full Access (PIs, Billing Amounts, Timeline)   │
+│  Factory Staff (Default)   ──► Clean Basic Access (Specs & Stage Progress)  │
+└──────────────────────────────────────┬──────────────────────────────────────┘
+                                       │
+                                       ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          OrderDetailHistoryPage.tsx                         │
+│  - Basic Specs & Item List               [VISIBLE TO ALL]                   │
+│  - Production Stage Checklist             [VISIBLE TO ALL]                   │
+│  - Financial Amounts & Payment Status    [OMITTED IF NO PERMISSION]         │
+│  - Uploaded PIs & Commercial Notes       [OMITTED IF NO PERMISSION]         │
+│  - Restriction Banners or Notices        [NO BANNERS / OMITTED EVERYWHERE]  │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### Data Schema Extensions
-
-#### Session Record (`AuthSession`):
-```typescript
-interface AuthSession {
-  token: string;
-  userId: string;
-  role: MemberRole | 'customer' | 'admin';
-  name: string;
-  identifier: string;
-  createdAt: number;
-  lastActive: number;
-  deviceId: string;
-  deviceType: 'mobile' | 'desktop';
-  deviceInfo: {
-    browser: string;
-    os: string;
-    screen: string;
-    userAgent: string;
-  };
-  clientIp: string;
-  location?: string;
-}
-```
-
-#### Security Incident Log (`DeviceViolationRecord`):
-```typescript
-interface DeviceViolationRecord {
-  id: string;
-  userId: string;
-  userName: string;
-  userRole: string;
-  attemptedAt: string;
-  attemptedDeviceType: 'mobile' | 'desktop';
-  attemptedDeviceId: string;
-  attemptedDeviceInfo: {
-    browser: string;
-    os: string;
-    screen: string;
-  };
-  clientIp: string;
-  location: string;
-  reason: 'CONCURRENT_MOBILE_ATTEMPT' | 'CONCURRENT_DESKTOP_ATTEMPT' | 'BLOCKED_CREDENTIAL_SHARING';
-}
-```
+### Targeted File Modifications:
+1. `src/types.ts`: Add `canViewOrderHistory?: boolean` to `StaffMember` and `User` interface definitions.
+2. `src/components/admin/AdminMemberManagementTab.tsx`: Add `Order History & Timeline Access` checkbox to staff creation and edit forms.
+3. `src/components/admin/CrmManagementTab.tsx`: Add `Order History & Timeline Access` checkbox to Sales Rep permission settings.
+4. `src/pages/OrderDetailHistoryPage.tsx`: Check `canViewOrderHistory` right and render clean basic specs without financial blocks or banners.
+5. `src/pages/FactoryManagerDashboardPage.tsx` & `src/pages/StoreKeeperDashboardPage.tsx`: Conditionally render history/timeline action buttons based on `canViewOrderHistory`.
 
 ---
 
-## 5. Verification Plan
+## 4. Verification Plan
 
-1. **Desktop + Mobile Concurrency Test**:
-   - Log in on Desktop Chrome $\rightarrow$ Verify Desktop session created.
-   - Log in on Mobile Safari / Chrome $\rightarrow$ Verify Mobile session created.
-   - Verify both devices can browse, search orders, and interact simultaneously.
-2. **2nd Mobile Block Test**:
-   - Attempt login on a 2nd mobile device with the same credentials $\rightarrow$ Verify HTTP 409 rejection and error toast.
-3. **2nd Desktop Block Test**:
-   - Attempt login on a 2nd desktop browser with different device fingerprint $\rightarrow$ Verify HTTP 409 rejection.
-4. **Admin Console Test**:
-   - Verify the blocked attempt appears in Admin "Device Security & Session Monitor" with device details, IP, and location.
-   - Use "Unlink Device" to release the active mobile slot $\rightarrow$ Verify 2nd mobile can now log in.
-5. **Lint & Compilation**:
-   - Run `compile_applet` and `lint_applet` to verify zero errors.
+1. **Permission Toggle Verification**:
+   - Open Admin Member Management, edit a Factory Manager or Storekeeper, and verify the `Order History & Timeline Access` checkbox is present and can be toggled on/off.
+2. **Dashboard Link Verification**:
+   - Log in as Factory Manager / Storekeeper: verify timeline links are hidden by default from stage cards and order matrices.
+3. **Seamless History Page Verification**:
+   - Open `/order/:id` as Factory Head / Storekeeper (without permission): verify basic items and stage progress are visible, billing totals, rates, and PI documents are omitted, and **zero restriction banners** appear.
+   - Log in as Sales Rep / Admin / Accounting: verify full billing details and PIs remain completely accessible.
+4. **Build & Compilation**: Run `compile_applet` to ensure zero compilation or type errors.
