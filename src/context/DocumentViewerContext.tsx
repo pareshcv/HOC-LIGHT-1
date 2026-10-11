@@ -497,7 +497,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
         : '';
       const partyTag = currentDocument.customerName ? `Party: ${currentDocument.customerName}` : '';
       const shareTitle = `Photocopy: ${docTitle} ${orderTag ? `(${orderTag})` : ''}`;
-      const shareText = `*HOC Lighting Solutions - Official Photocopy*\n📄 *${docTitle}*\n${orderTag ? `📦 ${orderTag}\n` : ''}${partyTag ? `👤 ${partyTag}\n` : ''}\n🔗 Direct Photocopy Link: ${activeUrl}`;
+      const shareText = '';
 
       // Check if Web Share API with Files is supported (Google Drive Native App Chooser)
       if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -542,9 +542,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     const customer = currentDocument.customerName ? `\n👤 Party: *${currentDocument.customerName}*` : '';
     const noteText = customNote.trim() ? `\n\n📝 Note: _${customNote.trim()}_` : '';
     
-    const text = encodeURIComponent(
-      `*HOC Lighting Solutions - Official Photocopy*\n🖼️ *${docTitle}*${orderInfo}${customer}${noteText}\n\n🔗 *Open / Download Photocopy:*\n${activeUrl}`
-    );
+    const text = '';
 
     let cleanPhone = targetPhone.replace(/\D/g, '');
     if (cleanPhone.length === 10) {
@@ -1024,13 +1022,13 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                           if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
                             await navigator.share({
                               title: `Photocopy: ${docTitle}`,
-                              text: `*HOC Lighting Solutions - Official Photocopy*\n📄 ${docTitle}\n🔗 ${activeUrl}`,
+                              text: '',
                               files: [file]
                             });
                           } else {
                             await navigator.share({
                               title: `Photocopy: ${docTitle}`,
-                              text: `*HOC Lighting Solutions - Official Photocopy*\n📄 ${docTitle}\n🔗 ${activeUrl}`,
+                              text: '',
                               url: activeUrl
                             });
                           }

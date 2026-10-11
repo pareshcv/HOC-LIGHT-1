@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Customer, SalesRepresentative, EnquiryRecord, OrderRecord, AuditLogRecord, CrmStats } from '../../types';
+import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { 
   Users, 
   Briefcase, 
@@ -290,6 +291,45 @@ export const CrmManagementTab: React.FC = () => {
       }
     });
     return Array.from(repMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [orders]);
+
+  const orderStatusDistributionData = React.useMemo(() => {
+    const stageMap: Record<string, { label: string; count: number; color: string }> = {
+      'new_order': { label: 'New Order', count: 0, color: '#3b82f6' },
+      'order_confirmed': { label: 'Confirmed', count: 0, color: '#6366f1' },
+      'material_skd': { label: 'Material SKD', count: 0, color: '#f59e0b' },
+      'material_requested': { label: 'Material Requested', count: 0, color: '#d97706' },
+      'material_issued': { label: 'Material Issued', count: 0, color: '#06b6d4' },
+      'in_production': { label: 'In Production', count: 0, color: '#a855f7' },
+      'qc': { label: 'QC Inspection', count: 0, color: '#ec4899' },
+      'packing': { label: 'Packing', count: 0, color: '#10b981' },
+      'dispatch': { label: 'Dispatch', count: 0, color: '#14b8a6' },
+      'completed': { label: 'Completed', count: 0, color: '#22c55e' },
+      'HOLD': { label: 'On Hold', count: 0, color: '#f43f5e' }
+    };
+
+    orders.forEach(ord => {
+      const stage = ord.factoryStage || ord.orderStatus || 'new_order';
+      if (ord.isHold || ord.orderStatus === 'HOLD' || ord.holdStatus === 'ON_HOLD') {
+        stageMap['HOLD'].count += 1;
+      } else if (stageMap[stage]) {
+        stageMap[stage].count += 1;
+      } else {
+        if (!stageMap['new_order']) {
+          stageMap['new_order'] = { label: 'New Order', count: 0, color: '#3b82f6' };
+        }
+        stageMap['new_order'].count += 1;
+      }
+    });
+
+    return Object.entries(stageMap)
+      .filter(([_, val]) => val.count > 0)
+      .map(([key, val]) => ({
+        name: val.label,
+        value: val.count,
+        color: val.color,
+        statusKey: key
+      }));
   }, [orders]);
 
   // Compute Filtered and Sorted Orders List
@@ -1356,6 +1396,67 @@ export const CrmManagementTab: React.FC = () => {
       {/* 4. ORDERS MODULE */}
       {subTab === 'orders' && (
         <div className="space-y-3">
+          {/* Recharts Pie Chart - Order Status Distribution */}
+          {orderStatusDistributionData.length > 0 && (
+            <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm">
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
+                  <span>Order Status Distribution (Pie Chart)</span>
+                  <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Interactive</span>
+                </h3>
+                {orderStatusFilter !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => setOrderStatusFilter('ALL')}
+                    className="px-3 py-1 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
+                  >
+                    Clear Filter ({orderStatusFilter})
+                  </button>
+                )}
+              </div>
+              <p className="text-xs text-slate-500 mb-2">Click on any chart segment or legend item to instantly view running orders for that stage.</p>
+              <div className="w-full h-64 sm:h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={orderStatusDistributionData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={65}
+                      outerRadius={100}
+                      paddingAngle={3}
+                      dataKey="value"
+                      onClick={(entry: any) => {
+                        const key = entry?.statusKey || entry?.payload?.statusKey;
+                        if (key) {
+                          setOrderStatusFilter(key);
+                        }
+                      }}
+                      className="cursor-pointer"
+                      label={({ name, value }) => `${name}: ${value}`}
+                    >
+                      {orderStatusDistributionData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} className="cursor-pointer hover:opacity-80 transition-opacity" />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value: any, name: any) => [`${value} Orders`, name]} />
+                    <Legend 
+                      verticalAlign="bottom" 
+                      height={36} 
+                      onClick={(e: any) => {
+                        const key = e?.payload?.statusKey || e?.statusKey;
+                        if (key) {
+                          setOrderStatusFilter(key);
+                        }
+                      }}
+                      wrapperStyle={{ fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+
           {/* Single-Row Search, Filter & Sort Control Bar */}
           <div className="bg-white p-2.5 sm:p-3 rounded-2xl border border-slate-200 shadow-2xs space-y-2">
             <div className="flex items-center gap-2 overflow-x-auto scrollbar-thin pb-1 sm:pb-0 w-full">

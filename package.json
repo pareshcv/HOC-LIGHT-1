@@ -26,6 +26,7 @@
     "qrcode": "^1.5.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "recharts": "^3.10.1",
     "vite": "^6.1.1"
   },
   "devDependencies": {
