@@ -4812,7 +4812,228 @@
   ],
   "orders": [],
   "otpLogs": [],
-  "auditLogs": [],
+  "auditLogs": [
+    {
+      "id": "audit-1791625159331-887",
+      "date": "10/10/2026",
+      "time": "03:09 pm",
+      "user": "Mehul Mehta (Accounts & Billing Manager)",
+      "role": "admin",
+      "action": "LOGIN",
+      "details": "Member Login: Mehul Mehta (Accounts & Billing Manager) (ACCOUNTING) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791624615165-532",
+      "date": "10/10/2026",
+      "time": "03:00 pm",
+      "user": "Kishore Patel (Factory Head)",
+      "role": "factory_manager",
+      "action": "LOGIN",
+      "details": "Member Login: Kishore Patel (Factory Head) (FACTORY_MANAGER) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791624520995-605",
+      "date": "10/10/2026",
+      "time": "02:58 pm",
+      "user": "Mehul Mehta (Accounts & Billing Manager)",
+      "role": "admin",
+      "action": "LOGIN",
+      "details": "Member Login: Mehul Mehta (Accounts & Billing Manager) (ACCOUNTING) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791623421205-446",
+      "date": "10/10/2026",
+      "time": "02:40 pm",
+      "user": "Bhavin Shah (Store In-Charge)",
+      "role": "store_keeper",
+      "action": "LOGIN",
+      "details": "Member Login: Bhavin Shah (Store In-Charge) (STORE_KEEPER_WAREHOUSE) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791623415376-260",
+      "date": "10/10/2026",
+      "time": "02:40 pm",
+      "user": "Gopal Verma (Production Supervisor)",
+      "role": "admin",
+      "action": "LOGIN",
+      "details": "Member Login: Gopal Verma (Production Supervisor) (PRODUCTION_TEAM) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791623409532-715",
+      "date": "10/10/2026",
+      "time": "02:40 pm",
+      "user": "Kishore Patel (Factory Head)",
+      "role": "factory_manager",
+      "action": "LOGIN",
+      "details": "Member Login: Kishore Patel (Factory Head) (FACTORY_MANAGER) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791623212106-845",
+      "date": "10/10/2026",
+      "time": "02:36 pm",
+      "user": "Mehul Mehta (Accounts & Billing Manager)",
+      "role": "admin",
+      "action": "LOGIN",
+      "details": "Member Login: Mehul Mehta (Accounts & Billing Manager) (ACCOUNTING) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791622710035-412",
+      "date": "10/10/2026",
+      "time": "02:28 pm",
+      "user": "Test Accounting New",
+      "role": "admin",
+      "action": "LOGIN",
+      "details": "Member Login: Test Accounting New (ACCOUNTING) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791622710013-950",
+      "date": "10/10/2026",
+      "time": "02:28 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "ADMIN_ACTION",
+      "details": "Created Member: Test Accounting New (ACCOUNTING)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791622709977-702",
+      "date": "10/10/2026",
+      "time": "02:28 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791622681584-847",
+      "date": "10/10/2026",
+      "time": "02:28 pm",
+      "user": "Mehul Mehta (Accounts & Billing Manager)",
+      "role": "admin",
+      "action": "LOGIN",
+      "details": "Member Login: Mehul Mehta (Accounts & Billing Manager) (ACCOUNTING) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791622608126-930",
+      "date": "10/10/2026",
+      "time": "02:26 pm",
+      "user": "Gopal Verma (Production Supervisor)",
+      "role": "admin",
+      "action": "LOGIN",
+      "details": "Member Login: Gopal Verma (Production Supervisor) (PRODUCTION_TEAM) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791622608092-439",
+      "date": "10/10/2026",
+      "time": "02:26 pm",
+      "user": "Bhavin Shah (Store In-Charge)",
+      "role": "store_keeper",
+      "action": "LOGIN",
+      "details": "Member Login: Bhavin Shah (Store In-Charge) (STORE_KEEPER_WAREHOUSE) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791622602651-364",
+      "date": "10/10/2026",
+      "time": "02:26 pm",
+      "user": "Kishore Patel (Factory Head)",
+      "role": "factory_manager",
+      "action": "LOGIN",
+      "details": "Member Login: Kishore Patel (Factory Head) (FACTORY_MANAGER) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791622464522-47",
+      "date": "10/10/2026",
+      "time": "02:24 pm",
+      "user": "Mehul Mehta (Accounts & Billing Manager)",
+      "role": "admin",
+      "action": "LOGIN",
+      "details": "Member Login: Mehul Mehta (Accounts & Billing Manager) (ACCOUNTING) on desktop (Unknown OS)",
+      "ip": "127.0.0.1"
+    },
+    {
+      "id": "audit-1791621771424-721",
+      "date": "10/10/2026",
+      "time": "02:12 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login on desktop (Windows)",
+      "ip": "2402:a00:173:23e:4189:bcc3:d04f:b0db"
+    },
+    {
+      "id": "audit-1791621695170-550",
+      "date": "10/10/2026",
+      "time": "02:11 pm",
+      "user": "Kishore Patel (Factory Head)",
+      "role": "factory_manager",
+      "action": "LOGIN",
+      "details": "Member Login: Kishore Patel (Factory Head) (FACTORY_MANAGER) on desktop (Windows)",
+      "ip": "2402:a00:173:23e:4189:bcc3:d04f:b0db"
+    },
+    {
+      "id": "audit-1791618006797-845",
+      "date": "10/10/2026",
+      "time": "01:10 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login on desktop (Windows)",
+      "ip": "2402:a00:173:23e:4189:bcc3:d04f:b0db"
+    },
+    {
+      "id": "audit-1791616921128-160",
+      "date": "10/10/2026",
+      "time": "12:52 pm",
+      "user": "Mehul Mehta (Accounts & Billing Manager)",
+      "role": "admin",
+      "action": "LOGIN",
+      "details": "Member Login: Mehul Mehta (Accounts & Billing Manager) (ACCOUNTING) on desktop (Windows)",
+      "ip": "2402:a00:173:23e:4189:bcc3:d04f:b0db"
+    },
+    {
+      "id": "audit-1791616808170-682",
+      "date": "10/10/2026",
+      "time": "12:50 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login on desktop (Windows)",
+      "ip": "2402:a00:173:23e:4189:bcc3:d04f:b0db"
+    },
+    {
+      "id": "audit-1791614109554-419",
+      "date": "10/10/2026",
+      "time": "12:05 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login on mobile (Android)",
+      "ip": "2402:a00:173:23e:c327:ec68:d1f6:1581"
+    },
+    {
+      "id": "audit-1791577446038-262",
+      "date": "10/10/2026",
+      "time": "01:54 am",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login",
+      "ip": "127.0.0.1"
+    }
+  ],
   "members": [
     {
       "status": "active",

@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
+import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { 
@@ -80,6 +81,9 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
 
   const [copyToast, setCopyToast] = useState<string>('');
+  const [incomingBanner, setIncomingBanner] = useState<string | null>(null);
+  const prevIncomingCountRef = useRef<number | null>(null);
+  const hasInitializedRef = useRef(false);
 
   const handleScanSuccess = (scannedText: string) => {
     setIsScannerOpen(false);
@@ -209,26 +213,43 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     setLoading(true);
     try {
       // 1. Fetch Orders
+      let fetchedOrders: OrderRecord[] = [];
       try {
         const ordersRes = await fetch('/api/orders');
         if (ordersRes.ok) {
           const oData = await ordersRes.json();
-          if (Array.isArray(oData)) setOrders(oData);
+          if (Array.isArray(oData)) {
+            fetchedOrders = oData;
+            setOrders(oData);
+          }
         }
       } catch (err) {
         console.warn('Orders fetch warning in accounting:', err);
       }
 
       // 2. Fetch Inquiry PIs
+      let fetchedInq: EnquiryRecord[] = [];
       try {
         const inqRes = await fetch('/api/crm/inquiry-pis');
         if (inqRes.ok) {
           const inqData = await inqRes.json();
-          if (Array.isArray(inqData)) setInquiryPis(inqData);
+          if (Array.isArray(inqData)) {
+            fetchedInq = inqData;
+            setInquiryPis(inqData);
+          }
         }
       } catch (err) {
         console.warn('Inquiry PIs fetch warning in accounting:', err);
       }
+
+      const totalIncomingCount = fetchedOrders.length + fetchedInq.length;
+      if (hasInitializedRef.current && prevIncomingCountRef.current !== null && totalIncomingCount > prevIncomingCountRef.current) {
+        playIncomingChime();
+        setIncomingBanner('💰 New Billing / PI Request Received!');
+        setTimeout(() => setIncomingBanner(null), 6000);
+      }
+      prevIncomingCountRef.current = totalIncomingCount;
+      hasInitializedRef.current = true;
 
       // 3. Fetch Stock JV History
       try {
@@ -879,6 +900,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
       embeddedInAdmin={embeddedInAdmin}
       onScanClick={() => setIsScannerOpen(true)}
     >
+      {incomingBanner && (
+        <div className="mb-4 bg-emerald-600 text-white font-bold px-4 py-3 rounded-xl shadow-lg flex items-center justify-between animate-bounce">
+          <span>{incomingBanner}</span>
+          <button onClick={() => setIncomingBanner(null)} className="text-white bg-emerald-700 px-2 py-1 rounded-lg text-sm">Dismiss</button>
+        </div>
+      )}
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}

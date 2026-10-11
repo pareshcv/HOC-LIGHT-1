@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { EnquiryRecord, OrderItem } from '../types';
-import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
+import { getCleanOrderInstructions, SupplyType, normalizeSupplyType, DEFAULT_UNITS } from '../utils/universalOrderItemUtils';
 import { 
   X, 
   CheckCircle2, 
@@ -26,8 +26,20 @@ interface ConvertInquiryModalProps {
 }
 
 interface EditableInquiryItem extends OrderItem {
+  supplyType?: SupplyType;
+  itemType?: string;
+  unit?: string;
   isRejected?: boolean;
   rejectionReason?: string;
+  isCustom?: boolean;
+  customName?: string;
+  description?: string;
+  wattage?: string;
+  shape?: string;
+  bodyColor?: string;
+  reflectorColor?: string;
+  cct?: string;
+  driverType?: string;
 }
 
 export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
@@ -40,23 +52,63 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
 }) => {
   if (!isOpen || !enquiry) return null;
 
-  // Parse or initialize items
+  // Parse or initialize items with complete supplyType preservation
   const initialItems: EditableInquiryItem[] = React.useMemo(() => {
+    let sourceItems: any[] = [];
     if (enquiry.inquiryItems && enquiry.inquiryItems.length > 0) {
-      return enquiry.inquiryItems.map((it: any) => ({ 
-        ...it,
-        isRejected: it.status === 'rejected' || it.rejected || it.isRejected || false
-      }));
+      sourceItems = enquiry.inquiryItems;
+    }
+
+    if (sourceItems && sourceItems.length > 0) {
+      return sourceItems.map((it: any) => {
+        let resolvedSupply: SupplyType = 'Finish';
+        const rawSupply = it.supplyType || it.supply_type || it.supplyPrefix || 
+          (it.supplyMode === 'skd' ? 'SKD' : it.supplyMode === 'housing' ? 'Housing' : (it.supplyMode === 'finished' || it.supplyMode === 'finish' ? 'Finish' : undefined)) ||
+          it.itemType;
+        
+        if (rawSupply) {
+          resolvedSupply = normalizeSupplyType(rawSupply);
+        } else if (it.modelNumber === 'Housing') {
+          resolvedSupply = 'Housing';
+        } else if (it.modelNumber === 'SKD') {
+          resolvedSupply = 'SKD';
+        } else {
+          const textToCheck = [it.variant, it.description, it.productName, it.name, it.modelNumber, enquiry.selectedVariant, enquiry.message].filter(Boolean).join(' ');
+          if (/\b(?:Housing)\b/i.test(textToCheck)) {
+            resolvedSupply = 'Housing';
+          } else if (/\b(?:SKD)\b/i.test(textToCheck)) {
+            resolvedSupply = 'SKD';
+          } else {
+            resolvedSupply = 'Finish';
+          }
+        }
+
+        return { 
+          ...it,
+          supplyType: resolvedSupply,
+          itemType: resolvedSupply,
+          unit: it.unit || 'PCS',
+          isRejected: Boolean(it.status === 'rejected' || it.rejected || it.isRejected || false)
+        };
+      });
     }
 
     const defaultQty = typeof enquiry.quantity === 'number' 
       ? enquiry.quantity 
       : (parseInt(String(enquiry.quantity), 10) || 50);
 
+    const textToCheck = [enquiry.productName, enquiry.productModel, enquiry.modelNumber, enquiry.selectedVariant, enquiry.message].filter(Boolean).join(' ');
+    const detectedSupply: SupplyType = /\b(?:Housing)\b/i.test(textToCheck)
+      ? 'Housing'
+      : (/\b(?:SKD)\b/i.test(textToCheck) ? 'SKD' : 'Finish');
+
     return [{
       productName: enquiry.productName || enquiry.productModel || 'Standard Commercial LED Fitting',
       modelNumber: enquiry.modelNumber || 'HOC-SPEC-01',
-      variant: enquiry.selectedVariant || '4000K Neutral White | HPF Driver',
+      variant: enquiry.selectedVariant || 'Standard',
+      supplyType: detectedSupply,
+      itemType: detectedSupply,
+      unit: 'PCS',
       quantity: defaultQty,
       isRejected: false
     }];
@@ -105,8 +157,11 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
       {
         productName: 'Additional Custom Fitting',
         modelNumber: 'HOC-SPEC-NEW',
-        variant: '4000K Neutral White',
+        variant: 'Standard',
+        supplyType: 'Housing',
+        itemType: 'Housing',
         quantity: 50,
+        unit: 'PCS',
         isRejected: false
       }
     ]);
@@ -129,15 +184,22 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
 
     try {
       const payload = {
-        items: items.map(it => ({
-          productName: it.productName,
-          modelNumber: it.modelNumber,
-          variant: it.variant,
-          quantity: Number(it.quantity) || 1,
-          isRejected: !!it.isRejected,
-          status: it.isRejected ? 'rejected' : 'active',
-          rejectionReason: it.rejectionReason
-        })),
+        items: items.map(it => {
+          const supply = it.supplyType || (it.modelNumber === 'Housing' ? 'Housing' : (it.modelNumber === 'SKD' ? 'SKD' : 'Finish'));
+          return {
+            ...it,
+            productName: it.productName,
+            modelNumber: it.modelNumber,
+            variant: it.variant,
+            supplyType: supply,
+            itemType: supply,
+            unit: it.unit || 'PCS',
+            quantity: Number(it.quantity) || 1,
+            isRejected: !!it.isRejected,
+            status: it.isRejected ? 'rejected' : 'active',
+            rejectionReason: it.rejectionReason
+          };
+        }),
         makePi,
         piInstructions: makePi ? piInstructions : undefined,
         factoryInstructions,
@@ -256,10 +318,40 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                       : 'bg-white border-gray-200 shadow-sm hover:border-emerald-300'
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-3 mb-3">
-                    <span className="px-2 py-0.5 bg-gray-200 text-gray-700 text-xs font-bold rounded">
-                      Item #{idx + 1}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-gray-100">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 bg-gray-200 text-gray-700 text-xs font-bold rounded">
+                        Item #{idx + 1}
+                      </span>
+                      {/* Supply Type Selector: Housing / SKD / Finish */}
+                      <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                        {(['Housing', 'SKD', 'Finish'] as const).map(sType => {
+                          const isSel = (item.supplyType || 'Housing') === sType;
+                          return (
+                            <button
+                              key={sType}
+                              type="button"
+                              disabled={item.isRejected}
+                              onClick={() => {
+                                handleUpdateItem(idx, 'supplyType', sType);
+                                handleUpdateItem(idx, 'itemType', sType);
+                              }}
+                              className={`px-2 py-0.5 rounded text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                                isSel
+                                  ? sType === 'Housing'
+                                    ? 'bg-amber-500 text-slate-950 shadow-xs'
+                                    : sType === 'SKD'
+                                    ? 'bg-blue-600 text-white shadow-xs'
+                                    : 'bg-emerald-600 text-white shadow-xs'
+                                  : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                            >
+                              {sType}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -285,7 +377,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <div className="md:col-span-2 space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Product Name / Model</label>
                       <input
@@ -299,7 +391,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs text-gray-600 font-medium">Quantity (Pcs)</label>
+                      <label className="text-xs text-gray-600 font-medium">Quantity</label>
                       <input
                         type="number"
                         min="1"
@@ -310,6 +402,21 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                           item.isRejected ? 'line-through bg-gray-200' : 'bg-white border-gray-300 focus:ring-1 focus:ring-emerald-500'
                         }`}
                       />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-xs text-gray-600 font-medium">Unit</label>
+                      <select
+                        value={item.unit || 'PCS'}
+                        disabled={item.isRejected}
+                        onChange={(e) => handleUpdateItem(idx, 'unit', e.target.value)}
+                        className={`w-full px-2.5 py-1.5 border rounded-lg text-sm font-semibold cursor-pointer ${
+                          item.isRejected ? 'bg-gray-200' : 'bg-white border-gray-300 focus:ring-1 focus:ring-emerald-500'
+                        }`}
+                      >
+                        {DEFAULT_UNITS.map(u => (
+                          <option key={u} value={u}>{u}</option>
+                        ))}
+                      </select>
                     </div>
                     <div className="md:col-span-3 space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Specification Details (CCT, Driver, Cutout, Housing Color)</label>

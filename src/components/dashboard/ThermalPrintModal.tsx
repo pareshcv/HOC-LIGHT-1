@@ -55,11 +55,11 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
 
   return (
     <>
-      {/* Global Print Style for 4-Inch Thermal Printers */}
+      {/* Global Print Style for 80mm Thermal Printers */}
       <style>{`
         @media print {
           @page {
-            size: 104mm auto;
+            size: 80mm auto;
             margin: 0mm;
           }
           html, body {
@@ -95,10 +95,11 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             display: none !important;
           }
           .thermal-packing-slip {
-            width: 100mm !important;
-            max-width: 100mm !important;
+            width: 80mm !important;
+            max-width: 80mm !important;
             margin: 0 auto !important;
-            padding: 3mm !important;
+            padding: 2mm 1.5mm !important;
+            box-sizing: border-box !important;
             border: 2px solid #000000 !important;
             page-break-after: always !important;
             break-after: page !important;
@@ -159,7 +160,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             <div className="flex items-center gap-3 text-xs font-semibold text-slate-700">
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Packing Slip (100mm / 4")</span>
+                <span>Packing Slip (80mm / 3.15" • 1.5mm Margins)</span>
               </div>
 
               {/* Rejected Items Display Option */}

@@ -140,12 +140,14 @@ export const parseInquiryItemsFromText = (
   const items: any[] = [];
   if (!rawMsg) {
     if (fallbackModel && fallbackModel !== 'GENERAL') {
-      const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
+      const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel === 'Housing' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
       const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
+      const resolvedSupply = fallbackModel === 'Housing' ? 'Housing' : (fallbackModel === 'SKD' ? 'SKD' : 'Finish');
       return [{
         id: `item-1`,
         isCustom,
-        itemType: isCustom ? (fallbackModel === 'SKD' ? 'SKD' : 'Finish') : undefined,
+        supplyType: isCustom ? resolvedSupply : undefined,
+        itemType: isCustom ? resolvedSupply : undefined,
         modelNumber: fallbackModel,
         productName: fallbackProductName || fallbackModel,
         variant: fallbackVariant || 'Standard',
@@ -214,13 +216,17 @@ export const parseInquiryItemsFromText = (
     let itemType = 'Finish';
     if (/^(?:Complete\s+SKD|SKD)\b/i.test(content)) {
       itemType = 'SKD';
-      content = content.replace(/^(?:Complete\s+SKD|SKD)\s*[·•|-]?\s*/i, '').trim();
+      content = content.replace(/^(?:Complete\s+SKD|SKD)\s*[·•|:-]?\s*/i, '').trim();
     } else if (/^Finish\b/i.test(content)) {
       itemType = 'Finish';
-      content = content.replace(/^Finish\s*[·•|-]?\s*/i, '').trim();
+      content = content.replace(/^Finish\s*[·•|:-]?\s*/i, '').trim();
     } else if (/^Housing\b/i.test(content)) {
       itemType = 'Housing';
-      content = content.replace(/^Housing\s*[·•|-]?\s*/i, '').trim();
+      content = content.replace(/^Housing\s*[·•|:-]?\s*/i, '').trim();
+    } else if (/\b(?:Housing)\b/i.test(content)) {
+      itemType = 'Housing';
+    } else if (/\b(?:SKD)\b/i.test(content)) {
+      itemType = 'SKD';
     }
 
     // Check for standard model number (e.g. "103 · 18W · Round..." or "Model 101 | ...")
@@ -229,12 +235,16 @@ export const parseInquiryItemsFromText = (
       /\b(\d+W|Round|Square|White|Black|6K|4K|3K|3IN1|Philips|LPF|HPF|Driver)\b/i.test(modelMatch[2])
     ));
 
+    // Also check space-separated universal model format: e.g. "213 12W BK BK" or "103 18W BK"
+    const spaceModelMatch = !hasSpecsAfterModel ? content.match(/^([A-Za-z0-9_-]{1,8})\s+(\d+W.*)$/) : null;
+
     if (modelMatch && hasSpecsAfterModel) {
       const cleanModel = modelMatch[1].replace(/^Model\s+/i, '').trim();
       const specDetails = modelMatch[2].trim();
       items.push({
         id: `item-${idx + 1}`,
         isCustom: false,
+        supplyType: itemType,
         itemType,
         modelNumber: cleanModel,
         productName: `Model ${cleanModel}`,
@@ -243,10 +253,27 @@ export const parseInquiryItemsFromText = (
         unit,
         status: 'active'
       });
+    } else if (spaceModelMatch) {
+      const cleanModel = spaceModelMatch[1].replace(/^Model\s+/i, '').trim();
+      const specDetails = spaceModelMatch[2].trim();
+      items.push({
+        id: `item-${idx + 1}`,
+        isCustom: false,
+        supplyType: itemType,
+        itemType,
+        modelNumber: cleanModel,
+        productName: `Model ${cleanModel}`,
+        variant: `${itemType} ${cleanModel} ${specDetails}`,
+        description: specDetails,
+        quantity: qty,
+        unit,
+        status: 'active'
+      });
     } else {
       items.push({
         id: `item-${idx + 1}`,
         isCustom: true,
+        supplyType: itemType,
         itemType,
         modelNumber: itemType,
         productName: content,
@@ -262,12 +289,14 @@ export const parseInquiryItemsFromText = (
   if (items.length > 0) return items;
 
   if (fallbackModel && fallbackModel !== 'GENERAL') {
-    const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
+    const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel === 'Housing' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
     const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
+    const resolvedSupply = fallbackModel === 'Housing' ? 'Housing' : (fallbackModel === 'SKD' ? 'SKD' : 'Finish');
     return [{
       id: `item-1`,
       isCustom,
-      itemType: isCustom ? (fallbackModel === 'SKD' ? 'SKD' : 'Finish') : undefined,
+      supplyType: isCustom ? resolvedSupply : undefined,
+      itemType: isCustom ? resolvedSupply : undefined,
       modelNumber: fallbackModel,
       productName: fallbackProductName || fallbackModel,
       variant: fallbackVariant || 'Standard',
@@ -399,6 +428,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   const handleStartEditOrder = (ord: OrderRecord) => {
+    if (!isPendingFactoryAcceptance(ord) && !salesRepUser?.canEditOrders) {
+      alert("You do not have permission to edit orders at this stage. Please contact Admin to grant 'Can Edit Orders' permission.");
+      return;
+    }
+    const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'];
+    if (salesRepUser?.canEditOrders && (lockedStages.includes(ord.factoryStage || '') || ord.orderStatus === 'dispatched' || ord.orderStatus === 'completed')) {
+      alert("Order is locked in packing, dispatch, or completed stage and cannot be modified.");
+      return;
+    }
     setEditingOrder(ord);
     setEditOrderItems(JSON.parse(JSON.stringify(ord.items || [])));
     setEditOrderInstructions(getCleanOrderInstructions(ord) || '');
@@ -411,20 +449,31 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setIsSavingOrderEdit(true);
     setOrderEditError('');
     try {
-      const res = await fetch(`/api/orders/${editingOrder.id}/edit-pre-factory`, {
+      const isRunningEdit = !isPendingFactoryAcceptance(editingOrder);
+      const endpoint = isRunningEdit ? `/api/admin/orders/${editingOrder.id}/modify-items` : `/api/orders/${editingOrder.id}/edit-pre-factory`;
+      const payload = isRunningEdit ? {
+        items: editOrderItems,
+        updatedBy: salesRepUser?.name || 'Sales Rep',
+        isSalesRep: true
+      } : {
+        items: editOrderItems,
+        factoryInstructions: editOrderInstructions.trim() || undefined,
+        shareInstructions: editOrderInstructions.trim() || undefined,
+        notes: editOrderInstructions.trim() || undefined,
+        updatedBy: salesRepUser?.name || 'Sales Rep'
+      };
+
+      const res = await fetch(endpoint, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          items: editOrderItems,
-          factoryInstructions: editOrderInstructions.trim() || undefined,
-          shareInstructions: editOrderInstructions.trim() || undefined,
-          notes: editOrderInstructions.trim() || undefined,
-          updatedBy: salesRepUser?.name || 'Sales Rep'
-        })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || 'Failed to update order before factory acceptance.');
+        throw new Error(data.error || 'Failed to update order.');
+      }
+      if (isRunningEdit) {
+        alert(`Changes notification sent to ${data.targetDepartmentName || 'Running Department'} - OK`);
       }
       setEditingOrder(null);
       loadRepData(false);
@@ -469,7 +518,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     const updated = [...currentItems];
     const cleanFullStr = editItemFullString.trim();
     const parsed = parseUniversalItemLine(cleanFullStr);
-    const supplyType = normalizeSupplyType(parsed?.supplyType);
+    const supplyType = parsed?.supplyType ? normalizeSupplyType(parsed.supplyType) : normalizeSupplyType(updated[idx].supplyType || updated[idx].supply_type || updated[idx].supplyPrefix || (updated[idx].supplyMode === 'skd' ? 'SKD' : updated[idx].supplyMode === 'housing' ? 'Housing' : undefined) || updated[idx].itemType || 'Finish');
     const isCustom = parsed ? Boolean(parsed.isCustom) : Boolean(updated[idx].isCustom);
     const cleanModel = parsed?.modelNumber || (isCustom ? 'Custom' : (updated[idx].modelNumber || ''));
     const cleanDesc = parsed?.customName || cleanFullStr;
@@ -541,6 +590,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   // Add Item Row Modal State
   const [isAddItemModalOpen, setIsAddItemModalOpen] = useState(false);
   const [targetInquiryForNewItem, setTargetInquiryForNewItem] = useState<EnquiryRecord | null>(null);
+  const [newItemSupplyType, setNewItemSupplyType] = useState<SupplyType>('Housing');
   const [newItemModel, setNewItemModel] = useState('');
   const [newItemVariant, setNewItemVariant] = useState('');
   const [newItemQuantity, setNewItemQuantity] = useState<number>(50);
@@ -564,9 +614,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setIsAddingItem(true);
     const addedItem = {
       id: `item-${Date.now()}`,
+      supplyType: newItemSupplyType,
+      itemType: newItemSupplyType,
       modelNumber: newItemModel.trim(),
       productName: newItemModel.trim(),
-      variant: newItemVariant.trim() || undefined,
+      variant: `${newItemSupplyType} · ${newItemModel.trim()}${newItemVariant.trim() ? ` · ${newItemVariant.trim()}` : ''}`,
       quantity: Math.max(1, Number(newItemQuantity) || 1),
       unit: newItemUnit.trim() || 'Pcs',
       status: 'active'
@@ -589,6 +641,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         setNewItemModel('');
         setNewItemVariant('');
         setNewItemQuantity(50);
+        setNewItemSupplyType('Housing');
       }
     } catch (e) {
       console.error('Failed to add item to inquiry:', e);
@@ -3114,15 +3167,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           {/* Order actions & status */}
                           <div className="flex items-center gap-2 flex-wrap">
                             {/* Pre-Factory Edit Button OR Locked Badge */}
-                            {isPendingFactoryAcceptance(ord) ? (
+                            {(isPendingFactoryAcceptance(ord) || salesRepUser?.canEditOrders) ? (
                               <button
                                 type="button"
                                 onClick={() => handleStartEditOrder(ord)}
                                 className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer transition-colors active:scale-95"
-                                title="Edit Order items & instructions before Factory Acceptance"
+                                title={isPendingFactoryAcceptance(ord) ? "Edit Order items & instructions before Factory Acceptance" : "Edit running order items (Admin Rights)"}
                               >
                                 <Pencil className="w-3.5 h-3.5" />
-                                <span>Edit Order</span>
+                                <span>{isPendingFactoryAcceptance(ord) ? 'Edit Order' : 'Edit Running Order'}</span>
                               </button>
                             ) : (
                               <span className="px-2 py-1 text-[11px] font-bold text-slate-500 bg-slate-100 rounded-lg border border-slate-200 flex items-center gap-1">
@@ -4166,6 +4219,32 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             </div>
 
             <form onSubmit={handleAddNewItemToInquiry} className="p-5 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-800 mb-1">
+                  Supply Type *
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['Housing', 'SKD', 'Finish'] as const).map(st => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => setNewItemSupplyType(st)}
+                      className={`py-2 px-3 rounded-xl text-xs font-black uppercase border cursor-pointer transition-all ${
+                        newItemSupplyType === st
+                          ? st === 'Housing'
+                            ? 'bg-amber-500 text-slate-950 border-amber-600 shadow-xs'
+                            : st === 'SKD'
+                            ? 'bg-blue-600 text-white border-blue-700 shadow-xs'
+                            : 'bg-emerald-600 text-white border-emerald-700 shadow-xs'
+                          : 'bg-slate-50 text-slate-700 border-slate-300 hover:bg-slate-100'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-bold text-slate-800 mb-1">
                   Model Number / Product Name *

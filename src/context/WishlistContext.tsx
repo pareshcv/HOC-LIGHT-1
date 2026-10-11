@@ -220,6 +220,8 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       wishlistId: uniqueWishlistId,
       supplyMode,
       supplyPrefix,
+      supplyType: supplyPrefix,
+      itemType: supplyPrefix,
       orderQuantity,
       configSummary,
       formattedLine

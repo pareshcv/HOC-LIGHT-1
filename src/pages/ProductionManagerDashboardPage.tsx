@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { playSirenAlarm } from '../utils/sirenAlarm';
+import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
@@ -67,6 +69,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [syncing, setSyncing] = useState(false);
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
+  const [incomingBanner, setIncomingBanner] = useState<string | null>(null);
+  const prevIncomingCountRef = useRef<number | null>(null);
+  const hasInitializedRef = useRef(false);
 
   const handleScanSuccess = (scannedText: string) => {
     setIsScannerOpen(false);
@@ -161,6 +166,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   // Fullscreen Alert Overlay state
   const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
 
+  useEffect(() => {
+    if (activeAlerts.length > 0) {
+      playSirenAlarm();
+    }
+  }, [activeAlerts.length]);
+
   const fetchActiveAlerts = async () => {
     try {
       const res = await fetch('/api/admin/alerts?role=PRODUCTION_TEAM');
@@ -183,8 +194,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         body: JSON.stringify({ role: 'PRODUCTION_TEAM' })
       });
       if (res.ok) {
+        setActiveAlerts([]);
         fetchActiveAlerts();
-        window.location.hash = `order-detail/${orderId}`;
+        setTimeout(() => {
+          const el = document.getElementById(`order-card-${orderId}`) || document.querySelector(`[data-order-id="${orderId}"]`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('ring-4', 'ring-sky-400', 'transition-all', 'duration-500');
+            setTimeout(() => el.classList.remove('ring-4', 'ring-sky-400'), 4000);
+          }
+        }, 300);
       }
     } catch {
       alert('Error acknowledging alert.');
@@ -196,8 +215,17 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       setLoading(true);
       const res = await fetch('/api/orders');
       if (res.ok) {
-        const data = await res.json();
-        setOrders(data || []);
+        const data: OrderRecord[] = await res.json();
+        const list = data || [];
+        const incomingCount = list.filter(o => o.factoryDivision === 'PRODUCTION_LINE' && o.factoryStage === 'order_confirmed').length;
+        if (hasInitializedRef.current && prevIncomingCountRef.current !== null && incomingCount > prevIncomingCountRef.current) {
+          playIncomingChime();
+          setIncomingBanner('⚙️ New Production Order Incoming!');
+          setTimeout(() => setIncomingBanner(null), 6000);
+        }
+        prevIncomingCountRef.current = incomingCount;
+        hasInitializedRef.current = true;
+        setOrders(list);
       }
     } catch (e) {
       console.error('Error fetching production orders:', e);
@@ -209,8 +237,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   useEffect(() => {
     fetchOrders();
     fetchActiveAlerts();
-    const interval = setInterval(fetchActiveAlerts, 10000);
-    return () => clearInterval(interval);
+    const alertInterval = setInterval(fetchActiveAlerts, 10000);
+    const orderInterval = setInterval(fetchOrders, 12000);
+    return () => {
+      clearInterval(alertInterval);
+      clearInterval(orderInterval);
+    };
   }, []);
 
   const handleSyncData = async () => {
@@ -615,6 +647,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       embeddedInAdmin={embeddedInAdmin}
       onScanClick={() => setIsScannerOpen(true)}
     >
+      {incomingBanner && (
+        <div className="mb-4 bg-blue-600 text-white font-bold px-4 py-3 rounded-xl shadow-lg flex items-center justify-between animate-bounce">
+          <span>{incomingBanner}</span>
+          <button onClick={() => setIncomingBanner(null)} className="text-white bg-blue-700 px-2 py-1 rounded-lg text-sm">Dismiss</button>
+        </div>
+      )}
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}
@@ -771,7 +809,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 const isOrderCompleted = perfInfo.isCompleted;
 
                 return (
-                  <div key={order.id} id={`order-card-${order.id}`} className="p-2 sm:p-4 md:p-6 hover:bg-slate-50/60 transition-colors relative border-b border-slate-100 overflow-hidden">
+                  <div key={order.id} id={`order-card-${order.id}`} className={`${order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : 'bg-white'} p-2 sm:p-4 md:p-6 transition-colors relative border-b border-slate-100 overflow-hidden rounded-2xl`}>
                     {/* Urgency Overlapping Stamp (Only for active running orders) */}
                     {!isOrderCompleted && (
                       <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />

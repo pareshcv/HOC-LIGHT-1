@@ -69,7 +69,8 @@ export const AdminMemberManagementTab: React.FC = () => {
     monthlyAmountTarget: 500000,
     canPlaceDirectFactoryOrder: false,
     canPlaceCustomOrder: false,
-    canViewOrderHistoryTimeline: true
+    canViewOrderHistoryTimeline: true,
+    canEditOrders: false
   });
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -124,7 +125,8 @@ export const AdminMemberManagementTab: React.FC = () => {
       monthlyAmountTarget: 500000,
       canPlaceDirectFactoryOrder: false,
       canPlaceCustomOrder: false,
-      canViewOrderHistoryTimeline: true
+      canViewOrderHistoryTimeline: true,
+      canEditOrders: false
     });
     setFormError('');
     setIsAddModalOpen(true);
@@ -197,7 +199,8 @@ export const AdminMemberManagementTab: React.FC = () => {
       monthlyAmountTarget: (member as any).monthlyAmountTarget || 500000,
       canPlaceDirectFactoryOrder: Boolean(member.canPlaceDirectFactoryOrder),
       canPlaceCustomOrder: Boolean(member.canPlaceCustomOrder),
-      canViewOrderHistoryTimeline: member.canViewOrderHistoryTimeline !== undefined ? Boolean(member.canViewOrderHistoryTimeline) : defaultHistoryAccess
+      canViewOrderHistoryTimeline: member.canViewOrderHistoryTimeline !== undefined ? Boolean(member.canViewOrderHistoryTimeline) : defaultHistoryAccess,
+      canEditOrders: Boolean(member.canEditOrders)
     });
     setFormError('');
   };
@@ -228,7 +231,8 @@ export const AdminMemberManagementTab: React.FC = () => {
           monthlyAmountTarget: formData.monthlyAmountTarget,
           canPlaceDirectFactoryOrder: formData.canPlaceDirectFactoryOrder,
           canPlaceCustomOrder: formData.canPlaceCustomOrder,
-          canViewOrderHistoryTimeline: formData.canViewOrderHistoryTimeline
+          canViewOrderHistoryTimeline: formData.canViewOrderHistoryTimeline,
+          canEditOrders: formData.canEditOrders
         })
       });
       const data = await res.json();
@@ -820,6 +824,19 @@ export const AdminMemberManagementTab: React.FC = () => {
                         <div className="text-[10px] text-slate-500">Allow staff member to view full Order History, Timeline audit, attachments & billing details</div>
                       </div>
                     </label>
+
+                    <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-emerald-200 cursor-pointer hover:bg-emerald-50/50 transition-colors col-span-1 sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.canEditOrders)}
+                        onChange={(e) => setFormData({ ...formData, canEditOrders: e.target.checked })}
+                        className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900">Can Edit Orders (Any Stage)</div>
+                        <div className="text-[10px] text-slate-500">Allow this Sales Representative to edit orders at any stage with targeted department alert and light green highlight</div>
+                      </div>
+                    </label>
                   </div>
                 </div>
 
@@ -1111,6 +1128,19 @@ export const AdminMemberManagementTab: React.FC = () => {
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900">Order History & Timeline Access</div>
                         <div className="text-[10px] text-slate-500">Allow staff member to view full Order History, Timeline audit, attachments & billing details</div>
+                      </div>
+                    </label>
+
+                    <label className="flex items-start gap-2.5 p-2 bg-white rounded-xl border border-emerald-200 cursor-pointer hover:bg-emerald-50/50 transition-colors col-span-1 sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(formData.canEditOrders)}
+                        onChange={(e) => setFormData({ ...formData, canEditOrders: e.target.checked })}
+                        className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900">Can Edit Orders (Any Stage)</div>
+                        <div className="text-[10px] text-slate-500">Allow this Sales Representative to edit orders at any stage with targeted department alert and light green highlight</div>
                       </div>
                     </label>
                   </div>

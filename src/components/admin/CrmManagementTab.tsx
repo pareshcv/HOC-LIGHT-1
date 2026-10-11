@@ -241,7 +241,7 @@ export const CrmManagementTab: React.FC = () => {
       if (!res.ok) {
         alert(data.error || 'Failed to modify order items.');
       } else {
-        alert('Order items modified successfully! Fullpage notification triggered on department dashboard.');
+        alert(`Changes notification sent to ${data.targetDepartmentName || 'Running Department'} - OK`);
         setModifyingOrder(null);
         loadAllCrmData();
       }
@@ -400,7 +400,8 @@ export const CrmManagementTab: React.FC = () => {
     status: 'active' as 'active' | 'inactive',
     photoUrl: '',
     canPlaceDirectFactoryOrder: false,
-    canPlaceCustomOrder: false
+    canPlaceCustomOrder: false,
+    canEditOrders: false
   });
 
   // Customer Filters & Reassign Modal
@@ -489,7 +490,8 @@ export const CrmManagementTab: React.FC = () => {
       status: 'active',
       photoUrl: '',
       canPlaceDirectFactoryOrder: false,
-      canPlaceCustomOrder: false
+      canPlaceCustomOrder: false,
+      canEditOrders: false
     });
     setIsRepModalOpen(true);
   };
@@ -511,7 +513,8 @@ export const CrmManagementTab: React.FC = () => {
       status: rep.status,
       photoUrl: rep.photoUrl || rep.avatarUrl || '',
       canPlaceDirectFactoryOrder: Boolean(rep.canPlaceDirectFactoryOrder),
-      canPlaceCustomOrder: Boolean(rep.canPlaceCustomOrder)
+      canPlaceCustomOrder: Boolean(rep.canPlaceCustomOrder),
+      canEditOrders: Boolean(rep.canEditOrders)
     });
     setIsRepModalOpen(true);
   };
@@ -1962,6 +1965,24 @@ export const CrmManagementTab: React.FC = () => {
                       </div>
                       <div className="text-[10px] text-slate-500 mt-0.5 leading-tight">
                         Enables the floating Place Custom Order button across all pages for custom unlisted items
+                      </div>
+                    </div>
+                  </label>
+
+                  <label className="flex items-start gap-2.5 p-3 bg-white rounded-xl border border-emerald-200 cursor-pointer hover:bg-emerald-50/50 transition-colors shadow-xs col-span-1 sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(repForm.canEditOrders)}
+                      onChange={(e) => setRepForm({ ...repForm, canEditOrders: e.target.checked })}
+                      className="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 w-4 h-4 cursor-pointer"
+                    />
+                    <div>
+                      <div className="font-bold text-slate-900 flex items-center gap-1">
+                        <span>Can Edit Orders (Any Stage)</span>
+                        <span className="text-[9px] bg-emerald-100 text-emerald-800 px-1 rounded font-mono">Admin Rights</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 mt-0.5 leading-tight">
+                        Allows this Sales Representative to edit orders at any stage, triggering departmental notification with siren alarm and light green highlight
                       </div>
                     </div>
                   </label>

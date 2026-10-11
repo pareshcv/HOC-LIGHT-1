@@ -119,11 +119,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
     setLoginLoading(false);
 
     if (!res.success) {
-      if (res.error === 'Invalid Session' || res.error?.toLowerCase().includes('deactivat') || res.error?.toLowerCase().includes('session')) {
-        setLoginError('Invalid Session');
-      } else {
-        setLoginError(res.error || 'Invalid User ID or Password');
-      }
+      setLoginError(res.error || 'Invalid User ID or Password');
     } else {
       closeAuthModal();
       onAuthSuccess?.(res.role);

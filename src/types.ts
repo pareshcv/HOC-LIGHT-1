@@ -605,6 +605,7 @@ export interface SalesRepresentative {
   canPlaceDirectFactoryOrder?: boolean;
   canPlaceCustomOrder?: boolean;
   canViewOrderHistoryTimeline?: boolean;
+  canEditOrders?: boolean;
   createdAt: string;
 }
 
@@ -667,7 +668,10 @@ export interface OrderItem {
   variant?: string;
   description?: string;
   isCustom?: boolean;
-  itemType?: 'Finish' | 'SKD' | string;
+  itemType?: 'Finish' | 'SKD' | 'Housing' | string;
+  supplyType?: string;
+  supply_type?: string;
+  supplyPrefix?: string;
   quantity: string | number;
   unit?: string;
   notes?: string;
@@ -785,6 +789,9 @@ export interface OrderRecord {
   factoryPhotos?: FactoryPhoto[];
   billingStatus?: 'NOT_TRIGGERED' | 'BILLING_PENDING' | 'BILLING_COMPLETED';
   invoiceNumber?: string;
+  isModifiedByAdmin?: boolean;
+  isModifiedBySalesRep?: boolean;
+  modifiedAt?: string;
   invoiceAmount?: number;
   finalInvoiceAmount?: number;
   billedAmount?: number;
@@ -980,6 +987,7 @@ export interface MemberUser {
   canPlaceDirectFactoryOrder?: boolean;
   canPlaceCustomOrder?: boolean;
   canViewOrderHistoryTimeline?: boolean;
+  canEditOrders?: boolean;
   createdAt: string;
   lastLogin?: string;
 }
@@ -1094,6 +1102,9 @@ export interface WishlistItem extends Product {
   wishlistId?: string;
   supplyMode?: 'finished' | 'skd' | 'housing';
   supplyPrefix?: string; // 'Finish' | 'SKD' | 'Housing'
+  supplyType?: string;
+  supply_type?: string;
+  itemType?: string;
   orderQuantity?: number;
   configSummary?: string;
   formattedLine?: string;

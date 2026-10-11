@@ -351,7 +351,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const getCompiledOrderLines = () => {
     const validRows = orderRows.filter(r => r.description.trim().length > 0);
     return validRows.map((row, index) => {
-      const supplyPrefix = row.supplyType ? `${row.supplyType} ` : '';
+      const typeStr = row.supplyType || 'Finish';
+      const supplyPrefix = `${typeStr} `;
       const desc = row.description.trim();
       const rawQty = parseInt(row.quantity.replace(/[^0-9]/g, ''), 10);
       const qty = !isNaN(rawQty) && rawQty > 0 ? rawQty : 1;

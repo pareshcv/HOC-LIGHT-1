@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { playSirenAlarm } from '../utils/sirenAlarm';
+import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { 
@@ -76,6 +78,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const [loading, setLoading] = useState(false);
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
+  const [incomingBanner, setIncomingBanner] = useState<string | null>(null);
+  const prevIncomingCountRef = useRef<number | null>(null);
+  const hasInitializedRef = useRef(false);
 
   const handleScanSuccess = (scannedText: string) => {
     setIsScannerOpen(false);
@@ -175,6 +180,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   // Fullscreen Alert Overlay state
   const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
 
+  useEffect(() => {
+    if (activeAlerts.length > 0) {
+      playSirenAlarm();
+    }
+  }, [activeAlerts.length]);
+
   const fetchActiveAlerts = async () => {
     try {
       const res = await fetch('/api/admin/alerts?role=STORE_KEEPER_WAREHOUSE');
@@ -197,8 +208,16 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         body: JSON.stringify({ role: 'STORE_KEEPER_WAREHOUSE' })
       });
       if (res.ok) {
+        setActiveAlerts([]);
         fetchActiveAlerts();
-        window.location.hash = `order-detail/${orderId}`;
+        setTimeout(() => {
+          const el = document.getElementById(`order-card-${orderId}`) || document.querySelector(`[data-order-id="${orderId}"]`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('ring-4', 'ring-sky-400', 'transition-all', 'duration-500');
+            setTimeout(() => el.classList.remove('ring-4', 'ring-sky-400'), 4000);
+          }
+        }, 300);
       }
     } catch {
       alert('Error acknowledging alert.');
@@ -210,8 +229,17 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       setLoading(true);
       const res = await fetch('/api/orders');
       if (res.ok) {
-        const data = await res.json();
-        setOrders(data || []);
+        const data: OrderRecord[] = await res.json();
+        const list = data || [];
+        const incomingCount = list.filter(o => o.factoryDivision === 'RAW_MATERIAL' && (o.factoryStage === 'material_skd' || o.materialStatus === 'PENDING')).length;
+        if (hasInitializedRef.current && prevIncomingCountRef.current !== null && incomingCount > prevIncomingCountRef.current) {
+          playIncomingChime();
+          setIncomingBanner('📦 New Store Material Request / Return Incoming!');
+          setTimeout(() => setIncomingBanner(null), 6000);
+        }
+        prevIncomingCountRef.current = incomingCount;
+        hasInitializedRef.current = true;
+        setOrders(list);
       }
     } catch (e) {
       console.error('Error fetching store keeper orders:', e);
@@ -223,8 +251,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   useEffect(() => {
     fetchOrders();
     fetchActiveAlerts();
-    const interval = setInterval(fetchActiveAlerts, 10000);
-    return () => clearInterval(interval);
+    const alertInterval = setInterval(fetchActiveAlerts, 10000);
+    const orderInterval = setInterval(fetchOrders, 12000);
+    return () => {
+      clearInterval(alertInterval);
+      clearInterval(orderInterval);
+    };
   }, []);
 
   const handleSyncData = async () => {
@@ -611,6 +643,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       embeddedInAdmin={embeddedInAdmin}
       onScanClick={() => setIsScannerOpen(true)}
     >
+      {incomingBanner && (
+        <div className="mb-4 bg-purple-600 text-white font-bold px-4 py-3 rounded-xl shadow-lg flex items-center justify-between animate-bounce">
+          <span>{incomingBanner}</span>
+          <button onClick={() => setIncomingBanner(null)} className="text-white bg-purple-700 px-2 py-1 rounded-lg text-sm">Dismiss</button>
+        </div>
+      )}
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}
@@ -700,7 +738,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
-                  className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden"
+                  className={`${order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : 'bg-white'} border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
                   {/* Urgency Overlapping Stamp (Only for active running orders) */}
                   {!isOrderCompleted && (

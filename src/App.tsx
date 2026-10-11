@@ -201,7 +201,7 @@ function CatalogueAppContent() {
     } else if (memberRole === 'ACCOUNTING') {
       if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
         setCurrentView('accounting-dashboard');
-        window.location.hash = 'accounting';
+        window.location.hash = 'accounting-dashboard';
       }
     }
   }, [isMemberAuthenticated, memberUser, isRepAuthenticated, role, memberRole]);
@@ -356,11 +356,7 @@ function CatalogueAppContent() {
       <AuthPortal
         onClose={() => navigateTo('home')}
         onAuthSuccess={(roleFromAuth) => {
-          if (roleFromAuth === 'SALES_REPRESENTATIVE' || roleFromAuth === 'sales_rep' || isRepAuthenticated) {
-            navigateTo('rep-dashboard');
-          } else if (roleFromAuth === 'MAIN_ADMIN' || roleFromAuth === 'admin' || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'))) {
-            navigateTo('admin-panel');
-          } else if (roleFromAuth === 'ACCOUNTING') {
+          if (roleFromAuth === 'ACCOUNTING') {
             navigateTo('accounting-dashboard');
           } else if (roleFromAuth === 'FACTORY_MANAGER') {
             navigateTo('factory-manager');
@@ -368,7 +364,11 @@ function CatalogueAppContent() {
             navigateTo('store-keeper');
           } else if (roleFromAuth === 'PRODUCTION_TEAM') {
             navigateTo('production-manager');
-          } else if (roleFromAuth === 'customer' || role === 'customer' || isCustomerAuthenticated) {
+          } else if (roleFromAuth === 'MAIN_ADMIN' || roleFromAuth === 'admin') {
+            navigateTo('admin-panel');
+          } else if (roleFromAuth === 'SALES_REPRESENTATIVE' || roleFromAuth === 'sales_rep') {
+            navigateTo('rep-dashboard');
+          } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER') {
             navigateTo('home');
           } else {
             navigateTo('home');
@@ -406,9 +406,9 @@ function CatalogueAppContent() {
     return <SalesRepDashboardPage setCurrentView={navigateTo} />;
   }
 
-  // 5. Accounting & PI Dashboard View
+  // 5. Accounting & PI Dashboard View (Strictly Gated)
   if (currentView === 'accounting-dashboard') {
-    const isAccountingOrAdmin = memberRole === 'ACCOUNTING' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isAccountingOrAdmin = (isMemberAuthenticated && (memberRole === 'ACCOUNTING' || memberRole === 'MAIN_ADMIN')) || isAdminAuthenticated;
     if (!isAccountingOrAdmin) {
       return (
         <AuthPortal
@@ -421,9 +421,9 @@ function CatalogueAppContent() {
     return <AccountingDashboardPage setCurrentView={navigateTo} />;
   }
 
-  // 6. Factory Manager Operational Dashboard View
+  // 6. Factory Manager Operational Dashboard View (Strictly Gated)
   if (currentView === 'factory-manager') {
-    const isFMOrAdmin = memberRole === 'FACTORY_MANAGER' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isFMOrAdmin = (isMemberAuthenticated && (memberRole === 'FACTORY_MANAGER' || memberRole === 'MAIN_ADMIN')) || isAdminAuthenticated;
     if (!isFMOrAdmin) {
       return (
         <AuthPortal
@@ -436,9 +436,9 @@ function CatalogueAppContent() {
     return <FactoryManagerDashboardPage setCurrentView={navigateTo} />;
   }
 
-  // 7. Store Keeper Operational Dashboard View
+  // 7. Store Keeper Operational Dashboard View (Strictly Gated)
   if (currentView === 'store-keeper') {
-    const isSKOrAdmin = memberRole === 'STORE_KEEPER_WAREHOUSE' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isSKOrAdmin = (isMemberAuthenticated && (memberRole === 'STORE_KEEPER_WAREHOUSE' || memberRole === 'MAIN_ADMIN')) || isAdminAuthenticated;
     if (!isSKOrAdmin) {
       return (
         <AuthPortal
@@ -451,9 +451,9 @@ function CatalogueAppContent() {
     return <StoreKeeperDashboardPage setCurrentView={navigateTo} />;
   }
 
-  // 8. Production Manager Operational Dashboard View
+  // 8. Production Manager Operational Dashboard View (Strictly Gated)
   if (currentView === 'production-manager') {
-    const isPMOrAdmin = memberRole === 'PRODUCTION_TEAM' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isPMOrAdmin = (isMemberAuthenticated && (memberRole === 'PRODUCTION_TEAM' || memberRole === 'MAIN_ADMIN')) || isAdminAuthenticated;
     if (!isPMOrAdmin) {
       return (
         <AuthPortal
@@ -468,7 +468,7 @@ function CatalogueAppContent() {
 
   // 9. Legacy / General Factory Operations Dashboard View - permanently routed to modern dedicated dashboards
   if (currentView === 'factory-dashboard') {
-    const isFactoryStaff = isMemberAuthenticated || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isFactoryStaff = (isMemberAuthenticated && (memberRole === 'FACTORY_MANAGER' || memberRole === 'STORE_KEEPER_WAREHOUSE' || memberRole === 'PRODUCTION_TEAM' || memberRole === 'MAIN_ADMIN')) || isAdminAuthenticated;
     if (!isFactoryStaff) {
       return (
         <AuthPortal
@@ -531,19 +531,19 @@ function CatalogueAppContent() {
       <AuthPortal
         onClose={() => navigateTo('home')}
         onAuthSuccess={(roleFromAuth) => {
-          if (roleFromAuth === 'sales_rep' || roleFromAuth === 'SALES_REPRESENTATIVE' || isRepAuthenticated) {
-            navigateTo('rep-dashboard');
-          } else if (roleFromAuth === 'admin' || roleFromAuth === 'MAIN_ADMIN' || isAdminAuthenticated) {
-            navigateTo('admin-panel');
-          } else if (roleFromAuth === 'ACCOUNTING' || memberRole === 'ACCOUNTING') {
+          if (roleFromAuth === 'ACCOUNTING') {
             navigateTo('accounting-dashboard');
-          } else if (roleFromAuth === 'FACTORY_MANAGER' || memberRole === 'FACTORY_MANAGER') {
+          } else if (roleFromAuth === 'FACTORY_MANAGER') {
             navigateTo('factory-manager');
-          } else if (roleFromAuth === 'STORE_KEEPER_WAREHOUSE' || memberRole === 'STORE_KEEPER_WAREHOUSE') {
+          } else if (roleFromAuth === 'STORE_KEEPER_WAREHOUSE') {
             navigateTo('store-keeper');
-          } else if (roleFromAuth === 'PRODUCTION_TEAM' || memberRole === 'PRODUCTION_TEAM') {
+          } else if (roleFromAuth === 'PRODUCTION_TEAM') {
             navigateTo('production-manager');
-          } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER' || isCustomerAuthenticated) {
+          } else if (roleFromAuth === 'MAIN_ADMIN' || roleFromAuth === 'admin') {
+            navigateTo('admin-panel');
+          } else if (roleFromAuth === 'SALES_REPRESENTATIVE' || roleFromAuth === 'sales_rep') {
+            navigateTo('rep-dashboard');
+          } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER') {
             navigateTo('home');
           } else {
             navigateTo('home');
@@ -555,7 +555,7 @@ function CatalogueAppContent() {
 
   // 12. Universal Order Search (Accessible for all 6 Staff Roles: Admin, Sales Rep, Factory Manager, Accounting, Production, Storekeeper)
   if (currentView === 'order-search' || currentView === 'search-orders') {
-    const isStaffAuthed = isAdminAuthenticated || isRepAuthenticated || isMemberAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'));
+    const isStaffAuthed = isAdminAuthenticated || isRepAuthenticated || isMemberAuthenticated;
     if (!isStaffAuthed) {
       return (
         <AuthPortal

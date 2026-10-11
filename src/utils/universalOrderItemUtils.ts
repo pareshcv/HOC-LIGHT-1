@@ -104,9 +104,28 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
     };
   }
 
-  // Determine supply type
-  const rawSupply = item.supplyType || item.supply_type || item.itemType || item.supplyPrefix || 
-    (item.supplyMode === 'skd' ? 'SKD' : item.supplyMode === 'housing' ? 'Housing' : 'Finish');
+  // Determine supply type with robust contextual detection
+  let rawSupply = item.supplyType || item.supply_type || item.supplyPrefix || 
+    (item.supplyMode === 'skd' ? 'SKD' : item.supplyMode === 'housing' ? 'Housing' : (item.supplyMode === 'finished' || item.supplyMode === 'finish' ? 'Finish' : undefined)) ||
+    item.itemType;
+
+  if (!rawSupply) {
+    if (item.modelNumber === 'Housing') rawSupply = 'Housing';
+    else if (item.modelNumber === 'SKD') rawSupply = 'SKD';
+    else if (item.modelNumber === 'Finish') rawSupply = 'Finish';
+    else {
+      // Check contextual strings across variant, description, productName, name, selectedVariant
+      const textToCheck = [item.variant, item.description, item.productName, item.name, item.selectedVariant, item.configSummary].filter(Boolean).join(' ');
+      if (/\b(?:Housing)\b/i.test(textToCheck)) {
+        rawSupply = 'Housing';
+      } else if (/\b(?:SKD)\b/i.test(textToCheck)) {
+        rawSupply = 'SKD';
+      } else {
+        rawSupply = 'Finish';
+      }
+    }
+  }
+
   const supplyType = normalizeSupplyType(rawSupply);
 
   // Check if item is Custom / Non-Catalog
@@ -321,12 +340,21 @@ export function parseUniversalItemLine(line: string): Partial<UniversalOrderItem
     text = text.substring(0, text.length - qtyUnitMatch[0].length).trim();
   }
 
-  // Extract leading supply type (Finish, SKD, Housing)
+  // Extract leading or embedded supply type (Finish, SKD, Housing)
   let supplyType: SupplyType = 'Finish';
-  const supplyMatch = text.match(/^(Finish|SKD|Housing)\b/i);
+  const supplyMatch = text.match(/^(?:Complete\s+|Full\s+)?(Finish|SKD|Housing)(?:\s+Only)?\b/i);
   if (supplyMatch) {
     supplyType = normalizeSupplyType(supplyMatch[1]);
     text = text.substring(supplyMatch[0].length).trim();
+    // Clean any separators like ":", "-", "·", "•", "|" after the supply prefix
+    text = text.replace(/^[\s·•|:,-]+/, '').trim();
+  } else {
+    // If not at the very start, check if Housing or SKD is in the line
+    if (/\b(?:Housing)\b/i.test(text)) {
+      supplyType = 'Housing';
+    } else if (/\b(?:SKD)\b/i.test(text)) {
+      supplyType = 'SKD';
+    }
   }
 
   const tokens = text.split(/\s+/).filter(Boolean);

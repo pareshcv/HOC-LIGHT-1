@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { playSirenAlarm } from '../utils/sirenAlarm';
+import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
@@ -71,6 +73,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [syncing, setSyncing] = useState(false);
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
+  const [incomingBanner, setIncomingBanner] = useState<string | null>(null);
+  const prevNewOrderCountRef = useRef<number | null>(null);
+  const hasInitializedOrdersRef = useRef(false);
 
   const handleScanSuccess = (scannedText: string) => {
     setIsScannerOpen(false);
@@ -179,6 +184,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   // Fullscreen Alert Overlay state
   const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
 
+  useEffect(() => {
+    if (activeAlerts.length > 0) {
+      playSirenAlarm();
+    }
+  }, [activeAlerts.length]);
+
   const fetchActiveAlerts = async () => {
     try {
       const res = await fetch('/api/admin/alerts?role=FACTORY_MANAGER');
@@ -201,8 +212,16 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         body: JSON.stringify({ role: 'FACTORY_MANAGER' })
       });
       if (res.ok) {
+        setActiveAlerts([]);
         fetchActiveAlerts();
-        window.location.hash = `order-detail/${orderId}`;
+        setTimeout(() => {
+          const el = document.getElementById(`order-card-${orderId}`) || document.querySelector(`[data-order-id="${orderId}"]`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('ring-4', 'ring-sky-400', 'transition-all', 'duration-500');
+            setTimeout(() => el.classList.remove('ring-4', 'ring-sky-400'), 4000);
+          }
+        }, 300);
       }
     } catch {
       alert('Error acknowledging alert.');
@@ -214,8 +233,17 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       setLoading(true);
       const res = await fetch('/api/orders');
       if (res.ok) {
-        const data = await res.json();
-        setOrders(data || []);
+        const data: OrderRecord[] = await res.json();
+        const list = data || [];
+        const newCount = list.filter(o => !o.factoryDivision || o.factoryStage === 'new_order').length;
+        if (hasInitializedOrdersRef.current && prevNewOrderCountRef.current !== null && newCount > prevNewOrderCountRef.current) {
+          playIncomingChime();
+          setIncomingBanner('📦 New Incoming Factory Order Received!');
+          setTimeout(() => setIncomingBanner(null), 6000);
+        }
+        prevNewOrderCountRef.current = newCount;
+        hasInitializedOrdersRef.current = true;
+        setOrders(list);
       }
     } catch (e) {
       console.error('Error fetching factory orders:', e);
@@ -227,8 +255,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   useEffect(() => {
     fetchOrders();
     fetchActiveAlerts();
-    const interval = setInterval(fetchActiveAlerts, 10000);
-    return () => clearInterval(interval);
+    const alertInterval = setInterval(fetchActiveAlerts, 10000);
+    const orderInterval = setInterval(fetchOrders, 12000);
+    return () => {
+      clearInterval(alertInterval);
+      clearInterval(orderInterval);
+    };
   }, []);
 
   const handleSyncData = async () => {
@@ -384,6 +416,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       embeddedInAdmin={embeddedInAdmin}
       onScanClick={() => setIsScannerOpen(true)}
     >
+      {incomingBanner && (
+        <div className="mb-4 bg-amber-500 text-white font-bold px-4 py-3 rounded-xl shadow-lg flex items-center justify-between animate-bounce">
+          <span>{incomingBanner}</span>
+          <button onClick={() => setIncomingBanner(null)} className="text-white bg-amber-600 px-2 py-1 rounded-lg text-sm">Dismiss</button>
+        </div>
+      )}
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}
@@ -597,7 +635,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
-                  className="bg-white border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden"
+                  className={`${order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : 'bg-white'} border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
                   {/* Urgent Overlapping Stamp for active running orders */}
                   {!isOrderCompleted && (

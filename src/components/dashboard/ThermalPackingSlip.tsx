@@ -98,43 +98,48 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
     <div
       id={`thermal-slip-${order.id}`}
       data-order-id={order.id}
-      className={`thermal-packing-slip bg-white text-black font-sans w-full max-w-[384px] mx-auto p-4 border-2 border-black rounded-none shadow-none leading-normal text-left ${
+      className={`thermal-packing-slip bg-white text-black font-sans w-full max-w-[302px] mx-auto border-2 border-black rounded-none shadow-none leading-normal text-left ${
         isBatch ? 'break-after-page mb-6' : ''
       } ${className}`}
       style={{
-        width: '384px',
+        width: '80mm',
+        maxWidth: '80mm',
         boxSizing: 'border-box',
+        paddingLeft: '1.5mm',
+        paddingRight: '1.5mm',
+        paddingTop: '2mm',
+        paddingBottom: '2mm',
         backgroundColor: '#ffffff',
         color: '#000000',
       }}
     >
       {/* 1. Header Banner */}
-      <div className="border-b-2 border-black pb-1.5 text-center">
-        <div className="text-[12px] font-black tracking-wider uppercase text-black">
+      <div className="border-b-2 border-black pb-1 text-center">
+        <div className="text-[11px] font-black tracking-wider uppercase text-black">
           HOC LIGHTING SOLUTIONS
         </div>
-        <div className="text-[10px] font-bold text-black uppercase tracking-tight">
+        <div className="text-[9px] font-bold text-black uppercase tracking-tight">
           FACTORY PACKING SLIP & JOB CARD
         </div>
-        <div className="flex items-center justify-between text-[9px] font-mono text-gray-800 mt-0.5 px-0.5">
+        <div className="flex items-center justify-between text-[8px] font-mono text-gray-800 mt-0.5 px-0.5">
           <span>Date: {currentDate} {currentTime}</span>
           <span>Printed By: Factory Head</span>
         </div>
       </div>
 
       {/* 2. MANDATORY ON TOP: ORDER ID + LINE (SKD OR FINISH LINE - ONLY FINISH LINE OR SKD, NO ROUTE WORD) */}
-      <div className="border-b-2 border-black py-2">
-        <div className="flex items-center justify-between gap-2">
+      <div className="border-b-2 border-black py-1.5">
+        <div className="flex items-center justify-between gap-1">
           <div>
-            <div className="text-[9px] font-black uppercase tracking-widest text-black">
+            <div className="text-[8px] font-black uppercase tracking-widest text-black">
               ORDER ID:
             </div>
-            <div className="text-2xl sm:text-3xl font-black font-mono tracking-tight text-black leading-none mt-0.5">
+            <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-black leading-none mt-0.5">
               #{orderId}
             </div>
           </div>
           <div className="text-right">
-            <div className="inline-block px-3 py-1.5 bg-black text-white font-mono font-black text-sm sm:text-base tracking-wider rounded-none border-2 border-black">
+            <div className="inline-block px-2.5 py-1 bg-black text-white font-mono font-black text-xs sm:text-sm tracking-wider rounded-none border-2 border-black">
               {route === 'SKD' ? 'SKD' : 'FINISH LINE'}
             </div>
           </div>
@@ -142,44 +147,44 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
       </div>
 
       {/* 3. BIG & BOLD PARTY NAME & CITY WITH SCANNABLE QR CODE */}
-      <div className="border-b-2 border-black py-2.5">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex-1 min-w-0 pr-1">
-            <div className="text-[9px] font-black uppercase tracking-wider text-black">
+      <div className="border-b-2 border-black py-2">
+        <div className="flex items-start justify-between gap-1.5">
+          <div className="flex-1 min-w-0 pr-0.5">
+            <div className="text-[8px] font-black uppercase tracking-wider text-black">
               PARTY / SHOP NAME:
             </div>
-            <div className="text-base sm:text-lg font-black uppercase text-black leading-tight break-words mt-0.5">
+            <div className="text-sm font-black uppercase text-black leading-tight break-words mt-0.5">
               {shopName}
             </div>
             {order.customerName && order.customerName.toUpperCase() !== shopName && (
-              <div className="text-[11px] font-bold text-gray-900 mt-0.5">
+              <div className="text-[10px] font-bold text-gray-900 mt-0.5">
                 Contact: {order.customerName}
               </div>
             )}
 
-            <div className="text-[9px] font-black uppercase tracking-wider text-black mt-2">
+            <div className="text-[8px] font-black uppercase tracking-wider text-black mt-1.5">
               CITY & DESTINATION:
             </div>
-            <div className="text-sm sm:text-base font-black uppercase text-black leading-tight mt-0.5">
+            <div className="text-xs font-black uppercase text-black leading-tight mt-0.5">
               📍 {cityName}
             </div>
             {order.customerMobile && (
-              <div className="text-[11px] font-mono font-bold text-black mt-1">
+              <div className="text-[10px] font-mono font-bold text-black mt-0.5">
                 Ph: +91 {order.customerMobile}
               </div>
             )}
           </div>
 
-          {/* QR Code Container - Larger for rapid mobile scanning */}
-          <div className="shrink-0 flex flex-col items-center justify-center p-1 border-2 border-black bg-white self-center">
+          {/* QR Code Container - Scannable for mobile scanners */}
+          <div className="shrink-0 flex flex-col items-center justify-center p-0.5 border-2 border-black bg-white self-center">
             {qrDataUrl ? (
-              <img src={qrDataUrl} alt="Order QR" className="w-[96px] h-[96px] object-contain" />
+              <img src={qrDataUrl} alt="Order QR" className="w-[76px] h-[76px] object-contain" />
             ) : (
-              <div className="w-[96px] h-[96px] border border-dashed border-black flex items-center justify-center text-[10px] font-mono">
+              <div className="w-[76px] h-[76px] border border-dashed border-black flex items-center justify-center text-[9px] font-mono">
                 QR CODE
               </div>
             )}
-            <span className="text-[9px] font-mono font-black tracking-wider mt-0.5 text-center">
+            <span className="text-[8px] font-mono font-black tracking-wider mt-0.5 text-center">
               SCAN ORDER
             </span>
           </div>
@@ -187,7 +192,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
       </div>
 
       {/* 4. TIMELINE & PRIORITY SPECIFICATION */}
-      <div className="border-b-2 border-black py-1.5 text-[11px] font-mono">
+      <div className="border-b-2 border-black py-1 text-[10px] font-mono">
         <div className="flex items-center justify-between font-black">
           <span>
             DELIVERY:{' '}
@@ -195,56 +200,56 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
               ? `${order.deliveryTimeline} DAYS`
               : order.dueDate
               ? `DUE: ${order.dueDate}`
-              : 'STANDARD FACTORY SLA'}
+              : 'STANDARD SLA'}
           </span>
-          <span className="text-black font-black uppercase text-[10px] px-1 bg-gray-200 border border-black">
-            {order.emergencyProduction ? '⚡ URGENT PRIORITY' : (order.priorityStatus || 'NORMAL')}
+          <span className="text-black font-black uppercase text-[9px] px-1 bg-gray-200 border border-black">
+            {order.emergencyProduction ? '⚡ URGENT' : (order.priorityStatus || 'NORMAL')}
           </span>
         </div>
-        <div className="flex items-center justify-between text-[10px] text-gray-800 mt-0.5 font-bold">
+        <div className="flex items-center justify-between text-[8px] text-gray-800 mt-0.5 font-bold">
           <span>Order Date: {order.date || new Date(order.createdAt).toLocaleDateString()}</span>
           <span>Source: {order.orderSource === 'DIRECT_SKD' ? 'SKD Kit' : 'Production'}</span>
         </div>
       </div>
 
       {/* 5. SUMMARY QUANTITIES - STRICTLY NON-REJECTED TOTALS */}
-      <div className="border-b-2 border-black py-1.5 bg-gray-100 font-mono text-[11px] px-1 font-bold flex items-center justify-between">
-        <div className="flex items-center gap-1">
-          <span>ORDER TOTALS:</span>
+      <div className="border-b-2 border-black py-1 bg-gray-100 font-mono text-[10px] px-0.5 font-bold flex items-center justify-between">
+        <div className="flex items-center gap-0.5">
+          <span>TOTALS:</span>
           {rejectedItemsCount > 0 && (
-            <span className="text-[9px] bg-black text-white px-1 py-0.2 rounded-none font-sans font-bold">
-              {rejectedItemsCount} REJ EXCLUDED
+            <span className="text-[8px] bg-black text-white px-0.5 py-0.2 rounded-none font-sans font-bold">
+              {rejectedItemsCount} REJ EXCL
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 text-[10px]">
           <span>Ord: <strong className="font-black text-black">{totalOrdered}</strong></span>
           <span>|</span>
           <span>Rdy: <strong className="font-black text-black">{totalReady}</strong></span>
           <span>|</span>
           <span>
-            {route === 'SKD' ? 'To-Issue' : 'To-Make'}: <strong className="font-black text-black">{totalToMake}</strong>
+            {route === 'SKD' ? 'ISS' : 'MK'}: <strong className="font-black text-black">{totalToMake}</strong>
           </span>
         </div>
       </div>
 
       {/* 6. ORDER LINE ITEMS - MANDATORY: 1 ROW PER ITEM (NO CUTTING) */}
-      <div className="py-2 border-b-2 border-black">
-        <div className="text-[9px] font-black uppercase tracking-wider mb-1 flex items-center justify-between">
+      <div className="py-1.5 border-b-2 border-black">
+        <div className="text-[8px] font-black uppercase tracking-wider mb-0.5 flex items-center justify-between">
           <span>ORDER LINE ITEMS (1 ROW PER ITEM):</span>
           <span className="font-mono">
-            {activeItemsCount} ACTIVE{rejectedItemsCount > 0 ? ` (${rejectedItemsCount} REJECTED)` : ''}
+            {activeItemsCount} ACTIVE{rejectedItemsCount > 0 ? ` (${rejectedItemsCount} REJ)` : ''}
           </span>
         </div>
 
-        <table className="w-full border-collapse text-[10px] table-fixed">
+        <table className="w-full border-collapse text-[9px] table-fixed">
           <thead>
             <tr className="border-y-2 border-black bg-black text-white font-black">
-              <th className="py-1 px-1 text-center w-[20px] border-r border-white">#</th>
-              <th className="py-1 px-1 text-left border-r border-white">MODEL & TECHNICAL SPECS</th>
-              <th className="py-1 px-0.5 text-center w-[34px] border-r border-white">ORD</th>
-              <th className="py-1 px-0.5 text-center w-[34px] border-r border-white">RDY</th>
-              <th className="py-1 px-0.5 text-center w-[40px]">{route === 'SKD' ? 'ISS' : 'MK'}</th>
+              <th className="py-0.5 px-0.5 text-center w-[18px] border-r border-white">#</th>
+              <th className="py-0.5 px-1 text-left border-r border-white">MODEL & TECHNICAL SPECS</th>
+              <th className="py-0.5 px-0.5 text-center w-[30px] border-r border-white">ORD</th>
+              <th className="py-0.5 px-0.5 text-center w-[30px] border-r border-white">RDY</th>
+              <th className="py-0.5 px-0.5 text-center w-[34px]">{route === 'SKD' ? 'ISS' : 'MK'}</th>
             </tr>
           </thead>
           <tbody>

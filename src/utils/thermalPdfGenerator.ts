@@ -23,7 +23,7 @@ async function renderSlipOffscreen(
   container.style.position = 'fixed';
   container.style.left = '-9999px';
   container.style.top = '0';
-  container.style.width = '384px';
+  container.style.width = '80mm';
   container.style.backgroundColor = '#ffffff';
   container.style.zIndex = '-9999';
   container.style.pointerEvents = 'none';
@@ -73,7 +73,7 @@ async function renderSlipOffscreen(
  * Fully supports modern CSS (including Tailwind v4 OKLCH colors) without parsing errors.
  */
 async function captureSlipCanvas(slipEl: HTMLElement): Promise<HTMLCanvasElement> {
-  const width = Math.max(slipEl.offsetWidth || 384, 384);
+  const width = Math.max(slipEl.offsetWidth || 302, 302);
   const height = Math.max(slipEl.offsetHeight || 600, 300);
 
   try {
@@ -119,7 +119,7 @@ async function captureSlipCanvas(slipEl: HTMLElement): Promise<HTMLCanvasElement
 }
 
 /**
- * Generates a 4-inch width PDF document that is an EXACT pixel-for-pixel replica
+ * Generates an 80mm width PDF document that is an EXACT pixel-for-pixel replica
  * of the on-screen packing slip print preview using high-resolution rasterization (300 DPI).
  */
 export async function generateThermalPackingSlipPdf(
@@ -127,7 +127,7 @@ export async function generateThermalPackingSlipPdf(
   options?: PrintSlipOptions
 ): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
-  const PAGE_WIDTH = 288; // 4 inches = 288 points in standard PDF (72 points / inch)
+  const PAGE_WIDTH = 226.8; // 80mm = 3.15 inches = 226.8 points in standard PDF (72 points / inch)
 
   for (const order of orders) {
     // 1. Check if the slip is already rendered and visible in DOM (e.g. inside ThermalPrintModal)

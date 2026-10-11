@@ -1121,6 +1121,10 @@ export interface AuthSession {
 
 export const activeSessions = new Map<string, AuthSession>();
 
+export function generateSecureToken(prefix = 'token'): string {
+  return `${prefix}-${crypto.randomBytes(16).toString('hex')}-${Date.now()}`;
+}
+
 export function registerSession(token: string, userId: string, role: MemberRole | 'customer' | 'admin', name: string, identifier: string): AuthSession {
   const session: AuthSession = {
     token,
@@ -1368,7 +1372,8 @@ export function createCrmRouter(
       photoUrl,
       avatarUrl,
       canPlaceDirectFactoryOrder,
-      canPlaceCustomOrder
+      canPlaceCustomOrder,
+      canEditOrders
     } = req.body;
 
     if (!name || !employeeId || !mobile || !whatsappNumber || !email) {
@@ -1410,6 +1415,7 @@ export function createCrmRouter(
       avatarUrl: avatarUrl ? String(avatarUrl).trim() : undefined,
       canPlaceDirectFactoryOrder: Boolean(canPlaceDirectFactoryOrder),
       canPlaceCustomOrder: Boolean(canPlaceCustomOrder),
+      canEditOrders: Boolean(canEditOrders),
       createdAt: new Date().toISOString()
     };
 
@@ -1432,6 +1438,7 @@ export function createCrmRouter(
       avatarUrl: newRep.avatarUrl,
       canPlaceDirectFactoryOrder: newRep.canPlaceDirectFactoryOrder,
       canPlaceCustomOrder: newRep.canPlaceCustomOrder,
+      canEditOrders: newRep.canEditOrders,
       createdAt: newRep.createdAt,
       // Sync these target fields so they are accessible inside member object as well
       ...({
@@ -1474,7 +1481,8 @@ export function createCrmRouter(
       monthlyOrderTarget,
       monthlyAmountTarget,
       canPlaceDirectFactoryOrder,
-      canPlaceCustomOrder
+      canPlaceCustomOrder,
+      canEditOrders
     } = req.body;
 
     if (mobile) {
@@ -1503,6 +1511,7 @@ export function createCrmRouter(
     if (req.body.avatarUrl !== undefined) rep.avatarUrl = req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined;
     if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = Boolean(canPlaceDirectFactoryOrder);
     if (canPlaceCustomOrder !== undefined) rep.canPlaceCustomOrder = Boolean(canPlaceCustomOrder);
+    if (canEditOrders !== undefined) rep.canEditOrders = Boolean(canEditOrders);
     if (password) {
       rep.passwordHash = hashPassword(password);
       rep.plainPassword = String(password).trim();
@@ -1521,6 +1530,7 @@ export function createCrmRouter(
       if (rep.avatarUrl !== undefined) member.avatarUrl = rep.avatarUrl;
       if (rep.canPlaceDirectFactoryOrder !== undefined) member.canPlaceDirectFactoryOrder = rep.canPlaceDirectFactoryOrder;
       if (rep.canPlaceCustomOrder !== undefined) member.canPlaceCustomOrder = rep.canPlaceCustomOrder;
+      if (rep.canEditOrders !== undefined) member.canEditOrders = rep.canEditOrders;
       if (password) {
         member.passwordHash = rep.passwordHash;
         member.plainPassword = rep.plainPassword;
@@ -2802,12 +2812,15 @@ export function createCrmRouter(
     const items: any[] = [];
     if (!rawMsg) {
       if (fallbackModel && fallbackModel !== 'GENERAL') {
-        const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
+        const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel === 'Housing' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
         const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
+        const textToCheck = [fallbackVariant, fallbackProductName, fallbackModel].filter(Boolean).join(' ');
+        const resolvedSupply = /\b(?:Housing)\b/i.test(textToCheck) ? 'Housing' : (/\b(?:SKD)\b/i.test(textToCheck) ? 'SKD' : (fallbackModel === 'Housing' ? 'Housing' : (fallbackModel === 'SKD' ? 'SKD' : 'Finish')));
         return [{
           id: `item-${Date.now()}-1`,
           isCustom,
-          itemType: isCustom ? (fallbackModel === 'SKD' ? 'SKD' : 'Finish') : undefined,
+          supplyType: resolvedSupply,
+          itemType: resolvedSupply,
           modelNumber: fallbackModel,
           productName: fallbackProductName || fallbackModel,
           variant: fallbackVariant || 'Standard',
@@ -2851,13 +2864,17 @@ export function createCrmRouter(
       let itemType = 'Finish';
       if (/^(?:Complete\s+SKD|SKD)\b/i.test(content)) {
         itemType = 'SKD';
-        content = content.replace(/^(?:Complete\s+SKD|SKD)\s*[·•|-]?\s*/i, '').trim();
+        content = content.replace(/^(?:Complete\s+SKD|SKD)\s*[·•|:-]?\s*/i, '').trim();
       } else if (/^Finish\b/i.test(content)) {
         itemType = 'Finish';
-        content = content.replace(/^Finish\s*[·•|-]?\s*/i, '').trim();
+        content = content.replace(/^Finish\s*[·•|:-]?\s*/i, '').trim();
       } else if (/^Housing\b/i.test(content)) {
         itemType = 'Housing';
-        content = content.replace(/^Housing\s*[·•|-]?\s*/i, '').trim();
+        content = content.replace(/^Housing\s*[·•|:-]?\s*/i, '').trim();
+      } else if (/\b(?:Housing)\b/i.test(content)) {
+        itemType = 'Housing';
+      } else if (/\b(?:SKD)\b/i.test(content)) {
+        itemType = 'SKD';
       }
 
       // Check for standard model number (e.g. "103 · 18W · Round..." or "Model 101 | ...")
@@ -2866,12 +2883,16 @@ export function createCrmRouter(
         /\b(\d+W|Round|Square|White|Black|6K|4K|3K|3IN1|Philips|LPF|HPF|Driver)\b/i.test(modelMatch[2])
       ));
 
+      // Also check space-separated universal model format: e.g. "213 12W BK BK" or "103 18W BK"
+      const spaceModelMatch = !hasSpecsAfterModel ? content.match(/^([A-Za-z0-9_-]{1,8})\s+(\d+W.*)$/) : null;
+
       if (modelMatch && hasSpecsAfterModel) {
         const cleanModel = modelMatch[1].replace(/^Model\s+/i, '').trim();
         const specDetails = modelMatch[2].trim();
         items.push({
           id: `item-${Date.now()}-${idx + 1}`,
           isCustom: false,
+          supplyType: itemType,
           itemType,
           modelNumber: cleanModel,
           productName: `Model ${cleanModel}`,
@@ -2880,10 +2901,27 @@ export function createCrmRouter(
           unit,
           status: 'active'
         });
+      } else if (spaceModelMatch) {
+        const cleanModel = spaceModelMatch[1].replace(/^Model\s+/i, '').trim();
+        const specDetails = spaceModelMatch[2].trim();
+        items.push({
+          id: `item-${Date.now()}-${idx + 1}`,
+          isCustom: false,
+          supplyType: itemType,
+          itemType,
+          modelNumber: cleanModel,
+          productName: `Model ${cleanModel}`,
+          variant: `${itemType} ${cleanModel} ${specDetails}`,
+          description: specDetails,
+          quantity: qty,
+          unit,
+          status: 'active'
+        });
       } else {
         items.push({
           id: `item-${Date.now()}-${idx + 1}`,
           isCustom: true,
+          supplyType: itemType,
           itemType,
           modelNumber: itemType,
           productName: content,
@@ -2899,12 +2937,14 @@ export function createCrmRouter(
     if (items.length > 0) return items;
 
     if (fallbackModel && fallbackModel !== 'GENERAL') {
-      const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
+      const isCustom = fallbackModel === 'Finish' || fallbackModel === 'SKD' || fallbackModel === 'Housing' || fallbackModel.toUpperCase().startsWith('CUSTOM-');
       const unitMatch = fallbackVariant?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i);
+      const resolvedSupply = fallbackModel === 'Housing' ? 'Housing' : (fallbackModel === 'SKD' ? 'SKD' : 'Finish');
       return [{
         id: `item-${Date.now()}-1`,
         isCustom,
-        itemType: isCustom ? (fallbackModel === 'SKD' ? 'SKD' : 'Finish') : undefined,
+        supplyType: isCustom ? resolvedSupply : undefined,
+        itemType: isCustom ? resolvedSupply : undefined,
         modelNumber: fallbackModel,
         productName: fallbackProductName || fallbackModel,
         variant: fallbackVariant || 'Standard',
@@ -3343,12 +3383,34 @@ export function createCrmRouter(
     const orderId = generateEnterpriseOrderId(db, now);
 
     let orderItems = Array.isArray(items) && items.length > 0 ? items : (enquiry.inquiryItems || []);
-    // Preserve ALL items including rejected items with isRejected: true flag
-    orderItems = orderItems.map((it: any) => ({
-      ...it,
-      isRejected: Boolean(it.isRejected || it.status === 'rejected'),
-      status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
-    }));
+    // Preserve ALL items including rejected items with isRejected: true flag and full supplyType retention
+    orderItems = orderItems.map((it: any, idx: number) => {
+      const origInqItem = Array.isArray(enquiry.inquiryItems) ? enquiry.inquiryItems[idx] : null;
+      let supplyType = (it as any)?.supplyType || (it as any)?.supply_type || (it as any)?.supplyPrefix || 
+        ((it as any)?.supplyMode === 'skd' ? 'SKD' : (it as any)?.supplyMode === 'housing' ? 'Housing' : undefined) ||
+        (it as any)?.itemType || 
+        (origInqItem as any)?.supplyType || (origInqItem as any)?.supply_type || (origInqItem as any)?.supplyPrefix ||
+        ((origInqItem as any)?.supplyMode === 'skd' ? 'SKD' : (origInqItem as any)?.supplyMode === 'housing' ? 'Housing' : undefined) ||
+        (origInqItem as any)?.itemType;
+      if (!supplyType) {
+        const textToCheck = [it.variant, it.description, it.productName, it.modelNumber, origInqItem?.variant, origInqItem?.description, enquiry.selectedVariant, enquiry.message].filter(Boolean).join(' ');
+        if (/\b(?:Housing)\b/i.test(textToCheck)) {
+          supplyType = 'Housing';
+        } else if (/\b(?:SKD)\b/i.test(textToCheck)) {
+          supplyType = 'SKD';
+        } else {
+          supplyType = 'Finish';
+        }
+      }
+      return {
+        ...it,
+        supplyType: supplyType,
+        itemType: supplyType,
+        unit: it.unit || origInqItem?.unit || 'PCS',
+        isRejected: Boolean(it.isRejected || it.status === 'rejected'),
+        status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
+      };
+    });
 
     if (orderItems.length === 0) {
       orderItems = [{
@@ -4308,16 +4370,20 @@ export function createCrmRouter(
         salesRepMobile: assignedRep.mobile,
         referenceId: assignedRep.mobile,
         items: resolvedCustomItems.length > 0
-          ? resolvedCustomItems.map((it: any) => ({
-              productName: it.productName || it.description || 'Custom Item',
-              modelNumber: it.itemType || it.modelNumber || 'Finish',
-              variant: it.variant || it.description || '',
-              description: it.description || it.variant || '',
-              quantity: parseCleanQty(it.quantity, 1),
-              unit: it.unit || 'Pcs',
-              isCustom: true,
-              itemType: it.itemType || (it.modelNumber === 'SKD' ? 'SKD' : 'Finish')
-            }))
+          ? resolvedCustomItems.map((it: any) => {
+              const supply = it.supplyType || it.itemType || (it.modelNumber === 'Housing' ? 'Housing' : (it.modelNumber === 'SKD' ? 'SKD' : 'Finish'));
+              return {
+                productName: it.productName || it.description || 'Custom Item',
+                modelNumber: it.modelNumber || supply,
+                variant: it.variant || it.description || '',
+                description: it.description || it.variant || '',
+                quantity: parseCleanQty(it.quantity, 1),
+                unit: it.unit || 'Pcs',
+                isCustom: true,
+                supplyType: supply,
+                itemType: supply
+              };
+            })
           : [{
               productName: 'Unlisted Factory Model / Special SKD Order',
               modelNumber: 'CUSTOM-FACTORY-ORDER',
@@ -6576,7 +6642,7 @@ export function createCrmRouter(
     const { 
       memberId, name, role, mobile, email, department, password, photoUrl, avatarUrl, 
       monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
-      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline
+      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canEditOrders
     } = req.body;
 
     if (!memberId || !name || !role || !password) {
@@ -6611,6 +6677,7 @@ export function createCrmRouter(
       canPlaceDirectFactoryOrder: Boolean(canPlaceDirectFactoryOrder),
       canPlaceCustomOrder: Boolean(canPlaceCustomOrder),
       canViewOrderHistoryTimeline: canViewOrderHistoryTimeline !== undefined ? Boolean(canViewOrderHistoryTimeline) : defaultHistoryAccess,
+      canEditOrders: Boolean(canEditOrders),
       createdAt: new Date().toISOString(),
       monthlyTarget: targetVal,
       monthlyInquiryTarget: inquiryVal,
@@ -7409,7 +7476,7 @@ export function createCrmRouter(
     const { 
       name, role, mobile, email, department, 
       monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
-      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline
+      canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canEditOrders
     } = req.body;
 
     const member = (db.members || []).find(m => m.id === id || m.memberId === id);
@@ -7435,6 +7502,7 @@ export function createCrmRouter(
     if (canPlaceDirectFactoryOrder !== undefined) member.canPlaceDirectFactoryOrder = Boolean(canPlaceDirectFactoryOrder);
     if (canPlaceCustomOrder !== undefined) member.canPlaceCustomOrder = Boolean(canPlaceCustomOrder);
     if (canViewOrderHistoryTimeline !== undefined) member.canViewOrderHistoryTimeline = Boolean(canViewOrderHistoryTimeline);
+    if (canEditOrders !== undefined) member.canEditOrders = Boolean(canEditOrders);
     if (monthlyTarget !== undefined) {
       (member as any).monthlyTarget = Number(monthlyTarget) || 0;
     }
@@ -7457,6 +7525,7 @@ export function createCrmRouter(
         if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = member.canPlaceDirectFactoryOrder;
         if (canPlaceCustomOrder !== undefined) rep.canPlaceCustomOrder = member.canPlaceCustomOrder;
         if (canViewOrderHistoryTimeline !== undefined) rep.canViewOrderHistoryTimeline = member.canViewOrderHistoryTimeline;
+        if (canEditOrders !== undefined) rep.canEditOrders = member.canEditOrders;
         if (monthlyTarget !== undefined) {
           rep.monthlyTarget = Number(monthlyTarget) || 30;
         }
@@ -8146,44 +8215,67 @@ export function createCrmRouter(
       order.toManufactureQty = Math.max(0, totalQty - (Number(order.readyStockQty) || 0));
     }
 
-    // Create a fullscreen blocking alert for the active departments
+    const isRepEdit = Boolean(req.body.isSalesRep || req.body.salesRepId);
+    const editorName = updatedBy || (isRepEdit ? 'Sales Representative' : 'Super Admin');
+
+    if (isRepEdit) {
+      order.isModifiedBySalesRep = true;
+      order.isModifiedByAdmin = false;
+    } else {
+      order.isModifiedByAdmin = true;
+      order.isModifiedBySalesRep = false;
+    }
+    order.modifiedAt = new Date().toISOString();
+
+    // Determine target department name and division
+    const division = order.factoryDivision || 'PRODUCTION_LINE';
+    const targetDepartmentName = division === 'RAW_MATERIAL' ? 'Storehouse / Storekeeper' : 'Production Line';
+
+    // Create a fullscreen blocking alert for the active running department (EXCLUDING ADMIN & SALES REP)
     if (!db.settings) db.settings = {};
     if (!db.settings.dashboardAlerts) {
       db.settings.dashboardAlerts = [];
     }
     
-    // Add alert to list
     const alertId = `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
     db.settings.dashboardAlerts.push({
       id: alertId,
       orderId: order.id,
       message: `Changes in Order #${order.id} / ઓર્ડર ચેન્જીસ`,
-      division: order.factoryDivision || 'BOTH',
+      division: division,
+      targetDepartment: targetDepartmentName,
       createdAt: new Date().toISOString(),
       acknowledgedBy: []
     });
 
+    const actorLabel = isRepEdit ? `Sales Representative ${editorName}` : `Admin ${editorName}`;
     appendOrderAudit(
       order,
       'ORDER_MODIFIED',
-      'Order Items Modified by Admin',
-      `Admin ${updatedBy || 'Super Admin'} modified order items.`,
-      updatedBy || 'Super Admin',
-      'MAIN_ADMIN',
+      isRepEdit ? 'Order Items Modified by Sales Representative' : 'Order Items Modified by Admin',
+      `${actorLabel} modified order items. Notification sent to ${targetDepartmentName}.`,
+      editorName,
+      isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN',
       { itemsCount: order.items.length, totalQuantity: order.totalQuantity }
     );
 
-    logAudit(db, updatedBy || 'Super Admin', 'admin', 'ADMIN_ACTION', `Admin edited items of order ${id} and triggered dashboard alert ${alertId}`, getClientIp(req));
+    logAudit(db, editorName, isRepEdit ? 'sales_rep' : 'admin', 'ADMIN_ACTION', `${actorLabel} edited items of order ${id} and triggered dashboard alert ${alertId} for ${targetDepartmentName}`, getClientIp(req));
     saveDatabase(db);
 
-    return res.json({ success: true, order });
+    return res.json({ success: true, order, targetDepartmentName });
   });
 
-  // Get active alerts for a given department / role
+  // Get active alerts for a given department / role (Admin NEVER receives these alerts)
   router.get('/admin/alerts', (req: Request, res: Response) => {
     try {
       const db = ensureCrmDataInitialized(getDatabase());
       const role = String(req.query.role || '').toUpperCase(); // FACTORY_MANAGER, STORE_KEEPER_WAREHOUSE, PRODUCTION_TEAM, ACCOUNTING
+      
+      // Admin roles should never receive modification alerts
+      if (role === 'MAIN_ADMIN' || role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'FACTORY_HEAD') {
+        return res.json([]);
+      }
+
       const alerts = db.settings?.dashboardAlerts || [];
       
       const activeAlerts = alerts.filter((alert: any) => {
@@ -8191,10 +8283,10 @@ export function createCrmRouter(
         const alreadyAcked = Array.isArray(alert.acknowledgedBy) && alert.acknowledgedBy.includes(role);
         if (alreadyAcked) return false;
 
-        if (role === 'MAIN_ADMIN' || role === 'FACTORY_MANAGER' || role === 'FACTORY_HEAD') return true;
         if (role === 'PRODUCTION_TEAM' && (alert.division === 'PRODUCTION_LINE' || alert.division === 'BOTH')) return true;
         if (role === 'STORE_KEEPER_WAREHOUSE' && (alert.division === 'RAW_MATERIAL' || alert.division === 'BOTH')) return true;
-        if (role === 'ACCOUNTING') return true;
+        if (role === 'ACCOUNTING' && (alert.division === 'ACCOUNTING' || alert.division === 'BOTH')) return true;
+        if (role === 'FACTORY_MANAGER') return true; // Factory Manager oversees running factory
 
         return false;
       });

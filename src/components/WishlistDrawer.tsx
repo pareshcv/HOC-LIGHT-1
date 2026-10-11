@@ -90,7 +90,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
         ? item.orderQuantity
         : (parseInt(String(item.orderQuantity || '1').replace(/[^0-9]/g, ''), 10) || 1);
       const unit = item.customUnit || (item.configSummary?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i)?.[2]) || 'Pcs';
-      const supplyType = normalizeSupplyType(item.supplyPrefix || (item.supplyMode === 'skd' ? 'SKD' : item.supplyMode === 'housing' ? 'Housing' : 'Finish'));
+      const supplyType = normalizeSupplyType(item.supplyType || item.supply_type || item.supplyPrefix || (item.supplyMode === 'skd' ? 'SKD' : item.supplyMode === 'housing' ? 'Housing' : (item.supplyMode === 'finished' || item.supplyMode === 'finish' ? 'Finish' : undefined)) || item.itemType || 'Finish');
 
       return formatUniversalItemLine(
         {
@@ -153,6 +153,80 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
 
     const msg = buildWishlistMessage();
 
+    const cartItemRows = wishlist.map((it, idx) => {
+      const isCustom = Boolean(
+        it.id?.startsWith('custom-') || 
+        it.categoryId === 'custom-factory-order' || 
+        it.modelNumber?.toUpperCase().startsWith('CUSTOM-') ||
+        it.slug?.startsWith('custom-')
+      );
+      const prefix = normalizeSupplyType(it.supplyType || it.supply_type || it.supplyPrefix || (it.supplyMode === 'skd' ? 'SKD' : it.supplyMode === 'housing' ? 'Housing' : (it.supplyMode === 'finished' || it.supplyMode === 'finish' ? 'Finish' : undefined)) || it.itemType || 'Finish');
+      const qty = typeof it.orderQuantity === 'number' && !isNaN(it.orderQuantity) && it.orderQuantity > 0
+        ? it.orderQuantity
+        : (parseInt(String(it.orderQuantity || '1').replace(/[^0-9]/g, ''), 10) || 1);
+      const itemUnit = it.customUnit || (it.configSummary?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i)?.[2]) || 'PCS';
+
+      if (isCustom) {
+        let cleanDesc = (it.name || it.description || it.configSummary || '').trim();
+        cleanDesc = cleanDesc.replace(/\s*\(\s*\d+\s*[a-zA-Z]+\s*\)\s*$/gi, '').trim();
+        cleanDesc = cleanDesc.replace(/\s*·\s*\d+\s*[a-zA-Z]+\s*$/gi, '').trim();
+        cleanDesc = cleanDesc.replace(/^(?:Custom Order|Finish|SKD|Housing)\s*-\s*(?:Model\s*[a-zA-Z0-9_-]+|CUSTOM-\d+)\s*-\s*/i, '').trim();
+        return {
+          id: `item-${Date.now()}-${idx}`,
+          isCustom: true,
+          supplyType: prefix,
+          itemType: prefix,
+          modelNumber: 'Custom',
+          customName: cleanDesc || 'Custom Luminaire Specification',
+          productName: cleanDesc || 'Custom Luminaire Specification',
+          variant: cleanDesc || 'Custom Luminaire Specification',
+          description: cleanDesc || 'Custom Luminaire Specification',
+          quantity: qty,
+          unit: itemUnit,
+          status: 'active'
+        };
+      }
+
+      const cleanWatt = it.selectedWattage || (it.wattage ? it.wattage.split(/[\/,]/)[0].trim() : undefined);
+      const cleanShape = it.selectedShape || (it.shape ? it.shape.split(/[\/,]/)[0].trim() : undefined);
+      const cleanBody = it.selectedBodyColor || (it.bodyColor ? it.bodyColor.split(/[\/,]/)[0].trim() : undefined);
+      const cleanReflector = it.selectedReflector || (it.reflectorColor ? it.reflectorColor.split(/[\/,]/)[0].trim() : undefined);
+      const cleanCct = it.selectedCct || (it.cct ? it.cct.split(/[\/,]/)[0].trim() : undefined);
+      const cleanDriver = it.selectedDriver || (it.driverOption ? it.driverOption.split(/[\/,]/)[0].trim() : undefined);
+      const rawModel = (it.modelNumber || '').trim();
+      const cleanModel = rawModel.replace(/^Model\s+/i, '').trim();
+
+      return {
+        id: `item-${Date.now()}-${idx}`,
+        isCustom: false,
+        supplyType: prefix,
+        itemType: prefix,
+        modelNumber: cleanModel,
+        wattage: cleanWatt,
+        shape: cleanShape,
+        bodyColor: cleanBody,
+        reflectorColor: cleanReflector,
+        cct: prefix === 'Housing' ? undefined : cleanCct,
+        driverType: prefix === 'Housing' ? undefined : cleanDriver,
+        quantity: qty,
+        unit: itemUnit,
+        productName: it.name || `Model ${cleanModel}`,
+        variant: formatUniversalItemLine({
+          supplyType: prefix,
+          modelNumber: cleanModel,
+          wattage: cleanWatt,
+          shape: cleanShape,
+          bodyColor: cleanBody,
+          reflectorColor: cleanReflector,
+          cct: prefix === 'Housing' ? undefined : cleanCct,
+          driverType: prefix === 'Housing' ? undefined : cleanDriver,
+          quantity: qty,
+          unit: itemUnit
+        }, { includeIndex: false, includeQuantity: false }),
+        status: 'active'
+      };
+    });
+
     // Log enquiry into CRM database
     try {
       await fetch('/api/crm/enquiries', {
@@ -173,7 +247,9 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
               i.modelNumber?.toUpperCase().startsWith('CUSTOM-') ||
               i.slug?.startsWith('custom-')
             );
-            return isCustom ? (i.supplyPrefix || (i.supplyMode === 'skd' ? 'SKD' : 'Finish')) : (i.modelNumber || '101');
+            return isCustom 
+              ? normalizeSupplyType(i.supplyType || i.supply_type || i.supplyPrefix || (i.supplyMode === 'skd' ? 'SKD' : i.supplyMode === 'housing' ? 'Housing' : (i.supplyMode === 'finished' || i.supplyMode === 'finish' ? 'Finish' : undefined)) || i.itemType || 'Finish') 
+              : (i.modelNumber || '101');
           }).join(', '),
           productName: `Cart RFQ (${wishlist.length} ${wishlist.length === 1 ? 'item' : 'items'})`,
           selectedVariant: wishlist.map(i => {
@@ -184,169 +260,19 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
               i.slug?.startsWith('custom-')
             );
             const u = i.customUnit || (i.configSummary?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i)?.[2]) || 'pcs';
+            const type = normalizeSupplyType(i.supplyType || i.supply_type || i.supplyPrefix || (i.supplyMode === 'skd' ? 'SKD' : i.supplyMode === 'housing' ? 'Housing' : (i.supplyMode === 'finished' || i.supplyMode === 'finish' ? 'Finish' : undefined)) || i.itemType || 'Finish');
             if (isCustom) {
-              const type = (i.supplyPrefix === 'SKD' || i.supplyMode === 'skd' || i.modelNumber === 'SKD') ? 'SKD' : 'Finish';
               const desc = (i.name || i.description || i.configSummary || '').trim();
               return `${type} ${desc} (${i.orderQuantity || 1} ${u})`;
             }
-            return `${i.modelNumber} (${i.orderQuantity || 1} ${u})`;
+            return `${type} ${i.modelNumber} (${i.orderQuantity || 1} ${u})`;
           }).join(' • '),
           quantity: wishlist.reduce((acc, i) => acc + (Number(i.orderQuantity) || 1), 0),
           message: msg,
           orderInstructions: shareInstructions.trim() || undefined,
           shareInstructions: shareInstructions.trim() || undefined,
-          inquiryItems: wishlist.map((it, idx) => {
-            const isCustom = Boolean(
-              it.id?.startsWith('custom-') || 
-              it.categoryId === 'custom-factory-order' || 
-              it.modelNumber?.toUpperCase().startsWith('CUSTOM-') ||
-              it.slug?.startsWith('custom-')
-            );
-            const prefix = normalizeSupplyType(it.supplyPrefix || (it.supplyMode === 'skd' ? 'SKD' : it.supplyMode === 'housing' ? 'Housing' : 'Finish'));
-            const qty = typeof it.orderQuantity === 'number' && !isNaN(it.orderQuantity) && it.orderQuantity > 0
-              ? it.orderQuantity
-              : (parseInt(String(it.orderQuantity || '1').replace(/[^0-9]/g, ''), 10) || 1);
-            const itemUnit = it.customUnit || (it.configSummary?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i)?.[2]) || 'PCS';
-
-            if (isCustom) {
-              let cleanDesc = (it.name || it.description || it.configSummary || '').trim();
-              cleanDesc = cleanDesc.replace(/\s*\(\s*\d+\s*[a-zA-Z]+\s*\)\s*$/gi, '').trim();
-              cleanDesc = cleanDesc.replace(/\s*·\s*\d+\s*[a-zA-Z]+\s*$/gi, '').trim();
-              cleanDesc = cleanDesc.replace(/^(?:Custom Order|Finish|SKD|Housing)\s*-\s*(?:Model\s*[a-zA-Z0-9_-]+|CUSTOM-\d+)\s*-\s*/i, '').trim();
-              return {
-                id: `item-${Date.now()}-${idx}`,
-                isCustom: true,
-                supplyType: prefix,
-                itemType: prefix,
-                modelNumber: 'Custom',
-                customName: cleanDesc || 'Custom Luminaire Specification',
-                productName: cleanDesc || 'Custom Luminaire Specification',
-                variant: cleanDesc || 'Custom Luminaire Specification',
-                description: cleanDesc || 'Custom Luminaire Specification',
-                quantity: qty,
-                unit: itemUnit,
-                status: 'active'
-              };
-            }
-
-            const cleanWatt = it.selectedWattage || (it.wattage ? it.wattage.split(/[\/,]/)[0].trim() : undefined);
-            const cleanShape = it.selectedShape || (it.shape ? it.shape.split(/[\/,]/)[0].trim() : undefined);
-            const cleanBody = it.selectedBodyColor || (it.bodyColor ? it.bodyColor.split(/[\/,]/)[0].trim() : undefined);
-            const cleanReflector = it.selectedReflector || (it.reflectorColor ? it.reflectorColor.split(/[\/,]/)[0].trim() : undefined);
-            const cleanCct = it.selectedCct || (it.cct ? it.cct.split(/[\/,]/)[0].trim() : undefined);
-            const cleanDriver = it.selectedDriver || (it.driverOption ? it.driverOption.split(/[\/,]/)[0].trim() : undefined);
-            const rawModel = (it.modelNumber || '').trim();
-            const cleanModel = rawModel.replace(/^Model\s+/i, '').trim();
-
-            const itemObj = {
-              supplyType: prefix,
-              modelNumber: cleanModel,
-              wattage: cleanWatt,
-              shape: cleanShape,
-              bodyColor: cleanBody,
-              reflectorColor: cleanReflector,
-              cct: prefix === 'Housing' ? undefined : cleanCct,
-              driverType: prefix === 'Housing' ? undefined : cleanDriver,
-              quantity: qty,
-              unit: itemUnit
-            };
-
-            return {
-              id: `item-${Date.now()}-${idx}`,
-              isCustom: false,
-              supplyType: prefix,
-              itemType: prefix,
-              modelNumber: cleanModel,
-              wattage: cleanWatt,
-              shape: cleanShape,
-              bodyColor: cleanBody,
-              reflectorColor: cleanReflector,
-              cct: prefix === 'Housing' ? undefined : cleanCct,
-              driverType: prefix === 'Housing' ? undefined : cleanDriver,
-              productName: it.name || cleanModel,
-              variant: formatUniversalItemLine(itemObj, { includeIndex: false, includeQuantity: false }),
-              description: formatUniversalItemLine(itemObj, { includeIndex: false, includeQuantity: false }),
-              quantity: qty,
-              unit: itemUnit,
-              status: 'active'
-            };
-          }),
-          items: wishlist.map((it, idx) => {
-            const isCustom = Boolean(
-              it.id?.startsWith('custom-') || 
-              it.categoryId === 'custom-factory-order' || 
-              it.modelNumber?.toUpperCase().startsWith('CUSTOM-') ||
-              it.slug?.startsWith('custom-')
-            );
-            const prefix = normalizeSupplyType(it.supplyPrefix || (it.supplyMode === 'skd' ? 'SKD' : it.supplyMode === 'housing' ? 'Housing' : 'Finish'));
-            const qty = typeof it.orderQuantity === 'number' && !isNaN(it.orderQuantity) && it.orderQuantity > 0
-              ? it.orderQuantity
-              : (parseInt(String(it.orderQuantity || '1').replace(/[^0-9]/g, ''), 10) || 1);
-            const itemUnit = it.customUnit || (it.configSummary?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i)?.[2]) || 'PCS';
-
-            if (isCustom) {
-              let cleanDesc = (it.name || it.description || it.configSummary || '').trim();
-              cleanDesc = cleanDesc.replace(/\s*\(\s*\d+\s*[a-zA-Z]+\s*\)\s*$/gi, '').trim();
-              cleanDesc = cleanDesc.replace(/\s*·\s*\d+\s*[a-zA-Z]+\s*$/gi, '').trim();
-              cleanDesc = cleanDesc.replace(/^(?:Custom Order|Finish|SKD|Housing)\s*-\s*(?:Model\s*[a-zA-Z0-9_-]+|CUSTOM-\d+)\s*-\s*/i, '').trim();
-              return {
-                id: `item-${Date.now()}-${idx}`,
-                isCustom: true,
-                supplyType: prefix,
-                itemType: prefix,
-                modelNumber: 'Custom',
-                customName: cleanDesc || 'Custom Luminaire Specification',
-                productName: cleanDesc || 'Custom Luminaire Specification',
-                variant: cleanDesc || 'Custom Luminaire Specification',
-                description: cleanDesc || 'Custom Luminaire Specification',
-                quantity: qty,
-                unit: itemUnit,
-                status: 'active'
-              };
-            }
-
-            const cleanWatt = it.selectedWattage || (it.wattage ? it.wattage.split(/[\/,]/)[0].trim() : undefined);
-            const cleanShape = it.selectedShape || (it.shape ? it.shape.split(/[\/,]/)[0].trim() : undefined);
-            const cleanBody = it.selectedBodyColor || (it.bodyColor ? it.bodyColor.split(/[\/,]/)[0].trim() : undefined);
-            const cleanReflector = it.selectedReflector || (it.reflectorColor ? it.reflectorColor.split(/[\/,]/)[0].trim() : undefined);
-            const cleanCct = it.selectedCct || (it.cct ? it.cct.split(/[\/,]/)[0].trim() : undefined);
-            const cleanDriver = it.selectedDriver || (it.driverOption ? it.driverOption.split(/[\/,]/)[0].trim() : undefined);
-            const rawModel = (it.modelNumber || '').trim();
-            const cleanModel = rawModel.replace(/^Model\s+/i, '').trim();
-
-            const itemObj = {
-              supplyType: prefix,
-              modelNumber: cleanModel,
-              wattage: cleanWatt,
-              shape: cleanShape,
-              bodyColor: cleanBody,
-              reflectorColor: cleanReflector,
-              cct: prefix === 'Housing' ? undefined : cleanCct,
-              driverType: prefix === 'Housing' ? undefined : cleanDriver,
-              quantity: qty,
-              unit: itemUnit
-            };
-
-            return {
-              id: `item-${Date.now()}-${idx}`,
-              isCustom: false,
-              supplyType: prefix,
-              itemType: prefix,
-              modelNumber: cleanModel,
-              wattage: cleanWatt,
-              shape: cleanShape,
-              bodyColor: cleanBody,
-              reflectorColor: cleanReflector,
-              cct: prefix === 'Housing' ? undefined : cleanCct,
-              driverType: prefix === 'Housing' ? undefined : cleanDriver,
-              productName: it.name || cleanModel,
-              variant: formatUniversalItemLine(itemObj, { includeIndex: false, includeQuantity: false }),
-              description: formatUniversalItemLine(itemObj, { includeIndex: false, includeQuantity: false }),
-              quantity: qty,
-              unit: itemUnit,
-              status: 'active'
-            };
-          }),
+          items: cartItemRows,
+          inquiryItems: cartItemRows,
           inquiryPiRequired,
           inquiryPiInstructions: inquiryPiRequired ? inquiryPiInstructions.trim() : undefined,
           source: isRepOrAdmin ? 'sales_rep_multi_model_cart' : 'customer_cart_rfq_whatsapp'
@@ -367,8 +293,8 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
     closeWishlist();
   };
 
-  const getSupplyBadge = (prefix?: string, mode?: string) => {
-    const supplyType = normalizeSupplyType(prefix || (mode === 'skd' ? 'SKD' : mode === 'housing' ? 'Housing' : 'Finish'));
+  const getSupplyBadge = (prefix?: string, mode?: string, fullItem?: any) => {
+    const supplyType = normalizeSupplyType(fullItem?.supplyType || fullItem?.supply_type || prefix || (mode === 'skd' ? 'SKD' : mode === 'housing' ? 'Housing' : (mode === 'finished' || mode === 'finish' ? 'Finish' : undefined)) || fullItem?.itemType || 'Finish');
     if (supplyType === 'SKD') {
       return (
         <span className="px-2 py-0.5 bg-blue-50 text-blue-800 border border-blue-200 font-bold text-[10px] rounded-md uppercase tracking-wider">
@@ -525,7 +451,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
 
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      {getSupplyBadge(item.supplyPrefix, item.supplyMode)}
+                      {getSupplyBadge(item.supplyPrefix, item.supplyMode, item)}
                       {!Boolean(
                         item.id?.startsWith('custom-') || 
                         item.categoryId === 'custom-factory-order' || 
