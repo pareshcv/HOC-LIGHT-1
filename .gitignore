@@ -6,3 +6,5 @@ coverage/
 *.log
 .env*
 !.env.example
+config/db_credentials.json
+data/backups/

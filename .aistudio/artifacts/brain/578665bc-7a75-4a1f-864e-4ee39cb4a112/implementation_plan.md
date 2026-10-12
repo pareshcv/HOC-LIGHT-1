@@ -1,84 +1,129 @@
-# Implementation Plan: Instant Real-Time Database Synchronization Architecture
+# Implementation Plan: Permanent Hostinger MySQL Persistence & Redeployment Protection
 
 ## 1. Problem Analysis & Goal Overview
-The user requires that **every single change made in the website must be immediately and automatically synchronized with the database in real-time at the exact moment of occurrence**.
-No user or manager should need to manually press "Synchronize with Database" to keep data in sync.
 
-### Confirmed Requirements from Clarification:
-1. **Trigger Mechanism**: Direct instant API mutation for every user action.
-2. **Database Destination**: Hostinger MySQL API / Backend DB (with local JSON fallback ensuring high availability).
-3. **Synchronization Scope**:
-   - Products & Categories (create, update, delete, reorder, visibility toggle).
-   - Inquiries & Quotes (customer WhatsApp inquiries, website inquiry form submissions, status changes).
-   - Orders & Cart (checkout creation, status update, delivery parts, modifications, approvals).
-   - Role-Based Permissions & User Changes (member credentials, roles, customer approvals, password updates).
-4. **Immediate Visibility**: Every authorized change must reflect instantly on the UI and be visible to everyone with permissions without requiring full page reloads.
+### Current Root Cause Identified
+1. **Misleading Connection Status**: In `AdminDashboardPage.tsx`, when `dbStatus?.connected` is false, the UI still displayed a green badge labeled `"Hostinger MySQL: Active & Synced"`. This gave the false impression that data was actively saving to Hostinger MySQL when, in reality, the MySQL connection was disconnected due to Hostinger Remote MySQL IP blocking (`Access denied for user 'u615518074_admin'@'34.96.48.94'`).
+2. **Local File-Only Persistence (`data/database.json`)**: Because remote MySQL was unreachable, mutations (new products, photos, category edits, orders) were only saved to the local file `data/database.json`.
+3. **Destructive Git Redeployment**: When code changes are committed and pushed via GitHub and auto-deployed to Hostinger, Git pulls down the repository files, replacing `data/database.json` with the repository's default version. All live modifications and uploads get wiped out because they never reached the permanent MySQL database.
+4. **Environment Variables Missing in Production**: Git ignores `.env*` files (via `.gitignore`), meaning deployment environments on Hostinger lack the required environment variables (`MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`) unless configured directly.
+
+### User Objectives (Confirmed via Clarification)
+1. **Configurable in Admin Panel with Persistent Server Storage**: Store Hostinger database credentials in a persistent server configuration file (`config/db_credentials.json` with secure read/write endpoints) so credentials survive redeployments and can be updated directly from the Admin Dashboard without editing server code.
+2. **Always Load and Restore Latest Data from MySQL on Startup**: On server boot (`server.ts`), the application must query Hostinger MySQL first. If MySQL has stored data, it immediately hydrates the local server state (`data/database.json`) from MySQL before serving requests. Even if Git replaces the local JSON file during redeployment, the server instantly pulls all products, photos, inquiries, and orders back from Hostinger MySQL upon launch.
+3. **Real Connection Test with Hostinger IP Whitelist Helper**: Provide a genuine connection check in the Admin Dashboard with accurate status (Connected vs. Disconnected), displaying the exact IP address needing whitelisting in Hostinger hPanel > Databases > Remote MySQL (or `%`), a live "Test Connection" button, a "Pull from MySQL" recovery button, and a JSON backup export/import feature.
 
 ---
 
-## 2. System Architecture & Flow
+## 2. Architecture & Detailed Technical Blueprint
 
 ```
-User Action (Admin / Sales Rep / Customer / Factory)
-   │
-   ├── 1. Instant Optimistic UI Update (Client Context)
-   │
-   ├── 2. Direct API Mutation Request (/api/* or /api/crm/*)
-   │        │
-   │        ▼
-   │     Server Handler (server.ts / crmServer.ts)
-   │        │
-   │        ├── A. Save to Server Disk (hoc_database.json)
-   │        ├── B. Instant Sync to Hostinger MySQL Table (saveToMySQL & syncRelationalTables)
-   │        └── C. Audit Log Recording (admin_audit_logs table)
-   │
-   └── 3. Live Broadcast / Auto-Polling Sync
-            Every connected client polls or listens to verify latest revision timestamp.
++-----------------------------------------------------------------------------------------+
+|                                    Admin Dashboard                                      |
+|  [Database Banner: Genuine Status (Green Live / Amber Disconnected + IP Whitelist)]     |
+|  [Test Connection Button] [Save MySQL Settings] [Pull from MySQL] [Push to MySQL]      |
+|  [Download Full JSON Backup] [Import Backup File]                                      |
++--------------------------------------------+--------------------------------------------+
+                                             | HTTP API (/api/admin/...)
+                                             v
++-----------------------------------------------------------------------------------------+
+|                                    server.ts (Node/Express)                             |
+|  1. Startup Boot Sequence:                                                              |
+|     - Read credentials from process.env OR persistent config/db_credentials.json         |
+|     - Attempt MySQL connection pool initialization                                      |
+|     - IF MySQL connected & has records: HYDRATE database.json from MySQL immediately    |
+|     - IF MySQL empty but local has data: SEED MySQL from local DB                       |
+|  2. Real-Time Mutation Handlers:                                                        |
+|     - Writes to both local cache & direct Hostinger MySQL tables (hoc_kv_store, etc.)    |
+|  3. Safe Local Snapshots:                                                               |
+|     - Auto-rotates automated timestamped backups in data/backups/                       |
++--------------------------------------------+--------------------------------------------+
+                                             |
+                                             v
++-----------------------------------------------------------------------------------------+
+|                        Hostinger MySQL Database (u615518074_HOCLIGHT)                   |
+|  - Survives all Git pulls, deployments, branch merges, and server restarts               |
+|  - Tables: products, categories, orders, order_items, enquiries, members, customers,   |
+|            settings, hoc_kv_store (full JSON snapshot)                                  |
++-----------------------------------------------------------------------------------------+
 ```
 
----
+### Key Technical Components
 
-## 3. Detailed Component Plan
+1. **Persistent Server Credentials Store (`server/mysqlConfigStore.ts`)**:
+   - Manages a persistent configuration file (`config/db_credentials.json`) that is preserved on the server.
+   - Priority resolution: Environment Variables > `config/db_credentials.json` > Hostinger localhost defaults (`host: localhost, user: u615518074_admin, db: u615518074_HOCLIGHT, port: 3306`).
+   - Secure API endpoints:
+     - `GET /api/admin/mysql-config`: Returns current configuration (masking password) and current connection status.
+     - `POST /api/admin/mysql-config`: Validates credentials, tests connection against Hostinger, saves to persistent store, and resets connection pool.
+     - `POST /api/admin/mysql-test`: Performs a live query (`SELECT 1`), verifies table integrity, and reports latency and errors.
 
-### A. Server Real-Time Pipeline (`server.ts` & `server/mysqlAdapter.ts`)
-1. **Immediate MySQL Sync on Every Modification Route**:
-   - Ensure every mutation endpoint in `server.ts` (`/api/products`, `/api/categories`, `/api/settings`, `/api/enquiries`) and `server/crmServer.ts` (`/api/crm/orders`, `/api/crm/members`, `/api/crm/customers`, `/api/crm/approval-requests`, `/api/crm/material-requests`) awaits/triggers instant synchronization to MySQL.
-   - Refactor `saveDatabase` and `saveExtendedDatabase` so MySQL synchronization is triggered synchronously with proper error logging and non-blocking retry rather than solely depending on periodic runs.
-   - In `mysqlAdapter.ts`:
-     - Guarantee table schemas exist: `products`, `categories`, `orders`, `order_items`, `enquiries`, `members`, `customers`, `settings`, `admin_audit_logs`.
-     - Add specific entity sync functions: `syncProductToMySQL(product)`, `syncOrderToMySQL(order)`, `syncEnquiryToMySQL(enquiry)`, `syncMemberToMySQL(member)` for granular, microsecond-level updates rather than always re-syncing the entire table.
+2. **Guaranteed Startup Hydration from MySQL (`server.ts` & `server/mysqlAdapter.ts`)**:
+   - Updates `server.ts` startup logic:
+     - Rather than relying on a delayed `setTimeout(500ms)`, the boot sequence awaits MySQL hydration during server startup.
+     - If `loadFromMySQL` retrieves the app database, it overwrites the stale repository `database.json` with the live data from Hostinger MySQL.
+     - If local `database.json` has newer records than MySQL (e.g. offline edits), it offers an automatic two-way merge or sync.
 
-2. **Database Revision Fingerprint & Real-Time Sync Indicator**:
-   - Add a lightweight endpoint: `/api/db-version` returning `{ revision: number, lastModified: string, mySqlStatus: string }`.
-   - Any write bumps `dbRevision` and updates `lastModified`.
+3. **Accurate Admin Connection Banner & Whitelist Helper (`AdminDashboardPage.tsx`)**:
+   - Replaces misleading "Active & Synced" green status with an honest, real-time indicator:
+     - **Green (`Live & Synchronized`)**: Active TCP connection to Hostinger MySQL, real ping confirmed.
+     - **Amber / Red (`Disconnected - Local Fallback Active`)**: Displays clear, actionable instructions:
+       - Displays the exact client/server IP (e.g. `34.96.48.94`) and gives one-click copy with instructions: *"Hostinger hPanel > Databases > Remote MySQL > Add '% (Any Host)' or IP"*.
+       - Clarifies that on Hostinger's own server, using host `localhost` connects without any remote whitelisting needed.
+   - Add a modal or drawer for **Database Connection Settings**:
+     - Host (`193.203.184.73` or `localhost`), Port (`3306`), Database (`u615518074_HOCLIGHT`), Username (`u615518074_admin`), Password (`Lacto@2016`).
+     - "Test Connection" button with instant response.
+     - "Save & Reconnect" button.
+     - "Pull All Data from MySQL (Recover)" button with confirmation dialog.
+     - "Backup Database (JSON Download)" and "Restore Backup (File Upload)" buttons.
 
-### B. Client Real-Time Reflection (`src/context/CatalogueContext.tsx` & `src/context/CustomerAuthContext.tsx`)
-1. **Immediate API Mutation on All Context Handlers**:
-   - Audit every context mutation method:
-     - `addProduct`, `updateProduct`, `deleteProduct`, `reorderProducts`, `duplicateProduct`, `toggleProductStatus`.
-     - `updateSettings`.
-     - `addEnquiry`, `updateEnquiryStatus`.
-   - Ensure they perform immediate `fetch()` with credentials and handle response verification.
-2. **Auto-Sync Listener (Live Polling & Event Stream)**:
-   - Implement a lightweight background synchronization poller (every 4–5 seconds) checking `/api/db-version`.
-   - If the revision on the server is higher than the client's current revision, silently pull updated data from `/api/bootstrap` or `/api/products` and update the React context state.
-   - This ensures multiple users (e.g. Sales Rep in Surat and Admin in factory) see changes made by each other in real-time without refreshing.
-3. **Status Indicator in Admin UI**:
-   - Show a subtle real-time status pill or text (e.g. "🟢 Live Synced with Hostinger MySQL" or "⚡ Real-time Sync Active") so users know every edit is instantly stored.
-
----
-
-## 4. Security & Error Resilience
-1. **Dual Storage Guarantee**:
-   - Every mutation updates both the persistent local server store and the Hostinger MySQL database. If the remote MySQL connection experiences temporary network latency, the local server persists it, queues it, and immediately retries without dropping user data.
-2. **Access Control Verification**:
-   - Enforce existing role guards (`requireAdminAuth`, role-based token checks) so only authorized roles can update catalog, members, orders, or inquiries.
+4. **Git Deployment Protection (`.gitignore` & Safe Backups)**:
+   - Ensure `config/db_credentials.json` and `data/backups/` are added to `.gitignore` so local production configurations are never overwritten or checked into public repositories.
+   - Auto-create a backup of `data/database.json` in `data/backups/backup-<timestamp>.json` before any sync or startup overwrite.
 
 ---
 
-## 5. Verification & Testing Plan
-1. **Product / Category Edit**: Create or edit a product, verify instant response from `/api/products/:id` and check that the change is written to MySQL & disk.
-2. **New Enquiry Submission**: Submit a new customer inquiry, verify it appears immediately in the database and admin CRM without manual sync.
-3. **Order Status Change**: Update an order status in CRM, verify immediate database persistence.
-4. **Member Role Update**: Edit a member or user permission, verify instant update across sessions.
-5. **Multi-Window Live Sync**: Open two browser tabs; modify an item in one tab and observe it updating in the other tab within seconds.
+## 3. Step-by-Step Implementation Sequence
+
+1. **Step 1: Create Persistent MySQL Config Store (`server/mysqlConfigStore.ts`)**
+   - Implement read, write, and fallback configuration logic.
+   - Support environment variables, persistent file configuration, and default Hostinger parameters.
+   - Export helper `savePersistentMySQLConfig(config)` and `loadPersistentMySQLConfig()`.
+
+2. **Step 2: Enhance `server/mysqlAdapter.ts` with Connection Tester & Startup Hydration**
+   - Add `testMySQLConnection(testConfig)` to test candidate credentials without disrupting active connections.
+   - Return detailed diagnostics including `accessDeniedIp`, SQL state, and latency in milliseconds.
+   - Ensure `initMySQLPool` uses the resolved configuration from `mysqlConfigStore`.
+
+3. **Step 3: Update `server.ts` with Hydration Priority & Configuration Endpoints**
+   - Mount:
+     - `GET /api/admin/mysql-config`
+     - `POST /api/admin/mysql-config`
+     - `POST /api/admin/mysql-test`
+     - `POST /api/admin/mysql-pull` (force re-fetch from MySQL and overwrite memory/disk)
+     - `GET /api/admin/database-export` (download full database JSON backup)
+     - `POST /api/admin/database-import` (restore full database JSON backup)
+   - Refactor `initHostingerMySQLSync` so it executes immediately on startup and loads the latest records from Hostinger MySQL.
+
+4. **Step 4: Update Admin Dashboard UI (`AdminDashboardPage.tsx`)**
+   - Fix status indicator: Only display green when `connected === true`. If disconnected, display amber/red with specific reason and IP whitelist guidance.
+   - Add "Database Settings & Backup" modal with:
+     - Host, Port, User, Password, Database inputs.
+     - "Test Connection" button with live feedback.
+     - "Save Credentials" button.
+     - "Pull from MySQL Now" button.
+     - "Download Backup" & "Restore Backup" buttons.
+
+5. **Step 5: Verify Compilation & Operational Integrity**
+   - Run `compile_applet` and `lint_applet`.
+   - Restart server and verify `/api/admin/hostinger-db-status` and `/api/admin/mysql-test` responses.
+
+---
+
+## 4. Verification & Acceptance Criteria
+
+- [ ] **No Fake Connected State**: When MySQL connection is not live, badge clearly shows "Disconnected / Whitelist Required" with the exact IP address and instructions for Hostinger hPanel.
+- [ ] **Persistent Settings**: Database settings entered via the Admin Panel persist across restarts in `config/db_credentials.json`.
+- [ ] **Startup Hydration**: When the server restarts, it automatically loads products, categories, orders, and inquiries from Hostinger MySQL into the active database.
+- [ ] **Disaster Recovery**: Admin can download a complete JSON backup at any time and re-import it with a single click.
+- [ ] **Build Verification**: Clean compilation (`compile_applet`) and linting (`lint_applet`) with zero errors.
