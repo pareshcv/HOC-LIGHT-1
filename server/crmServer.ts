@@ -941,19 +941,16 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
     };
   }
 
-  // Security Hardening: Startup password auto-hashing & plaintext purge
+  // Security Hardening: Password auto-hashing & syncing
   const migratePass = (obj: any, fallback: string, keepPlain = false) => {
-    if (obj.plainPassword) {
-      // Force passwordHash to match plainPassword to prevent out-of-sync states!
-      obj.passwordHash = hashPassword(obj.plainPassword);
-      if (!keepPlain) {
-        delete obj.plainPassword;
-      }
-    }
     if (!obj.passwordHash || obj.passwordHash.length < 32) {
-      obj.passwordHash = hashPassword(fallback);
-      if (keepPlain) {
-        obj.plainPassword = fallback;
+      if (obj.plainPassword) {
+        obj.passwordHash = hashPassword(obj.plainPassword);
+      } else {
+        obj.passwordHash = hashPassword(fallback);
+        if (keepPlain) {
+          obj.plainPassword = fallback;
+        }
       }
     }
   };
@@ -975,27 +972,8 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   const healPlainPassword = (obj: any) => {
     if (obj.passwordHash) {
       const hash = String(obj.passwordHash).trim().toLowerCase();
-      // Also check standard hashed combinations of seeds to be 100% thorough
       if (knownPassMap[hash]) {
         obj.plainPassword = knownPassMap[hash];
-      } else if (hash === hashPassword('pcv770')) {
-        obj.plainPassword = 'pcv770';
-      } else if (hash === hashPassword('dishant123')) {
-        obj.plainPassword = 'dishant123';
-      } else if (hash === hashPassword('piyush123')) {
-        obj.plainPassword = 'piyush123';
-      } else if (hash === hashPassword('supriya123')) {
-        obj.plainPassword = 'supriya123';
-      } else if (hash === hashPassword('admin123')) {
-        obj.plainPassword = 'admin123';
-      } else if (hash === hashPassword('factory123')) {
-        obj.plainPassword = 'factory123';
-      } else if (hash === hashPassword('store123')) {
-        obj.plainPassword = 'store123';
-      } else if (hash === hashPassword('prod123')) {
-        obj.plainPassword = 'prod123';
-      } else if (hash === hashPassword('account123')) {
-        obj.plainPassword = 'account123';
       }
     }
   };
@@ -1012,13 +990,39 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
     }
   }
 
+  // Ensure Main Admin in db.members and db.admin stay perfectly synchronized
+  const mainAdminMember = (db.members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
+  if (mainAdminMember) {
+    if (db.admin.passwordHash && db.admin.passwordHash !== mainAdminMember.passwordHash) {
+      mainAdminMember.passwordHash = db.admin.passwordHash;
+      if (mainAdminMember.plainPassword && hashPassword(mainAdminMember.plainPassword) !== db.admin.passwordHash) {
+        delete mainAdminMember.plainPassword;
+      }
+    } else if (mainAdminMember.passwordHash && !db.admin.passwordHash) {
+      db.admin.passwordHash = mainAdminMember.passwordHash;
+    }
+    if (mainAdminMember.memberId) {
+      (db.admin as any).username = mainAdminMember.memberId;
+    }
+  }
+
+  const cleanStalePlainPassword = (obj: any) => {
+    if (obj.passwordHash && obj.plainPassword) {
+      if (hashPassword(obj.plainPassword) !== obj.passwordHash) {
+        delete obj.plainPassword;
+      }
+    }
+  };
+
   (db.members || []).forEach((m: any) => {
     healPlainPassword(m);
-    migratePass(m, m.memberId === 'admin' ? 'admin123' : 'member123', true);
+    migratePass(m, m.role === 'MAIN_ADMIN' ? 'admin123' : 'member123', true);
+    cleanStalePlainPassword(m);
   });
   (db.salesReps || []).forEach((r: any) => {
     healPlainPassword(r);
     migratePass(r, 'rep123', true);
+    cleanStalePlainPassword(r);
     if (r.monthlyInquiryTarget === undefined) r.monthlyInquiryTarget = 50;
     if (r.monthlyOrderTarget === undefined) r.monthlyOrderTarget = 20;
     if (r.monthlyAmountTarget === undefined) r.monthlyAmountTarget = 500000;
@@ -1028,9 +1032,7 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
     const isTest = c.id && c.id.startsWith('test_');
     const fallback = isTest ? c.username : (c.mobile || 'customer123');
     migratePass(c, fallback, true);
-    if (!c.plainPassword) {
-      c.plainPassword = fallback;
-    }
+    cleanStalePlainPassword(c);
   });
 
   // Seed default test customers if not explicitly deleted
@@ -1933,7 +1935,10 @@ export function createCrmRouter(
       return res.status(401).json({ error: 'No customer account found with these credentials. Please check your username, email, mobile, or Customer ID.' });
     }
 
-    if (customer.passwordHash !== passHash && (customer as any).plainPassword !== password) {
+    const isCustPassValid = customer.passwordHash === passHash || 
+      ((customer as any).plainPassword && (customer as any).plainPassword === password && hashPassword((customer as any).plainPassword) === customer.passwordHash);
+
+    if (!isCustPassValid) {
       const assignedRep = db.salesReps.find(r => r.id === customer.assignedSalesRepId) ||
         db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)) ||
         db.salesReps[0];
@@ -2380,8 +2385,7 @@ export function createCrmRouter(
     }
 
     const isValidPass = (rep.passwordHash && rep.passwordHash === passHash) || 
-      ((rep as any).plainPassword && (rep as any).plainPassword === password) ||
-      rep.passwordHash === password;
+      ((rep as any).plainPassword && (rep as any).plainPassword === password && hashPassword((rep as any).plainPassword) === rep.passwordHash);
 
     if (!isValidPass) {
       return res.status(401).json({ error: 'Incorrect password.' });
@@ -2422,15 +2426,27 @@ export function createCrmRouter(
     const passHash = hashPassword(password);
 
     // 1. Check if identifier corresponds to Admin
-    if (
+    const mainAdminMember = (db.members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
+    const adminEmail = (db.admin?.email || mainAdminMember?.email || 'lactoenterprise2016@gmail.com').toLowerCase();
+    const adminMobile = (db.admin?.mobile || mainAdminMember?.mobile || '6356771469').replace(/[^0-9]/g, '').slice(-10);
+    const adminCustomUser = (mainAdminMember?.memberId || (db.admin as any)?.username || 'admin').toLowerCase();
+
+    const isAdminIdentifier = 
       cleanId.toLowerCase() === 'admin' ||
-      cleanId.toLowerCase() === db.admin.email.toLowerCase() ||
-      (db.admin.mobile && cleanDigits === db.admin.mobile)
-    ) {
-      const isPassValid = password === db.admin.passwordHash || passHash === db.admin.passwordHash;
+      cleanId.toLowerCase() === adminCustomUser ||
+      cleanId.toLowerCase() === adminEmail ||
+      (cleanDigits.length === 10 && cleanDigits === adminMobile);
+
+    if (isAdminIdentifier) {
+      const adminPassHash = db.admin?.passwordHash || mainAdminMember?.passwordHash;
+      const isPassValid = 
+        password === adminPassHash || 
+        passHash === adminPassHash ||
+        (mainAdminMember?.plainPassword && password === mainAdminMember.plainPassword);
+
       if (isPassValid) {
         const token = `admin-token-${Date.now()}`;
-        registerSession(token, 'member-admin-1', 'MAIN_ADMIN', 'Main Administrator', 'admin');
+        registerSession(token, 'member-admin-1', 'MAIN_ADMIN', mainAdminMember?.name || 'Main Administrator', adminCustomUser);
         logAudit(db, 'Super Admin', 'super_admin', 'LOGIN', 'Admin Member Login', getClientIp(req));
         saveDatabase(db);
         return res.json({
@@ -2438,12 +2454,12 @@ export function createCrmRouter(
           token,
           role: 'MAIN_ADMIN',
           member: {
-            id: 'admin',
-            memberId: 'admin',
-            name: 'Main Administrator',
+            id: mainAdminMember?.id || 'admin',
+            memberId: mainAdminMember?.memberId || adminCustomUser,
+            name: mainAdminMember?.name || 'Main Administrator',
             role: 'MAIN_ADMIN',
-            mobile: db.admin.mobile || '6356771469',
-            email: db.admin.email,
+            mobile: mainAdminMember?.mobile || adminMobile,
+            email: mainAdminMember?.email || adminEmail,
             status: 'active'
           }
         });
@@ -2463,8 +2479,7 @@ export function createCrmRouter(
 
     if (matchedRep) {
       const isValidPass = (matchedRep.passwordHash && matchedRep.passwordHash === passHash) || 
-        ((matchedRep as any).plainPassword && (matchedRep as any).plainPassword === password) ||
-        matchedRep.passwordHash === password;
+        ((matchedRep as any).plainPassword && (matchedRep as any).plainPassword === password && hashPassword((matchedRep as any).plainPassword) === matchedRep.passwordHash);
 
       if (!isValidPass) {
         // Also check if member table has an updated password
@@ -2472,7 +2487,10 @@ export function createCrmRouter(
           m.role === 'SALES_REPRESENTATIVE' && 
           (m.id === matchedRep.id || m.id === `member-${matchedRep.id}` || (m.mobile && normalizeMobile(m.mobile) === cleanDigits))
         );
-        const isMemPass = matchingMember && ((matchingMember.passwordHash && matchingMember.passwordHash === passHash) || (matchingMember.plainPassword && matchingMember.plainPassword === password));
+        const isMemPass = matchingMember && (
+          (matchingMember.passwordHash && matchingMember.passwordHash === passHash) || 
+          (matchingMember.plainPassword && matchingMember.plainPassword === password && hashPassword(matchingMember.plainPassword) === matchingMember.passwordHash)
+        );
         if (!isMemPass) {
           return res.status(401).json({ error: 'Incorrect member password.' });
         }
@@ -2525,8 +2543,7 @@ export function createCrmRouter(
 
       if (customer) {
         const isCustomerPassValid = customer.passwordHash === passHash ||
-          (customer as any).plainPassword === password ||
-          customer.passwordHash === password;
+          ((customer as any).plainPassword && (customer as any).plainPassword === password && hashPassword((customer as any).plainPassword) === customer.passwordHash);
 
         if (!isCustomerPassValid) {
           return res.status(401).json({ error: 'Incorrect password.' });
@@ -2576,8 +2593,7 @@ export function createCrmRouter(
     }
 
     const isMatch = (member.passwordHash && member.passwordHash === passHash) || 
-      (member.plainPassword && member.plainPassword === password) ||
-      member.passwordHash === password;
+      (member.plainPassword && member.plainPassword === password && hashPassword(member.plainPassword) === member.passwordHash);
 
     if (!isMatch) {
       return res.status(401).json({ error: 'Incorrect member password.' });
@@ -7474,28 +7490,94 @@ export function createCrmRouter(
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { 
-      name, role, mobile, email, department, 
+      memberId, name, role, mobile, email, department, 
+      currentPassword, newPassword, password,
       monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
       canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canEditOrders
     } = req.body;
 
-    const member = (db.members || []).find(m => m.id === id || m.memberId === id);
+    const member = (db.members || []).find(m => m.id === id || m.memberId === id || (m.role === 'MAIN_ADMIN' && id === 'admin'));
     if (!member) {
       return res.status(404).json({ error: 'Member not found.' });
+    }
+
+    const isMainAdmin = member.role === 'MAIN_ADMIN' || member.memberId === 'admin' || member.id === 'member-admin-1';
+    const targetPass = newPassword || password;
+
+    // Check if updating credentials (username or password)
+    const isUpdatingCredentials = Boolean(targetPass) || (memberId && String(memberId).trim() !== member.memberId);
+
+    // For Main Admin, enforce or check current password verification if provided or if changing credentials
+    if (isMainAdmin && (currentPassword || isUpdatingCredentials)) {
+      if (!currentPassword) {
+        return res.status(400).json({ error: 'Current password is required to update Main Admin username or password.' });
+      }
+      const hashedCurrent = hashPassword(String(currentPassword).trim());
+      const isCurrentValid = 
+        hashedCurrent === member.passwordHash ||
+        hashedCurrent === db.admin.passwordHash ||
+        String(currentPassword).trim() === member.passwordHash ||
+        String(currentPassword).trim() === db.admin.passwordHash ||
+        (member.plainPassword && String(currentPassword).trim() === member.plainPassword);
+
+      if (!isCurrentValid) {
+        return res.status(400).json({ error: 'Incorrect current password. Verification failed.' });
+      }
+    }
+
+    // Handle Member ID (Username) Update
+    if (memberId && String(memberId).trim()) {
+      const cleanMemberId = String(memberId).trim();
+      if (cleanMemberId.toLowerCase() !== member.memberId.toLowerCase()) {
+        const duplicate = (db.members || []).some(m => m.id !== member.id && m.memberId.toLowerCase() === cleanMemberId.toLowerCase());
+        if (duplicate) {
+          return res.status(400).json({ error: 'A member with this Member ID / Username already exists.' });
+        }
+        member.memberId = cleanMemberId;
+        if (isMainAdmin) {
+          if (!db.admin) db.admin = {} as any;
+          (db.admin as any).username = cleanMemberId;
+        }
+      }
+    }
+
+    // Handle Password Update
+    if (targetPass && String(targetPass).trim()) {
+      const cleanPass = String(targetPass).trim();
+      if (cleanPass.length < 4) {
+        return res.status(400).json({ error: 'New password must be at least 4 characters.' });
+      }
+      const newHash = hashPassword(cleanPass);
+      member.passwordHash = newHash;
+      member.plainPassword = cleanPass;
+
+      if (isMainAdmin) {
+        if (!db.admin) db.admin = {} as any;
+        db.admin.passwordHash = newHash;
+      }
     }
 
     if (name) member.name = String(name).trim();
     if (role) member.role = role as MemberRole;
     if (mobile) {
       const cleanMobile = String(mobile).replace(/[^0-9]/g, '').slice(-10);
-      // Check duplicate mobile with other members
       const dup = (db.members || []).some(m => m.id !== member.id && m.mobile.slice(-10) === cleanMobile);
       if (dup) {
         return res.status(400).json({ error: 'Another member is already registered with this mobile number.' });
       }
       member.mobile = cleanMobile;
+      if (isMainAdmin) {
+        if (!db.admin) db.admin = {} as any;
+        db.admin.mobile = cleanMobile;
+      }
     }
-    if (email !== undefined) member.email = email ? String(email).trim().toLowerCase() : undefined;
+    if (email !== undefined) {
+      member.email = email ? String(email).trim().toLowerCase() : undefined;
+      if (isMainAdmin && email) {
+        if (!db.admin) db.admin = {} as any;
+        db.admin.email = String(email).trim().toLowerCase();
+      }
+    }
     if (department !== undefined) member.department = department ? String(department).trim() : undefined;
     if (req.body.photoUrl !== undefined) member.photoUrl = req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined;
     if (req.body.avatarUrl !== undefined) member.avatarUrl = req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined;
@@ -7516,10 +7598,14 @@ export function createCrmRouter(
       (member as any).monthlyAmountTarget = Number(monthlyAmountTarget) || 0;
     }
 
-    // If this member is linked to a sales rep, also sync photo, targets & permissions to sales rep
+    // If this member is linked to a sales rep, also sync photo, targets, password & permissions to sales rep
     if (member.role === 'SALES_REPRESENTATIVE') {
       const rep = (db.salesReps || []).find(r => r.id === member.id.replace('member-', '') || r.mobile === member.mobile);
       if (rep) {
+        if (targetPass && String(targetPass).trim()) {
+          rep.passwordHash = member.passwordHash;
+          rep.plainPassword = member.plainPassword;
+        }
         if (req.body.photoUrl !== undefined) rep.photoUrl = member.photoUrl;
         if (req.body.avatarUrl !== undefined) rep.avatarUrl = member.avatarUrl;
         if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = member.canPlaceDirectFactoryOrder;
@@ -7541,7 +7627,7 @@ export function createCrmRouter(
       }
     }
 
-    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Admin updated member details: ${member.name} (${member.role})`, getClientIp(req));
+    logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Updated member details: ${member.name} (${member.memberId})`, getClientIp(req));
     saveDatabase(db);
 
     return res.json({ success: true, member: sanitizeUser(member) });

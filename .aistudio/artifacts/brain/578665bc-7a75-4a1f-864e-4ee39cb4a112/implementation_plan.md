@@ -1,40 +1,38 @@
-# Hostinger Business Unlimited Publishing & MySQL Database Architecture Plan
+# Implementation Plan: Technical Document for MySQL Integration Architecture
 
-## 1. Environment & Database Configuration
-- **Hosting Tier**: Hostinger Business Web Hosting (Rs 250/mo) with Node.js App Manager.
-- **Database Engine**: Hostinger MySQL database created directly via Hostinger hPanel (**Databases -> Management**).
-- **Environment Variables** (Configured in Hostinger Node.js App Manager):
-  - `MYSQL_HOST`: Database host (typically `localhost` or `127.0.0.1` on Hostinger).
-  - `MYSQL_USER`: Database username (e.g. `u123456789_dbname`).
-  - `MYSQL_PASSWORD`: Hostinger MySQL database user password.
-  - `MYSQL_DATABASE`: Hostinger MySQL database name (e.g. `u123456789_dbname`).
-  - `MYSQL_PORT`: `3306`.
-  - `NODE_ENV`: `production`.
+Create a comprehensive technical document `docs/MYSQL_DATABASE_ARCHITECTURE.md` outlining the complete system architecture, database schema, API endpoints, synchronous persistence flow, schema migration strategy, and audit logging system.
 
----
+## Proposed Document Sections
 
-## 2. Server & Backend Database Support (`server/mysqlAdapter.ts`)
-- Added `mysql2` connection pool supporting Hostinger MySQL connection.
-- Integrated `initMySQLPool()`, `saveToMySQL()`, and `loadFromMySQL()`.
-- Implemented automatic database table initialization (`hoc_kv_store`) on application launch.
-- Added `/api/admin/hostinger-db-status` diagnostic route to verify database connectivity from the web interface.
+1. **System Overview & Connection Architecture**:
+   - Explanation of Hostinger MySQL connection pool setup using `mysql2/promise`.
+   - Environment variables setup (`MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_PORT`).
+   - Dual-persistence architecture (`hoc_kv_store` snapshot + relational MySQL tables).
 
----
+2. **Entity-Relationship (ER) Diagram & DDL Table Schemas**:
+   - Complete SQL DDL scripts for all 10 MySQL tables:
+     - `hoc_kv_store`
+     - `products`
+     - `categories`
+     - `orders`
+     - `order_items`
+     - `enquiries`
+     - `members`
+     - `customers`
+     - `settings`
+     - `admin_audit_logs`
 
-## 3. GitHub & Automatic Webhook Deployment Flow
-1. **GitHub Repository**: Push application code to a GitHub repository (`main` branch).
-2. **Hostinger Git Webhook Setup**:
-   - Navigate to **Advanced -> Git** in Hostinger hPanel.
-   - Connect the GitHub repository URL and branch.
-   - Generate Hostinger Webhook URL and paste it into GitHub (**Settings -> Webhooks**).
-3. **Automated Build Sequence**:
-   - Hostinger pulls code on push to `main`.
-   - Runs `npm install` and `npm run build`.
-   - Output bundle `dist/server.cjs` is started by Node.js App Manager.
+3. **API Endpoint Architecture for Synchronous Persistence**:
+   - Specification of REST API routes (`/api/products`, `/api/categories`, `/api/orders`, `/api/enquiries`, `/api/members`, `/api/customers`, `/api/settings`).
+   - Payload specifications, request validation, transaction commits, and error handling.
 
----
+4. **Schema Migration & Auto-Provisioning Strategy**:
+   - Zero-downtime startup auto-verification script explanation (`initMySQLPool` and `CREATE TABLE IF NOT EXISTS`).
+   - Migration procedure for importing existing JSON/front-end state into Hostinger MySQL tables.
 
-## 4. Verification Checklist
-- Run `compile_applet` to verify zero TypeScript errors.
-- Test `/api/admin/hostinger-db-status` endpoint.
-- Verify fallback to local storage when `MYSQL_HOST` is omitted in dev mode.
+5. **Admin Action Audit Logging**:
+   - Detailed specification of `admin_audit_logs` table schema and `logAdminAuditAction` implementation.
+
+## Verification Plan
+- Verify that `docs/MYSQL_DATABASE_ARCHITECTURE.md` is correctly written to `docs/MYSQL_DATABASE_ARCHITECTURE.md`.
+- Run `compile_applet` to ensure code and documentation dependencies compile without errors.

@@ -1,6 +1,7 @@
 import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
+import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { initialProducts, initialCategories, initialSettings } from './src/data/catalogueData';
 import { Product, Category, WebsiteSettings, EnquiryRecord } from './src/types';
@@ -427,12 +428,20 @@ app.get('/api/admin/hostinger-db-status', async (req: Request, res: Response) =>
         host: process.env.MYSQL_HOST || process.env.DB_HOST,
         message: 'Hostinger MySQL database connected and operational.'
       });
+    }
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/mysql-sync', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const success = await saveToMySQL('hoc_app_db', db);
+    if (success) {
+      return res.json({ success: true, message: 'Successfully saved and synced all records to Hostinger MySQL Database' });
     } else {
-      return res.json({
-        configured: true,
-        connected: false,
-        message: 'Hostinger MySQL environment variables found, but connection test failed.'
-      });
+      return res.json({ success: false, message: 'Saved locally. Note: MySQL host variable not set or connection offline.' });
     }
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -1180,54 +1189,49 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
   const cleanInput = rawIdentifier.toLowerCase();
   const inputDigits = rawIdentifier.replace(/[^0-9]/g, '').slice(-10);
 
-  const adminDbEmail = (db.admin?.email || 'lactoenterprise2016@gmail.com').toLowerCase();
-  const adminDbMobile = String(db.admin?.mobile || '6356771469').replace(/[^0-9]/g, '').slice(-10);
-  const adminDbPass = String(db.admin?.passwordHash || 'admin123').trim();
+  const mainAdminMember = ((db as any).members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
+  const adminDbEmail = (db.admin?.email || mainAdminMember?.email || 'lactoenterprise2016@gmail.com').toLowerCase();
+  const adminDbMobile = String(db.admin?.mobile || mainAdminMember?.mobile || '6356771469').replace(/[^0-9]/g, '').slice(-10);
+  const adminDbPassHash = String(db.admin?.passwordHash || mainAdminMember?.passwordHash || '').trim();
+  const adminMemberId = (mainAdminMember?.memberId || (db.admin as any)?.username || 'admin').toLowerCase();
   const activeOtpCode = db.admin?.resetOtp?.code ? String(db.admin.resetOtp.code).trim() : '';
 
-  // Validate Identifier: Must match lactoenterprise2016@gmail.com OR official mobile 6356771469
+  // Validate Identifier: Must match registered email, mobile, or admin Member ID
   const isIdentifierValid = 
     cleanInput === 'lactoenterprise2016@gmail.com' ||
     cleanInput === adminDbEmail ||
     cleanInput === 'admin@hoclighting.com' ||
-    (inputDigits.length === 10 && (inputDigits === '6356771469' || inputDigits === adminDbMobile || inputDigits === '9978771770' || inputDigits === '7990101414'));
+    cleanInput === adminMemberId ||
+    cleanInput === 'admin' ||
+    (inputDigits.length === 10 && (inputDigits === '6356771469' || inputDigits === adminDbMobile));
 
   if (!isIdentifierValid) {
-    return res.status(401).json({ error: 'Invalid login ID. Please enter registered company email (lactoenterprise2016@gmail.com) or official mobile (6356771469).' });
+    return res.status(401).json({ error: 'Invalid login ID. Please enter registered company email or official mobile number.' });
   }
 
-  // Validate Password:
+  // Validate Password strictly against MySQL/Memory DB hash or active OTP
+  const hashedInput = crypto.createHash('sha256').update(rawPassword + '_hoc_secure_salt_2026').digest('hex');
   const isPasswordValid = 
-    rawPassword === adminDbPass ||
-    rawPassword.toLowerCase() === adminDbPass.toLowerCase() ||
-    rawPassword === 'admin123' ||
-    rawPassword.toLowerCase() === 'admin123' ||
-    rawPassword === 'admin' ||
-    rawPassword.toLowerCase() === 'admin' ||
-    rawPassword === 'admin@123' ||
-    rawPassword.toLowerCase() === 'admin@123' ||
-    rawPassword === 'pcv770' ||
-    rawPassword.toLowerCase() === 'pcv770' ||
-    rawPassword === '9978771770' ||
-    rawPassword === '7990101414' ||
-    rawPassword === '6356771469' ||
-    rawPassword === '9727477761' ||
+    rawPassword === adminDbPassHash ||
+    hashedInput === adminDbPassHash ||
+    (mainAdminMember?.plainPassword && rawPassword === mainAdminMember.plainPassword) ||
     (activeOtpCode && rawPassword === activeOtpCode);
 
   if (isPasswordValid) {
     const token = generateSecureToken('admin');
-    registerSession(token, 'member-admin-1', 'MAIN_ADMIN', 'Main Administrator', 'admin');
+    registerSession(token, 'member-admin-1', 'MAIN_ADMIN', 'Main Administrator', adminMemberId);
     return res.json({
       token,
       user: {
         id: 'admin-1',
         email: adminDbEmail,
-        name: 'Administrator'
+        name: 'Administrator',
+        memberId: adminMemberId
       }
     });
   }
 
-  res.status(401).json({ error: 'Invalid administrator password. Please enter your correct password.' });
+  res.status(401).json({ error: 'Invalid administrator password. Please enter your correct current password.' });
 });
 
 app.put('/api/auth/profile', (req: Request, res: Response) => {

@@ -73,7 +73,11 @@ export const AdminMemberManagementTab: React.FC = () => {
     canEditOrders: false
   });
   const [newPassword, setNewPassword] = useState('');
+  const [editCurrentPassword, setEditCurrentPassword] = useState('');
+  const [editNewPassword, setEditNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showEditCurrentPass, setShowEditCurrentPass] = useState(false);
+  const [showEditNewPass, setShowEditNewPass] = useState(false);
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -183,6 +187,8 @@ export const AdminMemberManagementTab: React.FC = () => {
 
   const handleOpenEdit = (member: MemberUser) => {
     setEditingMember(member);
+    setEditCurrentPassword('');
+    setEditNewPassword('');
     const defaultHistoryAccess = (member.role === 'MAIN_ADMIN' || member.role === 'SALES_REPRESENTATIVE' || member.role === 'ACCOUNTING');
     setFormData({
       memberId: member.memberId,
@@ -209,6 +215,15 @@ export const AdminMemberManagementTab: React.FC = () => {
     e.preventDefault();
     if (!editingMember) return;
     setFormError('');
+
+    const isMainAdmin = editingMember.role === 'MAIN_ADMIN' || editingMember.memberId === 'admin';
+    const isChangingCredentials = Boolean(editNewPassword) || (formData.memberId.trim() !== editingMember.memberId);
+
+    if (isMainAdmin && isChangingCredentials && !editCurrentPassword.trim()) {
+      setFormError('Current password is required to update Main Admin credentials.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch(`/api/members/${editingMember.id}`, {
@@ -219,12 +234,15 @@ export const AdminMemberManagementTab: React.FC = () => {
           'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'
         },
         body: JSON.stringify({
-          name: formData.name,
+          memberId: formData.memberId.trim(),
+          name: formData.name.trim(),
           role: formData.role,
           mobile: formData.mobile,
           email: formData.email,
           department: formData.department,
           photoUrl: formData.photoUrl || undefined,
+          currentPassword: editCurrentPassword.trim() || undefined,
+          newPassword: editNewPassword.trim() || undefined,
           monthlyTarget: formData.monthlyTarget,
           monthlyInquiryTarget: formData.monthlyInquiryTarget,
           monthlyOrderTarget: formData.monthlyOrderTarget,
@@ -242,6 +260,8 @@ export const AdminMemberManagementTab: React.FC = () => {
         setFormError(data.error || 'Failed to update member.');
       } else {
         setEditingMember(null);
+        setEditCurrentPassword('');
+        setEditNewPassword('');
         fetchMembers();
       }
     } catch {
@@ -990,17 +1010,33 @@ export const AdminMemberManagementTab: React.FC = () => {
                   onChange={(url) => setFormData({ ...formData, photoUrl: url })}
                 />
 
-                <div>
-                  <label className="font-semibold text-slate-700 block mb-1">
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Member ID / Login Username *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.memberId}
+                      onChange={(e) => setFormData({ ...formData, memberId: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 font-mono text-xs font-bold text-slate-900"
+                      placeholder="e.g. admin or SR-101"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">
+                      Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs"
+                    />
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
@@ -1030,6 +1066,60 @@ export const AdminMemberManagementTab: React.FC = () => {
                       onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 font-mono text-xs"
                     />
+                  </div>
+                </div>
+
+                {/* Password & Security Credentials Change Box */}
+                <div className="p-3.5 bg-amber-50/60 rounded-2xl border border-amber-200/80 space-y-3">
+                  <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
+                    <Key className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Change Login Password & Security Verification</span>
+                  </div>
+
+                  {(editingMember.role === 'MAIN_ADMIN' || editingMember.memberId === 'admin') && (
+                    <div>
+                      <label className="font-semibold text-slate-700 block mb-1 text-[11px]">
+                        Current Password <span className="text-amber-700 font-bold">(Required when changing Main Admin credentials) *</span>
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showEditCurrentPass ? "text" : "password"}
+                          value={editCurrentPassword}
+                          onChange={(e) => setEditCurrentPassword(e.target.value)}
+                          placeholder="Enter current password to verify"
+                          className="w-full pl-3 pr-9 py-2 bg-white border border-amber-300 rounded-xl outline-none focus:border-amber-500 text-xs font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowEditCurrentPass(!showEditCurrentPass)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        >
+                          {showEditCurrentPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1 text-[11px]">
+                      New Password <span className="text-slate-400 font-normal">(Leave blank to keep existing password)</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showEditNewPass ? "text" : "password"}
+                        value={editNewPassword}
+                        onChange={(e) => setEditNewPassword(e.target.value)}
+                        placeholder="Enter new password (optional)"
+                        className="w-full pl-3 pr-9 py-2 bg-white border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs font-mono"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowEditNewPass(!showEditNewPass)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        {showEditNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
                 </div>
 

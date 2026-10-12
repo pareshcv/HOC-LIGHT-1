@@ -71,43 +71,41 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     }
   };
 
-  // Firestore Cloud Database Status State
-  const [firestoreStatus, setFirestoreStatus] = useState<{
-    connected: boolean;
-    databaseId: string;
-    projectId: string;
-    lastSyncTimestamp: string | null;
-    counts?: { products?: number; categories?: number; orders?: number };
-    error?: string | null;
+  // Hostinger MySQL Database Status State
+  const [dbStatus, setDbStatus] = useState<{
+    configured?: boolean;
+    connected?: boolean;
+    database?: string;
+    host?: string;
+    message?: string;
   } | null>(null);
   const [syncLoading, setSyncLoading] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
 
-  const fetchFirestoreStatus = async () => {
+  const fetchDbStatus = async () => {
     try {
-      const res = await fetch('/api/admin/firestore-status');
+      const res = await fetch('/api/admin/hostinger-db-status');
       if (res.ok) {
         const data = await res.json();
-        setFirestoreStatus(data);
+        setDbStatus(data);
       }
     } catch (e) {
-      console.warn('Failed to load firestore status:', e);
+      console.warn('Failed to load database status:', e);
     }
   };
 
-  const handleManualSync = async (action: 'push' | 'pull' = 'push') => {
+  const handleManualSync = async () => {
     setSyncLoading(true);
     setSyncFeedback(null);
     try {
-      const res = await fetch('/api/admin/firestore-sync', {
+      const res = await fetch('/api/admin/mysql-sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action })
+        headers: { 'Content-Type': 'application/json' }
       });
       const data = await res.json();
       if (data.success) {
-        setSyncFeedback(action === 'pull' ? 'Data restored from Firestore!' : 'Saved to Firestore Cloud!');
-        fetchFirestoreStatus();
+        setSyncFeedback('Saved to Hostinger MySQL Database!');
+        fetchDbStatus();
         setTimeout(() => setSyncFeedback(null), 4000);
       } else {
         setSyncFeedback(data.message || 'Sync failed');
@@ -121,10 +119,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
   useEffect(() => {
     loadOrders();
-    fetchFirestoreStatus();
+    fetchDbStatus();
     const interval = setInterval(() => {
       loadOrders();
-      fetchFirestoreStatus();
+      fetchDbStatus();
     }, 20000);
     return () => clearInterval(interval);
   }, []);
@@ -193,7 +191,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         </div>
       </div>
 
-      {/* Cloud Database (Firestore) Persistent Sync Banner */}
+      {/* Hostinger MySQL Database Persistent Sync Banner */}
       <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full overflow-hidden">
         <div className="flex items-start gap-3 min-w-0 flex-1">
           <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0 mt-0.5">
@@ -201,23 +199,23 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
-              Cloud Database: Google Firestore
+              Hostinger MySQL Database
             </h3>
             <p className="text-xs text-slate-300 mt-1 leading-relaxed whitespace-normal break-words">
-              All models, uploaded photos, inquiries, orders & settings are permanently stored in Firestore database.
+              All models, uploaded photos, inquiries, orders & settings are permanently stored and synchronized with Hostinger MySQL Database.
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap w-full md:w-auto justify-between md:justify-end shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-800">
-          {/* Connecting to Cloud Symbol / Badge arranged next to Sync to Cloud Now button */}
+          {/* Connection Status Badge */}
           <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-semibold shrink-0 shadow-2xs ${
-            firestoreStatus?.connected 
+            dbStatus?.connected 
               ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
               : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
           }`}>
-            <span className={`w-2 h-2 rounded-full ${firestoreStatus?.connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400 animate-ping'}`} />
-            <span>{firestoreStatus?.connected ? 'Active & Permanent' : 'Connecting to Cloud...'}</span>
+            <span className={`w-2 h-2 rounded-full ${dbStatus?.connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400 animate-ping'}`} />
+            <span>{dbStatus?.connected ? 'Connected to Hostinger MySQL' : 'Active & Local / Syncing MySQL...'}</span>
           </span>
 
           {syncFeedback && (
@@ -228,13 +226,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
           <button
             type="button"
-            onClick={() => handleManualSync('push')}
+            onClick={handleManualSync}
             disabled={syncLoading}
             className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs text-amber-400 font-bold rounded-xl border border-slate-700 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-xs whitespace-nowrap shrink-0"
-            title="Immediately synchronize all records and photos to Firestore cloud"
+            title="Immediately synchronize all records and photos to Hostinger MySQL Database"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${syncLoading ? 'animate-spin' : ''}`} />
-            <span>{syncLoading ? 'Syncing...' : 'Sync to Cloud Now'}</span>
+            <span>{syncLoading ? 'Syncing...' : 'Sync to MySQL Now'}</span>
           </button>
         </div>
       </div>
