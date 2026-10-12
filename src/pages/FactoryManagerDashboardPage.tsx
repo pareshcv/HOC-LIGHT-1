@@ -330,17 +330,15 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const distributionCards: DistributionCardItem[] = [
     { id: 'new', label: '1. New Orders', count: newOrders.length, colorClass: 'text-amber-600' },
     { id: 'running', label: '2. Running Orders', count: runningOrders.length, colorClass: 'text-blue-600' },
-    { id: 'prod_active', label: '3. Production Line', count: productionLineOrders.length, colorClass: 'text-indigo-600' },
-    { id: 'skd_queue', label: '4. Store SKD Queue', count: skdLineOrders.length, colorClass: 'text-purple-600' },
-    { id: 'completed', label: '5. Delivered ✓', count: completedOrders.length, colorClass: 'text-emerald-600' },
-    { id: 'total', label: '6. Total Orders', count: orders.length, colorClass: 'text-slate-800' }
+    { id: 'completed', label: '3. Delivered ✓', count: completedOrders.length, colorClass: 'text-emerald-600' },
+    { id: 'total', label: '4. Total Orders', count: orders.length, colorClass: 'text-slate-800' }
   ];
 
   const navItems: NavItem[] = [
     { id: 'new_orders', label: '1. New Incoming Orders', icon: Clock, badge: newOrders.length > 0 ? newOrders.length : undefined },
     { id: 'running_orders', label: '2. Running Orders', icon: RefreshCw, badge: runningOrders.length > 0 ? runningOrders.length : undefined },
-    { id: 'production_line', label: '3. Production Line Pipeline', icon: Factory, badge: productionLineOrders.length },
-    { id: 'skd_line', label: '4. Raw Material / SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
+    { id: 'production_line', label: '3. Production Line', icon: Factory, badge: productionLineOrders.length },
+    { id: 'skd_line', label: '4. SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
     { id: 'completed', label: '5. Completed Deliveries', icon: CheckCircle2, badge: completedOrders.length },
     { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: orders.length },
     { id: 'order_search', label: 'Universal Order Search', icon: Search }
@@ -461,10 +459,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           stages={[
             { id: 'new_orders', label: '1. New Incoming Orders', count: newOrders.length },
             { id: 'running_orders', label: '2. Running Orders', count: runningOrders.length },
-            { id: 'production_line', label: '3. Production Line Pipeline', count: productionLineOrders.length },
-            { id: 'skd_line', label: '4. Raw Material / SKD Pipeline', count: skdLineOrders.length },
-            { id: 'completed', label: '5. Completed Deliveries', count: completedOrders.length },
-            { id: 'all_orders', label: '6. All Factory Orders', count: orders.length }
+            { id: 'completed', label: '3. Completed Deliveries', count: completedOrders.length },
+            { id: 'all_orders', label: '4. All Factory Orders', count: orders.length }
           ]}
           activeStageId={activeNavTab}
           onSelectStage={(s) => setActiveNavTab(s)}
