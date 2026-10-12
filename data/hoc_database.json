@@ -4311,14 +4311,14 @@
   },
   "enquiries": [],
   "admin": {
-    "passwordHash": "3467fdb0b0f10064c2e6e55f5f78171ce22532a1b67d79cf0961a69548714cb8",
+    "passwordHash": "91bbe0c5de5e81923dd1ca8442256f51796268a03595e9ff4a709f45687f8e38",
     "email": "lactoenterprise2016@gmail.com",
     "mobile": "6356771469",
     "resetOtp": {
       "expiresAt": 1790586601602,
       "code": "300634"
     },
-    "username": "admin"
+    "username": "admin@hoc"
   },
   "salesReps": [
     {
@@ -4815,6 +4815,26 @@
   "otpLogs": [],
   "auditLogs": [
     {
+      "id": "audit-1791821794006-448",
+      "date": "12/10/2026",
+      "time": "09:46 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "ADMIN_ACTION",
+      "details": "Updated member details: Main Administrator (admin@hoc)",
+      "ip": "2409:40c1:10dc:ff5:8000::"
+    },
+    {
+      "id": "audit-1791820011320-595",
+      "date": "12/10/2026",
+      "time": "09:16 pm",
+      "user": "Super Admin",
+      "role": "super_admin",
+      "action": "LOGIN",
+      "details": "Admin Member Login",
+      "ip": "2409:40c1:10dc:ff5:8000::"
+    },
+    {
       "id": "audit-1791625159331-887",
       "date": "10/10/2026",
       "time": "03:09 pm",
@@ -5052,15 +5072,23 @@
     {
       "createdAt": "2026-09-28T07:29:10.334Z",
       "id": "member-admin-1",
-      "passwordHash": "3467fdb0b0f10064c2e6e55f5f78171ce22532a1b67d79cf0961a69548714cb8",
+      "passwordHash": "91bbe0c5de5e81923dd1ca8442256f51796268a03595e9ff4a709f45687f8e38",
       "email": "lactoenterprise2016@gmail.com",
       "mobile": "6356771469",
-      "memberId": "admin",
+      "memberId": "admin@hoc",
       "department": "Executive Administration",
       "role": "MAIN_ADMIN",
       "name": "Main Administrator",
       "status": "active",
-      "plainPassword": "admin123"
+      "plainPassword": "Lacto@2016",
+      "canPlaceDirectFactoryOrder": false,
+      "canPlaceCustomOrder": false,
+      "canViewOrderHistoryTimeline": true,
+      "canEditOrders": false,
+      "monthlyTarget": 30,
+      "monthlyInquiryTarget": 50,
+      "monthlyOrderTarget": 20,
+      "monthlyAmountTarget": 500000
     },
     {
       "memberId": "factory_mgr",

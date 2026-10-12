@@ -35,7 +35,15 @@ import {
   savePersistentMySQLConfig
 } from './server/mysqlConfigStore';
 
-const PORT = process.env.PORT && process.env.PORT !== '8080' ? parseInt(process.env.PORT, 10) : 3000;
+// Port Resolution: Dev server in AI Studio must listen on 3000.
+// In compiled production or when deployed to Cloud/Hostinger, bind to process.env.PORT.
+const isRunningCompiledBundle = typeof __filename !== 'undefined' && __filename.endsWith('server.cjs');
+const isProductionMode = process.env.NODE_ENV === 'production' || isRunningCompiledBundle;
+
+const PORT = isProductionMode && process.env.PORT 
+  ? parseInt(process.env.PORT, 10) 
+  : (process.env.PORT && process.env.PORT !== '8080' ? parseInt(process.env.PORT, 10) : 3000);
+
 const app = express();
 
 // Enterprise Security Headers Firewall & Transmission Protection
@@ -1703,34 +1711,69 @@ async function start() {
     console.warn('[PWA] Startup icon validation warning:', pwaBootErr);
   }
 
-  if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-    app.use('*', async (req: Request, res: Response, next: NextFunction) => {
-      // Don't intercept API routes
-      if (req.originalUrl.startsWith('/api/')) {
-        return next();
-      }
-      try {
-        const indexPath = path.resolve(process.cwd(), 'index.html');
-        let template = fs.readFileSync(indexPath, 'utf-8');
-        template = await vite.transformIndexHtml(req.originalUrl, template);
-        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(template);
-      } catch (e: any) {
-        if (vite) vite.ssrFixStacktrace(e);
-        next(e);
-      }
-    });
-  } else {
+  // Determine production mode: either explicit NODE_ENV, running compiled bundle, or dist exists without tsx
+  const isProd = process.env.NODE_ENV === 'production' || 
+                 isRunningCompiledBundle || 
+                 (fs.existsSync(path.join(process.cwd(), 'dist', 'index.html')) && !process.env.npm_lifecycle_event?.includes('dev'));
+
+  function serveStaticDist() {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (req: Request, res: Response) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+    if (fs.existsSync(distPath)) {
+      app.use(express.static(distPath));
+      app.get('*', (req: Request, res: Response, next: NextFunction) => {
+        if (req.originalUrl.startsWith('/api/')) return next();
+        const indexPath = path.join(distPath, 'index.html');
+        if (fs.existsSync(indexPath)) {
+          return res.sendFile(indexPath);
+        }
+        res.status(404).send('Application index.html not found in dist/. Please run npm run build.');
+      });
+    } else {
+      app.get('*', (req: Request, res: Response, next: NextFunction) => {
+        if (req.originalUrl.startsWith('/api/')) return next();
+        res.status(503).send('Application build not found in dist/. Please run npm run build.');
+      });
+    }
   }
+
+  if (!isProd && process.env.NODE_ENV !== 'production') {
+    try {
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+      app.use('*', async (req: Request, res: Response, next: NextFunction) => {
+        // Don't intercept API routes
+        if (req.originalUrl.startsWith('/api/')) {
+          return next();
+        }
+        try {
+          const indexPath = path.resolve(process.cwd(), 'index.html');
+          let template = fs.readFileSync(indexPath, 'utf-8');
+          template = await vite.transformIndexHtml(req.originalUrl, template);
+          res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(template);
+        } catch (e: any) {
+          if (vite) vite.ssrFixStacktrace(e);
+          next(e);
+        }
+      });
+    } catch (viteErr) {
+      console.warn('[Vite Dev Server] Could not initialize Vite middlewares, falling back to dist static files:', viteErr);
+      serveStaticDist();
+    }
+  } else {
+    serveStaticDist();
+  }
+
+  // Crash-proof error handlers to avoid 503 drops
+  process.on('uncaughtException', (err) => {
+    console.error('[Process] Caught uncaughtException:', err?.message || err);
+  });
+
+  process.on('unhandledRejection', (reason) => {
+    console.warn('[Process] Caught unhandledRejection:', reason);
+  });
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`HOC Lighting Solution server active on http://0.0.0.0:${PORT}`);
