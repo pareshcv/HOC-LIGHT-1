@@ -203,65 +203,102 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [activeGalleryProduct, setActiveGalleryProduct] = useState<Product | null>(null);
   const [activeGalleryIndex, setActiveGalleryIndex] = useState<number>(0);
 
-  // Fetch remote data from server on mount
-  useEffect(() => {
-    const syncData = async () => {
-      try {
-        const [prodRes, catRes, setRes, enqRes] = await Promise.allSettled([
-          fetch('/api/products').then(r => r.ok ? r.json() : null),
-          fetch('/api/categories').then(r => r.ok ? r.json() : null),
-          fetch('/api/settings').then(r => r.ok ? r.json() : null),
-          fetch('/api/enquiries').then(r => r.ok ? r.json() : null),
-        ]);
+  const lastKnownRevisionRef = React.useRef<number>(0);
+  const [realtimeConnected, setRealtimeConnected] = useState<boolean>(true);
 
-        if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
-          setProducts(prodRes.value);
-          localStorage.setItem('hoc_products', JSON.stringify(prodRes.value));
-        }
-        if (catRes.status === 'fulfilled' && catRes.value && catRes.value.length > 0) {
-          setCategories(catRes.value);
-          localStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
-        }
-        if (setRes.status === 'fulfilled' && setRes.value) {
-          const remoteSettings = { ...setRes.value };
-          if (remoteSettings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
-            remoteSettings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
-          }
-          if (remoteSettings.heroExploreBtnText === 'Explore All 36+ Products') {
-            remoteSettings.heroExploreBtnText = 'Explore All Products';
-          }
-          if (!remoteSettings.whatsappTemplate || remoteSettings.whatsappTemplate.includes('I am interested in inquiry for:') || remoteSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
-            remoteSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
-          }
-          setSettings(remoteSettings);
-          localStorage.setItem('hoc_settings', JSON.stringify(remoteSettings));
-        }
-        if (enqRes.status === 'fulfilled' && enqRes.value) {
-          setEnquiries(enqRes.value);
-          localStorage.setItem('hoc_enquiries', JSON.stringify(enqRes.value));
-        }
-      } catch (err) {
-        console.warn('API sync fallback to local store:', err);
+  // Fetch remote data from server
+  const fetchRemoteData = useCallback(async () => {
+    try {
+      const [prodRes, catRes, setRes, enqRes] = await Promise.allSettled([
+        fetch('/api/products').then(r => r.ok ? r.json() : null),
+        fetch('/api/categories').then(r => r.ok ? r.json() : null),
+        fetch('/api/settings').then(r => r.ok ? r.json() : null),
+        fetch('/api/enquiries').then(r => r.ok ? r.json() : null),
+      ]);
+
+      if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
+        setProducts(prodRes.value);
+        safeLocalStorage.setItem('hoc_products', JSON.stringify(prodRes.value));
       }
-    };
-    syncData();
+      if (catRes.status === 'fulfilled' && catRes.value && catRes.value.length > 0) {
+        setCategories(catRes.value);
+        safeLocalStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
+      }
+      if (setRes.status === 'fulfilled' && setRes.value) {
+        const remoteSettings = { ...setRes.value };
+        if (remoteSettings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
+          remoteSettings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+        }
+        if (remoteSettings.heroExploreBtnText === 'Explore All 36+ Products') {
+          remoteSettings.heroExploreBtnText = 'Explore All Products';
+        }
+        if (!remoteSettings.whatsappTemplate || remoteSettings.whatsappTemplate.includes('I am interested in inquiry for:') || remoteSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
+          remoteSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
+        }
+        setSettings(remoteSettings);
+        safeLocalStorage.setItem('hoc_settings', JSON.stringify(remoteSettings));
+      }
+      if (enqRes.status === 'fulfilled' && enqRes.value) {
+        setEnquiries(enqRes.value);
+        safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(enqRes.value));
+      }
+    } catch (err) {
+      console.warn('API sync fallback to local store:', err);
+    }
   }, []);
 
-  // Save to localStorage whenever local states update
+  // Initial load
   useEffect(() => {
-    localStorage.setItem('hoc_products', JSON.stringify(products));
+    fetchRemoteData();
+  }, [fetchRemoteData]);
+
+  // Real-Time Sync Poller: Checks server database revision every 3 seconds
+  // If another admin, manager, or customer makes a change, updates arrive instantaneously across all devices
+  useEffect(() => {
+    const checkDbVersion = async () => {
+      try {
+        const res = await fetch('/api/db-version');
+        if (res.ok) {
+          const data = await res.json();
+          setRealtimeConnected(true);
+          if (data.revision && data.revision > lastKnownRevisionRef.current) {
+            // First run: just initialize the reference revision
+            if (lastKnownRevisionRef.current === 0) {
+              lastKnownRevisionRef.current = data.revision;
+            } else {
+              // Server has new revision! Sync latest records immediately
+              console.log(`[Real-Time Sync] Newer server database revision detected (${data.revision} > ${lastKnownRevisionRef.current}). Syncing instant updates...`);
+              lastKnownRevisionRef.current = data.revision;
+              await fetchRemoteData();
+            }
+          }
+        }
+      } catch (e) {
+        // network silent fallback
+      }
+    };
+
+    // Initial check
+    checkDbVersion();
+    const interval = setInterval(checkDbVersion, 3500);
+    return () => clearInterval(interval);
+  }, [fetchRemoteData]);
+
+  // Save to safeLocalStorage whenever local states update
+  useEffect(() => {
+    safeLocalStorage.setItem('hoc_products', JSON.stringify(products));
   }, [products]);
 
   useEffect(() => {
-    localStorage.setItem('hoc_categories', JSON.stringify(categories));
+    safeLocalStorage.setItem('hoc_categories', JSON.stringify(categories));
   }, [categories]);
 
   useEffect(() => {
-    localStorage.setItem('hoc_settings', JSON.stringify(settings));
+    safeLocalStorage.setItem('hoc_settings', JSON.stringify(settings));
   }, [settings]);
 
   useEffect(() => {
-    localStorage.setItem('hoc_enquiries', JSON.stringify(enquiries));
+    safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(enquiries));
   }, [enquiries]);
 
   // Global Enquiry Modal

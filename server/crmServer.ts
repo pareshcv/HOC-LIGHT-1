@@ -30,6 +30,7 @@ import {
   ComprehensiveCompatibilityLogic
 } from '../src/types';
 import { syncDocToFirestore } from './firestoreSync';
+import { syncSingleOrderToMySQL, syncSingleMemberToMySQL } from './mysqlAdapter';
 
 export interface AppNotificationRecord {
   id: string;
@@ -4610,6 +4611,8 @@ export function createCrmRouter(
 
     logAudit(db, customer.username, 'customer', 'ORDER_PLACED', `Order request ${newOrder.id} placed by ${customer.shopName} (${customer.fullName}) routed to ${assignedRep.name}`, getClientIp(req));
     saveDatabase(db);
+    // Instant real-time sync of order to Hostinger MySQL
+    syncSingleOrderToMySQL(newOrder).catch(() => {});
 
     // Format WhatsApp summary
     const itemDetails = items.map((it, idx) => 

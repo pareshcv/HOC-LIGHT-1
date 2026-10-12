@@ -24,7 +24,10 @@ import {
   saveToMySQL, 
   loadFromMySQL, 
   initMySQLPool,
-  getMySQLStatusInfo
+  getMySQLStatusInfo,
+  syncSingleProductToMySQL,
+  deleteProductFromMySQL,
+  syncSingleEnquiryToMySQL
 } from './server/mysqlAdapter';
 
 const PORT = process.env.PORT && process.env.PORT !== '8080' ? parseInt(process.env.PORT, 10) : 3000;
@@ -354,6 +357,17 @@ function getDatabase(): DatabaseSchema {
   return initialized as any;
 }
 
+// Real-Time Database Revision Counter & Timestamp
+let dbRevision = 1;
+let dbLastModified = new Date().toISOString();
+
+export function getDbRevisionInfo() {
+  return {
+    revision: dbRevision,
+    lastModified: dbLastModified
+  };
+}
+
 function saveDatabase(db: DatabaseSchema) {
   try {
     if (!fs.existsSync(DB_DIR)) {
@@ -364,13 +378,19 @@ function saveDatabase(db: DatabaseSchema) {
     }
     fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
     
-    // Save to Hostinger MySQL Database if configured
+    // Increment real-time revision
+    dbRevision++;
+    dbLastModified = new Date().toISOString();
+
+    // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
       saveToMySQL('hoc_app_db', db).then(success => {
         if (success) {
-          console.log('[Hostinger MySQL] Successfully synced database state to Hostinger MySQL');
+          console.log(`[Hostinger MySQL Real-Time] Synced database revision ${dbRevision} to Hostinger MySQL`);
         }
-      }).catch(() => {});
+      }).catch(err => {
+        console.warn('[Hostinger MySQL Real-Time] Background save error:', err?.message || err);
+      });
     }
 
     // Asynchronously synchronize changes to Firestore permanent cloud storage
@@ -514,9 +534,20 @@ app.post('/api/admin/firestore-sync', requireAdminAuth, async (req: Request, res
   }
 });
 
-// Health
+// Health & Real-Time Sync Status
 app.get('/api/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
+});
+
+// Real-Time Database Revision Check (for instant multi-tab & multi-user live synchronization)
+app.get('/api/db-version', (req: Request, res: Response) => {
+  const mysqlStatus = getMySQLStatusInfo();
+  res.json({
+    revision: dbRevision,
+    lastModified: dbLastModified,
+    mySqlConnected: !!mysqlStatus.connected,
+    mySqlConfigured: isMySQLConfigured()
+  });
 });
 
 // Products
@@ -637,6 +668,8 @@ app.post('/api/products', requireAdminAuth, (req: Request, res: Response) => {
 
   db.products.push(newProduct);
   saveDatabase(db);
+  // Persist immediately to Hostinger MySQL table
+  syncSingleProductToMySQL(newProduct).catch(() => {});
   // Persist directly to Firestore collection
   syncDocToFirestore('products', newProduct.id, newProduct).catch(err => {
     console.error('[FirestoreSync] Error syncing new product to cloud:', err);
@@ -675,6 +708,8 @@ app.put('/api/products/:id', requireAdminAuth, (req: Request, res: Response, nex
   };
 
   saveDatabase(db);
+  // Persist immediately to Hostinger MySQL table
+  syncSingleProductToMySQL(db.products[index]).catch(() => {});
   // Persist directly to Firestore collection
   syncDocToFirestore('products', id, db.products[index]).catch(err => {
     console.error('[FirestoreSync] Error syncing updated product to cloud:', err);
@@ -697,6 +732,7 @@ app.delete('/api/products/:id', requireAdminAuth, (req: Request, res: Response, 
   }
 
   saveDatabase(db);
+  deleteProductFromMySQL(id).catch(() => {});
   deleteDocFromFirestore('products', id).catch(() => {});
   res.json({ success: true, message: 'Product deleted successfully' });
 });
@@ -1188,6 +1224,9 @@ app.post('/api/enquiries', (req: Request, res: Response) => {
   }
 
   saveDatabase(db);
+  // Persist directly to Hostinger MySQL enquiries table
+  syncSingleEnquiryToMySQL(newEnquiry).catch(() => {});
+
   res.status(201).json(newEnquiry);
 });
 

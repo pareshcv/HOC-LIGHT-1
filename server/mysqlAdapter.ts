@@ -546,14 +546,163 @@ export async function saveToMySQL(key: string, value: any): Promise<boolean> {
 
     // If saving the main app database, sync relational tables automatically
     if ((key === 'hoc_app_db' || key === 'database') && value && typeof value === 'object') {
-      syncRelationalTables(value, currentPool).catch(e => {
-        console.error('[Hostinger MySQL] Background relational table sync error:', e);
-      });
+      await syncRelationalTables(value, currentPool);
     }
 
     return true;
   } catch (error) {
     console.error(`[Hostinger MySQL] Error saving key "${key}":`, error);
+    return false;
+  }
+}
+
+export async function syncSingleProductToMySQL(p: any): Promise<boolean> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool || !p || !p.id) return false;
+  try {
+    await currentPool.execute(
+      `INSERT INTO products (id, model_number, name, category_id, category_name, wattage, price, status, main_image, data_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         model_number = VALUES(model_number),
+         name = VALUES(name),
+         category_id = VALUES(category_id),
+         category_name = VALUES(category_name),
+         wattage = VALUES(wattage),
+         price = VALUES(price),
+         status = VALUES(status),
+         main_image = VALUES(main_image),
+         data_json = VALUES(data_json)`,
+      [
+        String(p.id),
+        p.modelNumber || '',
+        p.name || '',
+        p.categoryId || '',
+        p.categoryName || '',
+        p.wattage || '',
+        Number(p.price || p.mrpPrice || 0),
+        p.status || 'active',
+        p.mainImage || '',
+        JSON.stringify(p)
+      ]
+    );
+    console.log(`[Hostinger MySQL Real-Time] Synced product ${p.id} (${p.name || p.modelNumber})`);
+    return true;
+  } catch (e: any) {
+    console.error(`[Hostinger MySQL Real-Time] Failed syncing product ${p.id}:`, e.message);
+    return false;
+  }
+}
+
+export async function deleteProductFromMySQL(id: string): Promise<boolean> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool || !id) return false;
+  try {
+    await currentPool.execute(`DELETE FROM products WHERE id = ?`, [String(id)]);
+    console.log(`[Hostinger MySQL Real-Time] Deleted product ${id}`);
+    return true;
+  } catch (e: any) {
+    console.error(`[Hostinger MySQL Real-Time] Failed deleting product ${id}:`, e.message);
+    return false;
+  }
+}
+
+export async function syncSingleOrderToMySQL(o: any): Promise<boolean> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool || !o || !o.id) return false;
+  try {
+    await currentPool.execute(
+      `INSERT INTO orders (id, customer_id, shop_name, mobile, status, total_amount, total_items, data_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         customer_id = VALUES(customer_id),
+         shop_name = VALUES(shop_name),
+         mobile = VALUES(mobile),
+         status = VALUES(status),
+         total_amount = VALUES(total_amount),
+         total_items = VALUES(total_items),
+         data_json = VALUES(data_json)`,
+      [
+        String(o.id),
+        o.customerId || '',
+        o.shopName || '',
+        o.mobile || '',
+        o.status || 'PENDING',
+        Number(o.totalAmount || 0),
+        Number(o.totalItems || (o.items ? o.items.length : 0)),
+        JSON.stringify(o)
+      ]
+    );
+    console.log(`[Hostinger MySQL Real-Time] Synced order ${o.id} (${o.status})`);
+    return true;
+  } catch (e: any) {
+    console.error(`[Hostinger MySQL Real-Time] Failed syncing order ${o.id}:`, e.message);
+    return false;
+  }
+}
+
+export async function syncSingleEnquiryToMySQL(e: any): Promise<boolean> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool || !e || !e.id) return false;
+  try {
+    await currentPool.execute(
+      `INSERT INTO enquiries (id, customer_name, mobile, email, shop_name, status, data_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         customer_name = VALUES(customer_name),
+         mobile = VALUES(mobile),
+         email = VALUES(email),
+         shop_name = VALUES(shop_name),
+         status = VALUES(status),
+         data_json = VALUES(data_json)`,
+      [
+        String(e.id),
+        e.customerName || e.name || '',
+        e.mobile || '',
+        e.email || '',
+        e.shopName || '',
+        e.status || 'new',
+        JSON.stringify(e)
+      ]
+    );
+    console.log(`[Hostinger MySQL Real-Time] Synced enquiry ${e.id} (${e.customerName})`);
+    return true;
+  } catch (err: any) {
+    console.error(`[Hostinger MySQL Real-Time] Failed syncing enquiry ${e.id}:`, err.message);
+    return false;
+  }
+}
+
+export async function syncSingleMemberToMySQL(m: any): Promise<boolean> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool || !m || !m.id) return false;
+  try {
+    await currentPool.execute(
+      `INSERT INTO members (id, member_id, name, role, mobile, email, status, data_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         member_id = VALUES(member_id),
+         name = VALUES(name),
+         role = VALUES(role),
+         mobile = VALUES(mobile),
+         email = VALUES(email),
+         status = VALUES(status),
+         data_json = VALUES(data_json)`,
+      [
+        String(m.id),
+        m.memberId || '',
+        m.name || '',
+        m.role || '',
+        m.mobile || '',
+        m.email || '',
+        m.status || 'ACTIVE',
+        JSON.stringify(m)
+      ]
+    );
+    console.log(`[Hostinger MySQL Real-Time] Synced member ${m.id} (${m.name} - ${m.role})`);
+    return true;
+  } catch (err: any) {
+    console.error(`[Hostinger MySQL Real-Time] Failed syncing member ${m.id}:`, err.message);
     return false;
   }
 }
