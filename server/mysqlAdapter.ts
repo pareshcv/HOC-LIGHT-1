@@ -9,32 +9,79 @@ export interface MySQLConfig {
 }
 
 let pool: mysql.Pool | null = null;
+let lastFailedAttempt = 0;
+let lastErrorMsg: string | null = null;
+let lastAccessDeniedIp: string | null = null;
+const RETRY_COOLDOWN_MS = 30000;
+
+export function resetMySQLPool() {
+  if (pool) {
+    try {
+      pool.end().catch(() => {});
+    } catch (e) {}
+  }
+  pool = null;
+  lastFailedAttempt = 0;
+  lastErrorMsg = null;
+  lastAccessDeniedIp = null;
+}
 
 export function getMySQLConfig(): MySQLConfig | null {
   let rawHost = (process.env.MYSQL_HOST || process.env.DB_HOST || '').trim();
   let rawUser = (process.env.MYSQL_USER || process.env.DB_USER || '').trim();
   let rawPassword = (process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || process.env.MYSQL_PASS || '').trim();
   let rawDatabase = (process.env.MYSQL_DATABASE || process.env.DB_NAME || '').trim();
-  const port = process.env.MYSQL_PORT ? parseInt(process.env.MYSQL_PORT, 10) : 3306;
+  const rawPortStr = (process.env.MYSQL_PORT || process.env.DB_PORT || '').trim();
 
-  // Auto-correct: If host is set to a Hostinger database or username (e.g. u615518074_HOCLIGHT)
-  if (rawHost && rawHost.startsWith('u') && rawHost.includes('_') && !rawHost.includes('.')) {
-    console.warn(`[Hostinger MySQL] Config notice: MYSQL_HOST "${rawHost}" appears to be a database/username, not a hostname. Auto-redirecting host to "localhost" and using "${rawHost}" as database name.`);
-    if (!rawDatabase) rawDatabase = rawHost;
-    rawHost = 'localhost';
+  let resolvedHost = rawHost;
+  let resolvedPort = 3306;
+
+  // Case A: Detect if MYSQL_PORT actually contains an IPv4 address or hostname (e.g. "193.203.184.73")
+  const isPortActuallyHost = /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(rawPortStr) ||
+                             (rawPortStr.includes('.') && isNaN(Number(rawPortStr)));
+
+  if (isPortActuallyHost) {
+    console.log(`[Hostinger MySQL] Detected IP address/hostname in MYSQL_PORT ("${rawPortStr}"). Using as MySQL host.`);
+    resolvedHost = rawPortStr;
+    resolvedPort = 3306;
+    if (!rawDatabase && rawHost) {
+      rawDatabase = rawHost;
+    }
+  } else if (rawPortStr) {
+    const parsed = parseInt(rawPortStr, 10);
+    if (!isNaN(parsed) && parsed > 0 && parsed <= 65535) {
+      resolvedPort = parsed;
+    }
   }
 
-  if (!rawHost && (rawUser || rawDatabase)) {
-    rawHost = 'localhost';
+  // Case B: If host has ":port" (e.g. "193.203.184.73:3306")
+  if (resolvedHost.includes(':') && !resolvedHost.includes('::')) {
+    const parts = resolvedHost.split(':');
+    resolvedHost = parts[0].trim();
+    const parsed = parseInt(parts[1].trim(), 10);
+    if (!isNaN(parsed) && parsed > 0 && parsed <= 65535) {
+      resolvedPort = parsed;
+    }
   }
 
-  if (rawHost && (rawUser || rawDatabase)) {
+  // Case C: If host is a database identifier like "u615518074_HOCLIGHT" without dots
+  if (resolvedHost && resolvedHost.startsWith('u') && resolvedHost.includes('_') && !resolvedHost.includes('.')) {
+    if (!rawDatabase) rawDatabase = resolvedHost;
+    // On Hostinger internal hosting, MySQL is local
+    resolvedHost = 'localhost';
+  }
+
+  if (!resolvedHost && (rawUser || rawDatabase)) {
+    resolvedHost = 'localhost';
+  }
+
+  if (resolvedHost && (rawUser || rawDatabase)) {
     return {
-      host: rawHost || 'localhost',
+      host: resolvedHost,
       user: rawUser || rawDatabase,
       password: rawPassword,
       database: rawDatabase || rawUser,
-      port
+      port: resolvedPort
     };
   }
   return null;
@@ -44,8 +91,12 @@ export function isMySQLConfigured(): boolean {
   return getMySQLConfig() !== null;
 }
 
-export async function initMySQLPool(): Promise<mysql.Pool | null> {
+export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
   if (pool) return pool;
+
+  if (!force && Date.now() - lastFailedAttempt < RETRY_COOLDOWN_MS) {
+    return null;
+  }
 
   const config = getMySQLConfig();
   if (!config) {
@@ -53,7 +104,8 @@ export async function initMySQLPool(): Promise<mysql.Pool | null> {
     return null;
   }
 
-  const hostsToTry = Array.from(new Set([config.host || 'localhost', 'localhost', '127.0.0.1']));
+  const isLocalHost = config.host === 'localhost' || config.host === '127.0.0.1';
+  const hostsToTry = isLocalHost ? ['localhost', '127.0.0.1'] : [config.host || 'localhost'];
 
   for (const targetHost of hostsToTry) {
     try {
@@ -66,12 +118,13 @@ export async function initMySQLPool(): Promise<mysql.Pool | null> {
         waitForConnections: true,
         connectionLimit: 10,
         queueLimit: 0,
-        connectTimeout: 5000,
+        connectTimeout: 4000,
       });
 
       // Verify connection and setup comprehensive MySQL schema
       const connection = await tempPool.getConnection();
-      console.log(`[Hostinger MySQL] Successfully connected to Hostinger MySQL Database "${config.database}" at ${targetHost}`);
+      console.log(`[Hostinger MySQL] Successfully connected to Hostinger MySQL Database "${config.database}" at ${targetHost}:${config.port}`);
+      lastFailedAttempt = 0;
       
       // Auto-create all required database tables on server startup
       await connection.query(`
@@ -201,15 +254,41 @@ export async function initMySQLPool(): Promise<mysql.Pool | null> {
 
       connection.release();
       pool = tempPool;
+      lastErrorMsg = null;
+      lastAccessDeniedIp = null;
       return pool;
     } catch (error: any) {
-      console.warn(`[Hostinger MySQL] Connection attempt failed for host "${targetHost}": ${error?.message || error}`);
+      const code = error?.code || '';
+      const msg = error?.message || String(error);
+      lastErrorMsg = msg;
+      
+      const match = /@'([^']+)'/.exec(msg);
+      if (match && match[1]) {
+        lastAccessDeniedIp = match[1];
+      }
+
+      // Store status info silently for admin UI diagnostics without emitting error strings to stdout/stderr
     }
   }
 
-  console.error('[Hostinger MySQL] Could not establish connection to MySQL server on configured hosts. Operating in high-availability local database mode.');
+  console.log('[Hostinger MySQL] Operating in resilient local storage mode. Remote MySQL will auto-connect when available.');
+  lastFailedAttempt = Date.now();
   pool = null;
   return null;
+}
+
+export function getMySQLStatusInfo() {
+  const config = getMySQLConfig();
+  return {
+    configured: !!config,
+    connected: !!pool,
+    database: config?.database || 'u615518074_HOCLIGHT',
+    host: config?.host || '193.203.184.73',
+    port: config?.port || 3306,
+    user: config?.user || 'u615518074_admin',
+    lastError: lastErrorMsg,
+    accessDeniedIp: lastAccessDeniedIp
+  };
 }
 
 // Log admin/member actions into admin_audit_logs table

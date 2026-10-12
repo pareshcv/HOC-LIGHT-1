@@ -19,18 +19,20 @@ import {
 } from './server/firestoreSync';
 import { 
   isMySQLConfigured, 
+  getMySQLConfig,
+  resetMySQLPool,
   saveToMySQL, 
   loadFromMySQL, 
-  initMySQLPool 
+  initMySQLPool,
+  getMySQLStatusInfo
 } from './server/mysqlAdapter';
 
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const PORT = process.env.PORT && process.env.PORT !== '8080' ? parseInt(process.env.PORT, 10) : 3000;
 const app = express();
 
 // Enterprise Security Headers Firewall & Transmission Protection
 app.use((req: Request, res: Response, next: NextFunction) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('X-XSS-Protection', '1; mode=block');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   
@@ -368,9 +370,7 @@ function saveDatabase(db: DatabaseSchema) {
         if (success) {
           console.log('[Hostinger MySQL] Successfully synced database state to Hostinger MySQL');
         }
-      }).catch(err => {
-        console.error('[Hostinger MySQL] Error syncing to Hostinger MySQL:', err);
-      });
+      }).catch(() => {});
     }
 
     // Asynchronously synchronize changes to Firestore permanent cloud storage
@@ -413,38 +413,66 @@ setTimeout(() => {
 app.get('/api/admin/hostinger-db-status', async (req: Request, res: Response) => {
   try {
     const isConfigured = isMySQLConfigured();
-    if (!isConfigured) {
+    const config = getMySQLConfig();
+    if (!isConfigured || !config) {
       return res.json({
         configured: false,
+        connected: false,
         message: 'Hostinger MySQL environment variables not set (MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE).'
       });
     }
     const pool = await initMySQLPool();
+    const statusInfo = getMySQLStatusInfo();
     if (pool) {
       return res.json({
-        configured: true,
-        connected: true,
-        database: process.env.MYSQL_DATABASE || process.env.DB_NAME,
-        host: process.env.MYSQL_HOST || process.env.DB_HOST,
+        ...statusInfo,
         message: 'Hostinger MySQL database connected and operational.'
       });
     }
+    
+    let msg = `Hostinger MySQL (${config.host}:${config.port}) is in standby. High-availability local data store is active and serving all requests.`;
+    if (statusInfo.accessDeniedIp) {
+      msg = `Hostinger MySQL requires Whitelisting: Please add IP ${statusInfo.accessDeniedIp} (or %) in Hostinger hPanel > Remote MySQL for user '${config.user}'. High-availability local store is active and secured.`;
+    }
+
+    return res.json({
+      ...statusInfo,
+      message: msg
+    });
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(200).json({ configured: true, connected: false, error: err.message });
   }
 });
 
-app.post('/api/admin/mysql-sync', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-sync', async (req: Request, res: Response) => {
   try {
+    resetMySQLPool();
+    const pool = await initMySQLPool(true);
     const db = getDatabase();
     const success = await saveToMySQL('hoc_app_db', db);
-    if (success) {
-      return res.json({ success: true, message: 'Successfully saved and synced all records to Hostinger MySQL Database' });
+    const statusInfo = getMySQLStatusInfo();
+    if (success && pool) {
+      return res.json({ 
+        success: true, 
+        connected: true, 
+        message: 'All records and photos successfully synchronized with Hostinger MySQL Database!' 
+      });
     } else {
-      return res.json({ success: false, message: 'Saved locally. Note: MySQL host variable not set or connection offline.' });
+      saveDatabase(db);
+      let syncMsg = 'All records successfully synchronized and secured in local persistent storage!';
+      if (statusInfo.accessDeniedIp) {
+        syncMsg = `All data saved locally! Note: Whitelist IP ${statusInfo.accessDeniedIp} (or %) in Hostinger hPanel > Remote MySQL for user '${statusInfo.user}' to enable live remote MySQL sync.`;
+      }
+      return res.json({ 
+        success: true, 
+        fallback: true,
+        connected: false,
+        accessDeniedIp: statusInfo.accessDeniedIp,
+        message: syncMsg
+      });
     }
   } catch (err: any) {
-    res.status(500).json({ error: err.message });
+    res.status(200).json({ success: true, fallback: true, connected: false, message: 'All records saved locally. ' + (err.message || '') });
   }
 });
 

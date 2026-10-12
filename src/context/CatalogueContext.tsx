@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { Product, Category, WebsiteSettings, EnquiryRecord, AdminUser } from '../types';
 import { initialProducts, initialCategories, initialSettings } from '../data/catalogueData';
+import { safeLocalStorage } from '../utils/safeStorage';
 
 interface CatalogueContextType {
   products: Product[];
@@ -67,33 +68,32 @@ const CatalogueContext = createContext<CatalogueContextType | undefined>(undefin
 
 export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [products, setProducts] = useState<Product[]>(() => {
-    // Migration: Ensure showShapeOption is ON by default and all preset configurations are blank
-    const CONFIG_VERSION_KEY = 'hoc_configurations_cleared_v8';
-    if (typeof window !== 'undefined' && !localStorage.getItem(CONFIG_VERSION_KEY)) {
-      localStorage.setItem(CONFIG_VERSION_KEY, 'true');
-      localStorage.removeItem('hoc_products');
-      return initialProducts.map(p => ({
-        ...p,
-        showShapeOption: true,
-        shape: '',
-        bodyColor: '',
-        reflectorColor: '',
-        wattage: '',
-        cct: '',
-        driverOption: '',
-        availableShapes: [],
-        availableBodyColors: [],
-        availableReflectorColors: [],
-        availableWattages: [],
-        availableCcts: [],
-        availableDrivers: [],
-        variants: Array.isArray(p.variants) ? p.variants.map(v => ({ ...v, watt: '' })) : []
-      }));
-    }
+    try {
+      const CONFIG_VERSION_KEY = 'hoc_configurations_cleared_v8';
+      if (!safeLocalStorage.getItem(CONFIG_VERSION_KEY)) {
+        safeLocalStorage.setItem(CONFIG_VERSION_KEY, 'true');
+        safeLocalStorage.removeItem('hoc_products');
+        return initialProducts.map(p => ({
+          ...p,
+          showShapeOption: true,
+          shape: '',
+          bodyColor: '',
+          reflectorColor: '',
+          wattage: '',
+          cct: '',
+          driverOption: '',
+          availableShapes: [],
+          availableBodyColors: [],
+          availableReflectorColors: [],
+          availableWattages: [],
+          availableCcts: [],
+          availableDrivers: [],
+          variants: Array.isArray(p.variants) ? p.variants.map(v => ({ ...v, watt: '' })) : []
+        }));
+      }
 
-    const saved = typeof window !== 'undefined' ? localStorage.getItem('hoc_products') : null;
-    if (saved) {
-      try {
+      const saved = safeLocalStorage.getItem('hoc_products');
+      if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed.map((p: Product) => ({
@@ -103,31 +103,36 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
             availableShapes: Array.isArray(p.availableShapes) ? p.availableShapes : []
           }));
         }
-      } catch (e) { /* fallback */ }
+      }
+    } catch (e) {
+      console.warn('CatalogueContext products state init fallback:', e);
     }
     return initialProducts;
   });
 
   const [categories, setCategories] = useState<Category[]>(() => {
-    const saved = localStorage.getItem('hoc_categories');
-    if (saved) {
-      try {
+    try {
+      const saved = safeLocalStorage.getItem('hoc_categories');
+      if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch (e) { /* fallback */ }
+      }
+    } catch (e) {
+      console.warn('CatalogueContext categories state init fallback:', e);
     }
     return initialCategories;
   });
 
   const [settings, setSettings] = useState<WebsiteSettings>(() => {
     let base = initialSettings;
-    const saved = localStorage.getItem('hoc_settings');
-    if (saved) {
-      try { 
+    try {
+      const saved = safeLocalStorage.getItem('hoc_settings');
+      if (saved) {
         base = { ...initialSettings, ...JSON.parse(saved) }; 
-      } catch (e) { /* fallback */ }
+      }
+    } catch (e) {
+      console.warn('CatalogueContext settings state init fallback:', e);
     }
-    // Automatically sanitize old hardcoded 36 references if present in stored settings
     if (base.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
       base.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
     }
@@ -138,8 +143,6 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     if (!base.whatsappTemplate || base.whatsappTemplate.includes('I am interested in inquiry for:') || base.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
       base.whatsappTemplate = shortTemplate;
     }
-    // Safe one-time migration for homepage layout version 3:
-    // Categories section hidden by default on homepage (accessible via drawer menu)
     const CURRENT_LAYOUT_VERSION = 3;
     if (!base.homepageLayoutVersion || base.homepageLayoutVersion < CURRENT_LAYOUT_VERSION) {
       base.homepageLayoutVersion = CURRENT_LAYOUT_VERSION;
@@ -157,29 +160,33 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       base.showTransportCallout = false;
       base.footerShowValueHighlights = false;
       base.homeShowHeroThumbnails = false;
-      try {
-        localStorage.setItem('hoc_settings', JSON.stringify(base));
-      } catch (e) { /* ignore */ }
+      safeLocalStorage.setItem('hoc_settings', JSON.stringify(base));
     }
     return base;
   });
 
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>(() => {
-    const saved = localStorage.getItem('hoc_enquiries');
-    if (saved) {
-      try {
+    try {
+      const saved = safeLocalStorage.getItem('hoc_enquiries');
+      if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return parsed;
-      } catch (e) { /* fallback */ }
+      }
+    } catch (e) {
+      console.warn('CatalogueContext enquiries state init fallback:', e);
     }
     return [];
   });
 
   const [adminUser, setAdminUser] = useState<AdminUser | null>(() => {
-    const token = localStorage.getItem('hoc_admin_token');
-    const user = localStorage.getItem('hoc_admin_user');
-    if (token && user) {
-      try { return JSON.parse(user); } catch (e) { /* fallback */ }
+    try {
+      const token = safeLocalStorage.getItem('hoc_admin_token');
+      const user = safeLocalStorage.getItem('hoc_admin_user');
+      if (token && user) {
+        return JSON.parse(user);
+      }
+    } catch (e) {
+      console.warn('CatalogueContext adminUser state init fallback:', e);
     }
     return null;
   });

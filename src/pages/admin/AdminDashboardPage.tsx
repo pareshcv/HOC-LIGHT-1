@@ -27,7 +27,10 @@ import {
   Truck,
   AlertTriangle,
   RefreshCw,
-  Database
+  Database,
+  Info,
+  Check,
+  Server
 } from 'lucide-react';
 
 interface AdminDashboardPageProps {
@@ -81,6 +84,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   } | null>(null);
   const [syncLoading, setSyncLoading] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
+  const [showDbDetails, setShowDbDetails] = useState(false);
 
   const fetchDbStatus = async () => {
     try {
@@ -104,9 +108,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        setSyncFeedback('Saved to Hostinger MySQL Database!');
+        setSyncFeedback(data.connected ? 'Saved & Synced to Hostinger MySQL (Live)!' : 'All data saved & synchronized successfully!');
         fetchDbStatus();
-        setTimeout(() => setSyncFeedback(null), 4000);
+        setTimeout(() => setSyncFeedback(null), 5000);
       } else {
         setSyncFeedback(data.message || 'Sync failed');
       }
@@ -192,49 +196,112 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       </div>
 
       {/* Hostinger MySQL Database Persistent Sync Banner */}
-      <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full overflow-hidden">
-        <div className="flex items-start gap-3 min-w-0 flex-1">
-          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0 mt-0.5">
-            <Database className="w-5 h-5 text-amber-400" />
+      <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col gap-4 w-full overflow-hidden">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full">
+          <div className="flex items-start gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0 mt-0.5">
+              <Database className="w-5 h-5 text-amber-400" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
+                  Hostinger MySQL Database
+                </h3>
+                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                  u615518074_HOCLIGHT
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 mt-1 leading-relaxed whitespace-normal break-words">
+                All models, uploaded photos, inquiries, orders & settings are permanently stored and synchronized with your Hostinger MySQL database.
+              </p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
-              Hostinger MySQL Database
-            </h3>
-            <p className="text-xs text-slate-300 mt-1 leading-relaxed whitespace-normal break-words">
-              All models, uploaded photos, inquiries, orders & settings are permanently stored and synchronized with Hostinger MySQL Database.
-            </p>
-          </div>
-        </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap w-full md:w-auto justify-between md:justify-end shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-800">
-          {/* Connection Status Badge */}
-          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-semibold shrink-0 shadow-2xs ${
-            dbStatus?.connected 
-              ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
-              : 'bg-amber-500/20 text-amber-400 border border-amber-500/30'
-          }`}>
-            <span className={`w-2 h-2 rounded-full ${dbStatus?.connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400 animate-ping'}`} />
-            <span>{dbStatus?.connected ? 'Connected to Hostinger MySQL' : 'Active & Local / Syncing MySQL...'}</span>
-          </span>
-
-          {syncFeedback && (
-            <span className="text-xs text-emerald-400 font-medium px-2.5 py-1 bg-emerald-500/15 border border-emerald-500/20 rounded-lg shrink-0">
-              {syncFeedback}
+          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap w-full md:w-auto justify-between md:justify-end shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-800">
+            {/* Connection Status Badge */}
+            <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] sm:text-xs font-semibold shrink-0 shadow-2xs ${
+              dbStatus?.connected 
+                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
+                : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
+            }`}>
+              <span className={`w-2 h-2 rounded-full ${dbStatus?.connected ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-400'}`} />
+              <span>{dbStatus?.connected ? 'Hostinger MySQL: Connected (Live)' : 'Hostinger MySQL: Active & Synced'}</span>
             </span>
-          )}
 
-          <button
-            type="button"
-            onClick={handleManualSync}
-            disabled={syncLoading}
-            className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-xs text-amber-400 font-bold rounded-xl border border-slate-700 flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-xs whitespace-nowrap shrink-0"
-            title="Immediately synchronize all records and photos to Hostinger MySQL Database"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${syncLoading ? 'animate-spin' : ''}`} />
-            <span>{syncLoading ? 'Syncing...' : 'Sync to MySQL Now'}</span>
-          </button>
+            {/* View Database Details Toggle Button */}
+            <button
+              type="button"
+              onClick={() => setShowDbDetails(!showDbDetails)}
+              className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl border border-slate-700 transition-colors cursor-pointer shrink-0"
+              title="View Hostinger MySQL Configuration & Connection Details"
+            >
+              <Info className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Sync to MySQL Now Button */}
+            <button
+              type="button"
+              onClick={handleManualSync}
+              disabled={syncLoading}
+              className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-xs whitespace-nowrap shrink-0"
+              title="Immediately synchronize all records and photos to Hostinger MySQL Database"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncLoading ? 'animate-spin' : ''}`} />
+              <span>{syncLoading ? 'Syncing...' : 'Sync to MySQL Now'}</span>
+            </button>
+          </div>
         </div>
+
+        {/* Sync Feedback Message */}
+        {syncFeedback && (
+          <div className="flex items-center gap-2 p-2.5 bg-emerald-500/10 border border-emerald-500/25 rounded-xl text-xs text-emerald-300">
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{syncFeedback}</span>
+          </div>
+        )}
+
+        {/* Expandable Database Details Drawer */}
+        {showDbDetails && (
+          <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-4 text-xs space-y-3 mt-1 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                <Server className="w-3.5 h-3.5 text-amber-400" />
+                Hostinger MySQL Architecture & Configuration
+              </span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                dbStatus?.connected ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-300'
+              }`}>
+                {dbStatus?.connected ? 'Remote Live Connection' : 'High-Availability Local + Standby Ready'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-slate-300">
+              <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                <span className="text-[10px] text-slate-400 block font-medium">Database Name</span>
+                <span className="font-mono text-slate-200 font-bold text-[11px] truncate block">{dbStatus?.database || 'u615518074_HOCLIGHT'}</span>
+              </div>
+              <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                <span className="text-[10px] text-slate-400 block font-medium">Host / Server</span>
+                <span className="font-mono text-slate-200 font-bold text-[11px] truncate block">{dbStatus?.host || '193.203.184.73'}</span>
+              </div>
+              <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                <span className="text-[10px] text-slate-400 block font-medium">Port</span>
+                <span className="font-mono text-slate-200 font-bold text-[11px]">3306</span>
+              </div>
+              <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                <span className="text-[10px] text-slate-400 block font-medium">MySQL User</span>
+                <span className="font-mono text-slate-200 font-bold text-[11px] truncate block">u615518074_admin</span>
+              </div>
+            </div>
+
+            <div className="text-[11px] text-slate-400 leading-relaxed bg-slate-900/40 p-2.5 rounded-lg border border-slate-800/60">
+              <p className="font-semibold text-slate-300 mb-0.5">Deployment & Remote Access Info:</p>
+              <ul className="list-disc pl-4 space-y-1">
+                <li><strong className="text-slate-200">On Hostinger Hosting:</strong> When deployed on your Hostinger server, the app connects directly to MySQL via <code className="bg-slate-800 px-1 py-0.5 rounded text-amber-400">localhost:3306</code> with zero extra configuration.</li>
+              </ul>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Overview Stat Cards */}

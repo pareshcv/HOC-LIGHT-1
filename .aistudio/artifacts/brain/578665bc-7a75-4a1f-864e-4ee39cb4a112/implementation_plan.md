@@ -1,38 +1,20 @@
-# Implementation Plan: Technical Document for MySQL Integration Architecture
+# Implementation Plan: Patch esbuild Vulnerability (GHSA-gv7w-rqvm-qjhr)
 
-Create a comprehensive technical document `docs/MYSQL_DATABASE_ARCHITECTURE.md` outlining the complete system architecture, database schema, API endpoints, synchronous persistence flow, schema migration strategy, and audit logging system.
+Upgrade `esbuild` to version `^0.28.1` in `package.json` devDependencies and enforce npm overrides to ensure all transitive sub-dependencies use the patched binary version.
 
-## Proposed Document Sections
+## Proposed Changes
 
-1. **System Overview & Connection Architecture**:
-   - Explanation of Hostinger MySQL connection pool setup using `mysql2/promise`.
-   - Environment variables setup (`MYSQL_HOST`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_PORT`).
-   - Dual-persistence architecture (`hoc_kv_store` snapshot + relational MySQL tables).
+### 1. Update `package.json`
+- Modify `"devDependencies"`:
+  - Change `"esbuild": "^0.25.0"` to `"esbuild": "^0.28.1"`
+- Modify `"overrides"`:
+  - Set `"esbuild": "^0.28.1"`
+- If applicable, set `"resolutions"`:
+  - Set `"esbuild": "^0.28.1"`
 
-2. **Entity-Relationship (ER) Diagram & DDL Table Schemas**:
-   - Complete SQL DDL scripts for all 10 MySQL tables:
-     - `hoc_kv_store`
-     - `products`
-     - `categories`
-     - `orders`
-     - `order_items`
-     - `enquiries`
-     - `members`
-     - `customers`
-     - `settings`
-     - `admin_audit_logs`
-
-3. **API Endpoint Architecture for Synchronous Persistence**:
-   - Specification of REST API routes (`/api/products`, `/api/categories`, `/api/orders`, `/api/enquiries`, `/api/members`, `/api/customers`, `/api/settings`).
-   - Payload specifications, request validation, transaction commits, and error handling.
-
-4. **Schema Migration & Auto-Provisioning Strategy**:
-   - Zero-downtime startup auto-verification script explanation (`initMySQLPool` and `CREATE TABLE IF NOT EXISTS`).
-   - Migration procedure for importing existing JSON/front-end state into Hostinger MySQL tables.
-
-5. **Admin Action Audit Logging**:
-   - Detailed specification of `admin_audit_logs` table schema and `logAdminAuditAction` implementation.
+### 2. Install Package & Verify Build
+- Run `install_applet_package` or `compile_applet` to populate dependencies.
+- Execute `compile_applet` to verify that `vite build` and `esbuild server.ts` bundle cleanly without breaking changes.
 
 ## Verification Plan
-- Verify that `docs/MYSQL_DATABASE_ARCHITECTURE.md` is correctly written to `docs/MYSQL_DATABASE_ARCHITECTURE.md`.
-- Run `compile_applet` to ensure code and documentation dependencies compile without errors.
+- Run `compile_applet` to confirm successful build output in `dist/server.cjs` and `dist/index.html`.
