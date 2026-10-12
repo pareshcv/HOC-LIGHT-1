@@ -16,6 +16,12 @@ import {
   deleteDocFromFirestore,
   getFirestoreSyncStatus 
 } from './server/firestoreSync';
+import { 
+  isMySQLConfigured, 
+  saveToMySQL, 
+  loadFromMySQL, 
+  initMySQLPool 
+} from './server/mysqlAdapter';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const app = express();
@@ -354,6 +360,18 @@ function saveDatabase(db: DatabaseSchema) {
       db.settings = normalizeSettings(db.settings);
     }
     fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
+    
+    // Save to Hostinger MySQL Database if configured
+    if (isMySQLConfigured()) {
+      saveToMySQL('hoc_app_db', db).then(success => {
+        if (success) {
+          console.log('[Hostinger MySQL] Successfully synced database state to Hostinger MySQL');
+        }
+      }).catch(err => {
+        console.error('[Hostinger MySQL] Error syncing to Hostinger MySQL:', err);
+      });
+    }
+
     // Asynchronously synchronize changes to Firestore permanent cloud storage
     scheduleFirestoreSync(db);
   } catch (err) {
@@ -361,17 +379,65 @@ function saveDatabase(db: DatabaseSchema) {
   }
 }
 
-// Bootstrap Firestore cloud database synchronization on server startup (Disabled)
-async function initFirestoreCloudSync() {
-  // Disabled by user request
+// Bootstrap Hostinger MySQL database connection on startup
+async function initHostingerMySQLSync() {
+  if (isMySQLConfigured()) {
+    console.log('[Hostinger MySQL] Initializing Hostinger MySQL connection...');
+    const pool = await initMySQLPool();
+    if (pool) {
+      const dbFromMySQL = await loadFromMySQL<DatabaseSchema>('hoc_app_db');
+      if (dbFromMySQL) {
+        console.log('[Hostinger MySQL] Loaded initial database state from Hostinger MySQL!');
+        try {
+          fs.writeFileSync(DB_FILE, JSON.stringify(dbFromMySQL, null, 2), 'utf-8');
+        } catch (e) {}
+      } else {
+        // First time initialization: seed MySQL with current DB
+        const currentDb = getDatabase();
+        await saveToMySQL('hoc_app_db', currentDb);
+        console.log('[Hostinger MySQL] Seeded initial database into Hostinger MySQL table hoc_kv_store');
+      }
+    }
+  }
 }
 
-// Start cloud sync in background
+// Start Hostinger MySQL connection in background
 setTimeout(() => {
-  initFirestoreCloudSync();
-}, 600);
+  initHostingerMySQLSync();
+}, 500);
 
 // ----------------- API ROUTES ----------------- //
+
+// Hostinger MySQL Diagnostics & Manual Trigger
+app.get('/api/admin/hostinger-db-status', async (req: Request, res: Response) => {
+  try {
+    const isConfigured = isMySQLConfigured();
+    if (!isConfigured) {
+      return res.json({
+        configured: false,
+        message: 'Hostinger MySQL environment variables not set (MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, MYSQL_DATABASE).'
+      });
+    }
+    const pool = await initMySQLPool();
+    if (pool) {
+      return res.json({
+        configured: true,
+        connected: true,
+        database: process.env.MYSQL_DATABASE || process.env.DB_NAME,
+        host: process.env.MYSQL_HOST || process.env.DB_HOST,
+        message: 'Hostinger MySQL database connected and operational.'
+      });
+    } else {
+      return res.json({
+        configured: true,
+        connected: false,
+        message: 'Hostinger MySQL environment variables found, but connection test failed.'
+      });
+    }
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
 
 // Firestore Cloud Synchronization Diagnostics & Manual Trigger
 app.get('/api/admin/firestore-status', async (req: Request, res: Response) => {

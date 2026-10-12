@@ -1,33 +1,40 @@
-# Implementation Plan: Full-Circle Pie Chart Redesign with Inside-Slice Labels
+# Hostinger Business Unlimited Publishing & MySQL Database Architecture Plan
 
-## Proposed Changes
-
-### 1. Transform Donut Chart to Full Solid Pie Chart
-- Change `innerRadius={65}` to `innerRadius={0}` in both Sales Rep Dashboard (`SalesRepDashboardPage.tsx`) and Admin Dashboard (`CrmManagementTab.tsx`).
-- Remove inner ring hole so the chart becomes a full-filled pizza slice pie chart without any cutouts.
-
-### 2. Custom Inside-Slice Label Rendering (`labelLine={false}`)
-- Implement custom SVG label rendering directly inside the pie wedges (`renderCustomizedPieLabel`).
-- Compute coordinates based on `cx`, `cy`, `midAngle`, and `outerRadius` to precisely position text along the central radial line of each slice.
-- Format labels as: **`Stage Name (Count, Percentage%)`** e.g., `"Inquiry (5, 25%)"`.
-
-### 3. Smart Handling for Narrow / Small Slices
-- Calculate wedge angle/percentage.
-- If percentage < 8% or angle < 25°, render a compact label (e.g. `"5 (25%)"` or count only) to prevent text overflow or truncation outside the wedge boundary.
-- Full details (Stage Name, Order Count, and Exact Percentage) remain accessible via the rich hover tooltip and interactive legend.
-
-### 4. Color Palette & Typography Polish
-- Map distinct, vibrant pipeline stage status colors to each slice (Amber, Cyan, Blue, Indigo, Emerald, Rose, Purple).
-- Style inside-slice text with crisp white (`fill="#FFFFFF"`), bold weight, subtle SVG text-shadow for maximum readability over any slice background color.
+## 1. Environment & Database Configuration
+- **Hosting Tier**: Hostinger Business Web Hosting (Rs 250/mo) with Node.js App Manager.
+- **Database Engine**: Hostinger MySQL database created directly via Hostinger hPanel (**Databases -> Management**).
+- **Environment Variables** (Configured in Hostinger Node.js App Manager):
+  - `MYSQL_HOST`: Database host (typically `localhost` or `127.0.0.1` on Hostinger).
+  - `MYSQL_USER`: Database username (e.g. `u123456789_dbname`).
+  - `MYSQL_PASSWORD`: Hostinger MySQL database user password.
+  - `MYSQL_DATABASE`: Hostinger MySQL database name (e.g. `u123456789_dbname`).
+  - `MYSQL_PORT`: `3306`.
+  - `NODE_ENV`: `production`.
 
 ---
 
-## Targeted Files
-1. `src/pages/SalesRepDashboardPage.tsx` - Update `PieChart` component in Sales Rep Running Orders distribution.
-2. `src/components/admin/CrmManagementTab.tsx` - Update `PieChart` component in Admin CRM Management tab.
+## 2. Server & Backend Database Support (`server/mysqlAdapter.ts`)
+- Added `mysql2` connection pool supporting Hostinger MySQL connection.
+- Integrated `initMySQLPool()`, `saveToMySQL()`, and `loadFromMySQL()`.
+- Implemented automatic database table initialization (`hoc_kv_store`) on application launch.
+- Added `/api/admin/hostinger-db-status` diagnostic route to verify database connectivity from the web interface.
 
 ---
 
-## Verification Plan
-1. Run `compile_applet` to ensure TypeScript compilation passes.
-2. Test both Admin and Sales Representative dashboards to verify full pie chart rendering, inside-slice labels, small wedge fallback text, and click-to-filter interaction.
+## 3. GitHub & Automatic Webhook Deployment Flow
+1. **GitHub Repository**: Push application code to a GitHub repository (`main` branch).
+2. **Hostinger Git Webhook Setup**:
+   - Navigate to **Advanced -> Git** in Hostinger hPanel.
+   - Connect the GitHub repository URL and branch.
+   - Generate Hostinger Webhook URL and paste it into GitHub (**Settings -> Webhooks**).
+3. **Automated Build Sequence**:
+   - Hostinger pulls code on push to `main`.
+   - Runs `npm install` and `npm run build`.
+   - Output bundle `dist/server.cjs` is started by Node.js App Manager.
+
+---
+
+## 4. Verification Checklist
+- Run `compile_applet` to verify zero TypeScript errors.
+- Test `/api/admin/hostinger-db-status` endpoint.
+- Verify fallback to local storage when `MYSQL_HOST` is omitted in dev mode.
