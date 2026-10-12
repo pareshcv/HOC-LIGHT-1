@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useWishlist } from '../context/WishlistContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
@@ -28,6 +28,57 @@ import {
 import { SelectCustomerForCartModal } from './SelectCustomerForCartModal';
 import { formatUniversalItemLine, normalizeSupplyType } from '../utils/universalOrderItemUtils';
 
+const PressAndHoldButton: React.FC<{
+  onStep: () => void;
+  title: string;
+  className?: string;
+  children: React.ReactNode;
+}> = ({ onStep, title, className, children }) => {
+  const timeoutRef = useRef<any>(null);
+  const intervalRef = useRef<any>(null);
+
+  const stop = () => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+  };
+
+  const start = (e: React.MouseEvent | React.TouchEvent) => {
+    stop();
+    onStep();
+    timeoutRef.current = setTimeout(() => {
+      intervalRef.current = setInterval(() => {
+        onStep();
+      }, 100);
+    }, 400);
+  };
+
+  useEffect(() => {
+    return () => stop();
+  }, []);
+
+  return (
+    <button
+      type="button"
+      title={title}
+      className={className}
+      onMouseDown={start}
+      onMouseUp={stop}
+      onMouseLeave={stop}
+      onTouchStart={start}
+      onTouchEnd={stop}
+      onTouchCancel={stop}
+    >
+      {children}
+    </button>
+  );
+};
+
 interface WishlistDrawerProps {
   onOpenProduct?: (slugOrId: string) => void;
 }
@@ -37,6 +88,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
     wishlist, 
     removeFromWishlist, 
     updateWishlistItemQuantity, 
+    adjustWishlistItemQuantity,
     clearWishlist, 
     isWishlistOpen, 
     closeWishlist,
@@ -60,6 +112,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
   const [shareInstructions, setShareInstructions] = useState('');
   const [inquiryPiRequired, setInquiryPiRequired] = useState(false);
   const [inquiryPiInstructions, setInquiryPiInstructions] = useState('');
+  const [sendViaWhatsApp, setSendViaWhatsApp] = useState<boolean>(true);
 
   if (!isWishlistOpen) return null;
 
@@ -282,9 +335,13 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
       console.warn('Could not log RFQ to CRM:', e);
     }
 
-    if (cleanTargetPhone) {
+    const shouldOpenWhatsApp = !isRepOrAdmin || sendViaWhatsApp;
+
+    if (shouldOpenWhatsApp && cleanTargetPhone) {
       const url = `https://wa.me/${cleanTargetPhone}?text=${encodeURIComponent(msg)}`;
       window.open(url, '_blank', 'noopener,noreferrer');
+    } else {
+      alert('✓ Order Inquiry successfully created and dispatched directly to CRM Sales Dashboard!');
     }
 
     // Automatically clear cart completely, reset instructions, and close drawer
@@ -483,32 +540,36 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
                     {/* Quantity Selector Control */}
                     <div className="flex items-center gap-2 mt-2">
                       <span className="text-[11px] font-bold text-slate-500">Qty:</span>
-                      <div className="inline-flex items-center border border-slate-200 rounded-lg bg-slate-50 overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const currentQty = item.orderQuantity || 1;
-                            updateWishlistItemQuantity(item.wishlistId || item.id, Math.max(1, currentQty - 5));
-                          }}
-                          className="p-1 hover:bg-slate-200 text-slate-700 cursor-pointer"
-                          title="Decrease Qty"
+                      <div className="inline-flex items-center border border-slate-200 rounded-lg bg-slate-50 overflow-hidden select-none">
+                        <PressAndHoldButton
+                          onStep={() => adjustWishlistItemQuantity(item.wishlistId || item.id, -1)}
+                          className="p-1.5 hover:bg-slate-200 text-slate-700 cursor-pointer active:bg-slate-300 transition-colors"
+                          title="Decrease Qty (-1)"
                         >
                           <Minus className="w-3 h-3" />
-                        </button>
-                        <span className="px-2 font-mono text-xs font-bold text-slate-900">
-                          {item.orderQuantity || 1}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const currentQty = item.orderQuantity || 1;
-                            updateWishlistItemQuantity(item.wishlistId || item.id, currentQty + 5);
+                        </PressAndHoldButton>
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={item.orderQuantity || 1}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value, 10);
+                            if (!isNaN(val) && val > 0) {
+                              updateWishlistItemQuantity(item.wishlistId || item.id, val);
+                            } else if (e.target.value === '') {
+                              updateWishlistItemQuantity(item.wishlistId || item.id, 1);
+                            }
                           }}
-                          className="p-1 hover:bg-slate-200 text-slate-700 cursor-pointer"
-                          title="Increase Qty"
+                          className="w-12 text-center font-mono text-xs font-bold text-slate-900 bg-transparent focus:outline-hidden focus:bg-white focus:ring-1 focus:ring-amber-500 rounded py-0.5"
+                        />
+                        <PressAndHoldButton
+                          onStep={() => adjustWishlistItemQuantity(item.wishlistId || item.id, 1)}
+                          className="p-1.5 hover:bg-slate-200 text-slate-700 cursor-pointer active:bg-slate-300 transition-colors"
+                          title="Increase Qty (+1)"
                         >
                           <Plus className="w-3 h-3" />
-                        </button>
+                        </PressAndHoldButton>
                       </div>
                       <span className="text-[10px] text-slate-600 font-bold">
                         {item.customUnit || (item.configSummary?.match(/\b(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces)\b/i)?.[2]) || 'Pcs'}
@@ -664,7 +725,36 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
                 <span>Place Custom Factory Order (Unlisted Models)</span>
               </button>
 
-              {/* Direct WhatsApp Share Entire List */}
+              {/* Send to CRM & WhatsApp Checkmark Toggle Option */}
+              {isAuthenticated && (
+                <div className="p-2.5 bg-amber-50/70 border border-amber-200 rounded-xl flex items-center justify-between text-xs shadow-2xs">
+                  <label htmlFor="cartSendViaWhatsAppCheckbox" className="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1">
+                    <input
+                      type="checkbox"
+                      id="cartSendViaWhatsAppCheckbox"
+                      checked={!isRepOrAdmin || sendViaWhatsApp}
+                      disabled={!isRepOrAdmin}
+                      onChange={(e) => setSendViaWhatsApp(e.target.checked)}
+                      className="w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer disabled:opacity-80 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <span className="font-bold text-slate-900 block flex items-center gap-1.5">
+                        <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+                        Send via WhatsApp
+                      </span>
+                      <span className="text-[10px] text-slate-500 block truncate">
+                        {!isRepOrAdmin
+                          ? 'Mandatory for Client Accounts (Sends WhatsApp message & creates CRM entry)'
+                          : sendViaWhatsApp
+                          ? 'Checked: Creates CRM inquiry AND opens WhatsApp message'
+                          : 'Unchecked: Creates CRM inquiry directly without opening WhatsApp'}
+                      </span>
+                    </div>
+                  </label>
+                </div>
+              )}
+
+              {/* Direct WhatsApp / CRM Dispatch Entire List Button */}
               <button
                 type="button"
                 disabled={isOrderingBlockedDueToRep}
@@ -674,7 +764,9 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
                     ? 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed shadow-none'
                     : !isAuthenticated && !currentUser && !salesRepUser
                     ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 cursor-pointer shadow-amber-950/20'
-                    : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-950/20 hover:scale-[1.01] active:scale-98 cursor-pointer'
+                    : sendViaWhatsApp || !isRepOrAdmin
+                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-950/20 hover:scale-[1.01] active:scale-98 cursor-pointer'
+                    : 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-950/20 hover:scale-[1.01] active:scale-98 cursor-pointer'
                 }`}
                 id="wishlist-share-whatsapp-btn"
                 title={isOrderingBlockedDueToRep ? "Ordering paused due to inactive representative" : "Send full structured order inquiry"}
@@ -691,11 +783,11 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
                   </>
                 ) : (
                   <>
-                    <MessageSquare className="w-4 h-4 fill-white shrink-0" />
+                    <MessageSquare className="w-4 h-4 fill-current shrink-0" />
                     <span>
                       {isRepOrAdmin && targetCustomer
-                        ? `Send Order to ${targetCustomer.shopName} (${wishlist.length})`
-                        : `Send Order Inquiry on WhatsApp (${wishlist.length})`}
+                        ? (sendViaWhatsApp ? `Send Order to ${targetCustomer.shopName} (${wishlist.length})` : `Send to CRM for ${targetCustomer.shopName} (${wishlist.length})`)
+                        : (sendViaWhatsApp ? `Send Order Inquiry on WhatsApp (${wishlist.length})` : `Send Inquiry to CRM (${wishlist.length})`)}
                     </span>
                   </>
                 )}

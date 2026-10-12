@@ -1824,8 +1824,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-amber-400" />
                 <div>
-                  <h3 className="font-bold text-sm text-white">Generate Inquiry Estimate PI</h3>
-                  <p className="text-[10px] text-amber-400 font-mono">Lead: {selectedInquiryForPi.customerName}</p>
+                  <h3 className="font-extrabold text-sm sm:text-base text-white">
+                    Estimate Proforma Invoice (PI) - Inquiry #{selectedInquiryForPi.id}
+                  </h3>
+                  <p className="text-[10px] text-amber-400 font-mono">
+                    Client: {selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName || selectedInquiryForPi.customerName}
+                  </p>
                 </div>
               </div>
               <button onClick={() => setSelectedInquiryForPi(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
@@ -1836,7 +1840,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
             <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
               {/* Production Line Aligned Master Order Item Matrix View */}
               <ProformaInvoiceMatrixView
-                title="Master Order Product Matrix"
+                title="Estimate Proforma Invoice (PI)"
                 referenceId={selectedInquiryForPi.id}
                 customerName={selectedInquiryForPi.customerName}
                 customerShopName={selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName}
@@ -1923,8 +1927,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center gap-2">
                 <Plus className="w-5 h-5 text-orange-400" />
                 <div>
-                  <h3 className="font-bold text-sm text-white">Master Order Product Matrix</h3>
-                  <p className="text-[10px] text-orange-400 font-mono">Order #{selectedOrderForPi.masterOrderId || selectedOrderForPi.id}</p>
+                  <h3 className="font-extrabold text-sm sm:text-base text-white">
+                    Proforma Invoice (PI) - Order #{selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
+                  </h3>
+                  <p className="text-[10px] text-orange-400 font-mono">
+                    Client: {selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName}
+                  </p>
                 </div>
               </div>
               <button onClick={() => setSelectedOrderForPi(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
@@ -1935,7 +1943,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
             <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
               {/* Production Line Aligned Master Order Item Matrix View */}
               <ProformaInvoiceMatrixView
-                title="Master Order Product Matrix"
+                title="Proforma Invoice (PI)"
                 referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
                 customerName={selectedOrderForPi.customerName}
                 customerShopName={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName}

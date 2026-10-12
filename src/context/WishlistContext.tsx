@@ -41,6 +41,7 @@ interface WishlistContextType {
   addMultipleToWishlist: (items: Array<{ product: Product; options?: WishlistAddOptions }>) => boolean;
   removeFromWishlist: (productId: string) => void;
   updateWishlistItemQuantity: (productId: string, quantity: number) => void;
+  adjustWishlistItemQuantity: (productId: string, delta: number) => void;
   toggleWishlist: (product: Product, options?: WishlistAddOptions) => boolean;
   isInWishlist: (productId: string) => boolean;
   clearWishlist: () => void;
@@ -322,13 +323,41 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       removeFromWishlist(productId);
       return;
     }
-    const updated = wishlist.map(item => {
-      if (item.id === productId || item.wishlistId === productId) {
-        return { ...item, orderQuantity: quantity };
+    setWishlist(prev => {
+      const updated = prev.map(item => {
+        if (item.id === productId || item.wishlistId === productId) {
+          return { ...item, orderQuantity: quantity };
+        }
+        return item;
+      });
+      try {
+        localStorage.setItem(userKey, JSON.stringify(updated));
+      } catch (e) {
+        console.error('Error saving wishlist:', e);
       }
-      return item;
+      return updated;
     });
-    saveWishlist(updated);
+  };
+
+  const adjustWishlistItemQuantity = (productId: string, delta: number) => {
+    setWishlist(prev => {
+      const updated = prev.map(item => {
+        if (item.id === productId || item.wishlistId === productId) {
+          const currentQty = typeof item.orderQuantity === 'number' && !isNaN(item.orderQuantity) && item.orderQuantity > 0
+            ? item.orderQuantity
+            : (parseInt(String(item.orderQuantity || '1').replace(/[^0-9]/g, ''), 10) || 1);
+          const newQty = Math.max(1, currentQty + delta);
+          return { ...item, orderQuantity: newQty };
+        }
+        return item;
+      });
+      try {
+        localStorage.setItem(userKey, JSON.stringify(updated));
+      } catch (e) {
+        console.error('Error saving wishlist:', e);
+      }
+      return updated;
+    });
   };
 
   const toggleWishlist = (product: Product, options?: WishlistAddOptions): boolean => {
@@ -371,6 +400,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         addMultipleToWishlist,
         removeFromWishlist,
         updateWishlistItemQuantity,
+        adjustWishlistItemQuantity,
         toggleWishlist,
         isInWishlist,
         clearWishlist,

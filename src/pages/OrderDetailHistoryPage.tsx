@@ -102,6 +102,29 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const currentActorName = memberUser?.name || salesRepUser?.name || (isMainAdmin ? 'Main Admin' : 'Staff');
   const currentActorRole = memberRole || (isMainAdmin ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
 
+  // Disable Hold and Cancel Order buttons when order is in Packing or Dispatch & Bilty stages
+  const isPackingOrDispatchStage = React.useMemo(() => {
+    if (!order) return false;
+    const fStage = (order.factoryStage || '').toLowerCase();
+    const oStatus = (order.orderStatus || '').toLowerCase();
+    const status = ((order as unknown as Record<string, unknown>).status as string || '').toLowerCase();
+
+    const lockedValues = [
+      'packing',
+      'packed',
+      'parcel_packed',
+      'dispatch',
+      'dispatched',
+      'bilty',
+      'bilty_generated',
+      'completed'
+    ];
+
+    return lockedValues.some(val =>
+      fStage.includes(val) || oStatus.includes(val) || status.includes(val)
+    );
+  }, [order]);
+
   const fetchOrderDetails = async () => {
     try {
       setLoading(true);
@@ -496,30 +519,42 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsResumeModalOpen(true)}
-                  disabled={!canHoldOrCancel}
+                  disabled={!canHoldOrCancel || isPackingOrDispatchStage}
                   className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap ${
-                    !canHoldOrCancel
+                    !canHoldOrCancel || isPackingOrDispatchStage
                       ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                       : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
                   }`}
-                  title={!canHoldOrCancel ? 'Hold/Resume rights reserved for Admin and Sales Representative' : 'Resume Order'}
+                  title={
+                    !canHoldOrCancel
+                      ? 'Hold/Resume rights reserved for Admin and Sales Representative'
+                      : isPackingOrDispatchStage
+                      ? 'Hold/Resume disabled during Packing and Dispatch stages'
+                      : 'Resume Order'
+                  }
                 >
-                  {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PlayCircle className="w-3.5 h-3.5 shrink-0" />}
+                  {!canHoldOrCancel || isPackingOrDispatchStage ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PlayCircle className="w-3.5 h-3.5 shrink-0" />}
                   <span>Resume<span className="hidden md:inline"> Order</span></span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setIsHoldModalOpen(true)}
-                  disabled={!canHoldOrCancel}
+                  disabled={!canHoldOrCancel || isPackingOrDispatchStage}
                   className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap ${
-                    !canHoldOrCancel
+                    !canHoldOrCancel || isPackingOrDispatchStage
                       ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                       : 'bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer'
                   }`}
-                  title={!canHoldOrCancel ? 'Hold/Resume rights reserved for Admin and Sales Representative' : 'Hold Order'}
+                  title={
+                    !canHoldOrCancel
+                      ? 'Hold/Resume rights reserved for Admin and Sales Representative'
+                      : isPackingOrDispatchStage
+                      ? 'Hold Order disabled during Packing and Dispatch stages'
+                      : 'Hold Order'
+                  }
                 >
-                  {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PauseCircle className="w-3.5 h-3.5 shrink-0" />}
+                  {!canHoldOrCancel || isPackingOrDispatchStage ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PauseCircle className="w-3.5 h-3.5 shrink-0" />}
                   <span>Hold<span className="hidden md:inline"> Order</span></span>
                 </button>
               )}
@@ -528,9 +563,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCancelModalOpen(true)}
-                disabled={!canHoldOrCancel || order.orderStatus === 'cancelled'}
+                disabled={!canHoldOrCancel || order.orderStatus === 'cancelled' || isPackingOrDispatchStage}
                 className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg shadow-2xs transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
-                  !canHoldOrCancel
+                  !canHoldOrCancel || isPackingOrDispatchStage
                     ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                     : order.orderStatus === 'cancelled'
                     ? 'bg-rose-300 border-rose-300 cursor-not-allowed opacity-60 text-white'
@@ -539,12 +574,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 title={
                   !canHoldOrCancel
                     ? 'Cancel rights reserved for Admin and Sales Representative'
+                    : isPackingOrDispatchStage
+                    ? 'Cancel Order disabled during Packing and Dispatch stages'
                     : order.orderStatus === 'cancelled'
                     ? 'Order is already cancelled'
                     : 'Cancel Order'
                 }
               >
-                {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <X className="w-3.5 h-3.5 shrink-0" />}
+                {!canHoldOrCancel || isPackingOrDispatchStage ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <X className="w-3.5 h-3.5 shrink-0" />}
                 <span>Cancel<span className="hidden md:inline"> Order</span></span>
               </button>
             </div>
@@ -669,29 +706,41 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {order.isHold ? (
                   <button
                     onClick={() => setIsResumeModalOpen(true)}
-                    disabled={!canHoldOrCancel}
+                    disabled={!canHoldOrCancel || isPackingOrDispatchStage}
                     className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg flex items-center justify-center gap-1.5 border transition-all whitespace-nowrap ${
-                      !canHoldOrCancel
+                      !canHoldOrCancel || isPackingOrDispatchStage
                         ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                         : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700 cursor-pointer shadow-2xs'
                     }`}
-                    title={!canHoldOrCancel ? 'Hold/Resume rights reserved for Admin and Sales Representative' : 'Resume Order'}
+                    title={
+                      !canHoldOrCancel
+                        ? 'Hold/Resume rights reserved for Admin and Sales Representative'
+                        : isPackingOrDispatchStage
+                        ? 'Hold/Resume disabled during Packing and Dispatch stages'
+                        : 'Resume Order'
+                    }
                   >
-                    {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PlayCircle className="w-3.5 h-3.5 shrink-0" />}
+                    {!canHoldOrCancel || isPackingOrDispatchStage ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PlayCircle className="w-3.5 h-3.5 shrink-0" />}
                     <span>Resume</span>
                   </button>
                 ) : (
                   <button
                     onClick={() => setIsHoldModalOpen(true)}
-                    disabled={!canHoldOrCancel}
+                    disabled={!canHoldOrCancel || isPackingOrDispatchStage}
                     className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg flex items-center justify-center gap-1.5 border transition-all whitespace-nowrap ${
-                      !canHoldOrCancel
+                      !canHoldOrCancel || isPackingOrDispatchStage
                         ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                         : 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-600 cursor-pointer shadow-2xs'
                     }`}
-                    title={!canHoldOrCancel ? 'Hold/Resume rights reserved for Admin and Sales Representative' : 'Hold Order'}
+                    title={
+                      !canHoldOrCancel
+                        ? 'Hold/Resume rights reserved for Admin and Sales Representative'
+                        : isPackingOrDispatchStage
+                        ? 'Hold Order disabled during Packing and Dispatch stages'
+                        : 'Hold Order'
+                    }
                   >
-                    {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PauseCircle className="w-3.5 h-3.5 shrink-0" />}
+                    {!canHoldOrCancel || isPackingOrDispatchStage ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <PauseCircle className="w-3.5 h-3.5 shrink-0" />}
                     <span>Hold</span>
                   </button>
                 )}
@@ -699,9 +748,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {/* Cancel Order Button */}
                 <button
                   onClick={() => setIsCancelModalOpen(true)}
-                  disabled={!canHoldOrCancel || order.orderStatus === 'cancelled'}
+                  disabled={!canHoldOrCancel || order.orderStatus === 'cancelled' || isPackingOrDispatchStage}
                   className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg shadow-2xs border transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                    !canHoldOrCancel
+                    !canHoldOrCancel || isPackingOrDispatchStage
                       ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                       : order.orderStatus === 'cancelled'
                       ? 'bg-rose-300 border-rose-300 cursor-not-allowed opacity-60 text-white'
@@ -710,12 +759,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   title={
                     !canHoldOrCancel
                       ? 'Cancel rights reserved for Admin and Sales Representative'
+                      : isPackingOrDispatchStage
+                      ? 'Cancel Order disabled during Packing and Dispatch stages'
                       : order.orderStatus === 'cancelled'
                       ? 'Order is already cancelled'
                       : 'Cancel Order'
                   }
                 >
-                  {!canHoldOrCancel ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <X className="w-3.5 h-3.5 shrink-0" />}
+                  {!canHoldOrCancel || isPackingOrDispatchStage ? <Lock className="w-3.5 h-3.5 shrink-0" /> : <X className="w-3.5 h-3.5 shrink-0" />}
                   <span>Cancel</span>
                 </button>
               </div>
@@ -768,28 +819,40 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
               <button
                 onClick={() => setIsResumeModalOpen(true)}
-                disabled={!canHoldOrCancel}
+                disabled={!canHoldOrCancel || isPackingOrDispatchStage}
                 className={`flex-1 sm:flex-initial px-4 py-2 font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-all ${
-                  !canHoldOrCancel
+                  !canHoldOrCancel || isPackingOrDispatchStage
                     ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                     : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
                 }`}
-                title={!canHoldOrCancel ? 'Hold/Resume rights reserved for Admin and Sales Representative' : 'Resume Order'}
+                title={
+                  !canHoldOrCancel
+                    ? 'Hold/Resume rights reserved for Admin and Sales Representative'
+                    : isPackingOrDispatchStage
+                    ? 'Hold/Resume disabled during Packing and Dispatch stages'
+                    : 'Resume Order'
+                }
               >
-                {!canHoldOrCancel ? <Lock className="w-4 h-4 shrink-0" /> : <PlayCircle className="w-4 h-4 shrink-0" />}
+                {!canHoldOrCancel || isPackingOrDispatchStage ? <Lock className="w-4 h-4 shrink-0" /> : <PlayCircle className="w-4 h-4 shrink-0" />}
                 <span>Resume Order</span>
               </button>
               <button
                 onClick={() => setIsCancelModalOpen(true)}
-                disabled={!canHoldOrCancel}
+                disabled={!canHoldOrCancel || isPackingOrDispatchStage}
                 className={`flex-1 sm:flex-initial px-4 py-2 font-bold text-xs rounded-xl border flex items-center justify-center gap-1.5 transition-all ${
-                  !canHoldOrCancel
+                  !canHoldOrCancel || isPackingOrDispatchStage
                     ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                     : 'bg-rose-100 hover:bg-rose-200 text-rose-800 border-rose-300 cursor-pointer'
                 }`}
-                title={!canHoldOrCancel ? 'Cancel rights reserved for Admin and Sales Representative' : 'Cancel Order'}
+                title={
+                  !canHoldOrCancel
+                    ? 'Cancel rights reserved for Admin and Sales Representative'
+                    : isPackingOrDispatchStage
+                    ? 'Cancel Order disabled during Packing and Dispatch stages'
+                    : 'Cancel Order'
+                }
               >
-                {!canHoldOrCancel ? <Lock className="w-4 h-4 shrink-0" /> : null}
+                {!canHoldOrCancel || isPackingOrDispatchStage ? <Lock className="w-4 h-4 shrink-0" /> : null}
                 <span>Request Cancel</span>
               </button>
             </div>

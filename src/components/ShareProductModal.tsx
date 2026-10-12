@@ -57,6 +57,7 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
   const [copied, setCopied] = useState(false);
   const [sharedCustomerId, setSharedCustomerId] = useState<string | null>(null);
   const [logToCrm, setLogToCrm] = useState<boolean>(true);
+  const [sendViaWhatsApp, setSendViaWhatsApp] = useState<boolean>(true);
 
   useEffect(() => {
     // Load customer directory if a sales representative or administrator is logged in
@@ -161,7 +162,11 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
       }
     }
 
-    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    if (sendViaWhatsApp) {
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    } else {
+      alert('✓ Product inquiry created directly in CRM Sales Dashboard!');
+    }
     onClose();
   };
 
@@ -210,7 +215,11 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
       }
     }
 
-    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    if (sendViaWhatsApp) {
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    } else {
+      alert('✓ Product inquiry created directly in CRM Sales Dashboard!');
+    }
     onClose();
   };
 
@@ -442,24 +451,47 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
             /* SALES REP & ADMIN VIEW: Customer directory + search + CRM log toggle */
             <div className="space-y-4">
               {/* Option: Checkbox to toggle whether to log to CRM */}
-              <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl flex items-start gap-2.5 shadow-2xs">
-                <input
-                  type="checkbox"
-                  id="logToCrmCheckbox"
-                  checked={logToCrm}
-                  onChange={(e) => setLogToCrm(e.target.checked)}
-                  className="mt-0.5 w-4 h-4 text-amber-600 rounded border-slate-300 focus:ring-amber-500 cursor-pointer shrink-0"
-                />
-                <label htmlFor="logToCrmCheckbox" className="text-xs text-slate-800 cursor-pointer select-none">
-                  <span className="font-extrabold text-slate-950 block">
-                    Log as Enquiry to CRM Dashboard
-                  </span>
-                  <span className="text-[11px] text-slate-600 block mt-0.5">
-                    {logToCrm 
-                      ? '✅ Sharing will automatically record an enquiry lead in your CRM sales dashboard.' 
-                      : '⚪ Send via WhatsApp only without creating a CRM dashboard record.'}
-                  </span>
-                </label>
+              <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-xl space-y-2.5 shadow-2xs">
+                <div className="flex items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    id="logToCrmCheckbox"
+                    checked={logToCrm}
+                    onChange={(e) => setLogToCrm(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 text-amber-600 rounded border-slate-300 focus:ring-amber-500 cursor-pointer shrink-0"
+                  />
+                  <label htmlFor="logToCrmCheckbox" className="text-xs text-slate-800 cursor-pointer select-none">
+                    <span className="font-extrabold text-slate-950 block">
+                      Send to CRM Dashboard
+                    </span>
+                    <span className="text-[11px] text-slate-600 block mt-0.5">
+                      {logToCrm 
+                        ? '✅ Automatically records inquiry lead in CRM sales dashboard.' 
+                        : '⚪ Direct WhatsApp message only (bypass CRM logging).'}
+                    </span>
+                  </label>
+                </div>
+
+                <div className="pt-2 border-t border-amber-200/60 flex items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    id="modalSendViaWhatsAppCheckbox"
+                    checked={sendViaWhatsApp}
+                    onChange={(e) => setSendViaWhatsApp(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 text-emerald-600 rounded border-slate-300 focus:ring-emerald-500 cursor-pointer shrink-0"
+                  />
+                  <label htmlFor="modalSendViaWhatsAppCheckbox" className="text-xs text-slate-800 cursor-pointer select-none">
+                    <span className="font-bold text-slate-900 block flex items-center gap-1.5">
+                      <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
+                      Send WhatsApp Message
+                    </span>
+                    <span className="text-[11px] text-slate-600 block mt-0.5">
+                      {sendViaWhatsApp
+                        ? 'Checked: Opens WhatsApp conversation with client.'
+                        : 'Unchecked: Creates inquiry in CRM without opening WhatsApp.'}
+                    </span>
+                  </label>
+                </div>
               </div>
 
               {/* Quick Share to Any Number */}

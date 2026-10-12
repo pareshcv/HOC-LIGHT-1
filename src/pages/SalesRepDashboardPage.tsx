@@ -2245,28 +2245,39 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   updateInquiryStatus(inq.id, val);
                                 }
                               }}
-                              className="text-xs px-2 py-1 border border-slate-300 rounded-lg bg-white font-semibold outline-none cursor-pointer"
+                              className="text-[11px] sm:text-xs px-1.5 py-1 border border-slate-300 rounded-lg bg-white font-semibold outline-none cursor-pointer max-w-[105px] sm:max-w-none truncate shrink-0"
                             >
-                              <option value="pending">1. New</option>
-                              <option value="contacted">2. Contacted</option>
-                              <option value="pricing_shared" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'}>
-                                3. Pricing Shared {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒 (PI Required)' : ''}
+                              <option value="pending" className="text-[11px] sm:text-xs py-0.5">1. New</option>
+                              <option value="contacted" className="text-[11px] sm:text-xs py-0.5">2. Contacted</option>
+                              <option value="pricing_shared" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
+                                3. Pricing Shared {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
                               </option>
-                              <option value="followup_1" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'}>
-                                4. Follow-up 1 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒 (PI Required)' : ''}
+                              <option value="followup_1" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
+                                4. Follow-up 1 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
                               </option>
-                              <option value="followup_2" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'}>
-                                5. Follow-up 2 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒 (PI Required)' : ''}
+                              <option value="followup_2" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
+                                5. Follow-up 2 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
                               </option>
-                              <option value="followup_3" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'}>
-                                6. Follow-up 3 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒 (PI Required)' : ''}
+                              <option value="followup_3" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
+                                6. Follow-up 3 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
                               </option>
-                              <option value="converted" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'}>
-                                7. Won / Converted ✓ {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒 (PI Required)' : ''}
+                              <option value="converted" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
+                                7. Won / Converted ✓ {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
                               </option>
-                              <option value="rejected">8. Rejected ✗</option>
+                              <option value="rejected" className="text-[11px] sm:text-xs py-0.5">8. Rejected ✗</option>
                             </select>
                           )}
+
+                          {/* RELOCATED Itemized Matrix Button: Placed in top right header next to stage dropdown */}
+                          <button
+                            type="button"
+                            onClick={() => setViewingPiInquiry(inq)}
+                            className="px-2 py-1 sm:px-2.5 sm:py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] sm:text-xs rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                            title="View Itemized Matrix"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>Itemized Matrix</span>
+                          </button>
 
                           {/* 🔔 Follow-up Alarm / Reminder Button: ONLY in pricing_shared, followup_1, followup_2, followup_3 */}
                           {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(currentStatus) && (
@@ -2613,12 +2624,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 )}
                               </div>
 
-                              {/* Itemized Matrix & Estimate PI Block (Always visible for every inquiry) */}
-                              <div className="p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-xl text-xs space-y-2 text-slate-800 shadow-2xs">
+                              {/* Estimate PI Single-Row Summary Block */}
+                              <div className="p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-xl text-xs space-y-1 text-slate-800 shadow-2xs">
                                 <div className="flex items-center justify-between gap-2 flex-wrap">
                                   <div className="flex items-center gap-2 flex-wrap">
                                     <FileText className="w-4 h-4 text-blue-700 shrink-0" />
-                                    <span className="font-bold text-blue-950">Estimate PI / Matrix:</span>
+                                    <span className="font-bold text-blue-950">Estimate PI:</span>
                                     <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
                                       inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED'
                                         ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
@@ -2628,9 +2639,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     }`}>
                                       {inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED' ? 'PI Ready' : estPi.requested || inq.inquiryPiRequired ? 'Requested (Yes)' : 'Standard Inquiry'}
                                     </span>
+                                    {estPi.terms && (
+                                      <span className="text-[11px] text-slate-600 italic">
+                                        Terms: "{estPi.terms}"
+                                      </span>
+                                    )}
                                   </div>
 
-                                  {/* If Estimate PI photo is attached by Accounts -> Placed directly on the right side of this row */}
+                                  {/* If Estimate PI photo is attached by Accounts */}
                                   {inq.inquiryPiFileUrl && (
                                     <button
                                       type="button"
@@ -2641,31 +2657,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                         customerName: inq.shopName || inq.customerShopName || inq.name,
                                         documentType: 'PI'
                                       })}
-                                      className="px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs shrink-0"
+                                      className="px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs shrink-0 ml-auto"
                                       title="View Estimate Proforma Invoice in unified gallery viewer"
                                     >
                                       <Eye className="w-3.5 h-3.5" />
                                       <span>View PI</span>
                                     </button>
                                   )}
-                                </div>
-
-                                {estPi.terms && (
-                                  <div className="text-[11px] text-slate-600 italic">
-                                    Terms: "{estPi.terms}"
-                                  </div>
-                                )}
-
-                                <div className="flex items-center gap-2 flex-wrap pt-0.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => setViewingPiInquiry(inq)}
-                                    className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
-                                    title="View Itemized Matrix"
-                                  >
-                                    <FileText className="w-3.5 h-3.5" />
-                                    <span>Itemized Matrix</span>
-                                  </button>
                                 </div>
                               </div>
                               {/* Inquiry PI Review & Verification Section (For Inquiries with PI Required) */}
@@ -2759,19 +2757,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     </div>
                                   )}
 
-                                  {/* 3. Waiting for PI: Locked in Contacted Stage */}
-                                  {(inq.inquiryPiStatus === 'PENDING' || !inq.inquiryPiStatus || inq.inquiryPiStatus === 'NONE') && (
-                                    <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-xl space-y-1 text-xs text-amber-900 shadow-2xs">
-                                      <div className="flex items-center gap-2 font-bold">
-                                        <Clock className="w-4 h-4 text-amber-600 animate-spin shrink-0" />
-                                        <span>Locked in Contacted Stage: Awaiting PI from Accounting Department</span>
-                                      </div>
-                                      <p className="text-amber-800 text-[11px] pl-6">
-                                        This inquiry is marked for Estimate PI. It is queued in Accounting department "Inquiry PI Pending". All ahead stages (Pricing Shared, Follow-ups, Won) are locked until Accounting shares the PI and you accept it.
-                                      </p>
-                                    </div>
-                                  )}
-
                                   {/* 4. PI Accepted & Verified: All Ahead Stages Unlocked */}
                                   {inq.inquiryPiStatus === 'VERIFIED' && (
                                     <div className="p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between gap-2 text-xs text-emerald-900 shadow-2xs">
@@ -2849,93 +2834,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             {inq.rejectionNotes && (
                               <p className="text-red-700 italic">Notes: "{inq.rejectionNotes}"</p>
                             )}
-                          </div>
-                        )}
-
-                        {/* Step-by-Step Pipeline Movement Action Buttons */}
-                        {currentStatus !== 'converted' && currentStatus !== 'rejected' && !inq.wonOrderId && (
-                          <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between gap-2 flex-wrap">
-                            {currentStatus === 'pending' && (
-                              <button
-                                type="button"
-                                onClick={() => updateInquiryStatus(inq.id, 'contacted')}
-                                className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                              >
-                                <span>Move to Contacted →</span>
-                              </button>
-                            )}
-
-                            {currentStatus === 'contacted' && (
-                              inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? (
-                                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 font-bold text-xs border border-amber-300">
-                                  <Lock className="w-3.5 h-3.5 text-amber-700" />
-                                  <span>Ahead Stages Locked: Awaiting PI Review & Verification</span>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => updateInquiryStatus(inq.id, 'pricing_shared')}
-                                  className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                                >
-                                  <span>Move to Share Pricing →</span>
-                                </button>
-                              )
-                            )}
-
-                            {currentStatus === 'pricing_shared' && (
-                              <button
-                                type="button"
-                                onClick={() => updateInquiryStatus(inq.id, 'followup_1')}
-                                className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                              >
-                                <span>Move to Follow-up 1 →</span>
-                              </button>
-                            )}
-
-                            {currentStatus === 'followup_1' && (
-                              <button
-                                type="button"
-                                onClick={() => updateInquiryStatus(inq.id, 'followup_2')}
-                                className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                              >
-                                <span>Move to Follow-up 2 →</span>
-                              </button>
-                            )}
-
-                            {currentStatus === 'followup_2' && (
-                              <button
-                                type="button"
-                                onClick={() => updateInquiryStatus(inq.id, 'followup_3')}
-                                className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                              >
-                                <span>Move to Follow-up 3 →</span>
-                              </button>
-                            )}
-
-                            {currentStatus === 'followup_3' && (
-                              <div className="flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setConvertingInquiry(inq)}
-                                  className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-white" />
-                                  <span>Won (Make Factory Order)</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenRejectModal(inq)}
-                                  className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                                >
-                                  <X className="w-3.5 h-3.5 text-rose-600" />
-                                  <span>Reject Inquiry</span>
-                                </button>
-                              </div>
-                            )}
-
-                            <div className="text-[11px] text-slate-400 ml-auto">
-                              Stage: <strong className="text-slate-700 uppercase">{currentStatus.replace('_', ' ')}</strong>
-                            </div>
                           </div>
                         )}
 
@@ -3181,9 +3079,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           data={orderStatusDistributionData}
                           cx="50%"
                           cy="50%"
-                          innerRadius={65}
-                          outerRadius={100}
-                          paddingAngle={3}
+                          innerRadius={0}
+                          outerRadius={105}
+                          paddingAngle={1.5}
                           dataKey="value"
                           onClick={(entry: any) => {
                             const key = entry?.statusKey || entry?.payload?.statusKey;
@@ -3192,10 +3090,65 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             }
                           }}
                           className="cursor-pointer"
-                          label={({ name, value }) => `${name}: ${value}`}
+                          labelLine={false}
+                          label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, name, value }: any) => {
+                            if (!value || percent <= 0) return null;
+                            const RADIAN = Math.PI / 180;
+                            const radius = (innerRadius || 0) + ((outerRadius || 105) - (innerRadius || 0)) * 0.58;
+                            const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                            const y = cy + radius * Math.sin(-midAngle * RADIAN);
+                            const pctString = `${(percent * 100).toFixed(0)}%`;
+
+                            if (percent < 0.06) {
+                              return (
+                                <text
+                                  x={x}
+                                  y={y}
+                                  fill="#ffffff"
+                                  textAnchor="middle"
+                                  dominantBaseline="central"
+                                  style={{
+                                    fontSize: '10px',
+                                    fontWeight: 'bold',
+                                    filter: 'drop-shadow(0px 1px 2px rgba(0,0,0,0.85))',
+                                    pointerEvents: 'none',
+                                    userSelect: 'none'
+                                  }}
+                                >
+                                  {`${value} (${pctString})`}
+                                </text>
+                              );
+                            }
+
+                            return (
+                              <text
+                                x={x}
+                                y={y}
+                                fill="#ffffff"
+                                textAnchor="middle"
+                                dominantBaseline="central"
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: '800',
+                                  filter: 'drop-shadow(0px 1.5px 2.5px rgba(0,0,0,0.9))',
+                                  pointerEvents: 'none',
+                                  userSelect: 'none'
+                                }}
+                              >
+                                <tspan x={x} dy="-0.5em">{name}</tspan>
+                                <tspan x={x} dy="1.2em">{`${value} (${pctString})`}</tspan>
+                              </text>
+                            );
+                          }}
                         >
                           {orderStatusDistributionData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={entry.color} className="cursor-pointer hover:opacity-80 transition-opacity" />
+                            <Cell 
+                              key={`cell-${index}`} 
+                              fill={entry.color} 
+                              stroke="#ffffff"
+                              strokeWidth={1.5}
+                              className="cursor-pointer hover:opacity-85 transition-opacity" 
+                            />
                           ))}
                         </Pie>
                         <Tooltip formatter={(value: any, name: any) => [`${value} Orders`, name]} />
@@ -4448,7 +4401,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-amber-400" />
                 <h3 className="font-extrabold text-sm sm:text-base text-white">
-                  Master Order Product Matrix: #{viewingPiInquiry.id}
+                  Master Order Product Matrix - Inquiry #{viewingPiInquiry.id}
                 </h3>
               </div>
               <button
@@ -4515,7 +4468,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-amber-400" />
                 <h3 className="font-extrabold text-sm sm:text-base text-white">
-                  Master Order Product Matrix: #{viewingPiOrder.masterOrderId || viewingPiOrder.id}
+                  Master Order Product Matrix - Order #{viewingPiOrder.masterOrderId || viewingPiOrder.id}
                 </h3>
               </div>
               <button

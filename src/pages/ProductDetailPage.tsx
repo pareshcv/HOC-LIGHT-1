@@ -433,19 +433,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
     ? `${summaryOrderLineWithoutQty} • ${quantity} pcs`
     : summaryOrderLineWithoutQty;
 
-  const handleIncrementQty = () => {
-    setQuantity(prev => {
-      const n = typeof prev === 'number' ? prev : (parseInt(String(prev), 10) || 0);
-      return n + 10;
-    });
-  };
-
-  const handleDecrementQty = () => {
-    setQuantity(prev => {
-      const n = typeof prev === 'number' ? prev : (parseInt(String(prev), 10) || 0);
-      return n > 10 ? n - 10 : (n > 1 ? n - 1 : '');
-    });
-  };
 
   const handleRepAddToCart = () => {
     if (!targetCustomer) {
@@ -1251,15 +1238,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleDecrementQty}
-                  className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center font-bold cursor-pointer transition-colors"
-                  title="Decrease 10 pieces"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
+              <div className="flex items-center shrink-0">
                 <input
                   type="number"
                   min="1"
@@ -1272,19 +1251,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                       setQuantity('');
                     } else {
                       const num = parseInt(val, 10);
-                      setQuantity(isNaN(num) || num <= 0 ? '' : num);
+                      setQuantity(isNaN(num) || num < 0 ? '' : num);
                     }
                   }}
-                  className="w-20 text-center py-1.5 bg-slate-50 border border-slate-300 font-extrabold text-sm rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500/20"
+                  className="w-24 text-center py-1.5 bg-slate-50 border border-slate-300 font-extrabold text-sm rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500/20"
                 />
-                <button
-                  type="button"
-                  onClick={handleIncrementQty}
-                  className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center font-bold cursor-pointer transition-colors"
-                  title="Increase 10 pieces"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
               </div>
             </div>
           </div>
@@ -1901,14 +1872,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             <span className="text-xs font-bold text-slate-800">
               Enter Your Quantity
             </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleDecrementQty}
-                className="w-8 h-8 rounded-lg bg-slate-100 text-slate-800 flex items-center justify-center font-bold"
-              >
-                <Minus className="w-3.5 h-3.5" />
-              </button>
+            <div className="flex items-center">
               <input
                 type="number"
                 min="1"
@@ -1921,18 +1885,11 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
                     setQuantity('');
                   } else {
                     const num = parseInt(val, 10);
-                    setQuantity(isNaN(num) || num <= 0 ? '' : num);
+                    setQuantity(isNaN(num) || num < 0 ? '' : num);
                   }
                 }}
-                className="w-16 text-center py-1 bg-slate-50 border border-slate-300 font-bold text-xs rounded-lg"
+                className="w-20 text-center py-1 bg-slate-50 border border-slate-300 font-bold text-xs rounded-lg focus:outline-hidden focus:ring-2 focus:ring-amber-500/20"
               />
-              <button
-                type="button"
-                onClick={handleIncrementQty}
-                className="w-8 h-8 rounded-lg bg-slate-100 text-slate-800 flex items-center justify-center font-bold"
-              >
-                <Plus className="w-3.5 h-3.5" />
-              </button>
             </div>
           </div>
 

@@ -129,6 +129,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   // Active stage filter within selected pipeline (default to first active step, not 'all')
   const [activeProdStage, setActiveProdStage] = useState<string>('order_confirmed');
   const [activeSkdStage, setActiveSkdStage] = useState<string>('material_skd');
+  const [runningFloorFilter, setRunningFloorFilter] = useState<'ALL' | 'PRODUCTION_LINE' | 'RAW_MATERIAL'>('ALL');
 
   // Routing Modal for New Orders ([PRODUCTION LINE] vs [RAW MATERIAL/SKD LINE])
   const [routingOrder, setRoutingOrder] = useState<OrderRecord | null>(null);
@@ -294,6 +295,14 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     o.orderStatus === 'completed' || o.factoryStage === 'completed'
   );
 
+  // Running Orders: Active orders that are allocated to a floor line and not completed/cancelled
+  const runningOrders = monthFilteredOrders.filter(o => 
+    Boolean(o.factoryDivision) &&
+    o.factoryStage !== 'completed' &&
+    o.orderStatus !== 'completed' &&
+    o.orderStatus !== 'cancelled'
+  );
+
   // Production Line Stages (all at the end)
   const prodStages: PipelineStageTabItem[] = [
     { id: 'order_confirmed', label: '1. Accepted', count: productionLineOrders.filter(o => o.factoryStage === 'order_confirmed').length },
@@ -320,22 +329,21 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   // Pipeline distribution cards matching Screenshot 2
   const distributionCards: DistributionCardItem[] = [
     { id: 'new', label: '1. New Orders', count: newOrders.length, colorClass: 'text-amber-600' },
-    { id: 'prod_active', label: '2. In Production', count: productionLineOrders.filter(o => o.factoryStage === 'in_production').length, colorClass: 'text-blue-600' },
-    { id: 'qc', label: '3. QC Inspection', count: productionLineOrders.filter(o => o.factoryStage === 'qc_inspection').length, colorClass: 'text-indigo-600' },
-    { id: 'skd_queue', label: '4. Store SKD Queue', count: skdLineOrders.filter(o => o.factoryStage === 'material_skd' || o.factoryStage === 'packing').length, colorClass: 'text-purple-600' },
-    { id: 'packing', label: '5. Packaging', count: orders.filter(o => o.factoryStage === 'packing').length, colorClass: 'text-pink-600' },
-    { id: 'dispatch', label: '6. Dispatch Ready', count: orders.filter(o => o.factoryStage === 'dispatch').length, colorClass: 'text-rose-600' },
-    { id: 'completed', label: '7. Delivered ✓', count: completedOrders.length, colorClass: 'text-emerald-600' },
-    { id: 'total', label: '8. Total Orders', count: orders.length, colorClass: 'text-slate-800' }
+    { id: 'running', label: '2. Running Orders', count: runningOrders.length, colorClass: 'text-blue-600' },
+    { id: 'prod_active', label: '3. Production Line', count: productionLineOrders.length, colorClass: 'text-indigo-600' },
+    { id: 'skd_queue', label: '4. Store SKD Queue', count: skdLineOrders.length, colorClass: 'text-purple-600' },
+    { id: 'completed', label: '5. Delivered ✓', count: completedOrders.length, colorClass: 'text-emerald-600' },
+    { id: 'total', label: '6. Total Orders', count: orders.length, colorClass: 'text-slate-800' }
   ];
 
   const navItems: NavItem[] = [
-    { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'new_orders', label: '1. New Incoming Orders', icon: Clock, badge: newOrders.length > 0 ? newOrders.length : undefined },
-    { id: 'production_line', label: '2. Production Line Pipeline', icon: Factory, badge: productionLineOrders.length },
-    { id: 'skd_line', label: '3. Raw Material / SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
-    { id: 'completed', label: '4. Completed Deliveries', icon: CheckCircle2, badge: completedOrders.length },
-    { id: 'all_orders', label: '5. All Factory Orders', icon: Layers, badge: orders.length }
+    { id: 'running_orders', label: '2. Running Orders', icon: RefreshCw, badge: runningOrders.length > 0 ? runningOrders.length : undefined },
+    { id: 'production_line', label: '3. Production Line Pipeline', icon: Factory, badge: productionLineOrders.length },
+    { id: 'skd_line', label: '4. Raw Material / SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
+    { id: 'completed', label: '5. Completed Deliveries', icon: CheckCircle2, badge: completedOrders.length },
+    { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: orders.length },
+    { id: 'order_search', label: 'Universal Order Search', icon: Search }
   ];
 
   // Execute Division Routing
@@ -358,10 +366,13 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to route order');
 
-      setFeedbackMsg(`Order successfully routed to ${selectedDivision === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)'}!`);
+      const targetDept = selectedDivision === 'PRODUCTION_LINE' ? 'Production Line' : 'Store Keeper (SKD Line)';
+      const toastText = `Order #${routingOrder.masterOrderId || routingOrder.id} successfully diverted to ${targetDept}!`;
+      setCopyToast(toastText);
+      setTimeout(() => setCopyToast(''), 5000);
       setRoutingOrder(null);
       await fetchOrders();
-      setActiveNavTab(selectedDivision === 'PRODUCTION_LINE' ? 'production_line' : 'skd_line');
+      // Remain on current tab without auto-navigating away
     } catch (err: any) {
       alert(err.message || 'Error routing order');
     } finally {
@@ -373,6 +384,13 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   let displayedOrders: OrderRecord[] = [];
   if (activeNavTab === 'new_orders') {
     displayedOrders = newOrders;
+  } else if (activeNavTab === 'running_orders') {
+    displayedOrders = runningOrders.filter(o => {
+      if (runningFloorFilter === 'ALL') return true;
+      if (runningFloorFilter === 'PRODUCTION_LINE') return o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION';
+      if (runningFloorFilter === 'RAW_MATERIAL') return o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD';
+      return true;
+    });
   } else if (activeNavTab === 'production_line') {
     displayedOrders = activeProdStage === 'all' 
       ? productionLineOrders 
@@ -442,16 +460,69 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           totalCount={orders.length}
           stages={[
             { id: 'new_orders', label: '1. New Incoming Orders', count: newOrders.length },
-            { id: 'production_line', label: '2. Production Line Pipeline', count: productionLineOrders.length },
-            { id: 'skd_line', label: '3. Raw Material / SKD Pipeline', count: skdLineOrders.length },
-            { id: 'completed', label: '4. Completed Deliveries', count: completedOrders.length },
-            { id: 'all_orders', label: '5. All Factory Orders', count: orders.length }
+            { id: 'running_orders', label: '2. Running Orders', count: runningOrders.length },
+            { id: 'production_line', label: '3. Production Line Pipeline', count: productionLineOrders.length },
+            { id: 'skd_line', label: '4. Raw Material / SKD Pipeline', count: skdLineOrders.length },
+            { id: 'completed', label: '5. Completed Deliveries', count: completedOrders.length },
+            { id: 'all_orders', label: '6. All Factory Orders', count: orders.length }
           ]}
           activeStageId={activeNavTab}
           onSelectStage={(s) => setActiveNavTab(s)}
           onSyncData={handleSyncData}
           syncing={syncing}
         />
+
+        {/* Floor Filter Pills for Running Orders */}
+        {activeNavTab === 'running_orders' && (
+          <div className="bg-slate-50 p-2.5 sm:p-3 rounded-xl border border-slate-200/80 space-y-2">
+            <div className="flex items-center justify-between px-1 flex-wrap gap-2">
+              <span className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wide flex items-center gap-1.5">
+                <RefreshCw className="w-4 h-4 text-amber-500 animate-spin-slow" />
+                Active Running Orders Across Factory Floors
+              </span>
+              <span className="text-xs text-slate-500 font-semibold">
+                Total Active: <strong className="text-slate-900 font-mono">{runningOrders.length}</strong>
+              </span>
+            </div>
+            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <button
+                type="button"
+                onClick={() => setRunningFloorFilter('ALL')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border ${
+                  runningFloorFilter === 'ALL'
+                    ? 'bg-slate-900 text-amber-400 border-slate-900 shadow-xs'
+                    : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200'
+                }`}
+              >
+                All Floors ({runningOrders.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setRunningFloorFilter('PRODUCTION_LINE')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border flex items-center gap-1.5 ${
+                  runningFloorFilter === 'PRODUCTION_LINE'
+                    ? 'bg-indigo-700 text-white border-indigo-700 shadow-xs'
+                    : 'bg-white text-indigo-700 hover:bg-indigo-50 border-indigo-200'
+                }`}
+              >
+                <Factory className="w-3.5 h-3.5" />
+                Production Line ({runningOrders.filter(o => o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION').length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setRunningFloorFilter('RAW_MATERIAL')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-all border flex items-center gap-1.5 ${
+                  runningFloorFilter === 'RAW_MATERIAL'
+                    ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                    : 'bg-white text-amber-800 hover:bg-amber-50 border-amber-200'
+                }`}
+              >
+                <Boxes className="w-3.5 h-3.5" />
+                Raw Material Line ({runningOrders.filter(o => o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD').length})
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Sub-stage tabs for Production Line */}
         {activeNavTab === 'production_line' && (
@@ -884,28 +955,36 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     );
                   })()}
 
-                  {/* If Order IS Diverted/Routed: The two big routing buttons are removed, and current department + edit button is shown */}
+                  {/* If Order IS Diverted/Routed: Show Floor Badge Tag, Running Stage, Status, and Edit Department button */}
                   {order.factoryDivision && (
-                    <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-slate-500 font-medium">Assigned Department:</span>
-                        <span className={`text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 ${
-                          order.factoryDivision === 'PRODUCTION_LINE'
-                            ? 'bg-blue-50 text-blue-800 border border-blue-200'
-                            : 'bg-purple-50 text-purple-800 border border-purple-200'
-                        }`}>
-                          {order.factoryDivision === 'PRODUCTION_LINE' ? (
-                            <>
-                              <Factory className="w-3.5 h-3.5 text-blue-600" />
-                              <span>🏭 Routed to Production Line</span>
-                            </>
-                          ) : (
-                            <>
-                              <Boxes className="w-3.5 h-3.5 text-purple-600" />
-                              <span>📦 Routed to Raw Material / SKD Line</span>
-                            </>
-                          )}
-                        </span>
+                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {/* Floor Badge Tag */}
+                        {order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION' ? (
+                          <span className="text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 bg-indigo-100 text-indigo-900 border border-indigo-200">
+                            <Factory className="w-3.5 h-3.5 text-indigo-600" />
+                            <span>Production Line Order</span>
+                          </span>
+                        ) : (
+                          <span className="text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 bg-amber-100 text-amber-900 border border-amber-300">
+                            <Boxes className="w-3.5 h-3.5 text-amber-700" />
+                            <span>Raw Material Order</span>
+                          </span>
+                        )}
+
+                        {/* Running Stage Tag */}
+                        {order.factoryStage && (
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-mono">
+                            Stage: <strong className="text-slate-900">{order.factoryStage.replace(/_/g, ' ').toUpperCase()}</strong>
+                          </span>
+                        )}
+
+                        {/* Status Tag */}
+                        {order.orderStatus && (
+                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 tracking-wider">
+                            {order.orderStatus}
+                          </span>
+                        )}
                       </div>
 
                       <button
@@ -914,7 +993,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                           setRoutingOrder(order);
                           setSelectedDivision(order.factoryDivision === 'PRODUCTION_LINE' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
                         }}
-                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1.5 cursor-pointer transition-colors"
+                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1.5 cursor-pointer transition-colors ml-auto"
                         title="Transfer order to another department"
                       >
                         <ArrowRight className="w-3.5 h-3.5 text-slate-500" />

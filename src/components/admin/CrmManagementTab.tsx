@@ -1422,9 +1422,9 @@ export const CrmManagementTab: React.FC = () => {
                       data={orderStatusDistributionData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={65}
-                      outerRadius={100}
-                      paddingAngle={3}
+                      innerRadius={0}
+                      outerRadius={105}
+                      paddingAngle={1.5}
                       dataKey="value"
                       onClick={(entry: any) => {
                         const key = entry?.statusKey || entry?.payload?.statusKey;
@@ -1433,10 +1433,65 @@ export const CrmManagementTab: React.FC = () => {
                         }
                       }}
                       className="cursor-pointer"
-                      label={({ name, value }) => `${name}: ${value}`}
+                      labelLine={false}
+                      label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, name, value }: any) => {
+                        if (!value || percent <= 0) return null;
+                        const RADIAN = Math.PI / 180;
+                        const radius = (innerRadius || 0) + ((outerRadius || 105) - (innerRadius || 0)) * 0.58;
+                        const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                        const y = cy + radius * Math.sin(-midAngle * RADIAN);
+                        const pctString = `${(percent * 100).toFixed(0)}%`;
+
+                        if (percent < 0.06) {
+                          return (
+                            <text
+                              x={x}
+                              y={y}
+                              fill="#ffffff"
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                              style={{
+                                fontSize: '10px',
+                                fontWeight: 'bold',
+                                filter: 'drop-shadow(0px 1px 2px rgba(0,0,0,0.85))',
+                                pointerEvents: 'none',
+                                userSelect: 'none'
+                              }}
+                            >
+                              {`${value} (${pctString})`}
+                            </text>
+                          );
+                        }
+
+                        return (
+                          <text
+                            x={x}
+                            y={y}
+                            fill="#ffffff"
+                            textAnchor="middle"
+                            dominantBaseline="central"
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: '800',
+                              filter: 'drop-shadow(0px 1.5px 2.5px rgba(0,0,0,0.9))',
+                              pointerEvents: 'none',
+                              userSelect: 'none'
+                            }}
+                          >
+                            <tspan x={x} dy="-0.5em">{name}</tspan>
+                            <tspan x={x} dy="1.2em">{`${value} (${pctString})`}</tspan>
+                          </text>
+                        );
+                      }}
                     >
                       {orderStatusDistributionData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} className="cursor-pointer hover:opacity-80 transition-opacity" />
+                        <Cell 
+                          key={`cell-${index}`} 
+                          fill={entry.color} 
+                          stroke="#ffffff"
+                          strokeWidth={1.5}
+                          className="cursor-pointer hover:opacity-85 transition-opacity" 
+                        />
                       ))}
                     </Pie>
                     <Tooltip formatter={(value: any, name: any) => [`${value} Orders`, name]} />
