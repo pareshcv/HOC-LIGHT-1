@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef } from 'r
 import { Product, WishlistItem } from '../types';
 import { useCustomerAuth } from './CustomerAuthContext';
 import { Check, ShoppingCart, X } from 'lucide-react';
+import { safeLocalStorage } from '../utils/safeStorage';
 
 export interface WishlistAddOptions {
   supplyMode?: 'finished' | 'skd' | 'housing';
@@ -92,7 +93,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(userKey);
+      const stored = safeLocalStorage.getItem(userKey);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) {
@@ -107,7 +108,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
 
     try {
-      const storedTarget = localStorage.getItem(targetCustomerKey);
+      const storedTarget = safeLocalStorage.getItem(targetCustomerKey);
       if (storedTarget) {
         setTargetCustomerState(JSON.parse(storedTarget));
       } else {
