@@ -386,6 +386,8 @@ export function getDbRevisionInfo() {
   };
 }
 
+let isHydrationComplete = false;
+
 function saveDatabase(db: DatabaseSchema) {
   try {
     if (!fs.existsSync(DB_DIR)) {
@@ -400,15 +402,19 @@ function saveDatabase(db: DatabaseSchema) {
     dbRevision++;
     dbLastModified = new Date().toISOString();
 
-    // Save instantly to Hostinger MySQL Database if configured
+    // Save instantly to Hostinger MySQL Database if configured & hydration is complete
     if (isMySQLConfigured()) {
-      saveToMySQL('hoc_app_db', db).then(success => {
-        if (success) {
-          console.log(`[Hostinger MySQL Real-Time] Synced database revision ${dbRevision} to Hostinger MySQL`);
-        }
-      }).catch(err => {
-        console.warn('[Hostinger MySQL Real-Time] Background save error:', err?.message || err);
-      });
+      if (!isHydrationComplete) {
+        console.warn('[Hostinger MySQL Safeguard] Deferred background save to Hostinger MySQL because startup hydration is in progress.');
+      } else {
+        saveToMySQL('hoc_app_db', db).then(success => {
+          if (success) {
+            console.log(`[Hostinger MySQL Real-Time] Synced database revision ${dbRevision} to Hostinger MySQL`);
+          }
+        }).catch(err => {
+          console.warn('[Hostinger MySQL Real-Time] Background save error:', err?.message || err);
+        });
+      }
     }
 
     // Asynchronously synchronize changes to Firestore permanent cloud storage
@@ -464,7 +470,7 @@ async function initHostingerMySQLSync() {
           fs.writeFileSync(DB_FILE, JSON.stringify(dbFromMySQL, null, 2), 'utf-8');
           dbRevision++;
           dbLastModified = new Date().toISOString();
-          console.log(`[Hostinger MySQL Startup] Restored & hydrated ${dbFromMySQL.products.length} products and ${dbFromMySQL.categories?.length || 0} categories from Hostinger MySQL!`);
+          console.log(`[Hostinger MySQL Startup] Restored & hydrated ${dbFromMySQL.products.length} products, ${dbFromMySQL.categories?.length || 0} categories, ${dbFromMySQL.enquiries?.length || 0} enquiries from Hostinger MySQL!`);
         } else {
           // First time or empty MySQL: Seed MySQL with current DB
           const currentDb = getDatabase();
@@ -479,12 +485,8 @@ async function initHostingerMySQLSync() {
       console.warn('[Hostinger MySQL] Startup hydration note:', e);
     }
   }
+  isHydrationComplete = true;
 }
-
-// Start Hostinger MySQL connection immediately
-setTimeout(() => {
-  initHostingerMySQLSync();
-}, 200);
 
 // ----------------- API ROUTES ----------------- //
 
@@ -1700,7 +1702,14 @@ app.use(express.static(path.join(process.cwd(), 'public'), {
 // ----------------- VITE & STATIC FALLBACK ----------------- //
 
 async function start() {
-  // Ensure PWA icon files and manifest exist and stay consistent on server boot
+  // 1. FIRST: Await Hostinger MySQL state hydration BEFORE reading database or serving requests
+  try {
+    await initHostingerMySQLSync();
+  } catch (err) {
+    console.warn('[Server Startup] MySQL hydration note:', err);
+  }
+
+  // 2. NOW read database for PWA icons & manifest
   try {
     const db = getDatabase();
     await generatePwaIcons();

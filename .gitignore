@@ -6,4 +6,8 @@ coverage/
 .env*
 !.env.example
 config/db_credentials.json
+data/*.json
+data/hoc_database.json
+data/uploads/*
+!data/uploads/.gitkeep
 data/backups/
