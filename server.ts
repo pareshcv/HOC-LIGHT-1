@@ -114,8 +114,8 @@ app.use('/api/auth', (req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-// Database storage directory
-const DB_DIR = path.join(process.cwd(), 'data');
+// Database storage directory (supports optional DATA_DIR environment variable for external persistent storage)
+const DB_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(process.cwd(), 'data');
 const UPLOADS_DIR = path.join(DB_DIR, 'uploads');
 const DB_FILE = path.join(DB_DIR, 'hoc_database.json');
 const BROCHURE_FILE = path.join(DB_DIR, 'brochure.pdf');
@@ -386,8 +386,6 @@ export function getDbRevisionInfo() {
   };
 }
 
-let isHydrationComplete = false;
-
 function saveDatabase(db: DatabaseSchema) {
   try {
     if (!fs.existsSync(DB_DIR)) {
@@ -402,19 +400,15 @@ function saveDatabase(db: DatabaseSchema) {
     dbRevision++;
     dbLastModified = new Date().toISOString();
 
-    // Save instantly to Hostinger MySQL Database if configured & hydration is complete
+    // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
-      if (!isHydrationComplete) {
-        console.warn('[Hostinger MySQL Safeguard] Deferred background save to Hostinger MySQL because startup hydration is in progress.');
-      } else {
-        saveToMySQL('hoc_app_db', db).then(success => {
-          if (success) {
-            console.log(`[Hostinger MySQL Real-Time] Synced database revision ${dbRevision} to Hostinger MySQL`);
-          }
-        }).catch(err => {
-          console.warn('[Hostinger MySQL Real-Time] Background save error:', err?.message || err);
-        });
-      }
+      saveToMySQL('hoc_app_db', db).then(success => {
+        if (success) {
+          console.log(`[Hostinger MySQL Real-Time] Synced database revision ${dbRevision} to Hostinger MySQL`);
+        }
+      }).catch(err => {
+        console.warn('[Hostinger MySQL Real-Time] Background save error:', err?.message || err);
+      });
     }
 
     // Asynchronously synchronize changes to Firestore permanent cloud storage
@@ -470,7 +464,7 @@ async function initHostingerMySQLSync() {
           fs.writeFileSync(DB_FILE, JSON.stringify(dbFromMySQL, null, 2), 'utf-8');
           dbRevision++;
           dbLastModified = new Date().toISOString();
-          console.log(`[Hostinger MySQL Startup] Restored & hydrated ${dbFromMySQL.products.length} products, ${dbFromMySQL.categories?.length || 0} categories, ${dbFromMySQL.enquiries?.length || 0} enquiries from Hostinger MySQL!`);
+          console.log(`[Hostinger MySQL Startup] Restored & hydrated ${dbFromMySQL.products.length} products and ${dbFromMySQL.categories?.length || 0} categories from Hostinger MySQL!`);
         } else {
           // First time or empty MySQL: Seed MySQL with current DB
           const currentDb = getDatabase();
@@ -485,8 +479,12 @@ async function initHostingerMySQLSync() {
       console.warn('[Hostinger MySQL] Startup hydration note:', e);
     }
   }
-  isHydrationComplete = true;
 }
+
+// Start Hostinger MySQL connection immediately
+setTimeout(() => {
+  initHostingerMySQLSync();
+}, 200);
 
 // ----------------- API ROUTES ----------------- //
 
@@ -1702,39 +1700,8 @@ app.use(express.static(path.join(process.cwd(), 'public'), {
 // ----------------- VITE & STATIC FALLBACK ----------------- //
 
 async function start() {
-  // 1. FIRST: Await Hostinger MySQL state hydration BEFORE reading database or serving requests
-  try {
-    await initHostingerMySQLSync();
-  } catch (err) {
-    console.warn('[Server Startup] MySQL hydration note:', err);
-  }
-
-  // 2. NOW read database for PWA icons & manifest
-  try {
-    const db = getDatabase();
-    await generatePwaIcons();
-    const manifestData = buildPwaManifest(db);
-    syncManifestFiles(manifestData);
-    console.log('[PWA] Icons & manifest validated on startup.');
-  } catch (pwaBootErr) {
-    console.warn('[PWA] Startup icon validation warning:', pwaBootErr);
-  }
-
   const distPath = path.join(process.cwd(), 'dist');
-  let hasDist = fs.existsSync(path.join(distPath, 'index.html'));
-
-  // If dist/index.html is missing on server startup, trigger automatic production build
-  if (!hasDist) {
-    console.log('[Server Startup] dist/index.html missing. Triggering automatic production build...');
-    try {
-      const { execSync } = await import('child_process');
-      execSync('npm run build', { stdio: 'inherit', cwd: process.cwd() });
-      hasDist = fs.existsSync(path.join(distPath, 'index.html'));
-      console.log('[Server Startup] Automatic production build status:', hasDist ? 'SUCCESS' : 'FAILED');
-    } catch (buildErr: any) {
-      console.error('[Server Startup] Auto-build failed:', buildErr?.message || buildErr);
-    }
-  }
+  const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
 
   if (hasDist || process.env.NODE_ENV === 'production') {
     console.log('[Server] Serving production static bundle from dist/');
@@ -1794,9 +1761,33 @@ async function start() {
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`HOC Lighting Solution server active on http://0.0.0.0:${PORT}`);
-  });
+  // Handle process.env.PORT correctly for both numeric ports and Unix socket paths
+  const rawPort = process.env.PORT;
+  if (rawPort && (isNaN(Number(rawPort)) || rawPort.startsWith('/') || rawPort.startsWith('\\\\') || rawPort.includes('.sock'))) {
+    // Unix socket path or named pipe signature
+    app.listen(rawPort, () => {
+      console.log(`HOC Lighting Solution server listening on socket: ${rawPort}`);
+    });
+  } else {
+    const portNum = rawPort ? parseInt(rawPort, 10) : 3000;
+    app.listen(portNum, '0.0.0.0', () => {
+      console.log(`HOC Lighting Solution server active on http://0.0.0.0:${portNum}`);
+    });
+  }
+
+  // Asynchronously validate PWA icons and manifest in background after Express begins listening
+  setTimeout(async () => {
+    try {
+      const db = getDatabase();
+      await generatePwaIcons();
+      const manifestData = buildPwaManifest(db);
+      syncManifestFiles(manifestData);
+      console.log('[PWA] Icons & manifest validated in background.');
+    } catch (pwaBootErr) {
+      console.warn('[PWA] Background icon validation note:', pwaBootErr);
+    }
+  }, 100);
 }
 
 start();
+
