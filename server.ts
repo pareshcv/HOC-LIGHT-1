@@ -114,11 +114,17 @@ app.use('/api/auth', (req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-// Database storage directory (supports optional DATA_DIR environment variable for external persistent storage)
-const DB_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(process.cwd(), 'data');
+// Persistent CMS Database storage directory (supports HOC_DATA_DIR or DATA_DIR environment variables)
+const DB_DIR = process.env.HOC_DATA_DIR
+  ? path.resolve(process.env.HOC_DATA_DIR)
+  : process.env.DATA_DIR
+  ? path.resolve(process.env.DATA_DIR)
+  : path.join(process.cwd(), 'data');
+
 const UPLOADS_DIR = path.join(DB_DIR, 'uploads');
 const DB_FILE = path.join(DB_DIR, 'hoc_database.json');
 const BROCHURE_FILE = path.join(DB_DIR, 'brochure.pdf');
+const BACKUPS_DIR = path.join(DB_DIR, 'backups');
 
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
@@ -394,7 +400,11 @@ function saveDatabase(db: DatabaseSchema) {
     if (db.settings) {
       db.settings = normalizeSettings(db.settings);
     }
-    fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf-8');
+    
+    // Atomic JSON file write using temporary file to prevent file corruption
+    const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}.tmp`);
+    fs.writeFileSync(tempFile, JSON.stringify(db, null, 2), 'utf-8');
+    fs.renameSync(tempFile, DB_FILE);
     
     // Increment real-time revision
     dbRevision++;
@@ -419,7 +429,6 @@ function saveDatabase(db: DatabaseSchema) {
 }
 
 // Automated Snapshot Creator for Disaster Recovery
-const BACKUPS_DIR = path.join(process.cwd(), 'data', 'backups');
 function createLocalSnapshot(reason = 'auto'): string | null {
   try {
     if (!fs.existsSync(BACKUPS_DIR)) {

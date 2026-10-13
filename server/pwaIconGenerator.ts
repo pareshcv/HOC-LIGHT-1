@@ -112,7 +112,13 @@ export interface GeneratorOptions {
   resetToDefault?: boolean;
 }
 
-const CUSTOM_ICON_SOURCE_PATH = path.join(process.cwd(), 'data', 'custom_icon_source.png');
+const getDbDir = () => {
+  if (process.env.HOC_DATA_DIR) return path.resolve(process.env.HOC_DATA_DIR);
+  if (process.env.DATA_DIR) return path.resolve(process.env.DATA_DIR);
+  return path.join(process.cwd(), 'data');
+};
+
+const CUSTOM_ICON_SOURCE_PATH = path.join(getDbDir(), 'custom_icon_source.png');
 
 export function hasCustomIconSource(): boolean {
   return fs.existsSync(CUSTOM_ICON_SOURCE_PATH);

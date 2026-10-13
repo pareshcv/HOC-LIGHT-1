@@ -5,12 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/server.cjs",
-    "start": "node dist/server.cjs",
+    "build": "GOMAXPROCS=2 UV_THREADPOOL_SIZE=2 vite build && GOMAXPROCS=2 UV_THREADPOOL_SIZE=2 esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/server.cjs",
+    "start": "node server.js",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx scripts/runTests.ts"
+    "test": "tsx scripts/runTests.ts",
+    "postinstall": "GOMAXPROCS=2 UV_THREADPOOL_SIZE=2 npm run build"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.0.9",

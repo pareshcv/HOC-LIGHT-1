@@ -10,7 +10,13 @@ export interface PersistentMySQLConfig {
   updatedAt?: string;
 }
 
-const CONFIG_DIR = path.join(process.cwd(), 'config');
+const getConfigDir = () => {
+  if (process.env.HOC_DATA_DIR) return path.join(path.resolve(process.env.HOC_DATA_DIR), 'config');
+  if (process.env.DATA_DIR) return path.join(path.resolve(process.env.DATA_DIR), 'config');
+  return path.join(process.cwd(), 'config');
+};
+
+const CONFIG_DIR = getConfigDir();
 const CONFIG_FILE = path.join(CONFIG_DIR, 'db_credentials.json');
 
 // Default production parameters for Hostinger MySQL
