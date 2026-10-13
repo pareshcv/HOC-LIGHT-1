@@ -43,7 +43,7 @@ process.on('unhandledRejection', (reason) => {
   console.error('[Process Error] Unhandled Rejection:', reason);
 });
 
-const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const RAW_PORT = process.env.PORT;
 const app = express();
 
 // Enterprise Security Headers Firewall & Transmission Protection
@@ -1765,10 +1765,33 @@ async function start() {
     }
   }
 
-  // Bind HTTP listener instantly so Hostinger NGINX proxy connects immediately (200 OK)
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`HOC Lighting Solution server active on http://0.0.0.0:${PORT}`);
+  // Bind HTTP listener instantly so Hostinger NGINX/Passenger proxy connects immediately (200 OK)
+  function listenOnEnvironmentPort() {
+    if (RAW_PORT) {
+      const isNumeric = /^\d+$/.test(RAW_PORT.trim());
+      if (isNumeric) {
+        const portNum = parseInt(RAW_PORT.trim(), 10);
+        app.listen(portNum, '0.0.0.0', () => {
+          console.log(`HOC Lighting Solution server active on http://0.0.0.0:${portNum}`);
+          onServerStarted();
+        });
+      } else {
+        // Unix Domain Socket or Named Pipe (Hostinger Passenger / cPanel)
+        app.listen(RAW_PORT, () => {
+          console.log(`HOC Lighting Solution server active on socket: ${RAW_PORT}`);
+          onServerStarted();
+        });
+      }
+    } else {
+      // Default fallback port 3000
+      app.listen(3000, '0.0.0.0', () => {
+        console.log(`HOC Lighting Solution server active on http://0.0.0.0:3000`);
+        onServerStarted();
+      });
+    }
+  }
 
+  function onServerStarted() {
     // Hydrate Hostinger MySQL database state in background right after server starts listening
     initHostingerMySQLSync().catch(err => {
       console.warn('[Hostinger MySQL] Background startup hydration note:', err?.message || err);
@@ -1784,7 +1807,9 @@ async function start() {
     } catch (pwaBootErr) {
       console.warn('[PWA] Background icon validation warning:', pwaBootErr);
     }
-  });
+  }
+
+  listenOnEnvironmentPort();
 }
 
 start();
