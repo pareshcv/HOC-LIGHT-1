@@ -43,7 +43,7 @@ process.on('unhandledRejection', (reason) => {
   console.error('[Process Error] Unhandled Rejection:', reason);
 });
 
-const RAW_PORT = process.env.PORT;
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const app = express();
 
 // Enterprise Security Headers Firewall & Transmission Protection
@@ -1705,8 +1705,35 @@ app.use(express.static(path.join(process.cwd(), 'public'), {
 // ----------------- VITE & STATIC FALLBACK ----------------- //
 
 async function start() {
+  // Connect to Hostinger MySQL and hydrate RAM state FIRST before accepting HTTP traffic
+  await initHostingerMySQLSync();
+
+  // Ensure PWA icon files and manifest exist and stay consistent on server boot
+  try {
+    const db = getDatabase();
+    await generatePwaIcons();
+    const manifestData = buildPwaManifest(db);
+    syncManifestFiles(manifestData);
+    console.log('[PWA] Icons & manifest validated on startup.');
+  } catch (pwaBootErr) {
+    console.warn('[PWA] Startup icon validation warning:', pwaBootErr);
+  }
+
   const distPath = path.join(process.cwd(), 'dist');
   let hasDist = fs.existsSync(path.join(distPath, 'index.html'));
+
+  // If dist/index.html is missing on server startup, trigger automatic production build
+  if (!hasDist) {
+    console.log('[Server Startup] dist/index.html missing. Triggering automatic production build...');
+    try {
+      const { execSync } = await import('child_process');
+      execSync('npm run build', { stdio: 'inherit', cwd: process.cwd() });
+      hasDist = fs.existsSync(path.join(distPath, 'index.html'));
+      console.log('[Server Startup] Automatic production build status:', hasDist ? 'SUCCESS' : 'FAILED');
+    } catch (buildErr: any) {
+      console.error('[Server Startup] Auto-build failed:', buildErr?.message || buildErr);
+    }
+  }
 
   if (hasDist || process.env.NODE_ENV === 'production') {
     console.log('[Server] Serving production static bundle from dist/');
@@ -1719,6 +1746,7 @@ async function start() {
       if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);
       } else {
+        // Fallback: serve root index.html if dist/index.html is not created
         const rootIndex = path.resolve(process.cwd(), 'index.html');
         if (fs.existsSync(rootIndex)) {
           res.sendFile(rootIndex);
@@ -1765,51 +1793,9 @@ async function start() {
     }
   }
 
-  // Bind HTTP listener instantly so Hostinger NGINX/Passenger proxy connects immediately (200 OK)
-  function listenOnEnvironmentPort() {
-    if (RAW_PORT) {
-      const isNumeric = /^\d+$/.test(RAW_PORT.trim());
-      if (isNumeric) {
-        const portNum = parseInt(RAW_PORT.trim(), 10);
-        app.listen(portNum, () => {
-          console.log(`HOC Lighting Solution server active on port ${portNum}`);
-          onServerStarted();
-        });
-      } else {
-        // Unix Domain Socket or Named Pipe (Hostinger Passenger / cPanel)
-        app.listen(RAW_PORT, () => {
-          console.log(`HOC Lighting Solution server active on socket: ${RAW_PORT}`);
-          onServerStarted();
-        });
-      }
-    } else {
-      // Default fallback port 3000 (No '0.0.0.0' host so Passenger intercepts cleanly)
-      app.listen(3000, () => {
-        console.log(`HOC Lighting Solution server active on port 3000`);
-        onServerStarted();
-      });
-    }
-  }
-
-  function onServerStarted() {
-    // Hydrate Hostinger MySQL database state in background right after server starts listening
-    initHostingerMySQLSync().catch(err => {
-      console.warn('[Hostinger MySQL] Background startup hydration note:', err?.message || err);
-    });
-
-    // Validate PWA icons in background
-    try {
-      const db = getDatabase();
-      generatePwaIcons().then(() => {
-        const manifestData = buildPwaManifest(db);
-        syncManifestFiles(manifestData);
-      }).catch(() => {});
-    } catch (pwaBootErr) {
-      console.warn('[PWA] Background icon validation warning:', pwaBootErr);
-    }
-  }
-
-  listenOnEnvironmentPort();
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`HOC Lighting Solution server active on http://0.0.0.0:${PORT}`);
+  });
 }
 
 start();
