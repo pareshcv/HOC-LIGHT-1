@@ -6,4 +6,7 @@ coverage/
 .env*
 !.env.example
 config/db_credentials.json
-data/backups/
+data/
+data/*
+*.json.bak
+

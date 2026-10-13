@@ -1,25 +1,20 @@
-# Implementation Plan: Fix Hostinger 503 Service Unavailable Error & Production Server Resilience
+# Implementation Plan: Fix Hostinger MySQL Data Reset Issue Across Redeployments
 
 ## 1. Problem Analysis & Goal Overview
 
-### Identified Root Causes of Hostinger 503 Service Unavailable Error
-1. **Port 8080 Rejection in Port Binding**:
-   - In `server.ts`, line 38 contained: `const PORT = process.env.PORT && process.env.PORT !== '8080' ? parseInt(process.env.PORT, 10) : 3000;`.
-   - Hostinger's Node.js Application Manager, Passenger, NGINX reverse proxy, and Docker container environments frequently assign `process.env.PORT = 8080` (or dynamic proxy ports).
-   - Because `server.ts` explicitly rejected `8080`, the Express server bound to port `3000` while Hostinger's proxy attempted to route web traffic to port `8080`. The proxy failed to connect, resulting in **`503 Service Unavailable`** on Chrome (`hoclight.in`).
+### Root Causes of Data Reset on GitHub Redeployment
+1. **Local Database Tracked in Git Repository**:
+   - `data/hoc_database.json` was tracked in Git.
+   - When code was pushed from AI Studio to GitHub, AI Studio's workspace database file was pushed to GitHub.
+   - When Hostinger auto-deployed via Git Webhooks, `git pull` overwrote Hostinger's live `data/hoc_database.json` with the default file from GitHub.
 
-2. **Unguarded Vite Import & Boot Crash in Production**:
-   - In `server.ts`, the boot logic checked `if (process.env.NODE_ENV !== 'production')` to mount `createViteServer`.
-   - On Hostinger deployments where `NODE_ENV` is unset or blank, `process.env.NODE_ENV !== 'production'` evaluated to `true`.
-   - The server attempted `import('vite')` / `createViteServer`. Since Vite is a `devDependency` (omitted in production `node_modules`), `createViteServer` threw `Error: Cannot find module 'vite'`.
-   - Because this call was unhandled inside `start()`, the Node.js process crashed on boot, causing NGINX/Passenger to return **`503 Service Unavailable`**.
+2. **Stale In-Memory Database Cache in `crmServer.ts`**:
+   - On server boot, `crmServer.ts` initialized its `inMemoryDb` variable synchronously at module import time (reading `data/hoc_database.json` before MySQL connected).
+   - When Hostinger MySQL connected asynchronously a few milliseconds later, `crmServer.ts`'s stale `inMemoryDb` was not updated in RAM.
+   - On subsequent Admin API requests, `crmServer.ts` saved its stale `inMemoryDb` back to MySQL, overwriting live MySQL data with repository defaults.
 
-3. **Missing Production Dist Auto-Detection**:
-   - When the project is built via `npm run build`, `dist/index.html` and static assets are created in the `dist/` directory.
-   - The server should check if `dist/index.html` exists on disk and automatically serve the built static production files regardless of environment variables.
-
-4. **Missing Process Crash Protection**:
-   - Unhandled promise rejections or uncaught exceptions caused the Node.js process to crash completely rather than logging the error and remaining active to serve traffic.
+3. **Inverted Priority During Server Boot**:
+   - The Express server started accepting requests before verifying and loading live data from Hostinger MySQL.
 
 ---
 
@@ -27,98 +22,71 @@
 
 ```
 +-----------------------------------------------------------------------------------------+
-|                                Hostinger NGINX / Passenger Proxy                        |
-|                                (Routes traffic to process.env.PORT)                      |
+|                                Hostinger Node.js Server Boot                            |
 +--------------------------------------------+--------------------------------------------+
                                              |
                                              v
 +-----------------------------------------------------------------------------------------+
-|                                    server.ts (Node/Express)                             |
-|                                                                                         |
-|  1. Universal Port Binding:                                                             |
-|     - Accepts process.env.PORT without rejecting 8080 or any valid proxy port           |
-|     - Listens on 0.0.0.0:${PORT}                                                        |
-|                                                                                         |
-|  2. Dist Auto-Detection & Safe Static Serving:                                          |
-|     - IF dist/index.html exists -> Serve static dist/ files & SPA fallback              |
-|     - ELSE IF in dev mode -> Safely attempt Vite with try/catch fallback                |
-|                                                                                         |
-|  3. Process Crash Guard (Firewall):                                                     |
-|     - process.on('uncaughtException') & process.on('unhandledRejection')                 |
-|     - Prevents Hostinger 503 crashes on minor background errors                         |
+|  Step 1: Connect to Hostinger MySQL Database (193.203.184.73:3306)                      |
+|          - Check for existing data in hoc_kv_store & relational tables                  |
+|          - If data exists in MySQL -> Hydrate in-memory state FIRST                      |
+|          - If MySQL is empty -> Seed initial default data into MySQL                    |
++--------------------------------------------+--------------------------------------------+
+                                             |
+                                             v
++-----------------------------------------------------------------------------------------+
+|  Step 2: Sync In-Memory CRM Database (crmServer.ts)                                     |
+|          - Update crmServer's active inMemoryDb reference with hydrated MySQL state       |
+|          - Ensure API routes use live MySQL state                                       |
++--------------------------------------------+--------------------------------------------+
+                                             |
+                                             v
++-----------------------------------------------------------------------------------------+
+|  Step 3: Start Express HTTP Server                                                      |
+|          - All admin edits write instantly to Hostinger MySQL + local backup file        |
+|          - data/ directory excluded in .gitignore (Git pulls never touch DB)            |
 +-----------------------------------------------------------------------------------------+
 ```
 
-### Technical Solution Details
+### Key Refactor Steps
 
-1. **Universal Port Resolution (`server.ts`)**:
-   ```typescript
-   const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
-   ```
-   Accepts port 8080, 3000, or any port assigned by Hostinger, Cloud Run, or Docker without overriding it.
+1. **Git Exclusions (`.gitignore`)**:
+   Add `data/` and `data/hoc_database.json` to `.gitignore` so local database files on live servers are never overwritten by Git pushes/pulls.
 
-2. **Dist-First Auto-Detection & Safe Vite Fallback**:
-   ```typescript
-   const distPath = path.join(process.cwd(), 'dist');
-   const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
+2. **Sequential Server Boot Sequence (`server.ts`)**:
+   - Refactor `start()` so `initHostingerMySQLSync()` executes and finishes BEFORE `crmServer` routes are mounted and Express begins listening.
+   - If MySQL has data, overwrite local disk cache and update `inMemoryDb` in `crmServer.ts`.
 
-   if (hasDist || process.env.NODE_ENV === 'production') {
-     console.log('[Server] Serving production build from dist/');
-     app.use(express.static(distPath));
-     app.get('*', (req: Request, res: Response, next: NextFunction) => {
-       if (req.originalUrl.startsWith('/api/')) return next();
-       res.sendFile(path.join(distPath, 'index.html'));
-     });
-   } else {
-     try {
-       const { createServer: createViteServer } = await import('vite');
-       const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
-       app.use(vite.middlewares);
-       // ... SPA fallback
-     } catch (err) {
-       console.error('[Vite] Failed to start dev server, falling back to static build:', err);
-       app.use(express.static(distPath));
-       app.get('*', (req: Request, res: Response) => res.sendFile(path.join(distPath, 'index.html')));
-     }
-   }
-   ```
+3. **Dynamic Memory Sync Hook (`crmServer.ts`)**:
+   - Export `setInMemoryDb(newDb)` or `reloadDatabaseFromMySQL()` function in `crmServer.ts` so `server.ts` can update `crmServer`'s active memory reference whenever MySQL state is loaded or updated.
 
-3. **Global Process Crash Protection**:
-   Add process error handlers at the top of `server.ts` to log errors gracefully and keep the HTTP server alive:
-   ```typescript
-   process.on('uncaughtException', (err) => {
-     console.error('[Process] Uncaught Exception:', err?.message || err);
-   });
-   process.on('unhandledRejection', (reason) => {
-     console.error('[Process] Unhandled Rejection:', reason);
-   });
-   ```
+4. **Guarded MySQL Seeding**:
+   - Ensure default initial data is seeded into Hostinger MySQL ONLY if Hostinger MySQL is completely empty.
 
 ---
 
 ## 3. Step-by-Step Implementation Sequence
 
-1. **Step 1: Fix Port Resolution & Process Error Guards in `server.ts`**
-   - Remove `process.env.PORT !== '8080'` restriction.
-   - Add `uncaughtException` and `unhandledRejection` error handlers.
+1. **Step 1: Update `.gitignore`**
+   - Add `data/` and `data/hoc_database.json` to `.gitignore`.
 
-2. **Step 2: Implement Dist Auto-Detection & Safe Vite Error Wrapping in `server.ts`**
-   - Refactor `start()` function to check `hasDist`.
-   - Wrap Vite dynamic import in `try { ... } catch` so missing devDependencies in production never crash the server.
+2. **Step 2: Add Dynamic Database Sync Hook in `server/crmServer.ts`**
+   - Export `updateCrmInMemoryDb(newDb)` to allow `server.ts` to update `crmServer`'s active memory reference on boot.
 
-3. **Step 3: Verify Build & Compile Applet**
-   - Execute `compile_applet` to ensure TypeScript compilation and bundling (`npm run build`) pass cleanly.
-   - Execute `lint_applet` to confirm no type issues.
+3. **Step 3: Refactor Server Startup Order in `server.ts`**
+   - Await `initHostingerMySQLSync()` during `start()` before binding Express HTTP listener.
+   - Call `updateCrmInMemoryDb(hydratedDb)` immediately after MySQL hydration succeeds.
 
-4. **Step 4: Restart Dev Server & Verify Endpoints**
-   - Restart the server with `restart_dev_server`.
-   - Test endpoints with `curl` to verify server responsiveness.
+4. **Step 4: Test & Verify Compilation**
+   - Execute `compile_applet` and `lint_applet` to ensure zero build/type errors.
+   - Restart dev server and verify database endpoints.
 
 ---
 
 ## 4. Verification & Acceptance Criteria
 
-- [ ] **No 503 Service Unavailable**: Hostinger proxy receives HTTP 200 responses on all assigned ports (including 8080).
-- [ ] **Dist Auto-Detection**: Server automatically detects `dist/index.html` and serves built static production assets without requiring Vite.
-- [ ] **Crash Protection**: Missing modules or unhandled background errors do not terminate the Node.js server.
-- [ ] **Clean Compilation**: `compile_applet` and `lint_applet` finish with 0 errors.
+- [ ] `.gitignore` contains `data/` and `data/hoc_database.json`.
+- [ ] Server connects to Hostinger MySQL and hydrates memory state before accepting HTTP traffic.
+- [ ] `crmServer.ts`'s in-memory state stays in sync with Hostinger MySQL.
+- [ ] Pushing new code from AI Studio to GitHub does not reset live Hostinger MySQL database data.
+- [ ] `compile_applet` and `lint_applet` pass with 0 errors.
