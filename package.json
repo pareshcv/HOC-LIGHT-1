@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx scripts/runTests.ts"
+    "test": "tsx scripts/runTests.ts",
+    "postinstall": "npm run build"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.0.9",
