@@ -1771,8 +1771,8 @@ async function start() {
       const isNumeric = /^\d+$/.test(RAW_PORT.trim());
       if (isNumeric) {
         const portNum = parseInt(RAW_PORT.trim(), 10);
-        app.listen(portNum, '0.0.0.0', () => {
-          console.log(`HOC Lighting Solution server active on http://0.0.0.0:${portNum}`);
+        app.listen(portNum, () => {
+          console.log(`HOC Lighting Solution server active on port ${portNum}`);
           onServerStarted();
         });
       } else {
@@ -1783,9 +1783,9 @@ async function start() {
         });
       }
     } else {
-      // Default fallback port 3000
-      app.listen(3000, '0.0.0.0', () => {
-        console.log(`HOC Lighting Solution server active on http://0.0.0.0:3000`);
+      // Default fallback port 3000 (No '0.0.0.0' host so Passenger intercepts cleanly)
+      app.listen(3000, () => {
+        console.log(`HOC Lighting Solution server active on port 3000`);
         onServerStarted();
       });
     }
