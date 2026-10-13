@@ -43,7 +43,7 @@ import {
   RotateCcw,
   X
 } from 'lucide-react';
-
+                                            
 interface AdminDashboardPageProps {
   setActiveTab: (tab: string) => void;
   onOpenAddProduct: () => void;
@@ -385,14 +385,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                 <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
                   Hostinger MySQL Database
                 </h3>
-                <span className="text-[10px] font-mono tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                  {dbStatus?.database || 'u615518074_HOCLIGHT'}
-                </span>
-                {dbStatus?.host && (
-                  <span className="text-[10px] font-mono text-slate-400 hidden sm:inline">
-                    @{dbStatus.host}:{dbStatus.port || 3306}
-                  </span>
-                )}
               </div>
               <p className="text-xs text-slate-300 mt-1 leading-relaxed whitespace-normal break-words">
                 All models, uploaded photos, inquiries, orders & settings are permanently stored and synchronized with your Hostinger MySQL database.

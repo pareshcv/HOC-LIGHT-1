@@ -1,92 +1,78 @@
-# Implementation Plan: Fix Hostinger MySQL Data Reset Issue Across Redeployments
+# Hostinger MySQL Database Persistence Safeguard Plan
 
-## 1. Problem Analysis & Goal Overview
+Fix the issue where live database changes (products, categories, user IDs, settings, orders) made in the live Admin Panel get overwritten by default seed data whenever a new update is pushed from AI Studio -> GitHub -> Hostinger.
 
-### Root Causes of Data Reset on GitHub Redeployment
-1. **Local Database Tracked in Git Repository**:
-   - `data/hoc_database.json` was tracked in Git.
-   - When code was pushed from AI Studio to GitHub, AI Studio's workspace database file was pushed to GitHub.
-   - When Hostinger auto-deployed via Git Webhooks, `git pull` overwrote Hostinger's live `data/hoc_database.json` with the default file from GitHub.
+## User Review & Confirmed Choices
 
-2. **Stale In-Memory Database Cache in `crmServer.ts`**:
-   - On server boot, `crmServer.ts` initialized its `inMemoryDb` variable synchronously at module import time (reading `data/hoc_database.json` before MySQL connected).
-   - When Hostinger MySQL connected asynchronously a few milliseconds later, `crmServer.ts`'s stale `inMemoryDb` was not updated in RAM.
-   - On subsequent Admin API requests, `crmServer.ts` saved its stale `inMemoryDb` back to MySQL, overwriting live MySQL data with repository defaults.
+> [!IMPORTANT]
+> The user confirmed the following choices during interactive clarification:
 
-3. **Inverted Priority During Server Boot**:
-   - The Express server started accepting requests before verifying and loading live data from Hostinger MySQL.
+- **Confirmed Choice 1**: Hostinger MySQL as Canonical Storage (Auto-restores live data on every redeploy).
+- **Confirmed Choice 2**: Always Preserve Live Admin Changes (Code updates never overwrite products/users).
 
 ---
 
-## 2. Architecture & Detailed Technical Blueprint
+## 1. Root Cause & Architectural Strategy
+
+### Identified Root Causes
+1. **Git Repository Overwrite**: `data/hoc_database.json` was tracked in Git. Every `git push` from AI Studio pushed default seed data to GitHub, and every Hostinger `git pull` auto-deploy replaced the live database file on disk.
+2. **Startup Race Condition**: `initHostingerMySQLSync()` was scheduled via `setTimeout(..., 200)` AFTER `getDatabase()` executed. Early server operations read default seed data and accidentally triggered `saveToMySQL()`, overwriting Hostinger MySQL with default seed data before hydration completed.
+3. **Unprotected Uploads**: Uploaded product images in `data/uploads/` were vulnerable to Git resets.
+
+### Architecture & System Data Flow
 
 ```
-+-----------------------------------------------------------------------------------------+
-|                                Hostinger Node.js Server Boot                            |
-+--------------------------------------------+--------------------------------------------+
-                                             |
-                                             v
-+-----------------------------------------------------------------------------------------+
-|  Step 1: Connect to Hostinger MySQL Database (193.203.184.73:3306)                      |
-|          - Check for existing data in hoc_kv_store & relational tables                  |
-|          - If data exists in MySQL -> Hydrate in-memory state FIRST                      |
-|          - If MySQL is empty -> Seed initial default data into MySQL                    |
-+--------------------------------------------+--------------------------------------------+
-                                             |
-                                             v
-+-----------------------------------------------------------------------------------------+
-|  Step 2: Sync In-Memory CRM Database (crmServer.ts)                                     |
-|          - Update crmServer's active inMemoryDb reference with hydrated MySQL state       |
-|          - Ensure API routes use live MySQL state                                       |
-+--------------------------------------------+--------------------------------------------+
-                                             |
-                                             v
-+-----------------------------------------------------------------------------------------+
-|  Step 3: Start Express HTTP Server                                                      |
-|          - All admin edits write instantly to Hostinger MySQL + local backup file        |
-|          - data/ directory excluded in .gitignore (Git pulls never touch DB)            |
-+-----------------------------------------------------------------------------------------+
+┌─────────────────────────────────────────────────────────┐
+│              Hostinger MySQL Database                   │
+│        (Canonical Store for Live Business Data)         │
+└───────────────────────────┬─────────────────────────────┘
+                            │
+              1. Startup Hydration (Blocking)
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────┐
+│                    Express Backend                      │
+│   - Awaits MySQL Sync BEFORE serving API requests       │
+│   - Ignores data/*.json & uploads in .gitignore         │
+└───────────────────────────┬─────────────────────────────┘
+                            │
+               2. Real-Time Write-Through
+                            │
+                            ▼
+┌─────────────────────────────────────────────────────────┐
+│             Admin Panel & Customer UI                   │
+│   - Live changes persist across code updates            │
+│   - Persistence Status & Emergency Backup in Admin      │
+└───────────────────────────┴─────────────────────────────┘
 ```
 
-### Key Refactor Steps
+---
 
-1. **Git Exclusions (`.gitignore`)**:
-   Add `data/` and `data/hoc_database.json` to `.gitignore` so local database files on live servers are never overwritten by Git pushes/pulls.
+## 2. Key Modifications & Implementation Plan
 
-2. **Sequential Server Boot Sequence (`server.ts`)**:
-   - Refactor `start()` so `initHostingerMySQLSync()` executes and finishes BEFORE `crmServer` routes are mounted and Express begins listening.
-   - If MySQL has data, overwrite local disk cache and update `inMemoryDb` in `crmServer.ts`.
+### Step 1: Git & File Protection (`.gitignore` & Directory Guard)
+- Add `data/*.json`, `data/hoc_database.json`, `data/uploads/`, and `data/backups/` to `.gitignore`.
+- Ensure Git pushes from AI Studio ONLY push code changes, NEVER overwriting live database or media assets on Hostinger.
 
-3. **Dynamic Memory Sync Hook (`crmServer.ts`)**:
-   - Export `setInMemoryDb(newDb)` or `reloadDatabaseFromMySQL()` function in `crmServer.ts` so `server.ts` can update `crmServer`'s active memory reference whenever MySQL state is loaded or updated.
+### Step 2: Blocking Startup Hydration in `server.ts`
+- Modify server initialization sequence in `server.ts`:
+  - Make `initHostingerMySQLSync()` run synchronously/blocking before Express starts listening or setting up routers.
+  - On boot, query Hostinger MySQL first:
+    - If `hoc_app_db` exists in Hostinger MySQL with valid products/data, hydrate `data/hoc_database.json` directly from Hostinger MySQL BEFORE `getDatabase()` or `saveDatabase()` can be called.
+    - If Hostinger MySQL is empty (first setup), seed Hostinger MySQL with default data once.
+  - Add a hydration guard flag (`isHydrationComplete = true`) so `saveDatabase()` will refuse to overwrite Hostinger MySQL if startup hydration hasn't completed yet.
 
-4. **Guarded MySQL Seeding**:
-   - Ensure default initial data is seeded into Hostinger MySQL ONLY if Hostinger MySQL is completely empty.
+### Step 3: Admin Panel Database Status & Safeguards
+- Update Admin Database Settings UI (`src/components/admin/DatabaseSettingsModal.tsx` or settings panel):
+  - Display live Hostinger MySQL sync status, revision counter, and last hydrated timestamp.
+  - Provide an "Emergency Restore from Hostinger MySQL" button.
+  - Provide an "Export Full JSON Backup" button.
 
 ---
 
-## 3. Step-by-Step Implementation Sequence
+## 3. Verification & Testing Strategy
 
-1. **Step 1: Update `.gitignore`**
-   - Add `data/` and `data/hoc_database.json` to `.gitignore`.
-
-2. **Step 2: Add Dynamic Database Sync Hook in `server/crmServer.ts`**
-   - Export `updateCrmInMemoryDb(newDb)` to allow `server.ts` to update `crmServer`'s active memory reference on boot.
-
-3. **Step 3: Refactor Server Startup Order in `server.ts`**
-   - Await `initHostingerMySQLSync()` during `start()` before binding Express HTTP listener.
-   - Call `updateCrmInMemoryDb(hydratedDb)` immediately after MySQL hydration succeeds.
-
-4. **Step 4: Test & Verify Compilation**
-   - Execute `compile_applet` and `lint_applet` to ensure zero build/type errors.
-   - Restart dev server and verify database endpoints.
-
----
-
-## 4. Verification & Acceptance Criteria
-
-- [ ] `.gitignore` contains `data/` and `data/hoc_database.json`.
-- [ ] Server connects to Hostinger MySQL and hydrates memory state before accepting HTTP traffic.
-- [ ] `crmServer.ts`'s in-memory state stays in sync with Hostinger MySQL.
-- [ ] Pushing new code from AI Studio to GitHub does not reset live Hostinger MySQL database data.
-- [ ] `compile_applet` and `lint_applet` pass with 0 errors.
+1. **Compilation & Syntax**: Run `compile_applet` and `lint_applet` (`tsc --noEmit`).
+2. **Database Hydration Test**: Verify `initHostingerMySQLSync()` blocks startup until MySQL state is verified and hydrated.
+3. **Git Protection Check**: Confirm `.gitignore` excludes `data/hoc_database.json` and `data/uploads/`.
+4. **Live Endpoint Test**: Curl `/api/admin/hostinger-db-status` on port 3000 to verify 200 OK and live connection status.
