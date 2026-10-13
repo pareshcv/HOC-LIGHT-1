@@ -22,7 +22,7 @@ interface FooterProps {
   onOpenAdmin?: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = () => {
+export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) => {
   const { settings } = useCatalogue();
 
   const defaultValueHighlights: ValueHighlightItem[] = [
@@ -392,8 +392,32 @@ export const Footer: React.FC<FooterProps> = () => {
             </span>
           </div>
 
-          <div className="flex items-center gap-3 sm:gap-4">
-            <span className="text-[10px] sm:text-[11px] text-slate-400">B2B Architectural & Commercial Lighting</span>
+          <div className="flex items-center gap-3 sm:gap-4 flex-wrap justify-center sm:justify-end text-[11px]">
+            <button
+              onClick={() => {
+                if (setCurrentView) setCurrentView('privacy');
+                window.location.hash = 'privacy';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="text-slate-400 hover:text-amber-400 transition-colors cursor-pointer font-medium"
+            >
+              Privacy Policy
+            </button>
+            <span className="text-slate-800">•</span>
+            <button
+              onClick={() => {
+                if (setCurrentView) setCurrentView('terms');
+                window.location.hash = 'terms';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="text-slate-400 hover:text-amber-400 transition-colors cursor-pointer font-medium"
+            >
+              Terms & Conditions
+            </button>
+            <span className="text-slate-800">•</span>
+            <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
+              B2B Architectural & Commercial Lighting
+            </span>
           </div>
         </div>
       </div>

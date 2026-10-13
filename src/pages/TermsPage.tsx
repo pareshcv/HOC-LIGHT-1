@@ -1,45 +1,136 @@
 import React from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
-import { FileText } from 'lucide-react';
+import { FileText, ShieldCheck, Zap, Factory, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export const TermsPage: React.FC = () => {
   const { settings } = useCatalogue();
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-12 space-y-6" id="terms-page">
-      <div className="border-b border-slate-200 pb-4 space-y-2">
-        <span className="text-amber-600 font-bold text-xs uppercase tracking-wider flex items-center gap-1.5">
-          <FileText className="w-4 h-4" />
-          <span>Commercial Terms</span>
-        </span>
-        <h1 className="text-2xl sm:text-3xl font-black text-slate-900">Terms & Conditions</h1>
-        <p className="text-xs text-slate-500">Effective Date: January 1, 2026 • {settings.companyName}</p>
+    <div className="max-w-4xl mx-auto px-4 py-10 sm:py-14 space-y-8" id="terms-page">
+      {/* Header */}
+      <div className="border-b border-slate-200 pb-6 space-y-3">
+        <div className="flex items-center gap-2">
+          <span className="px-3 py-1 bg-amber-500/10 border border-amber-500/20 text-amber-700 font-bold text-xs rounded-full uppercase tracking-wider flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5 text-amber-600" />
+            <span>Commercial Lighting Terms</span>
+          </span>
+          <span className="px-3 py-1 bg-blue-500/10 border border-blue-500/20 text-blue-700 font-bold text-xs rounded-full uppercase tracking-wider flex items-center gap-1.5">
+            <Factory className="w-3.5 h-3.5 text-blue-600" />
+            <span>Surat Works • Est. 2016</span>
+          </span>
+        </div>
+
+        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
+          Terms & Conditions of Trade
+        </h1>
+        <p className="text-xs sm:text-sm text-slate-500">
+          Effective Date: October 2026 • {settings.hocBrandName || 'HOC light'} & {settings.lactoBrandName || 'Lacto Enterprise'}
+        </p>
       </div>
 
-      <div className="space-y-4 text-xs sm:text-sm text-slate-700 leading-relaxed">
-        <p>
-          Welcome to the B2B lighting catalogue website of <strong>{settings.companyName}</strong> ("{settings.tagline}"). By browsing our products or requesting trade quotations, you agree to comply with and be bound by the following terms.
+      {/* Intro Card */}
+      <div className="bg-slate-900 text-white rounded-2xl p-6 sm:p-8 space-y-4 shadow-md border border-slate-800">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
+            <Zap className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-white">B2B Architectural & Commercial Terms</h2>
+            <p className="text-xs text-slate-300">Finished Luminaires & Raw SKD Housing Components</p>
+          </div>
+        </div>
+        <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          Welcome to the official B2B trade catalogue of <strong>{settings.hocBrandName || 'HOC light'}</strong> and <strong>{settings.lactoBrandName || 'Lacto Enterprise'}</strong>. By browsing our catalogue models, downloading technical specifications, or requesting quotations, you agree to the commercial terms set forth below.
         </p>
+      </div>
 
-        <h2 className="text-base font-bold text-slate-900 pt-2">1. Technical Specifications Source of Truth</h2>
-        <p>
-          All product specifications, cut-out dimensions, outer diameters, heights, wattage ratings, CCT options, beam angles, CRI values, lumen efficiency ratings, and driver selections displayed on this website are faithfully derived from the official <strong>HOC Lighting Solution Catalogue</strong>. While we strive for accuracy, continuous engineering improvements may result in slight tolerance variations.
-        </p>
+      {/* Terms Sections */}
+      <div className="space-y-6 text-xs sm:text-sm text-slate-700 leading-relaxed">
 
-        <h2 className="text-base font-bold text-slate-900 pt-2">2. Commercial Quotations & Pricing</h2>
-        <p>
-          Products listed in this digital catalogue do not display consumer retail prices by default. Official commercial pricing is determined based on order volumes, project specifications, driver brands (HPF, LPF, Philips, B.A.G, Fulhams, Eaglerise), and SKD component tiers. Quotations provided via WhatsApp or email are valid for the timeframe specified in the quotation document.
-        </p>
+        {/* Section 1 */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-2xs">
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-amber-600" />
+            <span>1. Technical Specifications Source of Truth</span>
+          </h2>
+          <p>
+            All product parameters displayed in this catalogue—including outer dimensions (OD), cut-out sizes (CO), heights (H), wattage options, CCT color temperatures (3000K Warm White, 4000K Natural White, 6000K Cool White), beam angles, and lumen efficacy ratings (up to 130 Lumens/Watt)—are directly derived from our engineering manufacturing standards in Surat, Gujarat.
+          </p>
+          <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs text-slate-600 space-y-1">
+            <p><strong>Cut-out Dimensions:</strong> Always confirm ceiling cut-out hole dimensions on-site prior to mass drywall cutting.</p>
+            <p><strong>Tolerance:</strong> Due to precision die-casting and powder-coating processes, physical dimensions maintain an industry-standard manufacturing tolerance of ±1-2mm.</p>
+          </div>
+        </div>
 
-        <h2 className="text-base font-bold text-slate-900 pt-2">3. Intellectual Property</h2>
-        <p>
-          All technical drawings, model designations, descriptions, and branding are the property of {settings.companyName}. Unauthorized reproduction for misleading commercial purposes is strictly prohibited.
-        </p>
+        {/* Section 2 */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-2xs">
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <Zap className="w-4 h-4 text-blue-600" />
+            <span>2. Commercial Quotations, Driver Options & Pricing</span>
+          </h2>
+          <p>
+            Our catalogue displays model engineering details. Official commercial pricing is calculated based on:
+          </p>
+          <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
+            <li><strong>Finished Fixture vs SKD Housing:</strong> Complete ready-to-install luminaires under {settings.hocBrandName || 'HOC light'} or raw semi-knocked-down housing kits under {settings.lactoBrandName || 'Lacto Enterprise'}.</li>
+            <li><strong>LED Driver Selection:</strong> High Power Factor (HPF) vs Low Power Factor (LPF), and driver brand options including Philips, B.A.G, Fulham, Eaglerise, and dimmable drivers (TRIAC, 0-10V, DALI).</li>
+            <li><strong>Order Quantities:</strong> Project volumes, wholesale dealer packs, and factory direct dispatches.</li>
+          </ul>
+        </div>
 
-        <h2 className="text-base font-bold text-slate-900 pt-2">4. Governing Law</h2>
-        <p>
-          These terms and commercial transactions are governed by the laws and industrial commercial jurisdictions applicable in India.
-        </p>
+        {/* Section 3 */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-2xs">
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-600" />
+            <span>3. Warranty Standards & Technical Compliance</span>
+          </h2>
+          <p>
+            We adhere to strict quality benchmarks for architectural and commercial lighting reliability:
+          </p>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pt-1">
+            <div className="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200/80">
+              <span className="font-bold text-emerald-900 block">Driver Surge Protection</span>
+              <span className="text-emerald-700">Equipped with up to 4KV surge protection for voltage fluctuation resistance (180V–280V AC).</span>
+            </div>
+            <div className="p-3 bg-blue-50/60 rounded-xl border border-blue-200/80">
+              <span className="font-bold text-blue-900 block">Heat Sink Thermal Management</span>
+              <span className="text-blue-700">Pure aluminium die-cast heat sinks ensuring junction temperature control and long COB lifespan.</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 4 */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-2xs">
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 text-amber-600" />
+            <span>4. Dispatch Testing, Claims & Replacement Policy</span>
+          </h2>
+          <p>
+            All finished luminaires undergo rigorous 100% burn-in testing prior to packing and transport dispatch:
+          </p>
+          <ul className="list-disc pl-5 space-y-1.5 text-slate-600">
+            <li><strong>Transit Inspection:</strong> Goods must be inspected upon delivery from Bilty/transport hub.</li>
+            <li><strong>Defect Claims:</strong> Any manufacturing defect or transit damage claim must be reported within 7 days of consignment receipt with unboxing video/photo proof via WhatsApp.</li>
+            <li><strong>Hassle-Free Replacement:</strong> Verified defective driver modules or COB assemblies will be repaired or replaced promptly under manufacturer warranty guidelines.</li>
+          </ul>
+        </div>
+
+        {/* Section 5 */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3 shadow-2xs">
+          <h2 className="text-base font-bold text-slate-900">5. Intellectual Property & Model Designations</h2>
+          <p>
+            All model designations, product photography, 3D renders, vector logo assets, and technical documentation are the property of {settings.companyName}. Unauthorized copy-pasting for deceptive trading practices is strictly prohibited.
+          </p>
+        </div>
+
+        {/* Section 6 */}
+        <div className="bg-slate-900 text-white rounded-2xl p-6 space-y-2">
+          <h2 className="text-base font-bold text-amber-400">6. Governing Jurisdiction</h2>
+          <p className="text-xs text-slate-300 leading-relaxed">
+            All commercial transactions, quotations, and agreements are subject to the commercial laws and legal jurisdictions applicable in <strong>Surat, Gujarat, India</strong>.
+          </p>
+        </div>
+
       </div>
     </div>
   );
