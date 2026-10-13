@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Customer, SalesRepresentative, AdminUser, MemberRole, MemberUser } from '../types';
-import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 
 interface RegisterData {
   fullName: string;
@@ -72,62 +71,52 @@ const CustomerAuthContext = createContext<CustomerAuthContextType | undefined>(u
 
 export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<Customer | null>(() => {
-    try {
-      const saved = safeLocalStorage.getItem('hoc_customer_user') || safeSessionStorage.getItem('hoc_customer_user');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.warn('CustomerAuthContext currentUser init error:', e);
+    const saved = localStorage.getItem('hoc_customer_user') || sessionStorage.getItem('hoc_customer_user');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
     }
     return null;
   });
 
   const [salesRepUser, setSalesRepUser] = useState<SalesRepresentative | null>(() => {
-    try {
-      const saved = safeLocalStorage.getItem('hoc_rep_user') || safeSessionStorage.getItem('hoc_rep_user');
-      if (saved) {
+    const saved = localStorage.getItem('hoc_rep_user') || sessionStorage.getItem('hoc_rep_user');
+    if (saved) {
+      try { 
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed.id === 'string' && parsed.id.startsWith('member-rep-')) {
           parsed.id = parsed.id.replace('member-', '');
         }
         return parsed;
-      }
-    } catch (e) {
-      console.warn('CustomerAuthContext salesRepUser init error:', e);
+      } catch (e) { /* ignore */ }
     }
     return null;
   });
 
   const [assignedRep, setAssignedRep] = useState<SalesRepresentative | null>(() => {
-    try {
-      const saved = safeLocalStorage.getItem('hoc_customer_rep') || safeSessionStorage.getItem('hoc_customer_rep');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.warn('CustomerAuthContext assignedRep init error:', e);
+    const saved = localStorage.getItem('hoc_customer_rep') || sessionStorage.getItem('hoc_customer_rep');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
     }
     return null;
   });
 
   const [memberUser, setMemberUser] = useState<MemberUser | null>(() => {
-    try {
-      const saved = safeLocalStorage.getItem('hoc_member_user') || safeSessionStorage.getItem('hoc_member_user');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.warn('CustomerAuthContext memberUser init error:', e);
+    const saved = localStorage.getItem('hoc_member_user') || sessionStorage.getItem('hoc_member_user');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) { /* ignore */ }
     }
     return null;
   });
 
   const [memberRole, setMemberRole] = useState<MemberRole | null>(() => {
-    try {
-      const saved = safeLocalStorage.getItem('hoc_member_role') as MemberRole;
-      if (saved) return saved;
-      const savedUser = safeLocalStorage.getItem('hoc_member_user');
-      if (savedUser) {
+    const saved = localStorage.getItem('hoc_member_role') as MemberRole;
+    if (saved) return saved;
+    const savedUser = localStorage.getItem('hoc_member_user');
+    if (savedUser) {
+      try {
         const u = JSON.parse(savedUser);
         if (u?.role) return u.role as MemberRole;
-      }
-    } catch (e) {
-      console.warn('CustomerAuthContext memberRole init error:', e);
+      } catch { /* ignore */ }
     }
     return null;
   });
@@ -142,7 +131,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
   const [loading, setLoading] = useState(false);
 
   // Check admin token if any
-  const adminToken = safeLocalStorage.getItem('hoc_admin_token');
+  const adminToken = typeof window !== 'undefined' ? localStorage.getItem('hoc_admin_token') : null;
 
   const currentRole: 'customer' | 'sales_rep' | 'admin' | MemberRole | null = 
     effectiveMemberRole ? effectiveMemberRole :

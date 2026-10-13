@@ -1,36 +1,22 @@
-import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
-
 export function installSecureFetchInterceptor() {
   const originalFetch = window.fetch;
   if (!originalFetch) return;
   
   const wrappedFetch = async function(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
-    try {
-      const token = 
-        safeLocalStorage.getItem('hoc_member_token') ||
-        safeLocalStorage.getItem('hoc_rep_token') ||
-        safeLocalStorage.getItem('hoc_customer_token') ||
-        safeLocalStorage.getItem('hoc_admin_token') ||
-        safeSessionStorage.getItem('hoc_rep_token') ||
-        safeSessionStorage.getItem('hoc_customer_token');
+    const token = 
+      localStorage.getItem('hoc_member_token') ||
+      localStorage.getItem('hoc_rep_token') ||
+      localStorage.getItem('hoc_customer_token') ||
+      localStorage.getItem('hoc_admin_token') ||
+      sessionStorage.getItem('hoc_rep_token') ||
+      sessionStorage.getItem('hoc_customer_token');
 
-      if (token) {
-        let headers: Record<string, string> = {};
-        if (init.headers) {
-          if (typeof Headers !== 'undefined' && init.headers instanceof Headers) {
-            init.headers.forEach((val, key) => { headers[key] = val; });
-          } else if (Array.isArray(init.headers)) {
-            init.headers.forEach(([key, val]) => { headers[key] = val; });
-          } else if (typeof init.headers === 'object') {
-            headers = { ...(init.headers as Record<string, string>) };
-          }
-        }
-        headers['Authorization'] = `Bearer ${token}`;
-        headers['x-auth-token'] = token;
-        init.headers = headers;
-      }
-    } catch (err) {
-      console.warn('Fetch interceptor header attachment error:', err);
+    if (token) {
+      init.headers = {
+        ...init.headers,
+        'Authorization': `Bearer ${token}`,
+        'x-auth-token': token
+      };
     }
     return originalFetch(input, init);
   };
@@ -43,6 +29,7 @@ export function installSecureFetchInterceptor() {
     });
   } catch (e) {
     try {
+      // Fallback if window.fetch cannot be redefined via Object.defineProperty
       (window as any).fetch = wrappedFetch;
     } catch (err) {
       console.warn('Failed to install fetch interceptor:', err);

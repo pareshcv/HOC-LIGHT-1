@@ -1,10 +1,4 @@
 import mysql from 'mysql2/promise';
-import { 
-  loadPersistentMySQLConfig, 
-  savePersistentMySQLConfig, 
-  PersistentMySQLConfig,
-  DEFAULT_HOSTINGER_CONFIG 
-} from './mysqlConfigStore';
 
 export interface MySQLConfig {
   host?: string;
@@ -18,7 +12,7 @@ let pool: mysql.Pool | null = null;
 let lastFailedAttempt = 0;
 let lastErrorMsg: string | null = null;
 let lastAccessDeniedIp: string | null = null;
-const RETRY_COOLDOWN_MS = 15000;
+const RETRY_COOLDOWN_MS = 30000;
 
 export function resetMySQLPool() {
   if (pool) {
@@ -32,19 +26,32 @@ export function resetMySQLPool() {
   lastAccessDeniedIp = null;
 }
 
-export function getMySQLConfig(): MySQLConfig {
-  const persistent = loadPersistentMySQLConfig();
-  
-  let resolvedHost = (persistent.host || '').trim();
-  let resolvedPort = Number(persistent.port) || 3306;
-  let rawDatabase = (persistent.database || '').trim();
-  let rawUser = (persistent.user || '').trim();
-  let rawPassword = persistent.password || '';
+export function getMySQLConfig(): MySQLConfig | null {
+  let rawHost = (process.env.MYSQL_HOST || process.env.DB_HOST || '').trim();
+  let rawUser = (process.env.MYSQL_USER || process.env.DB_USER || '').trim();
+  let rawPassword = (process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || process.env.MYSQL_PASS || '').trim();
+  let rawDatabase = (process.env.MYSQL_DATABASE || process.env.DB_NAME || '').trim();
+  const rawPortStr = (process.env.MYSQL_PORT || process.env.DB_PORT || '').trim();
 
-  // Case A: Detect if host or port string is swapped
-  if (/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(String(resolvedPort))) {
-    resolvedHost = String(resolvedPort);
+  let resolvedHost = rawHost;
+  let resolvedPort = 3306;
+
+  // Case A: Detect if MYSQL_PORT actually contains an IPv4 address or hostname (e.g. "193.203.184.73")
+  const isPortActuallyHost = /^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(rawPortStr) ||
+                             (rawPortStr.includes('.') && isNaN(Number(rawPortStr)));
+
+  if (isPortActuallyHost) {
+    console.log(`[Hostinger MySQL] Detected IP address/hostname in MYSQL_PORT ("${rawPortStr}"). Using as MySQL host.`);
+    resolvedHost = rawPortStr;
     resolvedPort = 3306;
+    if (!rawDatabase && rawHost) {
+      rawDatabase = rawHost;
+    }
+  } else if (rawPortStr) {
+    const parsed = parseInt(rawPortStr, 10);
+    if (!isNaN(parsed) && parsed > 0 && parsed <= 65535) {
+      resolvedPort = parsed;
+    }
   }
 
   // Case B: If host has ":port" (e.g. "193.203.184.73:3306")
@@ -60,109 +67,28 @@ export function getMySQLConfig(): MySQLConfig {
   // Case C: If host is a database identifier like "u615518074_HOCLIGHT" without dots
   if (resolvedHost && resolvedHost.startsWith('u') && resolvedHost.includes('_') && !resolvedHost.includes('.')) {
     if (!rawDatabase) rawDatabase = resolvedHost;
-    resolvedHost = DEFAULT_HOSTINGER_CONFIG.host;
+    // On Hostinger internal hosting, MySQL is local
+    resolvedHost = 'localhost';
   }
 
-  return {
-    host: resolvedHost || DEFAULT_HOSTINGER_CONFIG.host,
-    user: rawUser || DEFAULT_HOSTINGER_CONFIG.user,
-    password: rawPassword !== undefined ? rawPassword : DEFAULT_HOSTINGER_CONFIG.password,
-    database: rawDatabase || DEFAULT_HOSTINGER_CONFIG.database,
-    port: resolvedPort
-  };
+  if (!resolvedHost && (rawUser || rawDatabase)) {
+    resolvedHost = 'localhost';
+  }
+
+  if (resolvedHost && (rawUser || rawDatabase)) {
+    return {
+      host: resolvedHost,
+      user: rawUser || rawDatabase,
+      password: rawPassword,
+      database: rawDatabase || rawUser,
+      port: resolvedPort
+    };
+  }
+  return null;
 }
 
 export function isMySQLConfigured(): boolean {
-  const config = getMySQLConfig();
-  return !!(config && config.database && config.user);
-}
-
-// Live Connection Test for Admin Panel
-export async function testMySQLConnection(customConfig?: Partial<PersistentMySQLConfig>): Promise<{
-  success: boolean;
-  latencyMs?: number;
-  message: string;
-  error?: string;
-  accessDeniedIp?: string | null;
-  database?: string;
-  hostTested?: string;
-  port?: number;
-  tables?: string[];
-  productCount?: number;
-}> {
-  const base = getMySQLConfig();
-  const cfg = {
-    host: (customConfig?.host || base.host || DEFAULT_HOSTINGER_CONFIG.host).trim(),
-    user: (customConfig?.user || base.user || DEFAULT_HOSTINGER_CONFIG.user).trim(),
-    password: customConfig?.password !== undefined ? customConfig.password : (base.password || DEFAULT_HOSTINGER_CONFIG.password),
-    database: (customConfig?.database || base.database || DEFAULT_HOSTINGER_CONFIG.database).trim(),
-    port: Number(customConfig?.port) || base.port || 3306
-  };
-
-  const startTime = Date.now();
-  let testPool: mysql.Pool | null = null;
-  try {
-    testPool = mysql.createPool({
-      host: cfg.host,
-      user: cfg.user,
-      password: cfg.password,
-      database: cfg.database,
-      port: cfg.port,
-      waitForConnections: false,
-      connectionLimit: 1,
-      connectTimeout: 5000,
-    });
-
-    const conn = await testPool.getConnection();
-    const [rows] = await conn.query('SHOW TABLES;');
-    const latency = Date.now() - startTime;
-
-    let productCount = 0;
-    try {
-      const [pRows]: any = await conn.query('SELECT COUNT(*) as cnt FROM products;');
-      if (Array.isArray(pRows) && pRows[0]) {
-        productCount = Number(pRows[0].cnt) || 0;
-      }
-    } catch (e) {}
-
-    conn.release();
-    await testPool.end();
-
-    const tableNames = Array.isArray(rows) ? rows.map((r: any) => Object.values(r)[0] as string) : [];
-
-    return {
-      success: true,
-      latencyMs: latency,
-      message: `Successfully connected to Hostinger MySQL (${cfg.host}:${cfg.port}) in ${latency}ms! Found ${tableNames.length} tables, ${productCount} products.`,
-      database: cfg.database,
-      hostTested: cfg.host,
-      port: cfg.port,
-      tables: tableNames,
-      productCount
-    };
-  } catch (err: any) {
-    if (testPool) {
-      testPool.end().catch(() => {});
-    }
-    const msg = err?.message || String(err);
-    let deniedIp: string | null = null;
-    const match = /@'([^']+)'/.exec(msg);
-    if (match && match[1]) {
-      deniedIp = match[1];
-    }
-
-    return {
-      success: false,
-      message: deniedIp
-        ? `Hostinger Whitelist Required: Add Remote IP '${deniedIp}' (or '%') in Hostinger hPanel > Databases > Remote MySQL for user '${cfg.user}'.`
-        : `Connection Failed: ${msg}`,
-      error: msg,
-      accessDeniedIp: deniedIp,
-      database: cfg.database,
-      hostTested: cfg.host,
-      port: cfg.port
-    };
-  }
+  return getMySQLConfig() !== null;
 }
 
 export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
@@ -178,8 +104,8 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
     return null;
   }
 
-  const primaryHost = (config.host || 'localhost').trim();
-  const hostsToTry = Array.from(new Set([primaryHost, 'localhost', '127.0.0.1']));
+  const isLocalHost = config.host === 'localhost' || config.host === '127.0.0.1';
+  const hostsToTry = isLocalHost ? ['localhost', '127.0.0.1'] : [config.host || 'localhost'];
 
   for (const targetHost of hostsToTry) {
     try {
@@ -620,163 +546,14 @@ export async function saveToMySQL(key: string, value: any): Promise<boolean> {
 
     // If saving the main app database, sync relational tables automatically
     if ((key === 'hoc_app_db' || key === 'database') && value && typeof value === 'object') {
-      await syncRelationalTables(value, currentPool);
+      syncRelationalTables(value, currentPool).catch(e => {
+        console.error('[Hostinger MySQL] Background relational table sync error:', e);
+      });
     }
 
     return true;
   } catch (error) {
     console.error(`[Hostinger MySQL] Error saving key "${key}":`, error);
-    return false;
-  }
-}
-
-export async function syncSingleProductToMySQL(p: any): Promise<boolean> {
-  const currentPool = await initMySQLPool();
-  if (!currentPool || !p || !p.id) return false;
-  try {
-    await currentPool.execute(
-      `INSERT INTO products (id, model_number, name, category_id, category_name, wattage, price, status, main_image, data_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         model_number = VALUES(model_number),
-         name = VALUES(name),
-         category_id = VALUES(category_id),
-         category_name = VALUES(category_name),
-         wattage = VALUES(wattage),
-         price = VALUES(price),
-         status = VALUES(status),
-         main_image = VALUES(main_image),
-         data_json = VALUES(data_json)`,
-      [
-        String(p.id),
-        p.modelNumber || '',
-        p.name || '',
-        p.categoryId || '',
-        p.categoryName || '',
-        p.wattage || '',
-        Number(p.price || p.mrpPrice || 0),
-        p.status || 'active',
-        p.mainImage || '',
-        JSON.stringify(p)
-      ]
-    );
-    console.log(`[Hostinger MySQL Real-Time] Synced product ${p.id} (${p.name || p.modelNumber})`);
-    return true;
-  } catch (e: any) {
-    console.error(`[Hostinger MySQL Real-Time] Failed syncing product ${p.id}:`, e.message);
-    return false;
-  }
-}
-
-export async function deleteProductFromMySQL(id: string): Promise<boolean> {
-  const currentPool = await initMySQLPool();
-  if (!currentPool || !id) return false;
-  try {
-    await currentPool.execute(`DELETE FROM products WHERE id = ?`, [String(id)]);
-    console.log(`[Hostinger MySQL Real-Time] Deleted product ${id}`);
-    return true;
-  } catch (e: any) {
-    console.error(`[Hostinger MySQL Real-Time] Failed deleting product ${id}:`, e.message);
-    return false;
-  }
-}
-
-export async function syncSingleOrderToMySQL(o: any): Promise<boolean> {
-  const currentPool = await initMySQLPool();
-  if (!currentPool || !o || !o.id) return false;
-  try {
-    await currentPool.execute(
-      `INSERT INTO orders (id, customer_id, shop_name, mobile, status, total_amount, total_items, data_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         customer_id = VALUES(customer_id),
-         shop_name = VALUES(shop_name),
-         mobile = VALUES(mobile),
-         status = VALUES(status),
-         total_amount = VALUES(total_amount),
-         total_items = VALUES(total_items),
-         data_json = VALUES(data_json)`,
-      [
-        String(o.id),
-        o.customerId || '',
-        o.shopName || '',
-        o.mobile || '',
-        o.status || 'PENDING',
-        Number(o.totalAmount || 0),
-        Number(o.totalItems || (o.items ? o.items.length : 0)),
-        JSON.stringify(o)
-      ]
-    );
-    console.log(`[Hostinger MySQL Real-Time] Synced order ${o.id} (${o.status})`);
-    return true;
-  } catch (e: any) {
-    console.error(`[Hostinger MySQL Real-Time] Failed syncing order ${o.id}:`, e.message);
-    return false;
-  }
-}
-
-export async function syncSingleEnquiryToMySQL(e: any): Promise<boolean> {
-  const currentPool = await initMySQLPool();
-  if (!currentPool || !e || !e.id) return false;
-  try {
-    await currentPool.execute(
-      `INSERT INTO enquiries (id, customer_name, mobile, email, shop_name, status, data_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         customer_name = VALUES(customer_name),
-         mobile = VALUES(mobile),
-         email = VALUES(email),
-         shop_name = VALUES(shop_name),
-         status = VALUES(status),
-         data_json = VALUES(data_json)`,
-      [
-        String(e.id),
-        e.customerName || e.name || '',
-        e.mobile || '',
-        e.email || '',
-        e.shopName || '',
-        e.status || 'new',
-        JSON.stringify(e)
-      ]
-    );
-    console.log(`[Hostinger MySQL Real-Time] Synced enquiry ${e.id} (${e.customerName})`);
-    return true;
-  } catch (err: any) {
-    console.error(`[Hostinger MySQL Real-Time] Failed syncing enquiry ${e.id}:`, err.message);
-    return false;
-  }
-}
-
-export async function syncSingleMemberToMySQL(m: any): Promise<boolean> {
-  const currentPool = await initMySQLPool();
-  if (!currentPool || !m || !m.id) return false;
-  try {
-    await currentPool.execute(
-      `INSERT INTO members (id, member_id, name, role, mobile, email, status, data_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         member_id = VALUES(member_id),
-         name = VALUES(name),
-         role = VALUES(role),
-         mobile = VALUES(mobile),
-         email = VALUES(email),
-         status = VALUES(status),
-         data_json = VALUES(data_json)`,
-      [
-        String(m.id),
-        m.memberId || '',
-        m.name || '',
-        m.role || '',
-        m.mobile || '',
-        m.email || '',
-        m.status || 'ACTIVE',
-        JSON.stringify(m)
-      ]
-    );
-    console.log(`[Hostinger MySQL Real-Time] Synced member ${m.id} (${m.name} - ${m.role})`);
-    return true;
-  } catch (err: any) {
-    console.error(`[Hostinger MySQL Real-Time] Failed syncing member ${m.id}:`, err.message);
     return false;
   }
 }

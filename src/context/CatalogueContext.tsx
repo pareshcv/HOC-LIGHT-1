@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { Product, Category, WebsiteSettings, EnquiryRecord, AdminUser } from '../types';
 import { initialProducts, initialCategories, initialSettings } from '../data/catalogueData';
-import { safeLocalStorage } from '../utils/safeStorage';
 
 interface CatalogueContextType {
   products: Product[];
@@ -68,32 +67,33 @@ const CatalogueContext = createContext<CatalogueContextType | undefined>(undefin
 
 export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [products, setProducts] = useState<Product[]>(() => {
-    try {
-      const CONFIG_VERSION_KEY = 'hoc_configurations_cleared_v8';
-      if (!safeLocalStorage.getItem(CONFIG_VERSION_KEY)) {
-        safeLocalStorage.setItem(CONFIG_VERSION_KEY, 'true');
-        safeLocalStorage.removeItem('hoc_products');
-        return initialProducts.map(p => ({
-          ...p,
-          showShapeOption: true,
-          shape: '',
-          bodyColor: '',
-          reflectorColor: '',
-          wattage: '',
-          cct: '',
-          driverOption: '',
-          availableShapes: [],
-          availableBodyColors: [],
-          availableReflectorColors: [],
-          availableWattages: [],
-          availableCcts: [],
-          availableDrivers: [],
-          variants: Array.isArray(p.variants) ? p.variants.map(v => ({ ...v, watt: '' })) : []
-        }));
-      }
+    // Migration: Ensure showShapeOption is ON by default and all preset configurations are blank
+    const CONFIG_VERSION_KEY = 'hoc_configurations_cleared_v8';
+    if (typeof window !== 'undefined' && !localStorage.getItem(CONFIG_VERSION_KEY)) {
+      localStorage.setItem(CONFIG_VERSION_KEY, 'true');
+      localStorage.removeItem('hoc_products');
+      return initialProducts.map(p => ({
+        ...p,
+        showShapeOption: true,
+        shape: '',
+        bodyColor: '',
+        reflectorColor: '',
+        wattage: '',
+        cct: '',
+        driverOption: '',
+        availableShapes: [],
+        availableBodyColors: [],
+        availableReflectorColors: [],
+        availableWattages: [],
+        availableCcts: [],
+        availableDrivers: [],
+        variants: Array.isArray(p.variants) ? p.variants.map(v => ({ ...v, watt: '' })) : []
+      }));
+    }
 
-      const saved = safeLocalStorage.getItem('hoc_products');
-      if (saved) {
+    const saved = typeof window !== 'undefined' ? localStorage.getItem('hoc_products') : null;
+    if (saved) {
+      try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
           return parsed.map((p: Product) => ({
@@ -103,36 +103,31 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
             availableShapes: Array.isArray(p.availableShapes) ? p.availableShapes : []
           }));
         }
-      }
-    } catch (e) {
-      console.warn('CatalogueContext products state init fallback:', e);
+      } catch (e) { /* fallback */ }
     }
     return initialProducts;
   });
 
   const [categories, setCategories] = useState<Category[]>(() => {
-    try {
-      const saved = safeLocalStorage.getItem('hoc_categories');
-      if (saved) {
+    const saved = localStorage.getItem('hoc_categories');
+    if (saved) {
+      try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch (e) {
-      console.warn('CatalogueContext categories state init fallback:', e);
+      } catch (e) { /* fallback */ }
     }
     return initialCategories;
   });
 
   const [settings, setSettings] = useState<WebsiteSettings>(() => {
     let base = initialSettings;
-    try {
-      const saved = safeLocalStorage.getItem('hoc_settings');
-      if (saved) {
+    const saved = localStorage.getItem('hoc_settings');
+    if (saved) {
+      try { 
         base = { ...initialSettings, ...JSON.parse(saved) }; 
-      }
-    } catch (e) {
-      console.warn('CatalogueContext settings state init fallback:', e);
+      } catch (e) { /* fallback */ }
     }
+    // Automatically sanitize old hardcoded 36 references if present in stored settings
     if (base.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
       base.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
     }
@@ -143,6 +138,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     if (!base.whatsappTemplate || base.whatsappTemplate.includes('I am interested in inquiry for:') || base.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
       base.whatsappTemplate = shortTemplate;
     }
+    // Safe one-time migration for homepage layout version 3:
+    // Categories section hidden by default on homepage (accessible via drawer menu)
     const CURRENT_LAYOUT_VERSION = 3;
     if (!base.homepageLayoutVersion || base.homepageLayoutVersion < CURRENT_LAYOUT_VERSION) {
       base.homepageLayoutVersion = CURRENT_LAYOUT_VERSION;
@@ -160,33 +157,29 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       base.showTransportCallout = false;
       base.footerShowValueHighlights = false;
       base.homeShowHeroThumbnails = false;
-      safeLocalStorage.setItem('hoc_settings', JSON.stringify(base));
+      try {
+        localStorage.setItem('hoc_settings', JSON.stringify(base));
+      } catch (e) { /* ignore */ }
     }
     return base;
   });
 
   const [enquiries, setEnquiries] = useState<EnquiryRecord[]>(() => {
-    try {
-      const saved = safeLocalStorage.getItem('hoc_enquiries');
-      if (saved) {
+    const saved = localStorage.getItem('hoc_enquiries');
+    if (saved) {
+      try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) return parsed;
-      }
-    } catch (e) {
-      console.warn('CatalogueContext enquiries state init fallback:', e);
+      } catch (e) { /* fallback */ }
     }
     return [];
   });
 
   const [adminUser, setAdminUser] = useState<AdminUser | null>(() => {
-    try {
-      const token = safeLocalStorage.getItem('hoc_admin_token');
-      const user = safeLocalStorage.getItem('hoc_admin_user');
-      if (token && user) {
-        return JSON.parse(user);
-      }
-    } catch (e) {
-      console.warn('CatalogueContext adminUser state init fallback:', e);
+    const token = localStorage.getItem('hoc_admin_token');
+    const user = localStorage.getItem('hoc_admin_user');
+    if (token && user) {
+      try { return JSON.parse(user); } catch (e) { /* fallback */ }
     }
     return null;
   });
@@ -203,102 +196,65 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   const [activeGalleryProduct, setActiveGalleryProduct] = useState<Product | null>(null);
   const [activeGalleryIndex, setActiveGalleryIndex] = useState<number>(0);
 
-  const lastKnownRevisionRef = React.useRef<number>(0);
-  const [realtimeConnected, setRealtimeConnected] = useState<boolean>(true);
-
-  // Fetch remote data from server
-  const fetchRemoteData = useCallback(async () => {
-    try {
-      const [prodRes, catRes, setRes, enqRes] = await Promise.allSettled([
-        fetch('/api/products').then(r => r.ok ? r.json() : null),
-        fetch('/api/categories').then(r => r.ok ? r.json() : null),
-        fetch('/api/settings').then(r => r.ok ? r.json() : null),
-        fetch('/api/enquiries').then(r => r.ok ? r.json() : null),
-      ]);
-
-      if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
-        setProducts(prodRes.value);
-        safeLocalStorage.setItem('hoc_products', JSON.stringify(prodRes.value));
-      }
-      if (catRes.status === 'fulfilled' && catRes.value && catRes.value.length > 0) {
-        setCategories(catRes.value);
-        safeLocalStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
-      }
-      if (setRes.status === 'fulfilled' && setRes.value) {
-        const remoteSettings = { ...setRes.value };
-        if (remoteSettings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
-          remoteSettings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
-        }
-        if (remoteSettings.heroExploreBtnText === 'Explore All 36+ Products') {
-          remoteSettings.heroExploreBtnText = 'Explore All Products';
-        }
-        if (!remoteSettings.whatsappTemplate || remoteSettings.whatsappTemplate.includes('I am interested in inquiry for:') || remoteSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
-          remoteSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
-        }
-        setSettings(remoteSettings);
-        safeLocalStorage.setItem('hoc_settings', JSON.stringify(remoteSettings));
-      }
-      if (enqRes.status === 'fulfilled' && enqRes.value) {
-        setEnquiries(enqRes.value);
-        safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(enqRes.value));
-      }
-    } catch (err) {
-      console.warn('API sync fallback to local store:', err);
-    }
-  }, []);
-
-  // Initial load
+  // Fetch remote data from server on mount
   useEffect(() => {
-    fetchRemoteData();
-  }, [fetchRemoteData]);
-
-  // Real-Time Sync Poller: Checks server database revision every 3 seconds
-  // If another admin, manager, or customer makes a change, updates arrive instantaneously across all devices
-  useEffect(() => {
-    const checkDbVersion = async () => {
+    const syncData = async () => {
       try {
-        const res = await fetch('/api/db-version');
-        if (res.ok) {
-          const data = await res.json();
-          setRealtimeConnected(true);
-          if (data.revision && data.revision > lastKnownRevisionRef.current) {
-            // First run: just initialize the reference revision
-            if (lastKnownRevisionRef.current === 0) {
-              lastKnownRevisionRef.current = data.revision;
-            } else {
-              // Server has new revision! Sync latest records immediately
-              console.log(`[Real-Time Sync] Newer server database revision detected (${data.revision} > ${lastKnownRevisionRef.current}). Syncing instant updates...`);
-              lastKnownRevisionRef.current = data.revision;
-              await fetchRemoteData();
-            }
-          }
+        const [prodRes, catRes, setRes, enqRes] = await Promise.allSettled([
+          fetch('/api/products').then(r => r.ok ? r.json() : null),
+          fetch('/api/categories').then(r => r.ok ? r.json() : null),
+          fetch('/api/settings').then(r => r.ok ? r.json() : null),
+          fetch('/api/enquiries').then(r => r.ok ? r.json() : null),
+        ]);
+
+        if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
+          setProducts(prodRes.value);
+          localStorage.setItem('hoc_products', JSON.stringify(prodRes.value));
         }
-      } catch (e) {
-        // network silent fallback
+        if (catRes.status === 'fulfilled' && catRes.value && catRes.value.length > 0) {
+          setCategories(catRes.value);
+          localStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
+        }
+        if (setRes.status === 'fulfilled' && setRes.value) {
+          const remoteSettings = { ...setRes.value };
+          if (remoteSettings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
+            remoteSettings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+          }
+          if (remoteSettings.heroExploreBtnText === 'Explore All 36+ Products') {
+            remoteSettings.heroExploreBtnText = 'Explore All Products';
+          }
+          if (!remoteSettings.whatsappTemplate || remoteSettings.whatsappTemplate.includes('I am interested in inquiry for:') || remoteSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
+            remoteSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
+          }
+          setSettings(remoteSettings);
+          localStorage.setItem('hoc_settings', JSON.stringify(remoteSettings));
+        }
+        if (enqRes.status === 'fulfilled' && enqRes.value) {
+          setEnquiries(enqRes.value);
+          localStorage.setItem('hoc_enquiries', JSON.stringify(enqRes.value));
+        }
+      } catch (err) {
+        console.warn('API sync fallback to local store:', err);
       }
     };
+    syncData();
+  }, []);
 
-    // Initial check
-    checkDbVersion();
-    const interval = setInterval(checkDbVersion, 3500);
-    return () => clearInterval(interval);
-  }, [fetchRemoteData]);
-
-  // Save to safeLocalStorage whenever local states update
+  // Save to localStorage whenever local states update
   useEffect(() => {
-    safeLocalStorage.setItem('hoc_products', JSON.stringify(products));
+    localStorage.setItem('hoc_products', JSON.stringify(products));
   }, [products]);
 
   useEffect(() => {
-    safeLocalStorage.setItem('hoc_categories', JSON.stringify(categories));
+    localStorage.setItem('hoc_categories', JSON.stringify(categories));
   }, [categories]);
 
   useEffect(() => {
-    safeLocalStorage.setItem('hoc_settings', JSON.stringify(settings));
+    localStorage.setItem('hoc_settings', JSON.stringify(settings));
   }, [settings]);
 
   useEffect(() => {
-    safeLocalStorage.setItem('hoc_enquiries', JSON.stringify(enquiries));
+    localStorage.setItem('hoc_enquiries', JSON.stringify(enquiries));
   }, [enquiries]);
 
   // Global Enquiry Modal

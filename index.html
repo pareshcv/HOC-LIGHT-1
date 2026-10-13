@@ -28,24 +28,20 @@
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
     <script>
-      try {
-        if ('serviceWorker' in navigator) {
-          if (window.location.hostname === 'localhost' || window.location.hostname.includes('ais-dev') || window.location.hostname.includes('run.app')) {
-            navigator.serviceWorker.getRegistrations().then(registrations => {
-              for (let registration of registrations) {
-                registration.unregister().catch(() => {});
-              }
-            }).catch(() => {});
-          } else {
-            window.addEventListener('load', () => {
-              navigator.serviceWorker.register('/sw.js').catch(err => {
-                console.log('SW registration error:', err);
-              });
+      if ('serviceWorker' in navigator) {
+        if (window.location.hostname === 'localhost' || window.location.hostname.includes('ais-dev') || window.location.hostname.includes('run.app')) {
+          navigator.serviceWorker.getRegistrations().then(registrations => {
+            for (let registration of registrations) {
+              registration.unregister();
+            }
+          });
+        } else {
+          window.addEventListener('load', () => {
+            navigator.serviceWorker.register('/sw.js').catch(err => {
+              console.log('SW registration error:', err);
             });
-          }
+          });
         }
-      } catch (e) {
-        console.warn('ServiceWorker check ignored:', e);
       }
     </script>
   </body>

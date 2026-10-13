@@ -150,8 +150,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
 
   if (highlightItems.length === 0) return null;
 
-  const currentItem = highlightItems[currentIndex] || highlightItems[0];
-  if (!currentItem || !currentItem.product) return null;
+  const currentItem = highlightItems[currentIndex];
   const { product } = currentItem;
 
   const goToNext = () => {

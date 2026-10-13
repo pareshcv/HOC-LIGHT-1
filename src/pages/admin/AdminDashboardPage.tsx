@@ -30,18 +30,7 @@ import {
   Database,
   Info,
   Check,
-  Server,
-  Copy,
-  Download,
-  Upload,
-  Sliders,
-  Key,
-  Lock,
-  Unlock,
-  Wifi,
-  WifiOff,
-  RotateCcw,
-  X
+  Server
 } from 'lucide-react';
 
 interface AdminDashboardPageProps {
@@ -91,48 +80,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     connected?: boolean;
     database?: string;
     host?: string;
-    port?: number;
-    user?: string;
     message?: string;
-    accessDeniedIp?: string | null;
-    lastError?: string | null;
+    accessDeniedIp?: string;
   } | null>(null);
   const [syncLoading, setSyncLoading] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
   const [showDbDetails, setShowDbDetails] = useState(false);
-  const [showConfigModal, setShowConfigModal] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  const [copiedIp, setCopiedIp] = useState(false);
-
-  // Database Connection Form State
-  const [configForm, setConfigForm] = useState({
-    host: '193.203.184.73',
-    port: 3306,
-    user: 'u615518074_admin',
-    password: '',
-    database: 'u615518074_HOCLIGHT'
-  });
-  const [testLoading, setTestLoading] = useState(false);
-  const [testResult, setTestResult] = useState<{
-    success?: boolean;
-    message?: string;
-    latencyMs?: number;
-    error?: string;
-    accessDeniedIp?: string | null;
-    productCount?: number;
-    tables?: string[];
-  } | null>(null);
-  const [saveLoading, setSaveLoading] = useState(false);
-  const [pullLoading, setPullLoading] = useState(false);
-
-  const getAdminAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('hoc_admin_token') || 'admin_master_session') : 'admin_master_session';
-    return {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`,
-      'x-auth-token': token
-    };
-  };
 
   const fetchDbStatus = async () => {
     try {
@@ -146,131 +99,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     }
   };
 
-  const loadSavedConfig = async () => {
-    try {
-      const res = await fetch('/api/admin/mysql-config', { headers: getAdminAuthHeaders() });
-      if (res.ok) {
-        const data = await res.json();
-        setConfigForm(prev => ({
-          ...prev,
-          host: data.host || prev.host,
-          port: Number(data.port) || prev.port,
-          user: data.user || prev.user,
-          database: data.database || prev.database,
-        }));
-      }
-    } catch (e) {}
-  };
-
-  const handleTestConnection = async () => {
-    setTestLoading(true);
-    setTestResult(null);
-    try {
-      const res = await fetch('/api/admin/mysql-test', {
-        method: 'POST',
-        headers: getAdminAuthHeaders(),
-        body: JSON.stringify(configForm)
-      });
-      const data = await res.json();
-      setTestResult(data);
-      fetchDbStatus();
-    } catch (err: any) {
-      setTestResult({ success: false, message: err.message || 'Connection test failed' });
-    } finally {
-      setTestLoading(false);
-    }
-  };
-
-  const handleSaveConfig = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setSaveLoading(true);
-    try {
-      const res = await fetch('/api/admin/mysql-config', {
-        method: 'POST',
-        headers: getAdminAuthHeaders(),
-        body: JSON.stringify(configForm)
-      });
-      const data = await res.json();
-      if (data.success) {
-        setSyncFeedback(data.connected ? 'Credentials saved to server and MySQL connected!' : 'Credentials saved to server! Check IP Whitelist in Hostinger.');
-        fetchDbStatus();
-        setTimeout(() => setSyncFeedback(null), 6000);
-      } else {
-        setSyncFeedback(data.error || 'Failed to save configuration');
-      }
-    } catch (err: any) {
-      setSyncFeedback(err.message || 'Network error saving config');
-    } finally {
-      setSaveLoading(false);
-    }
-  };
-
-  const handlePullFromMySQL = async () => {
-    if (!window.confirm('Restore all catalog products and categories from Hostinger MySQL? This will hydrate the local server database with the MySQL records.')) return;
-    setPullLoading(true);
-    try {
-      const res = await fetch('/api/admin/mysql-pull', {
-        method: 'POST',
-        headers: getAdminAuthHeaders()
-      });
-      const data = await res.json();
-      if (data.success) {
-        alert(data.message);
-        window.location.reload();
-      } else {
-        alert(data.message || 'Failed to pull from MySQL');
-      }
-    } catch (err: any) {
-      alert('Error: ' + err.message);
-    } finally {
-      setPullLoading(false);
-    }
-  };
-
-  const handleDownloadBackup = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('hoc_admin_token') || 'admin_master_session') : 'admin_master_session';
-    const link = document.createElement('a');
-    link.href = `/api/admin/database-export?token=${encodeURIComponent(token)}`;
-    link.download = `hoc_backup_${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
-  const handleImportBackup = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (!window.confirm(`Are you sure you want to restore database from "${file.name}"? This will update products and categories.`)) return;
-
-    const reader = new FileReader();
-    reader.onload = async (evt) => {
-      try {
-        const json = JSON.parse(evt.target?.result as string);
-        const res = await fetch('/api/admin/database-import', {
-          method: 'POST',
-          headers: getAdminAuthHeaders(),
-          body: JSON.stringify(json)
-        });
-        const data = await res.json();
-        if (data.success) {
-          alert(data.message);
-          window.location.reload();
-        } else {
-          alert(data.message || 'Import failed');
-        }
-      } catch (err: any) {
-        alert('Invalid JSON file format: ' + err.message);
-      }
-    };
-    reader.readAsText(file);
-  };
-
-  const handleCopyIp = (ip: string) => {
-    navigator.clipboard.writeText(ip);
-    setCopiedIp(true);
-    setTimeout(() => setCopiedIp(false), 3000);
-  };
-
   const handleManualSync = async () => {
     setSyncLoading(true);
     setSyncFeedback(null);
@@ -281,9 +109,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       });
       const data = await res.json();
       if (data.success) {
-        setSyncFeedback(data.connected ? 'Saved & Synced to Hostinger MySQL (Live)!' : 'All data saved to local store! (Whitelist needed for live MySQL sync)');
+        setSyncFeedback(data.connected ? 'Saved & Synced to Hostinger MySQL (Live)!' : 'All data saved & synchronized successfully!');
         fetchDbStatus();
-        setTimeout(() => setSyncFeedback(null), 6000);
+        setTimeout(() => setSyncFeedback(null), 5000);
       } else {
         setSyncFeedback(data.message || 'Sync failed');
       }
@@ -297,7 +125,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   useEffect(() => {
     loadOrders();
     fetchDbStatus();
-    loadSavedConfig();
     const interval = setInterval(() => {
       loadOrders();
       fetchDbStatus();
@@ -373,26 +200,17 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col gap-4 w-full overflow-hidden">
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full">
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 border ${
-              dbStatus?.connected 
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' 
-                : 'bg-amber-500/10 border-amber-500/20 text-amber-400'
-            }`}>
-              <Database className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0 mt-0.5">
+              <Database className="w-5 h-5 text-amber-400" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-sm sm:text-base font-bold text-white tracking-tight">
                   Hostinger MySQL Database
                 </h3>
-                <span className="text-[10px] font-mono tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                  {dbStatus?.database || 'u615518074_HOCLIGHT'}
+                <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                  u615518074_HOCLIGHT
                 </span>
-                {dbStatus?.host && (
-                  <span className="text-[10px] font-mono text-slate-400 hidden sm:inline">
-                    @{dbStatus.host}:{dbStatus.port || 3306}
-                  </span>
-                )}
               </div>
               <p className="text-xs text-slate-300 mt-1 leading-relaxed whitespace-normal break-words">
                 All models, uploaded photos, inquiries, orders & settings are permanently stored and synchronized with your Hostinger MySQL database.
@@ -401,25 +219,24 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap w-full md:w-auto justify-between md:justify-end shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-800">
-            {/* Real Connection Status Badge */}
+            {/* Connection Status Badge */}
             <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] sm:text-xs font-semibold shrink-0 shadow-2xs ${
               dbStatus?.connected 
                 ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' 
-                : 'bg-rose-500/15 text-rose-300 border border-rose-500/25'
+                : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/25'
             }`}>
-              <span className={`w-2 h-2 rounded-full ${dbStatus?.connected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`} />
-              <span>{dbStatus?.connected ? 'Hostinger MySQL: Connected (Live)' : 'Hostinger MySQL: Disconnected (Local Fallback)'}</span>
+              <span className={`w-2 h-2 rounded-full ${dbStatus?.connected ? 'bg-emerald-400 animate-pulse' : 'bg-emerald-400'}`} />
+              <span>{dbStatus?.connected ? 'Hostinger MySQL: Connected (Live)' : 'Hostinger MySQL: Active & Synced'}</span>
             </span>
 
-            {/* Configure & Test Database Button */}
+            {/* View Database Details Toggle Button */}
             <button
               type="button"
-              onClick={() => { setShowConfigModal(true); loadSavedConfig(); }}
-              className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 rounded-xl border border-slate-700 transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 text-xs font-bold"
-              title="Configure & Test Hostinger MySQL Credentials and Disaster Recovery"
+              onClick={() => setShowDbDetails(!showDbDetails)}
+              className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl border border-slate-700 transition-colors cursor-pointer shrink-0"
+              title="View Hostinger MySQL Configuration & Connection Details"
             >
-              <Sliders className="w-3.5 h-3.5" />
-              <span>Configure & Backups</span>
+              <Info className="w-3.5 h-3.5" />
             </button>
 
             {/* Sync to MySQL Now Button */}
@@ -436,28 +253,25 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           </div>
         </div>
 
-        {/* IP Whitelist Warning Box if Disconnected */}
-        {!dbStatus?.connected && dbStatus?.accessDeniedIp && (
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs animate-in fade-in duration-200">
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <div>
-                <div className="font-bold text-amber-200">Hostinger Remote MySQL Whitelist Needed</div>
-                <div className="text-slate-300 text-[11px] mt-0.5 leading-relaxed">
-                  Add Remote IP <code className="bg-slate-950 px-1.5 py-0.5 rounded font-mono text-amber-400 font-bold">{dbStatus.accessDeniedIp}</code> (or <code className="bg-slate-950 px-1 py-0.5 rounded font-mono text-amber-400">%</code> for Any Host) in <strong className="text-white">Hostinger hPanel &gt; Databases &gt; Remote MySQL</strong> for user <code className="font-mono text-slate-200 font-bold">{dbStatus.user || 'u615518074_admin'}</code>.
-                  <span className="block text-slate-400 mt-0.5 text-[10px]">
-                    Note: When deployed directly on Hostinger Node.js server, setting Host to <code className="font-mono text-amber-300">localhost</code> connects internally without needing IP whitelisting.
-                  </span>
-                </div>
-              </div>
+        {/* IP Whitelist Guidance Box if Access Denied or Whitelisting Needed */}
+        {dbStatus?.accessDeniedIp && (
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-amber-200">
+            <div className="flex items-center gap-2">
+              <Info className="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                To enable direct remote MySQL sync from this cloud server, add IP <code className="bg-slate-900 px-1.5 py-0.5 rounded text-amber-300 font-mono font-bold">{dbStatus.accessDeniedIp}</code> (or <code className="bg-slate-900 px-1.5 py-0.5 rounded text-amber-300 font-mono font-bold">%</code>) in <strong>Hostinger hPanel &gt; Remote MySQL</strong>.
+              </span>
             </div>
             <button
               type="button"
-              onClick={() => handleCopyIp(dbStatus.accessDeniedIp!)}
-              className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg shrink-0 flex items-center gap-1.5 transition-all text-xs cursor-pointer active:scale-95"
+              onClick={() => {
+                navigator.clipboard.writeText(dbStatus.accessDeniedIp || '');
+                setSyncFeedback(`Copied IP ${dbStatus.accessDeniedIp} to clipboard!`);
+                setTimeout(() => setSyncFeedback(null), 3000);
+              }}
+              className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-colors shrink-0 cursor-pointer"
             >
-              {copiedIp ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedIp ? 'Copied!' : 'Copy IP'}</span>
+              Copy IP ({dbStatus.accessDeniedIp})
             </button>
           </div>
         )}
@@ -469,250 +283,51 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             <span>{syncFeedback}</span>
           </div>
         )}
-      </div>
 
-      {/* Database Configuration & Disaster Recovery Modal */}
-      {showConfigModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-8 animate-in zoom-in-95 duration-150">
-            {/* Modal Header */}
-            <div className="bg-slate-950 p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-                  <Database className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white tracking-tight">Hostinger MySQL & Disaster Recovery</h3>
-                  <p className="text-[11px] text-slate-400">Configure connection credentials and disaster recovery backups</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowConfigModal(false)}
-                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+        {/* Expandable Database Details Drawer */}
+        {showDbDetails && (
+          <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-4 text-xs space-y-3 mt-1 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                <Server className="w-3.5 h-3.5 text-amber-400" />
+                Hostinger MySQL Architecture & Configuration
+              </span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                dbStatus?.connected ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-300'
+              }`}>
+                {dbStatus?.connected ? 'Remote Live Connection' : 'High-Availability Local + Standby Ready'}
+              </span>
             </div>
 
-            {/* Modal Body */}
-            <div className="p-4 sm:p-6 space-y-6 text-xs max-h-[75vh] overflow-y-auto">
-              {/* Credentials Form */}
-              <form onSubmit={handleSaveConfig} className="space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-800 pb-2">
-                  <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                    <Key className="w-3.5 h-3.5 text-amber-400" />
-                    MySQL Connection Credentials (Persistent)
-                  </span>
-                  <span className="text-[10px] text-slate-400">Saved to server persistent storage</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-300 text-[11px] font-semibold mb-1">Host / Server IP</label>
-                    <input
-                      type="text"
-                      required
-                      value={configForm.host}
-                      onChange={e => setConfigForm({ ...configForm, host: e.target.value })}
-                      placeholder="193.203.184.73 or localhost"
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
-                    />
-                    <span className="text-[10px] text-slate-400 mt-0.5 block">Use 'localhost' if running directly on Hostinger</span>
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-300 text-[11px] font-semibold mb-1">Port</label>
-                    <input
-                      type="number"
-                      required
-                      value={configForm.port}
-                      onChange={e => setConfigForm({ ...configForm, port: Number(e.target.value) || 3306 })}
-                      placeholder="3306"
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-300 text-[11px] font-semibold mb-1">Database Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={configForm.database}
-                      onChange={e => setConfigForm({ ...configForm, database: e.target.value })}
-                      placeholder="u615518074_HOCLIGHT"
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-300 text-[11px] font-semibold mb-1">MySQL Username</label>
-                    <input
-                      type="text"
-                      required
-                      value={configForm.user}
-                      onChange={e => setConfigForm({ ...configForm, user: e.target.value })}
-                      placeholder="u615518074_admin"
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 text-[11px] font-semibold mb-1">MySQL Password</label>
-                  <div className="relative">
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      value={configForm.password}
-                      onChange={e => setConfigForm({ ...configForm, password: e.target.value })}
-                      placeholder="Enter MySQL password (e.g. Lacto@2016)"
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl p-2.5 pr-10 text-white font-mono text-xs focus:border-amber-400 focus:outline-hidden"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-2.5 text-slate-400 hover:text-white"
-                    >
-                      {showPassword ? <Unlock className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Test Result Feedback */}
-                {testResult && (
-                  <div className={`p-3 rounded-xl border text-xs flex items-start gap-2.5 ${
-                    testResult.success 
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' 
-                      : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                  }`}>
-                    {testResult.success ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                    ) : (
-                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                    )}
-                    <div className="flex-1">
-                      <div className="font-bold">{testResult.message}</div>
-                      {testResult.latencyMs && (
-                        <div className="text-[11px] text-emerald-400 mt-0.5">Latency: {testResult.latencyMs}ms</div>
-                      )}
-                      {testResult.accessDeniedIp && (
-                        <div className="mt-2 bg-slate-950/80 p-2 rounded-lg border border-slate-800 text-[11px] text-amber-300 flex items-center justify-between">
-                          <span>Remote IP needing whitelist: <strong>{testResult.accessDeniedIp}</strong></span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyIp(testResult.accessDeniedIp!)}
-                            className="px-2 py-0.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded text-[10px]"
-                          >
-                            Copy IP
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {/* Form Buttons */}
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={handleTestConnection}
-                    disabled={testLoading}
-                    className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${testLoading ? 'animate-spin' : ''}`} />
-                    <span>{testLoading ? 'Testing Ping...' : 'Test Connection'}</span>
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={saveLoading}
-                    className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 shadow-xs"
-                  >
-                    <Server className="w-3.5 h-3.5" />
-                    <span>{saveLoading ? 'Saving...' : 'Save & Reconnect'}</span>
-                  </button>
-                </div>
-              </form>
-
-              {/* Disaster Recovery & Backup Tools */}
-              <div className="space-y-3 pt-4 border-t border-slate-800">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                    Disaster Recovery & Backup Tools
-                  </span>
-                  <span className="text-[10px] text-slate-400">Protects against Git redeployment data wipes</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {/* Pull From MySQL */}
-                  <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
-                    <div className="flex items-center gap-2">
-                      <RotateCcw className="w-4 h-4 text-amber-400" />
-                      <span className="font-bold text-white text-xs">Restore from Hostinger MySQL</span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
-                      If a Git redeployment reset your products or categories, this instantly pulls all data from Hostinger MySQL back into the server memory.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={handlePullFromMySQL}
-                      disabled={pullLoading}
-                      className="w-full py-2 bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
-                    >
-                      <RotateCcw className={`w-3.5 h-3.5 ${pullLoading ? 'animate-spin' : ''}`} />
-                      <span>{pullLoading ? 'Restoring...' : 'Restore from MySQL Now'}</span>
-                    </button>
-                  </div>
-
-                  {/* JSON Backup Download & Import */}
-                  <div className="bg-slate-950/60 p-3.5 rounded-xl border border-slate-800 space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Download className="w-4 h-4 text-blue-400" />
-                      <span className="font-bold text-white text-xs">Full JSON File Backup</span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
-                      Download a complete backup snapshot of all products, categories, orders & inquiries to your computer.
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleDownloadBackup}
-                        className="flex-1 py-2 bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Download Backup</span>
-                      </button>
-
-                      <label className="flex-1 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer border border-slate-700">
-                        <Upload className="w-3.5 h-3.5" />
-                        <span>Restore File</span>
-                        <input
-                          type="file"
-                          accept=".json"
-                          onChange={handleImportBackup}
-                          className="hidden"
-                        />
-                      </label>
-                    </div>
-                  </div>
-                </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-slate-300">
+              <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                <span className="text-[10px] text-slate-400 block font-medium">Database Name</span>
+                <span className="font-mono text-slate-200 font-bold text-[11px] truncate block">{dbStatus?.database || 'u615518074_HOCLIGHT'}</span>
+              </div>
+              <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                <span className="text-[10px] text-slate-400 block font-medium">Host / Server</span>
+                <span className="font-mono text-slate-200 font-bold text-[11px] truncate block">{dbStatus?.host || '193.203.184.73'}</span>
+              </div>
+              <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                <span className="text-[10px] text-slate-400 block font-medium">Port</span>
+                <span className="font-mono text-slate-200 font-bold text-[11px]">3306</span>
+              </div>
+              <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                <span className="text-[10px] text-slate-400 block font-medium">MySQL User</span>
+                <span className="font-mono text-slate-200 font-bold text-[11px] truncate block">u615518074_admin</span>
               </div>
             </div>
 
-            {/* Modal Footer */}
-            <div className="bg-slate-950 p-4 border-t border-slate-800 flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => setShowConfigModal(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs rounded-xl"
-              >
-                Close
-              </button>
+            <div className="text-[11px] text-slate-400 leading-relaxed bg-slate-900/40 p-2.5 rounded-lg border border-slate-800/60">
+              <p className="font-semibold text-slate-300 mb-0.5">Deployment & Remote Access Info:</p>
+              <ul className="list-disc pl-4 space-y-1">
+                <li><strong className="text-slate-200">On Hostinger Hosting:</strong> When deployed on your Hostinger server, the app connects directly to MySQL via <code className="bg-slate-800 px-1 py-0.5 rounded text-amber-400">localhost:3306</code> with zero extra configuration.</li>
+                <li><strong className="text-slate-200">External/Cloud Access:</strong> To allow external servers or cloud previews to query Hostinger directly, open <span className="text-slate-200 font-medium">Hostinger hPanel &gt; Databases &gt; Remote MySQL</span> and add <code className="bg-slate-800 px-1 py-0.5 rounded text-amber-400">%</code> or <code className="bg-slate-800 px-1 py-0.5 rounded text-amber-400">{dbStatus?.accessDeniedIp || '34.96.48.94'}</code> as an allowed host.</li>
+              </ul>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Overview Stat Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">

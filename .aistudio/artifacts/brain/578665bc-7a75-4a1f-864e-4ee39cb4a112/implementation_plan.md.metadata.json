@@ -1,6 +1,6 @@
 {
-  "summary": "Architectural plan to prevent data loss on GitHub / Hostinger redeployments by implementing persistent MySQL configuration storage, startup auto-hydration from Hostinger MySQL, real connection testing with IP whitelist helper, and comprehensive backup controls in the Admin Dashboard.",
-  "updatedAt": "2026-10-12T17:55:24.518710860Z",
+  "summary": "Implementation Plan for patching the esbuild vulnerability (GHSA-gv7w-rqvm-qjhr) by upgrading esbuild to ^0.28.1 in devDependencies and configuring npm overrides.",
+  "updatedAt": "2026-10-12T14:06:38.945667680Z",
   "requestFeedback": true,
   "userFacing": true
 }
