@@ -6,11 +6,7 @@ coverage/
 .env*
 !.env.example
 config/db_credentials.json
-# Ignore root runtime json database storage only (Do NOT ignore src/data)
-/data/
-/data/*
-!src/data/
-!src/data/**
-
+data/
+data/*
 *.json.bak
 
