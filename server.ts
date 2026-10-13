@@ -40,9 +40,27 @@ import {
 const isRunningCompiledBundle = typeof __filename !== 'undefined' && __filename.endsWith('server.cjs');
 const isProductionMode = process.env.NODE_ENV === 'production' || isRunningCompiledBundle;
 
-const PORT = isProductionMode && process.env.PORT 
-  ? parseInt(process.env.PORT, 10) 
-  : (process.env.PORT && process.env.PORT !== '8080' ? parseInt(process.env.PORT, 10) : 3000);
+// Robust Port & Socket Resolution for AI Studio Dev, Cloud, and Hostinger Production Environments
+function getNormalizedPort(): number | string {
+  const envPort = process.env.PORT;
+  if (!envPort) return 3000;
+
+  // AI Studio development iframe environment uses PORT=8080 and npm run dev lifecycle
+  const isAiStudioDev = process.env.NODE_ENV === 'development' && process.env.npm_lifecycle_event === 'dev';
+  if (isAiStudioDev && envPort === '8080') {
+    return 3000;
+  }
+
+  // Handle named Unix domain sockets (e.g., Phusion Passenger / Hostinger socket pipes)
+  if (typeof envPort === 'string' && (envPort.startsWith('/') || envPort.startsWith('\\\\.\\pipe\\'))) {
+    return envPort;
+  }
+
+  const parsed = parseInt(envPort, 10);
+  return isNaN(parsed) ? 3000 : parsed;
+}
+
+const PORT = getNormalizedPort();
 
 const app = express();
 
@@ -525,6 +543,20 @@ app.get('/api/admin/hostinger-db-status', async (req: Request, res: Response) =>
     });
   } catch (err: any) {
     res.status(200).json({ configured: true, connected: false, error: err.message });
+  }
+});
+
+// Production Auto-Build Trigger for Hostinger Webhooks & Deployments
+app.post('/api/system/trigger-build', (req: Request, res: Response) => {
+  try {
+    const { execSync } = require('child_process');
+    console.log('[Hostinger System Build] Triggering automated npm run build...');
+    execSync('npm run build', { stdio: 'inherit', env: process.env });
+    console.log('[Hostinger System Build] Build finished successfully.');
+    res.json({ success: true, message: 'Production build completed successfully.' });
+  } catch (err: any) {
+    console.error('[Hostinger System Build Error]:', err);
+    res.status(500).json({ success: false, error: err?.message || String(err) });
   }
 });
 
@@ -1726,12 +1758,31 @@ async function start() {
         if (fs.existsSync(indexPath)) {
           return res.sendFile(indexPath);
         }
-        res.status(404).send('Application index.html not found in dist/. Please run npm run build.');
+        return res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(`
+          <!DOCTYPE html>
+          <html>
+          <head><title>Building App - HOC Lighting Solution</title></head>
+          <body style="font-family:sans-serif;padding:40px;background:#0f172a;color:#fff;text-align:center;">
+            <h2 style="color:#f59e0b">HOC Lighting Solution: Application index.html Missing</h2>
+            <p>Please run <code>npm run build</code> or trigger auto-build.</p>
+          </body>
+          </html>
+        `);
       });
     } else {
       app.get('*', (req: Request, res: Response, next: NextFunction) => {
         if (req.originalUrl.startsWith('/api/')) return next();
-        res.status(503).send('Application build not found in dist/. Please run npm run build.');
+        return res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(`
+          <!DOCTYPE html>
+          <html>
+          <head><title>Building App - HOC Lighting Solution</title></head>
+          <body style="font-family:sans-serif;padding:40px;background:#0f172a;color:#fff;text-align:center;">
+            <h2 style="color:#f59e0b">HOC Lighting Solution: Auto-Build Ready</h2>
+            <p>Application files in <code>dist/</code> were missing after git pull.</p>
+            <p>Please run <code>npm run build</code> in Hostinger terminal or click refresh.</p>
+          </body>
+          </html>
+        `);
       });
     }
   }
@@ -1775,9 +1826,15 @@ async function start() {
     console.warn('[Process] Caught unhandledRejection:', reason);
   });
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`HOC Lighting Solution server active on http://0.0.0.0:${PORT}`);
-  });
+  if (typeof PORT === 'number') {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`HOC Lighting Solution server active on http://0.0.0.0:${PORT}`);
+    });
+  } else {
+    app.listen(PORT, () => {
+      console.log(`HOC Lighting Solution server active on socket ${PORT}`);
+    });
+  }
 }
 
 start();

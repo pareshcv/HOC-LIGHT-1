@@ -1,31 +1,107 @@
 // Hostinger Node.js Application Manager Entry Point
-// This allows Hostinger to run the app whether "Application startup file" is set to server.js or dist/server.cjs
+// Works whether Hostinger "Application startup file" is set to server.js or dist/server.cjs
 import fs from 'fs';
 import path from 'path';
+import { execSync } from 'child_process';
 
 const distFile = path.resolve(process.cwd(), 'dist', 'server.cjs');
+const indexFile = path.resolve(process.cwd(), 'dist', 'index.html');
+
+// Automatic compilation if git pulled new code where dist/ was gitignored
+if (!fs.existsSync(distFile) || !fs.existsSync(indexFile)) {
+  console.log('[Hostinger Auto-Build] dist/ missing on startup. Running automatic build...');
+  try {
+    execSync('npm run build', { stdio: 'inherit', env: process.env });
+    console.log('[Hostinger Auto-Build] Build completed successfully.');
+  } catch (err) {
+    console.error('[Hostinger Auto-Build Error] Could not compile automatically on boot:', err?.message || err);
+  }
+}
 
 if (fs.existsSync(distFile)) {
   await import('./dist/server.cjs');
 } else {
-  console.warn('[Hostinger Startup Warning] dist/server.cjs not found. Starting recovery HTTP server.');
+  console.warn('[Hostinger Startup Warning] dist/server.cjs still not found after build attempt. Launching recovery server.');
   const http = await import('http');
   const port = process.env.PORT || 3000;
   const server = http.createServer((req, res) => {
-    res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8' });
+    if (req.url === '/api/system/trigger-build' && req.method === 'POST') {
+      try {
+        execSync('npm run build', { stdio: 'inherit', env: process.env });
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: true, message: 'Build completed successfully. Restarting...' }));
+        setTimeout(() => process.exit(0), 1000);
+        return;
+      } catch (buildErr) {
+        res.writeHead(500, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ success: false, error: String(buildErr) }));
+        return;
+      }
+    }
+
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end(`
       <!DOCTYPE html>
       <html>
-      <head><title>Build Required - HOC Lighting</title></head>
-      <body style="font-family:sans-serif;padding:40px;background:#0f172a;color:#f8fafc;text-align:center;">
-        <h2 style="color:#f59e0b;">HOC Lighting Solution: Build Step Required</h2>
-        <p>The production files in <code>dist/</code> have not been compiled yet.</p>
-        <p>Please run <code>npm run build</code> in your Hostinger Node.js terminal and click <strong>Restart</strong>.</p>
+      <head>
+        <title>Auto-Build - HOC Lighting Solution</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <style>
+          body { font-family: system-ui, sans-serif; padding: 40px 20px; background: #0f172a; color: #f8fafc; text-align: center; }
+          .card { max-width: 520px; margin: 0 auto; background: #1e293b; padding: 32px; border-radius: 12px; border: 1px solid #334155; }
+          h2 { color: #f59e0b; margin-top: 0; }
+          p { color: #94a3b8; line-height: 1.6; }
+          button { background: #3b82f6; color: white; border: none; padding: 12px 24px; font-size: 15px; font-weight: 600; border-radius: 6px; cursor: pointer; margin-top: 15px; }
+          button:hover { background: #2563eb; }
+          code { background: #0f172a; padding: 3px 8px; border-radius: 4px; color: #38bdf8; }
+          #status { margin-top: 15px; font-weight: bold; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <h2>HOC Lighting Solution: Auto-Build</h2>
+          <p>The production files in <code>dist/</code> were missing after deployment.</p>
+          <p>Click below to compile the production bundle immediately:</p>
+          <button id="buildBtn" onclick="runBuild()">🔨 Trigger Production Build</button>
+          <div id="status"></div>
+        </div>
+        <script>
+          function runBuild() {
+            var btn = document.getElementById('buildBtn');
+            var status = document.getElementById('status');
+            btn.disabled = true;
+            btn.innerText = 'Building... Please wait (~15s)';
+            status.style.color = '#f59e0b';
+            status.innerText = 'Compiling Vite app & server...';
+            
+            fetch('/api/system/trigger-build', { method: 'POST' })
+              .then(function(r) { return r.json(); })
+              .then(function(data) {
+                if (data.success) {
+                  status.style.color = '#22c55e';
+                  status.innerText = 'Build complete! Reloading app in 3 seconds...';
+                  setTimeout(function() { window.location.reload(); }, 3000);
+                } else {
+                  status.style.color = '#ef4444';
+                  status.innerText = 'Build error: ' + (data.error || 'Unknown error');
+                  btn.disabled = false;
+                  btn.innerText = 'Retry Production Build';
+                }
+              })
+              .catch(function(err) {
+                status.style.color = '#ef4444';
+                status.innerText = 'Request failed. Retrying...';
+                btn.disabled = false;
+                btn.innerText = 'Retry Production Build';
+              });
+          }
+        </script>
       </body>
       </html>
     `);
   });
   server.listen(port, '0.0.0.0', () => {
-    console.log(`Fallback recovery server listening on port ${port}`);
+    console.log(`Recovery server listening on port ${port}`);
   });
 }
+
