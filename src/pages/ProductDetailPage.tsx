@@ -856,6 +856,89 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               </div>
             </div>
           </div>
+
+          {/* 4. TECHNICAL SPECIFICATIONS DATASHEET TABLE (Placed on Left Column below Manufacturing & Engineering Specs) */}
+          {product.showSpecificationsTable !== false && product.showTechSpecsTable !== false && (
+            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-3" id="desktop-technical-specs">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div>
+                  <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">
+                    Engineering Datasheet
+                  </span>
+                  <h2 className="text-base font-bold text-slate-900">
+                    {product.techSpecsTitle || 'Specifications & Materials'}
+                  </h2>
+                </div>
+                <span className="text-xs text-slate-400 font-mono">B2B Datasheet</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {product.shape && (
+                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                    <span className="text-slate-500 font-medium">Shape</span>
+                    <span className="font-bold text-slate-900">{product.shape}</span>
+                  </div>
+                )}
+                {product.ledType && (
+                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                    <span className="text-slate-500 font-medium">LED Type</span>
+                    <span className="font-bold text-slate-900">{product.ledType}</span>
+                  </div>
+                )}
+                {product.bodyColor && (
+                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                    <span className="text-slate-500 font-medium">Body Finish</span>
+                    <span className="font-bold text-slate-900">{product.bodyColor}</span>
+                  </div>
+                )}
+                {product.reflectorColor && (
+                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                    <span className="text-slate-500 font-medium">Reflector</span>
+                    <span className="font-bold text-slate-900">{product.reflectorColor}</span>
+                  </div>
+                )}
+                {product.beamAngle && (
+                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                    <span className="text-slate-500 font-medium">Beam Angle</span>
+                    <span className="font-bold text-slate-900">{product.beamAngle}</span>
+                  </div>
+                )}
+                {product.cri && (
+                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                    <span className="text-slate-500 font-medium">CRI</span>
+                    <span className="font-bold text-slate-900">{product.cri}</span>
+                  </div>
+                )}
+                {product.driverOption && (
+                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                    <span className="text-slate-500 font-medium">Driver</span>
+                    <span className="font-bold text-slate-900 text-right">{product.driverOption}</span>
+                  </div>
+                )}
+                {product.brightness && (
+                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                    <span className="text-slate-500 font-medium">Luminous Efficacy</span>
+                    <span className="font-bold text-slate-900">{product.brightness}</span>
+                  </div>
+                )}
+                {product.bodyMaterial && (
+                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                    <span className="text-slate-500 font-medium">Body Material</span>
+                    <span className="font-bold text-slate-900">{product.bodyMaterial}</span>
+                  </div>
+                )}
+                {product.specifications?.filter(spec => {
+                  const n = (spec.name || '').toLowerCase().trim();
+                  return !['shape', 'body color', 'body colour', 'driver', 'driver option', 'use driver', 'cri', 'cct', 'wattage', 'reflector', 'reflector color', 'beam angle', 'brightness', 'led type', 'body material'].includes(n);
+                }).map((spec, sIdx) => (
+                  <div key={sIdx} className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
+                    <span className="text-slate-500 font-medium">{spec.name}</span>
+                    <span className="font-bold text-slate-900 text-right">{spec.value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ================= RIGHT COLUMN: Identity, Customization, CTAs & Datasheet ================= */}
@@ -1485,89 +1568,6 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
               </div>
             )}
           </div>
-
-          {/* 4. TECHNICAL SPECIFICATIONS DATASHEET TABLE */}
-          {product.showSpecificationsTable !== false && product.showTechSpecsTable !== false && (
-            <div className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/90 shadow-2xs space-y-3" id="desktop-technical-specs">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <div>
-                  <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">
-                    Engineering Datasheet
-                  </span>
-                  <h2 className="text-base font-bold text-slate-900">
-                    {product.techSpecsTitle || 'Specifications & Materials'}
-                  </h2>
-                </div>
-                <span className="text-xs text-slate-400 font-mono">B2B Datasheet</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-xs">
-                {product.shape && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
-                    <span className="text-slate-500 font-medium">Shape</span>
-                    <span className="font-bold text-slate-900">{product.shape}</span>
-                  </div>
-                )}
-                {product.ledType && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
-                    <span className="text-slate-500 font-medium">LED Type</span>
-                    <span className="font-bold text-slate-900">{product.ledType}</span>
-                  </div>
-                )}
-                {product.bodyColor && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
-                    <span className="text-slate-500 font-medium">Body Finish</span>
-                    <span className="font-bold text-slate-900">{product.bodyColor}</span>
-                  </div>
-                )}
-                {product.reflectorColor && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
-                    <span className="text-slate-500 font-medium">Reflector</span>
-                    <span className="font-bold text-slate-900">{product.reflectorColor}</span>
-                  </div>
-                )}
-                {product.beamAngle && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
-                    <span className="text-slate-500 font-medium">Beam Angle</span>
-                    <span className="font-bold text-slate-900">{product.beamAngle}</span>
-                  </div>
-                )}
-                {product.cri && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
-                    <span className="text-slate-500 font-medium">CRI</span>
-                    <span className="font-bold text-slate-900">{product.cri}</span>
-                  </div>
-                )}
-                {product.driverOption && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
-                    <span className="text-slate-500 font-medium">Driver</span>
-                    <span className="font-bold text-slate-900 text-right">{product.driverOption}</span>
-                  </div>
-                )}
-                {product.brightness && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
-                    <span className="text-slate-500 font-medium">Luminous Efficacy</span>
-                    <span className="font-bold text-slate-900">{product.brightness}</span>
-                  </div>
-                )}
-                {product.bodyMaterial && (
-                  <div className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
-                    <span className="text-slate-500 font-medium">Body Material</span>
-                    <span className="font-bold text-slate-900">{product.bodyMaterial}</span>
-                  </div>
-                )}
-                {product.specifications?.filter(spec => {
-                  const n = (spec.name || '').toLowerCase().trim();
-                  return !['shape', 'body color', 'body colour', 'driver', 'driver option', 'use driver', 'cri', 'cct', 'wattage', 'reflector', 'reflector color', 'beam angle', 'brightness', 'led type', 'body material'].includes(n);
-                }).map((spec, sIdx) => (
-                  <div key={sIdx} className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between border border-slate-100">
-                    <span className="text-slate-500 font-medium">{spec.name}</span>
-                    <span className="font-bold text-slate-900 text-right">{spec.value}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
           {/* 5. Features & Description */}
           {product.showFeatures !== false && product.features && product.features.length > 0 && (
