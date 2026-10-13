@@ -35,7 +35,15 @@ import {
   savePersistentMySQLConfig
 } from './server/mysqlConfigStore';
 
-const PORT = process.env.PORT && process.env.PORT !== '8080' ? parseInt(process.env.PORT, 10) : 3000;
+process.on('uncaughtException', (err) => {
+  console.error('[Process Error] Uncaught Exception:', err?.message || err);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[Process Error] Unhandled Rejection:', reason);
+});
+
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const app = express();
 
 // Enterprise Security Headers Firewall & Transmission Protection
@@ -1703,33 +1711,59 @@ async function start() {
     console.warn('[PWA] Startup icon validation warning:', pwaBootErr);
   }
 
-  if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-    app.use('*', async (req: Request, res: Response, next: NextFunction) => {
-      // Don't intercept API routes
+  const distPath = path.join(process.cwd(), 'dist');
+  const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
+
+  if (hasDist || process.env.NODE_ENV === 'production') {
+    console.log('[Server] Serving production static bundle from dist/');
+    app.use(express.static(distPath));
+    app.get('*', (req: Request, res: Response, next: NextFunction) => {
       if (req.originalUrl.startsWith('/api/')) {
         return next();
       }
-      try {
-        const indexPath = path.resolve(process.cwd(), 'index.html');
-        let template = fs.readFileSync(indexPath, 'utf-8');
-        template = await vite.transformIndexHtml(req.originalUrl, template);
-        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(template);
-      } catch (e: any) {
-        if (vite) vite.ssrFixStacktrace(e);
-        next(e);
+      const indexPath = path.join(distPath, 'index.html');
+      if (fs.existsSync(indexPath)) {
+        res.sendFile(indexPath);
+      } else {
+        res.status(500).send('Production build index.html missing');
       }
     });
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (req: Request, res: Response) => {
-      res.sendFile(path.join(distPath, 'index.html'));
-    });
+    try {
+      const { createServer: createViteServer } = await import('vite');
+      const vite = await createViteServer({
+        server: { middlewareMode: true },
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+      app.use('*', async (req: Request, res: Response, next: NextFunction) => {
+        if (req.originalUrl.startsWith('/api/')) {
+          return next();
+        }
+        try {
+          const indexPath = path.resolve(process.cwd(), 'index.html');
+          let template = fs.readFileSync(indexPath, 'utf-8');
+          template = await vite.transformIndexHtml(req.originalUrl, template);
+          res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(template);
+        } catch (e: any) {
+          if (vite) vite.ssrFixStacktrace(e);
+          next(e);
+        }
+      });
+      console.log('[Server] Active in Vite development mode');
+    } catch (viteErr) {
+      console.error('[Server] Could not initialize Vite dev server, falling back to static build:', viteErr);
+      app.use(express.static(distPath));
+      app.get('*', (req: Request, res: Response, next: NextFunction) => {
+        if (req.originalUrl.startsWith('/api/')) return next();
+        const indexPath = path.join(distPath, 'index.html');
+        if (fs.existsSync(indexPath)) {
+          res.sendFile(indexPath);
+        } else {
+          res.status(500).send('Production build index.html missing');
+        }
+      });
+    }
   }
 
   app.listen(PORT, '0.0.0.0', () => {

@@ -1,6 +1,6 @@
 {
-  "summary": "Architectural plan to prevent data loss on GitHub / Hostinger redeployments by implementing persistent MySQL configuration storage, startup auto-hydration from Hostinger MySQL, real connection testing with IP whitelist helper, and comprehensive backup controls in the Admin Dashboard.",
-  "updatedAt": "2026-10-12T17:55:24.518710860Z",
+  "summary": "Technical fix plan for Hostinger 503 Service Unavailable error: Fixes port 8080 binding, adds auto-detection of production dist build files, wraps Vite dev server initialization in safe try/catch guards, and adds process crash prevention.",
+  "updatedAt": "2026-10-13T04:43:19.026176414Z",
   "requestFeedback": true,
   "userFacing": true
 }
