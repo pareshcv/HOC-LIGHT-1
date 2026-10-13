@@ -1712,7 +1712,20 @@ async function start() {
   }
 
   const distPath = path.join(process.cwd(), 'dist');
-  const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
+  let hasDist = fs.existsSync(path.join(distPath, 'index.html'));
+
+  // If dist/index.html is missing on server startup, trigger automatic production build
+  if (!hasDist) {
+    console.log('[Server Startup] dist/index.html missing. Triggering automatic production build...');
+    try {
+      const { execSync } = await import('child_process');
+      execSync('npm run build', { stdio: 'inherit', cwd: process.cwd() });
+      hasDist = fs.existsSync(path.join(distPath, 'index.html'));
+      console.log('[Server Startup] Automatic production build status:', hasDist ? 'SUCCESS' : 'FAILED');
+    } catch (buildErr: any) {
+      console.error('[Server Startup] Auto-build failed:', buildErr?.message || buildErr);
+    }
+  }
 
   if (hasDist || process.env.NODE_ENV === 'production') {
     console.log('[Server] Serving production static bundle from dist/');
@@ -1725,7 +1738,13 @@ async function start() {
       if (fs.existsSync(indexPath)) {
         res.sendFile(indexPath);
       } else {
-        res.status(500).send('Production build index.html missing');
+        // Fallback: serve root index.html if dist/index.html is not created
+        const rootIndex = path.resolve(process.cwd(), 'index.html');
+        if (fs.existsSync(rootIndex)) {
+          res.sendFile(rootIndex);
+        } else {
+          res.status(500).send('HOC Lighting Solution: Application index.html file missing on server.');
+        }
       }
     });
   } else {
