@@ -15,9 +15,9 @@ const CONFIG_FILE = path.join(CONFIG_DIR, 'db_credentials.json');
 
 // Default production parameters for Hostinger MySQL
 export const DEFAULT_HOSTINGER_CONFIG: PersistentMySQLConfig = {
-  host: '193.203.184.73',
-  user: 'u615518074_admin',
-  password: 'Lacto@2016',
+  host: 'localhost',
+  user: 'u615518074_lacto',
+  password: '',
   database: 'u615518074_HOCLIGHT',
   port: 3306
 };

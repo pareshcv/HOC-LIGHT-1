@@ -178,8 +178,8 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
     return null;
   }
 
-  const isLocalHost = config.host === 'localhost' || config.host === '127.0.0.1';
-  const hostsToTry = isLocalHost ? ['localhost', '127.0.0.1'] : [config.host || 'localhost'];
+  const primaryHost = (config.host || 'localhost').trim();
+  const hostsToTry = Array.from(new Set([primaryHost, 'localhost', '127.0.0.1']));
 
   for (const targetHost of hostsToTry) {
     try {
