@@ -163,37 +163,19 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
           </p>
         </div>
 
-        {/* 4 Quick Mobile Contact Action Tiles (2x2 Grid) */}
-        <div className="grid grid-cols-2 gap-2 text-left">
-          {/* Address Button */}
-          <a
-            href={settings.googleMapsUrl || settings.googleMapsLink || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(settings.address || 'Surat, Gujarat')}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 active:bg-slate-800 flex items-center gap-2 group transition-all"
-          >
-            <div className="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
-              <MapPin className="w-3.5 h-3.5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <span className="text-[9px] uppercase font-bold text-slate-400 block tracking-wider">Works</span>
-              <span className="text-[11px] font-bold text-slate-200 block truncate group-hover:text-amber-400">
-                Surat, Gujarat
-              </span>
-            </div>
-          </a>
-
+        {/* 3 Quick Mobile Contact Action Tiles (3 Column Grid) */}
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-left">
           {/* Call Button */}
           <a
             href={`tel:${settings.phone.replace(/[^0-9+]/g, '')}`}
-            className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 active:bg-slate-800 flex items-center gap-2 transition-all"
+            className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 active:bg-slate-800 flex items-center gap-1.5 transition-all"
           >
-            <div className="w-7 h-7 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
-              <Phone className="w-3.5 h-3.5" />
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center shrink-0">
+              <Phone className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="text-[9px] uppercase font-bold text-slate-400 block tracking-wider">Office Call</span>
-              <span className="text-[11px] font-bold text-slate-200 block truncate">
+              <span className="text-[8px] sm:text-[9px] uppercase font-bold text-slate-400 block tracking-wider truncate">Call</span>
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-200 block truncate">
                 {settings.phone}
               </span>
             </div>
@@ -204,14 +186,14 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
             href={`https://wa.me/${settings.whatsappNumber.replace(/[^0-9]/g, '')}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 active:bg-slate-800 flex items-center gap-2 transition-all"
+            className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 active:bg-slate-800 flex items-center gap-1.5 transition-all"
           >
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-              <MessageSquare className="w-3.5 h-3.5" />
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+              <MessageSquare className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="text-[9px] uppercase font-bold text-slate-400 block tracking-wider">WhatsApp</span>
-              <span className="text-[11px] font-bold text-emerald-400 block truncate">
+              <span className="text-[8px] sm:text-[9px] uppercase font-bold text-slate-400 block tracking-wider truncate">WhatsApp</span>
+              <span className="text-[10px] sm:text-[11px] font-bold text-emerald-400 block truncate">
                 {settings.whatsappNumber}
               </span>
             </div>
@@ -220,14 +202,14 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
           {/* Email Inquiry */}
           <a
             href={`mailto:${settings.email}`}
-            className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 active:bg-slate-800 flex items-center gap-2 transition-all"
+            className="p-2 rounded-xl bg-slate-900/80 border border-slate-800 active:bg-slate-800 flex items-center gap-1.5 transition-all"
           >
-            <div className="w-7 h-7 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
-              <Mail className="w-3.5 h-3.5" />
+            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-400 flex items-center justify-center shrink-0">
+              <Mail className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             </div>
             <div className="min-w-0 flex-1">
-              <span className="text-[9px] uppercase font-bold text-slate-400 block tracking-wider">Email</span>
-              <span className="text-[11px] font-bold text-slate-200 block truncate">
+              <span className="text-[8px] sm:text-[9px] uppercase font-bold text-slate-400 block tracking-wider truncate">Email</span>
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-200 block truncate">
                 {settings.email}
               </span>
             </div>
@@ -296,31 +278,9 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
           </p>
         </div>
 
-        {/* 3. Essential Office Contact & Operational Details (Address, Phone, WhatsApp, Email, Timing) */}
+        {/* 3. Essential Office Contact & Operational Details (Phone, WhatsApp, Email, Timing) */}
         <div className="pt-2">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-            {/* Surat Office & Works Address */}
-            <a 
-              href={settings.googleMapsUrl || settings.googleMapsLink || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(settings.address || 'Surat, Gujarat')}`}
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/90 hover:border-amber-500/50 hover:bg-slate-900 transition-all flex items-start gap-3 group"
-              title="Click to open location in Google Maps"
-            >
-              <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
-                <MapPin className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Office & Works Address</span>
-                <span className="text-slate-200 font-semibold leading-relaxed block mt-1 group-hover:text-amber-300 transition-colors">
-                  {settings.address || 'Surat, Gujarat, India'}
-                </span>
-                <span className="text-[10px] text-amber-400 font-bold mt-1.5 inline-flex items-center gap-1">
-                  <span>Open in Google Maps</span>
-                  <ExternalLink className="w-2.5 h-2.5" />
-                </span>
-              </div>
-            </a>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
 
             {/* Office Phone & WhatsApp Desk Numbers */}
             <div className="p-4 rounded-2xl bg-slate-900/70 border border-slate-800/90 flex items-start gap-3">
