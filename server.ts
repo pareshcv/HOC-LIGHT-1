@@ -34,6 +34,13 @@ import {
   loadPersistentMySQLConfig,
   savePersistentMySQLConfig
 } from './server/mysqlConfigStore';
+import {
+  uploadToR2,
+  isR2Configured,
+  deleteFromR2ByKey,
+  isR2Url,
+  getR2Config
+} from './server/r2Storage';
 
 process.on('uncaughtException', (err) => {
   console.error('[Process Error] Uncaught Exception:', err?.message || err);
@@ -114,20 +121,29 @@ app.use('/api/auth', (req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-// Persistent CMS Database storage directory (supports HOC_DATA_DIR or DATA_DIR environment variables)
+// Persistent CMS Database & Upload Storage Directory
 const DB_DIR = process.env.HOC_DATA_DIR
   ? path.resolve(process.env.HOC_DATA_DIR)
   : process.env.DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
   : path.join(process.cwd(), 'data');
 
-const UPLOADS_DIR = path.join(DB_DIR, 'uploads');
+// Persistent Upload Storage Directory (prioritizes UPLOAD_STORAGE_PATH)
+const UPLOADS_DIR = process.env.UPLOAD_STORAGE_PATH
+  ? path.resolve(process.env.UPLOAD_STORAGE_PATH)
+  : path.join(DB_DIR, 'uploads');
+
 const DB_FILE = path.join(DB_DIR, 'hoc_database.json');
 const BROCHURE_FILE = path.join(DB_DIR, 'brochure.pdf');
 const BACKUPS_DIR = path.join(DB_DIR, 'backups');
 
 if (!fs.existsSync(UPLOADS_DIR)) {
-  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  try {
+    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    console.log(`[FileStorage] Created persistent uploads directory: ${UPLOADS_DIR}`);
+  } catch (err: any) {
+    console.error(`[FileStorage] Error creating persistent uploads directory (${UPLOADS_DIR}):`, err.message);
+  }
 }
 
 // Ensure default brochure exists on startup
@@ -225,11 +241,23 @@ app.use(express.urlencoded({ extended: true, limit: '150mb' }));
 // Serve permanently stored uploaded product images
 app.use('/uploads', express.static(UPLOADS_DIR));
 
-// Helper: Save Base64 image or PDF to permanent disk file and return clean URL (/uploads/...)
-function saveBase64Image(dataUrl: string, prefix = 'upload'): string {
+// Helper: Save Base64 image or PDF to Cloudflare R2 object storage or permanent local disk
+async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<string> {
   if (!dataUrl || typeof dataUrl !== 'string') return dataUrl;
   if (!dataUrl.startsWith('data:image/') && !dataUrl.startsWith('data:application/pdf') && !dataUrl.startsWith('data:application/octet-stream')) return dataUrl;
 
+  // Attempt Cloudflare R2 persistent object storage upload if configured
+  if (isR2Configured()) {
+    try {
+      const r2Result = await uploadToR2(dataUrl, prefix);
+      console.log(`[R2Storage] Saved base64 asset to Cloudflare R2: ${r2Result.url}`);
+      return r2Result.url;
+    } catch (r2Err: any) {
+      console.error('[R2Storage] R2 upload failed, falling back to local persistent disk:', r2Err.message);
+    }
+  }
+
+  // Fallback to local disk storage
   try {
     const commaIdx = dataUrl.indexOf(',');
     if (commaIdx === -1) return dataUrl;
@@ -262,22 +290,22 @@ function saveBase64Image(dataUrl: string, prefix = 'upload'): string {
   }
 }
 
-// Normalize product images so huge base64 strings become lightweight URLs
-function normalizeProductImages(product: any): any {
+// Normalize product images so huge base64 strings become lightweight URLs (R2 or local)
+async function normalizeProductImages(product: any): Promise<any> {
   if (!product) return product;
   const p = { ...product };
   const prefix = (p.modelNumber || p.id || 'prod').replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
 
   if (p.mainImage && typeof p.mainImage === 'string' && p.mainImage.startsWith('data:image/')) {
-    p.mainImage = saveBase64Image(p.mainImage, `${prefix}_main`);
+    p.mainImage = await saveBase64Image(p.mainImage, `${prefix}_main`);
   }
   if (Array.isArray(p.images) && p.images.length > 0) {
-    p.images = p.images.map((img: string, idx: number) => {
+    p.images = await Promise.all(p.images.map(async (img: string, idx: number) => {
       if (typeof img === 'string' && img.startsWith('data:image/')) {
-        return saveBase64Image(img, `${prefix}_img${idx + 1}`);
+        return await saveBase64Image(img, `${prefix}_img${idx + 1}`);
       }
       return img;
-    });
+    }));
   }
   // Ensure mainImage is not empty if images has items
   if (!p.mainImage && Array.isArray(p.images) && p.images.length > 0) {
@@ -287,21 +315,75 @@ function normalizeProductImages(product: any): any {
 }
 
 // Normalize website settings so uploaded logos & base64 images become clean URLs
-function normalizeSettings(settings: any): any {
+async function normalizeSettings(settings: any): Promise<any> {
   if (!settings || typeof settings !== 'object') return settings;
   const s = { ...settings };
   if (typeof s.hocLogoUrl === 'string' && s.hocLogoUrl.startsWith('data:image/')) {
-    s.hocLogoUrl = saveBase64Image(s.hocLogoUrl, 'hoc_logo');
+    s.hocLogoUrl = await saveBase64Image(s.hocLogoUrl, 'hoc_logo');
   }
   if (typeof s.lactoLogoUrl === 'string' && s.lactoLogoUrl.startsWith('data:image/')) {
-    s.lactoLogoUrl = saveBase64Image(s.lactoLogoUrl, 'lacto_logo');
+    s.lactoLogoUrl = await saveBase64Image(s.lactoLogoUrl, 'lacto_logo');
   }
   for (const key of Object.keys(s)) {
     if (typeof s[key] === 'string' && s[key].startsWith('data:image/')) {
-      s[key] = saveBase64Image(s[key], `setting_${key}`);
+      s[key] = await saveBase64Image(s[key], `setting_${key}`);
     }
   }
   return s;
+}
+
+/**
+ * Safely deletes an image from Cloudflare R2 or local disk if it's no longer referenced
+ * by any other product or settings record in the database.
+ */
+async function deleteUnusedImage(imageUrl: string, excludeProductId?: string) {
+  if (!imageUrl || typeof imageUrl !== 'string') return;
+  if (!imageUrl.startsWith('/uploads/') && !isR2Url(imageUrl)) return;
+
+  const db = getDatabase();
+  let countUsage = 0;
+
+  // Check if image is used by any other product
+  for (const prod of db.products) {
+    if (excludeProductId && prod.id === excludeProductId) continue;
+    if (prod.mainImage === imageUrl) countUsage++;
+    if (Array.isArray(prod.images) && prod.images.includes(imageUrl)) countUsage++;
+  }
+
+  // Check if image is used in settings
+  if (db.settings) {
+    if (db.settings.hocLogoUrl === imageUrl) countUsage++;
+    if (db.settings.lactoLogoUrl === imageUrl) countUsage++;
+    for (const val of Object.values(db.settings)) {
+      if (val === imageUrl) countUsage++;
+    }
+  }
+
+  // If used elsewhere, preserve file!
+  if (countUsage > 0) {
+    console.log(`[ImageCleanup] Image ${imageUrl} is still referenced by ${countUsage} record(s). Preserving.`);
+    return;
+  }
+
+  // If object is stored in Cloudflare R2, delete from R2
+  if (isR2Url(imageUrl) || (isR2Configured() && imageUrl.includes('/uploads/'))) {
+    await deleteFromR2ByKey(imageUrl);
+    return;
+  }
+
+  // If local disk upload, delete file from UPLOADS_DIR
+  if (imageUrl.startsWith('/uploads/')) {
+    try {
+      const filename = path.basename(imageUrl);
+      const filePath = path.join(UPLOADS_DIR, filename);
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+        console.log(`[ImageCleanup] Removed unused local image file: ${filePath}`);
+      }
+    } catch (e: any) {
+      console.warn(`[ImageCleanup] Could not delete local file (${imageUrl}):`, e.message);
+    }
+  }
 }
 
 interface DatabaseSchema {
@@ -330,7 +412,6 @@ function getDatabase(): DatabaseSchema {
       const data = fs.readFileSync(DB_FILE, 'utf-8');
       const parsed = JSON.parse(data);
       if (parsed.settings) {
-        parsed.settings = normalizeSettings(parsed.settings);
         if (parsed.settings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
           parsed.settings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
         }
@@ -353,6 +434,8 @@ function getDatabase(): DatabaseSchema {
         }
       }
       return ensureCrmDataInitialized(parsed) as any;
+    } else {
+      console.warn(`[CMS Persistent Storage Warning] Database file not found at ${DB_FILE}.`);
     }
   } catch (err) {
     console.error('Error reading database file:', err);
@@ -373,7 +456,9 @@ function getDatabase(): DatabaseSchema {
   const initialized = ensureCrmDataInitialized(defaultDb);
 
   try {
-    fs.writeFileSync(DB_FILE, JSON.stringify(initialized, null, 2), 'utf-8');
+    const tempFile = path.join(DB_DIR, `.hoc_db_init_${Date.now()}.tmp`);
+    fs.writeFileSync(tempFile, JSON.stringify(initialized, null, 2), 'utf-8');
+    fs.renameSync(tempFile, DB_FILE);
   } catch (err) {
     console.error('Error initializing database file:', err);
   }
@@ -396,9 +481,6 @@ function saveDatabase(db: DatabaseSchema) {
   try {
     if (!fs.existsSync(DB_DIR)) {
       fs.mkdirSync(DB_DIR, { recursive: true });
-    }
-    if (db.settings) {
-      db.settings = normalizeSettings(db.settings);
     }
     
     // Atomic JSON file write using temporary file to prevent file corruption
@@ -847,7 +929,7 @@ app.get('/api/products/:slugOrId/pdf-spec', async (req: Request, res: Response) 
 });
 
 // Standalone upload endpoint for images, PDFs, camera photos, Bilty receipts, and invoices
-app.post(['/api/upload', '/api/upload/image'], (req: Request, res: Response) => {
+app.post(['/api/upload', '/api/upload/image'], async (req: Request, res: Response) => {
   try {
     const { image, file, dataUrl, name } = req.body || {};
     const fileData = file || image || dataUrl;
@@ -855,18 +937,110 @@ app.post(['/api/upload', '/api/upload/image'], (req: Request, res: Response) => 
       return res.status(400).json({ error: 'Missing file data' });
     }
     const cleanPrefix = (name || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
-    const savedUrl = saveBase64Image(fileData, cleanPrefix);
-    return res.json({ success: true, url: savedUrl });
+    const savedUrl = await saveBase64Image(fileData, cleanPrefix);
+    return res.json({ success: true, url: savedUrl, storage: isR2Configured() ? 'r2' : 'local' });
   } catch (err: any) {
     console.error('Error in /api/upload:', err);
     return res.status(500).json({ error: err.message });
   }
 });
 
-app.post('/api/products', requireAdminAuth, (req: Request, res: Response) => {
+// Admin Cloudflare R2 Storage Status Diagnostic
+app.get('/api/admin/r2-status', requireAdminAuth, (req: Request, res: Response) => {
+  const configured = isR2Configured();
+  const config = getR2Config();
+  res.json({
+    configured,
+    bucketName: config?.bucketName || null,
+    publicUrl: config?.publicUrl || null,
+    message: configured
+      ? `Cloudflare R2 object storage is ACTIVE for bucket "${config?.bucketName}"!`
+      : 'Cloudflare R2 is not configured. Uploads are using local persistent disk storage.'
+  });
+});
+
+// Admin One-Click Cloudflare R2 Migration Endpoint
+app.post('/api/admin/r2-migrate', requireAdminAuth, async (req: Request, res: Response) => {
+  if (!isR2Configured()) {
+    return res.status(400).json({
+      success: false,
+      message: 'Cloudflare R2 environment variables are not configured on server.'
+    });
+  }
+
+  try {
+    const db = getDatabase();
+    let migratedCount = 0;
+    const urlMap: Record<string, string> = {};
+
+    const migrateLocalUrl = async (localUrl: string, prefix = 'migrated'): Promise<string> => {
+      if (!localUrl || typeof localUrl !== 'string' || !localUrl.startsWith('/uploads/')) {
+        return localUrl;
+      }
+      if (urlMap[localUrl]) {
+        return urlMap[localUrl];
+      }
+
+      const fileName = path.basename(localUrl);
+      const filePath = path.join(UPLOADS_DIR, fileName);
+
+      if (fs.existsSync(filePath)) {
+        const fileBuffer = fs.readFileSync(filePath);
+        let mimeType = 'image/jpeg';
+        if (fileName.endsWith('.png')) mimeType = 'image/png';
+        else if (fileName.endsWith('.webp')) mimeType = 'image/webp';
+        else if (fileName.endsWith('.svg')) mimeType = 'image/svg+xml';
+        else if (fileName.endsWith('.pdf')) mimeType = 'application/pdf';
+
+        const r2Res = await uploadToR2(fileBuffer, `${prefix}_${fileName.split('.')[0]}`, mimeType);
+        urlMap[localUrl] = r2Res.url;
+        migratedCount++;
+        console.log(`[R2Migrate] Migrated local file ${fileName} -> R2 URL: ${r2Res.url}`);
+        return r2Res.url;
+      }
+
+      return localUrl;
+    };
+
+    // Migrate product images
+    for (const prod of db.products) {
+      if (prod.mainImage) {
+        prod.mainImage = await migrateLocalUrl(prod.mainImage, `prod_${prod.modelNumber || prod.id}`);
+      }
+      if (Array.isArray(prod.images)) {
+        prod.images = await Promise.all(
+          prod.images.map(img => migrateLocalUrl(img, `prod_${prod.modelNumber || prod.id}`))
+        );
+      }
+    }
+
+    // Migrate settings logos
+    if (db.settings) {
+      if (db.settings.hocLogoUrl) {
+        db.settings.hocLogoUrl = await migrateLocalUrl(db.settings.hocLogoUrl, 'setting_hoc_logo');
+      }
+      if (db.settings.lactoLogoUrl) {
+        db.settings.lactoLogoUrl = await migrateLocalUrl(db.settings.lactoLogoUrl, 'setting_lacto_logo');
+      }
+    }
+
+    saveDatabase(db);
+
+    res.json({
+      success: true,
+      migratedCount,
+      message: `Successfully migrated ${migratedCount} local image(s) to Cloudflare R2 object storage!`
+    });
+  } catch (err: any) {
+    console.error('Error during R2 migration:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/products', requireAdminAuth, async (req: Request, res: Response) => {
   const db = getDatabase();
   const productData = req.body;
-  const normalized = normalizeProductImages(productData);
+  const normalized = await normalizeProductImages(productData);
 
   const newProduct: Product = {
     ...normalized,
@@ -889,7 +1063,7 @@ app.post('/api/products', requireAdminAuth, (req: Request, res: Response) => {
   res.status(201).json(newProduct);
 });
 
-app.put('/api/products/:id', requireAdminAuth, (req: Request, res: Response, next: NextFunction) => {
+app.put('/api/products/:id', requireAdminAuth, async (req: Request, res: Response, next: NextFunction) => {
   const { id } = req.params;
   if (id === 'compatibility-rules' || id === 'compatibility-logic' || id.startsWith('compatibility-logic/') || id.includes('compatibility-logic')) {
     return next();
@@ -901,10 +1075,13 @@ app.put('/api/products/:id', requireAdminAuth, (req: Request, res: Response, nex
     return res.status(404).json({ error: 'Product not found' });
   }
 
-  const normalized = normalizeProductImages(req.body);
+  const existingProduct = db.products[index];
+  const oldMainImage = existingProduct.mainImage;
+  const oldImages = Array.isArray(existingProduct.images) ? [...existingProduct.images] : [];
+
+  const normalized = await normalizeProductImages(req.body);
 
   // Preserve existing uploaded photos if update payload didn't supply replacement photos
-  const existingProduct = db.products[index];
   if (!normalized.mainImage && existingProduct.mainImage) {
     normalized.mainImage = existingProduct.mainImage;
   }
@@ -926,25 +1103,49 @@ app.put('/api/products/:id', requireAdminAuth, (req: Request, res: Response, nex
     console.error('[FirestoreSync] Error syncing updated product to cloud:', err);
   });
 
+  // Identify removed images and clean up if unused
+  const newMainImage = db.products[index].mainImage;
+  const newImages = Array.isArray(db.products[index].images) ? db.products[index].images : [];
+
+  if (oldMainImage && oldMainImage !== newMainImage && !newImages.includes(oldMainImage)) {
+    deleteUnusedImage(oldMainImage, id).catch(() => {});
+  }
+  for (const img of oldImages) {
+    if (img && img !== newMainImage && !newImages.includes(img)) {
+      deleteUnusedImage(img, id).catch(() => {});
+    }
+  }
+
   res.json(db.products[index]);
 });
 
-app.delete('/api/products/:id', requireAdminAuth, (req: Request, res: Response, next: NextFunction) => {
+app.delete('/api/products/:id', requireAdminAuth, async (req: Request, res: Response, next: NextFunction) => {
   const { id } = req.params;
   if (id === 'compatibility-rules' || id === 'compatibility-logic' || id.startsWith('compatibility-logic/') || id.includes('compatibility-logic')) {
     return next();
   }
   const db = getDatabase();
-  const initialLength = db.products.length;
-  db.products = db.products.filter(p => p.id !== id);
+  const productToDelete = db.products.find(p => p.id === id);
 
-  if (db.products.length === initialLength) {
+  if (!productToDelete) {
     return res.status(404).json({ error: 'Product not found' });
   }
 
+  db.products = db.products.filter(p => p.id !== id);
   saveDatabase(db);
   deleteProductFromMySQL(id).catch(() => {});
   deleteDocFromFirestore('products', id).catch(() => {});
+
+  // Clean up unused images safely in background
+  if (productToDelete.mainImage) {
+    deleteUnusedImage(productToDelete.mainImage, id).catch(() => {});
+  }
+  if (Array.isArray(productToDelete.images)) {
+    for (const img of productToDelete.images) {
+      deleteUnusedImage(img, id).catch(() => {});
+    }
+  }
+
   res.json({ success: true, message: 'Product deleted successfully' });
 });
 
@@ -1105,9 +1306,9 @@ app.get('/api/settings', (req: Request, res: Response) => {
   res.json({ ...initialSettings, ...db.settings });
 });
 
-app.put('/api/settings', requireAdminAuth, (req: Request, res: Response) => {
+app.put('/api/settings', requireAdminAuth, async (req: Request, res: Response) => {
   const db = getDatabase();
-  db.settings = normalizeSettings({ ...db.settings, ...req.body });
+  db.settings = await normalizeSettings({ ...db.settings, ...req.body });
   saveDatabase(db);
 
   if (req.body.pwaAppName || req.body.pwaAppShortName || req.body.pwaThemeColor || req.body.pwaBgColor) {
