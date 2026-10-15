@@ -7,10 +7,12 @@ export function installSecureFetchInterceptor() {
   const wrappedFetch = async function(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
     try {
       const token = 
+        safeLocalStorage.getItem('hoc_admin_token') ||
         safeLocalStorage.getItem('hoc_member_token') ||
         safeLocalStorage.getItem('hoc_rep_token') ||
         safeLocalStorage.getItem('hoc_customer_token') ||
-        safeLocalStorage.getItem('hoc_admin_token') ||
+        safeSessionStorage.getItem('hoc_admin_token') ||
+        safeSessionStorage.getItem('hoc_member_token') ||
         safeSessionStorage.getItem('hoc_rep_token') ||
         safeSessionStorage.getItem('hoc_customer_token');
 

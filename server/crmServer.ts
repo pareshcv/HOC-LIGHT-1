@@ -1,5 +1,7 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 import { 
   Customer, 
   SalesRepresentative, 
@@ -1124,6 +1126,58 @@ export interface AuthSession {
 
 export const activeSessions = new Map<string, AuthSession>();
 
+function getSessionFilePath(): string {
+  const dbDir = process.env.HOC_DATA_DIR
+    ? path.resolve(process.env.HOC_DATA_DIR)
+    : process.env.DATA_DIR
+    ? path.resolve(process.env.DATA_DIR)
+    : path.join(process.cwd(), 'data');
+  return path.join(dbDir, 'sessions.json');
+}
+
+export function saveSessionsToDisk() {
+  try {
+    const list = Array.from(activeSessions.values()).filter(s => {
+      return (Date.now() - s.createdAt) < 30 * 24 * 60 * 60 * 1000;
+    });
+    const sessionFile = getSessionFilePath();
+    const dir = path.dirname(sessionFile);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(sessionFile, JSON.stringify(list, null, 2), 'utf-8');
+  } catch (e) {
+    console.warn('[SessionStorage] Notice persisting sessions:', e);
+  }
+}
+
+export function loadPersistedSessions() {
+  try {
+    const sessionFile = getSessionFilePath();
+    if (fs.existsSync(sessionFile)) {
+      const data = fs.readFileSync(sessionFile, 'utf-8');
+      const list = JSON.parse(data);
+      if (Array.isArray(list)) {
+        let loaded = 0;
+        const now = Date.now();
+        const MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days
+        for (const s of list) {
+          if (s && s.token && s.role && (now - s.createdAt) < MAX_AGE) {
+            activeSessions.set(s.token, s);
+            loaded++;
+          }
+        }
+        if (loaded > 0) {
+          console.log(`[SessionStorage] Rehydrated ${loaded} active session(s) from disk.`);
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[SessionStorage] Notice loading persisted sessions:', e);
+  }
+}
+
+// Automatically rehydrate active sessions on startup
+loadPersistedSessions();
+
 export function generateSecureToken(prefix = 'token'): string {
   return `${prefix}-${crypto.randomBytes(16).toString('hex')}-${Date.now()}`;
 }
@@ -1138,6 +1192,7 @@ export function registerSession(token: string, userId: string, role: MemberRole 
     createdAt: Date.now()
   };
   activeSessions.set(token, session);
+  saveSessionsToDisk();
   return session;
 }
 
