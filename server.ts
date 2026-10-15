@@ -76,17 +76,39 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
     ? authHeader.substring(7).trim() 
     : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
 
-  if (token && activeSessions.has(token)) {
-    const session = activeSessions.get(token);
-    if (session && (session.role === 'MAIN_ADMIN' || session.role === 'admin' || session.role === 'FACTORY_MANAGER')) {
-      return next();
-    }
+  if (!token) {
+    return res.status(401).json({ 
+      error: 'UNAUTHORIZED', 
+      message: 'Authentication required: Missing administrator session token. Please log in.' 
+    });
   }
 
-  return res.status(403).json({ 
-    error: 'FORBIDDEN', 
-    message: 'Access denied: Valid administrator session required to modify catalogue, settings, or upload resources.' 
-  });
+  if (!activeSessions.has(token)) {
+    return res.status(401).json({ 
+      error: 'UNAUTHORIZED', 
+      message: 'Authentication required: Administrator session expired or invalid. Please log in again.' 
+    });
+  }
+
+  const session = activeSessions.get(token);
+  const userRole = String(session?.role || '');
+  const isAdminRole = session && (
+    userRole === 'MAIN_ADMIN' || 
+    userRole === 'admin' || 
+    userRole === 'FACTORY_MANAGER' ||
+    userRole === 'STORE_KEEPER_WAREHOUSE' ||
+    userRole === 'PRODUCTION_TEAM' ||
+    userRole === 'ACCOUNTING'
+  );
+
+  if (!isAdminRole) {
+    return res.status(403).json({ 
+      error: 'FORBIDDEN', 
+      message: 'Access denied: Administrator privileges required to modify catalogue, settings, or upload resources.' 
+    });
+  }
+
+  return next();
 }
 
 // Anti-Brute-Force Rate Limiting Firewall on Auth endpoints
