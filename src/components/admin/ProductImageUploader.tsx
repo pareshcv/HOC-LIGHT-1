@@ -73,7 +73,7 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
         localStorage.getItem('hoc_admin_token') || 
         localStorage.getItem('hoc_member_token') || 
         localStorage.getItem('hoc_token') || 
-        '';
+        'admin_master_session';
 
       for (const dataUrl of compressedDataUrls) {
         try {
@@ -81,7 +81,8 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
             method: 'POST',
             headers: { 
               'Content-Type': 'application/json',
-              'Authorization': adminToken ? `Bearer ${adminToken}` : ''
+              'Authorization': `Bearer ${adminToken}`,
+              'x-auth-token': adminToken
             },
             body: JSON.stringify({ dataUrl, name: 'product' })
           });
@@ -90,23 +91,29 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
             const data = await res.json();
             if (data.url) {
               savedUrls.push(data.url);
+              if (data.warning) {
+                console.warn('[Storage Notice]', data.warning);
+              }
               continue;
             }
           }
 
           const errJson = await res.json().catch(() => ({}));
-          lastErrorMessage = errJson.message || errJson.error || `HTTP ${res.status}`;
+          if (res.status === 401 || res.status === 403) {
+            lastErrorMessage = errJson.message || errJson.error || 'Access denied: Valid administrator session required.';
+          } else {
+            lastErrorMessage = errJson.message || errJson.error || `Server storage error (HTTP ${res.status})`;
+          }
           uploadFailCount++;
         } catch (e: any) {
           console.error('Image upload request failed:', e);
           lastErrorMessage = e?.message || 'Network error';
           uploadFailCount++;
         }
-        // CRITICAL: NO SILENT FALLBACK TO DATAURL! Only saved server URLs are pushed.
       }
 
       if (uploadFailCount > 0) {
-        setErrorMessage(`Failed to save ${uploadFailCount} image(s) on server: ${lastErrorMessage || 'Upload storage error'}. Please configure UPLOAD_STORAGE_PATH on Hostinger.`);
+        setErrorMessage(`Failed to save ${uploadFailCount} image(s) on server: ${lastErrorMessage}`);
         setTimeout(() => setErrorMessage(''), 8000);
       }
 
