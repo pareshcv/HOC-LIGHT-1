@@ -19,76 +19,37 @@ const getConfigDir = () => {
 const CONFIG_DIR = getConfigDir();
 const CONFIG_FILE = path.join(CONFIG_DIR, 'db_credentials.json');
 
-// Default production parameters for Hostinger MySQL
+// No built-in database identity: a stale default must never point at the wrong database.
 export const DEFAULT_HOSTINGER_CONFIG: PersistentMySQLConfig = {
-  host: 'localhost',
-  user: 'u615518074_lacto',
-  password: '',
-  database: 'u615518074_HOCLIGHT',
-  port: 3306
+  host: 'localhost', user: '', password: '', database: '', port: 3306
 };
 
 export function loadPersistentMySQLConfig(): PersistentMySQLConfig {
-  // 1. Try reading saved persistent file
+  let saved: Partial<PersistentMySQLConfig> = {};
   try {
     if (fs.existsSync(CONFIG_FILE)) {
-      const content = fs.readFileSync(CONFIG_FILE, 'utf-8');
-      const parsed = JSON.parse(content);
-      if (parsed && typeof parsed === 'object') {
-        return {
-          host: (parsed.host || DEFAULT_HOSTINGER_CONFIG.host).trim(),
-          user: (parsed.user || DEFAULT_HOSTINGER_CONFIG.user).trim(),
-          password: parsed.password !== undefined ? parsed.password : DEFAULT_HOSTINGER_CONFIG.password,
-          database: (parsed.database || DEFAULT_HOSTINGER_CONFIG.database).trim(),
-          port: Number(parsed.port) || 3306,
-          updatedAt: parsed.updatedAt
-        };
-      }
+      const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+      if (parsed && typeof parsed === 'object') saved = parsed;
     }
   } catch (err) {
-    console.warn('[MySQL ConfigStore] Failed to read persistent config file, checking environment/defaults:', err);
+    console.warn('[MySQL ConfigStore] Saved config invalid; checking environment.');
   }
 
-  // 2. Read from process.env if available
-  let rawHost = (process.env.MYSQL_HOST || process.env.DB_HOST || '').trim();
-  let rawUser = (process.env.MYSQL_USER || process.env.DB_USER || '').trim();
-  let rawPass = (process.env.MYSQL_PASSWORD || process.env.DB_PASSWORD || process.env.MYSQL_PASS || '').trim();
-  let rawDb = (process.env.MYSQL_DATABASE || process.env.DB_NAME || '').trim();
-  const rawPortStr = (process.env.MYSQL_PORT || process.env.DB_PORT || '3306').trim();
-
-  let resolvedHost = rawHost;
-  let resolvedPort = 3306;
-
-  // Case A: Detect if rawPortStr has an IP address (e.g. "193.203.184.73")
-  if (/^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$/.test(rawPortStr) || (rawPortStr.includes('.') && isNaN(Number(rawPortStr)))) {
-    resolvedHost = rawPortStr;
-    resolvedPort = 3306;
-  } else {
-    const parsed = parseInt(rawPortStr, 10);
-    if (!isNaN(parsed) && parsed > 0 && parsed <= 65535) {
-      resolvedPort = parsed;
-    }
-  }
-
-  // Case B: If host is a database name like "u615518074_HOCLIGHT" without dots or IPs
-  if (resolvedHost && resolvedHost.startsWith('u') && resolvedHost.includes('_') && !resolvedHost.includes('.')) {
-    if (!rawDb) rawDb = resolvedHost;
-    // Use default Hostinger IP if port was an IP, or use DEFAULT_HOSTINGER_CONFIG.host
-    resolvedHost = DEFAULT_HOSTINGER_CONFIG.host;
-  }
-
-  if (rawUser || rawDb || resolvedHost) {
-    return {
-      host: resolvedHost || DEFAULT_HOSTINGER_CONFIG.host,
-      user: rawUser || DEFAULT_HOSTINGER_CONFIG.user,
-      password: rawPass || DEFAULT_HOSTINGER_CONFIG.password,
-      database: rawDb || DEFAULT_HOSTINGER_CONFIG.database,
-      port: resolvedPort
-    };
-  }
-
-  // 3. Fallback to default Hostinger parameters
-  return { ...DEFAULT_HOSTINGER_CONFIG };
+  // Hostinger environment variables win over any deploy-local legacy credentials.
+  const env = (names: string[]) => names.map(n => process.env[n]).find(v => v !== undefined && v !== '');
+  const host = env(['MYSQL_HOST', 'DB_HOST']) || saved.host || 'localhost';
+  const user = env(['MYSQL_USER', 'DB_USER']) || saved.user || '';
+  const password = env(['MYSQL_PASSWORD', 'DB_PASSWORD', 'MYSQL_PASS']) ?? saved.password ?? '';
+  const database = env(['MYSQL_DATABASE', 'DB_NAME']) || saved.database || '';
+  const port = Number(env(['MYSQL_PORT', 'DB_PORT']) || saved.port || 3306);
+  return {
+    host: String(host).trim(),
+    user: String(user).trim(),
+    password: String(password),
+    database: String(database).trim(),
+    port: Number.isInteger(port) && port > 0 && port <= 65535 ? port : 3306,
+    updatedAt: saved.updatedAt
+  };
 }
 
 export function savePersistentMySQLConfig(config: Partial<PersistentMySQLConfig>): PersistentMySQLConfig {

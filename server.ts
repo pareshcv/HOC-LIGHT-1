@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import os from 'os';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createServer as createViteServer } from 'vite';
 import { initialProducts, initialCategories, initialSettings } from './src/data/catalogueData';
 import { initialCustomerReviews } from './src/data/reviewsData';
@@ -24,12 +25,11 @@ import {
   getMySQLConfig,
   resetMySQLPool,
   saveToMySQL, 
-  loadFromMySQL, 
+  loadFromMySQL,
+  loadFromMySQLStrict,
   initMySQLPool,
   getMySQLStatusInfo,
-  syncSingleProductToMySQL,
   deleteProductFromMySQL,
-  syncSingleEnquiryToMySQL,
   testMySQLConnection
 } from './server/mysqlAdapter';
 import {
@@ -54,6 +54,54 @@ process.on('unhandledRejection', (reason) => {
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const app = express();
+
+// A successful API response must wait for all snapshot saves made by that request.
+// The existing CRM and catalogue handlers may stay synchronous: the response
+// is held until the MySQL commit finishes (or an explicit 503 is returned).
+type SaveRequestContext = { writes: Promise<void>[] };
+const requestSaves = new AsyncLocalStorage<SaveRequestContext>();
+let productionDatabaseReady = false;
+let writeStorageHealthy = true;
+let snapshotWriteQueue: Promise<void> = Promise.resolve();
+
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (!req.path.startsWith('/api/')) return next();
+  const context: SaveRequestContext = { writes: [] };
+  requestSaves.run(context, () => {
+    const originalSend = res.send.bind(res);
+    (res as any).send = (body: any) => {
+      // An error response, or a request that wrote nothing, goes out normally.
+      if (res.statusCode >= 400 || context.writes.length === 0) return originalSend(body);
+      Promise.all(context.writes).then(
+        () => originalSend(body),
+        (err: any) => {
+          if (res.headersSent) return;
+          console.error('[MySQL Durability] Request data was not committed:', err?.message || err);
+          res.status(503);
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          originalSend(JSON.stringify({
+            success: false,
+            error: 'DATABASE_WRITE_FAILED',
+            message: 'The change was NOT confirmed in MySQL. Please contact the administrator before retrying.'
+          }));
+        }
+      );
+      return res;
+    };
+    next();
+  });
+});
+
+// Production cannot accept writes against a disconnected or unhydrated database.
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  const changesData = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
+  if (changesData && process.env.NODE_ENV === 'production' &&
+      (!productionDatabaseReady || !writeStorageHealthy)) {
+    return res.status(503).json({ success: false, error: 'DATABASE_NOT_READY',
+      message: 'MySQL is unavailable; changes are disabled to prevent data loss.' });
+  }
+  next();
+});
 
 // Enterprise Security Headers Firewall & Transmission Protection
 app.use((req: Request, res: Response, next: NextFunction) => {
@@ -755,6 +803,12 @@ function getDatabase(): DatabaseSchema {
     console.error('Error reading database file:', err);
   }
 
+  // In production a missing/corrupt runtime file is NOT a new installation.
+  // Never reconstruct defaults and allow them to overwrite the live snapshot.
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Production database snapshot missing or invalid; refusing default-data initialization.');
+  }
+
   const defaultDb: DatabaseSchema = {
     products: initialProducts,
     categories: initialCategories,
@@ -793,35 +847,43 @@ export function getDbRevisionInfo() {
 }
 
 function saveDatabase(db: DatabaseSchema) {
+  if (process.env.NODE_ENV === 'production' &&
+      (!productionDatabaseReady || !writeStorageHealthy || !isMySQLConfigured())) {
+    throw new Error('Production MySQL is not ready for writes. No data was saved.');
+  }
+  if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
+  const json = JSON.stringify(db);
+  // Same snapshot is written to local cache and remote database; never
+  // reference a mutable in-memory object in a queued asynchronous save.
+  const snapshot = JSON.parse(json) as DatabaseSchema;
+  const tempFile = path.join(DB_DIR, `.hoc_db_write_${process.pid}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}.tmp`);
   try {
-    if (!fs.existsSync(DB_DIR)) {
-      fs.mkdirSync(DB_DIR, { recursive: true });
-    }
-    
-    // Atomic JSON file write using temporary file to prevent file corruption
-    const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}.tmp`);
-    fs.writeFileSync(tempFile, JSON.stringify(db, null, 2), 'utf-8');
+    fs.writeFileSync(tempFile, json, 'utf8');
     fs.renameSync(tempFile, DB_FILE);
-    
-    // Increment real-time revision
-    dbRevision++;
-    dbLastModified = new Date().toISOString();
+  } finally {
+    if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
+  }
+  dbRevision++;
+  dbLastModified = new Date().toISOString();
 
-    // Save instantly to Hostinger MySQL Database if configured
-    if (isMySQLConfigured()) {
-      saveToMySQL('hoc_app_db', db).then(success => {
-        if (success) {
-          console.log(`[Hostinger MySQL Real-Time] Synced database revision ${dbRevision} to Hostinger MySQL`);
-        }
-      }).catch(err => {
-        console.warn('[Hostinger MySQL Real-Time] Background save error:', err?.message || err);
-      });
-    }
-
-    // Asynchronously synchronize changes to Firestore permanent cloud storage
-    scheduleFirestoreSync(db);
-  } catch (err) {
-    console.error('Error saving database:', err);
+  if (isMySQLConfigured()) {
+    // Serialize complete MySQL snapshots: later writes cannot finish before
+    // earlier writes and then accidentally be overwritten by older data.
+    const write = snapshotWriteQueue.then(async () => {
+      if (!writeStorageHealthy) throw new Error('Snapshot writes paused after a previous MySQL failure. Restart safely.');
+      const ok = await saveToMySQL('hoc_app_db', snapshot);
+      if (!ok) throw new Error('Hostinger MySQL failed to confirm snapshot write');
+      scheduleFirestoreSync(snapshot);
+    }).catch(err => {
+      writeStorageHealthy = false;
+      throw err;
+    });
+    snapshotWriteQueue = write.catch(() => {}); // preserve queue without unhandled rejection
+    const context = requestSaves.getStore();
+    if (context) context.writes.push(write);
+    else write.catch(err => console.error('[MySQL Durability] Background snapshot write failed:', err));
+  } else {
+    scheduleFirestoreSync(snapshot); // local-only development mode
   }
 }
 
@@ -857,40 +919,49 @@ function createLocalSnapshot(reason = 'auto'): string | null {
   return null;
 }
 
-// Bootstrap Hostinger MySQL database connection on startup & Hydrate State
+// Production is hydrated *before* HTTP starts. No automatic production seed.
 async function initHostingerMySQLSync() {
-  if (isMySQLConfigured()) {
-    console.log('[Hostinger MySQL] Initializing connection and checking for remote database state...');
-    try {
-      const pool = await initMySQLPool(true);
-      if (pool) {
-        const dbFromMySQL = await loadFromMySQL<DatabaseSchema>('hoc_app_db');
-        if (dbFromMySQL && Array.isArray(dbFromMySQL.products) && dbFromMySQL.products.length > 0) {
-          createLocalSnapshot('pre_mysql_hydrate');
-          fs.writeFileSync(DB_FILE, JSON.stringify(dbFromMySQL, null, 2), 'utf-8');
-          dbRevision++;
-          dbLastModified = new Date().toISOString();
-          console.log(`[Hostinger MySQL Startup] Restored & hydrated ${dbFromMySQL.products.length} products and ${dbFromMySQL.categories?.length || 0} categories from Hostinger MySQL!`);
-        } else {
-          // First time or empty MySQL: Seed MySQL with current DB
-          const currentDb = getDatabase();
-          await saveToMySQL('hoc_app_db', currentDb);
-          console.log('[Hostinger MySQL] Seeded current database into Hostinger MySQL tables.');
-        }
-      } else {
-        const status = getMySQLStatusInfo();
-        console.log(`[Hostinger MySQL] Remote connection standby (${status.lastError || 'Connecting...'}). Local store is active.`);
-      }
-    } catch (e) {
-      console.warn('[Hostinger MySQL] Startup hydration note:', e);
+  if (!isMySQLConfigured()) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Hostinger MySQL credentials missing. Set MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD and MYSQL_DATABASE.');
     }
+    return; // development-only defaults are permitted
   }
-}
 
-// Start Hostinger MySQL connection immediately
-setTimeout(() => {
-  initHostingerMySQLSync();
-}, 200);
+  const configured = getMySQLConfig();
+  // This ZIP belongs to the verified Hostinger database. Explicitly reject
+  // the old, different database name that was hard-coded in the original app.
+  const expectedDatabase = process.env.HOC_EXPECTED_MYSQL_DATABASE || 'u615518074_hoc';
+  if (process.env.NODE_ENV === 'production' && configured.database !== expectedDatabase) {
+    throw new Error(`Wrong MySQL database: expected ${expectedDatabase}, got ${configured.database}. Refusing startup.`);
+  }
+
+  let saved: DatabaseSchema | null;
+  try {
+    saved = await loadFromMySQLStrict<DatabaseSchema>('hoc_app_db');
+  } catch (err: any) {
+    if (process.env.NODE_ENV === 'production') throw err;
+    console.warn('[MySQL] Development connection unavailable; using local test data.');
+    return;
+  }
+  if (!saved || !Array.isArray(saved.products) || !Array.isArray(saved.categories) ||
+      !Array.isArray(saved.enquiries) || !saved.settings || typeof saved.settings !== 'object') {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Existing hoc_app_db snapshot is missing/invalid; automatic seeding is disabled to protect live data.');
+    }
+    console.warn('[MySQL] Snapshot absent: local development continues without MySQL initialization.');
+    return;
+  }
+  if (!fs.existsSync(DB_DIR)) fs.mkdirSync(DB_DIR, { recursive: true });
+  createLocalSnapshot('pre_mysql_hydrate');
+  const tempFile = path.join(DB_DIR, `.hoc_db_boot_${process.pid}.tmp`);
+  fs.writeFileSync(tempFile, JSON.stringify(saved), 'utf8');
+  fs.renameSync(tempFile, DB_FILE);
+  dbRevision++;
+  dbLastModified = new Date().toISOString();
+  productionDatabaseReady = true;
+  console.log(`[Hostinger MySQL] Safely hydrated live snapshot: ${saved.products.length} products, ${(saved as any).orders?.length || 0} orders; no startup write performed.`);
+}
 
 // ----------------- API ROUTES ----------------- //
 
@@ -956,6 +1027,7 @@ app.get('/api/admin/mysql-config', requireAdminAuth, (req: Request, res: Respons
 
 // Update & save persistent MySQL credentials
 app.post('/api/admin/mysql-config', requireAdminAuth, async (req: Request, res: Response) => {
+  if (process.env.NODE_ENV === 'production') return res.status(403).json({ success: false, message: 'Production MySQL credentials are managed in Hostinger environment variables. Changes require backup and restart.' });
   try {
     const { host, user, password, database, port } = req.body || {};
     const updated = savePersistentMySQLConfig({
@@ -1012,7 +1084,8 @@ app.post('/api/admin/mysql-pull', requireAdminAuth, async (req: Request, res: Re
       });
     }
 
-    const dbFromMySQL = await loadFromMySQL<DatabaseSchema>('hoc_app_db');
+    await snapshotWriteQueue;
+    const dbFromMySQL = await loadFromMySQLStrict<DatabaseSchema>('hoc_app_db');
     if (!dbFromMySQL) {
       return res.status(404).json({ success: false, message: 'No stored app database found in Hostinger MySQL table hoc_kv_store.' });
     }
@@ -1057,11 +1130,6 @@ app.post('/api/admin/database-import', requireAdminAuth, async (req: Request, re
     createLocalSnapshot('pre_import_backup');
     saveDatabase(imported);
 
-    // If MySQL connected, immediately push imported database
-    if (isMySQLConfigured()) {
-      saveToMySQL('hoc_app_db', imported).catch(() => {});
-    }
-
     res.json({
       success: true,
       message: `Successfully imported backup with ${imported.products.length} products and ${imported.categories?.length || 0} categories!`,
@@ -1072,35 +1140,18 @@ app.post('/api/admin/database-import', requireAdminAuth, async (req: Request, re
   }
 });
 
-app.post('/api/admin/mysql-sync', async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-sync', requireAdminAuth, async (req: Request, res: Response) => {
   try {
-    resetMySQLPool();
-    const pool = await initMySQLPool(true);
-    const db = getDatabase();
-    const success = await saveToMySQL('hoc_app_db', db);
-    const statusInfo = getMySQLStatusInfo();
-    if (success && pool) {
-      return res.json({ 
-        success: true, 
-        connected: true, 
-        message: 'All records and photos successfully synchronized with Hostinger MySQL Database!' 
-      });
-    } else {
-      saveDatabase(db);
-      let syncMsg = 'All records successfully synchronized and secured in local persistent storage!';
-      if (statusInfo.accessDeniedIp) {
-        syncMsg = `All data saved locally! Note: Whitelist IP ${statusInfo.accessDeniedIp} (or %) in Hostinger hPanel > Remote MySQL for user '${statusInfo.user}' to enable live remote MySQL sync.`;
-      }
-      return res.json({ 
-        success: true, 
-        fallback: true,
-        connected: false,
-        accessDeniedIp: statusInfo.accessDeniedIp,
-        message: syncMsg
-      });
-    }
+    if (!isMySQLConfigured()) return res.status(503).json({ success: false, message: 'MySQL is not configured.' });
+    await snapshotWriteQueue;
+    const live = await loadFromMySQLStrict<DatabaseSchema>('hoc_app_db');
+    if (!live) return res.status(409).json({ success: false, message: 'No live snapshot exists. Automatic overwriting is disabled.' });
+    // Never turn a manual Sync button into an uncontrolled overwrite.
+    return res.json({ success: true, connected: true,
+      message: 'Verified MySQL snapshot is present. Normal product/order changes save automatically; no overwrite was performed.',
+      snapshotProducts: live.products?.length || 0, snapshotOrders: (live as any).orders?.length || 0 });
   } catch (err: any) {
-    res.status(200).json({ success: true, fallback: true, connected: false, message: 'All records saved locally. ' + (err.message || '') });
+    return res.status(503).json({ success: false, message: 'MySQL verification failed; no data was overwritten.' });
   }
 });
 
@@ -1410,8 +1461,7 @@ app.post('/api/products', requireAdminAuth, async (req: Request, res: Response) 
 
   db.products.push(newProduct);
   saveDatabase(db);
-  // Persist immediately to Hostinger MySQL table
-  syncSingleProductToMySQL(newProduct).catch(() => {});
+  // The serialized full-snapshot writer also upserts the products table.
   // Persist directly to Firestore collection
   syncDocToFirestore('products', newProduct.id, newProduct).catch(err => {
     console.error('[FirestoreSync] Error syncing new product to cloud:', err);
@@ -1453,8 +1503,7 @@ app.put('/api/products/:id', requireAdminAuth, async (req: Request, res: Respons
   };
 
   saveDatabase(db);
-  // Persist immediately to Hostinger MySQL table
-  syncSingleProductToMySQL(db.products[index]).catch(() => {});
+  // The serialized full-snapshot writer also upserts the products table.
   // Persist directly to Firestore collection
   syncDocToFirestore('products', id, db.products[index]).catch(err => {
     console.error('[FirestoreSync] Error syncing updated product to cloud:', err);
@@ -1490,7 +1539,16 @@ app.delete('/api/products/:id', requireAdminAuth, async (req: Request, res: Resp
 
   db.products = db.products.filter(p => p.id !== id);
   saveDatabase(db);
-  deleteProductFromMySQL(id).catch(() => {});
+  // A relational delete must NEVER race ahead of (or survive failure of) the
+  // authoritative snapshot write. Also make the HTTP success wait for it.
+  const deleteAfterSave = snapshotWriteQueue.then(async () => {
+    if (!writeStorageHealthy) throw new Error('MySQL snapshot not persisted; refusing relational delete');
+    if (!await deleteProductFromMySQL(id)) throw new Error('MySQL product deletion failed');
+  }).catch(err => { writeStorageHealthy = false; throw err; });
+  snapshotWriteQueue = deleteAfterSave.catch(() => {});
+  const saveContext = requestSaves.getStore();
+  if (saveContext) saveContext.writes.push(deleteAfterSave);
+  else deleteAfterSave.catch(err => console.error('[MySQL Durability] Product delete failed:', err));
   deleteDocFromFirestore('products', id).catch(() => {});
 
   // Clean up unused images safely in background
@@ -1993,8 +2051,7 @@ app.post('/api/enquiries', (req: Request, res: Response) => {
   }
 
   saveDatabase(db);
-  // Persist directly to Hostinger MySQL enquiries table
-  syncSingleEnquiryToMySQL(newEnquiry).catch(() => {});
+  // The serialized full-snapshot writer also upserts the enquiries table.
 
   res.status(201).json(newEnquiry);
 });
@@ -2267,6 +2324,8 @@ app.use(express.static(path.join(process.cwd(), 'public'), {
 // ----------------- VITE & STATIC FALLBACK ----------------- //
 
 async function start() {
+  // IMPORTANT: this must happen before Express listens to public traffic.
+  await initHostingerMySQLSync();
   const distPath = path.join(process.cwd(), 'dist');
   const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
 
@@ -2356,5 +2415,8 @@ async function start() {
   }, 100);
 }
 
-start();
+start().catch(err => {
+  console.error('[HOC SAFE STARTUP] Database validation failed; refusing to expose an unsafe site:', err?.message || err);
+  process.exitCode = 1;
+});
 

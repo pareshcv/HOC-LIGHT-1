@@ -32,7 +32,6 @@ import {
   ComprehensiveCompatibilityLogic
 } from '../src/types';
 import { syncDocToFirestore } from './firestoreSync';
-import { syncSingleOrderToMySQL, syncSingleMemberToMySQL } from './mysqlAdapter';
 
 export interface AppNotificationRecord {
   id: string;
@@ -1325,9 +1324,9 @@ export function createCrmRouter(
   saveDatabase: (db: ExtendedDatabase) => void
 ): Router {
   globalGetDatabase = getDatabase;
-  // Trigger initial database self-healing and write back on server boot
-  const initialDb = ensureCrmDataInitialized(getDatabase());
-  saveDatabase(initialDb);
+  // IMPORTANT: Never write during router construction. MySQL hydration is
+  // performed by the server BEFORE listening; boot-time defaults cannot
+  // overwrite the live production snapshot.
 
   const router = Router();
   router.use(authenticateToken);
@@ -4666,8 +4665,7 @@ export function createCrmRouter(
 
     logAudit(db, customer.username, 'customer', 'ORDER_PLACED', `Order request ${newOrder.id} placed by ${customer.shopName} (${customer.fullName}) routed to ${assignedRep.name}`, getClientIp(req));
     saveDatabase(db);
-    // Instant real-time sync of order to Hostinger MySQL
-    syncSingleOrderToMySQL(newOrder).catch(() => {});
+    // The serialized full-snapshot save also upserts the MySQL orders table.
 
     // Format WhatsApp summary
     const itemDetails = items.map((it, idx) => 

@@ -74,7 +74,7 @@ export function getMySQLConfig(): MySQLConfig {
 
 export function isMySQLConfigured(): boolean {
   const config = getMySQLConfig();
-  return !!(config && config.database && config.user);
+  return !!(config.database && config.user);
 }
 
 // Live Connection Test for Admin Panel
@@ -173,8 +173,8 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
   }
 
   const config = getMySQLConfig();
-  if (!config) {
-    console.log('[Hostinger MySQL] MySQL configuration environment variables not set. Falling back to local/JSON mode.');
+  if (!config.user || !config.database) {
+    console.warn('[Hostinger MySQL] Missing MySQL user/database; refusing connection.');
     return null;
   }
 
@@ -800,3 +800,12 @@ export async function loadFromMySQL<T>(key: string): Promise<T | null> {
   }
 }
 
+
+/** Unlike loadFromMySQL(), this does not mistake a query failure for a missing key. */
+export async function loadFromMySQLStrict<T>(key: string): Promise<T | null> {
+  const currentPool = await initMySQLPool(true);
+  if (!currentPool) throw new Error('MySQL connection unavailable');
+  const [rows]: any = await currentPool.execute('SELECT v FROM hoc_kv_store WHERE k = ? LIMIT 1', [key]);
+  if (!rows || rows.length === 0) return null;
+  return JSON.parse(rows[0].v) as T;
+}
