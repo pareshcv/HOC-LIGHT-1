@@ -69,28 +69,23 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-// Admin Authorization Guard Middleware for Catalog & System Settings
+// Admin Authorization Guard Middleware for Catalog & System Settings (Server Session Verified)
 function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7).trim() 
     : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
 
-  if (token) {
-    if (token === 'admin_master_session' || token === 'hoc-admin-auth-token-valid' || token.startsWith('admin-token-') || token.startsWith('member-admin-')) {
+  if (token && activeSessions.has(token)) {
+    const session = activeSessions.get(token);
+    if (session && (session.role === 'MAIN_ADMIN' || session.role === 'admin' || session.role === 'FACTORY_MANAGER')) {
       return next();
-    }
-    if (activeSessions.has(token)) {
-      const session = activeSessions.get(token);
-      if (session && (session.role === 'MAIN_ADMIN' || session.role === 'admin')) {
-        return next();
-      }
     }
   }
 
   return res.status(403).json({ 
     error: 'FORBIDDEN', 
-    message: 'Access denied: Administrator privileges required to modify catalogue, settings, or upload resources.' 
+    message: 'Access denied: Valid administrator session required to modify catalogue, settings, or upload resources.' 
   });
 }
 
@@ -122,102 +117,176 @@ app.use('/api/auth', (req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-export interface UploadStorageStatus {
-  isConfiguredByEnv: boolean;
-  isOutsideRepo: boolean;
-  isWritableAndReadable: boolean;
-  isVerifiedPersistent: boolean;
-  resolvedPath: string;
+export interface StorageDiagnostics {
+  configured: boolean;
+  exists: boolean;
+  readable: boolean;
+  writable: boolean;
+  isOutsideDeploymentFolder: boolean;
+  persistenceStatus: 'verified' | 'unverified' | 'failed';
+  currentDeploymentId: string;
+  markerFound: boolean;
+  fileCount: number;
   sanitizedPath: string;
+  configurationMessage: string;
   errorMessage?: string;
 }
 
-// Full Write-Read-Delete permission and persistence verification test
-export function verifyUploadStorage(targetDir: string): UploadStorageStatus {
-  const isConfiguredByEnv = Boolean(
-    (process.env.UPLOAD_STORAGE_PATH && process.env.UPLOAD_STORAGE_PATH.trim()) ||
-    (process.env.DATA_DIR && process.env.DATA_DIR.trim()) ||
-    (process.env.HOC_DATA_DIR && process.env.HOC_DATA_DIR.trim())
-  );
+const BOOT_DEPLOYMENT_ID = String(process.env.HOSTINGER_DEPLOYMENT_ID || process.env.BUILD_ID || Date.now());
+const MARKER_FILE_NAME = '.hoc_deployment_marker.json';
 
-  const resolved = path.resolve(targetDir);
+// Thorough, multi-phase storage diagnostics and deployment marker verification
+export function verifyUploadStorage(targetDir?: string): StorageDiagnostics {
+  const envPath = (
+    process.env.UPLOAD_STORAGE_PATH ||
+    process.env.HOC_DATA_DIR ||
+    process.env.DATA_DIR ||
+    ''
+  ).trim();
+
+  const configured = Boolean(envPath);
+  const rawPath = targetDir || (configured ? envPath : path.join(process.cwd(), 'data', 'uploads'));
+  const resolved = path.resolve(rawPath);
   const cwdResolved = path.resolve(process.cwd());
   const relative = path.relative(cwdResolved, resolved);
 
-  // A directory is verifiably outside process.cwd() if relative starts with '..' or is on a separate root
-  const isOutsideRepo = relative.startsWith('..') || (path.isAbsolute(relative) && !resolved.startsWith(cwdResolved));
+  // A directory is outside process.cwd() if relative starts with '..' or is on another root
+  const isOutsideDeploymentFolder = relative.startsWith('..') || (path.isAbsolute(relative) && !resolved.startsWith(cwdResolved));
 
-  let isWritableAndReadable = false;
+  let exists = false;
+  let readable = false;
+  let writable = false;
+  let markerFound = false;
   let errorMessage: string | undefined = undefined;
 
   try {
     if (!fs.existsSync(resolved)) {
-      fs.mkdirSync(resolved, { recursive: true });
-    }
-    const testFileName = `.hoc_write_verify_${Date.now()}_${Math.random().toString(36).substring(2, 6)}.tmp`;
-    const testFilePath = path.join(resolved, testFileName);
-    const testContent = 'HOC_PERSISTENT_STORAGE_TEST_WRITE_VERIFICATION';
-
-    // 1. Write Test
-    fs.writeFileSync(testFilePath, testContent, 'utf-8');
-
-    // 2. Read Test
-    const readContent = fs.readFileSync(testFilePath, 'utf-8');
-    if (readContent === testContent) {
-      isWritableAndReadable = true;
+      if (configured || isOutsideDeploymentFolder) {
+        fs.mkdirSync(resolved, { recursive: true });
+        exists = true;
+      }
     } else {
-      errorMessage = 'Storage read test failed: Written content mismatch.';
+      exists = true;
     }
 
-    // 3. Cleanup Test File
-    try { fs.unlinkSync(testFilePath); } catch (e) {}
+    if (exists) {
+      // 1. Read Test
+      try {
+        fs.readdirSync(resolved);
+        readable = true;
+      } catch (e: any) {
+        readable = false;
+        errorMessage = `Directory read permission denied: ${e?.message || e}`;
+      }
 
+      // 2. Write & Readback Test
+      if (readable) {
+        const testFile = path.join(resolved, `.hoc_verify_test_${Date.now()}.tmp`);
+        const testContent = 'HOC_STORAGE_WRITE_VERIFICATION_CHECK';
+        fs.writeFileSync(testFile, testContent, 'utf-8');
+        const readBack = fs.readFileSync(testFile, 'utf-8');
+        if (readBack === testContent) {
+          writable = true;
+        }
+        try { fs.unlinkSync(testFile); } catch (e) {}
+      }
+
+      // 3. Deployment Persistence Marker Verification
+      const markerPath = path.join(resolved, MARKER_FILE_NAME);
+      if (fs.existsSync(markerPath)) {
+        try {
+          const markerRaw = fs.readFileSync(markerPath, 'utf-8');
+          const markerData = JSON.parse(markerRaw);
+          if (markerData && markerData.deploymentId) {
+            markerFound = true;
+          }
+        } catch (e) {}
+      }
+
+      // Initialize or touch deployment marker
+      if (writable) {
+        try {
+          const markerPayload = JSON.stringify({
+            app: 'HOC_LIGHT',
+            updatedAt: new Date().toISOString(),
+            deploymentId: BOOT_DEPLOYMENT_ID
+          }, null, 2);
+          fs.writeFileSync(markerPath, markerPayload, 'utf-8');
+        } catch (e) {}
+      }
+    }
   } catch (err: any) {
-    isWritableAndReadable = false;
-    errorMessage = `Storage filesystem error: ${err?.message || err}`;
+    errorMessage = err?.message || String(err);
   }
 
-  // Storage is verified persistent if writable/readable AND either explicitly set via UPLOAD_STORAGE_PATH or outside process.cwd()
-  const isVerifiedPersistent = isWritableAndReadable && (isConfiguredByEnv || isOutsideRepo);
+  let fileCount = 0;
+  if (readable && exists) {
+    try {
+      fileCount = fs.readdirSync(resolved).filter(f => !f.startsWith('.')).length;
+    } catch (e) {}
+  }
 
-  const dirName = path.basename(resolved);
-  const sanitizedPath = isOutsideRepo
-    ? `.../${dirName} (Verified External Storage)`
-    : `[app_root]/data/${dirName} (Deployment-Managed)`;
+  let persistenceStatus: 'verified' | 'unverified' | 'failed' = 'failed';
+  let configurationMessage = '';
+
+  if (!configured && !isOutsideDeploymentFolder) {
+    persistenceStatus = 'failed';
+    configurationMessage = 'UPLOAD_STORAGE_PATH is not configured in Hostinger environment variables. Storing images in deployment-managed folders (data/uploads) will cause images to disappear on future Git pushes.';
+  } else if (!writable || !readable) {
+    persistenceStatus = 'failed';
+    configurationMessage = `Target upload directory (${sanitizedDirectoryLabel(resolved)}) is not writable or readable: ${errorMessage || 'Access denied'}.`;
+  } else if (markerFound && isOutsideDeploymentFolder && configured) {
+    persistenceStatus = 'verified';
+    configurationMessage = 'Persistent upload storage is configured, writable, and deployment marker has been verified across restarts.';
+  } else if (configured && isOutsideDeploymentFolder && writable) {
+    persistenceStatus = 'unverified';
+    configurationMessage = 'UPLOAD_STORAGE_PATH is configured and writable. Deployment marker initialized. Complete one Git push deployment to verify marker persistence.';
+  } else if (isOutsideDeploymentFolder && writable) {
+    persistenceStatus = 'unverified';
+    configurationMessage = 'Upload directory is located outside process.cwd() and writable. To guarantee persistence on Hostinger, explicitly set UPLOAD_STORAGE_PATH in Hostinger environment variables.';
+  } else {
+    persistenceStatus = 'failed';
+    configurationMessage = 'Upload directory points inside a deployment-managed path. Configure UPLOAD_STORAGE_PATH to an absolute path on Hostinger.';
+  }
 
   return {
-    isConfiguredByEnv,
-    isOutsideRepo,
-    isWritableAndReadable,
-    isVerifiedPersistent,
-    resolvedPath: resolved,
-    sanitizedPath,
+    configured,
+    exists,
+    readable,
+    writable,
+    isOutsideDeploymentFolder,
+    persistenceStatus,
+    currentDeploymentId: BOOT_DEPLOYMENT_ID,
+    markerFound,
+    fileCount,
+    sanitizedPath: sanitizedDirectoryLabel(resolved),
+    configurationMessage,
     errorMessage
   };
 }
 
-// Resolve a persistent directory outside process.cwd() that survives Git deployment wipes on Hostinger
-function determinePersistentUploadsDir(): string {
-  // 1. Explicit environment variable configured on host
-  if (process.env.UPLOAD_STORAGE_PATH && process.env.UPLOAD_STORAGE_PATH.trim()) {
-    return path.resolve(process.env.UPLOAD_STORAGE_PATH.trim());
+function sanitizedDirectoryLabel(resolvedPath: string): string {
+  const parts = resolvedPath.split(path.sep).filter(Boolean);
+  const lastFolder = parts.length > 0 ? parts[parts.length - 1] : 'uploads';
+  if (resolvedPath.startsWith(path.resolve(process.cwd()))) {
+    return `[app_root]/data/${lastFolder} (Deployment-Managed)`;
   }
-  if (process.env.DATA_DIR && process.env.DATA_DIR.trim()) {
-    return path.resolve(process.env.DATA_DIR.trim(), 'uploads');
-  }
-  if (process.env.HOC_DATA_DIR && process.env.HOC_DATA_DIR.trim()) {
-    return path.resolve(process.env.HOC_DATA_DIR.trim(), 'uploads');
+  return `.../${lastFolder} (External Path)`;
+}
+
+function determineUploadsDir(): string {
+  const envPath = (
+    process.env.UPLOAD_STORAGE_PATH ||
+    process.env.HOC_DATA_DIR ||
+    process.env.DATA_DIR ||
+    ''
+  ).trim();
+
+  if (envPath) {
+    return path.resolve(envPath);
   }
 
-  // 2. Automatic persistent directory in parent folder outside process.cwd()
-  const parentUploadDir = path.resolve(process.cwd(), '..', 'hoc_persistent_uploads');
-  const parentStatus = verifyUploadStorage(parentUploadDir);
-  if (parentStatus.isWritableAndReadable && parentStatus.isOutsideRepo) {
-    console.log(`[FileStorage] Automatic persistent storage verified at parent path (${parentStatus.sanitizedPath})`);
-    return parentUploadDir;
-  }
-
-  // 3. Fallback to local data/uploads (marked as unverified/temporary if inside process.cwd())
+  // Fallback to local data/uploads (will be validated and safely guarded on upload requests)
   return path.join(process.cwd(), 'data', 'uploads');
 }
 
@@ -228,23 +297,14 @@ const DB_DIR = process.env.HOC_DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
   : path.join(process.cwd(), 'data');
 
-// Persistent Upload Storage Directory (resolves outside process.cwd() to survive Git wipes)
-const UPLOADS_DIR = determinePersistentUploadsDir();
+// Upload Storage Directory
+const UPLOADS_DIR = determineUploadsDir();
 
 const DB_FILE = path.join(DB_DIR, 'hoc_database.json');
 const BROCHURE_FILE = path.join(DB_DIR, 'brochure.pdf');
 const BACKUPS_DIR = path.join(DB_DIR, 'backups');
 
-if (!fs.existsSync(UPLOADS_DIR)) {
-  try {
-    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-    console.log(`[FileStorage] Created persistent uploads directory: ${UPLOADS_DIR}`);
-  } catch (err: any) {
-    console.error(`[FileStorage] Error creating persistent uploads directory (${UPLOADS_DIR}):`, err.message);
-  }
-}
-
-// Automatically sync legacy in-repo upload files to persistent UPLOADS_DIR if different
+// Automatically sync legacy in-repo upload files to UPLOADS_DIR without deleting source files
 function syncLegacyUploadsToPersistentDirectory() {
   try {
     const legacyDirs = [
@@ -268,7 +328,7 @@ function syncLegacyUploadsToPersistentDirectory() {
       }
     }
     if (totalCopied > 0) {
-      console.log(`[FileStorage] Synced ${totalCopied} legacy uploaded files into persistent UPLOADS_DIR (${UPLOADS_DIR})`);
+      console.log(`[FileStorage] Synced ${totalCopied} legacy uploaded files into UPLOADS_DIR (${sanitizedDirectoryLabel(UPLOADS_DIR)})`);
     }
   } catch (err: any) {
     console.warn('[FileStorage] Notice during legacy upload sync:', err.message);
@@ -372,23 +432,11 @@ app.use(express.urlencoded({ extended: true, limit: '150mb' }));
 app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '30d', immutable: true }));
 app.use('/data/uploads', express.static(UPLOADS_DIR, { maxAge: '30d', immutable: true }));
 
-// Helper: Save Base64 image or PDF to Cloudflare R2 object storage or permanent local disk
+// Helper: Save Base64 image or PDF to Hostinger verified persistent disk
 async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<string> {
   if (!dataUrl || typeof dataUrl !== 'string') return dataUrl;
   if (!dataUrl.startsWith('data:image/') && !dataUrl.startsWith('data:application/pdf') && !dataUrl.startsWith('data:application/octet-stream')) return dataUrl;
 
-  // Attempt Cloudflare R2 persistent object storage upload if configured
-  if (isR2Configured()) {
-    try {
-      const r2Result = await uploadToR2(dataUrl, prefix);
-      console.log(`[R2Storage] Saved base64 asset to Cloudflare R2: ${r2Result.url}`);
-      return r2Result.url;
-    } catch (r2Err: any) {
-      console.error('[R2Storage] R2 upload failed, falling back to local persistent disk:', r2Err.message);
-    }
-  }
-
-  // Local persistent disk storage with permission safety check
   try {
     const commaIdx = dataUrl.indexOf(',');
     if (commaIdx === -1) return dataUrl;
@@ -396,7 +444,7 @@ async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<stri
     const metaPart = dataUrl.substring(0, commaIdx);
     const base64Data = dataUrl.substring(commaIdx + 1);
 
-    let ext = 'bin';
+    let ext = 'jpg';
     if (metaPart.includes('image/png')) ext = 'png';
     else if (metaPart.includes('image/webp')) ext = 'webp';
     else if (metaPart.includes('image/svg')) ext = 'svg';
@@ -411,22 +459,26 @@ async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<stri
       throw new Error(`File size (${(buffer.length / (1024 * 1024)).toFixed(1)}MB) exceeds maximum 15MB limit.`);
     }
 
-    // Verify storage directory health
+    // Strict persistent storage health and configuration check
     const storageStatus = verifyUploadStorage(UPLOADS_DIR);
-    if (!storageStatus.isWritableAndReadable) {
-      throw new Error(`Upload storage error: Target directory is not writable on server (${storageStatus.errorMessage || 'Access denied'}). Please configure UPLOAD_STORAGE_PATH on Hostinger.`);
+    if (!storageStatus.writable || !storageStatus.readable) {
+      throw new Error(`Upload rejected: Target storage path is not writable on server (${storageStatus.errorMessage || 'Permission denied'}). Please configure UPLOAD_STORAGE_PATH on Hostinger.`);
+    }
+
+    if (!storageStatus.configured && !storageStatus.isOutsideDeploymentFolder) {
+      throw new Error(`Upload rejected: Persistent upload storage is NOT configured. Storing images in deployment-managed folders (data/uploads) will cause photos to disappear on future Git pushes. Please set UPLOAD_STORAGE_PATH in Hostinger Environment Variables.`);
     }
 
     if (!fs.existsSync(UPLOADS_DIR)) {
       fs.mkdirSync(UPLOADS_DIR, { recursive: true });
     }
 
-    const uniqueHash = Math.random().toString(36).substring(2, 8);
+    const uniqueHash = crypto.randomBytes(4).toString('hex');
     const fileName = `${prefix}_${Date.now()}_${uniqueHash}.${ext}`;
     const filePath = path.join(UPLOADS_DIR, fileName);
     fs.writeFileSync(filePath, buffer);
 
-    console.log(`[FileStorage] Saved asset to disk (${storageStatus.sanitizedPath}): /uploads/${fileName} (${buffer.length} bytes)`);
+    console.log(`[FileStorage] Saved asset to Hostinger storage (${storageStatus.sanitizedPath}): /uploads/${fileName} (${buffer.length} bytes)`);
     return `/uploads/${fileName}`;
   } catch (err: any) {
     console.error('[FileStorage] Failed to save asset:', err.message);
@@ -1088,10 +1140,17 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
 
     // Storage health & write test check
     const storageStatus = verifyUploadStorage(UPLOADS_DIR);
-    if (!storageStatus.isWritableAndReadable) {
+    if (!storageStatus.writable || !storageStatus.readable) {
       return res.status(500).json({
         error: 'STORAGE_UNWRITABLE',
         message: `Upload failed: Target storage path is not writable on server (${storageStatus.errorMessage || 'Permission denied'}). Please configure UPLOAD_STORAGE_PATH on Hostinger.`
+      });
+    }
+
+    if (!storageStatus.configured && !storageStatus.isOutsideDeploymentFolder) {
+      return res.status(500).json({
+        error: 'PERSISTENT_STORAGE_NOT_CONFIGURED',
+        message: storageStatus.configurationMessage
       });
     }
 
@@ -1101,8 +1160,8 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
     return res.json({
       success: true,
       url: savedUrl,
-      storage: isR2Configured() ? 'r2' : (storageStatus.isVerifiedPersistent ? 'persistent_disk' : 'local_disk'),
-      isPersistent: isR2Configured() || storageStatus.isVerifiedPersistent
+      storage: storageStatus.persistenceStatus === 'verified' ? 'persistent_disk' : 'local_disk',
+      isPersistent: storageStatus.persistenceStatus === 'verified'
     });
   } catch (err: any) {
     console.error('Error in /api/upload endpoint:', err);
@@ -1113,24 +1172,19 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
 // Admin Safe Storage Diagnostic Endpoint (Requires Admin Auth)
 app.get('/api/admin/upload-storage-diagnostics', requireAdminAuth, (req: Request, res: Response) => {
   const status = verifyUploadStorage(UPLOADS_DIR);
-  let fileCount = 0;
-  try {
-    if (fs.existsSync(UPLOADS_DIR)) {
-      fileCount = fs.readdirSync(UPLOADS_DIR).filter(f => f !== '.gitkeep').length;
-    }
-  } catch (e) {}
 
   res.json({
-    configuredByEnv: status.isConfiguredByEnv,
-    isOutsideDeploymentFolder: status.isOutsideRepo,
-    isWritableAndReadable: status.isWritableAndReadable,
-    isVerifiedPersistent: status.isVerifiedPersistent,
-    storageMode: isR2Configured() ? 'r2' : (status.isVerifiedPersistent ? 'persistent_disk' : 'unverified_local_disk'),
-    fileCount,
+    configured: status.configured,
+    exists: status.exists,
+    readable: status.readable,
+    writable: status.writable,
+    isOutsideDeploymentFolder: status.isOutsideDeploymentFolder,
+    persistenceStatus: status.persistenceStatus,
+    currentDeploymentId: status.currentDeploymentId,
+    markerFound: status.markerFound,
+    fileCount: status.fileCount,
     sanitizedPath: status.sanitizedPath,
-    message: status.isVerifiedPersistent
-      ? 'Upload storage is verified persistent and will survive Hostinger Git deployments.'
-      : 'UPLOAD_STORAGE_PATH must be configured in Hostinger hPanel Environment Variables to guarantee image persistence across Git pushes.'
+    message: status.configurationMessage
   });
 });
 

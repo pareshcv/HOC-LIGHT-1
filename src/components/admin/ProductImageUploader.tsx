@@ -66,13 +66,26 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
 
       // Upload each compressed image to server for permanent file persistence
       const savedUrls: string[] = [];
+      let uploadFailCount = 0;
+      let lastErrorMessage = '';
+
+      const adminToken = 
+        localStorage.getItem('hoc_admin_token') || 
+        localStorage.getItem('hoc_member_token') || 
+        localStorage.getItem('hoc_token') || 
+        '';
+
       for (const dataUrl of compressedDataUrls) {
         try {
           const res = await fetch('/api/upload/image', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 
+              'Content-Type': 'application/json',
+              'Authorization': adminToken ? `Bearer ${adminToken}` : ''
+            },
             body: JSON.stringify({ dataUrl, name: 'product' })
           });
+
           if (res.ok) {
             const data = await res.json();
             if (data.url) {
@@ -80,18 +93,32 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
               continue;
             }
           }
-        } catch (e) {
-          console.warn('Fallback to dataUrl:', e);
+
+          const errJson = await res.json().catch(() => ({}));
+          lastErrorMessage = errJson.message || errJson.error || `HTTP ${res.status}`;
+          uploadFailCount++;
+        } catch (e: any) {
+          console.error('Image upload request failed:', e);
+          lastErrorMessage = e?.message || 'Network error';
+          uploadFailCount++;
         }
-        savedUrls.push(dataUrl);
+        // CRITICAL: NO SILENT FALLBACK TO DATAURL! Only saved server URLs are pushed.
       }
 
-      const updatedList = [...allImages, ...savedUrls];
-      const newCover = activeCover || updatedList[0] || '';
-      onChange(updatedList, newCover);
-    } catch (err) {
+      if (uploadFailCount > 0) {
+        setErrorMessage(`Failed to save ${uploadFailCount} image(s) on server: ${lastErrorMessage || 'Upload storage error'}. Please configure UPLOAD_STORAGE_PATH on Hostinger.`);
+        setTimeout(() => setErrorMessage(''), 8000);
+      }
+
+      if (savedUrls.length > 0) {
+        const updatedList = [...allImages, ...savedUrls];
+        const newCover = activeCover || updatedList[0] || '';
+        onChange(updatedList, newCover);
+      }
+    } catch (err: any) {
       console.error('Failed to process image uploads:', err);
-      setErrorMessage('Error uploading some photos. Please try again.');
+      setErrorMessage(err?.message || 'Error processing photos. Please try again.');
+      setTimeout(() => setErrorMessage(''), 6000);
     } finally {
       setIsProcessing(false);
       setProcessStatus('');
