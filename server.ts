@@ -55,6 +55,43 @@ process.on('unhandledRejection', (reason) => {
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const app = express();
 
+// HOC_STAGE_BASIC_AUTH_GATE_V1
+// Password-protect ONLY the isolated staging deployment, not the live site.
+// Set STAGING_ACCESS_PASSWORD in the Hostinger staging app environment (not Git).
+const hocStagingDbName = (process.env.HOC_EXPECTED_MYSQL_DATABASE || process.env.MYSQL_DATABASE || '').trim();
+const hocIsStagingApp = process.env.NODE_ENV === 'production' && hocStagingDbName.endsWith('_hoc_stage');
+if (hocIsStagingApp) {
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const expectedUser = (process.env.STAGING_ACCESS_USER || 'hoc-tester').trim();
+    const expectedPassword = process.env.STAGING_ACCESS_PASSWORD || '';
+    // Fail closed if staging credentials have not been set.
+    if (!expectedPassword || expectedPassword.length < 16) {
+      return res.status(503).type('text/plain').send('Staging website is locked until access credentials are configured.');
+    }
+    const header = req.headers.authorization || '';
+    if (header.startsWith('Basic ')) {
+      try {
+        const decoded = Buffer.from(header.slice(6), 'base64').toString('utf8');
+        const separator = decoded.indexOf(':');
+        if (separator !== -1) {
+          const providedUser = decoded.slice(0, separator);
+          const providedPassword = decoded.slice(separator + 1);
+          const stableHash = (value: string) => crypto.createHash('sha256').update(value, 'utf8').digest();
+          if (crypto.timingSafeEqual(stableHash(providedUser), stableHash(expectedUser)) &&
+              crypto.timingSafeEqual(stableHash(providedPassword), stableHash(expectedPassword))) {
+            return next();
+          }
+        }
+      } catch { /* Invalid credentials -> 401 */ }
+    }
+    res.setHeader('WWW-Authenticate', 'Basic realm="HOC Staging", charset="UTF-8"');
+    return res.status(401).type('text/plain').send('Staging access: sign in to continue.');
+  });
+  console.log('[HOC Staging] Basic authentication guard is enabled.');
+}
+
+
 // A successful API response must wait for all snapshot saves made by that request.
 // The existing CRM and catalogue handlers may stay synchronous: the response
 // is held until the MySQL commit finishes (or an explicit 503 is returned).
