@@ -206,6 +206,22 @@ export interface ValueHighlightItem {
   visible?: boolean;
 }
 
+export interface CustomerReview {
+  id: string;
+  name: string;
+  role: string; // e.g., 'Architect & Interior Designer', 'Lighting Dealer & OEM Partner', 'Electrical Contractor'
+  location: string; // e.g., 'Surat, Gujarat', 'Mumbai, Maharashtra', 'Ahmedabad', 'Delhi NCR'
+  avatarUrl: string;
+  rating: number; // 1 to 5
+  reviewText: string;
+  projectName?: string; // e.g., 'Commercial Complex', 'Luxury Residence', 'Hotel Banquets'
+  verifiedCustomer?: boolean;
+  displayOrder?: number;
+  visible?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface FooterCustomLink {
   id: string;
   label: string;
@@ -388,6 +404,12 @@ export interface WebsiteSettings {
   homeShowFeaturedProducts?: boolean;
   homeFeaturedBadge?: string;
   homeFeaturedTitle?: string;
+
+  // Happy Customer Reviews Section Customization
+  homeShowReviews?: boolean;
+  reviewsBadge?: string;
+  reviewsTitle?: string;
+  reviewsDescription?: string;
 
   homeShowAdvantage?: boolean;
 

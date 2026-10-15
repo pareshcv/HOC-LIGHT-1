@@ -4,7 +4,8 @@ import path from 'path';
 import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { initialProducts, initialCategories, initialSettings } from './src/data/catalogueData';
-import { Product, Category, WebsiteSettings, EnquiryRecord } from './src/types';
+import { initialCustomerReviews } from './src/data/reviewsData';
+import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
 import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken } from './server/crmServer';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
@@ -146,6 +147,32 @@ if (!fs.existsSync(UPLOADS_DIR)) {
   }
 }
 
+// Automatically sync legacy in-repo upload files to persistent UPLOADS_DIR if different
+function syncLegacyUploadsToPersistentDirectory() {
+  try {
+    const localRepoUploadsDir = path.join(process.cwd(), 'data', 'uploads');
+    if (fs.existsSync(localRepoUploadsDir) && path.resolve(localRepoUploadsDir) !== path.resolve(UPLOADS_DIR)) {
+      const files = fs.readdirSync(localRepoUploadsDir);
+      let copiedCount = 0;
+      for (const file of files) {
+        if (file === '.gitkeep') continue;
+        const sourcePath = path.join(localRepoUploadsDir, file);
+        const destPath = path.join(UPLOADS_DIR, file);
+        if (fs.statSync(sourcePath).isFile() && !fs.existsSync(destPath)) {
+          fs.copyFileSync(sourcePath, destPath);
+          copiedCount++;
+        }
+      }
+      if (copiedCount > 0) {
+        console.log(`[FileStorage] Synced ${copiedCount} legacy uploaded files from ${localRepoUploadsDir} to persistent UPLOADS_DIR (${UPLOADS_DIR})`);
+      }
+    }
+  } catch (err: any) {
+    console.warn('[FileStorage] Notice during legacy upload sync:', err.message);
+  }
+}
+syncLegacyUploadsToPersistentDirectory();
+
 // Ensure default brochure exists on startup
 ensureDefaultBrochureExists(BROCHURE_FILE).catch(err => {
   console.error('Error ensuring brochure exists:', err);
@@ -238,8 +265,9 @@ app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Respo
 app.use(express.json({ limit: '150mb' }));
 app.use(express.urlencoded({ extended: true, limit: '150mb' }));
 
-// Serve permanently stored uploaded product images
-app.use('/uploads', express.static(UPLOADS_DIR));
+// Serve permanently stored uploaded product images (supports both /uploads and legacy /data/uploads)
+app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '30d', immutable: true }));
+app.use('/data/uploads', express.static(UPLOADS_DIR, { maxAge: '30d', immutable: true }));
 
 // Helper: Save Base64 image or PDF to Cloudflare R2 object storage or permanent local disk
 async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<string> {
@@ -372,7 +400,7 @@ async function deleteUnusedImage(imageUrl: string, excludeProductId?: string) {
   }
 
   // If local disk upload, delete file from UPLOADS_DIR
-  if (imageUrl.startsWith('/uploads/')) {
+  if (imageUrl.startsWith('/uploads/') || imageUrl.startsWith('/data/uploads/') || imageUrl.startsWith('data/uploads/')) {
     try {
       const filename = path.basename(imageUrl);
       const filePath = path.join(UPLOADS_DIR, filename);
@@ -391,6 +419,7 @@ interface DatabaseSchema {
   categories: Category[];
   settings: WebsiteSettings;
   enquiries: EnquiryRecord[];
+  reviews?: CustomerReview[];
   admin: {
     email: string;
     passwordHash: string; // simple verification token or hash
@@ -411,6 +440,9 @@ function getDatabase(): DatabaseSchema {
     if (fs.existsSync(DB_FILE)) {
       const data = fs.readFileSync(DB_FILE, 'utf-8');
       const parsed = JSON.parse(data);
+      if (!parsed.reviews || !Array.isArray(parsed.reviews) || parsed.reviews.length === 0) {
+        parsed.reviews = initialCustomerReviews;
+      }
       if (parsed.settings) {
         if (parsed.settings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
           parsed.settings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
@@ -446,6 +478,7 @@ function getDatabase(): DatabaseSchema {
     categories: initialCategories,
     settings: initialSettings,
     enquiries: [],
+    reviews: initialCustomerReviews,
     admin: {
       email: 'lactoenterprise2016@gmail.com',
       mobile: '6356771469',
