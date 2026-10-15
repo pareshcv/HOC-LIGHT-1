@@ -2,6 +2,7 @@ import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import os from 'os';
 import { createServer as createViteServer } from 'vite';
 import { initialProducts, initialCategories, initialSettings } from './src/data/catalogueData';
 import { initialCustomerReviews } from './src/data/reviewsData';
@@ -198,13 +199,13 @@ export function verifyUploadStorage(targetDir?: string): StorageDiagnostics {
 
   try {
     if (!fs.existsSync(resolved)) {
-      if (configured || isOutsideDeploymentFolder) {
+      try {
         fs.mkdirSync(resolved, { recursive: true });
-        exists = true;
+      } catch (mkdirErr: any) {
+        errorMessage = `Failed to create directory: ${mkdirErr?.code || mkdirErr?.message || mkdirErr}`;
       }
-    } else {
-      exists = true;
     }
+    exists = fs.existsSync(resolved);
 
     if (exists) {
       // 1. Read Test
@@ -218,14 +219,19 @@ export function verifyUploadStorage(targetDir?: string): StorageDiagnostics {
 
       // 2. Write & Readback Test
       if (readable) {
-        const testFile = path.join(resolved, `.hoc_verify_test_${Date.now()}.tmp`);
+        const testFile = path.join(resolved, `.hoc_verify_test_${Date.now()}_${Math.random().toString(36).substring(2, 6)}.tmp`);
         const testContent = 'HOC_STORAGE_WRITE_VERIFICATION_CHECK';
-        fs.writeFileSync(testFile, testContent, 'utf-8');
-        const readBack = fs.readFileSync(testFile, 'utf-8');
-        if (readBack === testContent) {
-          writable = true;
+        try {
+          fs.writeFileSync(testFile, testContent, 'utf-8');
+          const readBack = fs.readFileSync(testFile, 'utf-8');
+          if (readBack === testContent) {
+            writable = true;
+          }
+          try { fs.unlinkSync(testFile); } catch (e) {}
+        } catch (writeErr: any) {
+          writable = false;
+          errorMessage = `Directory write permission denied: ${writeErr?.code || writeErr?.message || writeErr}`;
         }
-        try { fs.unlinkSync(testFile); } catch (e) {}
       }
 
       // 3. Deployment Persistence Marker Verification
@@ -327,6 +333,48 @@ function determineUploadsDir(): string {
   return path.join(process.cwd(), 'data', 'uploads');
 }
 
+// All candidate upload directories for fallback writability discovery and static asset serving
+export function getAllCandidateUploadDirs(): string[] {
+  const envPath = (
+    process.env.UPLOAD_STORAGE_PATH ||
+    process.env.HOC_DATA_DIR ||
+    process.env.DATA_DIR ||
+    ''
+  ).trim();
+
+  const candidates = [
+    envPath ? path.resolve(envPath) : null,
+    path.resolve(process.cwd(), '..', 'hoc_persistent_uploads'),
+    path.join(process.cwd(), 'data', 'uploads'),
+    path.join(process.cwd(), 'public', 'uploads'),
+    path.join(process.cwd(), 'uploads'),
+    path.join(os.tmpdir(), 'hoc_uploads')
+  ].filter(Boolean) as string[];
+
+  return Array.from(new Set(candidates.map(c => path.resolve(c))));
+}
+
+// Dynamically select the best verified writable uploads directory
+export function getWritableUploadsDir(): { dir: string; status: StorageDiagnostics } {
+  const primaryDir = determineUploadsDir();
+  const primaryStatus = verifyUploadStorage(primaryDir);
+  if (primaryStatus.writable && primaryStatus.readable) {
+    return { dir: primaryDir, status: primaryStatus };
+  }
+
+  // If primary dir is not writable, test candidate directories in priority order
+  for (const candidate of getAllCandidateUploadDirs()) {
+    if (candidate === primaryDir) continue;
+    const candidateStatus = verifyUploadStorage(candidate);
+    if (candidateStatus.writable && candidateStatus.readable) {
+      console.warn(`[FileStorage] Notice: Primary upload directory (${sanitizedDirectoryLabel(primaryDir)}) is not writable (${primaryStatus.errorMessage || 'Access denied'}). Using fallback writable directory: ${sanitizedDirectoryLabel(candidate)}`);
+      return { dir: candidate, status: candidateStatus };
+    }
+  }
+
+  return { dir: primaryDir, status: primaryStatus };
+}
+
 // Persistent CMS Database & Upload Storage Directory
 const DB_DIR = process.env.HOC_DATA_DIR
   ? path.resolve(process.env.HOC_DATA_DIR)
@@ -334,16 +382,19 @@ const DB_DIR = process.env.HOC_DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
   : path.join(process.cwd(), 'data');
 
-// Upload Storage Directory
+// Upload Storage Directory (Default/configured directory)
 const UPLOADS_DIR = determineUploadsDir();
 
 const DB_FILE = path.join(DB_DIR, 'hoc_database.json');
 const BROCHURE_FILE = path.join(DB_DIR, 'brochure.pdf');
 const BACKUPS_DIR = path.join(DB_DIR, 'backups');
 
-// Automatically sync legacy in-repo upload files to UPLOADS_DIR without deleting source files
+// Automatically sync legacy in-repo upload files to writable UPLOADS_DIR without deleting source files
 function syncLegacyUploadsToPersistentDirectory() {
   try {
+    const { dir: targetDir, status } = getWritableUploadsDir();
+    if (!status.writable) return;
+
     const legacyDirs = [
       path.join(process.cwd(), 'data', 'uploads'),
       path.join(process.cwd(), 'uploads'),
@@ -351,12 +402,12 @@ function syncLegacyUploadsToPersistentDirectory() {
     ];
     let totalCopied = 0;
     for (const legacyDir of legacyDirs) {
-      if (fs.existsSync(legacyDir) && path.resolve(legacyDir) !== path.resolve(UPLOADS_DIR)) {
+      if (fs.existsSync(legacyDir) && path.resolve(legacyDir) !== path.resolve(targetDir)) {
         const files = fs.readdirSync(legacyDir);
         for (const file of files) {
           if (file === '.gitkeep') continue;
           const sourcePath = path.join(legacyDir, file);
-          const destPath = path.join(UPLOADS_DIR, file);
+          const destPath = path.join(targetDir, file);
           if (fs.statSync(sourcePath).isFile() && !fs.existsSync(destPath)) {
             fs.copyFileSync(sourcePath, destPath);
             totalCopied++;
@@ -365,7 +416,7 @@ function syncLegacyUploadsToPersistentDirectory() {
       }
     }
     if (totalCopied > 0) {
-      console.log(`[FileStorage] Synced ${totalCopied} legacy uploaded files into UPLOADS_DIR (${sanitizedDirectoryLabel(UPLOADS_DIR)})`);
+      console.log(`[FileStorage] Synced ${totalCopied} legacy uploaded files into targetDir (${sanitizedDirectoryLabel(targetDir)})`);
     }
   } catch (err: any) {
     console.warn('[FileStorage] Notice during legacy upload sync:', err.message);
@@ -465,11 +516,18 @@ app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Respo
 app.use(express.json({ limit: '150mb' }));
 app.use(express.urlencoded({ extended: true, limit: '150mb' }));
 
-// Serve permanently stored uploaded product images (supports both /uploads and legacy /data/uploads)
-app.use('/uploads', express.static(UPLOADS_DIR, { maxAge: '30d', immutable: true }));
-app.use('/data/uploads', express.static(UPLOADS_DIR, { maxAge: '30d', immutable: true }));
+// Serve permanently stored uploaded product images from all candidate folders
+for (const dir of getAllCandidateUploadDirs()) {
+  try {
+    if (!fs.existsSync(dir)) {
+      try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
+    }
+    app.use('/uploads', express.static(dir, { maxAge: '30d', immutable: true }));
+    app.use('/data/uploads', express.static(dir, { maxAge: '30d', immutable: true }));
+  } catch (e) {}
+}
 
-// Helper: Save Base64 image or PDF to Hostinger verified persistent disk
+// Helper: Save Base64 image or PDF to Hostinger verified persistent disk or Cloudflare R2
 async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<string> {
   if (!dataUrl || typeof dataUrl !== 'string') return dataUrl;
   if (!dataUrl.startsWith('data:image/') && !dataUrl.startsWith('data:application/pdf') && !dataUrl.startsWith('data:application/octet-stream')) return dataUrl;
@@ -482,11 +540,12 @@ async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<stri
     const base64Data = dataUrl.substring(commaIdx + 1);
 
     let ext = 'jpg';
-    if (metaPart.includes('image/png')) ext = 'png';
-    else if (metaPart.includes('image/webp')) ext = 'webp';
-    else if (metaPart.includes('image/svg')) ext = 'svg';
-    else if (metaPart.includes('image/jpeg') || metaPart.includes('image/jpg')) ext = 'jpg';
-    else if (metaPart.includes('application/pdf')) ext = 'pdf';
+    let mimeType = 'image/jpeg';
+    if (metaPart.includes('image/png')) { ext = 'png'; mimeType = 'image/png'; }
+    else if (metaPart.includes('image/webp')) { ext = 'webp'; mimeType = 'image/webp'; }
+    else if (metaPart.includes('image/svg')) { ext = 'svg'; mimeType = 'image/svg+xml'; }
+    else if (metaPart.includes('image/jpeg') || metaPart.includes('image/jpg')) { ext = 'jpg'; mimeType = 'image/jpeg'; }
+    else if (metaPart.includes('application/pdf')) { ext = 'pdf'; mimeType = 'application/pdf'; }
 
     const buffer = Buffer.from(base64Data, 'base64');
 
@@ -496,26 +555,40 @@ async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<stri
       throw new Error(`File size (${(buffer.length / (1024 * 1024)).toFixed(1)}MB) exceeds maximum 15MB limit.`);
     }
 
-    // Storage health and configuration check
-    const storageStatus = verifyUploadStorage(UPLOADS_DIR);
-    if (!storageStatus.writable || !storageStatus.readable) {
-      throw new Error(`Upload rejected: Target storage path is not writable on server (${storageStatus.errorMessage || 'Permission denied'}). Please configure UPLOAD_STORAGE_PATH on Hostinger.`);
+    // 1. If Cloudflare R2 is configured, try uploading to R2 first
+    if (isR2Configured()) {
+      try {
+        const cleanPrefix = (prefix || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
+        const r2Result = await uploadToR2(buffer, cleanPrefix, mimeType);
+        if (r2Result && r2Result.url) {
+          console.log(`[FileStorage] Saved asset to Cloudflare R2: ${r2Result.url}`);
+          return r2Result.url;
+        }
+      } catch (r2Err: any) {
+        console.warn(`[FileStorage] Cloudflare R2 upload attempt failed, falling back to disk:`, r2Err?.message);
+      }
+    }
+
+    // 2. Select verified writable uploads directory
+    const { dir: targetDir, status: storageStatus } = getWritableUploadsDir();
+    if (!storageStatus.writable) {
+      throw new Error(`Upload failed: Target storage path is not writable on server (${storageStatus.errorMessage || 'Permission denied'}). Please configure UPLOAD_STORAGE_PATH on Hostinger.`);
     }
 
     if (!storageStatus.configured && !storageStatus.isOutsideDeploymentFolder) {
       console.warn(`[FileStorage] Notice: Upload storage is unconfigured (${storageStatus.sanitizedPath}). Storing asset locally. For permanent persistence across Git deployments on Hostinger, set UPLOAD_STORAGE_PATH in Hostinger environment variables.`);
     }
 
-    if (!fs.existsSync(UPLOADS_DIR)) {
-      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+    if (!fs.existsSync(targetDir)) {
+      try { fs.mkdirSync(targetDir, { recursive: true }); } catch (e) {}
     }
 
     const uniqueHash = crypto.randomBytes(4).toString('hex');
     const fileName = `${prefix}_${Date.now()}_${uniqueHash}.${ext}`;
-    const filePath = path.join(UPLOADS_DIR, fileName);
+    const filePath = path.join(targetDir, fileName);
     fs.writeFileSync(filePath, buffer);
 
-    console.log(`[FileStorage] Saved asset to Hostinger storage (${storageStatus.sanitizedPath}): /uploads/${fileName} (${buffer.length} bytes)`);
+    console.log(`[FileStorage] Saved asset to storage (${storageStatus.sanitizedPath}): /uploads/${fileName} (${buffer.length} bytes)`);
     return `/uploads/${fileName}`;
   } catch (err: any) {
     console.error('[FileStorage] Failed to save asset:', err.message);
@@ -604,14 +677,18 @@ async function deleteUnusedImage(imageUrl: string, excludeProductId?: string) {
     return;
   }
 
-  // If local disk upload, delete file from UPLOADS_DIR
+  // If local disk upload, delete file from candidate upload dirs
   if (imageUrl.startsWith('/uploads/') || imageUrl.startsWith('/data/uploads/') || imageUrl.startsWith('data/uploads/')) {
     try {
       const filename = path.basename(imageUrl);
-      const filePath = path.join(UPLOADS_DIR, filename);
-      if (fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath);
-        console.log(`[ImageCleanup] Removed unused local image file: ${filePath}`);
+      for (const dir of getAllCandidateUploadDirs()) {
+        const filePath = path.join(dir, filename);
+        if (fs.existsSync(filePath)) {
+          try {
+            fs.unlinkSync(filePath);
+            console.log(`[ImageCleanup] Removed unused local image file: ${filePath}`);
+          } catch (e) {}
+        }
       }
     } catch (e: any) {
       console.warn(`[ImageCleanup] Could not delete local file (${imageUrl}):`, e.message);
@@ -1175,27 +1252,21 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
       return res.status(400).json({ error: 'Missing file data in upload request payload.' });
     }
 
-    // Storage health & write test check
-    const storageStatus = verifyUploadStorage(UPLOADS_DIR);
-    if (!storageStatus.writable || !storageStatus.readable) {
-      return res.status(500).json({
-        error: 'STORAGE_UNWRITABLE',
-        message: `Upload failed: Target storage path is not writable on server (${storageStatus.errorMessage || 'Permission denied'}). Please configure UPLOAD_STORAGE_PATH on Hostinger.`
-      });
-    }
-
     const cleanPrefix = (name || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
     const savedUrl = await saveBase64Image(fileData, cleanPrefix);
 
-    const warningMessage = (!storageStatus.configured && !storageStatus.isOutsideDeploymentFolder)
+    const { status: storageStatus } = getWritableUploadsDir();
+    const isR2 = isR2Url(savedUrl);
+
+    const warningMessage = (!isR2 && !storageStatus.configured && !storageStatus.isOutsideDeploymentFolder)
       ? storageStatus.configurationMessage
       : undefined;
 
     return res.json({
       success: true,
       url: savedUrl,
-      storage: storageStatus.persistenceStatus === 'verified' ? 'persistent_disk' : 'local_disk',
-      isPersistent: storageStatus.persistenceStatus === 'verified',
+      storage: isR2 ? 'cloudflare_r2' : (storageStatus.persistenceStatus === 'verified' ? 'persistent_disk' : 'local_disk'),
+      isPersistent: isR2 || storageStatus.persistenceStatus === 'verified',
       warning: warningMessage,
       message: warningMessage ? `Image saved on server, but persistent storage is unverified: ${warningMessage}` : 'Image saved successfully on persistent storage.'
     });
@@ -1207,7 +1278,7 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
 
 // Admin Safe Storage Diagnostic Endpoint (Requires Admin Auth)
 app.get('/api/admin/upload-storage-diagnostics', requireAdminAuth, (req: Request, res: Response) => {
-  const status = verifyUploadStorage(UPLOADS_DIR);
+  const { status } = getWritableUploadsDir();
 
   res.json({
     configured: status.configured,
@@ -1261,9 +1332,16 @@ app.post('/api/admin/r2-migrate', requireAdminAuth, async (req: Request, res: Re
       }
 
       const fileName = path.basename(localUrl);
-      const filePath = path.join(UPLOADS_DIR, fileName);
+      let filePath = '';
+      for (const dir of getAllCandidateUploadDirs()) {
+        const candidatePath = path.join(dir, fileName);
+        if (fs.existsSync(candidatePath)) {
+          filePath = candidatePath;
+          break;
+        }
+      }
 
-      if (fs.existsSync(filePath)) {
+      if (filePath && fs.existsSync(filePath)) {
         const fileBuffer = fs.readFileSync(filePath);
         let mimeType = 'image/jpeg';
         if (fileName.endsWith('.png')) mimeType = 'image/png';
