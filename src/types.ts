@@ -518,6 +518,9 @@ export interface WebsiteSettings {
   pwaAppName?: string;
   pwaAppShortName?: string;
   pwaAppIconUrl?: string;
+  pwaAppIcon192Url?: string;
+  pwaAppMaskableIconUrl?: string;
+  pwaAppleTouchIconUrl?: string;
   hasCustomPwaIcon?: boolean;
   pwaIconUpdatedAt?: string;
   pwaThemeColor?: string;
