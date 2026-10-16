@@ -263,7 +263,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
                     src={product.mainImage.trim()}
                     alt={`${product.name} - Model ${product.modelNumber}`}
                     onClick={handleOpenDetail}
-                    className="w-full h-full max-h-full max-w-full object-contain relative z-10 transition-transform duration-500 ease-out group-hover/stage:scale-105 cursor-pointer drop-shadow-[0_12px_24px_rgba(0,0,0,0.85)]"
+                    className="w-full h-full max-h-full max-w-full object-contain rounded-[15%] relative z-10 transition-transform duration-500 ease-out group-hover/stage:scale-105 cursor-pointer drop-shadow-[0_12px_24px_rgba(0,0,0,0.85)]"
                     loading="eager"
                   />
                 ) : (
@@ -363,7 +363,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
                           <img
                             src={item.product.mainImage.trim()}
                             alt={item.product.modelNumber}
-                            className="w-full h-full object-contain"
+                            className="w-full h-full object-contain rounded-[15%]"
                           />
                         ) : (
                           <Package className="w-3.5 h-3.5 text-slate-500" />
