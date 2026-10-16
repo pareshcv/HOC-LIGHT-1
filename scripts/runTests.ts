@@ -6,6 +6,8 @@ import {
   resolveHostingerDeploymentId,
   resolveHostingerPersistentUploadsDir
 } from '../server/uploadStorageUtils';
+import { safeSettingsValue } from '../src/utils/safeSettingsValue';
+import { addDeletedCustomerIds, filterDeletedCustomerRecords } from '../server/customerDeletionUtils';
 
 interface TestSummary {
   name: string;
@@ -57,6 +59,24 @@ async function runAllTests() {
   const dbPath = path.join(rootDir, 'data', 'hoc_database.json');
   const uploadsDir = path.join(rootDir, 'data', 'uploads');
   const backupsDir = path.join(rootDir, 'data', 'backups');
+
+  console.log('▶ SUITE 0: Recent Regression Guards');
+  test('settings Save safely trims text and preserves legacy non-string values', () => {
+    const logoUrl = '  /uploads/hoc_logo.png  ';
+    const legacyValue = { value: 'preserve' };
+    assert.strictEqual(safeSettingsValue(logoUrl), '/uploads/hoc_logo.png');
+    assert.strictEqual(safeSettingsValue(legacyValue), legacyValue);
+    assert.strictEqual(safeSettingsValue(null), '');
+  });
+  test('deleted customer IDs remain tombstoned across JSON and relational merges', () => {
+    const deletedIds = addDeletedCustomerIds(['customer-1'], ['customer-2', 'customer-1']);
+    const mergedRecords = filterDeletedCustomerRecords(
+      [{ id: 'customer-1', source: 'snapshot' }, { id: 'customer-2', source: 'mysql' }, { id: 'customer-live', source: 'mysql' }],
+      deletedIds
+    );
+    assert.deepStrictEqual(mergedRecords.map(customer => customer.id), ['customer-live']);
+    assert.deepStrictEqual(deletedIds, ['customer-1', 'customer-2']);
+  });
 
   console.log('▶ SUITE 1: Filesystem & Directory Structure Integrity');
   test('Hostinger versioned deployment resolves uploads outside the version folder', () => {
