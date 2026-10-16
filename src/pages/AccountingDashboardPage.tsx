@@ -1861,6 +1861,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         isRejected: false
                       }]
                 }
+                showQuotedPrice
                 terms={inquiryPiNotes || selectedInquiryForPi.inquiryPiInstructions}
               />
 
@@ -1954,6 +1955,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 time={selectedOrderForPi.time}
                 statusBadge={selectedOrderForPi.piStatus || 'PI IN PROGRESS'}
                 items={selectedOrderForPi.items || []}
+                showQuotedPrice
                 terms={accountingMessage || selectedOrderForPi.piInstructions}
               />
 
@@ -3104,6 +3106,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                       items={inspectingOrder.items || []}
                       isSkdOrder={isSkdModal}
                       title="Products Ordered & Detailed Quantity Matrix"
+                      showQuotedPrice
                     />
                   );
                 })()}
