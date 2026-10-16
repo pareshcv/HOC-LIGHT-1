@@ -898,14 +898,34 @@ function findSalesRepForMember(db: any, member: any): any | undefined {
 
 function syncSalesRepNameReferences(db: any, rep: any): void {
   const repId = String(rep?.id || '');
+  const linkedMember = findMemberForSalesRep(db, rep);
+  const repIds = new Set([
+    repId,
+    repId ? `member-${repId}` : '',
+    repId.replace(/^member-/, ''),
+    linkedMember?.id,
+    linkedMember?.memberId,
+    rep?.employeeId
+  ].map(value => String(value || '').trim()).filter(Boolean));
+  const repMobiles = new Set([
+    normalizeMobile(String(rep?.mobile || '')),
+    normalizeMobile(String(linkedMember?.mobile || ''))
+  ].filter(value => value.length === 10));
+  const belongsToRep = (value: unknown) => {
+    const reference = String(value || '').trim();
+    return repIds.has(reference) ||
+      repIds.has(reference.replace(/^member-/, '')) ||
+      repMobiles.has(normalizeMobile(reference));
+  };
+
   for (const order of db.orders || []) {
-    if (String(order.salesRepId || '') === repId) order.salesRepName = rep.name;
+    if (belongsToRep(order.salesRepId)) order.salesRepName = rep.name;
   }
   for (const enquiry of db.enquiries || []) {
-    if (String(enquiry.salesRepId || '') === repId) enquiry.salesRepName = rep.name;
+    if (belongsToRep(enquiry.salesRepId)) enquiry.salesRepName = rep.name;
   }
   for (const customer of db.customers || []) {
-    if (String(customer.assignedSalesRepId || '') === repId) customer.assignedSalesRepName = rep.name;
+    if (belongsToRep(customer.assignedSalesRepId)) customer.assignedSalesRepName = rep.name;
   }
 }
 
@@ -2754,7 +2774,8 @@ export function createCrmRouter(
         r.id === customer.assignedSalesRepId || 
         normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
       );
-      const isRepInactive = Boolean(assignedRep && assignedRep.status === 'inactive');
+      const assignedMember = assignedRep ? findMemberForSalesRep(db, assignedRep) : undefined;
+      const isRepInactive = Boolean(assignedRep && (assignedMember?.status || assignedRep.status) === 'inactive');
 
       return res.json({ 
         valid: true, 
@@ -2768,11 +2789,11 @@ export function createCrmRouter(
         },
         assignedRep: assignedRep ? {
           id: assignedRep.id,
-          name: assignedRep.name,
-          employeeId: assignedRep.employeeId,
-          mobile: assignedRep.mobile,
+          name: assignedMember?.name || assignedRep.name,
+          employeeId: assignedMember?.memberId || assignedRep.employeeId,
+          mobile: assignedMember?.mobile || assignedRep.mobile,
           whatsappNumber: assignedRep.whatsappNumber,
-          status: assignedRep.status
+          status: assignedMember?.status || assignedRep.status
         } : null,
         isRepInactive
       });
@@ -2789,12 +2810,19 @@ export function createCrmRouter(
         (r.email && r.email.toLowerCase() === id.toLowerCase())
       );
       if (rep && rep.status !== 'inactive') {
+        const linkedMember = findMemberForSalesRep(db, rep);
         return res.json({ 
           valid: true, 
           rep: { 
             id: rep.id, 
-            name: rep.name, 
-            status: rep.status 
+            name: linkedMember?.name || rep.name,
+            employeeId: linkedMember?.memberId || rep.employeeId,
+            mobile: linkedMember?.mobile || rep.mobile,
+            email: linkedMember?.email || rep.email,
+            city: rep.city,
+            photoUrl: linkedMember?.photoUrl || rep.photoUrl,
+            avatarUrl: linkedMember?.avatarUrl || rep.avatarUrl,
+            status: linkedMember?.status || rep.status
           } 
         });
       }
@@ -2832,7 +2860,45 @@ export function createCrmRouter(
       if (member.status === 'inactive') {
         return res.json({ valid: false, reason: 'member_deactivated' });
       }
-      return res.json({ valid: true, member });
+      const linkedRep = member.role === 'SALES_REPRESENTATIVE'
+        ? findSalesRepForMember(db, member)
+        : undefined;
+      return res.json({
+        valid: true,
+        member: {
+          id: member.id,
+          memberId: member.memberId,
+          name: member.name,
+          role: member.role,
+          mobile: member.mobile,
+          email: member.email,
+          department: member.department,
+          photoUrl: member.photoUrl,
+          avatarUrl: member.avatarUrl,
+          status: member.status,
+          canPlaceDirectFactoryOrder: member.canPlaceDirectFactoryOrder,
+          canPlaceCustomOrder: member.canPlaceCustomOrder,
+          canViewOrderHistoryTimeline: member.canViewOrderHistoryTimeline,
+          canEditOrders: member.canEditOrders,
+          monthlyTarget: (member as any).monthlyTarget,
+          monthlyInquiryTarget: (member as any).monthlyInquiryTarget,
+          monthlyOrderTarget: (member as any).monthlyOrderTarget,
+          monthlyAmountTarget: (member as any).monthlyAmountTarget
+        },
+        salesRep: linkedRep ? {
+          id: linkedRep.id,
+          name: member.name || linkedRep.name,
+          employeeId: member.memberId || linkedRep.employeeId,
+          mobile: member.mobile || linkedRep.mobile,
+          email: member.email || linkedRep.email,
+          city: linkedRep.city,
+          photoUrl: member.photoUrl || linkedRep.photoUrl,
+          avatarUrl: member.avatarUrl || linkedRep.avatarUrl,
+          status: member.status || linkedRep.status,
+          canPlaceDirectFactoryOrder: member.canPlaceDirectFactoryOrder ?? linkedRep.canPlaceDirectFactoryOrder,
+          canPlaceCustomOrder: member.canPlaceCustomOrder ?? linkedRep.canPlaceCustomOrder
+        } : null
+      });
     }
 
     return res.json({ valid: true });

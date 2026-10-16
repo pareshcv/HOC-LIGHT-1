@@ -717,8 +717,57 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
           return false;
         }
         if (data && data.assignedRep) {
-          setAssignedRep(data.assignedRep);
-          localStorage.setItem('hoc_customer_rep', JSON.stringify(data.assignedRep));
+          setAssignedRep((current) => {
+            const updated = { ...(current || {} as SalesRepresentative), ...data.assignedRep } as SalesRepresentative;
+            if (JSON.stringify(current) === JSON.stringify(updated)) return current;
+            const serialized = JSON.stringify(updated);
+            safeLocalStorage.setItem('hoc_customer_rep', serialized);
+            if (safeSessionStorage.getItem('hoc_customer_rep') !== null) {
+              safeSessionStorage.setItem('hoc_customer_rep', serialized);
+            }
+            return updated;
+          });
+        }
+
+        // Refresh role profiles from the same server-side member/rep records used by Admin.
+        // This prevents Sales Rep and customer sessions from displaying stale localStorage names.
+        if (data?.member && memberUser && (
+          data.member.id === memberUser.id || data.member.memberId === memberUser.memberId
+        )) {
+          setMemberUser((current) => {
+            if (!current) return current;
+            const updated = { ...current, ...data.member } as MemberUser;
+            if (JSON.stringify(current) === JSON.stringify(updated)) return current;
+            const serialized = JSON.stringify(updated);
+            safeLocalStorage.setItem('hoc_member_user', serialized);
+            if (safeSessionStorage.getItem('hoc_member_user') !== null) {
+              safeSessionStorage.setItem('hoc_member_user', serialized);
+            }
+            return updated;
+          });
+        }
+
+        const latestRep = data?.salesRep || data?.rep;
+        const latestMemberRepName = data?.member?.role === 'SALES_REPRESENTATIVE'
+          ? data.member.name
+          : undefined;
+        if (salesRepUser && (latestRep || latestMemberRepName)) {
+          setSalesRepUser((current) => {
+            if (!current) return current;
+            const updated = {
+              ...current,
+              ...(latestRep || {}),
+              id: current.id || latestRep?.id,
+              name: latestMemberRepName || latestRep?.name || current.name
+            } as SalesRepresentative;
+            if (JSON.stringify(current) === JSON.stringify(updated)) return current;
+            const serialized = JSON.stringify(updated);
+            safeLocalStorage.setItem('hoc_rep_user', serialized);
+            if (safeSessionStorage.getItem('hoc_rep_user') !== null) {
+              safeSessionStorage.setItem('hoc_rep_user', serialized);
+            }
+            return updated;
+          });
         }
         if (data && data.isRepInactive !== undefined) {
           setIsRepInactive(Boolean(data.isRepInactive || data.assignedRep?.status === 'inactive'));
