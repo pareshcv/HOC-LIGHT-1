@@ -408,7 +408,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     .sort(sortByOldestFirst);
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8" id="admin-dashboard-page">
+    <div className="w-full min-w-0 space-y-8" id="admin-dashboard-page">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
