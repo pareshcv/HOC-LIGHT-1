@@ -47,8 +47,8 @@ html, body, #root {
 
 
 ::selection {
-  background: rgb(223 143 45 / 0.28);
-  color: #f8fafc;
+  background: rgb(37 99 235 / 0.32);
+  color: #0f172a;
 }
 
 /* Subtle motion and a clear keyboard focus state across all dashboards. */
