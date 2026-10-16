@@ -24,6 +24,7 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { formatUniversalItemLine, normalizeSupplyType, SUPPLY_TYPES, DEFAULT_UNITS, SupplyType } from '../utils/universalOrderItemUtils';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 const WhatsAppBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
   <svg className={className} viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
@@ -99,6 +100,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useBodyScrollLock(isOpen || showSlaPriorityPopup);
 
   // Helper to determine exact permission for staff / rep
   const getInitialCustomPermission = () => {
@@ -726,7 +729,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       {/* 2. IDENTICAL FORM MODAL (ACCESSED BOTH FROM FLOATING BUTTON & CART DRAWER) */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/80 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/85 backdrop-blur-md overscroll-contain animate-in fade-in duration-150">
           <div 
             className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full lg:w-[70vw] lg:max-w-[45rem] overflow-hidden border border-slate-200 max-h-[96vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
@@ -755,7 +758,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
             </div>
 
             {/* Modal Body */}
-            <div className="p-2.5 sm:p-4 overflow-y-auto space-y-2.5 sm:space-y-3 flex-1">
+            <div className="p-2.5 sm:p-4 overflow-y-auto overscroll-contain space-y-2.5 sm:space-y-3 flex-1">
               
               {/* Success Notification */}
               {successMessage && (
@@ -1265,28 +1268,28 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
                       {/* Option 1: Send to CRM */}
-                      <div className="min-w-0 flex items-stretch rounded-2xl overflow-hidden shadow-md border border-slate-700 bg-slate-900">
-                        <label className="w-11 shrink-0 flex flex-col items-center justify-center gap-1 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
+                      <div className="min-w-0 min-h-12 sm:min-h-14 flex items-stretch rounded-2xl overflow-hidden shadow-md border border-slate-700 bg-slate-900">
+                        <label className="w-11 md:w-16 shrink-0 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
                           <input type="checkbox" checked={sendCrmWhatsapp} onChange={(e) => setSendCrmWhatsapp(e.target.checked)} aria-label="Send WhatsApp notification with CRM inquiry" className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
-                          <WhatsAppBrandIcon className="w-4 h-4 text-emerald-700" />
+                          <WhatsAppBrandIcon className="w-4 h-4 md:w-5 md:h-5 text-emerald-700" />
                         </label>
                         <button
                           type="button"
                           disabled={loading || orderRows.every(r => !r.description.trim())}
                           onClick={() => handleSubmitToCrm(sendCrmWhatsapp)}
-                          className="min-w-0 flex-1 py-3 px-2 sm:px-3 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:to-slate-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
+                          className="min-w-0 min-h-12 sm:min-h-14 flex-1 py-2.5 px-2 sm:px-3 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:to-slate-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
                           title="Send to CRM"
                         >
                           <Send className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                          <span className="font-black text-xs text-white truncate">Send to CRM</span>
+                          <span className="font-black text-xs !text-white whitespace-normal break-words leading-tight">Send to CRM</span>
                         </button>
                       </div>
 
                       {/* Option 2: Place Direct Order */}
-                      <div className="min-w-0 flex items-stretch rounded-2xl overflow-hidden shadow-lg shadow-blue-900/30 border border-blue-500/40 bg-blue-700">
-                        <label className="w-11 shrink-0 flex flex-col items-center justify-center gap-1 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
+                      <div className="min-w-0 min-h-12 sm:min-h-14 flex items-stretch rounded-2xl overflow-hidden shadow-lg shadow-blue-900/30 border border-blue-500/40 bg-blue-700">
+                        <label className="w-11 md:w-16 shrink-0 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
                           <input type="checkbox" checked={sendDirectWhatsapp} onChange={(e) => setSendDirectWhatsapp(e.target.checked)} aria-label="Send WhatsApp notification with direct factory order" className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
-                          <WhatsAppBrandIcon className="w-4 h-4 text-emerald-700" />
+                          <WhatsAppBrandIcon className="w-4 h-4 md:w-5 md:h-5 text-emerald-700" />
                         </label>
                         <button
                           type="button"
@@ -1296,11 +1299,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
                               setShowSlaPriorityPopup(true);
                             }
                           }}
-                          className="min-w-0 flex-1 py-3 px-2 sm:px-3 bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-700 hover:from-blue-600 hover:to-indigo-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
+                          className="min-w-0 min-h-12 sm:min-h-14 flex-1 py-2.5 px-2 sm:px-3 bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-700 hover:from-blue-600 hover:to-indigo-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
                           title="Place Direct Order"
                         >
                           <Factory className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                          <span className="font-black text-xs text-white truncate">Place Direct Order</span>
+                          <span className="font-black text-xs !text-white whitespace-normal break-words leading-tight">Place Direct Order</span>
                         </button>
                       </div>
                     </div>

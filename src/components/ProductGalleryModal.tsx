@@ -11,6 +11,7 @@ import {
   RotateCcw,
   Box
 } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 
 interface ProductGalleryModalProps {
   product: (Product | { name?: string; modelNumber?: string; mainImage?: string; images?: string[]; [key: string]: any }) | null;
@@ -44,6 +45,12 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
   const [isSwiping, setIsSwiping] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [isMouseDown, setIsMouseDown] = useState(false);
+  const historyEntryRef = useRef<string | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const isOpen = Boolean(product);
+
+  useBodyScrollLock(isOpen);
 
   // References for gesture tracking & stable zoom states
   const containerRef = useRef<HTMLDivElement>(null);
@@ -76,15 +83,36 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
     resetView();
   }, [product, initialIndex, images.length, resetView]);
 
-  // Lock body scroll while modal is active
+  // Put the gallery above the product page in browser history so mobile Back
+  // closes the image preview before navigating away from the product.
   useEffect(() => {
-    if (product) {
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      document.body.style.overflow = '';
+    if (!isOpen) return;
+    const entryId = `hoc-gallery-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const existingState = window.history.state && typeof window.history.state === 'object'
+      ? window.history.state
+      : {};
+    window.history.pushState({ ...existingState, hocGalleryPreviewId: entryId }, '', window.location.href);
+    historyEntryRef.current = entryId;
+
+    const handlePopState = () => {
+      if (historyEntryRef.current !== entryId) return;
+      historyEntryRef.current = null;
+      onCloseRef.current();
     };
-  }, [product]);
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [isOpen]);
+
+  const closePreview = useCallback(() => {
+    const entryId = historyEntryRef.current;
+    if (entryId && window.history.state?.hocGalleryPreviewId === entryId) {
+      window.history.back();
+      return;
+    }
+    onClose();
+  }, [onClose]);
 
   // Navigate images smoothly
   const goToNext = useCallback(() => {
@@ -163,7 +191,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!product) return;
       if (e.key === 'Escape') {
-        onClose();
+        closePreview();
       } else if (e.key === 'ArrowRight') {
         goToNext();
       } else if (e.key === 'ArrowLeft') {
@@ -175,7 +203,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [product, goToNext, goToPrev, onClose, resetView]);
+  }, [product, goToNext, goToPrev, closePreview, resetView]);
 
   // Mouse wheel zoom (fine smooth desktop zoom)
   const handleWheel = (e: React.WheelEvent) => {
@@ -382,7 +410,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/95 text-white flex flex-col justify-between select-none touch-none animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-lg text-white flex flex-col justify-between select-none touch-none overscroll-contain animate-in fade-in duration-200"
       id="product-gallery-modal"
     >
       {/* 1. Sleek Top Bar: Model Number + Product Full Name + Smooth Zoom Controls + Close */}
@@ -456,7 +484,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={closePreview}
             className="p-2 rounded-xl bg-white/15 hover:bg-white/30 text-white transition-all cursor-pointer active:scale-95 flex items-center gap-1.5"
             title="Close Viewer (Esc)"
             id="gallery-close-btn"
