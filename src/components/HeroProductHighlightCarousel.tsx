@@ -204,19 +204,19 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] h-[300px] bg-amber-500/8 rounded-full blur-[90px] pointer-events-none" />
 
       {/* Main Container - Compact viewport presence: Mobile ~60-75svh, Desktop ~420-480px */}
-      <div className="max-w-6xl mx-auto px-3 sm:px-6 py-3 sm:py-5 relative z-10">
+      <div className="max-w-7xl mx-auto px-1.5 sm:px-6 py-2 sm:py-5 relative z-10">
         
         {/* Featured Product Card with .featured-product-card class */}
         <div 
           key={product.id}
-          className="featured-product-card bg-slate-900/90 rounded-2xl sm:rounded-3xl border border-slate-800/90 shadow-2xl p-3 sm:p-5 transition-all duration-300 relative group"
+          className="featured-product-card bg-slate-900/90 rounded-xl sm:rounded-3xl border border-slate-800/90 shadow-2xl p-1.5 sm:p-5 transition-all duration-300 relative group"
         >
           {/* DESKTOP & TABLET: Horizontal Composition (lg: 65% image, 35% info) */}
           {/* MOBILE: Vertical Compact Hierarchy (< 768px: fits comfortably in 70-80% viewport height) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-center">
             
             {/* 1. PRODUCT IMAGE STAGE (Highest Priority: 65-70% visual prominence) */}
-            <div className="lg:col-span-8 relative aspect-4/3 sm:aspect-16/10 lg:aspect-16/9 h-[220px] sm:h-[280px] lg:h-[340px] w-full bg-slate-950/80 rounded-xl sm:rounded-2xl border border-slate-800/80 overflow-hidden flex items-center justify-center p-3 sm:p-6 shadow-inner group/stage">
+            <div className="lg:col-span-8 relative aspect-4/3 sm:aspect-16/10 lg:aspect-16/9 h-[240px] sm:h-[300px] lg:h-[360px] w-full bg-slate-950/80 rounded-lg sm:rounded-2xl border border-slate-800/80 overflow-hidden flex items-center justify-center p-1 sm:p-3 shadow-inner group/stage">
               
               {/* Radial backdrop accent */}
               <div className="absolute inset-0 bg-radial from-amber-500/10 via-transparent to-transparent opacity-60 pointer-events-none" />
@@ -263,7 +263,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
                     src={product.mainImage.trim()}
                     alt={`${product.name} - Model ${product.modelNumber}`}
                     onClick={handleOpenDetail}
-                    className="max-h-full max-w-full object-contain relative z-10 transition-transform duration-500 ease-out group-hover/stage:scale-105 cursor-pointer drop-shadow-[0_12px_24px_rgba(0,0,0,0.85)]"
+                    className="w-full h-full max-h-full max-w-full object-contain relative z-10 transition-transform duration-500 ease-out group-hover/stage:scale-105 cursor-pointer drop-shadow-[0_12px_24px_rgba(0,0,0,0.85)]"
                     loading="eager"
                   />
                 ) : (
