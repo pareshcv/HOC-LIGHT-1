@@ -402,10 +402,10 @@ export const AdminMemberManagementTab: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="bg-slate-900 text-white p-5 rounded-3xl border border-slate-800 shadow-md flex flex-col gap-4">
-        <div>
+      <div className="bg-slate-900 text-white p-3 sm:p-4 rounded-2xl border border-slate-800 shadow-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
-            <h2 className="text-xl font-black text-white tracking-tight flex items-center gap-2">
+            <h2 className="text-lg sm:text-xl font-black text-white tracking-tight flex items-center gap-2">
               <Users className="w-5 h-5 text-amber-400" />
               <span>Staff & Member Management</span>
             </h2>
@@ -413,13 +413,13 @@ export const AdminMemberManagementTab: React.FC = () => {
               {members.length} Total Accounts
             </span>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-[11px] sm:text-xs text-slate-400 mt-0.5">
             Universal authority for all 6 enterprise roles. Passwords are securely hashed and credentials can be dispatched via WhatsApp.
           </p>
         </div>
 
         {/* Four Action Buttons: All 4 in ONE ROW, Compact, Non-scrollable, Perfectly Centered */}
-        <div className="w-full flex items-center justify-center gap-1.5 sm:gap-2.5 pt-3 border-t border-slate-800/80">
+        <div className="w-full sm:w-auto flex flex-wrap items-center justify-start sm:justify-end gap-2 sm:shrink-0">
           {/* 1. Create New */}
           <button
             type="button"
