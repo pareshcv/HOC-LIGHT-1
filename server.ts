@@ -1828,19 +1828,19 @@ function buildPwaManifest(db: DatabaseSchema) {
     categories: ['business', 'shopping', 'utilities'],
     icons: [
       {
-        src: '/icons/icon-192.png',
+        src: db.settings?.pwaAppIcon192Url || '/icons/icon-192.png',
         sizes: '192x192',
         type: 'image/png',
         purpose: 'any'
       },
       {
-        src: '/icons/icon-512.png',
+        src: db.settings?.pwaAppIconUrl || '/icons/icon-512.png',
         sizes: '512x512',
         type: 'image/png',
         purpose: 'any'
       },
       {
-        src: '/icons/icon-maskable.png',
+        src: db.settings?.pwaAppMaskableIconUrl || '/icons/icon-maskable.png',
         sizes: '512x512',
         type: 'image/png',
         purpose: 'maskable'
@@ -1855,63 +1855,63 @@ app.get('/api/settings', (req: Request, res: Response) => {
 });
 
 app.put('/api/settings', requireAdminAuth, async (req: Request, res: Response) => {
-  const db = getDatabase();
-  db.settings = await normalizeSettings({ ...db.settings, ...req.body });
-  saveDatabase(db);
+  try {
+    const db = getDatabase();
+    db.settings = await normalizeSettings({ ...db.settings, ...req.body });
+    saveDatabase(db);
 
-  if (req.body.pwaAppName || req.body.pwaAppShortName || req.body.pwaThemeColor || req.body.pwaBgColor) {
-    try {
-      const manifestData = buildPwaManifest(db);
-      syncManifestFiles(manifestData);
-    } catch (e) {
-      console.warn('Failed to sync manifest files during settings update:', e);
+    if (req.body.pwaAppName || req.body.pwaAppShortName || req.body.pwaThemeColor || req.body.pwaBgColor) {
+      try {
+        const manifestData = buildPwaManifest(db);
+        syncManifestFiles(manifestData);
+      } catch (e) {
+        console.warn('Failed to sync manifest files during settings update:', e);
+      }
     }
+    return res.json(db.settings);
+  } catch (err: any) {
+    console.error('[Settings] Could not persist settings:', err);
+    return res.status(500).json({ success: false, error: 'SETTINGS_SAVE_FAILED', message: err?.message || 'Settings could not be saved.' });
   }
-
-  res.json(db.settings);
 });
 
 // PWA Icon & App Name Customization Endpoint
 app.post('/api/settings/pwa-icon', requireAdminAuth, async (req: Request, res: Response) => {
   try {
-    const { iconBase64, appName, appShortName, resetToDefault } = req.body;
+    const { icon192Base64, icon512Base64, maskableBase64, appleTouchBase64, appName, appShortName, resetToDefault } = req.body;
     const db = getDatabase();
-
-    let sourceBuffer: Buffer | undefined;
-
-    if (resetToDefault) {
-      deleteCustomIconSource();
-      await generatePwaIcons({ resetToDefault: true });
-    } else if (iconBase64 && typeof iconBase64 === 'string' && iconBase64.includes('base64,')) {
-      const base64Data = iconBase64.split(';base64,').pop();
-      if (base64Data) {
-        sourceBuffer = Buffer.from(base64Data, 'base64');
-        await generatePwaIcons({ sourceBuffer, bgColor: '#FFFFFF' });
-      }
-    } else {
-      // Re-use existing custom icon source if present, or default SVG
-      await generatePwaIcons({ bgColor: '#FFFFFF' });
+    const isCustom = !resetToDefault;
+    if (isCustom && (![icon192Base64, icon512Base64, maskableBase64, appleTouchBase64].every(value => typeof value === 'string' && value.startsWith('data:image/png;base64,')))) {
+      return res.status(400).json({ success: false, error: 'INVALID_ICON_SET', message: 'Select an image and generate all required PNG icon sizes before saving.' });
     }
 
-    const isCustom = hasCustomIconSource();
+    const iconUrls = isCustom ? {
+      pwaAppIcon192Url: await saveBase64Image(icon192Base64, 'pwa_icon_192'),
+      pwaAppIconUrl: await saveBase64Image(icon512Base64, 'pwa_icon_512'),
+      pwaAppMaskableIconUrl: await saveBase64Image(maskableBase64, 'pwa_icon_maskable'),
+      pwaAppleTouchIconUrl: await saveBase64Image(appleTouchBase64, 'pwa_icon_apple')
+    } : {
+      pwaAppIcon192Url: '/icons/icon-192.png',
+      pwaAppIconUrl: '/icons/icon-512.png',
+      pwaAppMaskableIconUrl: '/icons/icon-maskable.png',
+      pwaAppleTouchIconUrl: '/apple-touch-icon.png'
+    };
     const nowIso = new Date().toISOString();
     const updatedSettings: WebsiteSettings = {
       ...db.settings,
       pwaAppName: appName !== undefined ? String(appName).trim() : (db.settings.pwaAppName || 'HOC Light • Lacto Enterprise'),
       pwaAppShortName: appShortName !== undefined ? String(appShortName).trim() : (db.settings.pwaAppShortName || 'HOC Light'),
-      pwaAppIconUrl: `/icons/icon-512.png?v=${Date.now()}`,
+      ...iconUrls,
       hasCustomPwaIcon: isCustom,
       pwaIconUpdatedAt: nowIso
     };
 
     db.settings = updatedSettings;
     saveDatabase(db);
-
-    // Sync static manifest.json on disk to both public/ and dist/
     const manifestData = buildPwaManifest(db);
     syncManifestFiles(manifestData);
 
-    console.log(`[PWA] Generated icons & updated settings for App Name: "${updatedSettings.pwaAppName}" (custom: ${isCustom})`);
+    console.log(`[PWA] Saved durable icon set & updated settings for App Name: "${updatedSettings.pwaAppName}" (custom: ${isCustom})`);
 
     return res.json({
       success: true,
@@ -1919,8 +1919,8 @@ app.post('/api/settings/pwa-icon', requireAdminAuth, async (req: Request, res: R
       settings: updatedSettings
     });
   } catch (err: any) {
-    console.error('Error generating PWA icons:', err);
-    return res.status(500).json({ error: 'Failed to generate PWA icons', details: err?.message });
+    console.error('Error saving PWA icons:', err);
+    return res.status(500).json({ success: false, error: 'PWA_ICON_SAVE_FAILED', message: err?.message || 'Failed to save app icons.' });
   }
 });
 
@@ -2449,6 +2449,15 @@ app.get('/sw.js', (req: Request, res: Response) => {
 app.use(['/icons', '/apple-touch-icon.png', '/favicon-32x32.png', '/favicon-16x16.png'], (req: Request, res: Response, next: NextFunction) => {
   res.setHeader('Cache-Control', 'no-cache, must-revalidate, max-age=0');
   next();
+});
+
+app.get('/apple-touch-icon.png', (req: Request, res: Response, next: NextFunction) => {
+  const settings = getDatabase().settings;
+  const iconUrl = settings?.hasCustomPwaIcon ? settings.pwaAppleTouchIconUrl : undefined;
+  if (typeof iconUrl === 'string' && (iconUrl.startsWith('/uploads/') || isR2Url(iconUrl))) {
+    return res.redirect(302, iconUrl);
+  }
+  return next();
 });
 
 app.use(express.static(path.join(process.cwd(), 'public'), {
