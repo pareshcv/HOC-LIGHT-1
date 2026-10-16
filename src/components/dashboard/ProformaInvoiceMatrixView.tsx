@@ -33,6 +33,7 @@ export interface ProformaInvoiceMatrixViewProps {
   piFileUrl?: string;
   piFileName?: string;
   compact?: boolean;
+  showQuotedPrice?: boolean;
 }
 
 export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps> = ({
@@ -50,7 +51,8 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
   terms,
   piFileUrl,
   piFileName,
-  compact = false
+  compact = false,
+  showQuotedPrice = false
 }) => {
   const { openDocumentViewer } = useDocumentViewer();
   // Separate active and rejected items
@@ -133,6 +135,7 @@ export const ProformaInvoiceMatrixView: React.FC<ProformaInvoiceMatrixViewProps>
           title={title || "Product Item Matrix"}
           showTitleHeader={true}
           maxHeightClass="max-h-80 sm:max-h-96"
+          showQuotedPrice={showQuotedPrice}
         />
       </div>
 
