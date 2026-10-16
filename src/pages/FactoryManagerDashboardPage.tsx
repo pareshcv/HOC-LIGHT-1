@@ -1090,7 +1090,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   onChange={(e) => setRoutingNotes(e.target.value)}
                   placeholder="Enter specific instructions, priority delivery timeline, or floor notes for this order..."
                   rows={2}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-hidden"
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-hidden"
                 />
               </div>
             </div>
