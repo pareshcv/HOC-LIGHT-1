@@ -878,12 +878,10 @@ function findMemberForSalesRep(db: any, rep: any): any | undefined {
   const repId = String(rep?.id || '');
   const repEmployeeId = String(rep?.employeeId || '').trim().toLowerCase();
   const repMobile = normalizeMobile(String(rep?.mobile || ''));
-  const repEmail = String(rep?.email || '').trim().toLowerCase();
   return (db.members || []).find((member: any) => member.role === 'SALES_REPRESENTATIVE' && (
     member.id === repId || member.id === `member-${repId}` ||
     (repEmployeeId && String(member.memberId || '').trim().toLowerCase() === repEmployeeId) ||
-    (repMobile && normalizeMobile(String(member.mobile || '')) === repMobile) ||
-    (repEmail && String(member.email || '').trim().toLowerCase() === repEmail)
+    (repMobile && normalizeMobile(String(member.mobile || '')) === repMobile)
   ));
 }
 
@@ -891,12 +889,10 @@ function findSalesRepForMember(db: any, member: any): any | undefined {
   const memberId = String(member?.id || '');
   const employeeId = String(member?.memberId || '').trim().toLowerCase();
   const mobile = normalizeMobile(String(member?.mobile || ''));
-  const email = String(member?.email || '').trim().toLowerCase();
   return (db.salesReps || []).find((rep: any) => (
     rep.id === memberId || rep.id === memberId.replace(/^member-/, '') ||
     (employeeId && String(rep.employeeId || '').trim().toLowerCase() === employeeId) ||
-    (mobile && normalizeMobile(String(rep.mobile || '')) === mobile) ||
-    (email && String(rep.email || '').trim().toLowerCase() === email)
+    (mobile && normalizeMobile(String(rep.mobile || '')) === mobile)
   ));
 }
 
