@@ -352,6 +352,52 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
+    // Additive HOC Lighting Simulator schema. Existing catalogue, CRM and order
+    // tables are intentionally untouched by this feature migration.
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS hoc_lighting_simulators (
+        id VARCHAR(36) PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        description TEXT NOT NULL,
+        button_names LONGTEXT NOT NULL,
+        click_sound TINYINT(1) NOT NULL DEFAULT 0,
+        is_published TINYINT(1) NOT NULL DEFAULT 0,
+        is_archived TINYINT(1) NOT NULL DEFAULT 0,
+        display_order INT NOT NULL DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_hoc_simulator_visible (is_published, is_archived, display_order)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS hoc_lighting_simulator_scenes (
+        simulator_id VARCHAR(36) NOT NULL,
+        scene_number TINYINT UNSIGNED NOT NULL,
+        track_on TINYINT(1) NOT NULL,
+        cob_on TINYINT(1) NOT NULL,
+        strip_on TINYINT(1) NOT NULL,
+        image_url TEXT,
+        image_mime VARCHAR(32),
+        image_width INT UNSIGNED,
+        image_height INT UNSIGNED,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (simulator_id, scene_number),
+        INDEX idx_hoc_simulator_scene_number (scene_number)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS hoc_lighting_simulator_settings (
+        setting_key VARCHAR(64) PRIMARY KEY,
+        setting_value VARCHAR(255) NOT NULL,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+    await connection.query(
+      `INSERT IGNORE INTO hoc_lighting_simulator_settings (setting_key, setting_value) VALUES ('master_visible', '0')`
+    );
+
       connection.release();
       pool = tempPool;
       lastErrorMsg = null;
@@ -1980,5 +2026,6 @@ export async function runMySQLReconciliationDiagnostic(localDb?: any): Promise<R
     };
   }
 }
+
 
 

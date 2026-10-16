@@ -12,6 +12,8 @@ import { ensureDefaultBrochureExists } from './server/brochureGenerator';
 import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken } from './server/crmServer';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
+import { validateSceneImageDataUrl } from './server/lightingSimulatorUtils';
+import { LIGHTING_SCENES } from './src/utils/lightingSimulator';
 import { 
   pullDatabaseFromFirestore, 
   pushDatabaseToFirestore, 
@@ -191,6 +193,306 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
 
   return next();
 }
+
+function requireMainAdminAuth(req: Request, res: Response, next: NextFunction) {
+  return requireAdminAuth(req, res, () => {
+    const authHeader = req.headers.authorization;
+    const token = authHeader?.startsWith('Bearer ')
+      ? authHeader.substring(7).trim()
+      : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
+    const session = activeSessions.get(token);
+    if (!session || !['MAIN_ADMIN', 'admin'].includes(String(session.role || ''))) {
+      return res.status(403).json({ error: 'FORBIDDEN', message: 'Only the main administrator can manage HOC Lighting Simulators.' });
+    }
+    return next();
+  });
+}
+
+// HOC Lighting Simulator APIs. Simulator configuration is stored only in the
+// dedicated MySQL tables; no deployment-local JSON or default scene data is read.
+function simulatorSceneFromRow(row: any) {
+  return {
+    sceneNumber: Number(row.scene_number),
+    trackOn: Number(row.track_on) === 1,
+    cobOn: Number(row.cob_on) === 1,
+    stripOn: Number(row.strip_on) === 1,
+    imageUrl: row.image_url || '',
+    imageMime: row.image_mime || '',
+    imageWidth: Number(row.image_width) || 0,
+    imageHeight: Number(row.image_height) || 0,
+  };
+}
+
+function simulatorFromRows(row: any, sceneRows: any[]) {
+  let buttonNames: any = {};
+  try { buttonNames = JSON.parse(String(row.button_names || '{}')); } catch { buttonNames = {}; }
+  return {
+    id: String(row.id),
+    name: String(row.name || ''),
+    description: String(row.description || ''),
+    buttonNames: {
+      track: String(buttonNames.track || 'Track'),
+      cob: String(buttonNames.cob || 'COB'),
+      strip: String(buttonNames.strip || 'Strip'),
+    },
+    clickSound: Number(row.click_sound) === 1,
+    isPublished: Number(row.is_published) === 1,
+    isArchived: Number(row.is_archived) === 1,
+    displayOrder: Number(row.display_order) || 0,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    scenes: sceneRows.filter(scene => String(scene.simulator_id) === String(row.id)).map(simulatorSceneFromRow),
+  };
+}
+
+function simulatorHasEightValidScenes(sceneRows: any[]): boolean {
+  if (sceneRows.length !== 8) return false;
+  return LIGHTING_SCENES.every(definition => {
+    const row = sceneRows.find(scene => Number(scene.scene_number) === definition.sceneNumber);
+    return Boolean(row && Number(row.track_on) === Number(definition.trackOn) &&
+      Number(row.cob_on) === Number(definition.cobOn) && Number(row.strip_on) === Number(definition.stripOn) &&
+      row.image_url && ['image/jpeg', 'image/png', 'image/webp'].includes(String(row.image_mime)) &&
+      Number(row.image_width) >= 640 && Number(row.image_height) >= 360 &&
+      Math.abs(Number(row.image_width) / Number(row.image_height) - 16 / 9) < 0.01);
+  });
+}
+
+function validSimulatorId(id: string): boolean {
+  return /^[a-f0-9-]{36}$/i.test(id);
+}
+
+async function getSimulatorRows(pool: any) {
+  const [simulatorRows]: any = await pool.query(
+    'SELECT * FROM hoc_lighting_simulators ORDER BY display_order ASC, created_at ASC'
+  );
+  const rows = Array.isArray(simulatorRows) ? simulatorRows : [];
+  const ids = rows.map((row: any) => String(row.id));
+  let sceneRows: any[] = [];
+  if (ids.length) {
+    const placeholders = ids.map(() => '?').join(',');
+    const [loadedScenes]: any = await pool.query(
+      `SELECT * FROM hoc_lighting_simulator_scenes WHERE simulator_id IN (${placeholders}) ORDER BY simulator_id, scene_number`, ids
+    );
+    sceneRows = Array.isArray(loadedScenes) ? loadedScenes : [];
+  }
+  return rows.map((row: any) => simulatorFromRows(row, sceneRows));
+}
+
+app.get('/api/lighting-simulators', async (_req: Request, res: Response) => {
+  try {
+    const pool = await initMySQLPool();
+    if (!pool) return res.status(503).json({ success: false, error: 'MYSQL_UNAVAILABLE', message: 'Simulator data requires the configured MySQL database.' });
+    const [settingRows]: any = await pool.query("SELECT setting_value FROM hoc_lighting_simulator_settings WHERE setting_key = 'master_visible' LIMIT 1");
+    const visible = String(settingRows?.[0]?.setting_value || '0') === '1';
+    if (!visible) return res.json({ success: true, visible: false, simulators: [] });
+    const simulators = await getSimulatorRows(pool);
+    const published = simulators.filter((item: any) => item.isPublished && !item.isArchived && simulatorHasEightValidScenes(item.scenes));
+    return res.json({ success: true, visible: true, simulators: published });
+  } catch (error: any) {
+    console.error('[Lighting Simulator] Public read failed:', error?.message || error);
+    return res.status(503).json({ success: false, error: 'SIMULATOR_READ_FAILED', message: 'Lighting Simulator is temporarily unavailable.' });
+  }
+});
+
+app.get('/api/admin/lighting-simulators', requireMainAdminAuth, async (_req: Request, res: Response) => {
+  try {
+    const pool = await initMySQLPool();
+    if (!pool) return res.status(503).json({ success: false, error: 'MYSQL_UNAVAILABLE', message: 'Simulator administration requires the configured MySQL database.' });
+    const [settingRows]: any = await pool.query("SELECT setting_value FROM hoc_lighting_simulator_settings WHERE setting_key = 'master_visible' LIMIT 1");
+    return res.json({ success: true, masterVisible: String(settingRows?.[0]?.setting_value || '0') === '1', simulators: await getSimulatorRows(pool) });
+  } catch (error: any) {
+    console.error('[Lighting Simulator] Admin read failed:', error?.message || error);
+    return res.status(503).json({ success: false, error: 'SIMULATOR_READ_FAILED', message: 'Could not load simulator settings from MySQL.' });
+  }
+});
+
+app.put('/api/admin/lighting-simulators/visibility', requireMainAdminAuth, async (req: Request, res: Response) => {
+  try {
+    if (typeof req.body?.visible !== 'boolean') return res.status(400).json({ success: false, error: 'INVALID_VALUE', message: 'visible must be true or false.' });
+    const pool = await initMySQLPool();
+    if (!pool) return res.status(503).json({ success: false, error: 'MYSQL_UNAVAILABLE', message: 'MySQL is unavailable; visibility was not changed.' });
+    await pool.execute(
+      `INSERT INTO hoc_lighting_simulator_settings (setting_key, setting_value) VALUES ('master_visible', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
+      [req.body.visible ? '1' : '0']
+    );
+    return res.json({ success: true, visible: req.body.visible });
+  } catch (error: any) {
+    console.error('[Lighting Simulator] Visibility save failed:', error?.message || error);
+    return res.status(503).json({ success: false, error: 'SIMULATOR_SAVE_FAILED', message: 'MySQL did not confirm the visibility change.' });
+  }
+});
+
+app.post('/api/admin/lighting-simulators', requireMainAdminAuth, async (req: Request, res: Response) => {
+  const name = String(req.body?.name || '').trim();
+  const description = String(req.body?.description || '').trim();
+  if (!name || name.length > 100 || description.length > 1000) return res.status(400).json({ success: false, error: 'INVALID_SIMULATOR', message: 'Enter a name up to 100 characters and description up to 1,000 characters.' });
+  try {
+    const pool = await initMySQLPool();
+    if (!pool) return res.status(503).json({ success: false, error: 'MYSQL_UNAVAILABLE', message: 'MySQL is unavailable; simulator was not created.' });
+    const id = crypto.randomUUID();
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      await connection.execute(
+        'INSERT INTO hoc_lighting_simulators (id, name, description, button_names) VALUES (?, ?, ?, ?)',
+        [id, name, description, JSON.stringify({ track: 'Track', cob: 'COB', strip: 'Strip' })]
+      );
+      for (const scene of LIGHTING_SCENES) {
+        await connection.execute(
+          'INSERT INTO hoc_lighting_simulator_scenes (simulator_id, scene_number, track_on, cob_on, strip_on) VALUES (?, ?, ?, ?, ?)',
+          [id, scene.sceneNumber, Number(scene.trackOn), Number(scene.cobOn), Number(scene.stripOn)]
+        );
+      }
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback();
+      throw error;
+    } finally { connection.release(); }
+    const simulators = await getSimulatorRows(pool);
+    return res.status(201).json({ success: true, simulator: simulators.find((item: any) => item.id === id) });
+  } catch (error: any) {
+    console.error('[Lighting Simulator] Create failed:', error?.message || error);
+    return res.status(503).json({ success: false, error: 'SIMULATOR_SAVE_FAILED', message: 'MySQL did not confirm creating this simulator.' });
+  }
+});
+
+app.put('/api/admin/lighting-simulators/reorder', requireMainAdminAuth, async (req: Request, res: Response) => {
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || ids.some((id: unknown) => typeof id !== 'string' || !validSimulatorId(id))) return res.status(400).json({ success: false, error: 'INVALID_ORDER', message: 'Provide simulator IDs in the new display order.' });
+  try {
+    const pool = await initMySQLPool();
+    if (!pool) return res.status(503).json({ success: false, error: 'MYSQL_UNAVAILABLE', message: 'MySQL is unavailable; order was not changed.' });
+    const connection = await pool.getConnection();
+    try {
+      await connection.beginTransaction();
+      for (let index = 0; index < ids.length; index++) await connection.execute('UPDATE hoc_lighting_simulators SET display_order = ? WHERE id = ?', [index, ids[index]]);
+      await connection.commit();
+    } catch (error) { await connection.rollback(); throw error; } finally { connection.release(); }
+    return res.json({ success: true });
+  } catch (error: any) {
+    console.error('[Lighting Simulator] Reorder failed:', error?.message || error);
+    return res.status(503).json({ success: false, error: 'SIMULATOR_SAVE_FAILED', message: 'MySQL did not confirm the simulator order.' });
+  }
+});
+
+app.post('/api/admin/lighting-simulators/:id/duplicate', requireMainAdminAuth, async (req: Request, res: Response) => {
+  const sourceId = String(req.params.id);
+  const name = String(req.body?.name || '').trim();
+  const includeImages = req.body?.includeImages === true;
+  if (!validSimulatorId(sourceId) || !name || name.length > 100) return res.status(400).json({ success: false, error: 'INVALID_SIMULATOR', message: 'A valid source and new name are required.' });
+  const pool = await initMySQLPool();
+  if (!pool) return res.status(503).json({ success: false, error: 'MYSQL_UNAVAILABLE', message: 'MySQL is unavailable; duplicate was not created.' });
+  const connection = await pool.getConnection();
+  const id = crypto.randomUUID();
+  try {
+    await connection.beginTransaction();
+    const [sources]: any = await connection.execute('SELECT * FROM hoc_lighting_simulators WHERE id = ? AND is_archived = 0 LIMIT 1', [sourceId]);
+    if (!sources?.length) { await connection.rollback(); return res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Simulator not found.' }); }
+    const source = sources[0];
+    await connection.execute(
+      'INSERT INTO hoc_lighting_simulators (id, name, description, button_names, click_sound, display_order) VALUES (?, ?, ?, ?, ?, ?)',
+      [id, name, source.description, source.button_names, source.click_sound, Number(source.display_order) + 1]
+    );
+    const [sourceScenes]: any = await connection.execute('SELECT * FROM hoc_lighting_simulator_scenes WHERE simulator_id = ? ORDER BY scene_number', [sourceId]);
+    for (const scene of sourceScenes || []) await connection.execute(
+      `INSERT INTO hoc_lighting_simulator_scenes (simulator_id, scene_number, track_on, cob_on, strip_on, image_url, image_mime, image_width, image_height)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, scene.scene_number, scene.track_on, scene.cob_on, scene.strip_on, includeImages ? scene.image_url : '', includeImages ? scene.image_mime : null, includeImages ? scene.image_width : null, includeImages ? scene.image_height : null]
+    );
+    await connection.commit();
+    const simulators = await getSimulatorRows(pool);
+    return res.status(201).json({ success: true, simulator: simulators.find((item: any) => item.id === id) });
+  } catch (error: any) {
+    try { await connection.rollback(); } catch {}
+    console.error('[Lighting Simulator] Duplicate failed:', error?.message || error);
+    return res.status(503).json({ success: false, error: 'SIMULATOR_SAVE_FAILED', message: 'MySQL did not confirm the duplicate.' });
+  } finally { connection.release(); }
+});
+
+app.put('/api/admin/lighting-simulators/:id', requireMainAdminAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const body = req.body || {};
+  if (!validSimulatorId(id)) return res.status(400).json({ success: false, error: 'INVALID_SIMULATOR', message: 'Invalid simulator ID.' });
+  const name = body.name === undefined ? undefined : String(body.name).trim();
+  const description = body.description === undefined ? undefined : String(body.description).trim();
+  const labels = body.buttonNames;
+  if ((name !== undefined && (!name || name.length > 100)) || (description !== undefined && description.length > 1000)) return res.status(400).json({ success: false, error: 'INVALID_SIMULATOR', message: 'Name or description is outside its allowed length.' });
+  if (labels !== undefined && (!labels || ['track', 'cob', 'strip'].some(key => typeof labels[key] !== 'string' || !labels[key].trim() || labels[key].trim().length > 32))) return res.status(400).json({ success: false, error: 'INVALID_BUTTON_NAMES', message: 'Enter a name up to 32 characters for each of the three lighting buttons.' });
+  try {
+    const pool = await initMySQLPool();
+    if (!pool) return res.status(503).json({ success: false, error: 'MYSQL_UNAVAILABLE', message: 'MySQL is unavailable; changes were not saved.' });
+    const [existing]: any = await pool.execute('SELECT * FROM hoc_lighting_simulators WHERE id = ? LIMIT 1', [id]);
+    if (!existing?.length) return res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Simulator not found.' });
+    const current = existing[0];
+    const nextPublished = body.isPublished === undefined ? Number(current.is_published) === 1 : body.isPublished === true;
+    if (body.isPublished !== undefined && typeof body.isPublished !== 'boolean') return res.status(400).json({ success: false, error: 'INVALID_PUBLISH_STATE', message: 'isPublished must be true or false.' });
+    if (nextPublished) {
+      const [scenes]: any = await pool.execute('SELECT * FROM hoc_lighting_simulator_scenes WHERE simulator_id = ? ORDER BY scene_number', [id]);
+      if (!simulatorHasEightValidScenes(scenes || [])) return res.status(400).json({ success: false, error: 'INCOMPLETE_SIMULATOR', message: 'Add eight valid 16:9 scene photos before publishing.' });
+    }
+    const updates: string[] = [];
+    const params: any[] = [];
+    if (name !== undefined) { updates.push('name = ?'); params.push(name); }
+    if (description !== undefined) { updates.push('description = ?'); params.push(description); }
+    if (labels !== undefined) { updates.push('button_names = ?'); params.push(JSON.stringify({ track: labels.track.trim(), cob: labels.cob.trim(), strip: labels.strip.trim() })); }
+    if (body.clickSound !== undefined) { if (typeof body.clickSound !== 'boolean') return res.status(400).json({ success: false, error: 'INVALID_SOUND_SETTING', message: 'clickSound must be true or false.' }); updates.push('click_sound = ?'); params.push(Number(body.clickSound)); }
+    if (body.displayOrder !== undefined) { const order = Number(body.displayOrder); if (!Number.isInteger(order) || order < 0 || order > 100000) return res.status(400).json({ success: false, error: 'INVALID_ORDER', message: 'displayOrder must be a non-negative integer.' }); updates.push('display_order = ?'); params.push(order); }
+    if (body.isArchived !== undefined) { if (typeof body.isArchived !== 'boolean') return res.status(400).json({ success: false, error: 'INVALID_ARCHIVE_STATE', message: 'isArchived must be true or false.' }); updates.push('is_archived = ?'); params.push(Number(body.isArchived)); if (body.isArchived) updates.push('is_published = 0'); }
+    if (body.isPublished !== undefined) { updates.push('is_published = ?'); params.push(Number(body.isPublished)); }
+    if (!updates.length) return res.status(400).json({ success: false, error: 'NO_CHANGES', message: 'No valid simulator changes were provided.' });
+    params.push(id);
+    const [result]: any = await pool.execute(`UPDATE hoc_lighting_simulators SET ${updates.join(', ')} WHERE id = ?`, params);
+    if (!result || result.affectedRows !== 1) return res.status(503).json({ success: false, error: 'SIMULATOR_SAVE_FAILED', message: 'MySQL did not confirm saving the simulator.' });
+    const simulators = await getSimulatorRows(pool);
+    return res.json({ success: true, simulator: simulators.find((item: any) => item.id === id) });
+  } catch (error: any) {
+    console.error('[Lighting Simulator] Update failed:', error?.message || error);
+    return res.status(503).json({ success: false, error: 'SIMULATOR_SAVE_FAILED', message: 'MySQL did not confirm saving the simulator.' });
+  }
+});
+
+app.post('/api/admin/lighting-simulators/:id/scenes/:sceneNumber/image', requireMainAdminAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  const sceneNumber = Number(req.params.sceneNumber);
+  if (!validSimulatorId(id) || !Number.isInteger(sceneNumber) || sceneNumber < 1 || sceneNumber > 8) return res.status(400).json({ success: false, error: 'INVALID_SCENE', message: 'Invalid simulator or scene number.' });
+  let data;
+  try {
+    data = validateSceneImageDataUrl(req.body?.dataUrl);
+  } catch (error: any) {
+    return res.status(400).json({ success: false, error: 'INVALID_SCENE_IMAGE', message: error?.message || 'Choose a valid 16:9 JPG, PNG, or WebP photo.' });
+  }
+  try {
+    const pool = await initMySQLPool();
+    if (!pool) return res.status(503).json({ success: false, error: 'MYSQL_UNAVAILABLE', message: 'MySQL is unavailable; the scene image was not linked.' });
+    const [simulators]: any = await pool.execute('SELECT id FROM hoc_lighting_simulators WHERE id = ? AND is_archived = 0 LIMIT 1', [id]);
+    if (!simulators?.length) return res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Simulator not found.' });
+    const imageUrl = await saveBase64Image(req.body.dataUrl, `hoc_sim_${id.slice(0, 8)}_scene_${sceneNumber}`);
+    const [result]: any = await pool.execute(
+      'UPDATE hoc_lighting_simulator_scenes SET image_url = ?, image_mime = ?, image_width = ?, image_height = ? WHERE simulator_id = ? AND scene_number = ?',
+      [imageUrl, data.mime, data.width, data.height, id, sceneNumber]
+    );
+    if (!result || result.affectedRows !== 1) return res.status(503).json({ success: false, error: 'SIMULATOR_SAVE_FAILED', message: 'Photo storage succeeded, but MySQL did not confirm linking the scene image.' });
+    return res.json({ success: true, sceneNumber, imageUrl, mime: data.mime, width: data.width, height: data.height, persistentStorage: true });
+  } catch (error: any) {
+    console.error('[Lighting Simulator] Scene image save failed:', error?.message || error);
+    return res.status(503).json({ success: false, error: 'SCENE_IMAGE_SAVE_FAILED', message: error?.message || 'Could not save the scene image to durable storage and MySQL.' });
+  }
+});
+
+app.post('/api/admin/lighting-simulators/:id/archive', requireMainAdminAuth, async (req: Request, res: Response) => {
+  const id = String(req.params.id);
+  if (!validSimulatorId(id)) return res.status(400).json({ success: false, error: 'INVALID_SIMULATOR', message: 'Invalid simulator ID.' });
+  try {
+    const pool = await initMySQLPool();
+    if (!pool) return res.status(503).json({ success: false, error: 'MYSQL_UNAVAILABLE', message: 'MySQL is unavailable; simulator was not archived.' });
+    const [result]: any = await pool.execute('UPDATE hoc_lighting_simulators SET is_archived = 1, is_published = 0 WHERE id = ?', [id]);
+    if (!result || result.affectedRows !== 1) return res.status(404).json({ success: false, error: 'NOT_FOUND', message: 'Simulator not found.' });
+    return res.json({ success: true, archived: true });
+  } catch (error: any) {
+    console.error('[Lighting Simulator] Archive failed:', error?.message || error);
+    return res.status(503).json({ success: false, error: 'SIMULATOR_SAVE_FAILED', message: 'MySQL did not confirm archiving the simulator.' });
+  }
+});
 
 // Anti-Brute-Force Rate Limiting Firewall on Auth endpoints
 const authRateLimitMap: Record<string, { count: number; firstAttempt: number }> = {};
@@ -2578,4 +2880,5 @@ async function start() {
 }
 
 start();
+
 

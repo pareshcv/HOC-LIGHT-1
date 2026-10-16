@@ -21,7 +21,8 @@ import {
   Boxes,
   Wrench,
   Trash2,
-  Search
+  Search,
+  Lightbulb
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -57,6 +58,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'products', label: 'All Products', icon: Package, badge: products.length },
     { id: 'categories', label: 'Categories', icon: Layers },
     { id: 'enquiries', label: 'WhatsApp Enquiries', icon: MessageSquare, badge: pendingEnquiries > 0 ? pendingEnquiries : undefined },
+    { id: 'lighting_simulator', label: 'HOC Lighting Simulator', icon: Lightbulb },
     { id: 'settings', label: 'Website Settings', icon: Settings },
   ];
 

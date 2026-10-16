@@ -4,6 +4,7 @@ import { ProductCard } from '../components/ProductCard';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { WhyChooseUsSection } from '../components/WhyChooseUsSection';
 import { HeroProductHighlightCarousel } from '../components/HeroProductHighlightCarousel';
+import { LightingSimulatorSection } from '../components/LightingSimulatorSection';
 import { 
   Zap, 
   ShieldCheck, 
@@ -55,6 +56,8 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
           setCurrentView={setCurrentView}
         />
       )}
+
+      <LightingSimulatorSection />
 
       {/* 2. Dual Brand Overview Section (HOC light & Lacto Enterprise) */}
       {Boolean(settings.homeShowDualBrand) && (
