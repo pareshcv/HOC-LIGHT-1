@@ -66,6 +66,11 @@ process.on('unhandledRejection', (reason) => {
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const app = express();
+// Parse JSON/form request bodies before registering API routes. Simulator APIs
+// and other JSON endpoints read req.body, so placing these parsers after the
+// routes makes valid POST/PUT payloads look empty to those handlers.
+app.use(express.json({ limit: '150mb' }));
+app.use(express.urlencoded({ extended: true, limit: '150mb' }));
 let mysqlStartupReady = false;
 interface PersistenceRequestContext {
   writePromises: Promise<boolean>[];
@@ -889,10 +894,6 @@ app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Respo
     return res.status(500).json({ error: 'Server error while processing brochure', details: err?.message });
   }
 });
-
-// JSON & Form body parser with generous 150MB limit
-app.use(express.json({ limit: '150mb' }));
-app.use(express.urlencoded({ extended: true, limit: '150mb' }));
 
 // Serve permanently stored uploaded product images from all candidate folders
 for (const dir of getAllCandidateUploadDirs()) {
