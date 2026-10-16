@@ -10,7 +10,7 @@ export const getProductVisualSvg = (model: string, name: string, category: strin
 
   let bodyColor = '#0f172a';
   let accentColor = '#38bdf8';
-  let glowColor = '#fef08a';
+  let glowColor = '#bae6fd';
 
   if (isDriver) {
     return `data:image/svg+xml;utf8,${encodeURIComponent(`
@@ -24,8 +24,8 @@ export const getProductVisualSvg = (model: string, name: string, category: strin
         </defs>
         <rect width="400" height="300" fill="#f8fafc"/>
         <rect x="70" y="45" width="260" height="210" rx="14" fill="url(#pcb)" stroke="#022c22" stroke-width="3"/>
-        <rect x="90" y="70" width="70" height="70" rx="6" fill="#eab308" stroke="#ca8a04" stroke-width="2"/>
-        <text x="125" y="110" font-family="sans-serif" font-size="11" fill="#713f12" text-anchor="middle" font-weight="bold">TRANS</text>
+        <rect x="90" y="70" width="70" height="70" rx="6" fill="#0ea5e9" stroke="#0369a1" stroke-width="2"/>
+        <text x="125" y="110" font-family="sans-serif" font-size="11" fill="#0c4a6e" text-anchor="middle" font-weight="bold">TRANS</text>
         <rect x="180" y="70" width="40" height="85" rx="4" fill="#0284c7"/>
         <rect x="235" y="70" width="35" height="60" rx="17" fill="#1e293b"/>
         <rect x="280" y="70" width="35" height="60" rx="17" fill="#1e293b"/>
@@ -42,8 +42,8 @@ export const getProductVisualSvg = (model: string, name: string, category: strin
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
         <rect width="400" height="300" fill="#f8fafc"/>
         <circle cx="200" cy="150" r="105" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="6"/>
-        <circle cx="200" cy="150" r="85" fill="#fff" stroke="#f59e0b" stroke-width="12" stroke-dasharray="8 6"/>
-        <circle cx="200" cy="150" r="60" fill="#f8fafc" stroke="#f59e0b" stroke-width="10" stroke-dasharray="8 6"/>
+        <circle cx="200" cy="150" r="85" fill="#fff" stroke="#38bdf8" stroke-width="12" stroke-dasharray="8 6"/>
+        <circle cx="200" cy="150" r="60" fill="#f8fafc" stroke="#38bdf8" stroke-width="10" stroke-dasharray="8 6"/>
         <circle cx="200" cy="150" r="35" fill="#e2e8f0" stroke="#94a3b8" stroke-width="3"/>
         <text x="200" y="154" font-family="sans-serif" font-size="11" fill="#0f172a" text-anchor="middle" font-weight="bold">LED STRIP</text>
       </svg>
@@ -70,16 +70,16 @@ export const getProductVisualSvg = (model: string, name: string, category: strin
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
         <rect width="400" height="300" fill="#f8fafc"/>
         <rect x="60" y="110" width="280" height="80" rx="6" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>
-        <circle cx="100" cy="150" r="16" fill="#0f172a" stroke="#d97706" stroke-width="3"/>
-        <circle cx="100" cy="150" r="7" fill="#fbbf24"/>
-        <circle cx="150" cy="150" r="16" fill="#0f172a" stroke="#d97706" stroke-width="3"/>
-        <circle cx="150" cy="150" r="7" fill="#fbbf24"/>
-        <circle cx="200" cy="150" r="16" fill="#0f172a" stroke="#d97706" stroke-width="3"/>
-        <circle cx="200" cy="150" r="7" fill="#fbbf24"/>
-        <circle cx="250" cy="150" r="16" fill="#0f172a" stroke="#d97706" stroke-width="3"/>
-        <circle cx="250" cy="150" r="7" fill="#fbbf24"/>
-        <circle cx="300" cy="150" r="16" fill="#0f172a" stroke="#d97706" stroke-width="3"/>
-        <circle cx="300" cy="150" r="7" fill="#fbbf24"/>
+        <circle cx="100" cy="150" r="16" fill="#0f172a" stroke="#0284c7" stroke-width="3"/>
+        <circle cx="100" cy="150" r="7" fill="#7dd3fc"/>
+        <circle cx="150" cy="150" r="16" fill="#0f172a" stroke="#0284c7" stroke-width="3"/>
+        <circle cx="150" cy="150" r="7" fill="#7dd3fc"/>
+        <circle cx="200" cy="150" r="16" fill="#0f172a" stroke="#0284c7" stroke-width="3"/>
+        <circle cx="200" cy="150" r="7" fill="#7dd3fc"/>
+        <circle cx="250" cy="150" r="16" fill="#0f172a" stroke="#0284c7" stroke-width="3"/>
+        <circle cx="250" cy="150" r="7" fill="#7dd3fc"/>
+        <circle cx="300" cy="150" r="16" fill="#0f172a" stroke="#0284c7" stroke-width="3"/>
+        <circle cx="300" cy="150" r="7" fill="#7dd3fc"/>
       </svg>
     `)}`;
   }
@@ -90,8 +90,8 @@ export const getProductVisualSvg = (model: string, name: string, category: strin
         <rect width="400" height="300" fill="#f8fafc"/>
         <ellipse cx="200" cy="80" rx="60" ry="20" fill="#334155"/>
         <path d="M 140 80 L 140 210 A 60 20 0 0 0 260 210 L 260 80 Z" fill="#1e293b"/>
-        <ellipse cx="200" cy="210" rx="55" ry="18" fill="#0f172a" stroke="#fbbf24" stroke-width="4"/>
-        <circle cx="200" cy="210" r="18" fill="#f59e0b"/>
+        <ellipse cx="200" cy="210" rx="55" ry="18" fill="#0f172a" stroke="#7dd3fc" stroke-width="4"/>
+        <circle cx="200" cy="210" r="18" fill="#38bdf8"/>
       </svg>
     `)}`;
   }
@@ -101,20 +101,20 @@ export const getProductVisualSvg = (model: string, name: string, category: strin
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="100%" height="100%">
       <defs>
         <radialGradient id="beamGrad" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#fffbeb" />
-          <stop offset="50%" stop-color="#fef08a" stop-opacity="0.8" />
-          <stop offset="100%" stop-color="#ca8a04" stop-opacity="0.3" />
+          <stop offset="0%" stop-color="#eff6ff" />
+          <stop offset="50%" stop-color="#bae6fd" stop-opacity="0.8" />
+          <stop offset="100%" stop-color="#0369a1" stop-opacity="0.3" />
         </radialGradient>
       </defs>
       <rect width="400" height="300" fill="#f8fafc"/>
       <circle cx="200" cy="150" r="105" fill="#ffffff" stroke="#e2e8f0" stroke-width="6"/>
       <circle cx="200" cy="150" r="92" fill="#1e293b" stroke="#334155" stroke-width="4"/>
       <circle cx="200" cy="150" r="70" fill="#0f172a"/>
-      <circle cx="200" cy="150" r="42" fill="url(#beamGrad)" stroke="#eab308" stroke-width="2"/>
-      <circle cx="200" cy="150" r="22" fill="#eab308"/>
+      <circle cx="200" cy="150" r="42" fill="url(#beamGrad)" stroke="#0ea5e9" stroke-width="2"/>
+      <circle cx="200" cy="150" r="22" fill="#0ea5e9"/>
       <!-- clips -->
-      <rect x="80" y="142" width="16" height="16" rx="3" fill="#ea580c"/>
-      <rect x="304" y="142" width="16" height="16" rx="3" fill="#ea580c"/>
+      <rect x="80" y="142" width="16" height="16" rx="3" fill="#2563eb"/>
+      <rect x="304" y="142" width="16" height="16" rx="3" fill="#2563eb"/>
     </svg>
   `)}`;
 };

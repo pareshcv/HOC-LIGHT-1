@@ -1353,8 +1353,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     const stageMap: Record<string, { label: string; count: number; color: string }> = {
       'new_order': { label: 'New Order', count: 0, color: '#3b82f6' },
       'order_confirmed': { label: 'Confirmed', count: 0, color: '#6366f1' },
-      'material_skd': { label: 'Material SKD', count: 0, color: '#f59e0b' },
-      'material_requested': { label: 'Material Requested', count: 0, color: '#d97706' },
+      'material_skd': { label: 'Material SKD', count: 0, color: '#0ea5e9' },
+      'material_requested': { label: 'Material Requested', count: 0, color: '#a855f7' },
       'material_issued': { label: 'Material Issued', count: 0, color: '#06b6d4' },
       'in_production': { label: 'In Production', count: 0, color: '#a855f7' },
       'qc': { label: 'QC Inspection', count: 0, color: '#ec4899' },
