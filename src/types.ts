@@ -699,6 +699,8 @@ export interface OrderItem {
   supplyPrefix?: string;
   quantity: string | number;
   unit?: string;
+  /** Sales/Accounting reference quote; informational only, never used in totals. */
+  quotedPrice?: string;
   notes?: string;
   // Universal Item Attributes
   wattage?: string;
@@ -743,6 +745,8 @@ export interface InquiryItemRow {
   itemType?: 'Finish' | 'SKD' | string;
   quantity: number | string;
   unit?: string;
+  /** Sales/Accounting reference quote; informational only, never used in totals. */
+  quotedPrice?: string;
   // Universal Item Attributes
   wattage?: string;
   shape?: string;
