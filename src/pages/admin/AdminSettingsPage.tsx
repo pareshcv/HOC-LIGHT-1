@@ -36,6 +36,13 @@ import {
 
 export const AdminSettingsPage: React.FC = () => {
   const { settings, updateSettings, updateAdminPassword } = useCatalogue();
+  const getPwaIconStatus = (value: typeof settings): 'active' | 'needs-reupload' | 'default' => {
+    const iconUrls = [value.pwaAppIcon192Url, value.pwaAppIconUrl, value.pwaAppMaskableIconUrl, value.pwaAppleTouchIconUrl];
+    const allIconsArePersistent = iconUrls.every(url => typeof url === 'string' && (url.startsWith('/uploads/') || /^https?:\/\//i.test(url)));
+    if (value.hasCustomPwaIcon && allIconsArePersistent) return 'active';
+    return value.hasCustomPwaIcon ? 'needs-reupload' : 'default';
+  };
+  const [pwaIconStatus, setPwaIconStatus] = useState<'active' | 'needs-reupload' | 'default'>(() => getPwaIconStatus(settings));
 
   // Branding & Logos
   const [hocLogoUrl, setHocLogoUrl] = useState(settings.hocLogoUrl || '');
@@ -227,6 +234,7 @@ export const AdminSettingsPage: React.FC = () => {
     if (settings.pwaAppName) setPwaAppName(settings.pwaAppName);
     if (settings.pwaAppShortName) setPwaAppShortName(settings.pwaAppShortName);
     if (settings.pwaAppIconUrl) setPwaIconPreview(settings.pwaAppIconUrl);
+    setPwaIconStatus(getPwaIconStatus(settings));
     setSubTagline(settings.subTagline || '');
     setHocBrandName(settings.hocBrandName || 'HOC light');
     setHocBrandTagline(settings.hocBrandTagline || 'Finished Lights Division');
@@ -464,8 +472,10 @@ export const AdminSettingsPage: React.FC = () => {
       if (resetToDefault) {
         setPwaIconBase64('');
         setPwaIconPreview(`/icons/icon-512.png?v=${Date.now()}`);
+        setPwaIconStatus('default');
       } else if (data.settings?.pwaAppIconUrl) {
         setPwaIconPreview(data.settings.pwaAppIconUrl);
+        setPwaIconStatus('active');
       }
     } catch (e: any) {
       alert('App icon save failed: ' + e.message);
@@ -1114,9 +1124,13 @@ export const AdminSettingsPage: React.FC = () => {
               <div>
                 <h3 className="font-extrabold text-base text-white flex items-center gap-2">
                   <span>Mobile Application (PWA) &amp; Custom Icon Settings</span>
-                  {settings.hasCustomPwaIcon ? (
+                  {pwaIconStatus === 'active' ? (
                     <span className="px-2 py-0.5 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold rounded-md border border-emerald-500/30">
                       Custom Icon Active
+                    </span>
+                  ) : pwaIconStatus === 'needs-reupload' ? (
+                    <span className="px-2 py-0.5 bg-amber-500/20 text-amber-300 text-[10px] font-bold rounded-md border border-amber-500/30">
+                      Re-upload Required
                     </span>
                   ) : (
                     <span className="px-2 py-0.5 bg-blue-500/20 text-blue-400 text-[10px] font-bold rounded-md border border-blue-500/30">
