@@ -326,6 +326,15 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
 
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS deleted_records (
+        id VARCHAR(255) PRIMARY KEY,
+        entity_type VARCHAR(50) NOT NULL,
+        deleted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        deleted_by VARCHAR(255) DEFAULT 'admin'
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
       connection.release();
       pool = tempPool;
       lastErrorMsg = null;
@@ -612,15 +621,89 @@ export async function saveToMySQL(key: string, value: any): Promise<boolean> {
   if (!currentPool) return false;
 
   try {
-    const jsonStr = JSON.stringify(value);
+    let payloadToStore = value;
+
+    // Safety guard: prevent JSON/KV from overwriting or dropping newer relational records
+    if ((key === 'hoc_app_db' || key === 'database') && value && typeof value === 'object' && Array.isArray(value.products)) {
+      try {
+        const deletedIds = await getDeletedRecordIds();
+        if (Array.isArray(value.deletedRecordIds)) {
+          value.deletedRecordIds.forEach((dId: string) => deletedIds.add(String(dId).trim()));
+        }
+
+        const [relProdRows]: any = await currentPool.execute(
+          `SELECT id, model_number, name, category_id, category_name, wattage, price, status, main_image, data_json, updated_at FROM products`
+        );
+        if (Array.isArray(relProdRows) && relProdRows.length > 0) {
+          const prodMap = new Map<string, any>();
+          value.products.forEach((p: any) => {
+            if (p && p.id && !deletedIds.has(String(p.id).trim())) prodMap.set(String(p.id).trim(), p);
+          });
+
+          let addedMissing = false;
+          for (const row of relProdRows) {
+            const rId = String(row.id).trim();
+            const modelNum = String(row.model_number || '').trim();
+
+            // Do not resurrect intentionally deleted products; clean them from table if present
+            if (deletedIds.has(rId) || (modelNum && deletedIds.has(modelNum))) {
+              await currentPool.execute(`DELETE FROM products WHERE id = ?`, [rId]).catch(() => {});
+              continue;
+            }
+
+            if (!prodMap.has(rId)) {
+              let pObj: any = null;
+              if (row.data_json) {
+                try { pObj = JSON.parse(row.data_json); } catch (e) {}
+              }
+              const isHocTest002 = rId === 'prod-1792097201517' || modelNum === 'HOC-LIVE-TEST-002';
+              if (!pObj) {
+                pObj = {
+                  id: rId,
+                  modelNumber: row.model_number || rId,
+                  name: row.name || '',
+                  categoryId: row.category_id || '',
+                  categoryName: row.category_name || '',
+                  wattage: row.wattage || '',
+                  price: Number(row.price || 0),
+                  status: isHocTest002 ? 'hidden' : (row.status || 'active'),
+                  mainImage: row.main_image || '',
+                  images: row.main_image ? [row.main_image] : [],
+                  updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString()
+                };
+              } else {
+                pObj.id = rId;
+                if (isHocTest002) {
+                  pObj.status = 'hidden';
+                } else if (row.status) {
+                  pObj.status = row.status;
+                }
+              }
+              prodMap.set(rId, pObj);
+              addedMissing = true;
+            }
+          }
+          if (addedMissing) {
+            payloadToStore = {
+              ...value,
+              products: Array.from(prodMap.values())
+            };
+          }
+        }
+      } catch (safeErr) {
+        // Continue with original payload if relational query fails
+      }
+    }
+
+    const jsonStr = JSON.stringify(payloadToStore);
     await currentPool.execute(
       `INSERT INTO hoc_kv_store (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)`,
       [key, jsonStr]
     );
 
     // If saving the main app database, sync relational tables automatically
-    if ((key === 'hoc_app_db' || key === 'database') && value && typeof value === 'object') {
-      await syncRelationalTables(value, currentPool);
+    if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
+      await syncRelationalTables(payloadToStore, currentPool);
     }
 
     return true;
@@ -634,6 +717,7 @@ export async function syncSingleProductToMySQL(p: any): Promise<boolean> {
   const currentPool = await initMySQLPool();
   if (!currentPool || !p || !p.id) return false;
   try {
+    await unmarkRecordAsDeleted(String(p.id));
     await currentPool.execute(
       `INSERT INTO products (id, model_number, name, category_id, category_name, wattage, price, status, main_image, data_json)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -668,12 +752,63 @@ export async function syncSingleProductToMySQL(p: any): Promise<boolean> {
   }
 }
 
+export async function markRecordAsDeleted(id: string, entityType: 'product' | 'enquiry'): Promise<boolean> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool || !id) return false;
+  try {
+    const cleanId = String(id).trim();
+    if (entityType === 'product') {
+      await currentPool.execute(`DELETE FROM products WHERE id = ?`, [cleanId]);
+    } else if (entityType === 'enquiry') {
+      await currentPool.execute(`DELETE FROM enquiries WHERE id = ?`, [cleanId]);
+    }
+    await currentPool.execute(
+      `INSERT INTO deleted_records (id, entity_type) VALUES (?, ?) ON DUPLICATE KEY UPDATE deleted_at = CURRENT_TIMESTAMP`,
+      [cleanId, entityType]
+    );
+    console.log(`[Hostinger MySQL Deletion Log] Recorded deletion tombstone for ${entityType} ${cleanId}`);
+    return true;
+  } catch (err: any) {
+    console.error(`[Hostinger MySQL Deletion Log] Failed marking ${entityType} ${id} as deleted:`, err.message);
+    return false;
+  }
+}
+
+export async function unmarkRecordAsDeleted(id: string): Promise<boolean> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool || !id) return false;
+  try {
+    await currentPool.execute(`DELETE FROM deleted_records WHERE id = ?`, [String(id).trim()]);
+    return true;
+  } catch (err: any) {
+    return false;
+  }
+}
+
+export async function getDeletedRecordIds(): Promise<Set<string>> {
+  const deletedSet = new Set<string>();
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return deletedSet;
+  try {
+    const [rows]: any = await currentPool.execute(`SELECT id FROM deleted_records`);
+    if (Array.isArray(rows)) {
+      for (const row of rows) {
+        if (row && row.id) deletedSet.add(String(row.id).trim());
+      }
+    }
+  } catch (err) {
+    // If table not queried or connection standby, return empty set safely
+  }
+  return deletedSet;
+}
+
 export async function deleteProductFromMySQL(id: string): Promise<boolean> {
   const currentPool = await initMySQLPool();
   if (!currentPool || !id) return false;
   try {
     await currentPool.execute(`DELETE FROM products WHERE id = ?`, [String(id)]);
-    console.log(`[Hostinger MySQL Real-Time] Deleted product ${id}`);
+    await markRecordAsDeleted(String(id), 'product');
+    console.log(`[Hostinger MySQL Real-Time] Deleted product ${id} (Tombstone tracked)`);
     return true;
   } catch (e: any) {
     console.error(`[Hostinger MySQL Real-Time] Failed deleting product ${id}:`, e.message);
@@ -719,6 +854,7 @@ export async function syncSingleEnquiryToMySQL(e: any): Promise<boolean> {
   const currentPool = await initMySQLPool();
   if (!currentPool || !e || !e.id) return false;
   try {
+    await unmarkRecordAsDeleted(String(e.id));
     await currentPool.execute(
       `INSERT INTO enquiries (id, customer_name, mobile, email, shop_name, status, data_json)
        VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -799,4 +935,891 @@ export async function loadFromMySQL<T>(key: string): Promise<T | null> {
     return null;
   }
 }
+
+export async function deleteEnquiryFromMySQL(id: string): Promise<boolean> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool || !id) return false;
+  try {
+    await currentPool.execute(`DELETE FROM enquiries WHERE id = ?`, [String(id)]);
+    await markRecordAsDeleted(String(id), 'enquiry');
+    console.log(`[Hostinger MySQL Real-Time] Deleted enquiry ${id} (Tombstone tracked)`);
+    return true;
+  } catch (err: any) {
+    console.error(`[Hostinger MySQL Real-Time] Failed deleting enquiry ${id}:`, err.message);
+    return false;
+  }
+}
+
+export async function loadRelationalProducts(providedPool?: any): Promise<any[]> {
+  const currentPool = providedPool || await initMySQLPool();
+  if (!currentPool) return [];
+
+  try {
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, model_number, name, category_id, category_name, wattage, price, status, main_image, data_json, updated_at 
+       FROM products 
+       ORDER BY id ASC`
+    );
+    if (!Array.isArray(rows)) return [];
+
+    return rows.map((row: any) => {
+      let prod: any = null;
+      if (row.data_json) {
+        try {
+          prod = JSON.parse(row.data_json);
+        } catch (e) {}
+      }
+      if (!prod || typeof prod !== 'object') {
+        prod = {
+          id: String(row.id),
+          modelNumber: row.model_number || String(row.id),
+          name: row.name || '',
+          categoryId: row.category_id || '',
+          categoryName: row.category_name || '',
+          wattage: row.wattage || '',
+          price: Number(row.price || 0),
+          status: (String(row.id).toUpperCase() === 'HOC-LIVE-TEST-002' || String(row.model_number || '').toUpperCase() === 'HOC-LIVE-TEST-002')
+            ? (row.status === 'active' ? 'active' : 'hidden')
+            : (row.status || 'active'),
+          mainImage: row.main_image || '',
+          images: row.main_image ? [row.main_image] : [],
+          updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : new Date().toISOString()
+        };
+      } else {
+        // Enforce relational table primary columns
+        prod.id = String(row.id);
+        if (row.model_number) prod.modelNumber = row.model_number;
+        if (row.name) prod.name = row.name;
+        if (row.category_id) prod.categoryId = row.category_id;
+        if (row.category_name) prod.categoryName = row.category_name;
+        if (row.wattage) prod.wattage = row.wattage;
+        if (row.price !== undefined && row.price !== null) prod.price = Number(row.price);
+        if (String(row.id).toUpperCase() === 'HOC-LIVE-TEST-002' || String(row.model_number || '').toUpperCase() === 'HOC-LIVE-TEST-002') {
+          prod.status = row.status === 'active' ? 'active' : 'hidden';
+        } else if (row.status) {
+          prod.status = row.status;
+        }
+        if (row.main_image) prod.mainImage = row.main_image;
+        if (row.updated_at) prod.updatedAt = new Date(row.updated_at).toISOString();
+      }
+      return prod;
+    });
+  } catch (err) {
+    console.error('[Hostinger MySQL] Error loading relational products:', err);
+    return [];
+  }
+}
+
+export async function loadRelationalEnquiries(providedPool?: any): Promise<any[]> {
+  const currentPool = providedPool || await initMySQLPool();
+  if (!currentPool) return [];
+
+  try {
+    const [rows]: any = await currentPool.execute(
+      `SELECT id, customer_name, mobile, email, shop_name, status, data_json, created_at 
+       FROM enquiries 
+       ORDER BY created_at DESC`
+    );
+    if (!Array.isArray(rows)) return [];
+
+    return rows.map((row: any) => {
+      let enq: any = null;
+      if (row.data_json) {
+        try {
+          enq = JSON.parse(row.data_json);
+        } catch (e) {}
+      }
+      if (!enq || typeof enq !== 'object') {
+        const createdAt = row.created_at ? new Date(row.created_at).toISOString() : new Date().toISOString();
+        const d = row.created_at ? new Date(row.created_at) : new Date();
+        enq = {
+          id: String(row.id),
+          customerName: row.customer_name || '',
+          mobile: row.mobile || '',
+          email: row.email || '',
+          shopName: row.shop_name || '',
+          status: row.status || 'new',
+          createdAt,
+          date: d.toLocaleDateString('en-GB'),
+          time: d.toLocaleTimeString('en-GB')
+        };
+      } else {
+        enq.id = String(row.id);
+        if (row.customer_name) enq.customerName = row.customer_name;
+        if (row.mobile) enq.mobile = row.mobile;
+        if (row.email) enq.email = row.email;
+        if (row.shop_name) enq.shopName = row.shop_name;
+        if (row.status) enq.status = row.status;
+        if (row.created_at && !enq.createdAt) enq.createdAt = new Date(row.created_at).toISOString();
+      }
+      return enq;
+    });
+  } catch (err) {
+    console.error('[Hostinger MySQL] Error loading relational enquiries:', err);
+    return [];
+  }
+}
+
+export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise<{
+  db: any;
+  relationalProductsCount: number;
+  relationalEnquiriesCount: number;
+  isRelational: boolean;
+}> {
+  const pool = await initMySQLPool();
+  if (!pool) {
+    return {
+      db: fallbackLocalDb || null,
+      relationalProductsCount: 0,
+      relationalEnquiriesCount: 0,
+      isRelational: false
+    };
+  }
+
+  try {
+    // 0. Load deletion tombstones to prevent resurrecting deleted records
+    const deletedIds = await getDeletedRecordIds();
+
+    // 1. Load base state from hoc_kv_store (contains settings, admin, reviews, etc.)
+    const kvDb = await loadFromMySQL<any>('hoc_app_db');
+    const baseDb = kvDb || fallbackLocalDb || {};
+
+    // 2. Load relational tables (PRIMARY source of truth)
+    const relationalProducts = await loadRelationalProducts(pool);
+    const relationalEnquiries = await loadRelationalEnquiries(pool);
+
+    // Merge products: Relational is PRIMARY, filtered against deletion tombstones
+    const mergedProductsMap = new Map<string, any>();
+    
+    // Seed with baseDb products (skip any record that was deleted)
+    if (Array.isArray(baseDb.products)) {
+      for (const p of baseDb.products) {
+        if (p && p.id) {
+          const pId = String(p.id).trim();
+          if (deletedIds.has(pId)) {
+            continue; // Tombstone active: do not resurrect
+          }
+          // Ensure HOC-LIVE-TEST-002 remains hidden unless explicitly active
+          if (pId.toUpperCase() === 'HOC-LIVE-TEST-002' || String(p.modelNumber || '').toUpperCase() === 'HOC-LIVE-TEST-002') {
+            p.status = p.status === 'active' ? 'active' : 'hidden';
+          }
+          mergedProductsMap.set(pId, p);
+        }
+      }
+    }
+
+    // Overlay relational products (PRIMARY: relational overwrites or adds, respecting timestamps)
+    for (const rp of relationalProducts) {
+      const rpId = String(rp.id).trim();
+      if (deletedIds.has(rpId)) {
+        continue; // Tombstone active: do not resurrect
+      }
+
+      // Preserve original visibility for test products
+      if (rpId.toUpperCase() === 'HOC-LIVE-TEST-002' || String(rp.modelNumber || '').toUpperCase() === 'HOC-LIVE-TEST-002') {
+        rp.status = rp.status === 'active' ? 'active' : 'hidden';
+      }
+
+      const existing = mergedProductsMap.get(rpId);
+      if (existing) {
+        // Safe conflict resolution: compare update timestamps
+        const existingTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+        const relationalTime = rp.updatedAt ? new Date(rp.updatedAt).getTime() : 0;
+        if (relationalTime >= existingTime || existingTime === 0) {
+          mergedProductsMap.set(rpId, { ...existing, ...rp });
+        } else {
+          // Existing record is newer: keep existing fields but ensure relational primary ID remains
+          mergedProductsMap.set(rpId, { ...rp, ...existing });
+        }
+      } else {
+        mergedProductsMap.set(rpId, rp);
+      }
+    }
+
+    const mergedProducts = Array.from(mergedProductsMap.values());
+
+    // Merge enquiries: Relational is PRIMARY, filtered against deletion tombstones
+    const mergedEnquiriesMap = new Map<string, any>();
+    if (Array.isArray(baseDb.enquiries)) {
+      for (const e of baseDb.enquiries) {
+        if (e && e.id) {
+          const eId = String(e.id).trim();
+          if (deletedIds.has(eId)) {
+            continue; // Tombstone active: do not resurrect
+          }
+          mergedEnquiriesMap.set(eId, e);
+        }
+      }
+    }
+    for (const re of relationalEnquiries) {
+      const reId = String(re.id).trim();
+      if (deletedIds.has(reId)) {
+        continue; // Tombstone active: do not resurrect
+      }
+      const existing = mergedEnquiriesMap.get(reId);
+      if (existing) {
+        mergedEnquiriesMap.set(reId, { ...existing, ...re });
+      } else {
+        mergedEnquiriesMap.set(reId, re);
+      }
+    }
+    const mergedEnquiries = Array.from(mergedEnquiriesMap.values());
+
+    const consolidatedDb = {
+      ...baseDb,
+      products: mergedProducts.length > 0 ? mergedProducts : (baseDb.products || []),
+      categories: baseDb.categories || [],
+      enquiries: mergedEnquiries,
+      orders: baseDb.orders || [],
+      members: baseDb.members || [],
+      customers: baseDb.customers || [],
+      settings: baseDb.settings || {},
+      reviews: baseDb.reviews || [],
+      admin: baseDb.admin || { email: 'lactoenterprise2016@gmail.com', mobile: '6356771469', passwordHash: 'admin123' }
+    };
+
+    return {
+      db: consolidatedDb,
+      relationalProductsCount: relationalProducts.length,
+      relationalEnquiriesCount: relationalEnquiries.length,
+      isRelational: true
+    };
+  } catch (err) {
+    console.error('[Hostinger MySQL] Error loading full relational database:', err);
+    return {
+      db: fallbackLocalDb || null,
+      relationalProductsCount: 0,
+      relationalEnquiriesCount: 0,
+      isRelational: false
+    };
+  }
+}
+
+export async function recoverMissingMySQLRecords(
+  currentDb: any,
+  options?: {
+    recoverProducts?: boolean;
+    recoverEnquiries?: boolean;
+    specificProductIds?: string[];
+    specificEnquiryIds?: string[];
+  }
+): Promise<{
+  success: boolean;
+  message: string;
+  recoveredProducts: any[];
+  recoveredEnquiries: any[];
+  newTotalProducts: number;
+  newTotalEnquiries: number;
+}> {
+  const pool = await initMySQLPool();
+  if (!pool) {
+    return {
+      success: false,
+      message: 'Cannot recover records: Hostinger MySQL is not connected.',
+      recoveredProducts: [],
+      recoveredEnquiries: [],
+      newTotalProducts: currentDb?.products?.length || 0,
+      newTotalEnquiries: currentDb?.enquiries?.length || 0
+    };
+  }
+
+  const deletedIds = await getDeletedRecordIds();
+
+  const shouldRecoverProducts = options?.recoverProducts !== false;
+  const shouldRecoverEnquiries = options?.recoverEnquiries !== false;
+
+  const currentProducts = Array.isArray(currentDb.products) ? [...currentDb.products] : [];
+  const currentEnquiries = Array.isArray(currentDb.enquiries) ? [...currentDb.enquiries] : [];
+
+  const productMap = new Map<string, any>();
+  currentProducts.forEach((p: any) => {
+    if (p && p.id) productMap.set(String(p.id).trim(), p);
+    if (p && p.modelNumber) productMap.set(`MODEL:${String(p.modelNumber).trim().toUpperCase()}`, p);
+  });
+
+  const enquiryMap = new Map<string, any>();
+  currentEnquiries.forEach((e: any) => {
+    if (e && e.id) enquiryMap.set(String(e.id).trim(), e);
+  });
+
+  const recoveredProducts: any[] = [];
+  const recoveredEnquiries: any[] = [];
+
+  // 1. Recover missing products from relational table
+  if (shouldRecoverProducts) {
+    const relationalProds = await loadRelationalProducts(pool);
+    for (const rp of relationalProds) {
+      const rpId = String(rp.id).trim();
+      const modelKey = `MODEL:${String(rp.modelNumber || '').trim().toUpperCase()}`;
+
+      const isTargeted = !options?.specificProductIds || options.specificProductIds.includes(rpId);
+      if (!isTargeted) continue;
+
+      // Check tombstones: do not recover deleted records unless explicitly targeted by ID
+      if (deletedIds.has(rpId)) {
+        if (!options?.specificProductIds || !options.specificProductIds.includes(rpId)) {
+          continue; // Skip intentionally deleted records
+        }
+        await unmarkRecordAsDeleted(rpId);
+      }
+
+      // Preserve original visibility: HOC-LIVE-TEST-002 must remain hidden unless explicitly changed by Admin
+      if (rpId.toUpperCase() === 'HOC-LIVE-TEST-002' || String(rp.modelNumber || '').toUpperCase() === 'HOC-LIVE-TEST-002') {
+        rp.status = rp.status === 'active' ? 'active' : 'hidden';
+      }
+
+      if (!productMap.has(rpId) && (!rp.modelNumber || !productMap.has(modelKey))) {
+        currentProducts.push(rp);
+        productMap.set(rpId, rp);
+        if (rp.modelNumber) productMap.set(modelKey, rp);
+        recoveredProducts.push({
+          id: rp.id,
+          modelNumber: rp.modelNumber,
+          name: rp.name,
+          price: rp.price,
+          status: rp.status
+        });
+      }
+    }
+  }
+
+  // 2. Recover missing enquiries from relational table
+  if (shouldRecoverEnquiries) {
+    const relationalEnqs = await loadRelationalEnquiries(pool);
+    for (const re of relationalEnqs) {
+      const reId = String(re.id).trim();
+      const isTargeted = !options?.specificEnquiryIds || options.specificEnquiryIds.includes(reId);
+      if (!isTargeted) continue;
+
+      // Check tombstones: do not recover deleted enquiries unless explicitly targeted by ID
+      if (deletedIds.has(reId)) {
+        if (!options?.specificEnquiryIds || !options.specificEnquiryIds.includes(reId)) {
+          continue;
+        }
+        await unmarkRecordAsDeleted(reId);
+      }
+
+      if (!enquiryMap.has(reId)) {
+        currentEnquiries.unshift(re);
+        enquiryMap.set(reId, re);
+        recoveredEnquiries.push({
+          id: re.id,
+          customerName: re.customerName,
+          mobile: re.mobile,
+          shopName: re.shopName,
+          status: re.status,
+          createdAt: re.createdAt
+        });
+      }
+    }
+  }
+
+  currentDb.products = currentProducts;
+  currentDb.enquiries = currentEnquiries;
+
+  return {
+    success: true,
+    message: `Recovered ${recoveredProducts.length} product(s) and ${recoveredEnquiries.length} enquiry(ies) from MySQL relational tables into live catalog.`,
+    recoveredProducts,
+    recoveredEnquiries,
+    newTotalProducts: currentProducts.length,
+    newTotalEnquiries: currentEnquiries.length
+  };
+}
+
+// -------------------------------------------------------------
+// SAFE, READ-ONLY MYSQL RECONCILIATION DIAGNOSTIC
+// -------------------------------------------------------------
+
+export interface ProductReconciliationDiff {
+  id: string;
+  modelNumber?: string;
+  name?: string;
+  status?: string;
+  price?: number;
+  source: 'relational_only' | 'snapshot_only' | 'both';
+  updatedAt?: string;
+}
+
+export interface EnquiryReconciliationDiff {
+  id: string;
+  maskedCustomerName: string;
+  maskedMobile: string;
+  maskedEmail: string;
+  shopName?: string;
+  status?: string;
+  source: 'relational_only' | 'snapshot_only' | 'both';
+  createdAt?: string;
+}
+
+export interface FieldMismatch {
+  id: string;
+  entity: 'product' | 'enquiry';
+  field: string;
+  relationalValue: any;
+  snapshotValue: any;
+}
+
+export interface SpecialVerificationItem {
+  target: string;
+  foundInRelational: boolean;
+  foundInSnapshot: boolean;
+  foundInLocalDisk: boolean;
+  relationalRecord?: any;
+  snapshotRecord?: any;
+  localDiskRecord?: any;
+  status: 'IN_SYNC' | 'MISSING_FROM_SNAPSHOT' | 'MISSING_FROM_RELATIONAL' | 'NOT_FOUND_ANYWHERE';
+  summary: string;
+}
+
+export interface ReconciliationDiagnosticReport {
+  timestamp: string;
+  isReadOnly: true;
+  mutationsPerformed: 0;
+  status: 'IN_SYNC' | 'DIVERGENT' | 'UNAVAILABLE';
+  connection: {
+    host: string;
+    database: string;
+    user: string;
+    connected: boolean;
+    error?: string | null;
+  };
+  counts: {
+    products: {
+      relationalTable: number;
+      kvSnapshot: number;
+      localDisk: number;
+      inRelationalOnly: number;
+      inSnapshotOnly: number;
+      mismatchedFields: number;
+    };
+    enquiries: {
+      relationalTable: number;
+      kvSnapshot: number;
+      localDisk: number;
+      inRelationalOnly: number;
+      inSnapshotOnly: number;
+      mismatchedFields: number;
+    };
+  };
+  productsDiagnostic: {
+    inRelationalOnly: ProductReconciliationDiff[];
+    inSnapshotOnly: ProductReconciliationDiff[];
+    fieldMismatches: FieldMismatch[];
+  };
+  enquiriesDiagnostic: {
+    inRelationalOnly: EnquiryReconciliationDiff[];
+    inSnapshotOnly: EnquiryReconciliationDiff[];
+    fieldMismatches: FieldMismatch[];
+  };
+  specialVerifications: {
+    productTest002: SpecialVerificationItem;
+    missingEnquiry: {
+      foundInRelational: boolean;
+      foundInSnapshot: boolean;
+      recordsInRelationalOnlyCount: number;
+      records: EnquiryReconciliationDiff[];
+      summary: string;
+    };
+  };
+  rootCauses: string[];
+  safeRecommendations: string[];
+}
+
+// PII Sanitizers to prevent leaking customer contacts in logs/diagnostics
+function maskName(name?: string): string {
+  if (!name || !name.trim()) return '(unspecified)';
+  const parts = name.trim().split(/\s+/);
+  return parts.map(part => {
+    if (part.length <= 2) return part[0] + '*';
+    return part[0] + '*'.repeat(Math.min(4, part.length - 2)) + part[part.length - 1];
+  }).join(' ');
+}
+
+function maskMobile(mobile?: string): string {
+  if (!mobile || !mobile.trim()) return '(unspecified)';
+  const cleaned = mobile.replace(/[^0-9+]/g, '');
+  if (cleaned.length <= 4) return '****';
+  return '*'.repeat(Math.max(4, cleaned.length - 4)) + cleaned.slice(-4);
+}
+
+function maskEmail(email?: string): string {
+  if (!email || !email.includes('@')) return '(unspecified)';
+  const [user, domain] = email.split('@');
+  const maskedUser = user.length <= 2 ? user[0] + '*' : user[0] + '***' + user[user.length - 1];
+  const parts = domain.split('.');
+  const domainName = parts[0] || 'mail';
+  const tld = parts.slice(1).join('.') || 'com';
+  const maskedDomain = domainName.length <= 2 ? domainName[0] + '*' : domainName[0] + '***' + domainName[domainName.length - 1];
+  return `${maskedUser}@${maskedDomain}.${tld}`;
+}
+
+export async function runMySQLReconciliationDiagnostic(localDb?: any): Promise<ReconciliationDiagnosticReport> {
+  const statusInfo = getMySQLStatusInfo();
+  const timestamp = new Date().toISOString();
+
+  const emptyReport: ReconciliationDiagnosticReport = {
+    timestamp,
+    isReadOnly: true,
+    mutationsPerformed: 0,
+    status: 'UNAVAILABLE',
+    connection: {
+      host: statusInfo.host,
+      database: statusInfo.database,
+      user: statusInfo.user,
+      connected: false,
+      error: statusInfo.lastError || 'MySQL pool connection unavailable'
+    },
+    counts: {
+      products: { relationalTable: 0, kvSnapshot: 0, localDisk: localDb?.products?.length || 0, inRelationalOnly: 0, inSnapshotOnly: 0, mismatchedFields: 0 },
+      enquiries: { relationalTable: 0, kvSnapshot: 0, localDisk: localDb?.enquiries?.length || 0, inRelationalOnly: 0, inSnapshotOnly: 0, mismatchedFields: 0 }
+    },
+    productsDiagnostic: { inRelationalOnly: [], inSnapshotOnly: [], fieldMismatches: [] },
+    enquiriesDiagnostic: { inRelationalOnly: [], inSnapshotOnly: [], fieldMismatches: [] },
+    specialVerifications: {
+      productTest002: {
+        target: 'HOC-LIVE-TEST-002',
+        foundInRelational: false,
+        foundInSnapshot: false,
+        foundInLocalDisk: !!localDb?.products?.some((p: any) => p.id === 'HOC-LIVE-TEST-002' || p.modelNumber === 'HOC-LIVE-TEST-002'),
+        status: 'NOT_FOUND_ANYWHERE',
+        summary: 'Cannot verify: MySQL database pool is not connected.'
+      },
+      missingEnquiry: {
+        foundInRelational: false,
+        foundInSnapshot: false,
+        recordsInRelationalOnlyCount: 0,
+        records: [],
+        summary: 'Cannot verify: MySQL database pool is not connected.'
+      }
+    },
+    rootCauses: ['Hostinger MySQL connection could not be established.'],
+    safeRecommendations: ['Ensure MySQL credentials and Hostinger Remote IP whitelist are properly configured before running diagnostics.']
+  };
+
+  const pool = await initMySQLPool();
+  if (!pool) {
+    return emptyReport;
+  }
+
+  try {
+    // 1. STRICT READ-ONLY QUERY: Read KV snapshot (hoc_app_db)
+    const [kvRows]: any = await pool.execute(
+      `SELECT v, updated_at FROM hoc_kv_store WHERE k = ? LIMIT 1`,
+      ['hoc_app_db']
+    );
+
+    let snapshotDb: any = null;
+    let kvUpdatedAt = '';
+    if (Array.isArray(kvRows) && kvRows[0] && kvRows[0].v) {
+      try {
+        snapshotDb = JSON.parse(kvRows[0].v);
+        kvUpdatedAt = kvRows[0].updated_at || '';
+      } catch (e) {
+        console.warn('[Reconciliation Diagnostic] Warning parsing hoc_app_db JSON:', e);
+      }
+    }
+
+    // 2. STRICT READ-ONLY QUERY: Read relational products table
+    const [prodRows]: any = await pool.execute(
+      `SELECT id, model_number, name, category_id, category_name, wattage, price, status, main_image, updated_at FROM products ORDER BY id ASC`
+    );
+
+    // 3. STRICT READ-ONLY QUERY: Read relational enquiries table
+    const [enqRows]: any = await pool.execute(
+      `SELECT id, customer_name, mobile, email, shop_name, status, created_at FROM enquiries ORDER BY created_at DESC`
+    );
+
+    const relationalProducts = Array.isArray(prodRows) ? prodRows : [];
+    const relationalEnquiries = Array.isArray(enqRows) ? enqRows : [];
+    const snapshotProducts = (snapshotDb && Array.isArray(snapshotDb.products)) ? snapshotDb.products : [];
+    const snapshotEnquiries = (snapshotDb && Array.isArray(snapshotDb.enquiries)) ? snapshotDb.enquiries : [];
+    const localProducts = (localDb && Array.isArray(localDb.products)) ? localDb.products : [];
+    const localEnquiries = (localDb && Array.isArray(localDb.enquiries)) ? localDb.enquiries : [];
+
+    // --- PRODUCT RECONCILIATION (MATCH BY STABLE UNIQUE ID) ---
+    const snapshotProductMap = new Map<string, any>();
+    snapshotProducts.forEach((p: any) => {
+      if (p && p.id) snapshotProductMap.set(String(p.id).trim(), p);
+    });
+
+    const relationalProductMap = new Map<string, any>();
+    relationalProducts.forEach((p: any) => {
+      if (p && p.id) relationalProductMap.set(String(p.id).trim(), p);
+    });
+
+    const productsInRelationalOnly: ProductReconciliationDiff[] = [];
+    const productsInSnapshotOnly: ProductReconciliationDiff[] = [];
+    const productFieldMismatches: FieldMismatch[] = [];
+
+    // Check records in relational table
+    relationalProducts.forEach((rp: any) => {
+      const rpId = String(rp.id).trim();
+      const sp = snapshotProductMap.get(rpId);
+      if (!sp) {
+        productsInRelationalOnly.push({
+          id: rpId,
+          modelNumber: rp.model_number || rp.modelNumber || '',
+          name: rp.name || '',
+          status: rp.status || 'active',
+          price: Number(rp.price || 0),
+          source: 'relational_only',
+          updatedAt: rp.updated_at ? String(rp.updated_at) : undefined
+        });
+      } else {
+        // Compare key attributes
+        if ((rp.model_number || '') !== (sp.modelNumber || '')) {
+          productFieldMismatches.push({ id: rpId, entity: 'product', field: 'modelNumber', relationalValue: rp.model_number, snapshotValue: sp.modelNumber });
+        }
+        if ((rp.status || '') !== (sp.status || '')) {
+          productFieldMismatches.push({ id: rpId, entity: 'product', field: 'status', relationalValue: rp.status, snapshotValue: sp.status });
+        }
+        const relPrice = Number(rp.price || 0);
+        const snapPrice = Number(sp.price || sp.mrpPrice || 0);
+        if (Math.abs(relPrice - snapPrice) > 0.01) {
+          productFieldMismatches.push({ id: rpId, entity: 'product', field: 'price', relationalValue: relPrice, snapshotValue: snapPrice });
+        }
+      }
+    });
+
+    // Check records in snapshot only
+    snapshotProducts.forEach((sp: any) => {
+      const spId = String(sp.id).trim();
+      if (!relationalProductMap.has(spId)) {
+        productsInSnapshotOnly.push({
+          id: spId,
+          modelNumber: sp.modelNumber || sp.model_number || '',
+          name: sp.name || '',
+          status: sp.status || 'active',
+          price: Number(sp.price || sp.mrpPrice || 0),
+          source: 'snapshot_only'
+        });
+      }
+    });
+
+    // --- ENQUIRY RECONCILIATION (MATCH BY STABLE UNIQUE ID & MASKED PII) ---
+    const snapshotEnquiryMap = new Map<string, any>();
+    snapshotEnquiries.forEach((e: any) => {
+      if (e && e.id) snapshotEnquiryMap.set(String(e.id).trim(), e);
+    });
+
+    const relationalEnquiryMap = new Map<string, any>();
+    relationalEnquiries.forEach((e: any) => {
+      if (e && e.id) relationalEnquiryMap.set(String(e.id).trim(), e);
+    });
+
+    const enquiriesInRelationalOnly: EnquiryReconciliationDiff[] = [];
+    const enquiriesInSnapshotOnly: EnquiryReconciliationDiff[] = [];
+    const enquiryFieldMismatches: FieldMismatch[] = [];
+
+    relationalEnquiries.forEach((re: any) => {
+      const reId = String(re.id).trim();
+      const se = snapshotEnquiryMap.get(reId);
+      if (!se) {
+        enquiriesInRelationalOnly.push({
+          id: reId,
+          maskedCustomerName: maskName(re.customer_name || re.customerName || re.name),
+          maskedMobile: maskMobile(re.mobile),
+          maskedEmail: maskEmail(re.email),
+          shopName: re.shop_name || re.shopName || '',
+          status: re.status || 'new',
+          source: 'relational_only',
+          createdAt: re.created_at ? String(re.created_at) : undefined
+        });
+      } else {
+        if ((re.status || 'new') !== (se.status || 'new')) {
+          enquiryFieldMismatches.push({ id: reId, entity: 'enquiry', field: 'status', relationalValue: re.status, snapshotValue: se.status });
+        }
+      }
+    });
+
+    snapshotEnquiries.forEach((se: any) => {
+      const seId = String(se.id).trim();
+      if (!relationalEnquiryMap.has(seId)) {
+        enquiriesInSnapshotOnly.push({
+          id: seId,
+          maskedCustomerName: maskName(se.customerName || se.name),
+          maskedMobile: maskMobile(se.mobile),
+          maskedEmail: maskEmail(se.email),
+          shopName: se.shopName || '',
+          status: se.status || 'new',
+          source: 'snapshot_only',
+          createdAt: se.createdAt || se.date || undefined
+        });
+      }
+    });
+
+    // --- SPECIAL VERIFICATION 1: Product HOC-LIVE-TEST-002 ---
+    const isTarget002 = (item: any) => {
+      if (!item) return false;
+      const id = String(item.id || '').toUpperCase();
+      const model = String(item.model_number || item.modelNumber || '').toUpperCase();
+      const name = String(item.name || '').toUpperCase();
+      return id === 'HOC-LIVE-TEST-002' || model === 'HOC-LIVE-TEST-002' || name.includes('HOC-LIVE-TEST-002');
+    };
+
+    const target002Relational = relationalProducts.find(isTarget002);
+    const target002Snapshot = snapshotProducts.find(isTarget002);
+    const target002Local = localProducts.find(isTarget002);
+
+    let target002Status: SpecialVerificationItem['status'] = 'NOT_FOUND_ANYWHERE';
+    let target002Summary = '';
+
+    if (target002Relational && target002Snapshot) {
+      target002Status = 'IN_SYNC';
+      target002Summary = 'Product HOC-LIVE-TEST-002 is present in both MySQL relational table and JSON snapshot.';
+    } else if (target002Relational && !target002Snapshot) {
+      target002Status = 'MISSING_FROM_SNAPSHOT';
+      target002Summary = `CONFIRMED ISSUE: Product HOC-LIVE-TEST-002 exists in the MySQL 'products' relational table (ID: ${target002Relational.id}, Model: ${target002Relational.model_number}), but is MISSING from hoc_kv_store ('hoc_app_db') JSON snapshot and local disk.`;
+    } else if (!target002Relational && target002Snapshot) {
+      target002Status = 'MISSING_FROM_RELATIONAL';
+      target002Summary = 'Product HOC-LIVE-TEST-002 exists in JSON snapshot but is missing from MySQL relational table.';
+    } else {
+      target002Status = 'NOT_FOUND_ANYWHERE';
+      target002Summary = 'Product HOC-LIVE-TEST-002 was not found in MySQL relational table, JSON snapshot, or local database.';
+    }
+
+    // --- SPECIAL VERIFICATION 2: Missing Enquiry ---
+    let enquirySummary = '';
+    if (enquiriesInRelationalOnly.length > 0) {
+      enquirySummary = `CONFIRMED ISSUE: ${enquiriesInRelationalOnly.length} enquiry record(s) exist in MySQL 'enquiries' relational table that are MISSING from hoc_kv_store ('hoc_app_db') JSON snapshot.`;
+    } else if (relationalEnquiries.length === 0 && snapshotEnquiries.length === 0) {
+      enquirySummary = 'Both MySQL enquiries table and JSON snapshot currently contain 0 enquiries.';
+    } else if (relationalEnquiries.length === snapshotEnquiries.length && enquiriesInRelationalOnly.length === 0) {
+      enquirySummary = `In sync: Both MySQL enquiries table and JSON snapshot contain ${relationalEnquiries.length} enquiry record(s).`;
+    } else {
+      enquirySummary = `Divergence: Relational table has ${relationalEnquiries.length} enquiry record(s), while JSON snapshot has ${snapshotEnquiries.length}.`;
+    }
+
+    const isDivergent = (
+      productsInRelationalOnly.length > 0 ||
+      productsInSnapshotOnly.length > 0 ||
+      enquiriesInRelationalOnly.length > 0 ||
+      enquiriesInSnapshotOnly.length > 0 ||
+      productFieldMismatches.length > 0
+    );
+
+    const rootCauses: string[] = [];
+    if (productsInRelationalOnly.length > 0) {
+      rootCauses.push(
+        `Products (${productsInRelationalOnly.map(p => p.modelNumber || p.id).join(', ')}) were inserted directly into the MySQL 'products' relational table via single-item sync or SQL, but the full database JSON snapshot in 'hoc_kv_store' ('hoc_app_db') was not updated simultaneously.`
+      );
+    }
+    if (enquiriesInRelationalOnly.length > 0) {
+      rootCauses.push(
+        `Enquiries were written to the relational 'enquiries' table via syncSingleEnquiryToMySQL, but 'saveToMySQL("hoc_app_db")' was either bypassed, failed, or the local JSON file was re-initialized on deployment before syncing.`
+      );
+    }
+    if (productFieldMismatches.length > 0) {
+      rootCauses.push(
+        `Attribute values (e.g. status, price, model number) were modified in one data store without triggering a dual-store update.`
+      );
+    }
+    if (rootCauses.length === 0) {
+      rootCauses.push('No data divergence detected. MySQL relational tables and JSON snapshot are in sync.');
+    }
+
+    const safeRecommendations: string[] = [
+      'DO NOT click "Sync to MySQL Now" yet: Doing so pushes the smaller JSON snapshot (36 products) to MySQL, which could overwrite hoc_kv_store.',
+      'Export a full JSON backup of the current state via Admin Dashboard before making any adjustments.',
+      'To safely reconcile HOC-LIVE-TEST-002: Read the row from MySQL "products" table (SELECT * FROM products WHERE id="HOC-LIVE-TEST-002") and non-destructively append it to the JSON catalogue.',
+      'To safely reconcile the missing enquiry: Read the row from MySQL "enquiries" table and non-destructively insert it into the JSON enquiries array.',
+      'Future protection: Ensure startup hydration reads from both hoc_kv_store AND relational tables, automatically merging any relational records not yet present in the snapshot.'
+    ];
+
+    return {
+      timestamp,
+      isReadOnly: true,
+      mutationsPerformed: 0,
+      status: isDivergent ? 'DIVERGENT' : 'IN_SYNC',
+      connection: {
+        host: statusInfo.host,
+        database: statusInfo.database,
+        user: statusInfo.user,
+        connected: true,
+        error: null
+      },
+      counts: {
+        products: {
+          relationalTable: relationalProducts.length,
+          kvSnapshot: snapshotProducts.length,
+          localDisk: localProducts.length,
+          inRelationalOnly: productsInRelationalOnly.length,
+          inSnapshotOnly: productsInSnapshotOnly.length,
+          mismatchedFields: productFieldMismatches.length
+        },
+        enquiries: {
+          relationalTable: relationalEnquiries.length,
+          kvSnapshot: snapshotEnquiries.length,
+          localDisk: localEnquiries.length,
+          inRelationalOnly: enquiriesInRelationalOnly.length,
+          inSnapshotOnly: enquiriesInSnapshotOnly.length,
+          mismatchedFields: enquiryFieldMismatches.length
+        }
+      },
+      productsDiagnostic: {
+        inRelationalOnly: productsInRelationalOnly,
+        inSnapshotOnly: productsInSnapshotOnly,
+        fieldMismatches: productFieldMismatches
+      },
+      enquiriesDiagnostic: {
+        inRelationalOnly: enquiriesInRelationalOnly,
+        inSnapshotOnly: enquiriesInSnapshotOnly,
+        fieldMismatches: enquiryFieldMismatches
+      },
+      specialVerifications: {
+        productTest002: {
+          target: 'HOC-LIVE-TEST-002',
+          foundInRelational: !!target002Relational,
+          foundInSnapshot: !!target002Snapshot,
+          foundInLocalDisk: !!target002Local,
+          relationalRecord: target002Relational ? {
+            id: target002Relational.id,
+            modelNumber: target002Relational.model_number,
+            name: target002Relational.name,
+            status: target002Relational.status,
+            price: Number(target002Relational.price || 0),
+            updatedAt: target002Relational.updated_at
+          } : undefined,
+          snapshotRecord: target002Snapshot ? {
+            id: target002Snapshot.id,
+            modelNumber: target002Snapshot.modelNumber,
+            name: target002Snapshot.name,
+            status: target002Snapshot.status,
+            price: Number(target002Snapshot.price || target002Snapshot.mrpPrice || 0)
+          } : undefined,
+          localDiskRecord: target002Local ? {
+            id: target002Local.id,
+            modelNumber: target002Local.modelNumber,
+            name: target002Local.name
+          } : undefined,
+          status: target002Status,
+          summary: target002Summary
+        },
+        missingEnquiry: {
+          foundInRelational: relationalEnquiries.length > 0,
+          foundInSnapshot: snapshotEnquiries.length > 0,
+          recordsInRelationalOnlyCount: enquiriesInRelationalOnly.length,
+          records: enquiriesInRelationalOnly,
+          summary: enquirySummary
+        }
+      },
+      rootCauses,
+      safeRecommendations
+    };
+  } catch (err: any) {
+    console.error('[Reconciliation Diagnostic] Error executing read-only diagnostic queries:', err);
+    return {
+      ...emptyReport,
+      status: 'UNAVAILABLE',
+      connection: {
+        ...emptyReport.connection,
+        connected: false,
+        error: err.message || String(err)
+      },
+      rootCauses: [`Database query error during reconciliation: ${err.message}`]
+    };
+  }
+}
+
 

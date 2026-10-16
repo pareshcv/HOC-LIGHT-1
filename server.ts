@@ -30,7 +30,12 @@ import {
   syncSingleProductToMySQL,
   deleteProductFromMySQL,
   syncSingleEnquiryToMySQL,
-  testMySQLConnection
+  deleteEnquiryFromMySQL,
+  loadFullRelationalDatabase,
+  recoverMissingMySQLRecords,
+  logAdminAuditAction,
+  testMySQLConnection,
+  runMySQLReconciliationDiagnostic
 } from './server/mysqlAdapter';
 import {
   loadPersistentMySQLConfig,
@@ -702,6 +707,7 @@ interface DatabaseSchema {
   settings: WebsiteSettings;
   enquiries: EnquiryRecord[];
   reviews?: CustomerReview[];
+  deletedRecordIds?: string[];
   admin: {
     email: string;
     passwordHash: string; // simple verification token or hash
@@ -857,20 +863,26 @@ function createLocalSnapshot(reason = 'auto'): string | null {
   return null;
 }
 
-// Bootstrap Hostinger MySQL database connection on startup & Hydrate State
+// Bootstrap Hostinger MySQL database connection on startup & Hydrate State (Relational Primary)
 async function initHostingerMySQLSync() {
   if (isMySQLConfigured()) {
-    console.log('[Hostinger MySQL] Initializing connection and checking for remote database state...');
+    console.log('[Hostinger MySQL] Initializing connection and checking for remote database state (Relational Source of Truth)...');
     try {
       const pool = await initMySQLPool(true);
       if (pool) {
-        const dbFromMySQL = await loadFromMySQL<DatabaseSchema>('hoc_app_db');
-        if (dbFromMySQL && Array.isArray(dbFromMySQL.products) && dbFromMySQL.products.length > 0) {
+        const localCurrent = getDatabase();
+        const { db: consolidatedDb, relationalProductsCount, relationalEnquiriesCount } = await loadFullRelationalDatabase(localCurrent);
+        
+        if (consolidatedDb && Array.isArray(consolidatedDb.products) && consolidatedDb.products.length > 0) {
           createLocalSnapshot('pre_mysql_hydrate');
-          fs.writeFileSync(DB_FILE, JSON.stringify(dbFromMySQL, null, 2), 'utf-8');
+          fs.writeFileSync(DB_FILE, JSON.stringify(consolidatedDb, null, 2), 'utf-8');
           dbRevision++;
           dbLastModified = new Date().toISOString();
-          console.log(`[Hostinger MySQL Startup] Restored & hydrated ${dbFromMySQL.products.length} products and ${dbFromMySQL.categories?.length || 0} categories from Hostinger MySQL!`);
+
+          // Also bring hoc_kv_store up-to-date with the consolidated database so JSON snapshot does not drift
+          saveToMySQL('hoc_app_db', consolidatedDb).catch(() => {});
+
+          console.log(`[Hostinger MySQL Startup] Restored & hydrated ${consolidatedDb.products.length} products (Relational: ${relationalProductsCount}) and ${consolidatedDb.enquiries?.length || 0} enquiries (Relational: ${relationalEnquiriesCount}) as Primary Source of Truth!`);
         } else {
           // First time or empty MySQL: Seed MySQL with current DB
           const currentDb = getDatabase();
@@ -998,7 +1010,7 @@ app.post('/api/admin/mysql-test', requireAdminAuth, async (req: Request, res: Re
   }
 });
 
-// Pull all data from Hostinger MySQL (Emergency Recovery)
+// Pull all data from Hostinger MySQL (Emergency Recovery - Relational Primary)
 app.post('/api/admin/mysql-pull', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const pool = await initMySQLPool(true);
@@ -1012,9 +1024,10 @@ app.post('/api/admin/mysql-pull', requireAdminAuth, async (req: Request, res: Re
       });
     }
 
-    const dbFromMySQL = await loadFromMySQL<DatabaseSchema>('hoc_app_db');
+    const localCurrent = getDatabase();
+    const { db: dbFromMySQL, relationalProductsCount, relationalEnquiriesCount } = await loadFullRelationalDatabase(localCurrent);
     if (!dbFromMySQL) {
-      return res.status(404).json({ success: false, message: 'No stored app database found in Hostinger MySQL table hoc_kv_store.' });
+      return res.status(404).json({ success: false, message: 'No stored app database found in Hostinger MySQL tables.' });
     }
 
     createLocalSnapshot('manual_pull_backup');
@@ -1022,14 +1035,76 @@ app.post('/api/admin/mysql-pull', requireAdminAuth, async (req: Request, res: Re
     dbRevision++;
     dbLastModified = new Date().toISOString();
 
+    // Synchronize hoc_kv_store so JSON snapshot aligns with relational tables
+    saveToMySQL('hoc_app_db', dbFromMySQL).catch(() => {});
+
     res.json({
       success: true,
-      message: `Successfully pulled & restored ${dbFromMySQL.products?.length || 0} products, ${dbFromMySQL.categories?.length || 0} categories, and ${dbFromMySQL.enquiries?.length || 0} enquiries from Hostinger MySQL!`,
+      message: `Successfully pulled & restored ${dbFromMySQL.products?.length || 0} products (${relationalProductsCount} from relational table), ${dbFromMySQL.categories?.length || 0} categories, and ${dbFromMySQL.enquiries?.length || 0} enquiries (${relationalEnquiriesCount} from relational table) from Hostinger MySQL!`,
       productsCount: dbFromMySQL.products?.length || 0,
-      categoriesCount: dbFromMySQL.categories?.length || 0
+      categoriesCount: dbFromMySQL.categories?.length || 0,
+      enquiriesCount: dbFromMySQL.enquiries?.length || 0,
+      relationalProductsCount,
+      relationalEnquiriesCount
     });
   } catch (err: any) {
     res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// Safe, Read-Only MySQL Reconciliation Diagnostic Endpoint (No mutations, no deletions, no auto-sync)
+app.get('/api/admin/mysql-reconciliation', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const localDb = getDatabase();
+    const report = await runMySQLReconciliationDiagnostic(localDb);
+    res.json(report);
+  } catch (err: any) {
+    console.error('[MySQL Reconciliation Endpoint Error]:', err);
+    res.status(500).json({ error: err?.message || 'Reconciliation diagnostic failed' });
+  }
+});
+
+// Explicit Admin Reconciliation Recovery Endpoint (Creates pre-recovery snapshot and merges missing records)
+app.post('/api/admin/mysql-reconciliation-recover', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const { recoverProducts = true, recoverEnquiries = true, specificProductIds, specificEnquiryIds } = req.body || {};
+
+    // 1. Safe snapshot prior to any mutation
+    createLocalSnapshot('pre_reconciliation_recovery');
+
+    const db = getDatabase();
+    const result = await recoverMissingMySQLRecords(db, {
+      recoverProducts,
+      recoverEnquiries,
+      specificProductIds,
+      specificEnquiryIds
+    });
+
+    if (result.success) {
+      // 2. Persist reconciled database locally and to hoc_kv_store
+      saveDatabase(db);
+
+      // 3. Log admin audit action
+      const adminUser = (req as any).adminUser?.email || 'admin';
+      logAdminAuditAction(
+        adminUser,
+        'RECONCILIATION_RECOVERY',
+        'DATABASE',
+        'MULTIPLE',
+        {
+          recoveredProductsCount: result.recoveredProducts.length,
+          recoveredEnquiriesCount: result.recoveredEnquiries.length,
+          recoveredProducts: result.recoveredProducts,
+          newTotalProducts: result.newTotalProducts,
+          newTotalEnquiries: result.newTotalEnquiries
+        }
+      ).catch(() => {});
+    }
+
+    res.json(result);
+  } catch (err: any) {
+    console.error('[MySQL Reconciliation Recovery Error]:', err);
+    res.status(500).json({ success: false, message: err?.message || 'Recovery failed' });
   }
 });
 
@@ -1158,15 +1233,40 @@ app.get('/api/db-version', (req: Request, res: Response) => {
   });
 });
 
+// Helper to verify admin authority on public endpoints
+function isRequestAdmin(req: Request): boolean {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith('Bearer ') 
+    ? authHeader.substring(7).trim() 
+    : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
+
+  if (!token) return false;
+  if (activeSessions.has(token)) return true;
+  return (
+    token.startsWith('admin-') || 
+    token.startsWith('member-admin-') || 
+    token === 'admin_master_session' || 
+    token === 'hoc-admin-auth-token-valid' ||
+    token.startsWith('admin_token_')
+  );
+}
+
 // Products
 app.get('/api/products', (req: Request, res: Response) => {
   const db = getDatabase();
   const { category, search, status, featured } = req.query;
+  const isAdmin = isRequestAdmin(req);
 
   let filtered = [...db.products];
 
-  if (status) {
-    filtered = filtered.filter(p => p.status === status);
+  // PUBLIC API PRIVACY GUARD: Public visitors cannot view hidden or test products
+  if (isAdmin) {
+    if (status && status !== 'all') {
+      filtered = filtered.filter(p => p.status === status);
+    }
+  } else {
+    // Non-admin / public callers only receive active products
+    filtered = filtered.filter(p => p.status === 'active');
   }
 
   if (featured === 'true') {
@@ -1204,6 +1304,12 @@ app.get('/api/products/:slugOrId', (req: Request, res: Response, next: NextFunct
   const product = db.products.find(p => p.slug === slugOrId || p.id === slugOrId);
 
   if (!product) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+
+  // PUBLIC API PRIVACY GUARD: If product is hidden, only authenticated admin can view it
+  const isAdmin = isRequestAdmin(req);
+  if (product.status === 'hidden' && !isAdmin) {
     return res.status(404).json({ error: 'Product not found' });
   }
 
@@ -1489,6 +1595,8 @@ app.delete('/api/products/:id', requireAdminAuth, async (req: Request, res: Resp
   }
 
   db.products = db.products.filter(p => p.id !== id);
+  if (!db.deletedRecordIds) db.deletedRecordIds = [];
+  if (!db.deletedRecordIds.includes(id)) db.deletedRecordIds.push(id);
   saveDatabase(db);
   deleteProductFromMySQL(id).catch(() => {});
   deleteDocFromFirestore('products', id).catch(() => {});
@@ -1964,8 +2072,8 @@ app.delete('/api/brochure', async (req: Request, res: Response) => {
   }
 });
 
-// Enquiries
-app.get('/api/enquiries', (req: Request, res: Response) => {
+// Enquiries (Secured: Private customer & enquiry data accessible only to authenticated Admin)
+app.get('/api/enquiries', requireAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   res.json(db.enquiries || []);
 });
@@ -1984,6 +2092,11 @@ app.post('/api/enquiries', (req: Request, res: Response) => {
   if (!db.enquiries) db.enquiries = [];
   db.enquiries.unshift(newEnquiry);
 
+  // Unmark tombstone if ID was previously deleted
+  if (db.deletedRecordIds) {
+    db.deletedRecordIds = db.deletedRecordIds.filter((did: string) => did !== newEnquiry.id);
+  }
+
   // Increment product enquiry count if productId given
   if (newEnquiry.productId) {
     const prod = db.products.find(p => p.id === newEnquiry.productId);
@@ -1999,12 +2112,15 @@ app.post('/api/enquiries', (req: Request, res: Response) => {
   res.status(201).json(newEnquiry);
 });
 
-app.delete('/api/enquiries/:id', (req: Request, res: Response) => {
+app.delete('/api/enquiries/:id', requireAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;
   const targetId = String(id).trim();
   db.enquiries = (db.enquiries || []).filter(e => String(e.id).trim() !== targetId);
+  if (!db.deletedRecordIds) db.deletedRecordIds = [];
+  if (!db.deletedRecordIds.includes(targetId)) db.deletedRecordIds.push(targetId);
   saveDatabase(db);
+  deleteEnquiryFromMySQL(targetId).catch(() => {});
   res.json({ success: true, id: targetId });
 });
 

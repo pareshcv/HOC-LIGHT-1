@@ -32,7 +32,12 @@ import {
   ComprehensiveCompatibilityLogic
 } from '../src/types';
 import { syncDocToFirestore } from './firestoreSync';
-import { syncSingleOrderToMySQL, syncSingleMemberToMySQL } from './mysqlAdapter';
+import { 
+  syncSingleOrderToMySQL, 
+  syncSingleMemberToMySQL,
+  syncSingleEnquiryToMySQL,
+  deleteEnquiryFromMySQL
+} from './mysqlAdapter';
 
 export interface AppNotificationRecord {
   id: string;
@@ -78,6 +83,7 @@ export interface ExtendedDatabase {
   orderCounters?: Record<string, number>;
   inquiryCounters?: Record<string, number>;
   compatibilityRules?: ProductCompatibilityRule[];
+  deletedRecordIds?: string[];
   comprehensiveLogic?: ComprehensiveCompatibilityLogic;
 }
 
@@ -3177,6 +3183,7 @@ export function createCrmRouter(
 
     logAudit(db, customer ? customer.username : 'Visitor', customer ? 'customer' : 'system', 'INQUIRY_SUBMITTED', `Inquiry on ${newEnquiry.modelNumber} routed to Rep ${assignedRep.name} (${assignedRep.mobile})`, getClientIp(req));
     saveDatabase(db);
+    syncSingleEnquiryToMySQL(newEnquiry).catch(() => {});
 
     // Build the dynamic WhatsApp message for assigned Sales Representative
     const waTextLines = [
@@ -3218,10 +3225,34 @@ export function createCrmRouter(
 
   // Get Inquiries (Filtered by Role: Admin gets all, Rep gets assigned, Customer gets own)
   router.get('/crm/enquiries', (req: Request, res: Response) => {
+    const user = (req as any).user;
+    if (!user) {
+      return res.status(401).json({ error: 'Authentication required to access enquiries.' });
+    }
+
     const db = ensureCrmDataInitialized(getDatabase());
     const { salesRepId, customerId } = req.query;
 
     let filtered = [...(db.enquiries || [])];
+
+    // Restrict customer strictly to their own data
+    if (user.role === 'customer') {
+      const allowedId = user.userId;
+      filtered = filtered.filter(e => e.customerId === allowedId);
+      return res.json(filtered);
+    }
+
+    // Restrict sales rep strictly to their assigned inquiries
+    if (user.role === 'SALES_REP') {
+      const repId = user.userId;
+      const rep = db.salesReps.find(r => r.id === repId);
+      const repMobile = rep ? normalizeMobile(rep.mobile) : '';
+      filtered = filtered.filter(e => 
+        e.salesRepId === repId || 
+        (repMobile && e.referenceId && normalizeMobile(e.referenceId) === repMobile)
+      );
+      return res.json(filtered);
+    }
 
     if (salesRepId) {
       const rep = db.salesReps.find(r => r.id === salesRepId);
@@ -3350,6 +3381,7 @@ export function createCrmRouter(
 
     logAudit(db, 'User', 'sales_rep', 'ADMIN_ACTION', `Updated inquiry ${id} status to ${status}${status === 'rejected' ? ` (Reason: ${item.rejectionReason})` : ''}`, getClientIp(req));
     saveDatabase(db);
+    syncSingleEnquiryToMySQL(item).catch(() => {});
 
     return res.json({ success: true, enquiry: item });
   });
@@ -4001,6 +4033,7 @@ export function createCrmRouter(
 
     logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Edited Inquiry #${id} details`, getClientIp(req));
     saveDatabase(db);
+    syncSingleEnquiryToMySQL(enquiry).catch(() => {});
     return res.json({ success: true, enquiry });
   });
 
@@ -4015,8 +4048,11 @@ export function createCrmRouter(
     }
 
     const deleted = db.enquiries.splice(enquiryIndex, 1)[0];
+    if (!db.deletedRecordIds) db.deletedRecordIds = [];
+    if (!db.deletedRecordIds.includes(id)) db.deletedRecordIds.push(id);
     logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Inquiry #${id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
     saveDatabase(db);
+    deleteEnquiryFromMySQL(id).catch(() => {});
     return res.json({ success: true, message: `Inquiry #${id} deleted successfully.` });
   });
 

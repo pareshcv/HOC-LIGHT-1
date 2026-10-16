@@ -271,6 +271,81 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     setTimeout(() => setCopiedIp(false), 3000);
   };
 
+  // Safe Read-Only MySQL Reconciliation Diagnostic State
+  const [reconciliationLoading, setReconciliationLoading] = useState(false);
+  const [reconciliationReport, setReconciliationReport] = useState<any | null>(null);
+  const [showReconciliationModal, setShowReconciliationModal] = useState(false);
+  const [copiedReport, setCopiedReport] = useState(false);
+  const [reconciliationTab, setReconciliationTab] = useState<'summary' | 'products' | 'enquiries' | 'raw'>('summary');
+
+  const handleRunReconciliation = async () => {
+    setReconciliationLoading(true);
+    try {
+      const res = await fetch('/api/admin/mysql-reconciliation', {
+        headers: getAdminAuthHeaders()
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setReconciliationReport(data);
+        setShowReconciliationModal(true);
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Failed to generate reconciliation report.');
+      }
+    } catch (err: any) {
+      alert(err.message || 'Error connecting to reconciliation endpoint.');
+    } finally {
+      setReconciliationLoading(false);
+    }
+  };
+
+  const handleCopyReport = () => {
+    if (!reconciliationReport) return;
+    navigator.clipboard.writeText(JSON.stringify(reconciliationReport, null, 2));
+    setCopiedReport(true);
+    setTimeout(() => setCopiedReport(false), 3000);
+  };
+
+  const [reconcileRecoveryLoading, setReconcileRecoveryLoading] = useState(false);
+
+  const handleRecoverMissingRecords = async (options?: { specificProductIds?: string[]; specificEnquiryIds?: string[] }) => {
+    const isSpecific = options?.specificProductIds || options?.specificEnquiryIds;
+    const confirmMsg = isSpecific
+      ? `Confirm recovery of selected record(s) from MySQL relational table into active catalogue? A safe pre-recovery backup snapshot will be created automatically.`
+      : `Confirm recovery of ALL missing relational records from Hostinger MySQL into active catalogue? This will safely merge products (e.g. HOC-LIVE-TEST-002) and enquiries without deleting or overwriting any existing records.`;
+
+    if (!confirm(confirmMsg)) return;
+
+    setReconcileRecoveryLoading(true);
+    try {
+      const res = await fetch('/api/admin/mysql-reconciliation-recover', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...getAdminAuthHeaders()
+        },
+        body: JSON.stringify({
+          recoverProducts: true,
+          recoverEnquiries: true,
+          specificProductIds: options?.specificProductIds,
+          specificEnquiryIds: options?.specificEnquiryIds
+        })
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        alert(`Recovery Successful!\n\n${data.message}`);
+        window.location.reload();
+      } else {
+        alert(data.message || 'Recovery failed.');
+      }
+    } catch (err: any) {
+      alert(err.message || 'Error executing recovery.');
+    } finally {
+      setReconcileRecoveryLoading(false);
+    }
+  };
+
   const handleManualSync = async () => {
     setSyncLoading(true);
     setSyncFeedback(null);
@@ -688,6 +763,30 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       </label>
                     </div>
                   </div>
+                  {/* Safe Read-Only MySQL Reconciliation Diagnostic */}
+                  <div className="bg-slate-950/60 p-3.5 rounded-xl border border-emerald-900/50 space-y-2 sm:col-span-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Search className="w-4 h-4 text-emerald-400" />
+                        <span className="font-bold text-white text-xs">MySQL Reconciliation Diagnostic</span>
+                      </div>
+                      <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30 font-semibold">
+                        Safe • 100% Read-Only
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                      Deeply inspects MySQL relational tables (<code className="text-emerald-400">products</code>, <code className="text-emerald-400">enquiries</code>) against the <code className="text-slate-300">hoc_kv_store</code> JSON snapshot. Detects missing items like <strong className="text-amber-300">HOC-LIVE-TEST-002</strong> and unsynced enquiries with <strong>zero writes, zero mutations, and zero deletes</strong>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleRunReconciliation}
+                      disabled={reconciliationLoading}
+                      className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs rounded-lg flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                    >
+                      <Search className={`w-3.5 h-3.5 ${reconciliationLoading ? 'animate-spin' : ''}`} />
+                      <span>{reconciliationLoading ? 'Running Read-Only Comparison...' : 'Run Safe Reconciliation Diagnostic'}</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -701,6 +800,459 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               >
                 Close
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Safe Read-Only Reconciliation Diagnostic Modal */}
+      {showReconciliationModal && reconciliationReport && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-slate-900 border border-slate-700 w-full max-w-4xl max-h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-200">
+            {/* Modal Header */}
+            <div className="p-4 sm:p-5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-white tracking-tight">MySQL Reconciliation Diagnostic</h3>
+                    <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30 font-bold uppercase tracking-wider">
+                      Read-Only
+                    </span>
+                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                      reconciliationReport.status === 'DIVERGENT'
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30'
+                        : reconciliationReport.status === 'IN_SYNC'
+                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                        : 'bg-red-500/20 text-red-300 border border-red-500/30'
+                    }`}>
+                      {reconciliationReport.status}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Hostinger MySQL (<code className="text-emerald-400">{reconciliationReport.connection?.host}</code> / <code className="text-emerald-400">{reconciliationReport.connection?.database}</code>) • {new Date(reconciliationReport.timestamp).toLocaleTimeString()}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowReconciliationModal(false)}
+                className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-400 hover:text-white transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Read-Only Guarantee Notice */}
+            <div className="px-5 py-2.5 bg-emerald-950/40 border-b border-emerald-900/40 flex items-center justify-between text-xs text-emerald-300">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>
+                  <strong>Safe Execution Guarantee:</strong> Zero writes or modifications were executed. Customer contacts (phone numbers, emails) are masked for privacy.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyReport}
+                className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+              >
+                {copiedReport ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                <span>{copiedReport ? 'Copied' : 'Copy Report'}</span>
+              </button>
+            </div>
+
+            {/* Tabs */}
+            <div className="px-5 pt-3 bg-slate-900 border-b border-slate-800 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setReconciliationTab('summary')}
+                className={`pb-2 px-3 text-xs font-bold transition-all border-b-2 cursor-pointer ${
+                  reconciliationTab === 'summary'
+                    ? 'border-amber-400 text-amber-300'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Overview & Special Checks
+              </button>
+              <button
+                type="button"
+                onClick={() => setReconciliationTab('products')}
+                className={`pb-2 px-3 text-xs font-bold transition-all border-b-2 cursor-pointer ${
+                  reconciliationTab === 'products'
+                    ? 'border-amber-400 text-amber-300'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Products Comparison ({reconciliationReport.counts?.products?.relationalTable} vs {reconciliationReport.counts?.products?.kvSnapshot})
+              </button>
+              <button
+                type="button"
+                onClick={() => setReconciliationTab('enquiries')}
+                className={`pb-2 px-3 text-xs font-bold transition-all border-b-2 cursor-pointer ${
+                  reconciliationTab === 'enquiries'
+                    ? 'border-amber-400 text-amber-300'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Enquiries Comparison ({reconciliationReport.counts?.enquiries?.relationalTable} vs {reconciliationReport.counts?.enquiries?.kvSnapshot})
+              </button>
+              <button
+                type="button"
+                onClick={() => setReconciliationTab('raw')}
+                className={`pb-2 px-3 text-xs font-bold transition-all border-b-2 cursor-pointer ${
+                  reconciliationTab === 'raw'
+                    ? 'border-amber-400 text-amber-300'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Raw JSON Diagnostics
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1">
+              {reconciliationTab === 'summary' && (
+                <div className="space-y-4">
+                  {/* Counts Matrix */}
+                  <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
+                    <span className="text-xs font-bold text-white uppercase tracking-wider block">
+                      Record Counts Matrix (Relational Tables vs JSON Snapshot)
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
+                        <span className="text-[11px] text-slate-400 block">MySQL Products Table</span>
+                        <span className="text-xl font-black text-amber-400">
+                          {reconciliationReport.counts?.products?.relationalTable || 0}
+                        </span>
+                        <span className="text-[10px] text-slate-500 block">`products` table</span>
+                      </div>
+                      <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
+                        <span className="text-[11px] text-slate-400 block">JSON Snapshot Products</span>
+                        <span className="text-xl font-black text-blue-400">
+                          {reconciliationReport.counts?.products?.kvSnapshot || 0}
+                        </span>
+                        <span className="text-[10px] text-slate-500 block">`hoc_kv_store` (hoc_app_db)</span>
+                      </div>
+                      <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
+                        <span className="text-[11px] text-slate-400 block">MySQL Enquiries Table</span>
+                        <span className="text-xl font-black text-amber-400">
+                          {reconciliationReport.counts?.enquiries?.relationalTable || 0}
+                        </span>
+                        <span className="text-[10px] text-slate-500 block">`enquiries` table</span>
+                      </div>
+                      <div className="p-3 bg-slate-900 rounded-lg border border-slate-800">
+                        <span className="text-[11px] text-slate-400 block">JSON Snapshot Enquiries</span>
+                        <span className="text-xl font-black text-blue-400">
+                          {reconciliationReport.counts?.enquiries?.kvSnapshot || 0}
+                        </span>
+                        <span className="text-[10px] text-slate-500 block">`hoc_kv_store` (hoc_app_db)</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Safe Recovery Action Banner (if divergent or missing records exist) */}
+                  {reconciliationReport.status === 'DIVERGENT' && (
+                    <div className="p-4 bg-gradient-to-r from-amber-950/60 via-amber-900/40 to-slate-950 border border-amber-500/50 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
+                      <div className="space-y-1">
+                        <div className="font-bold text-amber-300 flex items-center gap-2">
+                          <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                          <span>MySQL Relational Records Ready For Safe Recovery</span>
+                        </div>
+                        <p className="text-slate-300 text-[11px] leading-relaxed">
+                          MySQL relational tables contain records not present in the JSON snapshot (e.g. <strong className="text-amber-300">HOC-LIVE-TEST-002</strong> and unsynced enquiries). You can safely restore them into the active catalogue. A backup snapshot is created automatically prior to recovery.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRecoverMissingRecords()}
+                        disabled={reconcileRecoveryLoading}
+                        className="px-4 py-2 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shrink-0 shadow-lg cursor-pointer transition-all disabled:opacity-50"
+                      >
+                        <RotateCcw className={`w-3.5 h-3.5 ${reconcileRecoveryLoading ? 'animate-spin' : ''}`} />
+                        <span>{reconcileRecoveryLoading ? 'Recovering All...' : 'Recover All Missing Records'}</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Special Verification Cards */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {/* HOC-LIVE-TEST-002 Focus Card */}
+                    <div className="p-4 bg-slate-950 rounded-xl border border-amber-900/40 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                          <Package className="w-4 h-4" />
+                          Product Verification: HOC-LIVE-TEST-002
+                        </span>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                          reconciliationReport.specialVerifications?.productTest002?.status === 'MISSING_FROM_SNAPSHOT'
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        }`}>
+                          {reconciliationReport.specialVerifications?.productTest002?.status}
+                        </span>
+                      </div>
+
+                      <p className="text-[11px] text-slate-300 leading-relaxed">
+                        {reconciliationReport.specialVerifications?.productTest002?.summary}
+                      </p>
+
+                      <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 text-[11px] space-y-1">
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">In MySQL Relational Table:</span>
+                          <span className={reconciliationReport.specialVerifications?.productTest002?.foundInRelational ? 'text-emerald-400 font-bold' : 'text-slate-500'}>
+                            {reconciliationReport.specialVerifications?.productTest002?.foundInRelational ? 'YES (Present)' : 'NO'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">In hoc_kv_store (hoc_app_db):</span>
+                          <span className={reconciliationReport.specialVerifications?.productTest002?.foundInSnapshot ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                            {reconciliationReport.specialVerifications?.productTest002?.foundInSnapshot ? 'YES (Present)' : 'NO (Missing)'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">In Local Server Memory:</span>
+                          <span className={reconciliationReport.specialVerifications?.productTest002?.foundInLocalDisk ? 'text-emerald-400 font-bold' : 'text-slate-400'}>
+                            {reconciliationReport.specialVerifications?.productTest002?.foundInLocalDisk ? 'YES' : 'NO'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {reconciliationReport.specialVerifications?.productTest002?.status === 'MISSING_FROM_SNAPSHOT' && (
+                        <button
+                          type="button"
+                          onClick={() => handleRecoverMissingRecords({ specificProductIds: ['HOC-LIVE-TEST-002'] })}
+                          disabled={reconcileRecoveryLoading}
+                          className="w-full mt-2 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                        >
+                          <RotateCcw className={`w-3.5 h-3.5 ${reconcileRecoveryLoading ? 'animate-spin' : ''}`} />
+                          <span>{reconcileRecoveryLoading ? 'Recovering...' : 'Recover HOC-LIVE-TEST-002 Only'}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Missing Enquiry Focus Card */}
+                    <div className="p-4 bg-slate-950 rounded-xl border border-amber-900/40 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                          <MessageSquare className="w-4 h-4" />
+                          Enquiry Verification
+                        </span>
+                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                          reconciliationReport.specialVerifications?.missingEnquiry?.recordsInRelationalOnlyCount > 0
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                            : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                        }`}>
+                          {reconciliationReport.specialVerifications?.missingEnquiry?.recordsInRelationalOnlyCount > 0
+                            ? `${reconciliationReport.specialVerifications?.missingEnquiry?.recordsInRelationalOnlyCount} MISSING FROM SNAPSHOT`
+                            : 'IN SYNC'}
+                        </span>
+                      </div>
+
+                      <p className="text-[11px] text-slate-300 leading-relaxed">
+                        {reconciliationReport.specialVerifications?.missingEnquiry?.summary}
+                      </p>
+
+                      {reconciliationReport.specialVerifications?.missingEnquiry?.records?.length > 0 ? (
+                        <div className="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800 text-[11px] space-y-1">
+                          {reconciliationReport.specialVerifications.missingEnquiry.records.map((rec: any) => (
+                            <div key={rec.id} className="space-y-0.5">
+                              <div className="flex justify-between font-mono text-[10px] text-slate-400">
+                                <span>ID: {rec.id}</span>
+                                <span>Status: {rec.status}</span>
+                              </div>
+                              <div className="text-white font-medium">Customer: {rec.maskedCustomerName}</div>
+                              <div className="text-slate-400 flex gap-3 text-[10px]">
+                                <span>Phone: {rec.maskedMobile}</span>
+                                <span>Email: {rec.maskedEmail}</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-[11px] text-slate-500 italic">No orphaned enquiries found in relational table.</div>
+                      )}
+
+                      {reconciliationReport.specialVerifications?.missingEnquiry?.recordsInRelationalOnlyCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRecoverMissingRecords({ specificEnquiryIds: reconciliationReport.specialVerifications.missingEnquiry.records.map((r: any) => r.id) })}
+                          disabled={reconcileRecoveryLoading}
+                          className="w-full mt-2 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                        >
+                          <RotateCcw className={`w-3.5 h-3.5 ${reconcileRecoveryLoading ? 'animate-spin' : ''}`} />
+                          <span>{reconcileRecoveryLoading ? 'Recovering...' : 'Recover Missing Enquiry Only'}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Root Causes & Recommendations */}
+                  <div className="p-4 bg-slate-950 rounded-xl border border-slate-800 space-y-3">
+                    <span className="text-xs font-bold text-white uppercase tracking-wider block">
+                      Root Cause Findings & Safe Next Steps
+                    </span>
+                    <ul className="space-y-1.5 text-xs text-slate-300 list-disc list-inside">
+                      {reconciliationReport.rootCauses?.map((cause: string, i: number) => (
+                        <li key={i} className="leading-relaxed">{cause}</li>
+                      ))}
+                    </ul>
+
+                    <div className="pt-2 border-t border-slate-800 space-y-1.5">
+                      <span className="text-[11px] font-bold text-amber-300 uppercase tracking-wider block">
+                        Safe Action Recommendations:
+                      </span>
+                      <ul className="space-y-1 text-xs text-slate-300 list-disc list-inside">
+                        {reconciliationReport.safeRecommendations?.map((rec: string, i: number) => (
+                          <li key={i} className="leading-relaxed">{rec}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {reconciliationTab === 'products' && (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+                      Products Present in MySQL Relational Table Only (Missing from JSON Snapshot) ({reconciliationReport.productsDiagnostic?.inRelationalOnly?.length || 0})
+                    </h4>
+                    {reconciliationReport.productsDiagnostic?.inRelationalOnly?.length > 0 ? (
+                      <div className="border border-slate-800 rounded-xl overflow-hidden">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-950 text-slate-400 font-bold border-b border-slate-800">
+                            <tr>
+                              <th className="p-2.5">ID</th>
+                              <th className="p-2.5">Model Number</th>
+                              <th className="p-2.5">Name</th>
+                              <th className="p-2.5">Price</th>
+                              <th className="p-2.5">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800 bg-slate-900/60 font-mono text-[11px]">
+                            {reconciliationReport.productsDiagnostic.inRelationalOnly.map((p: any) => (
+                              <tr key={p.id} className="hover:bg-slate-800/40">
+                                <td className="p-2.5 text-amber-400 font-bold">{p.id}</td>
+                                <td className="p-2.5 text-white font-sans">{p.modelNumber || '—'}</td>
+                                <td className="p-2.5 font-sans text-slate-300">{p.name || '—'}</td>
+                                <td className="p-2.5 text-emerald-400">₹{p.price || 0}</td>
+                                <td className="p-2.5"><span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px]">{p.status}</span></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-400 italic">No products found exclusively in relational table.</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2 pt-3 border-t border-slate-800">
+                    <h4 className="text-xs font-bold text-blue-400 uppercase tracking-wider">
+                      Products Present in JSON Snapshot Only ({reconciliationReport.productsDiagnostic?.inSnapshotOnly?.length || 0})
+                    </h4>
+                    {reconciliationReport.productsDiagnostic?.inSnapshotOnly?.length > 0 ? (
+                      <div className="border border-slate-800 rounded-xl overflow-hidden">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-950 text-slate-400 font-bold border-b border-slate-800">
+                            <tr>
+                              <th className="p-2.5">ID</th>
+                              <th className="p-2.5">Model Number</th>
+                              <th className="p-2.5">Name</th>
+                              <th className="p-2.5">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800 bg-slate-900/60 font-mono text-[11px]">
+                            {reconciliationReport.productsDiagnostic.inSnapshotOnly.map((p: any) => (
+                              <tr key={p.id}>
+                                <td className="p-2.5 text-blue-400">{p.id}</td>
+                                <td className="p-2.5 text-white font-sans">{p.modelNumber || '—'}</td>
+                                <td className="p-2.5 font-sans text-slate-300">{p.name || '—'}</td>
+                                <td className="p-2.5"><span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px]">{p.status}</span></td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-400 italic">No products found exclusively in snapshot.</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {reconciliationTab === 'enquiries' && (
+                <div className="space-y-4">
+                  <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+                    Enquiries in MySQL Relational Table Only ({reconciliationReport.enquiriesDiagnostic?.inRelationalOnly?.length || 0})
+                  </h4>
+                  {reconciliationReport.enquiriesDiagnostic?.inRelationalOnly?.length > 0 ? (
+                    <div className="border border-slate-800 rounded-xl overflow-hidden">
+                      <table className="w-full text-left text-xs">
+                        <thead className="bg-slate-950 text-slate-400 font-bold border-b border-slate-800">
+                          <tr>
+                            <th className="p-2.5">ID</th>
+                            <th className="p-2.5">Customer (Masked)</th>
+                            <th className="p-2.5">Mobile (Masked)</th>
+                            <th className="p-2.5">Email (Masked)</th>
+                            <th className="p-2.5">Shop Name</th>
+                            <th className="p-2.5">Status</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-800 bg-slate-900/60 font-mono text-[11px]">
+                          {reconciliationReport.enquiriesDiagnostic.inRelationalOnly.map((e: any) => (
+                            <tr key={e.id} className="hover:bg-slate-800/40">
+                              <td className="p-2.5 text-amber-400 font-bold">{e.id}</td>
+                              <td className="p-2.5 text-white font-sans">{e.maskedCustomerName}</td>
+                              <td className="p-2.5 text-slate-400">{e.maskedMobile}</td>
+                              <td className="p-2.5 text-slate-400">{e.maskedEmail}</td>
+                              <td className="p-2.5 font-sans text-slate-300">{e.shopName || '—'}</td>
+                              <td className="p-2.5"><span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px]">{e.status}</span></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-slate-400 italic">No un-synced enquiries found.</p>
+                  )}
+                </div>
+              )}
+
+              {reconciliationTab === 'raw' && (
+                <pre className="p-3 bg-slate-950 border border-slate-800 rounded-xl text-[11px] font-mono text-emerald-400 overflow-x-auto max-h-[500px]">
+                  {JSON.stringify(reconciliationReport, null, 2)}
+                </pre>
+              )}
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-slate-950 border-t border-slate-800 flex items-center justify-between">
+              <span className="text-xs text-slate-400">
+                Status: <strong className="text-white">{reconciliationReport.status}</strong> • Mutations: <strong className="text-emerald-400">0</strong>
+              </span>
+              <div className="flex items-center gap-2">
+                {reconciliationReport.status === 'DIVERGENT' && (
+                  <button
+                    type="button"
+                    onClick={() => handleRecoverMissingRecords()}
+                    disabled={reconcileRecoveryLoading}
+                    className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RotateCcw className={`w-3.5 h-3.5 ${reconcileRecoveryLoading ? 'animate-spin' : ''}`} />
+                    <span>{reconcileRecoveryLoading ? 'Recovering...' : 'Recover Missing Records'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowReconciliationModal(false)}
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs rounded-xl cursor-pointer"
+                >
+                  Close Diagnostic
+                </button>
+              </div>
             </div>
           </div>
         </div>

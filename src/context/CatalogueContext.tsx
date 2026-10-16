@@ -209,11 +209,14 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   // Fetch remote data from server
   const fetchRemoteData = useCallback(async () => {
     try {
+      const adminToken = safeLocalStorage.getItem('hoc_admin_token');
+      const authHeaders: Record<string, string> = adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {};
+
       const [prodRes, catRes, setRes, enqRes] = await Promise.allSettled([
-        fetch('/api/products').then(r => r.ok ? r.json() : null),
+        fetch('/api/products', { headers: authHeaders }).then(r => r.ok ? r.json() : null),
         fetch('/api/categories').then(r => r.ok ? r.json() : null),
         fetch('/api/settings').then(r => r.ok ? r.json() : null),
-        fetch('/api/enquiries').then(r => r.ok ? r.json() : null),
+        fetch('/api/enquiries', { headers: authHeaders }).then(r => r.ok ? r.json() : []),
       ]);
 
       if (prodRes.status === 'fulfilled' && prodRes.value && prodRes.value.length > 0) {
@@ -707,6 +710,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         localStorage.setItem('hoc_admin_token', data.token);
         localStorage.setItem('hoc_admin_user', JSON.stringify(data.user));
         localStorage.setItem('hoc_admin_custom_password', cleanPass);
+        setTimeout(() => { fetchRemoteData(); }, 50);
         return true;
       }
 
@@ -809,6 +813,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         localStorage.setItem('hoc_admin_token', 'hoc-admin-auth-token-valid');
         localStorage.setItem('hoc_admin_user', JSON.stringify(adminData));
         localStorage.setItem('hoc_admin_custom_password', cleanPass);
+        setTimeout(() => { fetchRemoteData(); }, 50);
         return true;
       }
     }
@@ -818,6 +823,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const logoutAdmin = () => {
     setAdminUser(null);
+    setEnquiries([]);
+    safeLocalStorage.removeItem('hoc_enquiries');
     localStorage.removeItem('hoc_admin_token');
     localStorage.removeItem('hoc_admin_user');
     localStorage.removeItem('hoc_admin_custom_password');
@@ -835,6 +842,9 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     sessionStorage.removeItem('hoc_rep_token');
     sessionStorage.removeItem('hoc_rep_user');
     window.location.hash = '';
+    setTimeout(() => {
+      fetchRemoteData();
+    }, 50);
   };
 
   const updateAdminPassword = async (currentPassword: string, newPassword: string, email?: string): Promise<boolean> => {

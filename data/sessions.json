@@ -1,0 +1,10 @@
+[
+  {
+    "token": "admin_master_session",
+    "userId": "member-admin-1",
+    "role": "MAIN_ADMIN",
+    "name": "Main Administrator",
+    "identifier": "admin",
+    "createdAt": 1792099356166
+  }
+]
