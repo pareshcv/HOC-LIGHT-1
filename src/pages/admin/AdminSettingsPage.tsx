@@ -426,7 +426,7 @@ export const AdminSettingsPage: React.FC = () => {
       if (!context) return reject(new Error('This browser could not prepare the app icon.'));
       // Apply the same subtle corner radius to every generated PWA variant
       // (Android, iOS and desktop). Keep corners transparent outside the shape.
-      const radius = Math.round(size * 0.12);
+      const radius = Math.round(size * 0.20);
       context.beginPath();
       context.moveTo(radius, 0);
       context.lineTo(size - radius, 0);
