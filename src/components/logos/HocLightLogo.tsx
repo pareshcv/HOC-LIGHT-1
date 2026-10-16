@@ -18,31 +18,31 @@ export const HocLightLogo: React.FC<LogoProps> = ({ className = 'h-10 w-auto', v
       <defs>
         {/* H gradient */}
         <linearGradient id="hoc_h_grad" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stopColor="#60A5FA" />
-          <stop offset="35%" stopColor="#2563EB" />
-          <stop offset="100%" stopColor="#1E3A8A" />
+          <stop offset="0%" stopColor="#42BDCF" />
+          <stop offset="35%" stopColor="#138872" />
+          <stop offset="100%" stopColor="#12483F" />
         </linearGradient>
 
         {/* O gradient */}
         <linearGradient id="hoc_o_grad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#A78BFA" />
-          <stop offset="25%" stopColor="#A78BFA" />
-          <stop offset="80%" stopColor="#7C3AED" />
-          <stop offset="100%" stopColor="#5B21B6" />
+          <stop offset="0%" stopColor="#FDA4B9" />
+          <stop offset="25%" stopColor="#FDA4B9" />
+          <stop offset="80%" stopColor="#D93662" />
+          <stop offset="100%" stopColor="#982446" />
         </linearGradient>
 
         {/* C outer gradient */}
         <linearGradient id="hoc_c_grad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#001F7A" />
-          <stop offset="50%" stopColor="#1D4ED8" />
-          <stop offset="100%" stopColor="#3B82F6" />
+          <stop offset="0%" stopColor="#0B303C" />
+          <stop offset="50%" stopColor="#116E5E" />
+          <stop offset="100%" stopColor="#20A890" />
         </linearGradient>
 
         {/* Red Fins gradient */}
         <linearGradient id="hoc_red_grad" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#CC0000" />
-          <stop offset="50%" stopColor="#EF4444" />
-          <stop offset="100%" stopColor="#990000" />
+          <stop offset="0%" stopColor="#BE123C" />
+          <stop offset="50%" stopColor="#F05278" />
+          <stop offset="100%" stopColor="#7C1D3B" />
         </linearGradient>
 
         {/* Light text glow filter */}
@@ -56,7 +56,7 @@ export const HocLightLogo: React.FC<LogoProps> = ({ className = 'h-10 w-auto', v
         <path
           d="M 22 25 L 75 25 L 75 92 L 115 92 L 115 25 L 168 25 L 168 185 L 115 185 L 115 132 L 75 132 L 75 185 L 22 185 Z"
           fill="url(#hoc_h_grad)"
-          stroke="#172554"
+          stroke="#082D29"
           strokeWidth="3.5"
           strokeLinejoin="round"
         />
@@ -73,13 +73,13 @@ export const HocLightLogo: React.FC<LogoProps> = ({ className = 'h-10 w-auto', v
         {/* Orange crescent overlap behind H on left */}
         <path
           d="M 215 25 C 160 25 118 68 118 118 C 118 168 160 210 215 210 C 192 210 178 195 168 178 L 168 164 C 167 148 167 132 167 118 C 167 93 182 72 215 72 Z"
-          fill="#2563EB"
+          fill="#138872"
           opacity="0.95"
         />
         {/* Light Cyan crescent overlap behind C on right */}
         <path
           d="M 248 38 C 285 58 312 86 312 118 C 312 150 285 178 248 198 C 260 178 263 150 263 118 C 263 86 260 58 248 38 Z"
-          fill="#7DD3FC"
+          fill="#A3E8ED"
           opacity="0.9"
         />
       </g>
@@ -90,7 +90,7 @@ export const HocLightLogo: React.FC<LogoProps> = ({ className = 'h-10 w-auto', v
         <path
           d="M 378 40 C 345 25 315 25 285 38 C 248 56 226 95 230 135 C 235 178 272 210 315 212 C 352 214 382 195 402 172 L 366 142 C 354 158 338 168 318 166 C 294 164 274 145 272 122 C 270 98 284 78 308 72 C 326 67 344 72 355 82 Z"
           fill="url(#hoc_c_grad)"
-          stroke="#1E3A8A"
+          stroke="#12483F"
           strokeWidth="3"
         />
 
@@ -98,7 +98,7 @@ export const HocLightLogo: React.FC<LogoProps> = ({ className = 'h-10 w-auto', v
         <path
           d="M 364 56 C 338 45 310 47 292 60 C 270 76 257 104 260 130 C 263 156 283 182 310 185 C 330 187 352 176 368 160"
           fill="none"
-          stroke="#A78BFA"
+          stroke="#FDA4B9"
           strokeWidth="6"
           strokeLinecap="round"
           opacity="0.95"
@@ -106,7 +106,7 @@ export const HocLightLogo: React.FC<LogoProps> = ({ className = 'h-10 w-auto', v
         <path
           d="M 364 56 C 338 45 310 47 292 60 C 270 76 257 104 260 130 C 263 156 283 182 310 185 C 330 187 352 176 368 160"
           fill="none"
-          stroke="#38BDF8"
+          stroke="#42BDCF"
           strokeWidth="2"
           strokeLinecap="round"
           opacity="0.8"
@@ -121,9 +121,9 @@ export const HocLightLogo: React.FC<LogoProps> = ({ className = 'h-10 w-auto', v
         <rect x="390" y="88" width="5.5" height="60" fill="#FFFFFF" />
         <rect x="408" y="88" width="5.5" height="60" fill="#FFFFFF" />
         {/* Right fin tips */}
-        <rect x="424" y="98" width="16" height="8" fill="#B30000" rx="1" />
-        <rect x="424" y="114" width="16" height="8" fill="#B30000" rx="1" />
-        <rect x="424" y="130" width="16" height="8" fill="#B30000" rx="1" />
+        <rect x="424" y="98" width="16" height="8" fill="#982446" rx="1" />
+        <rect x="424" y="114" width="16" height="8" fill="#982446" rx="1" />
+        <rect x="424" y="130" width="16" height="8" fill="#982446" rx="1" />
       </g>
 
       {/* ---------------- REGISTERED TRADEMARK (R) ---------------- */}

@@ -1,77 +1,72 @@
 @import "tailwindcss";
 
-/*
- * HOC LIGHT UI palette:
- * Legacy amber/yellow accents now use royal blue, yellow uses sky blue,
- * and orange uses purple. Keeping the original shade steps means every
- * existing button, badge, matrix cell, hover and focus state updates together.
- */
-/* HOC LIGHT cool, high-contrast palette. Legacy class names are mapped here
-   so the complete app stays visually consistent without changing status logic. */
+/* HOC LIGHT premium jewel palette: teal, aqua, jade and rose.
+   Legacy utility families are remapped centrally so all dashboards stay aligned. */
 @theme {
-  /* Primary royal blue */
-  --color-amber-50: #eff6ff;
-  --color-amber-100: #dbeafe;
-  --color-amber-200: #bfdbfe;
-  --color-amber-300: #93c5fd;
-  --color-amber-400: #60a5fa;
-  --color-amber-500: #3b82f6;
-  --color-amber-600: #2563eb;
-  --color-amber-700: #1d4ed8;
-  --color-amber-800: #1e40af;
-  --color-amber-900: #1e3a8a;
-  --color-amber-950: #172554;
+  /* Main teal accent */
+  --color-amber-50: #effcf9;
+  --color-amber-100: #d0f5ec;
+  --color-amber-200: #a6eadc;
+  --color-amber-300: #72dac6;
+  --color-amber-400: #3fc5ad;
+  --color-amber-500: #20a890;
+  --color-amber-600: #138872;
+  --color-amber-700: #116e5e;
+  --color-amber-800: #13584d;
+  --color-amber-900: #12483f;
+  --color-amber-950: #082d29;
 
-  /* Sky / cyan accent */
-  --color-yellow-50: #f0f9ff;
-  --color-yellow-100: #e0f2fe;
-  --color-yellow-200: #bae6fd;
-  --color-yellow-300: #7dd3fc;
-  --color-yellow-400: #38bdf8;
-  --color-yellow-500: #0ea5e9;
-  --color-yellow-600: #0284c7;
-  --color-yellow-700: #0369a1;
-  --color-yellow-800: #075985;
-  --color-yellow-900: #0c4a6e;
-  --color-yellow-950: #082f49;
+  /* Cool aqua accent */
+  --color-yellow-50: #effbfc;
+  --color-yellow-100: #cff4f6;
+  --color-yellow-200: #a3e8ed;
+  --color-yellow-300: #72d6e0;
+  --color-yellow-400: #42bdcf;
+  --color-yellow-500: #22a6bb;
+  --color-yellow-600: #16899f;
+  --color-yellow-700: #176d81;
+  --color-yellow-800: #195667;
+  --color-yellow-900: #184556;
+  --color-yellow-950: #0b303c;
 
-  /* Calm violet replaces orange and pink utility families */
-  --color-orange-50: #f5f3ff;
-  --color-orange-100: #ede9fe;
-  --color-orange-200: #ddd6fe;
-  --color-orange-300: #c4b5fd;
-  --color-orange-400: #a78bfa;
-  --color-orange-500: #8b5cf6;
-  --color-orange-600: #7c3aed;
-  --color-orange-700: #6d28d9;
-  --color-orange-800: #5b21b6;
-  --color-orange-900: #4c1d95;
-  --color-orange-950: #2e1065;
+  /* Soft rose replaces orange utility shades */
+  --color-orange-50: #fff1f3;
+  --color-orange-100: #ffe4e9;
+  --color-orange-200: #fecdd8;
+  --color-orange-300: #fda4b9;
+  --color-orange-400: #fb7897;
+  --color-orange-500: #f05278;
+  --color-orange-600: #d93662;
+  --color-orange-700: #b82952;
+  --color-orange-800: #982446;
+  --color-orange-900: #7c1d3b;
+  --color-orange-950: #4c1026;
 
-  --color-pink-50: #f5f3ff;
-  --color-pink-100: #ede9fe;
-  --color-pink-200: #ddd6fe;
-  --color-pink-300: #c4b5fd;
-  --color-pink-400: #a78bfa;
-  --color-pink-500: #8b5cf6;
-  --color-pink-600: #7c3aed;
-  --color-pink-700: #6d28d9;
-  --color-pink-800: #5b21b6;
-  --color-pink-900: #4c1d95;
-  --color-pink-950: #2e1065;
+  /* Rose family for badges, alerts and highlights */
+  --color-pink-50: #fff1f3;
+  --color-pink-100: #ffe4e9;
+  --color-pink-200: #fecdd8;
+  --color-pink-300: #fda4b9;
+  --color-pink-400: #fb7897;
+  --color-pink-500: #f05278;
+  --color-pink-600: #d93662;
+  --color-pink-700: #b82952;
+  --color-pink-800: #982446;
+  --color-pink-900: #7c1d3b;
+  --color-pink-950: #4c1026;
 
-  /* Muted teal replaces the few parrot/lime accents */
-  --color-lime-50: #f0fdfa;
-  --color-lime-100: #ccfbf1;
-  --color-lime-200: #99f6e4;
-  --color-lime-300: #5eead4;
-  --color-lime-400: #2dd4bf;
-  --color-lime-500: #14b8a6;
-  --color-lime-600: #0d9488;
-  --color-lime-700: #0f766e;
-  --color-lime-800: #115e59;
-  --color-lime-900: #134e4a;
-  --color-lime-950: #042f2e;
+  /* Muted jade replaces lime/parrot accents */
+  --color-lime-50: #effaf5;
+  --color-lime-100: #d8f3e5;
+  --color-lime-200: #b5e6d0;
+  --color-lime-300: #83d4b3;
+  --color-lime-400: #52bd96;
+  --color-lime-500: #32a67d;
+  --color-lime-600: #258965;
+  --color-lime-700: #216f53;
+  --color-lime-800: #1c5944;
+  --color-lime-900: #164735;
+  --color-lime-950: #0d2f25;
 }
 
 html, body, #root {
@@ -86,6 +81,24 @@ html, body, #root {
 
 
 ::selection {
-  background: rgb(59 130 246 / 0.28);
+  background: rgb(32 168 144 / 0.28);
   color: #f8fafc;
+}
+
+/* Subtle motion and a clear keyboard focus state across all dashboards. */
+button, a, input, select, textarea {
+  transition-property: color, background-color, border-color, box-shadow, transform;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
+}
+
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid #42bdcf;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button, a, input, select, textarea {
+    transition-duration: 0.01ms;
+  }
 }
