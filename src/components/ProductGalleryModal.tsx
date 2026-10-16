@@ -514,7 +514,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
             <img
               src={images[prevIdx].trim()}
               alt=""
-              className="max-h-[82vh] max-w-[94vw] object-contain rounded-[15%] drop-shadow-2xl"
+              className="max-h-[82vh] max-w-[94vw] object-contain rounded-2xl drop-shadow-2xl"
             />
           </div>
         )}
@@ -542,7 +542,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
                   height: target.naturalHeight || 800
                 });
               }}
-              className="max-h-[82vh] max-w-[94vw] object-contain rounded-[15%] pointer-events-none drop-shadow-2xl select-none animate-in fade-in duration-350"
+              className="max-h-[82vh] max-w-[94vw] object-contain rounded-2xl pointer-events-none drop-shadow-2xl select-none animate-in fade-in duration-350"
               draggable={false}
             />
           ) : (
@@ -565,7 +565,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
             <img
               src={images[nextIdx].trim()}
               alt=""
-              className="max-h-[82vh] max-w-[94vw] object-contain rounded-[15%] drop-shadow-2xl"
+              className="max-h-[82vh] max-w-[94vw] object-contain rounded-2xl drop-shadow-2xl"
             />
           </div>
         )}
@@ -611,7 +611,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
                   <img
                     src={img.trim()}
                     alt=""
-                    className="w-full h-full object-contain rounded-[15%]"
+                    className="w-full h-full object-contain rounded-lg"
                   />
                 ) : null}
               </button>

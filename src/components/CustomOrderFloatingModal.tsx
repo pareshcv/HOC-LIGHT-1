@@ -756,8 +756,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
               {/* SECTION A: CLIENT SELECTION (ONLY FOR REPS & ADMINS OUTSIDE CART) */}
               {!isCartMode && (isRepLoggedIn || isAdminLoggedIn) && (
                 <div className={`grid grid-cols-1 ${isAdminLoggedIn && salesReps.length > 0 ? 'lg:grid-cols-2 lg:items-start' : ''} gap-2 pb-2 border-b border-slate-200`}>
-                  <div>
-                    <label className="block text-xs font-black text-slate-800 mb-1.5 uppercase tracking-wide">
+                  <div className="lg:col-span-2">
+                    <label className="block lg:hidden text-xs font-black text-slate-800 mb-1.5 uppercase tracking-wide">
                       Select Client Type
                     </label>
                     <div className="grid grid-cols-2 gap-1.5">
@@ -792,7 +792,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   </div>
 
                   {clientType === 'existing' ? (
-                    <div className="space-y-2">
+                    <div className="space-y-2 lg:col-start-1">
                       {selectedCustomer && !isSelectingCustomer ? (
                         <div className="p-3 bg-amber-50/70 border border-amber-300 rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
                           <div className="min-w-0 flex-1">
@@ -880,7 +880,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       )}
                     </div>
                   ) : (
-                    <div className="p-2 sm:p-2.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5">
+                    <div className="p-2 sm:p-2.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5 lg:col-start-2">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-1.5 text-xs">
                         <div>
                           <label className="block font-bold text-slate-700 mb-1">
@@ -937,7 +937,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
                   {/* Admin Rep Assignment */}
                   {isAdminLoggedIn && salesReps.length > 0 && (
-                    <div className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
+                    <div className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1 lg:col-start-2">
                       <label className="font-bold text-slate-800">Assign to Sales Representative</label>
                       <select
                         value={selectedRepId}
