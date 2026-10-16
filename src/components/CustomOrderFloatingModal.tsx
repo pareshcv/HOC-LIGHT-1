@@ -32,6 +32,7 @@ export interface OrderLineItem {
   description: string;
   quantity: string;
   unit: string;
+  quotedPrice?: string;
 }
 
 export const CustomOrderFloatingModal: React.FC = () => {
@@ -211,7 +212,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
     };
   }, [isAnyUserLoggedIn, openAuthModal]);
 
-  // Tabbed Order Lines (Sequence: # -> Supply Type [Finish, SKD, Housing] -> Description -> Quantity -> Unit)
+  // Order lines: optional reference-only quoted price, never used for calculations.
   const createDefaultRow = (id: string, supplyType: SupplyType | '' = ''): OrderLineItem => ({
     id,
     supplyType: supplyType as any,
@@ -227,6 +228,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   ];
 
   const [orderRows, setOrderRows] = useState<OrderLineItem[]>(initialRows);
+  const [showQuotedPrices, setShowQuotedPrices] = useState(false);
   const [shareInstructions, setShareInstructions] = useState('');
   const [deliveryTimeline, setDeliveryTimeline] = useState<number>(4);
   const [emergencyProduction, setEmergencyProduction] = useState<boolean>(false);
@@ -314,6 +316,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       createDefaultRow('2', ''),
       createDefaultRow('3', '')
     ]);
+    setShowQuotedPrices(false);
     setUnregisteredName('');
     setUnregisteredShop('');
     setUnregisteredMobile('');
@@ -421,6 +424,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
           description: desc,
           quantity: parsedQty,
           unit: unit,
+          quotedPrice: showQuotedPrices && r.quotedPrice?.trim() ? r.quotedPrice.trim() : undefined,
           status: 'active'
         };
       });
@@ -539,6 +543,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
           itemType: supplyType,
           quantity: parsedQty,
           unit: r.unit?.trim() || 'PCS',
+          quotedPrice: showQuotedPrices && r.quotedPrice?.trim() ? r.quotedPrice.trim() : undefined,
           isRejected: false,
           status: 'active'
         };
@@ -690,7 +695,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/80 backdrop-blur-xs animate-in fade-in duration-150">
           <div 
-            className="bg-white rounded-3xl shadow-2xl max-w-3xl w-full overflow-hidden border border-slate-200 max-h-[94vh] flex flex-col"
+            className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-200 max-h-[94vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
             id="custom-order-modal"
           >
@@ -952,19 +957,31 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
               {/* SECTION B: UNIFIED ORDER LINES TABLE */}
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="block text-xs font-black text-slate-900 uppercase tracking-wider">
                     Order Lines & Item Specifications <span className="text-red-500">*</span>
                   </label>
+                  {!isCartMode && (isRepLoggedIn || isAdminLoggedIn) && (
+                    <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={showQuotedPrices}
+                        onChange={(e) => setShowQuotedPrices(e.target.checked)}
+                        className="h-4 w-4 accent-indigo-600"
+                      />
+                      Price
+                    </label>
+                  )}
                 </div>
 
                 {/* Table Header */}
-                <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  <div className="col-span-1 text-center">#</div>
-                  <div className="col-span-3">Supply Type</div>
-                  <div className="col-span-4">Item Name / Technical Specification</div>
-                  <div className="col-span-2 text-center">Quantity</div>
-                  <div className="col-span-2 text-center">Unit</div>
+                <div className={`hidden sm:flex items-center gap-2 px-2 text-[10px] font-bold text-slate-500 uppercase tracking-wide ${showQuotedPrices ? 'pr-8' : 'pr-8'}`}>
+                  <div className="w-8 shrink-0 text-center">#</div>
+                  <div className="w-28 shrink-0">Supply Type</div>
+                  <div className="flex-1 min-w-0 whitespace-nowrap">Item Name / Technical Specification</div>
+                  <div className="w-16 shrink-0 text-center">Qty</div>
+                  <div className="w-20 shrink-0 text-center">Unit</div>
+                  {showQuotedPrices && !isCartMode && (isRepLoggedIn || isAdminLoggedIn) && <div className="w-24 shrink-0 text-center">Price</div>}
                 </div>
 
                 {/* Rows List */}
@@ -993,7 +1010,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       </div>
 
                       {/* 2. Supply Type Selector */}
-                      <div className="w-full sm:w-36 shrink-0">
+                      <div className="w-full sm:w-28 shrink-0">
                         <select
                           value={row.supplyType || ''}
                           onChange={(e) => handleRowChange(row.id, 'supplyType', e.target.value)}
@@ -1026,9 +1043,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       </div>
 
                       {/* Compact Controls: Quantity & Unit */}
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
                         {/* 4. Quantity */}
-                        <div className="w-24 sm:w-20">
+                        <div className="w-20 sm:w-16">
                           <input
                             type="text"
                             value={row.quantity}
@@ -1039,7 +1056,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         </div>
 
                         {/* 5. Unit Dropdown */}
-                        <div className="w-24 sm:w-20">
+                        <div className="w-20 sm:w-20">
                           <select
                             value={row.unit}
                             onChange={(e) => handleRowChange(row.id, 'unit', e.target.value)}
@@ -1050,6 +1067,21 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             ))}
                           </select>
                         </div>
+
+                        {showQuotedPrices && !isCartMode && (isRepLoggedIn || isAdminLoggedIn) && (
+                          <div className="relative w-24 shrink-0">
+                            <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">₹</span>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={row.quotedPrice || ''}
+                              onChange={(e) => handleRowChange(row.id, 'quotedPrice', e.target.value)}
+                              placeholder="Price"
+                              aria-label={`Quoted price for item ${idx + 1}`}
+                              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-6 pr-2 text-right text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
+                            />
+                          </div>
+                        )}
 
                         {/* Desktop Delete Row Button */}
                         {orderRows.length > 1 && (
