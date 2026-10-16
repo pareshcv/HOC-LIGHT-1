@@ -446,8 +446,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       </div>
 
       {/* Hostinger MySQL Database Persistent Sync Banner */}
-      <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col gap-4 w-full overflow-hidden">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 w-full">
+      <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col gap-4 w-full min-w-0 overflow-hidden">
+        <div className="flex flex-col items-start gap-4 w-full min-w-0">
           <div className="flex items-start gap-3 min-w-0 flex-1">
             <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5 border ${
               dbStatus?.connected 
@@ -462,13 +462,13 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   Hostinger MySQL Database
                 </h3>
               </div>
-              <p className="text-xs text-slate-300 mt-1 leading-relaxed whitespace-normal break-words">
+              <p className="text-xs text-slate-300 mt-1 leading-relaxed whitespace-normal break-normal max-w-3xl">
                 All models, uploaded photos, inquiries, orders & settings are permanently stored and synchronized with your Hostinger MySQL database.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap w-full md:w-auto justify-between md:justify-end shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-800">
+          <div className="flex items-center gap-2.5 flex-wrap w-full min-w-0 justify-start pt-3 border-t border-slate-800">
             {/* Real Connection Status Badge */}
             <span className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[10px] sm:text-xs font-semibold shrink-0 shadow-2xs ${
               dbStatus?.connected 
