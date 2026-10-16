@@ -46,6 +46,7 @@ import { AdminProductsPage } from './pages/admin/AdminProductsPage';
 import { AdminCategoriesPage } from './pages/admin/AdminCategoriesPage';
 import { AdminEnquiriesPage } from './pages/admin/AdminEnquiriesPage';
 import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
+import { AdminLightingSimulatorTab } from './pages/admin/AdminLightingSimulatorTab';
 
 function CatalogueAppContent() {
   const { 
@@ -346,6 +347,7 @@ function CatalogueAppContent() {
         {adminActiveTab === 'categories' && <AdminCategoriesPage />}
         {adminActiveTab === 'enquiries' && <AdminEnquiriesPage />}
         {adminActiveTab === 'settings' && <AdminSettingsPage />}
+        {adminActiveTab === 'lighting_simulator' && <AdminLightingSimulatorTab />}
       </AdminLayout>
     );
   }
