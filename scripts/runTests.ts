@@ -1,6 +1,11 @@
 import fs from 'fs';
 import path from 'path';
 import assert from 'assert';
+import {
+  isPreviousDeploymentMarker,
+  resolveHostingerDeploymentId,
+  resolveHostingerPersistentUploadsDir
+} from '../server/uploadStorageUtils';
 
 interface TestSummary {
   name: string;
@@ -54,6 +59,23 @@ async function runAllTests() {
   const backupsDir = path.join(rootDir, 'data', 'backups');
 
   console.log('▶ SUITE 1: Filesystem & Directory Structure Integrity');
+  test('Hostinger versioned deployment resolves uploads outside the version folder', () => {
+    const cwd = '/home/u615518074/domains/hoclight.in/hbuilds/versions/build-123/nodejs';
+    assert.strictEqual(resolveHostingerPersistentUploadsDir(cwd), '/home/u615518074/domains/hoclight.in/hoc_persistent_uploads');
+    assert.strictEqual(resolveHostingerDeploymentId(cwd), 'build-123');
+  });
+
+  test('upload persistence marker only verifies storage after a different deployment', () => {
+    assert.strictEqual(isPreviousDeploymentMarker({ deploymentId: 'build-123' }, 'build-123'), false);
+    assert.strictEqual(isPreviousDeploymentMarker({ deploymentId: 'build-122' }, 'build-123'), true);
+    assert.strictEqual(isPreviousDeploymentMarker({}, 'build-123'), false);
+  });
+
+  test('non-Hostinger paths do not infer a persistent upload directory', () => {
+    assert.strictEqual(resolveHostingerPersistentUploadsDir('/workspace/hoc-app'), null);
+    assert.strictEqual(resolveHostingerDeploymentId('/workspace/hoc-app'), null);
+  });
+
   test('data directory and hoc_database.json exist', () => {
     assert(fs.existsSync(dbPath), 'hoc_database.json must exist');
     assert(fs.existsSync(uploadsDir), 'data/uploads must exist');
