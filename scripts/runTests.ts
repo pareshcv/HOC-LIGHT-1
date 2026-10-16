@@ -562,7 +562,7 @@ async function runAllTests() {
     assert.deepStrictEqual(order, [1, 2, 3]);
   });
 
-  await asyncTest('Existing snapshot records beat newer SQL projections across record types', async () => {
+  await asyncTest('Existing relational edits beat stale snapshot values across record types', async () => {
     const { mergeRecordWithSnapshot, mergeRelationalRecords, mergeRelationalSettings } = await import('../server/mysqlAdapter');
     const snapshotRows = [
       { id: 'same', name: 'Saved edit', updatedAt: '2026-10-16T08:00:00.000Z' },
@@ -574,8 +574,8 @@ async function runAllTests() {
       { id: 'missing', name: 'Recovered row', updatedAt: '2026-10-16T09:30:00.000Z' }
     ];
     const merged = mergeRelationalRecords(snapshotRows, relationalRows, false);
-    assert.strictEqual(merged.find(row => row.id === 'same')?.name, 'Saved edit');
-    assert.strictEqual(merged.find(row => row.id === 'no-timestamp')?.name, 'Saved edit without timestamp');
+    assert.strictEqual(merged.find(row => row.id === 'same')?.name, 'Stale SQL projection with newer auto timestamp');
+    assert.strictEqual(merged.find(row => row.id === 'no-timestamp')?.name, 'SQL default with timestamp');
     assert.strictEqual(merged.find(row => row.id === 'missing')?.name, 'Recovered row');
     assert.strictEqual(
       mergeRecordWithSnapshot(
@@ -584,7 +584,16 @@ async function runAllTests() {
         false
       ).name,
       'Existing product edit',
-      'product projections must not replace an existing snapshot record'
+      'existing product edits in relational data_json must replace stale snapshot fields'
+    );
+    assert.strictEqual(
+      mergeRecordWithSnapshot(
+        { id: 'product-2', name: 'Existing', legacyPhotoCaption: 'Keep this field' },
+        { id: 'product-2', name: 'Edited in MySQL' },
+        false
+      ).legacyPhotoCaption,
+      'Keep this field',
+      'snapshot-only fields must survive the merge'
     );
     assert.strictEqual(
       mergeRecordWithSnapshot(
@@ -593,23 +602,23 @@ async function runAllTests() {
         false
       ).status,
       'approved',
-      'enquiry projections must not replace an existing snapshot record'
+      'existing enquiry edits in relational data_json must replace stale snapshot fields'
     );
 
-    // The same merge contract is used for categories, orders, members, and
-    // customers so redeploy-time SQL projections cannot reset any existing ID.
+    // Existing records across the relationally-backed collections must keep
+    // their latest edit on redeploy, while new IDs continue to be recovered.
     for (const collection of ['categories', 'orders', 'members', 'customers']) {
       const categoryMerge = mergeRelationalRecords(
         [{ id: `${collection}-existing`, value: 'saved edit', updatedAt: '2026-10-16T08:00:00.000Z' }],
         [{ id: `${collection}-existing`, value: 'stale projection', updatedAt: '2026-10-16T12:00:00.000Z' }],
         false
       );
-      assert.strictEqual(categoryMerge[0]?.value, 'saved edit', `${collection} existing record must remain snapshot-canonical`);
+      assert.strictEqual(categoryMerge[0]?.value, 'stale projection', `${collection} existing SQL edit must beat stale snapshot`);
     }
 
     const recovered = mergeRelationalRecords([{ id: 'same', name: 'Source default' }], relationalRows, true);
     assert.strictEqual(recovered.find(row => row.id === 'same')?.name, 'Stale SQL projection with newer auto timestamp');
-    assert.deepStrictEqual(mergeRelationalSettings({ title: 'Saved title' }, { title: 'Old title', tax: 5 }, false), { title: 'Saved title', tax: 5 });
+    assert.deepStrictEqual(mergeRelationalSettings({ title: 'Old title' }, { title: 'Saved title', tax: 5 }, false), { title: 'Saved title', tax: 5 });
     assert.deepStrictEqual(mergeRelationalSettings({ title: 'Source default' }, { title: 'Saved title' }, true), { title: 'Saved title' });
   });
 

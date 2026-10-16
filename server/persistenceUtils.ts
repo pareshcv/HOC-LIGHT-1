@@ -16,14 +16,16 @@ export function cloneSnapshotForPersistence<T>(value: T): T {
   return value === undefined ? value : JSON.parse(JSON.stringify(value));
 }
 
-/** Keeps a full KV record canonical while allowing recovery without a snapshot. */
+/**
+ * Relational rows contain the most recent per-record data_json written by the
+ * CRUD routes. Prefer that row for fields it owns, while retaining snapshot-only
+ * fields for records written by older versions of the application.
+ */
 export function mergeRecordWithSnapshot(snapshotRecord: any, relationalRecord: any, snapshotMissing: boolean): any {
-  return snapshotMissing
-    ? { ...(snapshotRecord || {}), ...(relationalRecord || {}) }
-    : { ...(relationalRecord || {}), ...(snapshotRecord || {}) };
+  return { ...(snapshotRecord || {}), ...(relationalRecord || {}) };
 }
 
-/** The full KV snapshot is canonical when present; relational rows only recover missing IDs. */
+/** Merge per-record SQL state over the KV snapshot and preserve SQL-only records. */
 export function mergeRelationalRecords(base: any, records: any[], snapshotMissing: boolean): any[] {
   const map = new Map<string, any>();
   for (const record of (Array.isArray(base) ? base : [])) {
@@ -33,19 +35,11 @@ export function mergeRelationalRecords(base: any, records: any[], snapshotMissin
     if (!record?.id) continue;
     const id = String(record.id);
     const existing = map.get(id);
-    if (!existing || snapshotMissing) {
-      map.set(id, existing ? mergeRecordWithSnapshot(existing, record, snapshotMissing) : record);
-      continue;
-    }
-    // Relational tables are projections written after hoc_app_db. A newer SQL
-    // updated_at can be caused by a partial/legacy projection write and must
-    // never replace an existing full snapshot record.
+    map.set(id, existing ? mergeRecordWithSnapshot(existing, record, snapshotMissing) : record);
   }
   return Array.from(map.values());
 }
 
 export function mergeRelationalSettings(base: any, relational: Record<string, any>, snapshotMissing: boolean): Record<string, any> {
-  return snapshotMissing
-    ? { ...(base || {}), ...(relational || {}) }
-    : { ...(relational || {}), ...(base || {}) };
+  return { ...(base || {}), ...(relational || {}) };
 }

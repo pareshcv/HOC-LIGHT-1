@@ -1116,9 +1116,10 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
     const kvDb = await loadFromMySQL<any>('hoc_app_db');
     const baseDb = kvDb || fallbackLocalDb || {};
 
-    // 2. Load relational tables. The full JSON snapshot is canonical when it
-    // exists; relational projections can recover rows missing from an older
-    // snapshot, but may not replace a newer saved record with stale columns.
+    // 2. Load relational tables. Each row's data_json is written by the CRUD
+    // persistence path and is the latest per-record state. This matters when a
+    // legacy update wrote the relational row but left hoc_app_db stale: the
+    // same-ID SQL row must win at redeploy just as a SQL-only new ID does.
     const relationalProducts = await loadRelationalProducts(pool);
     const relationalEnquiries = await loadRelationalEnquiries(pool);
 
@@ -1214,9 +1215,8 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
 
     const snapshotMissing = !kvDb;
 
-    // Merge products: the KV snapshot is canonical when present. Relational
-    // rows recover missing IDs only; their auto-updated SQL timestamps can be
-    // newer even when a projection write is partial or stale.
+    // Merge products by ID. Full per-product relational JSON wins on conflicts;
+    // snapshot-only properties remain intact through the shallow merge helper.
     const mergedProductsMap = new Map<string, any>();
     
     // Seed with baseDb products (skip any record that was deleted)
@@ -1236,7 +1236,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       }
     }
 
-    // Overlay relational products (PRIMARY: relational overwrites or adds, respecting timestamps)
+    // Overlay relational products (PRIMARY for fields present in data_json).
     for (const rp of relationalProducts) {
       const rpId = String(rp.id).trim();
       if (deletedIds.has(rpId)) {
@@ -1253,7 +1253,6 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
         if (snapshotMissing) {
           mergedProductsMap.set(rpId, mergeRecordWithSnapshot(existing, rp, true));
         } else {
-          // Existing snapshot record is canonical even if SQL updated_at is newer.
           mergedProductsMap.set(rpId, mergeRecordWithSnapshot(existing, rp, false));
         }
       } else {
@@ -1263,7 +1262,8 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
 
     const mergedProducts = Array.from(mergedProductsMap.values());
 
-    // Merge enquiries: Relational is PRIMARY, filtered against deletion tombstones
+    // Merge enquiries: relational data_json wins for an existing ID; snapshot
+    // fields not carried by older relational rows are retained.
     const mergedEnquiriesMap = new Map<string, any>();
     if (Array.isArray(baseDb.enquiries)) {
       for (const e of baseDb.enquiries) {
@@ -1283,9 +1283,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       }
       const existing = mergedEnquiriesMap.get(reId);
       if (existing) {
-        if (snapshotMissing) {
-          mergedEnquiriesMap.set(reId, mergeRecordWithSnapshot(existing, re, true));
-        }
+        mergedEnquiriesMap.set(reId, mergeRecordWithSnapshot(existing, re, snapshotMissing));
       } else {
         mergedEnquiriesMap.set(reId, re);
       }
@@ -1307,8 +1305,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       orders: mergedOrders,
       members: mergeRelationalRecords(baseDb.members, relationalMembers, snapshotMissing),
       customers: mergeRelationalRecords(baseDb.customers, relationalCustomers, snapshotMissing),
-      // With an existing full snapshot, it is canonical for settings. SQL
-      // projections are used only to fill missing settings after recovery.
+      // Newer existing setting values are stored in this table on every save.
       settings: mergeRelationalSettings(baseDb.settings, relationalSettings, snapshotMissing),
       reviews: baseDb.reviews || [],
       admin: baseDb.admin || { email: 'lactoenterprise2016@gmail.com', mobile: '6356771469', passwordHash: 'admin123' }
