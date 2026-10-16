@@ -2466,6 +2466,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                                 <span className={`text-xs font-semibold text-slate-900 truncate ${isRejected ? 'line-through opacity-60' : ''}`}>
                                                   {formatUniversalItemLine(item, { includeIndex: false, includeQuantity: false })}
                                                 </span>
+                                              {item.quotedPrice && <span className="shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800 border border-indigo-200">₹{item.quotedPrice}</span>}
                                                 {isRejected && (
                                                   <span className="no-underline px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200 uppercase shrink-0">
                                                     REJECTED
@@ -3338,6 +3339,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   <span className="font-bold text-slate-900 font-mono">
                                     Qty: {it.quantity} {it.unit || 'Pcs'}
                                   </span>
+                                  {it.quotedPrice && <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-800">Price: ₹{it.quotedPrice}</span>}
                                   {isRej && (
                                     <span className="no-underline px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider">
                                       REJECTED
