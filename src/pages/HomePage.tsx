@@ -166,7 +166,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
 
       {/* 3. Category Grid Section */}
       {Boolean(settings.homeShowCategories) && (
-        <section className="max-w-7xl mx-auto px-4" id="categories-section">
+        <section className="max-w-7xl mx-auto px-3 sm:px-4" id="categories-section">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3 mb-8">
             <div>
               <div className="text-xs font-bold text-amber-600 uppercase tracking-wider mb-1">
@@ -221,7 +221,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
 
       {/* 4. Featured Products Showcase */}
       {settings.homeShowFeaturedProducts !== false && (
-        <section className="max-w-7xl mx-auto px-4" id="featured-products-section">
+        <section className="max-w-7xl mx-auto px-3 sm:px-4" id="featured-products-section">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3 mb-8">
             <div>
               <div className="text-xs font-bold text-amber-600 uppercase tracking-wider mb-1">
@@ -243,7 +243,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             {featuredProducts.map((product) => (
               <ProductCard
                 key={product.id}
