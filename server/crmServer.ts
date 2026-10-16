@@ -874,7 +874,7 @@ export function normalizeMobile(phone: string): string {
   return phone.replace(/[^0-9]/g, '').slice(-10);
 }
 
-/** Match duplicated legacy sales-rep/member records through stable IDs first,
+/** Match the duplicated legacy sales-rep/member records through stable IDs first,
  * then employee ID, normalized mobile, or email for older records. */
 function findMemberForSalesRep(db: any, rep: any): any | undefined {
   const repId = String(rep?.id || '');
@@ -930,7 +930,6 @@ function syncSalesRepNameReferences(db: any, rep: any): void {
     if (belongsToRep(customer.assignedSalesRepId)) customer.assignedSalesRepName = rep.name;
   }
 }
-
 
 export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   if (!db.customers) db.customers = [];
@@ -1680,7 +1679,6 @@ export function createCrmRouter(
         c.referenceId = rep.mobile;
       }
     });
-
     syncSalesRepNameReferences(db, rep);
 
     // If deactivated, invalidate all active sessions for this rep immediately across all devices
@@ -3859,8 +3857,13 @@ export function createCrmRouter(
       productName: String(it.productName || it.description || 'Custom LED Fitting').trim(),
       modelNumber: String(it.modelNumber || 'HOC-CUSTOM').trim(),
       variant: String(it.variant || it.itemType || 'Finished').trim(),
+      description: it.description ? String(it.description).trim() : undefined,
+      itemType: String(it.itemType || it.supplyType || 'Finish').trim(),
+      supplyType: String(it.supplyType || it.itemType || 'Finish').trim(),
+      isCustom: Boolean(it.isCustom),
       quantity: Math.max(1, Number(it.quantity) || 1),
       unit: String(it.unit || 'Pcs').trim(),
+      quotedPrice: it.quotedPrice !== undefined && String(it.quotedPrice).trim() !== '' ? String(it.quotedPrice).trim() : undefined,
       isRejected: Boolean(it.isRejected || it.status === 'rejected'),
       status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
     }));
