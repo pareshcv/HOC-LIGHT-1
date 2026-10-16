@@ -66,9 +66,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col md:flex-row text-slate-900 w-full max-w-full overflow-x-hidden" id="admin-layout">
+    <div className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col md:flex-row text-slate-900 w-full max-w-full overflow-x-hidden" id="admin-layout">
       {/* Mobile Top Header */}
-      <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800">
+      <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-50">
         <div className="flex items-center gap-2">
           <div className="bg-white px-2 py-1 rounded-lg flex items-center gap-1.5">
             <DynamicBrandLogo type="hoc" className="h-5 w-auto max-w-[80px]" />
@@ -96,8 +96,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 
       {/* Sidebar Navigation */}
       <aside className={`
-        ${mobileMenuOpen ? 'block' : 'hidden'} 
-        md:block w-full md:w-64 bg-slate-950 text-white flex flex-col justify-between shrink-0 border-r border-slate-800 z-30
+        ${mobileMenuOpen ? 'fixed inset-x-0 top-14 bottom-0 flex' : 'hidden'}
+        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-dvh md:max-h-dvh md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-40 md:z-30 overflow-y-auto overscroll-contain md:sticky md:top-0
       `}>
         <div>
           {/* Logo Brand Header */}
@@ -183,7 +183,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       </aside>
 
       {/* Main Admin Content Container */}
-      <main className="flex-1 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-3.5 sm:p-8 min-h-screen">
+      <main className="flex-1 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-3.5 sm:p-8 min-h-screen md:h-dvh md:min-h-0 md:overscroll-contain">
         {children}
       </main>
     </div>
