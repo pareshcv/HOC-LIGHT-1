@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { EnquiryReminderModal } from '../EnquiryReminderModal';
 import { sortByOldestFirst, getItemTimestamp } from '../../utils/pipelineDateUtils';
+import { getCrmOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
@@ -378,7 +379,7 @@ export const CrmManagementTab: React.FC = () => {
         } else if (orderStatusFilter === 'BILLING_COMPLETED') {
           if (ord.billingStatus !== 'BILLING_COMPLETED') return false;
         } else {
-          const statusMatch = ord.orderStatus === orderStatusFilter;
+          const statusMatch = getCrmOrderStatusPresentation(ord).key.toLowerCase() === orderStatusFilter.toLowerCase();
           const stageMatch = ord.factoryStage === orderStatusFilter;
           if (!statusMatch && !stageMatch) return false;
         }
@@ -1584,7 +1585,12 @@ export const CrmManagementTab: React.FC = () => {
                   <option value="ALL">All Statuses</option>
                   <option value="pending">Pending</option>
                   <option value="confirmed">Confirmed</option>
+                  <option value="new_order">New Order</option>
+                  <option value="material_skd">Material / SKD</option>
+                  <option value="material_requested">Material Requested</option>
+                  <option value="material_issued">Material Issued</option>
                   <option value="in_production">In Production</option>
+                  <option value="qc">QC Inspection</option>
                   <option value="packing">Packing / Packed</option>
                   <option value="dispatched">Dispatched</option>
                   <option value="completed">Completed</option>
@@ -1695,6 +1701,7 @@ export const CrmManagementTab: React.FC = () => {
                   filteredOrders.map((ord) => {
                     const customerMatch = customers.find(c => (c.mobile && c.mobile === ord.customerMobile) || ((ord as any).customerId && c.id === (ord as any).customerId));
                     const orderShopName = ord.shopName || ord.customerShopName || customerMatch?.shopName;
+                    const statusPresentation = getCrmOrderStatusPresentation(ord);
 
                     return (
                       <tr key={ord.id} className="hover:bg-slate-50/60 transition-colors">
@@ -1741,16 +1748,11 @@ export const CrmManagementTab: React.FC = () => {
                           {ord.salesRepName}
                         </td>
                         <td className="p-3.5 whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            ord.orderStatus === 'completed'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : ord.orderStatus === 'dispatched'
-                              ? 'bg-indigo-100 text-indigo-800'
-                              : ord.orderStatus === 'confirmed'
-                              ? 'bg-blue-100 text-blue-800'
-                              : 'bg-amber-100 text-amber-800'
-                          }`}>
-                            {ord.orderStatus}
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${statusPresentation.className}`}
+                            title={ord.factoryStage ? `Factory stage: ${ord.factoryStage.replace(/_/g, ' ')}` : `Order status: ${ord.orderStatus}`}
+                          >
+                            {statusPresentation.label}
                           </span>
                         </td>
                         <td className="p-3.5 text-[11px] text-slate-500 whitespace-nowrap font-mono">
