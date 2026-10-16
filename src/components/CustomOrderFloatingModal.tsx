@@ -24,7 +24,12 @@ import {
   ArrowRight
 } from 'lucide-react';
 import { formatUniversalItemLine, normalizeSupplyType, SUPPLY_TYPES, DEFAULT_UNITS, SupplyType } from '../utils/universalOrderItemUtils';
-import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
+
+const WhatsAppBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg className={className} viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+    <path d="M20.52 3.48A11.82 11.82 0 0 0 12.07 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.59 5.95L.06 24l6.34-1.66a11.9 11.9 0 0 0 5.66 1.44h.01c6.56 0 11.9-5.34 11.9-11.9a11.82 11.82 0 0 0-3.45-8.4ZM12.07 21.8h-.01a9.88 9.88 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.87 9.87 0 0 1-1.51-5.27c0-5.45 4.44-9.89 9.89-9.89a9.83 9.83 0 0 1 6.99 2.9 9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.89-9.88 9.89Zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.23-.65.08-.3-.15-1.25-.47-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51l-.57-.01c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.06 2.88 1.21 3.08c.15.2 2.09 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35Z" />
+  </svg>
+);
 
 export interface OrderLineItem {
   id: string;
@@ -84,7 +89,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const isAdminLoggedIn = Boolean(isAdminAuthenticated || adminUser || role === 'admin' || memberRole === 'MAIN_ADMIN' || Boolean(localStorage.getItem('hoc_admin_token')));
   const isAnyUserLoggedIn = isCustomerLoggedIn || isRepLoggedIn || isAdminLoggedIn || Boolean(isAuthenticated) || Boolean(isMemberAuthenticated);
 
-  const [sendWhatsapp, setSendWhatsapp] = useState(true);
+  const [sendWhatsapp, setSendWhatsapp] = useState(false);
+  const [sendCrmWhatsapp, setSendCrmWhatsapp] = useState(false);
+  const [sendDirectWhatsapp, setSendDirectWhatsapp] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [isCartMode, setIsCartMode] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -603,6 +610,20 @@ export const CustomOrderFloatingModal: React.FC = () => {
       setSuccessMessage(`Direct Factory Order #${data.order?.id || 'Created'} successfully placed directly to Factory Head Dashboard!`);
       window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
 
+      if (sendDirectWhatsapp && targetMobile) {
+        const digits = targetMobile.replace(/\D/g, '');
+        const whatsappNumber = digits.length > 10 ? digits : `91${digits}`;
+        const orderId = data.order?.id || 'Created';
+        const message = [
+          `Direct Factory Order #${orderId}`,
+          `Shop: ${targetShop}`,
+          `Contact: ${targetName}`,
+          ...orderItems.map(item => `${item.supplyType}: ${item.productName} — ${item.quantity} ${item.unit}${item.quotedPrice ? ` — ₹${item.quotedPrice}` : ''}`),
+          shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
+        ].filter(Boolean).join('\n');
+        window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+      }
+
       setTimeout(() => {
         handleClose();
       }, 1500);
@@ -993,7 +1014,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   <div className="flex-1 min-w-0 whitespace-nowrap">Item Name / Technical Specification</div>
                   <div className="w-16 shrink-0 text-center">Qty</div>
                   <div className="w-14 shrink-0 text-center">Unit</div>
-                  {showQuotedPrices && !isCartMode && (isRepLoggedIn || isAdminLoggedIn) && <div className="w-24 shrink-0 text-center">Price</div>}
+                  {showQuotedPrices && !isCartMode && (isRepLoggedIn || isAdminLoggedIn) && <div className="w-[4.5rem] shrink-0 text-center">Price</div>}
                 </div>
 
                 {/* Rows List */}
@@ -1081,16 +1102,17 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         </div>
 
                         {showQuotedPrices && !isCartMode && (isRepLoggedIn || isAdminLoggedIn) && (
-                          <div className="relative w-24 shrink-0">
+                          <div className="relative w-[4.5rem] shrink-0">
                             <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">₹</span>
                             <input
                               type="text"
-                              inputMode="decimal"
+                              inputMode="numeric"
+                              maxLength={5}
                               value={row.quotedPrice || ''}
-                              onChange={(e) => handleRowChange(row.id, 'quotedPrice', e.target.value)}
+                              onChange={(e) => handleRowChange(row.id, 'quotedPrice', e.target.value.replace(/\D/g, '').slice(0, 5))}
                               placeholder="Price"
                               aria-label={`Quoted price for item ${idx + 1}`}
-                              className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pl-6 pr-2 text-right text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
+                              className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-5 pr-1 text-right text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
                             />
                           </div>
                         )}
@@ -1129,48 +1151,48 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
                 {/* Share Instructions / Special Production Notes */}
                 {!isCartMode && (
-                  <div className="mt-3 p-3 bg-amber-50/60 border border-amber-200 rounded-2xl space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="text-xs font-extrabold text-amber-950 flex items-center gap-1.5">
-                        <FileText className="w-3.5 h-3.5 text-amber-700" />
-                        <span>Production & Dispatch Instructions</span>
-                      </label>
-                      <span className="text-[10px] text-amber-700 font-semibold">Optional</span>
-                    </div>
-                    <textarea
-                      value={shareInstructions}
-                      onChange={(e) => setShareInstructions(e.target.value)}
-                      placeholder=""
-                      rows={2}
-                      className="w-full px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs text-slate-900 focus:ring-1 focus:ring-amber-500 outline-none resize-none shadow-2xs"
-                    />
-                  </div>
-                )}
-
-                {/* Commercial Estimate PI Checkbox */}
-                {!isCartMode && (
-                  <div className="mt-2 p-3 bg-blue-50/80 border border-blue-200 rounded-2xl space-y-2 shadow-2xs">
-                    <label className="flex items-center gap-2.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={inquiryPiRequired}
-                        onChange={(e) => setInquiryPiRequired(e.target.checked)}
-                        className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
-                      />
-                      <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
-                        <FileText className="w-3.5 h-3.5 text-blue-600" />
-                        Request Proforma Invoice
-                      </span>
-                    </label>
-                    {inquiryPiRequired && (
-                      <input
-                        type="text"
-                        value={inquiryPiInstructions}
-                        onChange={(e) => setInquiryPiInstructions(e.target.value)}
+                  <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2 items-stretch">
+                    <div className="h-full p-3 bg-amber-50/60 border border-amber-200 rounded-2xl flex flex-col gap-1.5">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-extrabold text-amber-950 flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-amber-700" />
+                          <span>Production & Dispatch Instructions</span>
+                        </label>
+                        <span className="text-[10px] text-amber-700 font-semibold">Optional</span>
+                      </div>
+                      <textarea
+                        value={shareInstructions}
+                        onChange={(e) => setShareInstructions(e.target.value)}
                         placeholder=""
-                        className="w-full px-3 py-1.5 bg-white border border-blue-300 rounded-xl text-xs text-slate-900 focus:ring-1 focus:ring-blue-500 outline-none"
+                        rows={2}
+                        className="w-full flex-1 min-h-14 px-3 py-2 bg-white border border-amber-200 rounded-xl text-xs text-slate-900 focus:ring-1 focus:ring-amber-500 outline-none resize-none shadow-2xs"
                       />
-                    )}
+                    </div>
+
+                    {/* Commercial Estimate PI Checkbox */}
+                    <div className="h-full p-3 bg-blue-50/80 border border-blue-200 rounded-2xl flex flex-col gap-2 shadow-2xs">
+                      <label className="flex items-center gap-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={inquiryPiRequired}
+                          onChange={(e) => setInquiryPiRequired(e.target.checked)}
+                          className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
+                        />
+                        <span className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5 text-blue-600" />
+                          Request Proforma Invoice
+                        </span>
+                      </label>
+                      {inquiryPiRequired && (
+                        <input
+                          type="text"
+                          value={inquiryPiInstructions}
+                          onChange={(e) => setInquiryPiInstructions(e.target.value)}
+                          placeholder=""
+                          className="w-full px-3 py-1.5 bg-white border border-blue-300 rounded-xl text-xs text-slate-900 focus:ring-1 focus:ring-blue-500 outline-none"
+                        />
+                      )}
+                    </div>
                   </div>
                 )}
               </div>
@@ -1207,71 +1229,80 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 ) : isCustomerLoggedIn ? (
                   /* Mode 2: Customer Standalone - Send Inquiry to Sales Rep */
                   <div className="space-y-2.5">
-                    <WhatsAppToggleCheckbox
-                      checked={sendWhatsapp}
-                      onChange={setSendWhatsapp}
-                      label="Send WhatsApp Notification"
-                    />
-                    <button
-                      type="button"
-                      disabled={isOrderingBlockedDueToRep || loading || orderRows.every(r => !r.description.trim())}
-                      onClick={() => handleSubmitToCrm(sendWhatsapp)}
-                      className={`w-full py-3.5 px-6 font-black text-sm rounded-2xl flex items-center justify-center gap-2.5 shadow-lg transition-all ${
-                        isOrderingBlockedDueToRep
-                          ? 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed shadow-none'
-                          : 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 cursor-pointer active:scale-98 disabled:opacity-50'
-                      }`}
-                    >
-                      {isOrderingBlockedDueToRep ? (
-                        <>
-                          <Lock className="w-4 h-4 text-slate-400" />
-                          <span>Ordering Paused (Rep Inactive)</span>
-                        </>
-                      ) : (
-                        <>
-                          <MessageSquare className="w-4 h-4 fill-slate-950" />
-                          <span>{loading ? 'Submitting Order...' : sendWhatsapp ? 'Send Inquiry to Sales Representative' : 'Send Inquiry (CRM Only)'}</span>
-                        </>
+                    <div className={`w-full flex items-stretch overflow-hidden rounded-2xl shadow-lg ${isOrderingBlockedDueToRep ? 'border border-slate-300 bg-slate-200' : 'bg-amber-500'}`}>
+                      {!isOrderingBlockedDueToRep && (
+                        <label className="w-12 shrink-0 flex flex-col items-center justify-center gap-1 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
+                          <input type="checkbox" checked={sendWhatsapp} onChange={(e) => setSendWhatsapp(e.target.checked)} aria-label="Send WhatsApp notification with inquiry" className="w-4 h-4 accent-emerald-600 cursor-pointer" />
+                          <WhatsAppBrandIcon className="w-5 h-5 text-emerald-700" />
+                        </label>
                       )}
-                    </button>
+                      <button
+                        type="button"
+                        disabled={isOrderingBlockedDueToRep || loading || orderRows.every(r => !r.description.trim())}
+                        onClick={() => handleSubmitToCrm(sendWhatsapp)}
+                        className={`flex-1 min-w-0 py-3.5 px-3 font-black text-sm flex items-center justify-center gap-2.5 transition-all ${
+                          isOrderingBlockedDueToRep
+                            ? 'text-slate-500 cursor-not-allowed shadow-none'
+                            : 'bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 cursor-pointer active:scale-98 disabled:opacity-50'
+                        }`}
+                      >
+                        {isOrderingBlockedDueToRep ? (
+                          <>
+                            <Lock className="w-4 h-4 text-slate-400" />
+                            <span>Ordering Paused (Rep Inactive)</span>
+                          </>
+                        ) : (
+                          <>
+                            <MessageSquare className="w-4 h-4 fill-slate-950" />
+                            <span>{loading ? 'Submitting Order...' : sendWhatsapp ? 'Send Inquiry to Sales Representative' : 'Send Inquiry (CRM Only)'}</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   /* Mode 3: Sales Rep & Admin - UNIFIED DUAL BUTTON AREA (SIDE BY SIDE ON MOBILE) */
                   <div className="space-y-2.5">
-                    <WhatsAppToggleCheckbox
-                      checked={sendWhatsapp}
-                      onChange={setSendWhatsapp}
-                      label="Send WhatsApp Notification"
-                    />
-
                     <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
                       {/* Option 1: Send to CRM */}
-                      <button
-                        type="button"
-                        disabled={loading || orderRows.every(r => !r.description.trim())}
-                        onClick={() => handleSubmitToCrm(sendWhatsapp)}
-                        className="py-3 px-3 sm:p-3.5 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:to-slate-700 text-white font-extrabold text-xs rounded-2xl flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-md border border-slate-700 disabled:opacity-50 text-center"
-                        title="Send to CRM"
-                      >
-                        <Send className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span className="font-black text-xs text-white truncate">Send to CRM</span>
-                      </button>
+                      <div className="min-w-0 flex items-stretch rounded-2xl overflow-hidden shadow-md border border-slate-700 bg-slate-900">
+                        <label className="w-11 shrink-0 flex flex-col items-center justify-center gap-1 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
+                          <input type="checkbox" checked={sendCrmWhatsapp} onChange={(e) => setSendCrmWhatsapp(e.target.checked)} aria-label="Send WhatsApp notification with CRM inquiry" className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
+                          <WhatsAppBrandIcon className="w-4 h-4 text-emerald-700" />
+                        </label>
+                        <button
+                          type="button"
+                          disabled={loading || orderRows.every(r => !r.description.trim())}
+                          onClick={() => handleSubmitToCrm(sendCrmWhatsapp)}
+                          className="min-w-0 flex-1 py-3 px-2 sm:px-3 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:to-slate-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
+                          title="Send to CRM"
+                        >
+                          <Send className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <span className="font-black text-xs text-white truncate">Send to CRM</span>
+                        </button>
+                      </div>
 
                       {/* Option 2: Place Direct Order */}
-                      <button
-                        type="button"
-                        disabled={loading || orderRows.every(r => !r.description.trim())}
-                        onClick={() => {
-                          if (validateInputs()) {
-                            setShowSlaPriorityPopup(true);
-                          }
-                        }}
-                        className="py-3 px-3 sm:p-3.5 bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-700 hover:from-blue-600 hover:to-indigo-500 text-white font-extrabold text-xs rounded-2xl flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-lg shadow-blue-900/30 border border-blue-500/40 disabled:opacity-50 text-center"
-                        title="Place Direct Order"
-                      >
-                        <Factory className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                        <span className="font-black text-xs text-white truncate">Place Direct Order</span>
-                      </button>
+                      <div className="min-w-0 flex items-stretch rounded-2xl overflow-hidden shadow-lg shadow-blue-900/30 border border-blue-500/40 bg-blue-700">
+                        <label className="w-11 shrink-0 flex flex-col items-center justify-center gap-1 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
+                          <input type="checkbox" checked={sendDirectWhatsapp} onChange={(e) => setSendDirectWhatsapp(e.target.checked)} aria-label="Send WhatsApp notification with direct factory order" className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
+                          <WhatsAppBrandIcon className="w-4 h-4 text-emerald-700" />
+                        </label>
+                        <button
+                          type="button"
+                          disabled={loading || orderRows.every(r => !r.description.trim())}
+                          onClick={() => {
+                            if (validateInputs()) {
+                              setShowSlaPriorityPopup(true);
+                            }
+                          }}
+                          className="min-w-0 flex-1 py-3 px-2 sm:px-3 bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-700 hover:from-blue-600 hover:to-indigo-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
+                          title="Place Direct Order"
+                        >
+                          <Factory className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                          <span className="font-black text-xs text-white truncate">Place Direct Order</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
