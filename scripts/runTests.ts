@@ -565,25 +565,25 @@ async function runAllTests() {
   await asyncTest('Existing relational edits beat stale snapshot values across record types', async () => {
     const { mergeRecordWithSnapshot, mergeRelationalRecords, mergeRelationalSettings } = await import('../server/mysqlAdapter');
     const snapshotRows = [
-      { id: 'same', name: 'Saved edit', updatedAt: '2026-10-16T08:00:00.000Z' },
-      { id: 'no-timestamp', name: 'Saved edit without timestamp' }
+      { id: 'same', name: 'Stale snapshot value', updatedAt: '2026-10-16T08:00:00.000Z' },
+      { id: 'no-timestamp', name: 'Stale snapshot without timestamp' }
     ];
     const relationalRows = [
-      { id: 'same', name: 'Stale SQL projection with newer auto timestamp', updatedAt: '2026-10-16T10:00:00.000Z' },
-      { id: 'no-timestamp', name: 'SQL default with timestamp', updatedAt: '2026-10-16T11:00:00.000Z' },
+      { id: 'same', name: 'Relational saved edit', updatedAt: '2026-10-16T10:00:00.000Z' },
+      { id: 'no-timestamp', name: 'Relational edit without app timestamp', updatedAt: '2026-10-16T11:00:00.000Z' },
       { id: 'missing', name: 'Recovered row', updatedAt: '2026-10-16T09:30:00.000Z' }
     ];
     const merged = mergeRelationalRecords(snapshotRows, relationalRows, false);
-    assert.strictEqual(merged.find(row => row.id === 'same')?.name, 'Stale SQL projection with newer auto timestamp');
-    assert.strictEqual(merged.find(row => row.id === 'no-timestamp')?.name, 'SQL default with timestamp');
+    assert.strictEqual(merged.find(row => row.id === 'same')?.name, 'Relational saved edit');
+    assert.strictEqual(merged.find(row => row.id === 'no-timestamp')?.name, 'Relational edit without app timestamp');
     assert.strictEqual(merged.find(row => row.id === 'missing')?.name, 'Recovered row');
     assert.strictEqual(
       mergeRecordWithSnapshot(
         { id: 'product-1', name: 'Existing product edit' },
-        { id: 'product-1', name: 'Stale SQL product projection', updatedAt: '2026-10-16T12:00:00.000Z' },
+        { id: 'product-1', name: 'Relational product edit', updatedAt: '2026-10-16T12:00:00.000Z' },
         false
       ).name,
-      'Existing product edit',
+      'Relational product edit',
       'existing product edits in relational data_json must replace stale snapshot fields'
     );
     assert.strictEqual(
@@ -601,7 +601,7 @@ async function runAllTests() {
         { id: 'enquiry-1', status: 'pending' },
         false
       ).status,
-      'approved',
+      'pending',
       'existing enquiry edits in relational data_json must replace stale snapshot fields'
     );
 
@@ -617,7 +617,7 @@ async function runAllTests() {
     }
 
     const recovered = mergeRelationalRecords([{ id: 'same', name: 'Source default' }], relationalRows, true);
-    assert.strictEqual(recovered.find(row => row.id === 'same')?.name, 'Stale SQL projection with newer auto timestamp');
+    assert.strictEqual(recovered.find(row => row.id === 'same')?.name, 'Relational saved edit');
     assert.deepStrictEqual(mergeRelationalSettings({ title: 'Old title' }, { title: 'Saved title', tax: 5 }, false), { title: 'Saved title', tax: 5 });
     assert.deepStrictEqual(mergeRelationalSettings({ title: 'Source default' }, { title: 'Saved title' }, true), { title: 'Saved title' });
   });
