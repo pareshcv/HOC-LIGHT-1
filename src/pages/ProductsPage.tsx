@@ -607,7 +607,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
                       <img
                         src={product.mainImage.trim()}
                         alt={product.name}
-                        className="w-20 h-20 object-contain bg-slate-50 rounded-xl border border-slate-100 p-1 shrink-0"
+                        className="w-20 h-20 object-contain rounded-[15%] bg-slate-50 border border-slate-100 p-1 shrink-0"
                       />
                     ) : (
                       <div className="w-20 h-20 flex items-center justify-center bg-slate-100 rounded-xl border border-slate-200 text-slate-400 shrink-0">
