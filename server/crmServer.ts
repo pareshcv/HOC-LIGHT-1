@@ -3037,12 +3037,12 @@ export function createCrmRouter(
       let unit = 'Pcs';
       let content = rest;
 
-      const endMatch = rest.match(/(?:[·•|,-]\s*)?(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces|Units|Unit|પીસ)?\s*$/i);
+      const endMatch = rest.match(/(?:[·•|,-]\s*)?(\d+)\s*(Mtrs|Mtr|Meter|Meters|Kgs|Kg|Ft|Gms|Sets|Set|Kits|Kit|Boxes|Box|Rolls|Roll|Pcs|Pieces|Units|Unit|\u0AAA\u0AC0\u0AB8)?\s*$/i);
       if (endMatch) {
         qty = parseInt(endMatch[1], 10) || 10;
         if (endMatch[2]) {
           unit = endMatch[2].trim();
-          if (unit === 'પીસ') unit = 'Pcs';
+          if (unit === '\u0AAA\u0AC0\u0AB8') unit = 'Pcs';
         }
         content = rest.substring(0, endMatch.index).trim();
       }
@@ -8542,7 +8542,7 @@ export function createCrmRouter(
     db.settings.dashboardAlerts.push({
       id: alertId,
       orderId: order.id,
-      message: `Changes in Order #${order.id} / ઓર્ડર ચેન્જીસ`,
+      message: `Changes to Order #${order.id}`,
       division: division,
       targetDepartment: targetDepartmentName,
       createdAt: new Date().toISOString(),
