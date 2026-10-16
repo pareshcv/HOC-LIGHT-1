@@ -14,6 +14,7 @@ export interface OrderItemMatrixTableProps {
   headerAction?: React.ReactNode;
   hideMatrixTitle?: boolean;
   showTitleText?: boolean;
+  showQuotedPrice?: boolean;
 }
 
 export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
@@ -26,7 +27,8 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
   maxHeightClass = 'max-h-72',
   headerAction,
   hideMatrixTitle = false,
-  showTitleText = true
+  showTitleText = true,
+  showQuotedPrice = false
 }) => {
   // Determine if the order has been allocated to a division yet
   const allocated = isAllocated !== undefined
@@ -97,13 +99,14 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
       <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs">
         {/* Unified Scroll-Fix Container ensuring seamless mobile page scroll */}
         <MatrixScrollContainer maxHeightClass={maxHeightClass} minWidth="min-w-[620px]">
-          <table className="w-full min-w-[620px] text-left border-collapse text-xs">
+          <table className={`w-full ${showQuotedPrice ? 'min-w-[720px]' : 'min-w-[620px]'} text-left border-collapse text-xs`}>
             <thead>
               <tr className="bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                 <th className="py-2 px-1.5 w-8 text-slate-950 font-black text-center">#</th>
                 <th className="py-2 px-2.5 min-w-[220px] text-slate-950 font-black">Universal Item Line Specification</th>
                 <th className="py-2 px-2 text-slate-950 font-black">Line / Type</th>
                 <th className="py-2 px-2 text-right text-slate-950 font-black">Order Quantity</th>
+                {showQuotedPrice && <th className="py-2 px-2 text-right text-indigo-950 font-black bg-indigo-100/70">Quoted Price</th>}
                 <th className="py-2 px-2 text-right text-emerald-950 font-black bg-emerald-100/90">Ready Stock</th>
                 <th className="py-2 px-2 text-right text-blue-950 font-black bg-blue-100/90">Actual Produce Quantity</th>
                 <th className="py-2 px-2 text-right text-emerald-950 font-black bg-emerald-200/90 border-x border-emerald-300">Total Bill Quantity</th>
@@ -112,7 +115,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
             <tbody className="divide-y divide-slate-100 font-medium">
               {processedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-4 text-center text-slate-400 italic">
+                  <td colSpan={showQuotedPrice ? 8 : 7} className="py-4 text-center text-slate-400 italic">
                     No order items available.
                   </td>
                 </tr>
@@ -152,6 +155,11 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                     <td className="py-2 px-2 text-right font-mono font-bold text-slate-900">
                       {isRej ? <span className="text-slate-400 line-through">{formatQuantityUnit(ordQty, it.unit)}</span> : formatQuantityUnit(ordQty, it.unit)}
                     </td>
+                    {showQuotedPrice && (
+                      <td className="py-2 px-2 text-right font-mono font-bold text-indigo-800 bg-indigo-50/50">
+                        {it.quotedPrice ? `₹${it.quotedPrice}` : '—'}
+                      </td>
+                    )}
                     <td className="py-2 px-2 text-right font-mono font-bold text-emerald-800 bg-emerald-50/40">
                       {isRej ? '0 pcs' : `${readyQty} pcs`}
                     </td>
@@ -180,6 +188,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                 <td className="py-2.5 px-2 text-right font-mono text-xs text-slate-950 font-black">
                   {totalOrd} pcs
                 </td>
+                {showQuotedPrice && <td className="py-2.5 px-2 text-right text-[9px] font-semibold text-indigo-700 bg-indigo-50/50">Reference only</td>}
                 <td className="py-2.5 px-2 text-right font-mono text-xs text-emerald-950 font-black bg-emerald-100/60">
                   {totalReady} pcs
                 </td>
