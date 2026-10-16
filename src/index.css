@@ -1,61 +1,61 @@
 @import "tailwindcss";
 
-/* HOC LIGHT premium jewel palette: teal, aqua, jade and rose.
-   Legacy utility families are remapped centrally so all dashboards stay aligned. */
+/* HOC LIGHT multi-hue palette: balanced rose, aqua, violet, berry and jade.
+   Existing blue, indigo, purple, emerald and red utility families add distinct accents. */
 @theme {
-  /* Main teal accent */
-  --color-amber-50: #effcf9;
-  --color-amber-100: #d0f5ec;
-  --color-amber-200: #a6eadc;
-  --color-amber-300: #72dac6;
-  --color-amber-400: #3fc5ad;
-  --color-amber-500: #20a890;
-  --color-amber-600: #138872;
-  --color-amber-700: #116e5e;
-  --color-amber-800: #13584d;
-  --color-amber-900: #12483f;
-  --color-amber-950: #082d29;
+  /* Rich rose replaces the legacy amber family as the primary highlight */
+  --color-amber-50: #fff1f2;
+  --color-amber-100: #ffe4e6;
+  --color-amber-200: #fecdd3;
+  --color-amber-300: #fda4af;
+  --color-amber-400: #fb7185;
+  --color-amber-500: #f43f5e;
+  --color-amber-600: #e11d48;
+  --color-amber-700: #be123c;
+  --color-amber-800: #9f1239;
+  --color-amber-900: #881337;
+  --color-amber-950: #4c0519;
 
-  /* Cool aqua accent */
-  --color-yellow-50: #effbfc;
-  --color-yellow-100: #cff4f6;
-  --color-yellow-200: #a3e8ed;
-  --color-yellow-300: #72d6e0;
-  --color-yellow-400: #42bdcf;
-  --color-yellow-500: #22a6bb;
-  --color-yellow-600: #16899f;
-  --color-yellow-700: #176d81;
-  --color-yellow-800: #195667;
-  --color-yellow-900: #184556;
-  --color-yellow-950: #0b303c;
+  /* Soft cyan replaces yellow */
+  --color-yellow-50: #ecfeff;
+  --color-yellow-100: #cffafe;
+  --color-yellow-200: #a5f3fc;
+  --color-yellow-300: #67e8f9;
+  --color-yellow-400: #22d3ee;
+  --color-yellow-500: #06b6d4;
+  --color-yellow-600: #0891b2;
+  --color-yellow-700: #0e7490;
+  --color-yellow-800: #155e75;
+  --color-yellow-900: #164e63;
+  --color-yellow-950: #083344;
 
-  /* Soft rose replaces orange utility shades */
-  --color-orange-50: #fff1f3;
-  --color-orange-100: #ffe4e9;
-  --color-orange-200: #fecdd8;
-  --color-orange-300: #fda4b9;
-  --color-orange-400: #fb7897;
-  --color-orange-500: #f05278;
-  --color-orange-600: #d93662;
-  --color-orange-700: #b82952;
-  --color-orange-800: #982446;
-  --color-orange-900: #7c1d3b;
-  --color-orange-950: #4c1026;
+  /* Violet replaces the legacy orange family */
+  --color-orange-50: #f5f3ff;
+  --color-orange-100: #ede9fe;
+  --color-orange-200: #ddd6fe;
+  --color-orange-300: #c4b5fd;
+  --color-orange-400: #a78bfa;
+  --color-orange-500: #8b5cf6;
+  --color-orange-600: #7c3aed;
+  --color-orange-700: #6d28d9;
+  --color-orange-800: #5b21b6;
+  --color-orange-900: #4c1d95;
+  --color-orange-950: #2e1065;
 
-  /* Rose family for badges, alerts and highlights */
-  --color-pink-50: #fff1f3;
-  --color-pink-100: #ffe4e9;
-  --color-pink-200: #fecdd8;
-  --color-pink-300: #fda4b9;
-  --color-pink-400: #fb7897;
-  --color-pink-500: #f05278;
-  --color-pink-600: #d93662;
-  --color-pink-700: #b82952;
-  --color-pink-800: #982446;
-  --color-pink-900: #7c1d3b;
-  --color-pink-950: #4c1026;
+  /* Muted berry pink provides a separate highlight family */
+  --color-pink-50: #fdf2f8;
+  --color-pink-100: #fce7f3;
+  --color-pink-200: #fbcfe8;
+  --color-pink-300: #f9a8d4;
+  --color-pink-400: #f472b6;
+  --color-pink-500: #ec4899;
+  --color-pink-600: #db2777;
+  --color-pink-700: #be185d;
+  --color-pink-800: #9d174d;
+  --color-pink-900: #831843;
+  --color-pink-950: #500724;
 
-  /* Muted jade replaces lime/parrot accents */
+  /* Muted jade replaces parrot/lime accents */
   --color-lime-50: #effaf5;
   --color-lime-100: #d8f3e5;
   --color-lime-200: #b5e6d0;
@@ -81,7 +81,7 @@ html, body, #root {
 
 
 ::selection {
-  background: rgb(32 168 144 / 0.28);
+  background: rgb(244 63 94 / 0.25);
   color: #f8fafc;
 }
 
@@ -93,7 +93,7 @@ button, a, input, select, textarea {
 }
 
 :where(button, a, input, select, textarea):focus-visible {
-  outline: 2px solid #42bdcf;
+  outline: 2px solid #06b6d4;
   outline-offset: 2px;
 }
 
