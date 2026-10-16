@@ -12,6 +12,8 @@ import {
   Layers, 
   MessageSquare, 
   Eye, 
+  Plus,
+  ClipboardList,
   ArrowUpRight, 
   TrendingUp, 
   Clock, 
@@ -50,7 +52,8 @@ interface AdminDashboardPageProps {
 }
 
 export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ 
-  setActiveTab
+  setActiveTab,
+  onOpenAddProduct
 }) => {
   const { products, categories, enquiries, settings } = useCatalogue();
 
@@ -452,54 +455,35 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         </div>
       </div>
 
-      {/* Hostinger MySQL Database Persistent Sync Banner */}
-      <div className="bg-slate-900 border border-slate-800 text-white rounded-xl px-3 py-2 shadow-xs flex items-center gap-2.5 w-full min-w-0 overflow-hidden">
-          <div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 border ${
-              dbStatus?.connected 
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' 
-                : 'bg-amber-500/10 border-amber-500/20 text-amber-400'
-            }`}>
-            <Database className="w-4 h-4" />
-          </div>
-          <div className="min-w-0">
-            <h3 className="text-xs sm:text-sm font-semibold text-white tracking-tight truncate">
-              Hostinger MySQL Database
-            </h3>
-          </div>
+      {/* Focused admin shortcuts; main navigation remains in the sidebar. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={onOpenAddProduct} className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 transition-colors">
+          <Plus className="w-3.5 h-3.5" /> New Product
+        </button>
+        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('open-custom-order-modal'))} className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100 transition-colors">
+          <Factory className="w-3.5 h-3.5" /> New Factory Order
+        </button>
+        <button type="button" onClick={() => setActiveTab('crm')} className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 hover:bg-sky-100 transition-colors">
+          <Briefcase className="w-3.5 h-3.5" /> CRM & Customers
+        </button>
+        <button type="button" onClick={() => setActiveTab('order_requests')} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 hover:bg-violet-100 transition-colors">
+          <ClipboardList className="w-3.5 h-3.5" /> Order Approvals
+        </button>
       </div>
 
-      <div className="space-y-3">
-        {/* IP Whitelist Warning Box if Disconnected */}
+      {/* Keep operational feedback without the former database banner. */}
+      <div className="space-y-2">
         {!dbStatus?.connected && dbStatus?.accessDeniedIp && (
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs animate-in fade-in duration-200">
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <div>
-                <div className="font-bold text-amber-200">Hostinger Remote MySQL Whitelist Needed</div>
-                <div className="text-slate-300 text-[11px] mt-0.5 leading-relaxed">
-                  Add Remote IP <code className="bg-slate-950 px-1.5 py-0.5 rounded font-mono text-amber-400 font-bold">{dbStatus.accessDeniedIp}</code> (or <code className="bg-slate-950 px-1 py-0.5 rounded font-mono text-amber-400">%</code> for Any Host) in <strong className="text-white">Hostinger hPanel &gt; Databases &gt; Remote MySQL</strong> for user <code className="font-mono text-slate-200 font-bold">{dbStatus.user || 'u615518074_admin'}</code>.
-                  <span className="block text-slate-400 mt-0.5 text-[10px]">
-                    Note: When deployed directly on Hostinger Node.js server, setting Host to <code className="font-mono text-amber-300">localhost</code> connects internally without needing IP whitelisting.
-                  </span>
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleCopyIp(dbStatus.accessDeniedIp!)}
-              className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg shrink-0 flex items-center gap-1.5 transition-all text-xs cursor-pointer active:scale-95"
-            >
-              {copiedIp ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedIp ? 'Copied!' : 'Copy IP'}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+            <span className="flex items-center gap-2"><AlertTriangle className="w-4 h-4 shrink-0" />Hostinger MySQL is disconnected. Check the Remote MySQL whitelist.</span>
+            <button type="button" onClick={() => handleCopyIp(dbStatus.accessDeniedIp!)} className="font-bold underline underline-offset-2">
+              {copiedIp ? 'Copied!' : 'Copy IP'}
             </button>
           </div>
         )}
-
-        {/* Sync Feedback Message */}
         {syncFeedback && (
-          <div className="flex items-center gap-2 p-2.5 bg-emerald-500/10 border border-emerald-500/25 rounded-xl text-xs text-emerald-300">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{syncFeedback}</span>
+          <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+            <CheckCircle2 className="w-4 h-4 shrink-0" /> <span>{syncFeedback}</span>
           </div>
         )}
       </div>
