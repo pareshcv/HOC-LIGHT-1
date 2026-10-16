@@ -456,9 +456,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
         payload.city = currentUser?.city;
         payload.salesRepId = currentUser?.assignedSalesRepId;
       } else {
-        payload.salesRepId = isRepLoggedIn ? salesRepUser?.id : selectedRepId;
-
         if (clientType === 'existing' && selectedCustomer) {
+          const assignedRep = salesReps.find(r => r.id === selectedCustomer.assignedSalesRepId);
+          payload.salesRepId = selectedCustomer.assignedSalesRepId;
+          payload.salesRepName = assignedRep?.name || selectedCustomer.assignedSalesRepName;
+          payload.salesRepMobile = assignedRep?.mobile || selectedCustomer.assignedSalesRepMobile;
           payload.customerId = selectedCustomer.id;
           payload.customerName = selectedCustomer.fullName;
           payload.customerShopName = selectedCustomer.shopName;
@@ -466,6 +468,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
           payload.city = selectedCustomer.city;
           payload.isUnregistered = false;
         } else {
+          payload.salesRepId = isRepLoggedIn ? effectiveSalesRepUser?.id : selectedRepId;
           payload.isUnregistered = true;
           payload.customerName = unregisteredName.trim();
           payload.customerShopName = unregisteredShop.trim();
@@ -528,7 +531,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
       const targetCity = isUnreg ? (unregisteredCity.trim() || 'Surat') : (selectedCustomer?.city || 'Surat');
       const targetAddress = isUnreg ? (unregisteredAddress.trim() || '') : (selectedCustomer?.address || '');
 
-      const repObj = isRepLoggedIn ? effectiveSalesRepUser : salesReps.find(r => r.id === selectedRepId);
+      const existingCustomerRep = !isUnreg && selectedCustomer
+        ? salesReps.find(r => r.id === selectedCustomer.assignedSalesRepId)
+        : undefined;
+      const repObj = isUnreg
+        ? (isRepLoggedIn ? effectiveSalesRepUser : salesReps.find(r => r.id === selectedRepId))
+        : (isRepLoggedIn ? effectiveSalesRepUser : existingCustomerRep);
 
       const orderItems = validRows.map(r => {
         const rawQty = parseInt(r.quantity.replace(/[^0-9]/g, ''), 10);
@@ -556,9 +564,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
         customerMobile: targetMobile,
         customerCity: targetCity,
         customerAddress: targetAddress,
-        salesRepId: repObj?.id,
-        salesRepName: repObj?.name || 'Sales Representative',
-        salesRepMobile: repObj?.mobile || '',
+        salesRepId: isUnreg ? repObj?.id : selectedCustomer?.assignedSalesRepId,
+        salesRepName: isUnreg
+          ? (repObj?.name || 'Sales Representative')
+          : (repObj?.name || selectedCustomer?.assignedSalesRepName || 'Sales Representative'),
+        salesRepMobile: isUnreg
+          ? (repObj?.mobile || '')
+          : (repObj?.mobile || selectedCustomer?.assignedSalesRepMobile || ''),
         items: orderItems,
         makePi: inquiryPiRequired,
         piRequired: inquiryPiRequired,
@@ -792,7 +804,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   </div>
 
                   {clientType === 'existing' ? (
-                    <div className="space-y-2 lg:col-start-1">
+                    <div className="space-y-2 lg:col-span-2 lg:col-start-1">
                       {selectedCustomer && !isSelectingCustomer ? (
                         <div className="p-3 bg-amber-50/70 border border-amber-300 rounded-2xl flex items-center justify-between gap-3 shadow-2xs">
                           <div className="min-w-0 flex-1">
@@ -880,7 +892,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       )}
                     </div>
                   ) : (
-                    <div className="p-2 sm:p-2.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5 lg:col-start-2">
+                    <div className="p-2 sm:p-2.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5 lg:col-span-2 lg:col-start-1">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-1.5 text-xs">
                         <div>
                           <label className="block font-bold text-slate-700 mb-1">
@@ -936,8 +948,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   )}
 
                   {/* Admin Rep Assignment */}
-                  {isAdminLoggedIn && salesReps.length > 0 && (
-                    <div className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1 lg:col-start-2">
+                  {clientType === 'unregistered' && isAdminLoggedIn && salesReps.length > 0 && (
+                    <div className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1 lg:col-span-2 lg:col-start-1">
                       <label className="font-bold text-slate-800">Assign to Sales Representative</label>
                       <select
                         value={selectedRepId}
