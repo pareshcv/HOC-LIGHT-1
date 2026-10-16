@@ -695,7 +695,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/80 backdrop-blur-xs animate-in fade-in duration-150">
           <div 
-            className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-5xl w-full overflow-hidden border border-slate-200 max-h-[96vh] flex flex-col"
+            className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full lg:w-[70vw] lg:max-w-[45rem] overflow-hidden border border-slate-200 max-h-[96vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
             id="custom-order-modal"
           >
@@ -755,7 +755,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
               {/* SECTION A: CLIENT SELECTION (ONLY FOR REPS & ADMINS OUTSIDE CART) */}
               {!isCartMode && (isRepLoggedIn || isAdminLoggedIn) && (
-                <div className="space-y-2 pb-2 border-b border-slate-200">
+                <div className={`grid grid-cols-1 ${isAdminLoggedIn && salesReps.length > 0 ? 'lg:grid-cols-2 lg:items-start' : ''} gap-2 pb-2 border-b border-slate-200`}>
                   <div>
                     <label className="block text-xs font-black text-slate-800 mb-1.5 uppercase tracking-wide">
                       Select Client Type
@@ -985,11 +985,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 </div>
 
                 {/* Rows List */}
-                <div className="space-y-2">
+                <div className="space-y-2 lg:space-y-0 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-slate-50 lg:divide-y lg:divide-slate-200 lg:overflow-hidden">
                   {orderRows.map((row, idx) => (
                     <div 
                       key={row.id}
-                      className="p-1.5 sm:p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs"
+                      className="p-1.5 sm:p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs lg:bg-transparent lg:hover:bg-transparent lg:border-0 lg:hover:border-transparent lg:rounded-none lg:shadow-none"
                     >
                       {/* 1. Sequence Number (#) */}
                       <div className="flex items-center justify-between sm:justify-center w-full sm:w-8 shrink-0">
