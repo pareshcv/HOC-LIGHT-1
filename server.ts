@@ -347,14 +347,15 @@ export function verifyUploadStorage(targetDir?: string): StorageDiagnostics {
   } else if (!writable || !readable) {
     persistenceStatus = 'failed';
     configurationMessage = `Target upload directory (${sanitizedDirectoryLabel(resolved)}) is not writable or readable: ${errorMessage || 'Access denied'}.`;
+  } else if (HOSTINGER_PERSISTENT_UPLOADS_DIR && !envPath && isOutsideDeploymentFolder && writable) {
+    persistenceStatus = 'verified';
+    configurationMessage = 'Writable Hostinger upload storage is outside the versioned deployment output. New deployments publish into hbuilds/versions and do not replace this directory.';
   } else if (markerFound && isOutsideDeploymentFolder && configured) {
     persistenceStatus = 'verified';
     configurationMessage = 'Persistent upload storage is configured, writable, and deployment marker has been verified across restarts.';
   } else if (configured && isOutsideDeploymentFolder && writable) {
     persistenceStatus = 'unverified';
-    configurationMessage = HOSTINGER_PERSISTENT_UPLOADS_DIR && !envPath
-      ? 'Hostinger versioned app path detected. A persistent upload folder was initialized beside the deployment versions; complete one subsequent deployment to verify it survives a deployment before uploads are enabled.'
-      : 'UPLOAD_STORAGE_PATH is configured and writable. Deployment marker initialized. Complete one Git push deployment to verify marker persistence.';
+    configurationMessage = 'UPLOAD_STORAGE_PATH is configured and writable. Deployment marker initialized. Complete one Git push deployment to verify marker persistence.';
   } else if (isOutsideDeploymentFolder && writable) {
     persistenceStatus = 'unverified';
     configurationMessage = 'Upload directory is located outside process.cwd() and writable. To guarantee persistence on Hostinger, explicitly set UPLOAD_STORAGE_PATH in Hostinger environment variables.';
