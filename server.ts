@@ -48,6 +48,11 @@ import {
   isR2Url,
   getR2Config
 } from './server/r2Storage';
+import {
+  isPreviousDeploymentMarker,
+  resolveHostingerDeploymentId,
+  resolveHostingerPersistentUploadsDir
+} from './server/uploadStorageUtils';
 
 process.on('uncaughtException', (err) => {
   console.error('[Process Error] Uncaught Exception:', err?.message || err);
@@ -230,7 +235,13 @@ export interface StorageDiagnostics {
   errorMessage?: string;
 }
 
-const BOOT_DEPLOYMENT_ID = String(process.env.HOSTINGER_DEPLOYMENT_ID || process.env.BUILD_ID || Date.now());
+const HOSTINGER_PERSISTENT_UPLOADS_DIR = resolveHostingerPersistentUploadsDir(process.cwd());
+const BOOT_DEPLOYMENT_ID = String(
+  process.env.HOSTINGER_DEPLOYMENT_ID ||
+  process.env.BUILD_ID ||
+  resolveHostingerDeploymentId(process.cwd()) ||
+  Date.now()
+);
 const MARKER_FILE_NAME = '.hoc_deployment_marker.json';
 
 // Thorough, multi-phase storage diagnostics and deployment marker verification
@@ -242,8 +253,8 @@ export function verifyUploadStorage(targetDir?: string): StorageDiagnostics {
     ''
   ).trim();
 
-  const configured = Boolean(envPath);
-  const rawPath = targetDir || (configured ? envPath : path.join(process.cwd(), 'data', 'uploads'));
+  const configured = Boolean(envPath || HOSTINGER_PERSISTENT_UPLOADS_DIR);
+  const rawPath = targetDir || (envPath ? envPath : HOSTINGER_PERSISTENT_UPLOADS_DIR || path.join(process.cwd(), 'data', 'uploads'));
   const resolved = path.resolve(rawPath);
   const cwdResolved = path.resolve(process.cwd());
   const relative = path.relative(cwdResolved, resolved);
@@ -300,9 +311,7 @@ export function verifyUploadStorage(targetDir?: string): StorageDiagnostics {
         try {
           const markerRaw = fs.readFileSync(markerPath, 'utf-8');
           const markerData = JSON.parse(markerRaw);
-          if (markerData && markerData.deploymentId) {
-            markerFound = true;
-          }
+          markerFound = isPreviousDeploymentMarker(markerData, BOOT_DEPLOYMENT_ID);
         } catch (e) {}
       }
 
@@ -343,7 +352,9 @@ export function verifyUploadStorage(targetDir?: string): StorageDiagnostics {
     configurationMessage = 'Persistent upload storage is configured, writable, and deployment marker has been verified across restarts.';
   } else if (configured && isOutsideDeploymentFolder && writable) {
     persistenceStatus = 'unverified';
-    configurationMessage = 'UPLOAD_STORAGE_PATH is configured and writable. Deployment marker initialized. Complete one Git push deployment to verify marker persistence.';
+    configurationMessage = HOSTINGER_PERSISTENT_UPLOADS_DIR && !envPath
+      ? 'Hostinger versioned app path detected. A persistent upload folder was initialized beside the deployment versions; complete one subsequent deployment to verify it survives a deployment before uploads are enabled.'
+      : 'UPLOAD_STORAGE_PATH is configured and writable. Deployment marker initialized. Complete one Git push deployment to verify marker persistence.';
   } else if (isOutsideDeploymentFolder && writable) {
     persistenceStatus = 'unverified';
     configurationMessage = 'Upload directory is located outside process.cwd() and writable. To guarantee persistence on Hostinger, explicitly set UPLOAD_STORAGE_PATH in Hostinger environment variables.';
@@ -389,7 +400,11 @@ function determineUploadsDir(): string {
     return path.resolve(envPath);
   }
 
-  // Fallback to local data/uploads (will be validated and safely guarded on upload requests)
+  if (HOSTINGER_PERSISTENT_UPLOADS_DIR) {
+    return HOSTINGER_PERSISTENT_UPLOADS_DIR;
+  }
+
+  // Local development fallback; uploads remain guarded unless storage is verified.
   return path.join(process.cwd(), 'data', 'uploads');
 }
 
@@ -404,7 +419,7 @@ export function getAllCandidateUploadDirs(): string[] {
 
   const candidates = [
     envPath ? path.resolve(envPath) : null,
-    path.resolve(process.cwd(), '..', 'hoc_persistent_uploads'),
+    HOSTINGER_PERSISTENT_UPLOADS_DIR,
     path.join(process.cwd(), 'data', 'uploads'),
     path.join(process.cwd(), 'public', 'uploads'),
     path.join(process.cwd(), 'uploads'),
