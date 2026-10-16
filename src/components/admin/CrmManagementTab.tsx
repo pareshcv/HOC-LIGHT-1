@@ -1285,6 +1285,7 @@ export const CrmManagementTab: React.FC = () => {
 
                             if (isCustom) {
                               return (
+                                <div className="min-w-0 space-y-1">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
                                     firstType === 'SKD' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-amber-100 text-amber-900 border border-amber-300'
@@ -1295,6 +1296,15 @@ export const CrmManagementTab: React.FC = () => {
                                     {inq.inquiryItems?.[0]?.productName || inq.productName?.replace(/^(?:Finish|SKD)\s*/i, '') || 'Custom Factory Order'}
                                     {inq.inquiryItems && inq.inquiryItems.length > 1 && ` (+${inq.inquiryItems.length - 1} more)`}
                                   </span>
+                                  {inq.inquiryItems?.[0]?.quotedPrice && <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">₹{inq.inquiryItems[0].quotedPrice}</span>}
+                                </div>
+                                {!!inq.inquiryItems?.some(item => item.quotedPrice) && (
+                                  <div className="mt-1 flex flex-wrap gap-1">
+                                    {inq.inquiryItems.map((item, idx) => item.quotedPrice ? (
+                                      <span key={item.id || idx} className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-indigo-800">#{idx + 1} ₹{item.quotedPrice}</span>
+                                    ) : null)}
+                                  </div>
+                                )}
                                 </div>
                               );
                             }
@@ -1735,7 +1745,7 @@ export const CrmManagementTab: React.FC = () => {
                               if (isCust) {
                                 const t = i.itemType || (i.modelNumber === 'SKD' ? 'SKD' : 'Finish');
                                 const d = (i.productName || i.description || 'Custom Item').replace(/^(?:Finish|SKD)\s*/i, '');
-                                return `[${t}] ${d} (${i.quantity} ${i.unit || 'Pcs'})`;
+                                return `[${t}] ${d} (${i.quantity} ${i.unit || 'Pcs'})${i.quotedPrice ? ` — ₹${i.quotedPrice}` : ''}`;
                               }
                               return `Model ${i.modelNumber} (${i.quantity} ${i.unit || 'Pcs'})`;
                             }).join(', ')}
