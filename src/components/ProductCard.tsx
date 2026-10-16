@@ -105,7 +105,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
         <div>
           {/* PRIMARY FOCUS: High-Quality Product Image Stage (Dominant Area) */}
           <div 
-            className="relative bg-slate-50/80 p-4 border-b border-slate-100 flex items-center justify-center h-52 sm:h-56 overflow-hidden group/media"
+            className="relative bg-slate-50/80 p-1 border-b border-slate-100 flex items-center justify-center h-60 sm:h-64 overflow-hidden group/media"
             title={`View ${product.name} specifications & details`}
           >
             {/* Top Minimal Action Row: Category Tag + Wishlist */}
@@ -146,7 +146,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
               <img
                 src={product.mainImage.trim()}
                 alt={`${product.modelNumber} - ${product.name}`}
-                className="w-full h-full object-contain p-2 transition-transform duration-300 group-hover/media:scale-104"
+                className="w-full h-full object-contain p-0.5 transition-transform duration-300 group-hover/media:scale-104"
                 loading="lazy"
               />
             ) : (
