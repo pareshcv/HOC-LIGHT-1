@@ -406,7 +406,28 @@ export const AdminSettingsPage: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  // Helper to trigger backend PWA icon generation and manifest update
+  const renderPwaPng = (source: string, size: number, safePadding = 0): Promise<string> => new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext('2d');
+      if (!context) return reject(new Error('This browser could not prepare the app icon.'));
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, size, size);
+      const availableSize = size * (1 - safePadding * 2);
+      const scale = Math.min(availableSize / image.naturalWidth, availableSize / image.naturalHeight);
+      const width = image.naturalWidth * scale;
+      const height = image.naturalHeight * scale;
+      context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+      resolve(canvas.toDataURL('image/png'));
+    };
+    image.onerror = () => reject(new Error('The selected image could not be read.'));
+    image.src = source;
+  });
+
+  // Save generated PNG variants in persistent storage and reference them in the live manifest.
   const handleApplyPwaIcon = async (resetToDefault: boolean = false) => {
     if (resetToDefault) {
       const confirmReset = window.confirm('Are you sure you want to reset the app icon back to the official HOC Light logo?');
@@ -415,57 +436,77 @@ export const AdminSettingsPage: React.FC = () => {
     setIsGeneratingPwa(true);
     setPwaSuccessMsg('');
     try {
+      if (!resetToDefault && !pwaIconBase64) {
+        throw new Error('પહેલા custom app icon પસંદ કરો.');
+      }
+      const iconSet = resetToDefault ? {} : {
+        icon192Base64: await renderPwaPng(pwaIconBase64, 192),
+        icon512Base64: await renderPwaPng(pwaIconBase64, 512),
+        maskableBase64: await renderPwaPng(pwaIconBase64, 512, 0.18),
+        appleTouchBase64: await renderPwaPng(pwaIconBase64, 180)
+      };
       const res = await fetch('/api/settings/pwa-icon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          iconBase64: resetToDefault ? '' : pwaIconBase64,
+          ...iconSet,
           appName: pwaAppName.trim(),
           appShortName: pwaAppShortName.trim(),
           resetToDefault
         })
       });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setPwaSuccessMsg('PWA App Icon and Name updated and permanently saved! All browser, Android and iOS installations will immediately use this brand icon.');
-        triggerToast('Mobile App (PWA) Icon & Name updated!');
-        if (resetToDefault) {
-          setPwaIconBase64('');
-          setPwaIconPreview(`/icons/icon-512.png?v=${Date.now()}`);
-        } else if (data.settings?.pwaAppIconUrl) {
-          setPwaIconPreview(data.settings.pwaAppIconUrl);
-        }
-        if (data.settings) {
-          updateSettings(data.settings);
-        }
-      } else {
-        alert(data.error || 'Failed to update PWA icons');
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || data.error || 'Failed to save app icons.');
+      }
+      setPwaSuccessMsg('App icon set saved to persistent storage and linked to the install manifest.');
+      triggerToast('Mobile App (PWA) Icon & Name updated!');
+      if (resetToDefault) {
+        setPwaIconBase64('');
+        setPwaIconPreview(`/icons/icon-512.png?v=${Date.now()}`);
+      } else if (data.settings?.pwaAppIconUrl) {
+        setPwaIconPreview(data.settings.pwaAppIconUrl);
       }
     } catch (e: any) {
-      alert('Error updating PWA icons: ' + e.message);
+      alert('App icon save failed: ' + e.message);
     } finally {
       setIsGeneratingPwa(false);
     }
   };
 
-  // Helper for file upload conversion to base64
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>, setter: (val: string) => void) => {
+  // Upload logos to verified persistent storage before storing their URL in website settings.
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, setter: (val: string) => void, name: string) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     if (file.size > 5 * 1024 * 1024) {
       alert('Logo file must be under 5MB.');
+      e.target.value = '';
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      if (typeof event.target?.result === 'string') {
-        setter(event.target.result);
-        triggerToast('Logo image uploaded! Remember to click "Save All Settings".');
+    try {
+      const fileData = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the image file.'));
+        reader.onerror = () => reject(new Error('Could not read the image file.'));
+        reader.readAsDataURL(file);
+      });
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file: fileData, name })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success || !result.isPersistent || !result.url) {
+        throw new Error(result.message || result.error || 'Persistent logo storage is unavailable.');
       }
-    };
-    reader.readAsDataURL(file);
+      setter(result.url);
+      triggerToast('Logo uploaded to persistent storage. Click Save All Settings to apply it across the site.');
+    } catch (err: any) {
+      alert(`Logo upload failed: ${err?.message || 'Please try again.'}`);
+    } finally {
+      e.target.value = '';
+    }
   };
 
   // Helper for direct PDF brochure upload from mobile gallery, phone storage, or computer
@@ -761,7 +802,7 @@ export const AdminSettingsPage: React.FC = () => {
       triggerToast('All company details & branding updated globally!');
     } catch (err) {
       console.error(err);
-      triggerToast('Error saving settings. Saved locally.');
+      triggerToast(`Settings were not saved: ${err instanceof Error ? err.message : 'Server could not confirm the save.'}`);
     } finally {
       setIsSaving(false);
     }
@@ -983,7 +1024,7 @@ export const AdminSettingsPage: React.FC = () => {
                   <input
                     type="file"
                     accept="image/*"
-                    onChange={(e) => handleFileUpload(e, setHocLogoUrl)}
+                    onChange={(e) => handleFileUpload(e, setHocLogoUrl, 'hoc_logo')}
                     className="hidden"
                   />
                 </label>
@@ -1054,7 +1095,7 @@ export const AdminSettingsPage: React.FC = () => {
                   <input
                     type="file"
                     accept="image/*"
-                    onChange={(e) => handleFileUpload(e, setLactoLogoUrl)}
+                    onChange={(e) => handleFileUpload(e, setLactoLogoUrl, 'lacto_logo')}
                     className="hidden"
                   />
                 </label>
@@ -1189,11 +1230,7 @@ export const AdminSettingsPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setPwaIconBase64('');
-                      setPwaIconPreview('/icons/icon-512.png');
-                      setPwaSuccessMsg('');
-                    }}
+                    onClick={() => handleApplyPwaIcon(true)}
                     className="px-3 py-3 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 rounded-xl text-xs font-medium border border-slate-700 transition-colors"
                   >
                     Use Built-in HOC Logo

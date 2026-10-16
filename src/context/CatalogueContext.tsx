@@ -582,17 +582,23 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   // Settings Actions
   const updateSettings = async (newSettings: Partial<WebsiteSettings>): Promise<WebsiteSettings> => {
-    setSettings(prev => ({ ...prev, ...newSettings }));
     try {
-      await fetch('/api/settings', {
+      const response = await fetch('/api/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newSettings)
       });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.message || result.error || `Settings save failed (HTTP ${response.status}).`);
+      }
+      const savedSettings = result && typeof result === 'object' ? result as WebsiteSettings : { ...settings, ...newSettings };
+      setSettings(savedSettings);
+      return savedSettings;
     } catch (e) {
-      console.warn('Updated settings locally');
+      console.error('Settings were not saved to the server:', e);
+      throw e;
     }
-    return { ...settings, ...newSettings };
   };
 
   // Enquiry Actions
