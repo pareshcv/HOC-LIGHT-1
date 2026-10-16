@@ -695,15 +695,15 @@ export const CustomOrderFloatingModal: React.FC = () => {
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/80 backdrop-blur-xs animate-in fade-in duration-150">
           <div 
-            className="bg-white rounded-3xl shadow-2xl max-w-4xl w-full overflow-hidden border border-slate-200 max-h-[94vh] flex flex-col"
+            className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl max-w-5xl w-full overflow-hidden border border-slate-200 max-h-[96vh] flex flex-col"
             onClick={(e) => e.stopPropagation()}
             id="custom-order-modal"
           >
             {/* Modal Header */}
-            <div className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
+            <div className="bg-slate-950 text-white px-3 py-2.5 sm:px-4 sm:py-3 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-400 text-slate-950 flex items-center justify-center font-black shadow-md shrink-0">
-                  <PackagePlus className="w-5 h-5" />
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-400 text-slate-950 flex items-center justify-center font-black shadow-md shrink-0">
+                  <PackagePlus className="w-4 h-4" />
                 </div>
                 <div>
                   <h3 className="font-black text-sm sm:text-base text-white tracking-tight">
@@ -722,7 +722,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
             </div>
 
             {/* Modal Body */}
-            <div className="p-3.5 sm:p-6 overflow-y-auto space-y-4 flex-1">
+            <div className="p-2.5 sm:p-4 overflow-y-auto space-y-2.5 sm:space-y-3 flex-1">
               
               {/* Success Notification */}
               {successMessage && (
@@ -755,19 +755,19 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
               {/* SECTION A: CLIENT SELECTION (ONLY FOR REPS & ADMINS OUTSIDE CART) */}
               {!isCartMode && (isRepLoggedIn || isAdminLoggedIn) && (
-                <div className="space-y-3 pb-3 border-b border-slate-200">
+                <div className="space-y-2 pb-2 border-b border-slate-200">
                   <div>
                     <label className="block text-xs font-black text-slate-800 mb-1.5 uppercase tracking-wide">
                       Select Client Type
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-2 gap-1.5">
                       <button
                         type="button"
                         onClick={() => {
                           setClientType('existing');
                           setIsSelectingCustomer(false);
                         }}
-                        className={`p-2 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                        className={`px-2 py-1.5 rounded-lg border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                           clientType === 'existing'
                             ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs'
                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -779,7 +779,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setClientType('unregistered')}
-                        className={`p-2 rounded-xl border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                        className={`px-2 py-1.5 rounded-lg border text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                           clientType === 'unregistered'
                             ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-xs'
                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -880,8 +880,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       )}
                     </div>
                   ) : (
-                    <div className="p-3 bg-amber-50/60 border border-amber-200 rounded-2xl space-y-2">
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    <div className="p-2 sm:p-2.5 bg-amber-50/60 border border-amber-200 rounded-xl space-y-1.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-1.5 text-xs">
                         <div>
                           <label className="block font-bold text-slate-700 mb-1">
                             Shop / Business Name <span className="text-red-500">*</span>
@@ -891,7 +891,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             value={unregisteredShop}
                             onChange={(e) => setUnregisteredShop(e.target.value)}
                             placeholder=""
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:ring-1 focus:ring-amber-500"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
                         <div>
@@ -903,7 +903,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             value={unregisteredName}
                             onChange={(e) => setUnregisteredName(e.target.value)}
                             placeholder=""
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:ring-1 focus:ring-amber-500"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
                         <div>
@@ -916,7 +916,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             value={unregisteredMobile}
                             onChange={(e) => setUnregisteredMobile(e.target.value.replace(/[^0-9]/g, ''))}
                             placeholder=""
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono focus:ring-1 focus:ring-amber-500"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
                         <div>
@@ -928,7 +928,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                             value={unregisteredCity}
                             onChange={(e) => setUnregisteredCity(e.target.value)}
                             placeholder=""
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:ring-1 focus:ring-amber-500"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
                       </div>
@@ -937,12 +937,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
                   {/* Admin Rep Assignment */}
                   {isAdminLoggedIn && salesReps.length > 0 && (
-                    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs space-y-1">
+                    <div className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs space-y-1">
                       <label className="font-bold text-slate-800">Assign to Sales Representative</label>
                       <select
                         value={selectedRepId}
                         onChange={(e) => setSelectedRepId(e.target.value)}
-                        className="w-full p-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-900"
+                        className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900"
                       >
                         {salesReps.map(r => (
                           <option key={r.id} value={r.id}>
@@ -956,7 +956,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
               )}
 
               {/* SECTION B: UNIFIED ORDER LINES TABLE */}
-              <div className="space-y-2.5">
+              <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="block text-xs font-black text-slate-900 uppercase tracking-wider">
                     Order Lines & Item Specifications <span className="text-red-500">*</span>
@@ -977,10 +977,10 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 {/* Table Header */}
                 <div className={`hidden sm:flex items-center gap-2 px-2 text-[10px] font-bold text-slate-500 uppercase tracking-wide ${showQuotedPrices ? 'pr-8' : 'pr-8'}`}>
                   <div className="w-8 shrink-0 text-center">#</div>
-                  <div className="w-28 shrink-0">Supply Type</div>
+                  <div className="w-24 shrink-0">Supply Type</div>
                   <div className="flex-1 min-w-0 whitespace-nowrap">Item Name / Technical Specification</div>
                   <div className="w-16 shrink-0 text-center">Qty</div>
-                  <div className="w-20 shrink-0 text-center">Unit</div>
+                  <div className="w-14 shrink-0 text-center">Unit</div>
                   {showQuotedPrices && !isCartMode && (isRepLoggedIn || isAdminLoggedIn) && <div className="w-24 shrink-0 text-center">Price</div>}
                 </div>
 
@@ -989,7 +989,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   {orderRows.map((row, idx) => (
                     <div 
                       key={row.id}
-                      className="p-2 sm:p-2 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-2xl flex flex-col sm:flex-row items-stretch sm:items-center gap-2 transition-all shadow-2xs"
+                      className="p-1.5 sm:p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs"
                     >
                       {/* 1. Sequence Number (#) */}
                       <div className="flex items-center justify-between sm:justify-center w-full sm:w-8 shrink-0">
@@ -1010,11 +1010,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       </div>
 
                       {/* 2. Supply Type Selector */}
-                      <div className="w-full sm:w-28 shrink-0">
+                      <div className="w-full sm:w-24 shrink-0">
                         <select
                           value={row.supplyType || ''}
                           onChange={(e) => handleRowChange(row.id, 'supplyType', e.target.value)}
-                          className={`w-full px-2.5 py-2 rounded-xl text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
+                          className={`w-full px-2 py-1.5 rounded-lg text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
                             row.supplyType === 'SKD'
                               ? 'bg-blue-50 text-blue-900 border-blue-300 font-black focus:ring-1 focus:ring-blue-500'
                               : row.supplyType === 'Housing'
@@ -1024,7 +1024,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                               : 'bg-white text-slate-600 border-slate-300 font-semibold focus:ring-1 focus:ring-amber-500'
                           }`}
                         >
-                          <option value="">-- Select Type --</option>
+                          <option value="">Select</option>
                           <option value="Finish">Finish</option>
                           <option value="SKD">SKD</option>
                           <option value="Housing">Housing</option>
@@ -1038,29 +1038,29 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           value={row.description}
                           onChange={(e) => handleRowChange(row.id, 'description', e.target.value)}
                           placeholder=""
-                          className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium"
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium"
                         />
                       </div>
 
                       {/* Compact Controls: Quantity & Unit */}
                       <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
                         {/* 4. Quantity */}
-                        <div className="w-20 sm:w-16">
+                        <div className="w-[4.25rem] sm:w-16">
                           <input
                             type="text"
                             value={row.quantity}
                             onChange={(e) => handleRowChange(row.id, 'quantity', e.target.value)}
                             placeholder="Qty"
-                            className="w-full px-2 py-2 text-center bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+                            className="w-full px-1.5 py-1.5 text-center bg-white border border-slate-300 rounded-lg text-xs font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
                           />
                         </div>
 
                         {/* 5. Unit Dropdown */}
-                        <div className="w-20 sm:w-20">
+                        <div className="w-14 sm:w-14">
                           <select
                             value={row.unit}
                             onChange={(e) => handleRowChange(row.id, 'unit', e.target.value)}
-                            className="w-full px-2 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                            className="w-full px-1 py-1.5 bg-white border border-slate-300 rounded-lg text-[11px] font-semibold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
                           >
                             {DEFAULT_UNITS.map(u => (
                               <option key={u} value={u}>{u}</option>
@@ -1078,7 +1078,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                               onChange={(e) => handleRowChange(row.id, 'quotedPrice', e.target.value)}
                               placeholder="Price"
                               aria-label={`Quoted price for item ${idx + 1}`}
-                              className="w-full rounded-xl border border-slate-300 bg-white py-2 pl-6 pr-2 text-right text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
+                              className="w-full rounded-xl border border-slate-300 bg-white py-1.5 pl-6 pr-2 text-right text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
                             />
                           </div>
                         )}
@@ -1232,7 +1232,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       label="Send WhatsApp Notification"
                     />
 
-                    <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                    <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
                       {/* Option 1: Send to CRM */}
                       <button
                         type="button"
