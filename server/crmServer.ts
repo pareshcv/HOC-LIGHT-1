@@ -35,6 +35,7 @@ import { syncDocToFirestore } from './firestoreSync';
 import { 
   deleteEnquiryFromMySQL
 } from './mysqlAdapter';
+import { addDeletedCustomerIds } from './customerDeletionUtils';
 
 export interface AppNotificationRecord {
   id: string;
@@ -81,6 +82,7 @@ export interface ExtendedDatabase {
   inquiryCounters?: Record<string, number>;
   compatibilityRules?: ProductCompatibilityRule[];
   deletedRecordIds?: string[];
+  deletedCustomerIds?: string[];
   comprehensiveLogic?: ComprehensiveCompatibilityLogic;
 }
 
@@ -932,6 +934,7 @@ function syncSalesRepNameReferences(db: any, rep: any): void {
 
 export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   if (!db.customers) db.customers = [];
+  if (!Array.isArray(db.deletedCustomerIds)) db.deletedCustomerIds = [];
   if (!db.salesReps || db.salesReps.length === 0) {
     db.salesReps = [...defaultSalesReps];
   }
@@ -1101,7 +1104,9 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
 
   // Seed default test customers if not explicitly deleted
   if (!db._testAccountsExplicitlyDeleted) {
+    const deletedCustomerIds = new Set(db.deletedCustomerIds.map((id: string) => String(id)));
     defaultTestCustomers.forEach(testCust => {
+      if (deletedCustomerIds.has(String(testCust.id))) return;
       const exists = db.customers.some((c: any) => c.id === testCust.id || c.username === testCust.username);
       if (!exists) {
         db.customers.push({ ...testCust });
@@ -7393,6 +7398,7 @@ export function createCrmRouter(
     );
 
     db.customers = db.customers.filter(c => !testCustIds.has(c.id));
+    db.deletedCustomerIds = addDeletedCustomerIds(db.deletedCustomerIds, testCustIds);
     (db as any)._testAccountsExplicitlyDeleted = true;
     const deletedCount = initialCount - db.customers.length;
 
@@ -7426,6 +7432,10 @@ export function createCrmRouter(
     }
 
     db.customers = db.customers.filter(c => c.id !== id);
+    db.deletedCustomerIds = addDeletedCustomerIds(db.deletedCustomerIds, [id]);
+    for (const [tokenKey, session] of activeSessions.entries()) {
+      if (session.userId === id || session.identifier === target.mobile) activeSessions.delete(tokenKey);
+    }
     logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deleted customer: ${target.fullName} (${target.shopName}) [ID: ${target.id}]`, getClientIp(req));
     saveDatabase(db);
 

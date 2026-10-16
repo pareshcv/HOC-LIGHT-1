@@ -1,4 +1,5 @@
 import mysql from 'mysql2/promise';
+import { filterDeletedCustomerRecords } from './customerDeletionUtils';
 import {
   cloneSnapshotForPersistence,
   enqueueMySQLWrite,
@@ -729,6 +730,16 @@ async function saveToMySQLNow(key: string, value: any): Promise<boolean> {
       [key, jsonStr]
     );
 
+    // Persist customer deletion tombstones and remove stale relational rows before
+    // the normal upsert pass. This prevents relational rows from resurrecting deleted customers.
+    if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object' && Array.isArray(payloadToStore.deletedCustomerIds)) {
+      const deletedCustomerIds = new Set<string>(payloadToStore.deletedCustomerIds.map((id: unknown) => String(id).trim()).filter(Boolean));
+      for (const id of deletedCustomerIds) {
+        await currentPool.execute('DELETE FROM customers WHERE id = ?', [id]);
+        await currentPool.execute("INSERT INTO deleted_records (id, entity_type) VALUES (?, 'customer') ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP", [id]);
+      }
+    }
+
     // If saving the main app database, sync relational tables automatically
     if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
       await syncRelationalTables(payloadToStore, currentPool);
@@ -813,12 +824,14 @@ export async function unmarkRecordAsDeleted(id: string): Promise<boolean> {
   }
 }
 
-export async function getDeletedRecordIds(): Promise<Set<string>> {
+export async function getDeletedRecordIds(entityType?: 'product' | 'enquiry' | 'customer'): Promise<Set<string>> {
   const deletedSet = new Set<string>();
   const currentPool = await initMySQLPool();
   if (!currentPool) return deletedSet;
   try {
-    const [rows]: any = await currentPool.execute(`SELECT id FROM deleted_records`);
+    const [rows]: any = entityType
+      ? await currentPool.execute(`SELECT id FROM deleted_records WHERE entity_type = ?`, [entityType])
+      : await currentPool.execute(`SELECT id FROM deleted_records`);
     if (Array.isArray(rows)) {
       for (const row of rows) {
         if (row && row.id) deletedSet.add(String(row.id).trim());
@@ -1115,6 +1128,10 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
     // 1. Load base state from hoc_kv_store (contains settings, admin, reviews, etc.)
     const kvDb = await loadFromMySQL<any>('hoc_app_db');
     const baseDb = kvDb || fallbackLocalDb || {};
+    const deletedCustomerIds = new Set<string>([
+      ...(Array.isArray(baseDb.deletedCustomerIds) ? baseDb.deletedCustomerIds.map((id: unknown) => String(id).trim()) : []),
+      ...await getDeletedRecordIds('customer')
+    ]);
 
     // 2. Load relational tables. Each row's data_json is written by the CRUD
     // persistence path and is the latest per-record state. This matters when a
@@ -1304,7 +1321,12 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       enquiries: mergedEnquiries,
       orders: mergedOrders,
       members: mergeRelationalRecords(baseDb.members, relationalMembers, snapshotMissing),
-      customers: mergeRelationalRecords(baseDb.customers, relationalCustomers, snapshotMissing),
+      customers: mergeRelationalRecords(
+        filterDeletedCustomerRecords(baseDb.customers || [], deletedCustomerIds),
+        filterDeletedCustomerRecords(relationalCustomers, deletedCustomerIds),
+        snapshotMissing
+      ),
+      deletedCustomerIds: Array.from(deletedCustomerIds),
       // Newer existing setting values are stored in this table on every save.
       settings: mergeRelationalSettings(baseDb.settings, relationalSettings, snapshotMissing),
       reviews: baseDb.reviews || [],
