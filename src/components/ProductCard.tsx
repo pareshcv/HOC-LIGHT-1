@@ -146,7 +146,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
               <img
                 src={product.mainImage.trim()}
                 alt={`${product.modelNumber} - ${product.name}`}
-                className="w-full h-full object-contain p-0.5 transition-transform duration-300 group-hover/media:scale-104"
+                className="w-full h-full object-contain rounded-[15%] p-0.5 transition-transform duration-300 group-hover/media:scale-104"
                 loading="lazy"
               />
             ) : (
