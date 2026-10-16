@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import os from 'os';
+import { AsyncLocalStorage } from 'async_hooks';
 import { createServer as createViteServer } from 'vite';
 import { initialProducts, initialCategories, initialSettings } from './src/data/catalogueData';
 import { initialCustomerReviews } from './src/data/reviewsData';
@@ -27,11 +28,10 @@ import {
   loadFromMySQL, 
   initMySQLPool,
   getMySQLStatusInfo,
-  syncSingleProductToMySQL,
   deleteProductFromMySQL,
-  syncSingleEnquiryToMySQL,
   deleteEnquiryFromMySQL,
   loadFullRelationalDatabase,
+  flushMySQLWriteQueue,
   recoverMissingMySQLRecords,
   logAdminAuditAction,
   testMySQLConnection,
@@ -59,6 +59,61 @@ process.on('unhandledRejection', (reason) => {
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const app = express();
+let mysqlStartupReady = false;
+interface PersistenceRequestContext {
+  writePromises: Promise<boolean>[];
+}
+const persistenceRequestContext = new AsyncLocalStorage<PersistenceRequestContext>();
+
+// A database-backed API response is not reported as successful until the
+// canonical hoc_app_db snapshot has been confirmed in MySQL.
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const originalJson = res.json.bind(res);
+  const originalStatus = res.status.bind(res);
+  res.json = ((body: any) => {
+    const context = persistenceRequestContext.getStore();
+    if (!context || context.writePromises.length === 0) return originalJson(body);
+
+    const pendingWrites = [...context.writePromises];
+    context.writePromises.length = 0;
+    void Promise.all(pendingWrites).then((results) => {
+      if (results.every(Boolean)) {
+        originalJson(body);
+        return;
+      }
+      originalStatus(503);
+      originalJson({
+        success: false,
+        error: 'PERSISTENCE_FAILED',
+        message: 'MySQL did not confirm saving this change. The request was not reported as successful.'
+      });
+    }).catch((error) => {
+      console.error('[Database API] Save confirmation failed:', error);
+      originalStatus(503);
+      originalJson({
+        success: false,
+        error: 'PERSISTENCE_FAILED',
+        message: 'Could not confirm that this change was saved to MySQL.'
+      });
+    });
+    return res;
+  }) as Response['json'];
+
+  persistenceRequestContext.run({ writePromises: [] }, () => next());
+});
+
+// Do not serve API reads or writes from deployment-local defaults while the
+// configured MySQL store is unavailable or has not finished hydration.
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  if (isMySQLConfigured() && !mysqlStartupReady && req.path !== '/admin/hostinger-db-status') {
+    return res.status(503).json({
+      success: false,
+      error: 'DATABASE_NOT_READY',
+      message: 'The persistent database is not ready. Please retry after MySQL startup completes.'
+    });
+  }
+  next();
+});
 
 // Enterprise Security Headers Firewall & Transmission Protection
 app.use((req: Request, res: Response, next: NextFunction) => {
@@ -570,7 +625,10 @@ async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<stri
           return r2Result.url;
         }
       } catch (r2Err: any) {
-        console.warn(`[FileStorage] Cloudflare R2 upload attempt failed, falling back to disk:`, r2Err?.message);
+        // If durable object storage is configured but unavailable, fail the
+        // upload. A successful-looking local fallback would lose the asset on
+        // the next Hostinger deployment.
+        throw new Error(`Persistent Cloudflare R2 upload failed; asset was not saved to temporary disk: ${r2Err?.message || 'unknown R2 error'}`);
       }
     }
 
@@ -580,8 +638,8 @@ async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<stri
       throw new Error(`Upload failed: Target storage path is not writable on server (${storageStatus.errorMessage || 'Permission denied'}). Please configure UPLOAD_STORAGE_PATH on Hostinger.`);
     }
 
-    if (!storageStatus.configured && !storageStatus.isOutsideDeploymentFolder) {
-      console.warn(`[FileStorage] Notice: Upload storage is unconfigured (${storageStatus.sanitizedPath}). Storing asset locally. For permanent persistence across Git deployments on Hostinger, set UPLOAD_STORAGE_PATH in Hostinger environment variables.`);
+    if (!storageStatus.configured || !storageStatus.isOutsideDeploymentFolder || storageStatus.persistenceStatus !== 'verified') {
+      throw new Error(`Persistent photo storage is not verified (${storageStatus.configurationMessage}). Configure Cloudflare R2 or a verified absolute UPLOAD_STORAGE_PATH before uploading files.`);
     }
 
     if (!fs.existsSync(targetDir)) {
@@ -815,9 +873,14 @@ function saveDatabase(db: DatabaseSchema) {
 
     // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
-      saveToMySQL('hoc_app_db', db).then(success => {
+      const pendingWrite = saveToMySQL('hoc_app_db', db);
+      const context = persistenceRequestContext.getStore();
+      if (context) context.writePromises.push(pendingWrite);
+      pendingWrite.then(success => {
         if (success) {
           console.log(`[Hostinger MySQL Real-Time] Synced database revision ${dbRevision} to Hostinger MySQL`);
+        } else {
+          console.error(`[Hostinger MySQL Real-Time] Failed to persist database revision ${dbRevision} to Hostinger MySQL`);
         }
       }).catch(err => {
         console.warn('[Hostinger MySQL Real-Time] Background save error:', err?.message || err);
@@ -828,6 +891,8 @@ function saveDatabase(db: DatabaseSchema) {
     scheduleFirestoreSync(db);
   } catch (err) {
     console.error('Error saving database:', err);
+    const context = persistenceRequestContext.getStore();
+    if (context) context.writePromises.push(Promise.resolve(false));
   }
 }
 
@@ -864,45 +929,60 @@ function createLocalSnapshot(reason = 'auto'): string | null {
 }
 
 // Bootstrap Hostinger MySQL database connection on startup & Hydrate State (Relational Primary)
-async function initHostingerMySQLSync() {
-  if (isMySQLConfigured()) {
-    console.log('[Hostinger MySQL] Initializing connection and checking for remote database state (Relational Source of Truth)...');
-    try {
-      const pool = await initMySQLPool(true);
-      if (pool) {
-        const localCurrent = getDatabase();
-        const { db: consolidatedDb, relationalProductsCount, relationalEnquiriesCount } = await loadFullRelationalDatabase(localCurrent);
-        
-        if (consolidatedDb && Array.isArray(consolidatedDb.products) && consolidatedDb.products.length > 0) {
-          createLocalSnapshot('pre_mysql_hydrate');
-          fs.writeFileSync(DB_FILE, JSON.stringify(consolidatedDb, null, 2), 'utf-8');
-          dbRevision++;
-          dbLastModified = new Date().toISOString();
+async function initHostingerMySQLSync(): Promise<boolean> {
+  if (!isMySQLConfigured()) {
+    console.log('[Database Startup] MySQL is not configured; local storage mode is active.');
+    return true;
+  }
 
-          // Also bring hoc_kv_store up-to-date with the consolidated database so JSON snapshot does not drift
-          saveToMySQL('hoc_app_db', consolidatedDb).catch(() => {});
-
-          console.log(`[Hostinger MySQL Startup] Restored & hydrated ${consolidatedDb.products.length} products (Relational: ${relationalProductsCount}) and ${consolidatedDb.enquiries?.length || 0} enquiries (Relational: ${relationalEnquiriesCount}) as Primary Source of Truth!`);
-        } else {
-          // First time or empty MySQL: Seed MySQL with current DB
-          const currentDb = getDatabase();
-          await saveToMySQL('hoc_app_db', currentDb);
-          console.log('[Hostinger MySQL] Seeded current database into Hostinger MySQL tables.');
-        }
-      } else {
-        const status = getMySQLStatusInfo();
-        console.log(`[Hostinger MySQL] Remote connection standby (${status.lastError || 'Connecting...'}). Local store is active.`);
-      }
-    } catch (e) {
-      console.warn('[Hostinger MySQL] Startup hydration note:', e);
+  console.log('[Hostinger MySQL] Hydrating the persistent snapshot before accepting API requests...');
+  try {
+    const pool = await initMySQLPool(true);
+    if (!pool) {
+      const status = getMySQLStatusInfo();
+      console.error(`[Hostinger MySQL] Startup hydration failed; API remains gated: ${status.lastError || 'connection unavailable'}`);
+      return false;
     }
+
+    // This may create a deployment-local fallback file, but it is never sent to
+    // MySQL until the remote snapshot and relational tables have been checked.
+    const localCurrent = getDatabase();
+    const state = await loadFullRelationalDatabase(localCurrent);
+    if (!state.isRelational || !state.db) {
+      console.error('[Hostinger MySQL] Remote state could not be read; API remains gated to protect existing data.');
+      return false;
+    }
+
+    if (state.hasRemoteSnapshot || state.hasRelationalData) {
+      const consolidatedDb = state.db;
+      createLocalSnapshot('pre_mysql_hydrate');
+      const tempFile = path.join(DB_DIR, `.hoc_db_hydrate_${Date.now()}.tmp`);
+      fs.writeFileSync(tempFile, JSON.stringify(consolidatedDb, null, 2), 'utf-8');
+      fs.renameSync(tempFile, DB_FILE);
+      dbRevision++;
+      dbLastModified = new Date().toISOString();
+
+      // The remote snapshot is the durable canonical store. Hydration is read
+      // only; never rewrite MySQL just because a new deployment has started.
+      console.log(`[Hostinger MySQL Startup] Hydrated ${consolidatedDb.products?.length || 0} products, ${consolidatedDb.customers?.length || 0} customers, ${consolidatedDb.members?.length || 0} members, ${consolidatedDb.orders?.length || 0} orders, ${consolidatedDb.enquiries?.length || 0} enquiries and settings before serving requests.`);
+      return true;
+    }
+
+    // Seed only when both the canonical snapshot and every relational data
+    // table are confirmed empty. A failed read must never be treated as empty.
+    const currentDb = getDatabase();
+    const seeded = await saveToMySQL('hoc_app_db', currentDb);
+    if (!seeded) {
+      console.error('[Hostinger MySQL] Initial seed failed; API remains gated.');
+      return false;
+    }
+    console.log('[Hostinger MySQL] Seeded the confirmed-empty database.');
+    return true;
+  } catch (e) {
+    console.error('[Hostinger MySQL] Startup hydration failed; API remains gated:', e);
+    return false;
   }
 }
-
-// Start Hostinger MySQL connection immediately
-setTimeout(() => {
-  initHostingerMySQLSync();
-}, 200);
 
 // ----------------- API ROUTES ----------------- //
 
@@ -1132,11 +1212,6 @@ app.post('/api/admin/database-import', requireAdminAuth, async (req: Request, re
     createLocalSnapshot('pre_import_backup');
     saveDatabase(imported);
 
-    // If MySQL connected, immediately push imported database
-    if (isMySQLConfigured()) {
-      saveToMySQL('hoc_app_db', imported).catch(() => {});
-    }
-
     res.json({
       success: true,
       message: `Successfully imported backup with ${imported.products.length} products and ${imported.categories?.length || 0} categories!`,
@@ -1147,7 +1222,7 @@ app.post('/api/admin/database-import', requireAdminAuth, async (req: Request, re
   }
 });
 
-app.post('/api/admin/mysql-sync', async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-sync', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     resetMySQLPool();
     const pool = await initMySQLPool(true);
@@ -1161,21 +1236,17 @@ app.post('/api/admin/mysql-sync', async (req: Request, res: Response) => {
         message: 'All records and photos successfully synchronized with Hostinger MySQL Database!' 
       });
     } else {
-      saveDatabase(db);
-      let syncMsg = 'All records successfully synchronized and secured in local persistent storage!';
-      if (statusInfo.accessDeniedIp) {
-        syncMsg = `All data saved locally! Note: Whitelist IP ${statusInfo.accessDeniedIp} (or %) in Hostinger hPanel > Remote MySQL for user '${statusInfo.user}' to enable live remote MySQL sync.`;
-      }
-      return res.json({ 
-        success: true, 
-        fallback: true,
+      return res.status(503).json({
+        success: false,
+        fallback: false,
         connected: false,
+        error: 'PERSISTENCE_FAILED',
         accessDeniedIp: statusInfo.accessDeniedIp,
-        message: syncMsg
+        message: 'MySQL sync was not confirmed. No success was reported; review the database state before retrying.'
       });
     }
   } catch (err: any) {
-    res.status(200).json({ success: true, fallback: true, connected: false, message: 'All records saved locally. ' + (err.message || '') });
+    res.status(503).json({ success: false, fallback: false, connected: false, error: 'PERSISTENCE_FAILED', message: 'MySQL sync could not be confirmed: ' + (err.message || '') });
   }
 });
 
@@ -1516,8 +1587,6 @@ app.post('/api/products', requireAdminAuth, async (req: Request, res: Response) 
 
   db.products.push(newProduct);
   saveDatabase(db);
-  // Persist immediately to Hostinger MySQL table
-  syncSingleProductToMySQL(newProduct).catch(() => {});
   // Persist directly to Firestore collection
   syncDocToFirestore('products', newProduct.id, newProduct).catch(err => {
     console.error('[FirestoreSync] Error syncing new product to cloud:', err);
@@ -1559,8 +1628,6 @@ app.put('/api/products/:id', requireAdminAuth, async (req: Request, res: Respons
   };
 
   saveDatabase(db);
-  // Persist immediately to Hostinger MySQL table
-  syncSingleProductToMySQL(db.products[index]).catch(() => {});
   // Persist directly to Firestore collection
   syncDocToFirestore('products', id, db.products[index]).catch(err => {
     console.error('[FirestoreSync] Error syncing updated product to cloud:', err);
@@ -2106,8 +2173,6 @@ app.post('/api/enquiries', (req: Request, res: Response) => {
   }
 
   saveDatabase(db);
-  // Persist directly to Hostinger MySQL enquiries table
-  syncSingleEnquiryToMySQL(newEnquiry).catch(() => {});
 
   res.status(201).json(newEnquiry);
 });
@@ -2298,7 +2363,7 @@ app.post('/api/auth/verify-otp-reset', (req: Request, res: Response) => {
 // SEO sitemap & robots
 app.get('/sitemap.xml', (req: Request, res: Response) => {
   const db = getDatabase();
-  const baseUrl = process.env.APP_URL || 'https://hoclighting.com';
+  const baseUrl = process.env.APP_URL || 'https://hoclight.in';
   let urls = `
     <url><loc>${baseUrl}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
     <url><loc>${baseUrl}/products</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
@@ -2322,7 +2387,7 @@ app.get('/sitemap.xml', (req: Request, res: Response) => {
 });
 
 app.get('/robots.txt', (req: Request, res: Response) => {
-  const baseUrl = process.env.APP_URL || 'https://hoclighting.com';
+  const baseUrl = process.env.APP_URL || 'https://hoclight.in';
   const robots = `User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${baseUrl}/sitemap.xml`;
   res.header('Content-Type', 'text/plain');
   res.send(robots);
@@ -2383,6 +2448,11 @@ app.use(express.static(path.join(process.cwd(), 'public'), {
 // ----------------- VITE & STATIC FALLBACK ----------------- //
 
 async function start() {
+  mysqlStartupReady = await initHostingerMySQLSync();
+  if (!mysqlStartupReady && isMySQLConfigured()) {
+    console.error('[Database Startup] API endpoints will return 503 until persistent MySQL is available.');
+  }
+
   const distPath = path.join(process.cwd(), 'dist');
   const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
 
@@ -2457,6 +2527,16 @@ async function start() {
       console.log(`HOC Lighting Solution server active on http://0.0.0.0:${portNum}`);
     });
   }
+
+  // Flush queued snapshot writes before Hostinger stops the process for a restart
+  // or redeployment. The handler exits normally after the durable writes finish.
+  const flushOnShutdown = async (signal: string) => {
+    console.log(`[Database Shutdown] ${signal} received; waiting for queued MySQL snapshots.`);
+    try { await flushMySQLWriteQueue(); }
+    finally { process.exit(0); }
+  };
+  process.once('SIGTERM', () => { void flushOnShutdown('SIGTERM'); });
+  process.once('SIGINT', () => { void flushOnShutdown('SIGINT'); });
 
   // Asynchronously validate PWA icons and manifest in background after Express begins listening
   setTimeout(async () => {

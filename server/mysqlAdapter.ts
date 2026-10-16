@@ -1,4 +1,20 @@
 import mysql from 'mysql2/promise';
+import {
+  cloneSnapshotForPersistence,
+  enqueueMySQLWrite,
+  flushMySQLWriteQueue,
+  mergeRecordWithSnapshot,
+  mergeRelationalRecords,
+  mergeRelationalSettings
+} from './persistenceUtils';
+export {
+  cloneSnapshotForPersistence,
+  enqueueMySQLWrite,
+  flushMySQLWriteQueue,
+  mergeRecordWithSnapshot,
+  mergeRelationalRecords,
+  mergeRelationalSettings
+} from './persistenceUtils';
 import { 
   loadPersistentMySQLConfig, 
   savePersistentMySQLConfig, 
@@ -616,7 +632,19 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
   }
 }
 
-export async function saveToMySQL(key: string, value: any): Promise<boolean> {
+export function saveToMySQL(key: string, value: any): Promise<boolean> {
+  let stableValue: any;
+  try {
+    // Capture the exact request-time snapshot before it enters the async queue.
+    stableValue = cloneSnapshotForPersistence(value);
+  } catch (error) {
+    console.error(`[Hostinger MySQL] Refusing to queue unserializable snapshot for key "${key}".`, error);
+    return Promise.resolve(false);
+  }
+  return enqueueMySQLWrite(() => saveToMySQLNow(key, stableValue));
+}
+
+async function saveToMySQLNow(key: string, value: any): Promise<boolean> {
   const currentPool = await initMySQLPool();
   if (!currentPool) return false;
 
@@ -1065,6 +1093,8 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
   relationalProductsCount: number;
   relationalEnquiriesCount: number;
   isRelational: boolean;
+  hasRemoteSnapshot: boolean;
+  hasRelationalData: boolean;
 }> {
   const pool = await initMySQLPool();
   if (!pool) {
@@ -1072,7 +1102,9 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       db: fallbackLocalDb || null,
       relationalProductsCount: 0,
       relationalEnquiriesCount: 0,
-      isRelational: false
+      isRelational: false,
+      hasRemoteSnapshot: false,
+      hasRelationalData: false
     };
   }
 
@@ -1084,11 +1116,107 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
     const kvDb = await loadFromMySQL<any>('hoc_app_db');
     const baseDb = kvDb || fallbackLocalDb || {};
 
-    // 2. Load relational tables (PRIMARY source of truth)
+    // 2. Load relational tables. The full JSON snapshot is canonical when it
+    // exists; relational projections can recover rows missing from an older
+    // snapshot, but may not replace a newer saved record with stale columns.
     const relationalProducts = await loadRelationalProducts(pool);
     const relationalEnquiries = await loadRelationalEnquiries(pool);
 
-    // Merge products: Relational is PRIMARY, filtered against deletion tombstones
+    const readJsonRows = async (table: 'categories' | 'orders' | 'members' | 'customers') => {
+      const [rows]: any = await pool.execute(`SELECT * FROM ${table} ORDER BY id ASC`);
+      return (Array.isArray(rows) ? rows : []).map((row: any) => {
+        let record: any = null;
+        if (row.data_json) {
+          try { record = JSON.parse(row.data_json); } catch {}
+        }
+        if (!record || typeof record !== 'object') {
+          if (table === 'orders') {
+            record = {
+              id: String(row.id), customerId: row.customer_id || '', shopName: row.shop_name || '',
+              mobile: row.mobile || '', status: row.status || 'PENDING',
+              totalAmount: Number(row.total_amount || 0), totalItems: Number(row.total_items || 0)
+            };
+          } else if (table === 'customers') {
+            record = {
+              id: String(row.id), shopName: row.shop_name || '', ownerName: row.owner_name || '',
+              mobile: row.mobile || '', email: row.email || '', status: row.status || 'pending'
+            };
+          } else if (table === 'members') {
+            record = {
+              id: String(row.id), memberId: row.member_id || '', name: row.name || '',
+              role: row.role || '', mobile: row.mobile || '', email: row.email || '', status: row.status || 'ACTIVE'
+            };
+          } else {
+            record = { id: String(row.id), name: row.name || '', slug: row.slug || '', description: row.description || '' };
+          }
+        }
+        record.id = String(row.id);
+        if (row.updated_at && !record.updatedAt) record.updatedAt = new Date(row.updated_at).toISOString();
+        return record;
+      });
+    };
+
+    const [relationalCategories, relationalOrders, relationalMembers, relationalCustomers, settingsResult, orderItemResult, tableCounts] = await Promise.all([
+      readJsonRows('categories'), readJsonRows('orders'), readJsonRows('members'), readJsonRows('customers'),
+      pool.execute(`SELECT setting_key, setting_value FROM settings`),
+      pool.execute(`SELECT id, order_id, product_id, model_number, item_name, quantity, unit_price, wattage, data_json FROM order_items ORDER BY order_id, id`),
+      pool.execute(`SELECT
+        (SELECT COUNT(*) FROM products) AS products_count,
+        (SELECT COUNT(*) FROM categories) AS categories_count,
+        (SELECT COUNT(*) FROM orders) AS orders_count,
+        (SELECT COUNT(*) FROM order_items) AS order_items_count,
+        (SELECT COUNT(*) FROM enquiries) AS enquiries_count,
+        (SELECT COUNT(*) FROM members) AS members_count,
+        (SELECT COUNT(*) FROM customers) AS customers_count,
+        (SELECT COUNT(*) FROM settings) AS settings_count`)
+    ]);
+    const [settingRows]: any = settingsResult;
+    const [orderItemRows]: any = orderItemResult;
+    const [countRows]: any = tableCounts;
+    const count = countRows?.[0] || {};
+    const hasRelationalData = Object.values(count).some((value: any) => Number(value) > 0);
+
+    const relationalSettings: Record<string, any> = {};
+    for (const row of (Array.isArray(settingRows) ? settingRows : [])) {
+      const key = String(row.setting_key || '');
+      if (!key) continue;
+      const raw = row.setting_value;
+      if (typeof raw === 'string') {
+        try { relationalSettings[key] = JSON.parse(raw); }
+        catch { relationalSettings[key] = raw; }
+      } else {
+        relationalSettings[key] = raw;
+      }
+    }
+
+    const relationalOrderItems = new Map<string, any[]>();
+    for (const row of (Array.isArray(orderItemRows) ? orderItemRows : [])) {
+      let item: any = null;
+      if (row.data_json) {
+        try { item = JSON.parse(row.data_json); } catch {}
+      }
+      if (!item || typeof item !== 'object') item = {
+        id: String(row.id), productId: row.product_id || '', modelNumber: row.model_number || '',
+        name: row.item_name || '', quantity: Number(row.quantity || 1),
+        unitPrice: Number(row.unit_price || 0), wattage: row.wattage || ''
+      };
+      item.id = String(row.id);
+      const orderId = String(row.order_id || '');
+      const items = relationalOrderItems.get(orderId) || [];
+      items.push(item);
+      relationalOrderItems.set(orderId, items);
+    }
+    for (const order of relationalOrders) {
+      if ((!Array.isArray(order.items) || order.items.length === 0) && relationalOrderItems.has(String(order.id))) {
+        order.items = relationalOrderItems.get(String(order.id));
+      }
+    }
+
+    const snapshotMissing = !kvDb;
+
+    // Merge products: the KV snapshot is canonical when present. Relational
+    // rows recover missing IDs only; their auto-updated SQL timestamps can be
+    // newer even when a projection write is partial or stale.
     const mergedProductsMap = new Map<string, any>();
     
     // Seed with baseDb products (skip any record that was deleted)
@@ -1122,14 +1250,11 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
 
       const existing = mergedProductsMap.get(rpId);
       if (existing) {
-        // Safe conflict resolution: compare update timestamps
-        const existingTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
-        const relationalTime = rp.updatedAt ? new Date(rp.updatedAt).getTime() : 0;
-        if (relationalTime >= existingTime || existingTime === 0) {
-          mergedProductsMap.set(rpId, { ...existing, ...rp });
+        if (snapshotMissing) {
+          mergedProductsMap.set(rpId, mergeRecordWithSnapshot(existing, rp, true));
         } else {
-          // Existing record is newer: keep existing fields but ensure relational primary ID remains
-          mergedProductsMap.set(rpId, { ...rp, ...existing });
+          // Existing snapshot record is canonical even if SQL updated_at is newer.
+          mergedProductsMap.set(rpId, mergeRecordWithSnapshot(existing, rp, false));
         }
       } else {
         mergedProductsMap.set(rpId, rp);
@@ -1158,22 +1283,33 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       }
       const existing = mergedEnquiriesMap.get(reId);
       if (existing) {
-        mergedEnquiriesMap.set(reId, { ...existing, ...re });
+        if (snapshotMissing) {
+          mergedEnquiriesMap.set(reId, mergeRecordWithSnapshot(existing, re, true));
+        }
       } else {
         mergedEnquiriesMap.set(reId, re);
       }
     }
     const mergedEnquiries = Array.from(mergedEnquiriesMap.values());
 
+    const mergedOrders = mergeRelationalRecords(baseDb.orders, relationalOrders, snapshotMissing);
+    for (const order of mergedOrders) {
+      if ((!Array.isArray(order.items) || order.items.length === 0) && relationalOrderItems.has(String(order.id))) {
+        order.items = relationalOrderItems.get(String(order.id));
+      }
+    }
+
     const consolidatedDb = {
       ...baseDb,
       products: mergedProducts.length > 0 ? mergedProducts : (baseDb.products || []),
-      categories: baseDb.categories || [],
+      categories: mergeRelationalRecords(baseDb.categories, relationalCategories, snapshotMissing),
       enquiries: mergedEnquiries,
-      orders: baseDb.orders || [],
-      members: baseDb.members || [],
-      customers: baseDb.customers || [],
-      settings: baseDb.settings || {},
+      orders: mergedOrders,
+      members: mergeRelationalRecords(baseDb.members, relationalMembers, snapshotMissing),
+      customers: mergeRelationalRecords(baseDb.customers, relationalCustomers, snapshotMissing),
+      // With an existing full snapshot, it is canonical for settings. SQL
+      // projections are used only to fill missing settings after recovery.
+      settings: mergeRelationalSettings(baseDb.settings, relationalSettings, snapshotMissing),
       reviews: baseDb.reviews || [],
       admin: baseDb.admin || { email: 'lactoenterprise2016@gmail.com', mobile: '6356771469', passwordHash: 'admin123' }
     };
@@ -1182,7 +1318,9 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       db: consolidatedDb,
       relationalProductsCount: relationalProducts.length,
       relationalEnquiriesCount: relationalEnquiries.length,
-      isRelational: true
+      isRelational: true,
+      hasRemoteSnapshot: !!kvDb,
+      hasRelationalData
     };
   } catch (err) {
     console.error('[Hostinger MySQL] Error loading full relational database:', err);
@@ -1190,7 +1328,9 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       db: fallbackLocalDb || null,
       relationalProductsCount: 0,
       relationalEnquiriesCount: 0,
-      isRelational: false
+      isRelational: false,
+      hasRemoteSnapshot: false,
+      hasRelationalData: false
     };
   }
 }

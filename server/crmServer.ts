@@ -33,9 +33,6 @@ import {
 } from '../src/types';
 import { syncDocToFirestore } from './firestoreSync';
 import { 
-  syncSingleOrderToMySQL, 
-  syncSingleMemberToMySQL,
-  syncSingleEnquiryToMySQL,
   deleteEnquiryFromMySQL
 } from './mysqlAdapter';
 
@@ -1331,9 +1328,9 @@ export function createCrmRouter(
   saveDatabase: (db: ExtendedDatabase) => void
 ): Router {
   globalGetDatabase = getDatabase;
-  // Trigger initial database self-healing and write back on server boot
-  const initialDb = ensureCrmDataInitialized(getDatabase());
-  saveDatabase(initialDb);
+  // Do not initialize and save application defaults while the server is being
+  // constructed. Hostinger's MySQL snapshot must be loaded before any boot-time
+  // write is allowed, otherwise defaults can replace the persisted snapshot.
 
   const router = Router();
   router.use(authenticateToken);
@@ -3183,7 +3180,6 @@ export function createCrmRouter(
 
     logAudit(db, customer ? customer.username : 'Visitor', customer ? 'customer' : 'system', 'INQUIRY_SUBMITTED', `Inquiry on ${newEnquiry.modelNumber} routed to Rep ${assignedRep.name} (${assignedRep.mobile})`, getClientIp(req));
     saveDatabase(db);
-    syncSingleEnquiryToMySQL(newEnquiry).catch(() => {});
 
     // Build the dynamic WhatsApp message for assigned Sales Representative
     const waTextLines = [
@@ -3381,7 +3377,6 @@ export function createCrmRouter(
 
     logAudit(db, 'User', 'sales_rep', 'ADMIN_ACTION', `Updated inquiry ${id} status to ${status}${status === 'rejected' ? ` (Reason: ${item.rejectionReason})` : ''}`, getClientIp(req));
     saveDatabase(db);
-    syncSingleEnquiryToMySQL(item).catch(() => {});
 
     return res.json({ success: true, enquiry: item });
   });
@@ -4033,7 +4028,6 @@ export function createCrmRouter(
 
     logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Edited Inquiry #${id} details`, getClientIp(req));
     saveDatabase(db);
-    syncSingleEnquiryToMySQL(enquiry).catch(() => {});
     return res.json({ success: true, enquiry });
   });
 
@@ -4703,7 +4697,6 @@ export function createCrmRouter(
     logAudit(db, customer.username, 'customer', 'ORDER_PLACED', `Order request ${newOrder.id} placed by ${customer.shopName} (${customer.fullName}) routed to ${assignedRep.name}`, getClientIp(req));
     saveDatabase(db);
     // Instant real-time sync of order to Hostinger MySQL
-    syncSingleOrderToMySQL(newOrder).catch(() => {});
 
     // Format WhatsApp summary
     const itemDetails = items.map((it, idx) => 
@@ -7078,7 +7071,7 @@ export function createCrmRouter(
     saveDatabase(db);
 
     // Build pre-filled WhatsApp message for rep to send to customer
-    const portalUrl = req.headers.origin || 'https://hoclighting.com';
+    const portalUrl = req.headers.origin || 'https://hoclight.in';
     const waText = encodeURIComponent(
       `*Lacto Enterprise & HOC Lighting - Official B2B Trade Portal*\n` +
       `----------------------------------------\n` +

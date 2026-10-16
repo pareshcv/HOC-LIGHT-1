@@ -514,6 +514,105 @@ async function runAllTests() {
     assert(restartResult.db.products.length >= 1, 'Must contain products after restart');
   });
 
+  console.log('\n▶ SUITE 8: Full Snapshot Persistence Ordering & Merge Safety');
+
+  await asyncTest('Full snapshot cloning preserves every record collection and nested photo data', async () => {
+    const { cloneSnapshotForPersistence } = await import('../server/mysqlAdapter');
+    const fullSnapshot: any = {
+      products: [{ id: 'p1', configurations: [{ id: 'cfg1', photo: '/uploads/light.jpg' }] }],
+      categories: [{ id: 'c1' }], customers: [{ id: 'cu1' }], salesReps: [{ id: 'sr1' }],
+      members: [{ id: 'm1' }], orders: [{ id: 'o1', items: [{ id: 'oi1' }] }], enquiries: [{ id: 'e1' }],
+      settings: { logo: '/uploads/logo.png', custom: { enabled: true } },
+      orderRequests: [{ id: 'or1' }], notifications: [{ id: 'n1' }], materialRequests: [{ id: 'mr1' }],
+      stockGeneral: [{ id: 'sg1' }], stockJvRecords: [{ id: 'sj1' }], approvalRequests: [{ id: 'ar1' }],
+      compatibilityRules: [{ id: 'cr1' }], comprehensiveLogic: { modelCctRules: [{ id: 'logic1' }] },
+      admin: { email: 'admin@example.invalid', passwordHash: 'hash' }
+    };
+    const persistedCopy = cloneSnapshotForPersistence(fullSnapshot);
+    fullSnapshot.products[0].configurations[0].photo = 'mutated-after-save';
+    assert.strictEqual(persistedCopy.products[0].configurations[0].photo, '/uploads/light.jpg');
+    assert.deepStrictEqual(persistedCopy.orders, [{ id: 'o1', items: [{ id: 'oi1' }] }]);
+    assert.deepStrictEqual(persistedCopy.customers, [{ id: 'cu1' }]);
+    assert.deepStrictEqual(persistedCopy.salesReps, [{ id: 'sr1' }]);
+    assert.deepStrictEqual(persistedCopy.settings, { logo: '/uploads/logo.png', custom: { enabled: true } });
+    assert.deepStrictEqual(persistedCopy.stockGeneral, [{ id: 'sg1' }]);
+    assert.deepStrictEqual(persistedCopy.comprehensiveLogic, { modelCctRules: [{ id: 'logic1' }] });
+  });
+
+  await asyncTest('Serialized MySQL writes run in order and continue after an earlier failure', async () => {
+    const { enqueueMySQLWrite, flushMySQLWriteQueue } = await import('../server/mysqlAdapter');
+    const order: number[] = [];
+    const first = enqueueMySQLWrite(async () => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+      order.push(1);
+      return 'first';
+    });
+    const failed = enqueueMySQLWrite(async () => {
+      order.push(2);
+      throw new Error('expected simulated failure');
+    });
+    const third = enqueueMySQLWrite(async () => {
+      order.push(3);
+      return 'third';
+    });
+    assert.strictEqual(await first, 'first');
+    await assert.rejects(failed, /expected simulated failure/);
+    assert.strictEqual(await third, 'third');
+    await flushMySQLWriteQueue();
+    assert.deepStrictEqual(order, [1, 2, 3]);
+  });
+
+  await asyncTest('Existing snapshot records beat newer SQL projections across record types', async () => {
+    const { mergeRecordWithSnapshot, mergeRelationalRecords, mergeRelationalSettings } = await import('../server/mysqlAdapter');
+    const snapshotRows = [
+      { id: 'same', name: 'Saved edit', updatedAt: '2026-10-16T08:00:00.000Z' },
+      { id: 'no-timestamp', name: 'Saved edit without timestamp' }
+    ];
+    const relationalRows = [
+      { id: 'same', name: 'Stale SQL projection with newer auto timestamp', updatedAt: '2026-10-16T10:00:00.000Z' },
+      { id: 'no-timestamp', name: 'SQL default with timestamp', updatedAt: '2026-10-16T11:00:00.000Z' },
+      { id: 'missing', name: 'Recovered row', updatedAt: '2026-10-16T09:30:00.000Z' }
+    ];
+    const merged = mergeRelationalRecords(snapshotRows, relationalRows, false);
+    assert.strictEqual(merged.find(row => row.id === 'same')?.name, 'Saved edit');
+    assert.strictEqual(merged.find(row => row.id === 'no-timestamp')?.name, 'Saved edit without timestamp');
+    assert.strictEqual(merged.find(row => row.id === 'missing')?.name, 'Recovered row');
+    assert.strictEqual(
+      mergeRecordWithSnapshot(
+        { id: 'product-1', name: 'Existing product edit' },
+        { id: 'product-1', name: 'Stale SQL product projection', updatedAt: '2026-10-16T12:00:00.000Z' },
+        false
+      ).name,
+      'Existing product edit',
+      'product projections must not replace an existing snapshot record'
+    );
+    assert.strictEqual(
+      mergeRecordWithSnapshot(
+        { id: 'enquiry-1', status: 'approved' },
+        { id: 'enquiry-1', status: 'pending' },
+        false
+      ).status,
+      'approved',
+      'enquiry projections must not replace an existing snapshot record'
+    );
+
+    // The same merge contract is used for categories, orders, members, and
+    // customers so redeploy-time SQL projections cannot reset any existing ID.
+    for (const collection of ['categories', 'orders', 'members', 'customers']) {
+      const categoryMerge = mergeRelationalRecords(
+        [{ id: `${collection}-existing`, value: 'saved edit', updatedAt: '2026-10-16T08:00:00.000Z' }],
+        [{ id: `${collection}-existing`, value: 'stale projection', updatedAt: '2026-10-16T12:00:00.000Z' }],
+        false
+      );
+      assert.strictEqual(categoryMerge[0]?.value, 'saved edit', `${collection} existing record must remain snapshot-canonical`);
+    }
+
+    const recovered = mergeRelationalRecords([{ id: 'same', name: 'Source default' }], relationalRows, true);
+    assert.strictEqual(recovered.find(row => row.id === 'same')?.name, 'Stale SQL projection with newer auto timestamp');
+    assert.deepStrictEqual(mergeRelationalSettings({ title: 'Saved title' }, { title: 'Old title', tax: 5 }, false), { title: 'Saved title', tax: 5 });
+    assert.deepStrictEqual(mergeRelationalSettings({ title: 'Source default' }, { title: 'Saved title' }, true), { title: 'Saved title' });
+  });
+
   console.log('\n======================================================');
   console.log(`  TEST RESULTS: ${summary.passed} PASSED, ${summary.failed} FAILED`);
   console.log('======================================================\n');
