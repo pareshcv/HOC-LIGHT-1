@@ -1,6 +1,6 @@
 import type { OrderRecord } from '../types';
 
-export interface CrmOrderStatusPresentation {
+export interface OrderStatusPresentation {
   /** Canonical value used by the CRM order-stage filter. */
   key: string;
   /** Customer-facing stage shown in the CRM list. */
@@ -34,7 +34,7 @@ const STATUS_STYLES: Record<string, string> = {
  * orderStatus remains the commercial lifecycle field and often stays "pending"
  * while an order moves through its factory pipeline.
  */
-export function getCrmOrderStatusPresentation(order: OrderRecord): CrmOrderStatusPresentation {
+export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPresentation {
   const orderStatus = String(order.orderStatus || '').toLowerCase();
   const factoryStage = String(order.factoryStage || '').toLowerCase();
 
@@ -112,3 +112,7 @@ export function getCrmOrderStatusPresentation(order: OrderRecord): CrmOrderStatu
     className: STATUS_STYLES[fallback === 'hold' ? 'HOLD' : fallback] || STATUS_STYLES.pending
   };
 }
+
+
+/** @deprecated Use getOrderStatusPresentation from all order views. */
+export const getCrmOrderStatusPresentation = getOrderStatusPresentation;

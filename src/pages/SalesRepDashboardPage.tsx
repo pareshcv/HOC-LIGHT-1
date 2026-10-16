@@ -73,6 +73,7 @@ import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGr
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine } from '../utils/universalOrderItemUtils';
+import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 
 export interface SalesRepDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -3272,17 +3273,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                             <div className="flex items-center gap-1.5">
                               <label className="text-xs text-slate-500 font-semibold">Status:</label>
-                              <span className={`text-xs font-extrabold px-2.5 py-1 rounded-lg border capitalize shadow-2xs ${
-                                ord.orderStatus === 'completed'
-                                  ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                                  : ord.orderStatus === 'dispatched'
-                                  ? 'bg-indigo-50 text-indigo-800 border-indigo-300'
-                                  : ord.orderStatus === 'confirmed'
-                                  ? 'bg-blue-50 text-blue-800 border-blue-300'
-                                  : 'bg-amber-50 text-amber-800 border-amber-300'
-                              }`}>
-                                {ord.orderStatus ? `${ord.orderStatus} ${ord.orderStatus === 'completed' ? '✓' : ''}` : 'Pending'}
-                              </span>
+                              {(() => {
+                                const status = getOrderStatusPresentation(ord);
+                                return <span className={`text-xs font-extrabold px-2.5 py-1 rounded-lg border shadow-2xs ${status.className}`}>
+                                  {status.label}{status.key === 'completed' ? ' ✓' : ''}
+                                </span>;
+                              })()}
                             </div>
                           </div>
                         </div>
@@ -3590,7 +3586,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 ? 'bg-amber-100 text-amber-800'
                                 : 'bg-slate-100 text-slate-700'
                             }`}>
-                              {ord.factoryStage?.replace(/_/g, ' ') || 'Order Confirmed'}
+                              {getOrderStatusPresentation(ord).label}
                             </span>
 
                             {/* Stage Photos Grid (Packing, Parcel, Bilty, Material) */}

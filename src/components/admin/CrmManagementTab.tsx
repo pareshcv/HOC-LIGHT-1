@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { EnquiryReminderModal } from '../EnquiryReminderModal';
 import { sortByOldestFirst, getItemTimestamp } from '../../utils/pipelineDateUtils';
-import { getCrmOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
+import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
@@ -379,7 +379,7 @@ export const CrmManagementTab: React.FC = () => {
         } else if (orderStatusFilter === 'BILLING_COMPLETED') {
           if (ord.billingStatus !== 'BILLING_COMPLETED') return false;
         } else {
-          const statusMatch = getCrmOrderStatusPresentation(ord).key.toLowerCase() === orderStatusFilter.toLowerCase();
+          const statusMatch = getOrderStatusPresentation(ord).key.toLowerCase() === orderStatusFilter.toLowerCase();
           const stageMatch = ord.factoryStage === orderStatusFilter;
           if (!statusMatch && !stageMatch) return false;
         }
@@ -1701,7 +1701,7 @@ export const CrmManagementTab: React.FC = () => {
                   filteredOrders.map((ord) => {
                     const customerMatch = customers.find(c => (c.mobile && c.mobile === ord.customerMobile) || ((ord as any).customerId && c.id === (ord as any).customerId));
                     const orderShopName = ord.shopName || ord.customerShopName || customerMatch?.shopName;
-                    const statusPresentation = getCrmOrderStatusPresentation(ord);
+                    const statusPresentation = getOrderStatusPresentation(ord);
 
                     return (
                       <tr key={ord.id} className="hover:bg-slate-50/60 transition-colors">

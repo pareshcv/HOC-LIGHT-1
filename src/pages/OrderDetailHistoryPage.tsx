@@ -7,6 +7,7 @@ import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAc
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
 import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
+import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { 
@@ -1071,7 +1072,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <ClipboardCheck className="w-3.5 h-3.5" /> Pipeline Status
               </span>
               <h3 className="text-base font-black text-slate-900 uppercase tracking-wide mt-1">
-                {order.factoryStage ? order.factoryStage.replace('_', ' ') : order.orderStatus}
+                {getOrderStatusPresentation(order).label}
               </h3>
               <p className="text-xs text-slate-500 mt-1">
                 Acceptance: <strong className="text-emerald-700">{order.factoryAcceptanceStatus || 'Pending'}</strong>

@@ -3,6 +3,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { EnquiryRecord, OrderRecord, Product } from '../types';
+import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { WhatsAppToggleCheckbox } from '../components/common/WhatsAppToggleCheckbox';
 import { 
   User, 
@@ -658,18 +659,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                             <span className="font-mono font-bold text-sm text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
                               Order #{ord.id}
                             </span>
-                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                              ord.orderStatus === 'completed'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : ord.orderStatus === 'dispatched'
-                                ? 'bg-indigo-100 text-indigo-800'
-                                : ord.orderStatus === 'confirmed'
-                                ? 'bg-blue-100 text-blue-800'
-                                : ord.orderStatus === 'cancelled'
-                                ? 'bg-rose-100 text-rose-800'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}>
-                              {ord.orderStatus}
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${getOrderStatusPresentation(ord).className}`}>
+                              {getOrderStatusPresentation(ord).label}
                             </span>
                             {pendingCancelReq && (
                               <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse">
@@ -743,7 +734,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                               Manufacturing & Delivery Pipeline:
                             </span>
                             <span className="font-bold uppercase text-[10px] tracking-wide text-amber-800 bg-amber-100 border border-amber-200/70 px-2 py-0.5 rounded-md">
-                              {ord.factoryStage?.replace(/_/g, ' ') || 'Order Confirmed'}
+                              {getOrderStatusPresentation(ord).label}
                             </span>
                           </div>
 

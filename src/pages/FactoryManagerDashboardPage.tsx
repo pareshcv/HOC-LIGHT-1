@@ -3,6 +3,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
+import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { 
   usePipelineMonthFilter, 
@@ -978,7 +979,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         {/* Status Tag */}
                         {order.orderStatus && (
                           <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 tracking-wider">
-                            {order.orderStatus}
+                            {getOrderStatusPresentation(order).label}
                           </span>
                         )}
                       </div>

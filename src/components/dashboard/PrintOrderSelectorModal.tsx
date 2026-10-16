@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { X, Search, Printer, CheckSquare, Square, Download, Factory, Boxes, CheckCircle2, Clock, Filter } from 'lucide-react';
 import { OrderRecord } from '../../types';
+import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
 import { ThermalPrintModal } from './ThermalPrintModal';
 import { generateThermalPackingSlipPdf, downloadPdfBlob } from '../../utils/thermalPdfGenerator';
 
@@ -350,7 +351,7 @@ export const PrintOrderSelectorModal: React.FC<PrintOrderSelectorModalProps> = (
                               </span>
                             ) : (
                               <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
-                                {order.factoryStage ? order.factoryStage.replace('_', ' ').toUpperCase() : 'IN PROGRESS'}
+                                {getOrderStatusPresentation(order).label}
                               </span>
                             )}
 

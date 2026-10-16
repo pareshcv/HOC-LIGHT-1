@@ -872,6 +872,48 @@ export function normalizeMobile(phone: string): string {
   return phone.replace(/[^0-9]/g, '').slice(-10);
 }
 
+/** Match duplicated legacy sales-rep/member records through stable IDs first,
+ * then employee ID, normalized mobile, or email for older records. */
+function findMemberForSalesRep(db: any, rep: any): any | undefined {
+  const repId = String(rep?.id || '');
+  const repEmployeeId = String(rep?.employeeId || '').trim().toLowerCase();
+  const repMobile = normalizeMobile(String(rep?.mobile || ''));
+  const repEmail = String(rep?.email || '').trim().toLowerCase();
+  return (db.members || []).find((member: any) => member.role === 'SALES_REPRESENTATIVE' && (
+    member.id === repId || member.id === `member-${repId}` ||
+    (repEmployeeId && String(member.memberId || '').trim().toLowerCase() === repEmployeeId) ||
+    (repMobile && normalizeMobile(String(member.mobile || '')) === repMobile) ||
+    (repEmail && String(member.email || '').trim().toLowerCase() === repEmail)
+  ));
+}
+
+function findSalesRepForMember(db: any, member: any): any | undefined {
+  const memberId = String(member?.id || '');
+  const employeeId = String(member?.memberId || '').trim().toLowerCase();
+  const mobile = normalizeMobile(String(member?.mobile || ''));
+  const email = String(member?.email || '').trim().toLowerCase();
+  return (db.salesReps || []).find((rep: any) => (
+    rep.id === memberId || rep.id === memberId.replace(/^member-/, '') ||
+    (employeeId && String(rep.employeeId || '').trim().toLowerCase() === employeeId) ||
+    (mobile && normalizeMobile(String(rep.mobile || '')) === mobile) ||
+    (email && String(rep.email || '').trim().toLowerCase() === email)
+  ));
+}
+
+function syncSalesRepNameReferences(db: any, rep: any): void {
+  const repId = String(rep?.id || '');
+  for (const order of db.orders || []) {
+    if (String(order.salesRepId || '') === repId) order.salesRepName = rep.name;
+  }
+  for (const enquiry of db.enquiries || []) {
+    if (String(enquiry.salesRepId || '') === repId) enquiry.salesRepName = rep.name;
+  }
+  for (const customer of db.customers || []) {
+    if (String(customer.assignedSalesRepId || '') === repId) customer.assignedSalesRepName = rep.name;
+  }
+}
+
+
 export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   if (!db.customers) db.customers = [];
   if (!db.salesReps || db.salesReps.length === 0) {
@@ -1395,22 +1437,25 @@ export function createCrmRouter(
       : db.salesReps.filter(r => r.status === 'active');
     
     // Return sanitized reps (excluding password hashes, but include plainPassword if requested by admin)
-    const sanitized = reps.map(r => ({
+    const sanitized = reps.map(r => {
+      const member = findMemberForSalesRep(db, r);
+      return ({
       id: r.id,
-      name: r.name,
-      employeeId: r.employeeId,
-      mobile: r.mobile,
+      name: member?.name || r.name,
+      employeeId: member?.memberId || r.employeeId,
+      mobile: member?.mobile || r.mobile,
       whatsappNumber: r.whatsappNumber,
-      email: r.email,
+      email: member?.email || r.email,
       city: r.city,
-      status: r.status,
-      monthlyTarget: r.monthlyTarget || 30,
-      monthlyInquiryTarget: r.monthlyInquiryTarget || 50,
-      monthlyOrderTarget: r.monthlyOrderTarget || 20,
-      monthlyAmountTarget: r.monthlyAmountTarget || 500000,
+      status: member?.status || r.status,
+      monthlyTarget: member?.monthlyTarget || r.monthlyTarget || 30,
+      monthlyInquiryTarget: member?.monthlyInquiryTarget || r.monthlyInquiryTarget || 50,
+      monthlyOrderTarget: member?.monthlyOrderTarget || r.monthlyOrderTarget || 20,
+      monthlyAmountTarget: member?.monthlyAmountTarget || r.monthlyAmountTarget || 500000,
       plainPassword: r.plainPassword || 'rep123',
       createdAt: r.createdAt,
-    }));
+    });
+    });
     return res.json(sanitized);
   });
 
@@ -1528,6 +1573,7 @@ export function createCrmRouter(
     }
 
     const rep = db.salesReps[index];
+    const linkedMember = findMemberForSalesRep(db, rep);
     const { 
       name, 
       employeeId, 
@@ -1581,7 +1627,7 @@ export function createCrmRouter(
     db.salesReps[index] = rep;
 
     // Sync to db.members too!
-    const member = (db.members || []).find(m => m.id === `member-${rep.id}` || m.mobile === rep.mobile);
+    const member = linkedMember;
     if (member) {
       if (name) member.name = rep.name;
       if (mobile) member.mobile = rep.mobile;
@@ -1613,6 +1659,8 @@ export function createCrmRouter(
         c.referenceId = rep.mobile;
       }
     });
+
+    syncSalesRepNameReferences(db, rep);
 
     // If deactivated, invalidate all active sessions for this rep immediately across all devices
     if (rep.status === 'inactive') {
@@ -7687,8 +7735,13 @@ export function createCrmRouter(
 
     // If this member is linked to a sales rep, also sync photo, targets, password & permissions to sales rep
     if (member.role === 'SALES_REPRESENTATIVE') {
-      const rep = (db.salesReps || []).find(r => r.id === member.id.replace('member-', '') || r.mobile === member.mobile);
+      const rep = findSalesRepForMember(db, member);
       if (rep) {
+        rep.name = member.name;
+        rep.mobile = normalizeMobile(String(member.mobile || ''));
+        rep.email = member.email || rep.email;
+        rep.status = member.status || rep.status;
+        syncSalesRepNameReferences(db, rep);
         if (targetPass && String(targetPass).trim()) {
           rep.passwordHash = member.passwordHash;
           rep.plainPassword = member.plainPassword;

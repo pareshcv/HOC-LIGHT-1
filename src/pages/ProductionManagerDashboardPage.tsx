@@ -3,6 +3,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
+import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { 
   usePipelineMonthFilter, 
@@ -1911,7 +1912,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 </div>
                 <div className="p-2.5 sm:p-3 bg-slate-50 rounded-2xl border border-slate-200/60">
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">Pipeline Status</span>
-                  <span className="font-bold text-slate-900 block uppercase">{inspectingOrder.factoryStage?.replace('_', ' ') || 'Pending'}</span>
+                  <span className="font-bold text-slate-900 block uppercase">{getOrderStatusPresentation(inspectingOrder).label}</span>
                   <span className="text-slate-500 block text-[11px] mt-0.5">QC: {inspectingOrder.qcStatus || 'Pending'}</span>
                 </div>
               </div>

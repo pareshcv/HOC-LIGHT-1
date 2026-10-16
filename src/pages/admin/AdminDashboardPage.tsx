@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { OrderRecord } from '../../types';
+import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
@@ -1661,7 +1662,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                             ? 'bg-purple-100 text-purple-800'
                             : 'bg-amber-100 text-amber-800'
                         }`}>
-                          {ord.factoryStage ? ord.factoryStage.replace(/_/g, ' ') : 'CONFIRMED'}
+                          {getOrderStatusPresentation(ord).label}
                         </span>
                         {ord.lrNumber && (
                           <div className="text-[10px] font-mono text-slate-500 mt-0.5">
