@@ -1476,7 +1476,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   ];
 
   return (
-    <div className="min-h-screen bg-slate-100 flex flex-col text-slate-900" id="rep-layout">
+    <div className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col text-slate-900" id="rep-layout">
       {onBackToAdmin && (
         <div className="bg-slate-900 border-b border-amber-500/40 px-4 py-2.5 sm:px-6 flex items-center justify-between text-white sticky top-0 z-50 shadow-md">
           <div className="flex items-center gap-2 sm:gap-3">
@@ -1496,7 +1496,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           </button>
         </div>
       )}
-      <div className="flex-1 flex flex-col md:flex-row">
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row md:overflow-hidden">
       {/* Real-time Alert Toast */}
       {realtimeAlert && (
         <div className="fixed top-4 right-4 z-50 max-w-sm bg-slate-900 border-2 border-amber-400 text-white p-4 rounded-2xl shadow-2xl animate-bounce-once flex items-start justify-between gap-3">
@@ -1570,8 +1570,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       {/* Sidebar Navigation */}
       <aside className={`
-        ${mobileMenuOpen ? 'block' : 'hidden'} 
-        md:block w-full md:w-64 bg-slate-950 text-white flex flex-col justify-between shrink-0 border-r border-slate-800 z-30 md:min-h-screen md:sticky md:top-0
+        ${mobileMenuOpen ? 'fixed inset-x-0 top-14 bottom-0 flex' : 'hidden'}
+        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-full md:max-h-full md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-40 md:z-30 overflow-y-auto overscroll-contain md:sticky md:top-0
       `}>
         <div className="p-4 space-y-4">
           {/* Logo Brand Header */}
@@ -1677,7 +1677,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 px-1.5 py-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+      <main className="flex-1 min-w-0 min-h-0 px-1.5 py-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
         {/* Top Header Bar */}
         <div className="mb-4 flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs">
           <h2 className="text-lg sm:text-xl font-black text-slate-900">
