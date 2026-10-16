@@ -424,6 +424,22 @@ export const AdminSettingsPage: React.FC = () => {
       canvas.height = size;
       const context = canvas.getContext('2d');
       if (!context) return reject(new Error('This browser could not prepare the app icon.'));
+      // Apply the same subtle corner radius to every generated PWA variant
+      // (Android, iOS and desktop). Keep corners transparent outside the shape.
+      const radius = Math.round(size * 0.12);
+      context.beginPath();
+      context.moveTo(radius, 0);
+      context.lineTo(size - radius, 0);
+      context.quadraticCurveTo(size, 0, size, radius);
+      context.lineTo(size, size - radius);
+      context.quadraticCurveTo(size, size, size - radius, size);
+      context.lineTo(radius, size);
+      context.quadraticCurveTo(0, size, 0, size - radius);
+      context.lineTo(0, radius);
+      context.quadraticCurveTo(0, 0, radius, 0);
+      context.closePath();
+      context.save();
+      context.clip();
       context.fillStyle = '#ffffff';
       context.fillRect(0, 0, size, size);
       const availableSize = size * (1 - safePadding * 2);
@@ -431,6 +447,7 @@ export const AdminSettingsPage: React.FC = () => {
       const width = image.naturalWidth * scale;
       const height = image.naturalHeight * scale;
       context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+      context.restore();
       resolve(canvas.toDataURL('image/png'));
     };
     image.onerror = () => reject(new Error('The selected image could not be read.'));
@@ -1254,7 +1271,7 @@ export const AdminSettingsPage: React.FC = () => {
                 </div>
 
                 <p className="text-[11px] text-slate-400 leading-relaxed">
-                  💡 High resolution square PNG or SVG Recommended (512x512). Our built-in image processor automatically creates circular, squircle, and maskable versions so it looks crisp on every Android version and iPhone.
+                  💡 Use a high-resolution square PNG or SVG (512×512 recommended). Generated Android, iPhone and desktop icons get the same subtle rounded corners; Android and iOS may also apply their own system shape mask.
                 </p>
               </div>
             </div>
