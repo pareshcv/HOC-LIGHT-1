@@ -795,7 +795,7 @@ export const AdminSettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-5xl space-y-8 pb-16" id="admin-settings-page">
+    <div className="w-full min-w-0 space-y-8 pb-16" id="admin-settings-page">
       {toast && (
         <div className="fixed top-4 right-4 z-50 bg-slate-950 text-white px-5 py-3 rounded-2xl shadow-2xl border border-amber-500/60 flex items-center gap-2.5 text-xs font-bold animate-in fade-in slide-in-from-top-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
