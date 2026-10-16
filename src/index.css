@@ -6,7 +6,10 @@
  * and orange uses purple. Keeping the original shade steps means every
  * existing button, badge, matrix cell, hover and focus state updates together.
  */
+/* HOC LIGHT cool, high-contrast palette. Legacy class names are mapped here
+   so the complete app stays visually consistent without changing status logic. */
 @theme {
+  /* Primary royal blue */
   --color-amber-50: #eff6ff;
   --color-amber-100: #dbeafe;
   --color-amber-200: #bfdbfe;
@@ -19,6 +22,7 @@
   --color-amber-900: #1e3a8a;
   --color-amber-950: #172554;
 
+  /* Sky / cyan accent */
   --color-yellow-50: #f0f9ff;
   --color-yellow-100: #e0f2fe;
   --color-yellow-200: #bae6fd;
@@ -31,17 +35,43 @@
   --color-yellow-900: #0c4a6e;
   --color-yellow-950: #082f49;
 
-  --color-orange-50: #faf5ff;
-  --color-orange-100: #f3e8ff;
-  --color-orange-200: #e9d5ff;
-  --color-orange-300: #d8b4fe;
-  --color-orange-400: #c084fc;
-  --color-orange-500: #a855f7;
-  --color-orange-600: #9333ea;
-  --color-orange-700: #7e22ce;
-  --color-orange-800: #6b21a8;
-  --color-orange-900: #581c87;
-  --color-orange-950: #3b0764;
+  /* Calm violet replaces orange and pink utility families */
+  --color-orange-50: #f5f3ff;
+  --color-orange-100: #ede9fe;
+  --color-orange-200: #ddd6fe;
+  --color-orange-300: #c4b5fd;
+  --color-orange-400: #a78bfa;
+  --color-orange-500: #8b5cf6;
+  --color-orange-600: #7c3aed;
+  --color-orange-700: #6d28d9;
+  --color-orange-800: #5b21b6;
+  --color-orange-900: #4c1d95;
+  --color-orange-950: #2e1065;
+
+  --color-pink-50: #f5f3ff;
+  --color-pink-100: #ede9fe;
+  --color-pink-200: #ddd6fe;
+  --color-pink-300: #c4b5fd;
+  --color-pink-400: #a78bfa;
+  --color-pink-500: #8b5cf6;
+  --color-pink-600: #7c3aed;
+  --color-pink-700: #6d28d9;
+  --color-pink-800: #5b21b6;
+  --color-pink-900: #4c1d95;
+  --color-pink-950: #2e1065;
+
+  /* Muted teal replaces the few parrot/lime accents */
+  --color-lime-50: #f0fdfa;
+  --color-lime-100: #ccfbf1;
+  --color-lime-200: #99f6e4;
+  --color-lime-300: #5eead4;
+  --color-lime-400: #2dd4bf;
+  --color-lime-500: #14b8a6;
+  --color-lime-600: #0d9488;
+  --color-lime-700: #0f766e;
+  --color-lime-800: #115e59;
+  --color-lime-900: #134e4a;
+  --color-lime-950: #042f2e;
 }
 
 html, body, #root {
@@ -50,6 +80,12 @@ html, body, #root {
   max-width: 100vw;
   overflow-x: hidden;
   min-height: 100vh;
-  background-color: #0f172a;
+  background-color: #0b1220;
+  color: #f8fafc;
+}
+
+
+::selection {
+  background: rgb(59 130 246 / 0.28);
   color: #f8fafc;
 }
