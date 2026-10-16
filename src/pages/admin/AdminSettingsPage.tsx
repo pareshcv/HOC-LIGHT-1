@@ -464,7 +464,7 @@ export const AdminSettingsPage: React.FC = () => {
     setPwaSuccessMsg('');
     try {
       if (!resetToDefault && !pwaIconBase64) {
-        throw new Error('પહેલા custom app icon પસંદ કરો.');
+        throw new Error('Select a custom app icon first.');
       }
       const iconSet = resetToDefault ? {} : {
         icon192Base64: await renderPwaPng(pwaIconBase64, 192),
