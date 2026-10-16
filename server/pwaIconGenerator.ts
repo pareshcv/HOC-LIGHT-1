@@ -13,30 +13,30 @@ export const OFFICIAL_HOC_SVG = `<?xml version="1.0" encoding="UTF-8"?>
 
     <!-- H gradient -->
     <linearGradient id="hoc_h_grad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#00A3FF" />
-      <stop offset="35%" stop-color="#0066FF" />
-      <stop offset="100%" stop-color="#001F8F" />
+      <stop offset="0%" stop-color="#60A5FA" />
+      <stop offset="35%" stop-color="#2563EB" />
+      <stop offset="100%" stop-color="#1E3A8A" />
     </linearGradient>
 
     <!-- O gradient -->
     <linearGradient id="hoc_o_grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFA500" />
-      <stop offset="25%" stop-color="#FF007F" />
-      <stop offset="80%" stop-color="#E60067" />
-      <stop offset="100%" stop-color="#C40055" />
+      <stop offset="0%" stop-color="#A78BFA" />
+      <stop offset="25%" stop-color="#A78BFA" />
+      <stop offset="80%" stop-color="#7C3AED" />
+      <stop offset="100%" stop-color="#5B21B6" />
     </linearGradient>
 
     <!-- C outer gradient -->
     <linearGradient id="hoc_c_grad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#001F7A" />
-      <stop offset="50%" stop-color="#0044CC" />
-      <stop offset="100%" stop-color="#0077FF" />
+      <stop offset="50%" stop-color="#1D4ED8" />
+      <stop offset="100%" stop-color="#3B82F6" />
     </linearGradient>
 
     <!-- Red Fins gradient -->
     <linearGradient id="hoc_red_grad" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#CC0000" />
-      <stop offset="50%" stop-color="#FF1111" />
+      <stop offset="50%" stop-color="#EF4444" />
       <stop offset="100%" stop-color="#990000" />
     </linearGradient>
 
