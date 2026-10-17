@@ -35,7 +35,7 @@ import { syncDocToFirestore } from './firestoreSync';
 import { 
   deleteEnquiryFromMySQL
 } from './mysqlAdapter';
-import { addDeletedCustomerIds } from './customerDeletionUtils';
+import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
 
 export interface AppNotificationRecord {
   id: string;
@@ -83,6 +83,8 @@ export interface ExtendedDatabase {
   compatibilityRules?: ProductCompatibilityRule[];
   deletedRecordIds?: string[];
   deletedCustomerIds?: string[];
+  deletedMemberIds?: string[];
+  deletedSalesRepIds?: string[];
   comprehensiveLogic?: ComprehensiveCompatibilityLogic;
 }
 
@@ -934,11 +936,22 @@ function syncSalesRepNameReferences(db: any, rep: any): void {
 export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   if (!db.customers) db.customers = [];
   if (!Array.isArray(db.deletedCustomerIds)) db.deletedCustomerIds = [];
-  if (!db.salesReps || db.salesReps.length === 0) {
-    db.salesReps = [...defaultSalesReps];
+  if (!Array.isArray(db.deletedMemberIds)) db.deletedMemberIds = [];
+  if (!Array.isArray(db.deletedSalesRepIds)) db.deletedSalesRepIds = [];
+
+  const deletedMemberIds = new Set(db.deletedMemberIds.map((id: unknown) => String(id ?? '').trim()).filter(Boolean));
+  const deletedSalesRepIds = new Set(db.deletedSalesRepIds.map((id: unknown) => String(id ?? '').trim()).filter(Boolean));
+
+  // Keep durable account tombstones authoritative over defaults and stale snapshots.
+  // Defaults are seeded only after deleted IDs are filtered, so a deliberately
+  // removed starter account cannot silently return on a later request or deploy.
+  db.salesReps = filterDeletedRecords(Array.isArray(db.salesReps) ? db.salesReps : [], deletedSalesRepIds);
+  if (db.salesReps.length === 0) {
+    db.salesReps = filterDeletedRecords(defaultSalesReps, deletedSalesRepIds);
   }
-  if (!db.members || db.members.length === 0) {
-    db.members = [...defaultMembers];
+  db.members = filterDeletedRecords(Array.isArray(db.members) ? db.members : [], deletedMemberIds);
+  if (db.members.length === 0) {
+    db.members = filterDeletedRecords(defaultMembers, deletedMemberIds);
   }
   if (!db.orders) db.orders = [];
   db.orders.forEach((o: any) => {
@@ -1743,11 +1756,18 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Sales Representative not found.' });
     }
 
-    // Check if customers are assigned
+    // Keep customer history intact: assigned reps are deactivated, and their
+    // linked staff login is deactivated with them.
     const assignedCustomers = db.customers.filter(c => c.assignedSalesRepId === id);
+    const linkedMember = findMemberForSalesRep(db, target);
     if (assignedCustomers.length > 0) {
-      // Reassign to default rep or mark inactive instead of hard delete
       target.status = 'inactive';
+      if (linkedMember) linkedMember.status = 'inactive';
+      for (const [tokenKey, session] of activeSessions.entries()) {
+        if (session.userId === id || session.userId === linkedMember?.id || session.identifier === target.mobile) {
+          activeSessions.delete(tokenKey);
+        }
+      }
       logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deactivated Sales Representative: ${target.name} (${assignedCustomers.length} customers assigned)`, getClientIp(req));
       saveDatabase(db);
       return res.json({ 
@@ -1757,6 +1777,16 @@ export function createCrmRouter(
     }
 
     db.salesReps = db.salesReps.filter(r => r.id !== id);
+    db.deletedSalesRepIds = addDeletedRecordIds(db.deletedSalesRepIds, [target.id]);
+    if (linkedMember) {
+      db.members = db.members.filter((member: any) => member.id !== linkedMember.id);
+      db.deletedMemberIds = addDeletedRecordIds(db.deletedMemberIds, [linkedMember.id]);
+    }
+    for (const [tokenKey, session] of activeSessions.entries()) {
+      if (session.userId === id || session.userId === linkedMember?.id || session.identifier === target.mobile) {
+        activeSessions.delete(tokenKey);
+      }
+    }
     logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Sales Representative: ${target.name}`, getClientIp(req));
     saveDatabase(db);
 
@@ -7905,15 +7935,21 @@ export function createCrmRouter(
     }
 
     const member = db.members[idx];
-    if (member.memberId === 'admin') {
+    if (member.role === 'MAIN_ADMIN' || member.memberId === 'admin' || member.id === 'member-admin-1') {
       return res.status(403).json({ error: 'Primary Master Admin account cannot be deleted.' });
     }
 
     const deletedMember = db.members.splice(idx, 1)[0];
-    if (db.salesReps) {
-      const repIdx = db.salesReps.findIndex((r: any) => r.id === `rep-${deletedMember.memberId}` || r.id === deletedMember.id || r.mobile === deletedMember.mobile);
-      if (repIdx !== -1) {
-        db.salesReps.splice(repIdx, 1);
+    const linkedRep = findSalesRepForMember(db, deletedMember);
+    db.deletedMemberIds = addDeletedRecordIds(db.deletedMemberIds, [deletedMember.id]);
+    if (linkedRep) {
+      db.salesReps = (db.salesReps || []).filter((rep: any) => rep.id !== linkedRep.id);
+      db.deletedSalesRepIds = addDeletedRecordIds(db.deletedSalesRepIds, [linkedRep.id]);
+    }
+
+    for (const [tokenKey, session] of activeSessions.entries()) {
+      if (session.userId === deletedMember.id || session.userId === deletedMember.memberId || (linkedRep && session.userId === linkedRep.id)) {
+        activeSessions.delete(tokenKey);
       }
     }
 

@@ -1084,6 +1084,9 @@ interface DatabaseSchema {
   enquiries: EnquiryRecord[];
   reviews?: CustomerReview[];
   deletedRecordIds?: string[];
+  deletedCustomerIds?: string[];
+  deletedMemberIds?: string[];
+  deletedSalesRepIds?: string[];
   admin: {
     email: string;
     passwordHash: string; // simple verification token or hash
