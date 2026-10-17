@@ -138,6 +138,9 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
     item.modelNumber === 'Finish' ||
     item.modelNumber === 'SKD' ||
     item.modelNumber === 'Housing' ||
+    // Legacy direct-order records used this sentinel as modelNumber even though
+    // the actual model/specification is stored in productName/description.
+    item.modelNumber?.toUpperCase() === 'HOC-DIRECT' ||
     item.modelNumber?.toUpperCase().startsWith('CUSTOM-') ||
     item.productModel?.toUpperCase().startsWith('CUSTOM-') ||
     (!item.modelNumber && (item.productName || item.description || item.name))
@@ -154,6 +157,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
       .replace(/^(?:Finish|SKD|Housing|Complete)\s*[·•|-]?\s*/i, '')
       .replace(/^Model\s+custom-[\w-]+\s*[·•|-]?\s*/i, '')
       .replace(/^CUSTOM-FACTORY-ORDER\s*[·•|-]?\s*/i, '')
+      .replace(/^HOC-DIRECT\s*[·•|-]?\s*/i, '')
       .trim();
     if (!customName) customName = 'Custom Luminaire Specification';
 
@@ -292,6 +296,20 @@ export function formatUniversalItemLine(
     .filter(p => p !== undefined && p !== null && String(p).trim() !== '')
     .map(p => String(p).trim())
     .join(' ');
+}
+
+/** True for approved cancellation records, including older rows with stale stages. */
+export function isOrderCancelled(order?: any): boolean {
+  return Boolean(order && (
+    String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
+    String(order.factoryStage || '').toLowerCase() === 'cancelled' ||
+    String(order.cancellationStatus || '').toUpperCase() === 'APPROVED'
+  ));
+}
+
+/** Shared alternating neutral backgrounds for order and inquiry cards. */
+export function getAlternatingOrderCardClass(index: number): string {
+  return index % 2 === 0 ? 'bg-slate-200 border-slate-300' : 'bg-slate-50 border-slate-200';
 }
 
 /**

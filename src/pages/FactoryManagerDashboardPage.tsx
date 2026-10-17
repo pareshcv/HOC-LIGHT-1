@@ -3,6 +3,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
+import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { 
@@ -281,24 +282,25 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
   // Core Rule: Orders without factoryDivision or in new_order are "New Orders"
   const newOrders = monthFilteredOrders.filter(o => 
-    !o.factoryDivision || o.factoryStage === 'new_order'
+    !isOrderCancelled(o) && (!o.factoryDivision || o.factoryStage === 'new_order')
   );
 
   const productionLineOrders = monthFilteredOrders.filter(o => 
-    o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION'
+    !isOrderCancelled(o) && (o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION')
   );
 
   const skdLineOrders = monthFilteredOrders.filter(o => 
-    o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD'
+    !isOrderCancelled(o) && (o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD')
   );
 
   const completedOrders = monthFilteredOrders.filter(o => 
-    o.orderStatus === 'completed' || o.factoryStage === 'completed'
+    isOrderCancelled(o) || o.orderStatus === 'completed' || o.factoryStage === 'completed'
   );
 
   // Running Orders: Active orders that are allocated to a floor line and not completed/cancelled
   const runningOrders = monthFilteredOrders.filter(o => 
     Boolean(o.factoryDivision) &&
+    !isOrderCancelled(o) &&
     o.factoryStage !== 'completed' &&
     o.orderStatus !== 'completed' &&
     o.orderStatus !== 'cancelled'
@@ -331,7 +333,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const distributionCards: DistributionCardItem[] = [
     { id: 'new', label: '1. New Orders', count: newOrders.length, colorClass: 'text-amber-600' },
     { id: 'running', label: '2. Running Orders', count: runningOrders.length, colorClass: 'text-blue-600' },
-    { id: 'completed', label: '3. Delivered ✓', count: completedOrders.length, colorClass: 'text-emerald-600' },
+    { id: 'completed', label: '3. Completed / Cancelled', count: completedOrders.length, colorClass: 'text-emerald-600' },
     { id: 'total', label: '4. Total Orders', count: orders.length, colorClass: 'text-slate-800' }
   ];
 
@@ -340,7 +342,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'running_orders', label: '2. Running Orders', icon: RefreshCw, badge: runningOrders.length > 0 ? runningOrders.length : undefined },
     { id: 'production_line', label: '3. Production Line', icon: Factory, badge: productionLineOrders.length },
     { id: 'skd_line', label: '4. SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
-    { id: 'completed', label: '5. Completed Deliveries', icon: CheckCircle2, badge: completedOrders.length },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: completedOrders.length },
     { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: orders.length },
     { id: 'order_search', label: 'Universal Order Search', icon: Search }
   ];
@@ -611,7 +613,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         {activeNavTab === 'completed' && (
           <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
             <h3 className="text-lg font-bold text-slate-900 tracking-tight">
-              Completed Deliveries & Archive
+              Completed / Cancelled Orders & Archive
             </h3>
             <span className="text-xs font-semibold text-slate-500">
               Total: <strong className="text-slate-900 font-mono">{completedOrders.length}</strong> Finished
@@ -692,7 +694,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           </div>
         ) : (
           <div className="space-y-3 pt-1">
-            {displayedOrders.map((order) => {
+            {displayedOrders.map((order, orderIndex) => {
               const masterId = order.id;
               const isNew = !order.factoryDivision || activeNavTab === 'new_orders';
               const uInfo = getOrderUrgencyInfo(order);
@@ -703,7 +705,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
-                  className={`${order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : 'bg-white'} border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
+                  className={`${order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
                   {/* Urgent Overlapping Stamp for active running orders */}
                   {!isOrderCompleted && (

@@ -12,6 +12,8 @@ import { mergeRelationalRecords } from '../server/persistenceUtils';
 import { collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
 import { ORDER_ITEM_SUGGESTION_SEED } from '../server/orderItemSuggestionSeed';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue } from '../server/orderItemSuggestionUtils';
+import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../src/utils/universalOrderItemUtils';
+import { getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 
 interface TestSummary {
   name: string;
@@ -78,6 +80,27 @@ async function runAllTests() {
     assert.strictEqual(normalizeOrderSuggestionType('HOUSING'), 'Housing');
     assert.strictEqual(normalizeOrderSuggestionType('unknown'), null);
     assert.strictEqual(normalizeOrderSuggestionValue('  101   8W RD WH 3K  '), '101 8w rd wh 3k');
+  });
+  test('legacy HOC-DIRECT orders retain and display their product specification', () => {
+    assert.strictEqual(formatUniversalItemLine({
+      productName: '503 20W BK 4K LPF',
+      description: '503 20W BK 4K LPF',
+      variant: 'Finish · 503 20W BK 4K LPF',
+      modelNumber: 'HOC-DIRECT',
+      supplyType: 'Finish',
+      quantity: 50,
+      unit: 'PCS'
+    }), 'Finish 503 20W BK 4K LPF 50PCS');
+  });
+  test('approved or legacy cancelled orders are terminal and status takes precedence over hold', () => {
+    assert.strictEqual(isOrderCancelled({ factoryStage: 'material_requested', cancellationStatus: 'APPROVED' }), true);
+    assert.strictEqual(isOrderCancelled({ orderStatus: 'cancelled', factoryStage: 'material_requested' }), true);
+    assert.strictEqual(isOrderCancelled({ orderStatus: 'pending' }), false);
+    assert.strictEqual(getOrderStatusPresentation({ orderStatus: 'cancelled', isHold: true } as any).label, 'CANCELLED');
+  });
+  test('order card stripes alternate with distinct neutral backgrounds', () => {
+    assert.notStrictEqual(getAlternatingOrderCardClass(0), getAlternatingOrderCardClass(1));
+    assert.strictEqual(getAlternatingOrderCardClass(2), getAlternatingOrderCardClass(0));
   });
   test('supplied Finish and Housing catalogues are non-empty and contain no blank or duplicate entries', () => {
     for (const [type, entries] of Object.entries(ORDER_ITEM_SUGGESTION_SEED)) {

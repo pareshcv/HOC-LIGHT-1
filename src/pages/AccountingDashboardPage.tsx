@@ -9,6 +9,7 @@ import {
   sortByOldestFirst 
 } from '../utils/pipelineDateUtils';
 import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
+import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { 
   FileText, 
   Receipt, 
@@ -343,6 +344,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   );
   
   const orderPiPendingOrders = monthFilteredOrders.filter(o => {
+    if (isOrderCancelled(o)) return false;
     // Only orders where PI is required
     if (!o.piRequired) return false;
     // If order PI has already been approved, it's not pending PI
@@ -358,6 +360,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   });
 
   const stockJvPendingOrders = monthFilteredOrders.filter(o => 
+    !isOrderCancelled(o) &&
     o.stockJournalStatus !== 'POSTED' &&
     o.stockJournalStatus !== 'NOT_APPLICABLE' &&
     o.factoryDivision !== 'RAW_MATERIAL' &&
@@ -372,6 +375,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   );
 
   const billingPendingOrders = monthFilteredOrders.filter(o => {
+    if (isOrderCancelled(o)) return false;
     // 1. Must not be already billed or have an invoice number
     if (o.billingStatus === 'BILLING_COMPLETED' || o.invoiceNumber) {
       return false;
@@ -414,10 +418,10 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     o.billingStatus === 'BILLING_COMPLETED' || Boolean(o.invoiceNumber)
   );
 
-  const ordersWithRevisions = monthFilteredOrders.filter(o => o.piRequired && (Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0)));
+  const ordersWithRevisions = monthFilteredOrders.filter(o => !isOrderCancelled(o) && o.piRequired && (Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0)));
 
   const dispatchOrders = monthFilteredOrders.filter(o => 
-    o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed'
+    !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
   );
 
   // Distribution KPI Cards
@@ -1067,7 +1071,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 <div className="divide-y divide-slate-100">
                   {orderPiPendingOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
-                    .map((order) => {
+                    .map((order, orderIndex) => {
                       const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
                       const totalQty = activeItems.length > 0 
@@ -1075,7 +1079,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         : (order.totalOrderedQty || 100);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-2 flex-1">
                             {/* Primary Card Title: Shop Logo + Big Shop Name */}
                             <div className="pb-1.5 border-b border-slate-100">
@@ -1162,7 +1166,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 <div className="divide-y divide-slate-100">
                   {stockJvPendingOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
-                    .map((order) => {
+                    .map((order, orderIndex) => {
                       const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
                       const issuedQty = order.materialIssuedQty !== undefined
@@ -1235,13 +1239,13 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 <div className="divide-y divide-slate-100">
                   {billingPendingOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
-                    .map((order) => {
+                    .map((order, orderIndex) => {
                       const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
                       const deliverableQty = calculateOrderDeliverableQty(order);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md">
@@ -1436,10 +1440,10 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     <div className="divide-y divide-slate-100 bg-white rounded-2xl border border-slate-200 p-3 space-y-3">
                       {ordersWithRevisions
                         .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
-                        .map((order) => {
+                        .map((order, orderIndex) => {
                           const isApproved = order.piStatus === 'PI_APPROVED';
                           return (
-                            <div key={order.id} id={`order-card-${order.id}`} className="pt-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} pt-3 first:pt-0 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl`}>
                               <div className="space-y-1">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className="text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md">
@@ -1604,13 +1608,13 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             if (!matchesSearch(o.id) && !matchesSearch(o.masterOrderId) && !matchesSearch(o.customerShopName) && !matchesSearch(o.customerName) && !matchesSearch(o.invoiceNumber) && !matchesSearch(o.city)) return false;
                             return true;
                           })
-                          .map((order) => {
+                          .map((order, orderIndex) => {
                             const invAmt = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0;
                             const deliverableQty = calculateOrderDeliverableQty(order);
                             const hasPdf = Boolean(order.invoicePdfUrl);
 
                             return (
-                              <tr key={order.id} id={`order-card-${order.id}`} className="hover:bg-slate-50/80 transition-colors">
+                              <tr key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} hover:bg-slate-100 transition-colors`}>
                                 <td className="p-3 font-mono font-bold">
                                   <button
                                     type="button"
@@ -1721,8 +1725,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 <div className="divide-y divide-slate-100">
                   {dispatchOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
-                    .map((order) => (
-                      <div key={order.id} id={`order-card-${order.id}`} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    .map((order, orderIndex) => (
+                      <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                         <div className="space-y-1.5 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-xs font-bold font-mono text-rose-800 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md">

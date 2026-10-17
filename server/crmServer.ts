@@ -1420,6 +1420,23 @@ export function createCrmRouter(
 
   const router = Router();
   router.use(authenticateToken);
+  // Approved cancellations are terminal across every workflow mutation route.
+  // Keep this guard ahead of individual order endpoints so stale UI actions or
+  // older clients cannot advance a cancelled order after refresh.
+  router.use('/orders/:id', (req: Request, res: Response, next: () => void) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase())) return next();
+    const orderId = String(req.params.id || '');
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === orderId || o.masterOrderId === orderId);
+    if (order && (
+      String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
+      String(order.factoryStage || '').toLowerCase() === 'cancelled' ||
+      String(order.cancellationStatus || '').toUpperCase() === 'APPROVED'
+    )) {
+      return res.status(409).json({ error: 'This order is cancelled and cannot be processed further.' });
+    }
+    return next();
+  });
 
   // Helper to extract client IP
   const getClientIp = (req: Request) => {
@@ -4046,7 +4063,7 @@ export function createCrmRouter(
       description: it.description ? String(it.description).trim() : undefined,
       itemType: String(it.itemType || it.supplyType || 'Finish').trim(),
       supplyType: String(it.supplyType || it.itemType || 'Finish').trim(),
-      isCustom: Boolean(it.isCustom),
+      isCustom: Boolean(it.isCustom || String(it.modelNumber || '').toUpperCase() === 'HOC-DIRECT'),
       quantity: Math.max(1, Number(it.quantity) || 1),
       unit: String(it.unit || 'Pcs').trim(),
       quotedPrice: it.quotedPrice !== undefined && String(it.quotedPrice).trim() !== '' ? String(it.quotedPrice).trim() : undefined,
@@ -5163,6 +5180,10 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    if (String(order.orderStatus || '').toLowerCase() === 'cancelled' || String(order.cancellationStatus || '').toUpperCase() === 'APPROVED') {
+      return res.status(409).json({ error: 'Cancelled orders cannot be advanced.' });
+    }
+
     const piReq = Boolean(makePi);
     order.piRequired = piReq;
     order.orderStatus = 'confirmed';
@@ -5863,6 +5884,10 @@ export function createCrmRouter(
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    if (String(order.orderStatus || '').toLowerCase() === 'cancelled' || String(order.factoryStage || '').toLowerCase() === 'cancelled' || String(order.cancellationStatus || '').toUpperCase() === 'APPROVED') {
+      return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
     }
 
     const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
@@ -6971,7 +6996,9 @@ export function createCrmRouter(
     if (decision === 'APPROVE') {
       if (request.requestType === 'CANCELLATION') {
         order.orderStatus = 'cancelled';
+        order.factoryStage = 'cancelled';
         order.cancellationStatus = 'APPROVED';
+        (db.materialRequests || []).filter((r: any) => r.masterOrderId === (order.masterOrderId || order.id) && r.status !== 'ISSUED' && r.status !== 'COMPLETED').forEach((r: any) => { r.status = 'CANCELLED'; });
       } else if (request.requestType === 'MODIFICATION') {
         // Apply changes
         if (request.requestedData?.totalQuantity) {
@@ -8432,9 +8459,10 @@ export function createCrmRouter(
       } else if (currentReq.type === 'REJECT' || currentReq.type === 'CANCEL') {
         order.factoryAcceptanceStatus = 'REJECTED';
         order.orderStatus = 'cancelled';
-        order.factoryStage = 'completed';
+        order.factoryStage = 'cancelled';
         order.cancellationStatus = 'APPROVED';
         order.cancellationReason = currentReq.reason;
+        (db.materialRequests || []).filter((r: any) => r.masterOrderId === (order.masterOrderId || order.id) && r.status !== 'ISSUED' && r.status !== 'COMPLETED').forEach((r: any) => { r.status = 'CANCELLED'; });
         appendOrderAudit(
           order,
           'ADMIN_APPROVED_CANCELLATION',

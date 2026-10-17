@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Customer, SalesRepresentative, EnquiryRecord, OrderRecord, AuditLogRecord, CrmStats } from '../../types';
+import { getAlternatingOrderCardClass } from '../../utils/universalOrderItemUtils';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { 
   Users, 
@@ -1708,13 +1709,13 @@ export const CrmManagementTab: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  filteredOrders.map((ord) => {
+                  filteredOrders.map((ord, orderIndex) => {
                     const customerMatch = customers.find(c => (c.mobile && c.mobile === ord.customerMobile) || ((ord as any).customerId && c.id === (ord as any).customerId));
                     const orderShopName = ord.shopName || ord.customerShopName || customerMatch?.shopName;
                     const statusPresentation = getOrderStatusPresentation(ord);
 
                     return (
-                      <tr key={ord.id} className="hover:bg-slate-50/60 transition-colors">
+                      <tr key={ord.id} className={`${getAlternatingOrderCardClass(orderIndex)} hover:bg-slate-100 transition-colors`}>
                         <td className="p-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
                           <a
                             href={`#order-detail/${ord.id}`}

@@ -3,6 +3,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
+import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
@@ -268,6 +269,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   // Segregation of Orders for Store Keeper:
   // Helper to determine if an order is completed for Store Keeper
   const isStoreCompleted = (o: OrderRecord) => {
+    if (isOrderCancelled(o)) return true;
     const isDirectSkd = o.orderSource === 'DIRECT_SKD' || o.factoryDivision === 'RAW_MATERIAL';
     if (isDirectSkd) {
       return o.factoryStage === 'completed' || o.orderStatus === 'completed' || o.orderStatus === 'dispatched';
@@ -308,12 +310,14 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
   // Packing (Only Direct SKD)
   const isStorePacking = (o: OrderRecord) => {
+    if (isOrderCancelled(o)) return false;
     const isDirectSkd = o.orderSource === 'DIRECT_SKD' || o.factoryDivision === 'RAW_MATERIAL';
     return isDirectSkd && o.factoryStage === 'packing';
   };
 
   // Delivery / Dispatch (Only Direct SKD)
   const isStoreDispatch = (o: OrderRecord) => {
+    if (isOrderCancelled(o)) return false;
     const isDirectSkd = o.orderSource === 'DIRECT_SKD' || o.factoryDivision === 'RAW_MATERIAL';
     return isDirectSkd && o.factoryStage === 'dispatch';
   };
@@ -355,7 +359,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'issued', label: '2. Material Issued', count: allStoreOrders.filter(isStoreIssued).length },
     { id: 'packing', label: '3. Packing (SKD)', count: allStoreOrders.filter(isStorePacking).length },
     { id: 'dispatch', label: '4. Delivery / Dispatch', count: allStoreOrders.filter(isStoreDispatch).length },
-    { id: 'completed', label: '5. Completed ✓', count: allStoreOrders.filter(isStoreCompleted).length },
+    { id: 'completed', label: '5. Completed / Cancelled', count: allStoreOrders.filter(isStoreCompleted).length },
     { id: 'all', label: '6. All Orders', count: allStoreOrders.length }
   ];
 
@@ -365,7 +369,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'issued', label: '2. Material Issued', count: allStoreOrders.filter(isStoreIssued).length, colorClass: 'text-blue-600' },
     { id: 'packing', label: '3. Packing (SKD)', count: allStoreOrders.filter(isStorePacking).length, colorClass: 'text-pink-600' },
     { id: 'dispatch', label: '4. Delivery / Dispatch', count: allStoreOrders.filter(isStoreDispatch).length, colorClass: 'text-rose-600' },
-    { id: 'completed', label: '5. Completed Orders', count: allStoreOrders.filter(isStoreCompleted).length, colorClass: 'text-emerald-600' },
+    { id: 'completed', label: '5. Completed / Cancelled', count: allStoreOrders.filter(isStoreCompleted).length, colorClass: 'text-emerald-600' },
     { id: 'all', label: '6. All Orders', count: allStoreOrders.length, colorClass: 'text-slate-800' }
   ];
 
@@ -375,7 +379,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'issued', label: '2. Material Issued', icon: Layers, badge: allStoreOrders.filter(isStoreIssued).length || undefined },
     { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: allStoreOrders.filter(isStorePacking).length || undefined },
     { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: allStoreOrders.filter(isStoreDispatch).length || undefined },
-    { id: 'completed', label: '5. Completed Orders', icon: CheckCircle2, badge: allStoreOrders.filter(isStoreCompleted).length || undefined },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: allStoreOrders.filter(isStoreCompleted).length || undefined },
     { id: 'all', label: '6. All Orders', icon: Boxes, badge: allStoreOrders.length }
   ];
 
@@ -725,9 +729,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
           </div>
         ) : (
           <div className="space-y-3 pt-1">
-            {displayedOrders.map((order) => {
+            {displayedOrders.map((order, orderIndex) => {
               const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
-              const canIssue = (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
+              const canIssue = !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
               const canPack = isDirectSkd && order.factoryStage === 'packing';
               const canDispatch = isDirectSkd && order.factoryStage === 'dispatch';
               const uInfo = getOrderUrgencyInfo(order);
@@ -738,7 +742,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
-                  className={`${order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : 'bg-white'} border border-slate-200 rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
+                  className={`${order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
                   {/* Urgency Overlapping Stamp (Only for active running orders) */}
                   {!isOrderCompleted && (
@@ -957,7 +961,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       )}
 
                       {/* Completed Badge for Production Orders */}
-                      {!isDirectSkd && isStoreCompleted(order) && (
+                      {isOrderCancelled(order) ? (
+                        <span className="text-rose-700 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
+                          <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                          <span>Order Cancelled — Material Issue Blocked</span>
+                        </span>
+                      ) : !isDirectSkd && isStoreCompleted(order) && (
                         <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs">
                           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                           <span>✓ Material Accepted by Factory (Store Completed)</span>

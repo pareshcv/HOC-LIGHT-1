@@ -22,6 +22,7 @@ import { OrderRecord } from '../types';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
+import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
 
 export interface UniversalOrderSearchPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -424,7 +425,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
           </div>
         ) : (
           <div className="space-y-3.5">
-            {filteredOrders.map((ord) => {
+            {filteredOrders.map((ord, orderIndex) => {
               const badge = getStatusBadge(ord);
               const shopDisplayName = ord.shopName || ord.customerShopName || ord.customerName || 'Customer Shop';
               const totalPieces = Array.isArray(ord.items) 
@@ -437,7 +438,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               return (
                 <div
                   key={ord.id}
-                  className="bg-white rounded-2xl border border-slate-200 hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-4 sm:p-5 space-y-3.5"
+                  className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-4 sm:p-5 space-y-3.5 ${getAlternatingOrderCardClass(orderIndex)}`}
                 >
                   {/* Top Line: Master ID, Status Badge & Actions */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">

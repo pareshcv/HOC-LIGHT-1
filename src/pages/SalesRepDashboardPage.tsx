@@ -73,6 +73,7 @@ import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGr
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine } from '../utils/universalOrderItemUtils';
+import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { SalesHeadTeamOverview } from './SalesHeadTeamOverview';
 
@@ -1196,7 +1197,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setEditMobile(cust.mobile || '');
     const existingEmail = String(cust.email || '').trim();
     const generatedEmail = `${String(cust.mobile || '').trim()}@hocclient.in`;
-    // Older records may contain the former mobile-derived placeholder address.
+    // Older customer records may contain the former mobile-derived placeholder.
+    // Treat that generated value as blank so edits do not preserve it accidentally.
     setEditEmail(existingEmail.toLowerCase() === generatedEmail.toLowerCase() ? '' : existingEmail);
     setEditCity(cust.city || '');
     setEditAddress(cust.address || '');
@@ -1707,12 +1709,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         {/* Top Header Bar */}
         <div className="mb-4 flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs">
           <h2 className="text-lg sm:text-xl font-black text-slate-900">
-            {activeTab === 'overview' && 'Performance & Target Dashboard'}
+              {activeTab === 'overview' && 'Performance & Target Dashboard'}
             {activeTab === 'order_search' && 'Universal Order Search'}
             {activeTab === 'inquiries' && 'CRM Pipeline & WhatsApp Inquiries'}
             {activeTab === 'customers' && 'Registered Retailers & Passwords'}
             {activeTab === 'orders' && 'Direct Customer Orders'}
-            {activeTab === 'team' && 'Sales Team Targets & Pipeline'}
+              {activeTab === 'team' && 'Sales Team Targets & Pipeline'}
             {activeTab === 'profile' && 'My Account & Password Settings'}
           </h2>
         </div>
@@ -2179,7 +2181,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {filteredInquiries.map((inq) => {
+                  {filteredInquiries.map((inq, inquiryIndex) => {
                     const custMobile = inq.phone || inq.customerMobile;
                     const cleanPhone = custMobile?.replace(/[^0-9]/g, '').slice(-10);
                     const waText = encodeURIComponent(
@@ -2195,7 +2197,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     return (
                       <div 
                         key={inq.id} 
-                        className="bg-gray-100 hover:bg-gray-200/50 border border-slate-300 rounded-2xl p-3 sm:p-3.5 shadow-xs transition-colors space-y-2.5"
+                        className={`${getAlternatingOrderCardClass(inquiryIndex)} hover:bg-slate-100 rounded-2xl p-3 sm:p-3.5 shadow-xs transition-colors space-y-2.5`}
                       >
                         {/* Primary Card Title: Shop Logo + Big Shop Name */}
                         <div className="pb-2 border-b border-slate-300">
@@ -3208,7 +3210,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">
-                  {filteredOrders.map((ord) => {
+                  {filteredOrders.map((ord, orderIndex) => {
                     const latestRevision = ord.piRevisions && ord.piRevisions.length > 0 
                       ? ord.piRevisions[ord.piRevisions.length - 1] 
                       : ord.currentApprovedPi;
@@ -3218,7 +3220,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
 
                     return (
-                      <div key={ord.id} className="py-4 space-y-3 hover:bg-slate-50/50 p-3 sm:p-4 rounded-xl border border-slate-200/80 transition-colors bg-white shadow-2xs">
+                      <div key={ord.id} className={`py-4 space-y-3 hover:bg-slate-100 p-3 sm:p-4 rounded-xl border transition-colors shadow-2xs ${getAlternatingOrderCardClass(orderIndex)}`}>
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
@@ -3961,11 +3963,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Shop / Firm Name *</label>
-                  <input type="text" required value={editShopName} onChange={(e) => setEditShopName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"  />
+                  <input type="text" required value={editShopName} onChange={(e) => setEditShopName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Customer Full Name (Optional)</label>
-                  <input type="text" value={editFullName} onChange={(e) => setEditFullName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"  />
+                  <input type="text" value={editFullName} onChange={(e) => setEditFullName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" />
                 </div>
               </div>
 
@@ -3981,7 +3983,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     value={editMobile}
                     onChange={(e) => setEditMobile(e.target.value.replace(/[^0-9]/g, ''))}
                     className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono font-bold"
-                    
                   />
                 </div>
                 <div>
@@ -3989,7 +3990,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   <input
                     type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)}
                     className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
-                    
                   />
                 </div>
               </div>
@@ -3999,26 +3999,25 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <textarea
                   rows={2} required value={editAddress} onChange={(e) => setEditAddress(e.target.value)}
                   className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
-                  
                 />
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">City *</label>
-                  <input type="text" required value={editCity} onChange={(e) => setEditCity(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"  />
+                  <input type="text" required value={editCity} onChange={(e) => setEditCity(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Area / Landmark</label>
-                  <input type="text" value={editArea} onChange={(e) => setEditArea(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"  />
+                  <input type="text" value={editArea} onChange={(e) => setEditArea(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">State</label>
-                  <input type="text" value={editState} onChange={(e) => setEditState(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"  />
+                  <input type="text" value={editState} onChange={(e) => setEditState(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Pincode</label>
-                  <input type="text" maxLength={6} value={editPincode} onChange={(e) => setEditPincode(e.target.value.replace(/[^0-9]/g, ''))} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono"  />
+                  <input type="text" maxLength={6} value={editPincode} onChange={(e) => setEditPincode(e.target.value.replace(/[^0-9]/g, ''))} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" />
                 </div>
               </div>
 
@@ -4036,13 +4035,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">GST Number (Optional)</label>
-                  <input type="text" value={editGstNumber} onChange={(e) => setEditGstNumber(e.target.value.toUpperCase())} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono"  />
+                  <input type="text" value={editGstNumber} onChange={(e) => setEditGstNumber(e.target.value.toUpperCase())} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Customer Password (Optional — leave blank to keep current password)</label>
-                <input type="text" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono"  />
+                <input type="text" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" />
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">

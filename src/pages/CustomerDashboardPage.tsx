@@ -4,6 +4,7 @@ import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { EnquiryRecord, OrderRecord, Product } from '../types';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
+import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
 import { WhatsAppToggleCheckbox } from '../components/common/WhatsAppToggleCheckbox';
 import { 
   User, 
@@ -516,8 +517,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">
-                  {inquiries.map((inq) => (
-                    <div key={inq.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  {inquiries.map((inq, inquiryIndex) => (
+                    <div key={inq.id} className={`py-4 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${getAlternatingOrderCardClass(inquiryIndex)}`}>
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-sm text-slate-900">
@@ -647,13 +648,13 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {orders.map((ord) => {
+                  {orders.map((ord, orderIndex) => {
                     const approvedPi = ord.currentApprovedPi || ord.piRevisions?.find(r => r.isCurrentApproved || r.verified);
                     const pendingCancelReq = ord.modificationRequests?.find(r => r.requestType === 'CANCELLATION' && r.status === 'PENDING') || (ord.cancellationStatus === 'PENDING');
                     const biltyPhoto = ord.factoryPhotos?.find(p => p.stage === 'BILTY');
 
                     return (
-                      <div key={ord.id} className="p-4 bg-white rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+                      <div key={ord.id} className={`p-4 rounded-2xl border shadow-2xs space-y-3 ${getAlternatingOrderCardClass(orderIndex)}`}>
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono font-bold text-sm text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
