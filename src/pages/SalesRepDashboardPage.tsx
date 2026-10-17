@@ -74,12 +74,14 @@ import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
+import { SalesHeadTeamOverview } from './SalesHeadTeamOverview';
 
 export interface SalesRepDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
   overrideSalesRep?: any;
   onBackToAdmin?: () => void;
   embeddedInAdmin?: boolean;
+  isSalesHead?: boolean;
 }
 
 // 8 CRM Pipeline Stages Definition + All Inquiries at position 9
@@ -339,13 +341,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   setCurrentView,
   overrideSalesRep,
   onBackToAdmin,
-  embeddedInAdmin
+  embeddedInAdmin,
+  isSalesHead = false
 }) => {
   const { salesRepUser: authRepUser, logout } = useCustomerAuth();
   const salesRepUser = overrideSalesRep || authRepUser;
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search' | 'team'>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>([]);
@@ -1494,6 +1497,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
     { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
     { id: 'orders', label: 'Customer Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
+    ...(isSalesHead ? [{ id: 'team', label: 'Sales Team Overview', icon: Users, badge: undefined as string | undefined }] : []),
     { id: 'profile', label: 'Account & Password', icon: Key },
   ];
 
@@ -1566,7 +1570,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           <div className="bg-white px-2 py-1 rounded-lg flex items-center gap-1.5 shadow-2xs">
             <DynamicBrandLogo type="hoc" className="h-4 w-auto max-w-[70px]" />
           </div>
-          <span className="font-bold text-xs text-amber-400">Sales CRM</span>
+          <span className="font-bold text-xs text-amber-400">{isSalesHead ? 'Sales Head CRM' : 'Sales CRM'}</span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -1609,7 +1613,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             </div>
             <div className="flex items-center justify-between px-1 mt-2">
               <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">
-                Sales Rep CRM
+                {isSalesHead ? 'Sales Head CRM' : 'Sales Rep CRM'}
               </span>
               <span className="text-[10px] text-slate-400">
                 {salesRepUser.city}
@@ -1708,6 +1712,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             {activeTab === 'inquiries' && 'CRM Pipeline & WhatsApp Inquiries'}
             {activeTab === 'customers' && 'Registered Retailers & Passwords'}
             {activeTab === 'orders' && 'Direct Customer Orders'}
+            {activeTab === 'team' && 'Sales Team Targets & Pipeline'}
             {activeTab === 'profile' && 'My Account & Password Settings'}
           </h2>
         </div>
@@ -1718,7 +1723,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             <UniversalOrderSearchPage
               setCurrentView={setCurrentView}
               onBack={() => setActiveTab('overview')}
-              staffRole="SALES_REPRESENTATIVE"
+              staffRole={isSalesHead ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE'}
               staffName={salesRepUser.name}
             />
           </div>
@@ -2053,6 +2058,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               </div>
             </div>
           </div>
+        )}
+
+        {activeTab === 'team' && isSalesHead && (
+          <SalesHeadTeamOverview setCurrentView={setCurrentView} />
         )}
 
         <div className="bg-white rounded-2xl shadow-2xs border border-slate-200 p-1.5 sm:p-5 mt-4 sm:mt-6">

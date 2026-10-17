@@ -59,6 +59,8 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
       case 'SALES_REPRESENTATIVE':
       case 'sales_rep':
         return { label: 'Sales Representative CRM', backView: 'rep-dashboard' };
+      case 'SALES_HEAD':
+        return { label: 'Sales Head CRM', backView: 'rep-dashboard' };
       case 'FACTORY_MANAGER':
         return { label: 'Factory Operations Head', backView: 'factory-manager' };
       case 'ACCOUNTING':
