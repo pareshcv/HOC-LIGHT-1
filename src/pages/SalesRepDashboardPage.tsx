@@ -727,8 +727,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [editShopName, setEditShopName] = useState('');
   const [editFullName, setEditFullName] = useState('');
   const [editMobile, setEditMobile] = useState('');
+  const [editEmail, setEditEmail] = useState('');
   const [editCity, setEditCity] = useState('');
   const [editAddress, setEditAddress] = useState('');
+  const [editArea, setEditArea] = useState('');
+  const [editState, setEditState] = useState('Gujarat');
+  const [editPincode, setEditPincode] = useState('');
+  const [editGstNumber, setEditGstNumber] = useState('');
+  const [editBusinessType, setEditBusinessType] = useState('Retailer / Dealer');
   const [editPassword, setEditPassword] = useState('');
   const [editPhotoUrl, setEditPhotoUrl] = useState('');
   const [editLoading, setEditLoading] = useState(false);
@@ -1185,9 +1191,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setEditShopName(cust.shopName || '');
     setEditFullName(cust.fullName || '');
     setEditMobile(cust.mobile || '');
+    setEditEmail(cust.email || '');
     setEditCity(cust.city || '');
     setEditAddress(cust.address || '');
-    setEditPassword(cust.plainPassword || cust.mobile || '');
+    setEditArea(cust.area || '');
+    setEditState(cust.state || 'Gujarat');
+    setEditPincode(cust.pincode || '');
+    setEditGstNumber(cust.gstNumber || '');
+    setEditBusinessType(cust.businessType || 'Retailer / Dealer');
+    // Blank means keep the current password, matching the optional password field on Add Customer.
+    setEditPassword('');
     setEditPhotoUrl(cust.photoUrl || cust.shopLogoUrl || '');
     setEditError('');
   };
@@ -1215,9 +1228,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           shopName: editShopName.trim(),
           fullName: editFullName.trim(),
           mobile: cleanMobile,
+          email: editEmail.trim(),
           city: editCity.trim(),
           address: editAddress.trim(),
-          password: editPassword.trim(),
+          area: editArea.trim(),
+          state: editState.trim(),
+          pincode: editPincode.trim(),
+          gstNumber: editGstNumber.trim().toUpperCase(),
+          businessType: editBusinessType,
+          ...(editPassword.trim() ? { password: editPassword.trim() } : {}),
           photoUrl: editPhotoUrl.trim() || undefined,
           shopLogoUrl: editPhotoUrl.trim() || undefined,
           editorName: salesRepUser?.name,
@@ -3914,46 +3933,33 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             )}
 
             <form onSubmit={handleSaveCustomerEdit} className="space-y-3">
-              {/* Photo / Shop Logo Upload */}
+              {/* Same customer profile fields as Add Customer. The internal record ID stays stable. */}
+              <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-slate-800">Assigned Representative: {editingCustomer.assignedSalesRepName || salesRepUser?.name || 'Sales Desk'}</span>
+                <span className="font-mono text-amber-900 font-bold">Ref ID: +91 {editingCustomer.referenceId || salesRepUser?.mobile || ''}</span>
+              </div>
               <PhotoUploadInput
                 label="Shop Logo / Customer Photo"
-                subLabel="Upload client logo or photo"
+                subLabel="Upload client store logo or photo (Optional)"
                 value={editPhotoUrl}
                 onChange={setEditPhotoUrl}
               />
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Shop / Business Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editShopName}
-                  onChange={(e) => setEditShopName(e.target.value)}
-                  className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
-                  placeholder=""
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Contact Person Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editFullName}
-                  onChange={(e) => setEditFullName(e.target.value)}
-                  className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
-                  placeholder=""
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Shop / Firm Name *</label>
+                  <input type="text" required value={editShopName} onChange={(e) => setEditShopName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" placeholder="e.g. Maruti Electricals" />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Customer Full Name *</label>
+                  <input type="text" required value={editFullName} onChange={(e) => setEditFullName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" placeholder="e.g. Bhavesh Patel" />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Mobile Number (10 digits) *
+                    Login ID / WhatsApp Mobile * (10 Digits)
                   </label>
                   <input
                     type="tel"
@@ -3962,50 +3968,67 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     value={editMobile}
                     onChange={(e) => setEditMobile(e.target.value.replace(/[^0-9]/g, ''))}
                     className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono font-bold"
-                    placeholder=""
+                    placeholder="9825012345"
                   />
                 </div>
-
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    City *
-                  </label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Email Address (Optional)</label>
                   <input
-                    type="text"
-                    required
-                    value={editCity}
-                    onChange={(e) => setEditCity(e.target.value)}
-                    className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
-                    placeholder=""
+                    type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)}
+                    className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
+                    placeholder="shop@example.com"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Shop Address / Location
-                </label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Shop Address *</label>
                 <textarea
-                  rows={2}
-                  value={editAddress}
-                  onChange={(e) => setEditAddress(e.target.value)}
+                  rows={2} required value={editAddress} onChange={(e) => setEditAddress(e.target.value)}
                   className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
-                  placeholder=""
+                  placeholder="Shop No., Complex, Road"
                 />
               </div>
 
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">City *</label>
+                  <input type="text" required value={editCity} onChange={(e) => setEditCity(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" placeholder="Surat" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Area / Landmark</label>
+                  <input type="text" value={editArea} onChange={(e) => setEditArea(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" placeholder="Varachha" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">State</label>
+                  <input type="text" value={editState} onChange={(e) => setEditState(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" placeholder="Gujarat" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Pincode</label>
+                  <input type="text" maxLength={6} value={editPincode} onChange={(e) => setEditPincode(e.target.value.replace(/[^0-9]/g, ''))} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" placeholder="395006" />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Business Type</label>
+                  <select value={editBusinessType} onChange={(e) => setEditBusinessType(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none bg-white font-medium">
+                    <option value="Retailer / Dealer">Lighting Retailer / Dealer</option>
+                    <option value="Electrical Contractor">Electrical Contractor</option>
+                    <option value="Architect / Interior Designer">Architect / Interior Designer</option>
+                    <option value="Wholesaler / Distributor">Wholesaler / Distributor</option>
+                    <option value="Corporate / Project Client">Corporate / Project Client</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">GST Number (Optional)</label>
+                  <input type="text" value={editGstNumber} onChange={(e) => setEditGstNumber(e.target.value.toUpperCase())} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" placeholder="24AAAAA0000A1Z5" />
+                </div>
+              </div>
+
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Portal Password *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editPassword}
-                  onChange={(e) => setEditPassword(e.target.value)}
-                  className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono font-bold text-amber-900"
-                  placeholder="Set password for customer portal login"
-                />
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Customer Password (Optional — leave blank to keep current password)</label>
+                <input type="text" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" placeholder="Enter a new portal password only if changing it" />
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
