@@ -332,7 +332,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
       {/* 4. Bottom Copyright & Discreet Admin Access Bar */}
       <div className="mt-3 sm:mt-10 border-t border-slate-900 py-3 sm:py-4 px-4 bg-black/60 text-xs text-slate-400" id="footer-copyright-bar">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2 sm:gap-3">
-          <div className="text-center sm:text-left text-[11px] sm:text-xs">
+          <div className="w-full whitespace-nowrap text-center text-[8px] leading-none tracking-[-0.02em] sm:text-left sm:text-xs">
             <span>
               © {new Date().getFullYear()} <strong className="text-slate-300">{settings.hocBrandName || 'HOC light'}</strong> & <strong className="text-slate-300">{settings.lactoBrandName || 'Lacto Enterprise'}</strong>. {settings.locationCity || 'Surat, Gujarat'}. All rights reserved.
             </span>
@@ -360,10 +360,6 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
             >
               Terms & Conditions
             </button>
-            <span className="text-slate-800">•</span>
-            <span className="text-[10px] sm:text-[11px] text-slate-400 font-medium">
-              B2B Architectural & Commercial Lighting
-            </span>
           </div>
         </div>
       </div>
