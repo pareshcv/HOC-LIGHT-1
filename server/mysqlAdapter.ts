@@ -37,6 +37,17 @@ let lastErrorMsg: string | null = null;
 let lastAccessDeniedIp: string | null = null;
 const RETRY_COOLDOWN_MS = 15000;
 
+/** Recover legacy order deletions recorded in the durable audit snapshot. */
+export function collectDeletedOrderIdsFromAuditLogs(auditLogs: any[]): Set<string> {
+  const deletedIds = new Set<string>();
+  for (const entry of Array.isArray(auditLogs) ? auditLogs : []) {
+    const details = String(entry?.details || '');
+    const match = details.match(/Deleted Order #([^\s(]+)/i);
+    if (match?.[1]) deletedIds.add(match[1].trim());
+  }
+  return deletedIds;
+}
+
 export function resetMySQLPool() {
   if (pool) {
     try {
@@ -794,7 +805,8 @@ async function saveToMySQLNow(key: string, value: any): Promise<boolean> {
       ]);
       const deletedOrderIds = new Set<string>([
         ...sqlDeletedOrders,
-        ...(Array.isArray(db.deletedOrderIds) ? db.deletedOrderIds.map((id: unknown) => String(id).trim()).filter(Boolean) : [])
+        ...(Array.isArray(db.deletedOrderIds) ? db.deletedOrderIds.map((id: unknown) => String(id).trim()).filter(Boolean) : []),
+        ...collectDeletedOrderIdsFromAuditLogs(db.auditLogs)
       ]);
 
       payloadToStore = {
@@ -1243,6 +1255,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
     ]);
     const deletedOrderIds = new Set<string>([
       ...(Array.isArray(baseDb.deletedOrderIds) ? baseDb.deletedOrderIds.map((id: unknown) => String(id).trim()).filter(Boolean) : []),
+      ...collectDeletedOrderIdsFromAuditLogs(baseDb.auditLogs),
       ...await getDeletedRecordIds('order')
     ]);
 
