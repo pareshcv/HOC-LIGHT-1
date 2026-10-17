@@ -7198,7 +7198,8 @@ export function createCrmRouter(
       fullName: String(fullName || '').trim(),
       shopName: String(shopName).trim(),
       mobile: cleanMobile,
-      email: email ? String(email).trim().toLowerCase() : `${cleanMobile}@hocclient.in`,
+      // Email is optional. Customer login already uses the mobile number, so do not synthesize an address.
+      email: email ? String(email).trim().toLowerCase() : '',
       address: address ? String(address).trim() : '',
       area: area ? String(area).trim() : '',
       city: city ? String(city).trim() : (assignedRep?.city || 'Surat'),
