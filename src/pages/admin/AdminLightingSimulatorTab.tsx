@@ -20,7 +20,7 @@ async function readAndValidateImage(file: File): Promise<string> {
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('The image could not be read.'));
-    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('ફોટો વાંચી શકાયો નથી.'));
+    reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('The image could not be read.'));
     reader.readAsDataURL(file);
   });
   const dimensions = await new Promise<{ width: number; height: number }>((resolve, reject) => {
