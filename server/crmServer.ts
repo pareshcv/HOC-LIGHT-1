@@ -1481,10 +1481,10 @@ export function createCrmRouter(
       email: member?.email || r.email,
       city: r.city,
       status: member?.status || r.status,
-      monthlyTarget: member?.monthlyTarget || r.monthlyTarget || 30,
-      monthlyInquiryTarget: member?.monthlyInquiryTarget || r.monthlyInquiryTarget || 50,
-      monthlyOrderTarget: member?.monthlyOrderTarget || r.monthlyOrderTarget || 20,
-      monthlyAmountTarget: member?.monthlyAmountTarget || r.monthlyAmountTarget || 500000,
+      monthlyTarget: member?.monthlyTarget ?? r.monthlyTarget ?? 30,
+      monthlyInquiryTarget: member?.monthlyInquiryTarget ?? r.monthlyInquiryTarget ?? 50,
+      monthlyOrderTarget: member?.monthlyOrderTarget ?? r.monthlyOrderTarget ?? 20,
+      monthlyAmountTarget: member?.monthlyAmountTarget ?? r.monthlyAmountTarget ?? 500000,
       plainPassword: r.plainPassword || 'rep123',
       createdAt: r.createdAt,
     });
@@ -2855,7 +2855,15 @@ export function createCrmRouter(
             city: rep.city,
             photoUrl: linkedMember?.photoUrl || rep.photoUrl,
             avatarUrl: linkedMember?.avatarUrl || rep.avatarUrl,
-            status: linkedMember?.status || rep.status
+            status: linkedMember?.status || rep.status,
+            canPlaceDirectFactoryOrder: linkedMember?.canPlaceDirectFactoryOrder ?? rep.canPlaceDirectFactoryOrder,
+            canPlaceCustomOrder: linkedMember?.canPlaceCustomOrder ?? rep.canPlaceCustomOrder,
+            canViewOrderHistoryTimeline: linkedMember?.canViewOrderHistoryTimeline ?? rep.canViewOrderHistoryTimeline,
+            canEditOrders: linkedMember?.canEditOrders ?? rep.canEditOrders,
+            monthlyTarget: (linkedMember as any)?.monthlyTarget ?? rep.monthlyTarget ?? 30,
+            monthlyInquiryTarget: (linkedMember as any)?.monthlyInquiryTarget ?? rep.monthlyInquiryTarget ?? 50,
+            monthlyOrderTarget: (linkedMember as any)?.monthlyOrderTarget ?? rep.monthlyOrderTarget ?? 20,
+            monthlyAmountTarget: (linkedMember as any)?.monthlyAmountTarget ?? rep.monthlyAmountTarget ?? 500000
           } 
         });
       }
@@ -2929,7 +2937,13 @@ export function createCrmRouter(
           avatarUrl: member.avatarUrl || linkedRep.avatarUrl,
           status: member.status || linkedRep.status,
           canPlaceDirectFactoryOrder: member.canPlaceDirectFactoryOrder ?? linkedRep.canPlaceDirectFactoryOrder,
-          canPlaceCustomOrder: member.canPlaceCustomOrder ?? linkedRep.canPlaceCustomOrder
+          canPlaceCustomOrder: member.canPlaceCustomOrder ?? linkedRep.canPlaceCustomOrder,
+          canViewOrderHistoryTimeline: member.canViewOrderHistoryTimeline ?? linkedRep.canViewOrderHistoryTimeline,
+          canEditOrders: member.canEditOrders ?? linkedRep.canEditOrders,
+          monthlyTarget: (member as any).monthlyTarget ?? linkedRep.monthlyTarget ?? 30,
+          monthlyInquiryTarget: (member as any).monthlyInquiryTarget ?? linkedRep.monthlyInquiryTarget ?? 50,
+          monthlyOrderTarget: (member as any).monthlyOrderTarget ?? linkedRep.monthlyOrderTarget ?? 20,
+          monthlyAmountTarget: (member as any).monthlyAmountTarget ?? linkedRep.monthlyAmountTarget ?? 500000
         } : null
       });
     }
@@ -7771,6 +7785,10 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Member not found.' });
     }
 
+    // Resolve the linked rep before mutable login identifiers such as member ID or mobile change.
+    const originalRole = member.role;
+    const linkedSalesRep = findSalesRepForMember(db, member);
+
     const isMainAdmin = member.role === 'MAIN_ADMIN' || member.memberId === 'admin' || member.id === 'member-admin-1';
     const targetPass = newPassword || password;
 
@@ -7868,38 +7886,29 @@ export function createCrmRouter(
       (member as any).monthlyAmountTarget = Number(monthlyAmountTarget) || 0;
     }
 
-    // If this member is linked to a sales rep, also sync photo, targets, password & permissions to sales rep
-    if (member.role === 'SALES_REPRESENTATIVE') {
-      const rep = findSalesRepForMember(db, member);
-      if (rep) {
-        rep.name = member.name;
-        rep.mobile = normalizeMobile(String(member.mobile || ''));
-        rep.email = member.email || rep.email;
-        rep.status = member.status || rep.status;
-        syncSalesRepNameReferences(db, rep);
-        if (targetPass && String(targetPass).trim()) {
-          rep.passwordHash = member.passwordHash;
-          rep.plainPassword = member.plainPassword;
-        }
-        if (req.body.photoUrl !== undefined) rep.photoUrl = member.photoUrl;
-        if (req.body.avatarUrl !== undefined) rep.avatarUrl = member.avatarUrl;
-        if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = member.canPlaceDirectFactoryOrder;
-        if (canPlaceCustomOrder !== undefined) rep.canPlaceCustomOrder = member.canPlaceCustomOrder;
-        if (canViewOrderHistoryTimeline !== undefined) rep.canViewOrderHistoryTimeline = member.canViewOrderHistoryTimeline;
-        if (canEditOrders !== undefined) rep.canEditOrders = member.canEditOrders;
-        if (monthlyTarget !== undefined) {
-          rep.monthlyTarget = Number(monthlyTarget) || 30;
-        }
-        if (monthlyInquiryTarget !== undefined) {
-          rep.monthlyInquiryTarget = Number(monthlyInquiryTarget) || 50;
-        }
-        if (monthlyOrderTarget !== undefined) {
-          rep.monthlyOrderTarget = Number(monthlyOrderTarget) || 20;
-        }
-        if (monthlyAmountTarget !== undefined) {
-          rep.monthlyAmountTarget = Number(monthlyAmountTarget) || 500000;
-        }
+    // Keep the canonical member profile and its linked Sales Rep record synchronized.
+    if (linkedSalesRep && (originalRole === 'SALES_REPRESENTATIVE' || member.role === 'SALES_REPRESENTATIVE')) {
+      const rep = linkedSalesRep;
+      rep.name = member.name;
+      rep.employeeId = member.memberId;
+      if (mobile) rep.mobile = normalizeMobile(String(member.mobile || ''));
+      if (email !== undefined) rep.email = member.email || '';
+      rep.status = member.status || rep.status;
+      syncSalesRepNameReferences(db, rep);
+      if (targetPass && String(targetPass).trim()) {
+        rep.passwordHash = member.passwordHash;
+        rep.plainPassword = member.plainPassword;
       }
+      if (req.body.photoUrl !== undefined) rep.photoUrl = member.photoUrl;
+      if (req.body.avatarUrl !== undefined) rep.avatarUrl = member.avatarUrl;
+      if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = member.canPlaceDirectFactoryOrder;
+      if (canPlaceCustomOrder !== undefined) rep.canPlaceCustomOrder = member.canPlaceCustomOrder;
+      if (canViewOrderHistoryTimeline !== undefined) rep.canViewOrderHistoryTimeline = member.canViewOrderHistoryTimeline;
+      if (canEditOrders !== undefined) rep.canEditOrders = member.canEditOrders;
+      if (monthlyTarget !== undefined) rep.monthlyTarget = Number(monthlyTarget);
+      if (monthlyInquiryTarget !== undefined) rep.monthlyInquiryTarget = Number(monthlyInquiryTarget);
+      if (monthlyOrderTarget !== undefined) rep.monthlyOrderTarget = Number(monthlyOrderTarget);
+      if (monthlyAmountTarget !== undefined) rep.monthlyAmountTarget = Number(monthlyAmountTarget);
     }
 
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Updated member details: ${member.name} (${member.memberId})`, getClientIp(req));
