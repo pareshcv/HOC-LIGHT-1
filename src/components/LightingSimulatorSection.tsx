@@ -185,9 +185,9 @@ export const LightingSimulatorSection: React.FC = () => {
         </div>
 
         <div className="flex min-h-0 flex-col px-2 pb-2 sm:px-4 sm:pb-2 md:flex-1">
-          <div ref={sceneFrameRef} style={touchDevice ? { aspectRatio: "16 / 9", flex: "none" } : undefined} className="relative aspect-video min-h-0 w-full overflow-hidden rounded-[1.25rem] bg-slate-950 md:aspect-auto md:flex-1 md:bg-white" aria-live="polite">
-            <img src={shownUrl} alt={`${selected.name} lighting scene ${shownScene}`} className="absolute inset-0 h-full w-full object-contain opacity-100" />
-            {incomingUrl && <img src={incomingUrl} alt={`${selected.name} lighting scene ${incomingScene}`} className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-[450ms] ease-in-out ${fadeIn ? 'opacity-100' : 'opacity-0'}`} />}
+          <div ref={sceneFrameRef} style={touchDevice ? { flex: "none" } : undefined} className={`relative ${touchDevice ? "aspect-[4/3] md:aspect-video" : "aspect-video md:aspect-auto"} min-h-0 w-full overflow-hidden rounded-[1.25rem] bg-slate-950 md:flex-1 md:bg-white`} aria-live="polite">
+            <img src={shownUrl} alt={`${selected.name} lighting scene ${shownScene}`} className={`absolute inset-0 h-full w-full ${touchDevice ? "object-cover object-center md:object-contain" : "object-contain"} opacity-100`} />
+            {incomingUrl && <img src={incomingUrl} alt={`${selected.name} lighting scene ${incomingScene}`} className={`absolute inset-0 h-full w-full ${touchDevice ? "object-cover object-center md:object-contain" : "object-contain"} transition-opacity duration-[450ms] ease-in-out ${fadeIn ? 'opacity-100' : 'opacity-0'}`} />}
           </div>
 
           <div className={`mx-auto mt-2 flex shrink-0 justify-center gap-2 ${touchDevice ? "" : "w-full sm:mt-2 sm:gap-3 md:gap-3"}`}>
