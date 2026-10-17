@@ -1,4 +1,4 @@
-export function addDeletedCustomerIds(existing: unknown, idsToAdd: Iterable<unknown>): string[] {
+export function addDeletedRecordIds(existing: unknown, idsToAdd: Iterable<unknown>): string[] {
   const ids = new Set<string>();
   if (Array.isArray(existing)) {
     for (const id of existing) {
@@ -13,7 +13,11 @@ export function addDeletedCustomerIds(existing: unknown, idsToAdd: Iterable<unkn
   return Array.from(ids);
 }
 
-export function filterDeletedCustomerRecords<T extends { id?: unknown }>(records: T[], deletedIds: Iterable<unknown>): T[] {
+export function filterDeletedRecords<T extends { id?: unknown }>(records: T[], deletedIds: Iterable<unknown>): T[] {
   const deleted = new Set(Array.from(deletedIds, id => String(id ?? '').trim()).filter(Boolean));
   return records.filter(record => !deleted.has(String(record?.id ?? '').trim()));
 }
+
+// Backward-compatible names used by customer deletion code.
+export const addDeletedCustomerIds = addDeletedRecordIds;
+export const filterDeletedCustomerRecords = filterDeletedRecords;

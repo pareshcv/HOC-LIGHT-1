@@ -7,7 +7,7 @@ import {
   resolveHostingerPersistentUploadsDir
 } from '../server/uploadStorageUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
-import { addDeletedCustomerIds, filterDeletedCustomerRecords } from '../server/customerDeletionUtils';
+import { addDeletedCustomerIds, filterDeletedCustomerRecords, addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 
 interface TestSummary {
   name: string;
@@ -76,6 +76,20 @@ async function runAllTests() {
     );
     assert.deepStrictEqual(mergedRecords.map(customer => customer.id), ['customer-live']);
     assert.deepStrictEqual(deletedIds, ['customer-1', 'customer-2']);
+  });
+  test('deleted staff and sales-rep IDs remain filtered from stale snapshots and relational rows', () => {
+    const deletedIds = addDeletedRecordIds(['member-1'], ['member-2', 'rep-1']);
+    const members = filterDeletedRecords(
+      [{ id: 'member-1' }, { id: 'member-2' }, { id: 'member-live' }],
+      deletedIds
+    );
+    const reps = filterDeletedRecords(
+      [{ id: 'rep-1' }, { id: 'rep-live' }],
+      deletedIds
+    );
+    assert.deepStrictEqual(members.map(record => record.id), ['member-live']);
+    assert.deepStrictEqual(reps.map(record => record.id), ['rep-live']);
+    assert.deepStrictEqual(deletedIds, ['member-1', 'member-2', 'rep-1']);
   });
 
   console.log('▶ SUITE 1: Filesystem & Directory Structure Integrity');
