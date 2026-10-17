@@ -216,7 +216,7 @@ export const HeroProductHighlightCarousel: React.FC<HeroProductHighlightCarousel
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-center">
             
             {/* 1. PRODUCT IMAGE STAGE (Highest Priority: 65-70% visual prominence) */}
-            <div className="lg:col-span-8 relative aspect-4/3 sm:aspect-16/10 lg:aspect-16/9 h-[240px] sm:h-[300px] lg:h-[360px] w-full bg-slate-950/80 rounded-lg sm:rounded-2xl border border-slate-800/80 overflow-hidden flex items-center justify-center p-1 sm:p-3 shadow-inner group/stage">
+            <div className="lg:col-span-8 relative aspect-4/3 sm:aspect-16/10 lg:aspect-16/9 h-[360px] sm:h-[450px] lg:h-[540px] w-full bg-slate-950/80 rounded-lg sm:rounded-2xl border border-slate-800/80 overflow-hidden flex items-center justify-center p-1 sm:p-3 shadow-inner group/stage">
               
               {/* Radial backdrop accent */}
               <div className="absolute inset-0 bg-radial from-amber-500/10 via-transparent to-transparent opacity-60 pointer-events-none" />

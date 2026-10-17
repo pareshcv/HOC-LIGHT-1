@@ -126,41 +126,34 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
         {/* Compact Dual Brand Row */}
         <div className="grid grid-cols-2 gap-2">
           {/* HOC light */}
-          <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between">
-            <div className="bg-white p-1.5 rounded-lg w-fit shadow-xs mb-1.5">
-              <DynamicBrandLogo type="hoc" className="h-5 w-auto max-w-[85px]" />
+          <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2 flex items-center gap-2">
+            <div className="bg-white p-1.5 rounded-lg shrink-0 shadow-xs">
+              <DynamicBrandLogo type="hoc" className="h-6 w-auto max-w-[78px]" />
             </div>
-            <div>
-              <div className="font-bold text-white text-xs truncate">
+            <div className="min-w-0">
+              <div className="font-bold text-white text-xs leading-tight">
                 {settings.hocBrandName || 'HOC light'}
               </div>
-              <span className="inline-block text-[9px] font-semibold text-blue-400 mt-0.5">
-                Finished Luminaires
+              <span className="mt-0.5 block text-[9px] font-semibold leading-tight text-blue-400">
+                {settings.hocBrandTagline || 'Finished Luminaires'}
               </span>
             </div>
           </div>
 
           {/* Lacto Enterprise */}
-          <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex flex-col justify-between">
-            <div className="bg-white p-1.5 rounded-lg w-fit shadow-xs mb-1.5">
-              <DynamicBrandLogo type="lacto" className="h-5 w-auto max-w-[85px]" showSubtitle={false} />
+          <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-2 flex items-center gap-2">
+            <div className="bg-white p-1.5 rounded-lg shrink-0 shadow-xs">
+              <DynamicBrandLogo type="lacto" className="h-6 w-auto max-w-[78px]" showSubtitle={false} />
             </div>
-            <div>
-              <div className="font-bold text-white text-xs truncate">
+            <div className="min-w-0">
+              <div className="font-bold text-white text-xs leading-tight">
                 {settings.lactoBrandName || 'Lacto Enterprise'}
               </div>
-              <span className="inline-block text-[9px] font-semibold text-amber-400 mt-0.5">
-                SKD & Housings (2016)
+              <span className="mt-0.5 block text-[9px] font-semibold leading-tight text-amber-400">
+                {settings.lactoBrandTagline || 'SKD & Housings'}
               </span>
             </div>
           </div>
-        </div>
-
-        {/* Compact 2-Line About Text */}
-        <div className="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 text-[11px] text-slate-400 leading-snug">
-          <p className="line-clamp-3">
-            {settings.footerCustomAboutText || `Surat, Gujarat lighting manufacturer since ${settings.establishedYear || '2016'}. Architectural COB luminaires by ${settings.hocBrandName || 'HOC light'} and raw SKD housings & components by ${settings.lactoBrandName || 'Lacto Enterprise'}.`}
-          </p>
         </div>
 
         {/* 3 Quick Mobile Contact Action Tiles (3 Column Grid) */}
@@ -269,13 +262,6 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
               </p>
             </div>
           </div>
-        </div>
-
-        {/* 2. Single Continuous Strip for Company Description / Details */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-slate-900/60 border border-slate-800/80 text-xs sm:text-sm text-slate-400 leading-relaxed">
-          <p>
-            {settings.footerCustomAboutText || `Operating from ${settings.locationCity || 'Surat, Gujarat'} since ${settings.establishedYear || '2016'}. Delivering ready-to-use architectural COB luminaires, magnetic tracks, and surface cylinders under ${settings.hocBrandName || 'HOC light'}, alongside complete raw material SKD housings, heat dissipation bodies, and knocked-down components under ${settings.lactoBrandName || 'Lacto Enterprise'} for lighting manufacturers, OEMs, and trade partners across India.`}
-          </p>
         </div>
 
         {/* 3. Essential Office Contact & Operational Details (Phone, WhatsApp, Email, Timing) */}

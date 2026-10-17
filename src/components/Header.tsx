@@ -109,7 +109,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                 <DynamicBrandLogo 
                   type="hoc"
                   variant="compact"
-                  className="h-6 xs:h-7 sm:h-9 w-auto object-contain transition-transform group-hover:scale-102"
+                  className="h-8 xs:h-9 sm:h-9 w-auto object-contain transition-transform group-hover:scale-102"
                 />
               </div>
             )}
@@ -125,7 +125,7 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
                 <DynamicBrandLogo 
                   type="lacto"
                   variant="compact"
-                  className="h-6 xs:h-7 sm:h-9 w-auto object-contain transition-transform group-hover:scale-102" 
+                  className="h-8 xs:h-9 sm:h-9 w-auto object-contain transition-transform group-hover:scale-102" 
                 />
               </div>
             )}
