@@ -748,17 +748,34 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         }
 
         const latestRep = data?.salesRep || data?.rep;
-        const latestMemberRepName = data?.member?.role === 'SALES_REPRESENTATIVE'
-          ? data.member.name
+        const latestMemberRep = data?.member?.role === 'SALES_REPRESENTATIVE'
+          ? data.member
           : undefined;
-        if (salesRepUser && (latestRep || latestMemberRepName)) {
+        if (salesRepUser && (latestRep || latestMemberRep)) {
           setSalesRepUser((current) => {
             if (!current) return current;
             const updated = {
               ...current,
               ...(latestRep || {}),
+              ...(latestMemberRep ? {
+                name: latestMemberRep.name,
+                employeeId: latestMemberRep.memberId,
+                mobile: latestMemberRep.mobile,
+                email: latestMemberRep.email || '',
+                photoUrl: latestMemberRep.photoUrl,
+                avatarUrl: latestMemberRep.avatarUrl,
+                status: latestMemberRep.status,
+                canPlaceDirectFactoryOrder: latestMemberRep.canPlaceDirectFactoryOrder,
+                canPlaceCustomOrder: latestMemberRep.canPlaceCustomOrder,
+                canViewOrderHistoryTimeline: latestMemberRep.canViewOrderHistoryTimeline,
+                canEditOrders: latestMemberRep.canEditOrders,
+                monthlyTarget: latestMemberRep.monthlyTarget,
+                monthlyInquiryTarget: latestMemberRep.monthlyInquiryTarget,
+                monthlyOrderTarget: latestMemberRep.monthlyOrderTarget,
+                monthlyAmountTarget: latestMemberRep.monthlyAmountTarget
+              } : {}),
               id: current.id || latestRep?.id,
-              name: latestMemberRepName || latestRep?.name || current.name
+              name: latestMemberRep?.name || latestRep?.name || current.name
             } as SalesRepresentative;
             if (JSON.stringify(current) === JSON.stringify(updated)) return current;
             const serialized = JSON.stringify(updated);

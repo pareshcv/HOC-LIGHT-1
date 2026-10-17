@@ -1426,9 +1426,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   }, [monthOrders, orderStatusFilter]);
 
   // Targets
-  const inquiryTarget = salesRepUser.monthlyInquiryTarget || 50;
-  const orderTarget = salesRepUser.monthlyOrderTarget || 20;
-  const amountTarget = salesRepUser.monthlyAmountTarget || 500000;
+  const inquiryTarget = salesRepUser.monthlyInquiryTarget ?? 50;
+  const orderTarget = salesRepUser.monthlyOrderTarget ?? 20;
+  const amountTarget = salesRepUser.monthlyAmountTarget ?? 500000;
 
   // Achievements in the chosen month - Strictly counted ONLY when final billing is completed by Accounts
   const inquiryAchieved = monthInquiries.length;
@@ -1467,7 +1467,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const rejectedInquiries = monthInquiries.filter(i => i.status === 'rejected').length;
   const pendingInquiries = monthInquiries.filter(i => i.status === 'pending' || !i.status).length;
   const conversionRate = totalInquiries > 0 ? Math.round((convertedInquiries / totalInquiries) * 100) : 0;
-  const monthlyTarget = salesRepUser.monthlyTarget || 30;
+  const monthlyTarget = salesRepUser.monthlyTarget ?? 30;
   const targetAchieved = convertedInquiries + monthOrders.filter(o => o.orderStatus === 'completed' || o.orderStatus === 'confirmed').length;
   const targetProgress = Math.min(100, Math.round((targetAchieved / monthlyTarget) * 100));
 
@@ -3705,7 +3705,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-bold text-slate-400 block">Monthly Target</span>
-                    <span className="font-semibold text-slate-800">{salesRepUser.monthlyTarget || 30} Conversions / Month</span>
+                    <span className="font-semibold text-slate-800">{salesRepUser.monthlyTarget ?? 30} Conversions / Month</span>
                   </div>
                 </div>
               </div>
