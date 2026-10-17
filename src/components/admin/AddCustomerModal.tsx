@@ -317,7 +317,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Maruti Electricals"
+                     
                       value={formData.shopName}
                       onChange={(e) => setFormData({ ...formData, shopName: e.target.value })}
                       className="w-full pl-8 pr-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-1 focus:ring-amber-500 font-medium"
@@ -331,7 +331,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Bhavesh Patel"
+                   
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-1 focus:ring-amber-500 font-medium"
@@ -351,7 +351,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                       type="tel"
                       required
                       maxLength={10}
-                      placeholder="9825012345"
+                     
                       value={formData.mobile}
                       onChange={(e) => setFormData({ ...formData, mobile: e.target.value.replace(/[^0-9]/g, '') })}
                       className="w-full pl-8 pr-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-1 focus:ring-amber-500 font-mono font-bold"
@@ -367,7 +367,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                     <Mail className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
                     <input
                       type="email"
-                      placeholder="shop@example.com"
+                     
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       className="w-full pl-8 pr-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-1 focus:ring-amber-500"
@@ -385,7 +385,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                   <input
                     type="text"
                     required
-                    placeholder="Shop No., Complex, Road"
+                   
                     value={formData.address}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none focus:ring-1 focus:ring-amber-500"
@@ -398,7 +398,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                     <input
                       type="text"
                       required
-                      placeholder="Surat"
+                     
                       value={formData.city}
                       onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none"
@@ -408,7 +408,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                     <label className="font-semibold text-slate-700 block mb-1">State</label>
                     <input
                       type="text"
-                      placeholder="Gujarat"
+                     
                       value={formData.state}
                       onChange={(e) => setFormData({ ...formData, state: e.target.value })}
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none"
@@ -418,7 +418,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                     <label className="font-semibold text-slate-700 block mb-1">Area / Landmark</label>
                     <input
                       type="text"
-                      placeholder="Varachha"
+                     
                       value={formData.area}
                       onChange={(e) => setFormData({ ...formData, area: e.target.value })}
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none"
@@ -429,7 +429,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                     <input
                       type="text"
                       maxLength={6}
-                      placeholder="395006"
+                     
                       value={formData.pincode}
                       onChange={(e) => setFormData({ ...formData, pincode: e.target.value.replace(/[^0-9]/g, '') })}
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none font-mono"
@@ -461,7 +461,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                   <label className="font-semibold text-slate-700 block mb-1">GST Number (Optional)</label>
                   <input
                     type="text"
-                    placeholder="24AAAAA0000A1Z5"
+                   
                     value={formData.gstNumber}
                     onChange={(e) => setFormData({ ...formData, gstNumber: e.target.value.toUpperCase() })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none font-mono"
@@ -478,7 +478,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                   <Key className="absolute left-3 top-2.5 w-3.5 h-3.5 text-slate-400" />
                   <input
                     type="text"
-                    placeholder="Leave blank to use mobile number as password"
+                   
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                     className="w-full pl-8 pr-3 py-2 border border-slate-300 rounded-lg outline-none font-mono text-xs"
