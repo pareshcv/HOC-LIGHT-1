@@ -1399,10 +1399,12 @@ export function requireRoles(...roles: (MemberRole | 'customer' | 'admin')[]) {
     if (!user) {
       return res.status(401).json({ error: 'Authentication required. Please log in.' });
     }
-    if (user.role === 'MAIN_ADMIN' || user.role === 'admin') {
+    const normalizeRole = (value: unknown) => String(value || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    const actualRole = normalizeRole(user.role);
+    if (actualRole === 'MAIN_ADMIN' || actualRole === 'ADMIN') {
       return next();
     }
-    if (!roles.includes(user.role)) {
+    if (!roles.some(role => normalizeRole(role) === actualRole)) {
       return res.status(403).json({ error: `Forbidden: Access restricted to ${roles.join(', ')}.` });
     }
     next();
@@ -1428,10 +1430,12 @@ export function createCrmRouter(
     const orderId = String(req.params.id || '');
     const db = ensureCrmDataInitialized(getDatabase());
     const order = (db.orders || []).find(o => o.id === orderId || o.masterOrderId === orderId);
+    const isCancelledStatus = (value: unknown) => ['cancelled', 'canceled', 'cancel', 'cancelled_order', 'canceled_order'].includes(String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_'));
     if (order && (
-      String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
-      String(order.factoryStage || '').toLowerCase() === 'cancelled' ||
-      String(order.cancellationStatus || '').toUpperCase() === 'APPROVED'
+      isCancelledStatus(order.orderStatus) || isCancelledStatus(order.factoryStage) ||
+      ['APPROVED', 'CANCELLED', 'CANCELED'].includes(String(order.cancellationStatus || '').trim().toUpperCase()) ||
+      ['CANCELLED', 'CANCELED', 'CANCELLATION_APPROVED'].includes(String(order.approvalPendingStatus || '').trim().toUpperCase()) ||
+      (order as any).isCancelled === true || (order as any).cancelled === true || (order as any).canceled === true
     )) {
       return res.status(409).json({ error: 'This order is cancelled and cannot be processed further.' });
     }
@@ -3029,15 +3033,16 @@ export function createCrmRouter(
   });
 
   // Sales Head team overview. Restricted server-side to Sales Heads and Main Admins.
-  router.get('/sales-head/dashboard', requireRoles('SALES_HEAD'), (req: Request, res: Response) => {
+  router.get('/sales-head/dashboard', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const actor = (req as any).user;
     const actorRepId = String(actor?.userId || '').replace(/^member-/, '');
     const actorMember = (db.members || []).find((m: any) =>
       m.id === actor?.userId || m.id === `member-${actorRepId}` || m.memberId === actor?.identifier
     );
-    const isMainAdmin = actor?.role === 'MAIN_ADMIN' || actor?.role === 'admin';
-    if (!isMainAdmin && actorMember?.role !== 'SALES_HEAD') {
+    const normalizeRole = (value: unknown) => String(value || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+    const isMainAdmin = ['MAIN_ADMIN', 'ADMIN'].includes(normalizeRole(actor?.role));
+    if (!isMainAdmin && String(actorMember?.role || '').trim().toUpperCase().replace(/[\s-]+/g, '_') !== 'SALES_HEAD') {
       return res.status(403).json({ error: 'Sales Head access is required.' });
     }
 
@@ -5083,6 +5088,7 @@ export function createCrmRouter(
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
+
     return res.json(order);
   });
 
@@ -8767,6 +8773,12 @@ export function createCrmRouter(
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
+
+    const isCancelledValue = (value: unknown) => ['cancelled', 'canceled', 'cancel', 'cancelled_order', 'canceled_order']
+      .includes(String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_'));
+    const cancelled = isCancelledValue(order.orderStatus) || isCancelledValue(order.factoryStage) ||
+      ['APPROVED', 'CANCELLED', 'CANCELED'].includes(String(order.cancellationStatus || '').trim().toUpperCase());
+    if (cancelled) return res.status(409).json({ error: 'This order is cancelled and cannot be modified.' });
 
     // Verify order is not in locked stage (completed, dispatch, packing, packed, parcel_packed)
     const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'];

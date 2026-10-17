@@ -732,11 +732,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             {displayedOrders.map((order, orderIndex) => {
               const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
               const canIssue = !isOrderCancelled(order) && (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus) && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' && order.factoryStage !== 'completed';
-              const canPack = isDirectSkd && order.factoryStage === 'packing';
-              const canDispatch = isDirectSkd && order.factoryStage === 'dispatch';
+              const canPack = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'packing';
+              const canDispatch = !isOrderCancelled(order) && isDirectSkd && order.factoryStage === 'dispatch';
               const uInfo = getOrderUrgencyInfo(order);
               const perfInfo = getCompletedOrderPerformanceInfo(order);
-              const isOrderCompleted = perfInfo.isCompleted;
+              const isOrderCompleted = isOrderCancelled(order) || perfInfo.isCompleted;
 
               return (
                 <div
@@ -749,9 +749,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
                   )}
                   {/* Big CANCELED stamp watermark if order is cancelled */}
-                  {(order.orderStatus === 'cancelled' || order.cancellationStatus === 'APPROVED') && (
+                  {isOrderCancelled(order) && (
                     <div className="absolute top-6 right-6 z-20 pointer-events-none select-none rotate-[-12deg] border-4 border-rose-600/95 bg-rose-50/95 text-rose-700 px-5 py-2 rounded-xl shadow-xl font-black font-mono tracking-widest text-lg sm:text-2xl uppercase">
-                      ❌ CANCELED ORDER
+                      ❌ CANCELLED ORDER
                     </div>
                   )}
 

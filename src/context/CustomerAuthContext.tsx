@@ -737,8 +737,12 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
           if (data.member.role && data.member.role !== memberRole) {
             setMemberRole(data.member.role as MemberRole);
             safeLocalStorage.setItem('hoc_member_role', data.member.role);
-            if (data.member.role === 'SALES_HEAD') window.location.hash = '#sales-head-dashboard';
-            else if (memberRole === 'SALES_HEAD') window.location.hash = '#rep-dashboard';
+            // Preserve deep links such as order history while refreshing a role profile.
+            // The previous unconditional hash change closed the history view during polling.
+            const currentHash = window.location.hash.replace(/^#/, '').trim();
+            const isDashboardRoot = !currentHash || ['sales-head-dashboard', 'rep-dashboard'].includes(currentHash);
+            if (isDashboardRoot && data.member.role === 'SALES_HEAD') window.location.hash = '#sales-head-dashboard';
+            else if (isDashboardRoot && memberRole === 'SALES_HEAD') window.location.hash = '#rep-dashboard';
           }
           setMemberUser((current) => {
             if (!current) return current;

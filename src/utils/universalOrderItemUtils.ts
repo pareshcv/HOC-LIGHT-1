@@ -300,11 +300,16 @@ export function formatUniversalItemLine(
 
 /** True for approved cancellation records, including older rows with stale stages. */
 export function isOrderCancelled(order?: any): boolean {
-  return Boolean(order && (
-    String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
-    String(order.factoryStage || '').toLowerCase() === 'cancelled' ||
-    String(order.cancellationStatus || '').toUpperCase() === 'APPROVED'
-  ));
+  if (!order) return false;
+  const terminal = new Set(['cancelled', 'canceled', 'cancel', 'cancelled_order', 'canceled_order']);
+  const orderStatus = String(order.orderStatus || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const factoryStage = String(order.factoryStage || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  const cancellationStatus = String(order.cancellationStatus || '').trim().toUpperCase();
+  const approvalStatus = String(order.approvalPendingStatus || '').trim().toUpperCase();
+  return terminal.has(orderStatus) || terminal.has(factoryStage) ||
+    ['APPROVED', 'CANCELLED', 'CANCELED'].includes(cancellationStatus) ||
+    ['CANCELLED', 'CANCELED', 'CANCELLATION_APPROVED'].includes(approvalStatus) ||
+    order.isCancelled === true || order.cancelled === true || order.canceled === true;
 }
 
 /** Shared alternating neutral backgrounds for order and inquiry cards. */

@@ -810,10 +810,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                 const uInfo = getOrderUrgencyInfo(order);
                 const perfInfo = getCompletedOrderPerformanceInfo(order);
-                const isOrderCompleted = perfInfo.isCompleted;
+                const cancelled = isOrderCancelled(order);
+                const isOrderCompleted = cancelled || perfInfo.isCompleted;
 
                 return (
                   <div key={order.id} id={`order-card-${order.id}`} className={`${order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative border-b overflow-hidden rounded-2xl`}>
+                    {cancelled && <div className="absolute top-5 right-5 z-20 pointer-events-none rotate-[-12deg] border-4 border-rose-600 bg-rose-50/95 px-4 py-2 text-rose-700 rounded-xl shadow-lg font-black tracking-widest text-lg sm:text-2xl">✕ CANCELLED ORDER</div>}
                     {/* Urgency Overlapping Stamp (Only for active running orders) */}
                     {!isOrderCompleted && (
                       <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />
@@ -906,8 +908,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               <span className="text-[10px] text-slate-400">{order.time}</span>
                             </div>
                             {isOrderCompleted ? (
-                              <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 ${perfInfo.badgeColorClass}`}>
-                                {perfInfo.label}
+                              <span className={`text-xs font-black font-sans px-2.5 py-0.5 rounded-md uppercase tracking-wide shrink-0 ${cancelled ? 'bg-rose-100 border border-rose-300 text-rose-800' : perfInfo.badgeColorClass}`}>
+                                {cancelled ? 'CANCELLED' : perfInfo.label}
                               </span>
                             ) : (
                               <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">
@@ -929,7 +931,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             order.factoryStage === 'completed' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' :
                             'bg-slate-100 text-slate-700 border border-slate-200'
                           }`}>
-                            {order.factoryStage === 'order_confirmed' ? '1. Accepted / New' :
+                            {cancelled ? 'CANCELLED — NO FURTHER PROCESSING' :
+                             order.factoryStage === 'order_confirmed' ? '1. Accepted / New' :
                              order.factoryStage === 'material_requested' ? '2. Material Requested' :
                              order.factoryStage === 'material_issued' ? '3. Material Issued' :
                              order.factoryStage === 'in_production' ? '4. In Production' :
@@ -939,7 +942,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                              order.factoryStage === 'completed' ? '8. Completed ✓' : order.factoryStage || 'Pending'}
                           </span>
                           {/* Billing Status Badge */}
-                          {order.billingStatus === 'BILLING_PENDING' && (
+                          {!cancelled && order.billingStatus === 'BILLING_PENDING' && (
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
                               Billing Pending in Accounting
                             </span>
@@ -966,7 +969,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       {/* Right: Stage-Specific Action Buttons */}
                       <div className="flex flex-wrap lg:flex-col items-stretch justify-end gap-2 shrink-0">
                         {/* 1. If in order_confirmed or needs stock check */}
-                        {(order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty)) && (
+                        {cancelled ? (
+                          <div className="px-3 py-2 text-xs font-black uppercase bg-rose-100 border border-rose-300 text-rose-800 rounded-xl flex items-center gap-2"><X className="w-4 h-4" /><span>Cancelled — material issue and production stopped</span></div>
+                        ) : (order.factoryStage === 'order_confirmed' || (!order.readyStockQty && !order.materialRequestedQty)) && (
                           <button
                             onClick={() => handleOpenStockCheck(order)}
                             className="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
@@ -977,7 +982,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         )}
 
                         {/* 2. If material requested, awaiting store keeper */}
-                        {order.factoryStage === 'material_requested' && (
+                        {!cancelled && order.factoryStage === 'material_requested' && (
                           <div className="px-3 py-1.5 text-xs font-semibold bg-orange-50 border border-orange-200 text-orange-700 rounded-xl flex items-center gap-1.5">
                             <Clock className="w-3.5 h-3.5 animate-spin" />
                             <span>Awaiting Store Keeper Issue</span>
@@ -985,7 +990,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         )}
 
                         {/* 3. If material issued by store keeper -> Accept Material */}
-                        {(order.factoryStage === 'material_issued' || order.productionStatus === 'MATERIAL_ISSUED') && (
+                        {!cancelled && (order.factoryStage === 'material_issued' || order.productionStatus === 'MATERIAL_ISSUED') && (
                           <button
                             onClick={() => {
                               setAcceptingMaterialOrder(order);
@@ -999,7 +1004,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         )}
 
                         {/* 4. If In Production -> Complete Production */}
-                        {(order.factoryStage === 'in_production' || order.productionStatus === 'STARTED') && (
+                        {!cancelled && (order.factoryStage === 'in_production' || order.productionStatus === 'STARTED') && (
                           <button
                             onClick={() => {
                               setCompletingOrder(order);
@@ -1014,7 +1019,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         )}
 
                         {/* 5. If QC Inspection */}
-                        {order.factoryStage === 'qc_inspection' && (
+                        {!cancelled && order.factoryStage === 'qc_inspection' && (
                           <button
                             onClick={() => {
                               setQcOrder(order);
@@ -1032,7 +1037,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         )}
 
                         {/* 6. If Packing */}
-                        {order.factoryStage === 'packing' && (
+                        {!cancelled && order.factoryStage === 'packing' && (
                           <button
                             onClick={() => setPackingOrder(order)}
                             className="px-3.5 py-2 text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
@@ -1043,7 +1048,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         )}
 
                         {/* 7. If Dispatch */}
-                        {order.factoryStage === 'dispatch' && (
+                        {!cancelled && order.factoryStage === 'dispatch' && (
                           <button
                             onClick={() => {
                               setDispatchOrder(order);

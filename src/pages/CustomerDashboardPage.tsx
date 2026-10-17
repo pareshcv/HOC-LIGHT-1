@@ -4,7 +4,7 @@ import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { EnquiryRecord, OrderRecord, Product } from '../types';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
-import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
+import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { WhatsAppToggleCheckbox } from '../components/common/WhatsAppToggleCheckbox';
 import { 
   User, 
@@ -654,7 +654,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                     const biltyPhoto = ord.factoryPhotos?.find(p => p.stage === 'BILTY');
 
                     return (
-                      <div key={ord.id} className={`p-4 rounded-2xl border shadow-2xs space-y-3 ${getAlternatingOrderCardClass(orderIndex)}`}>
+                      <div key={ord.id} className={`p-4 rounded-2xl border shadow-2xs space-y-3 relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex)}`}>
+                        {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono font-bold text-sm text-slate-900 bg-slate-100 px-2 py-0.5 rounded">
@@ -887,7 +888,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
                         {/* Order Actions (Cancel Request) */}
                         <div className="flex justify-end pt-1">
-                          {ord.orderStatus !== 'cancelled' && ord.orderStatus !== 'dispatched' && ord.orderStatus !== 'completed' && !pendingCancelReq && (
+                          {!isOrderCancelled(ord) && ord.orderStatus !== 'dispatched' && ord.orderStatus !== 'completed' && !pendingCancelReq && (
                             <button
                               type="button"
                               onClick={() => {
