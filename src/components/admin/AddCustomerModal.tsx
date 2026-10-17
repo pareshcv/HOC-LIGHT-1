@@ -389,7 +389,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">City *</label>
                     <input
@@ -398,6 +398,16 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                       placeholder="Surat"
                       value={formData.city}
                       onChange={(e) => setFormData({ ...formData, city: e.target.value })}
+                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1">State</label>
+                    <input
+                      type="text"
+                      placeholder="Gujarat"
+                      value={formData.state}
+                      onChange={(e) => setFormData({ ...formData, state: e.target.value })}
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none"
                     />
                   </div>
