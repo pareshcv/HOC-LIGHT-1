@@ -28,6 +28,7 @@ import { TermsPage } from './pages/TermsPage';
 import { AuthPortal } from './components/auth/AuthPortal';
 import { CustomerDashboardPage } from './pages/CustomerDashboardPage';
 import { SalesRepDashboardPage } from './pages/SalesRepDashboardPage';
+import { SalesHeadDashboardPage } from './pages/SalesHeadDashboardPage';
 import { AccountingDashboardPage } from './pages/AccountingDashboardPage';
 import { FactoryManagerDashboardPage } from './pages/FactoryManagerDashboardPage';
 import { StoreKeeperDashboardPage } from './pages/StoreKeeperDashboardPage';
@@ -149,6 +150,8 @@ function CatalogueAppContent() {
         setCurrentView('auth');
       } else if (hash === 'customer-dashboard' || hash === 'account') {
         setCurrentView('customer-dashboard');
+      } else if (hash === 'sales-head-dashboard') {
+        setCurrentView('sales-head-dashboard');
       } else if (hash === 'rep-dashboard' || hash === 'seller-crm') {
         setCurrentView('rep-dashboard');
       } else if (hash === 'factory-manager') {
@@ -296,6 +299,8 @@ function CatalogueAppContent() {
           onAuthSuccess={(roleFromAuth) => {
             if (roleFromAuth === 'admin' || roleFromAuth === 'MAIN_ADMIN') {
               navigateTo('admin-panel');
+            } else if (roleFromAuth === 'SALES_HEAD') {
+              navigateTo('sales-head-dashboard');
             } else if (roleFromAuth === 'sales_rep' || roleFromAuth === 'SALES_REPRESENTATIVE') {
               navigateTo('rep-dashboard');
             } else if (roleFromAuth === 'ACCOUNTING') {
@@ -368,6 +373,8 @@ function CatalogueAppContent() {
             navigateTo('production-manager');
           } else if (roleFromAuth === 'MAIN_ADMIN' || roleFromAuth === 'admin') {
             navigateTo('admin-panel');
+          } else if (roleFromAuth === 'SALES_HEAD') {
+            navigateTo('sales-head-dashboard');
           } else if (roleFromAuth === 'SALES_REPRESENTATIVE' || roleFromAuth === 'sales_rep') {
             navigateTo('rep-dashboard');
           } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER') {
@@ -392,6 +399,14 @@ function CatalogueAppContent() {
       );
     }
     return <CustomerDashboardPage setCurrentView={navigateTo} />;
+  }
+
+  // Sales Head Team Dashboard (role-gated; Sales Rep route remains unchanged)
+  if (currentView === 'sales-head-dashboard') {
+    if (!isMemberAuthenticated || memberRole !== 'SALES_HEAD') {
+      return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={() => navigateTo('sales-head-dashboard')} />;
+    }
+    return <SalesHeadDashboardPage setCurrentView={navigateTo} />;
   }
 
   // 4. Sales Representative CRM Dashboard View
@@ -512,6 +527,8 @@ function CatalogueAppContent() {
             navigateTo('production-manager');
           } else if (memberRole === 'ACCOUNTING') {
             navigateTo('accounting-dashboard');
+          } else if (memberRole === 'SALES_HEAD') {
+            navigateTo('sales-head-dashboard');
           } else if (memberRole === 'SALES_REPRESENTATIVE' || isRepAuthenticated || role === 'sales_rep') {
             navigateTo('rep-dashboard');
           } else if (memberRole === 'MAIN_ADMIN' || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'))) {
@@ -543,6 +560,8 @@ function CatalogueAppContent() {
             navigateTo('production-manager');
           } else if (roleFromAuth === 'MAIN_ADMIN' || roleFromAuth === 'admin') {
             navigateTo('admin-panel');
+          } else if (roleFromAuth === 'SALES_HEAD') {
+            navigateTo('sales-head-dashboard');
           } else if (roleFromAuth === 'SALES_REPRESENTATIVE' || roleFromAuth === 'sales_rep') {
             navigateTo('rep-dashboard');
           } else if (roleFromAuth === 'customer' || roleFromAuth === 'CUSTOMER') {
@@ -579,6 +598,8 @@ function CatalogueAppContent() {
             navigateTo('production-manager');
           } else if (memberRole === 'ACCOUNTING') {
             navigateTo('accounting-dashboard');
+          } else if (memberRole === 'SALES_HEAD') {
+            navigateTo('sales-head-dashboard');
           } else if (memberRole === 'SALES_REPRESENTATIVE' || isRepAuthenticated || role === 'sales_rep') {
             navigateTo('rep-dashboard');
           } else if (isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'))) {
@@ -703,7 +724,9 @@ function CatalogueAppContent() {
           onClose={closeAuthModal}
           onAuthSuccess={(authRole) => {
             closeAuthModal();
-            if (authRole === 'sales_rep' || authRole === 'SALES_REPRESENTATIVE') {
+            if (authRole === 'SALES_HEAD') {
+              navigateTo('sales-head-dashboard');
+            } else if (authRole === 'sales_rep' || authRole === 'SALES_REPRESENTATIVE') {
               navigateTo('rep-dashboard');
             } else if (authRole === 'admin' || authRole === 'MAIN_ADMIN') {
               navigateTo('admin-panel');
