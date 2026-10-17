@@ -7146,8 +7146,26 @@ export function createCrmRouter(
       businessType 
     } = req.body;
 
-    if (!fullName || !shopName || !mobile) {
-      return res.status(400).json({ error: 'Customer Full Name, Shop Name, and 10-digit Mobile Number are required.' });
+    // Customer full name is intentionally optional; many retailer records are
+    // created before the contact person's name is available. The internal
+    // Customer/Shop record ID is generated below when one is not supplied.
+    if (!shopName || !mobile) {
+      return res.status(400).json({ error: 'Shop / Firm Name and 10-digit WhatsApp Mobile / Login ID are required.' });
+    }
+
+    if (!String(address || '').trim() || !String(city || '').trim() || !String(businessType || '').trim()) {
+      return res.status(400).json({ error: 'Shop Address, City, and Business Type are required.' });
+    }
+
+    const allowedBusinessTypes = [
+      'Retailer / Dealer',
+      'Electrical Contractor',
+      'Architect / Interior Designer',
+      'Wholesaler / Distributor',
+      'Corporate / Project Client'
+    ];
+    if (!allowedBusinessTypes.includes(String(businessType).trim())) {
+      return res.status(400).json({ error: 'Please select a valid Business Type.' });
     }
 
     const cleanMobile = normalizeMobile(mobile);
@@ -7177,7 +7195,7 @@ export function createCrmRouter(
 
     const newCustomer: Customer = {
       id: assignedId,
-      fullName: String(fullName).trim(),
+      fullName: String(fullName || '').trim(),
       shopName: String(shopName).trim(),
       mobile: cleanMobile,
       email: email ? String(email).trim().toLowerCase() : `${cleanMobile}@hocclient.in`,
@@ -7328,7 +7346,7 @@ export function createCrmRouter(
       }
     }
 
-    if (fullName) customer.fullName = String(fullName).trim();
+    if (fullName !== undefined) customer.fullName = String(fullName).trim();
     if (shopName) customer.shopName = String(shopName).trim();
     if (cleanMobile !== undefined) {
       customer.mobile = cleanMobile;
