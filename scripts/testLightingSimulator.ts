@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getLightingSceneNumber, LIGHTING_SCENES } from '../src/utils/lightingSimulator';
+import { getLightingSceneNumber, isSixteenByNine, LIGHTING_SCENES } from '../src/utils/lightingSimulator';
 import { validateSceneImageDataUrl } from '../server/lightingSimulatorUtils';
 
 const expected = [
@@ -28,6 +28,10 @@ const accepted = validateSceneImageDataUrl(pngHeader(1920, 1080));
 assert.equal(accepted.mime, 'image/png');
 assert.equal(accepted.width, 1920);
 assert.equal(accepted.height, 1080);
+assert.equal(validateSceneImageDataUrl(pngHeader(320, 180)).width, 320, 'small 16:9 images have no minimum pixel barrier');
+assert.equal(validateSceneImageDataUrl(pngHeader(7680, 4320)).width, 7680, '8K 16:9 images have no maximum pixel barrier');
+assert.equal(validateSceneImageDataUrl(pngHeader(2752, 1536)).width, 2752, 'camera dimensions within 1% ratio tolerance are accepted');
+assert.equal(isSixteenByNine(440, 240), false, 'clearly non-16:9 images remain rejected');
 assert.throws(() => validateSceneImageDataUrl(pngHeader(2400, 1792)), /16:9/);
 assert.throws(() => validateSceneImageDataUrl(pngHeader(640, 360).replace('image/png', 'image/jpeg')), /format/);
 assert.throws(() => validateSceneImageDataUrl('data:image/gif;base64,AAAA'), /Only JPG/);

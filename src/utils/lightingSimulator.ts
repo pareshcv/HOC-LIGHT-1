@@ -45,6 +45,13 @@ export function getLightingSceneNumber(trackOn: boolean, cobOn: boolean, stripOn
   return scene.sceneNumber;
 }
 
+/** Accept camera/export pixel rounding up to 1% while requiring a landscape 16:9 image. */
+export function isSixteenByNine(width: number, height: number): boolean {
+  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return false;
+  const targetRatio = 16 / 9;
+  return Math.abs(width / height - targetRatio) / targetRatio <= 0.01;
+}
+
 export function isCompleteLightingSimulator(simulator: Pick<LightingSimulatorRecord, 'scenes'>): boolean {
   if (!Array.isArray(simulator.scenes) || simulator.scenes.length !== 8) return false;
   return LIGHTING_SCENES.every(definition => {
@@ -52,7 +59,7 @@ export function isCompleteLightingSimulator(simulator: Pick<LightingSimulatorRec
     return Boolean(
       scene && scene.trackOn === definition.trackOn && scene.cobOn === definition.cobOn &&
       scene.stripOn === definition.stripOn && scene.imageUrl && scene.imageMime &&
-      scene.imageWidth && scene.imageHeight && Math.abs(scene.imageWidth / scene.imageHeight - 16 / 9) < 0.01
+      scene.imageWidth && scene.imageHeight && isSixteenByNine(scene.imageWidth, scene.imageHeight)
     );
   });
 }
