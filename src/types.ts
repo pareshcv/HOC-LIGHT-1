@@ -619,6 +619,7 @@ export interface SalesRepresentative {
   email: string;
   city: string;
   status: 'active' | 'inactive';
+  role?: 'SALES_REPRESENTATIVE' | 'SALES_HEAD';
   passwordHash?: string;
   plainPassword?: string;
   monthlyTarget: number;
@@ -995,6 +996,7 @@ export interface StockGeneralItem {
 export type MemberRole = 
   | 'MAIN_ADMIN' 
   | 'SALES_REPRESENTATIVE' 
+  | 'SALES_HEAD'
   | 'FACTORY_MANAGER' 
   | 'STORE_KEEPER_WAREHOUSE' 
   | 'PRODUCTION_TEAM' 

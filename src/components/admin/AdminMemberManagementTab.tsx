@@ -13,6 +13,7 @@ import {
   MessageSquare, 
   ShieldCheck, 
   Briefcase, 
+  UsersRound,
   Factory, 
   Package, 
   Wrench, 
@@ -34,6 +35,7 @@ import { UserAvatar } from '../common/UserAvatar';
 const ROLE_INFO: Record<MemberRole, { label: string; icon: any; color: string; bg: string }> = {
   MAIN_ADMIN: { label: 'Main Admin', icon: ShieldCheck, color: 'text-amber-400', bg: 'bg-amber-500/15 border-amber-500/30' },
   SALES_REPRESENTATIVE: { label: 'Sales Representative', icon: Briefcase, color: 'text-blue-400', bg: 'bg-blue-500/15 border-blue-500/30' },
+  SALES_HEAD: { label: 'Sales Head', icon: UsersRound, color: 'text-violet-400', bg: 'bg-violet-500/15 border-violet-500/30' },
   FACTORY_MANAGER: { label: 'Factory Manager', icon: Factory, color: 'text-purple-400', bg: 'bg-purple-500/15 border-purple-500/30' },
   STORE_KEEPER_WAREHOUSE: { label: 'Store Keeper / Warehouse', icon: Package, color: 'text-cyan-400', bg: 'bg-cyan-500/15 border-cyan-500/30' },
   PRODUCTION_TEAM: { label: 'Production Team', icon: Wrench, color: 'text-orange-400', bg: 'bg-orange-500/15 border-orange-500/30' },
@@ -189,7 +191,7 @@ export const AdminMemberManagementTab: React.FC = () => {
     setEditingMember(member);
     setEditCurrentPassword('');
     setEditNewPassword('');
-    const defaultHistoryAccess = (member.role === 'MAIN_ADMIN' || member.role === 'SALES_REPRESENTATIVE' || member.role === 'ACCOUNTING');
+    const defaultHistoryAccess = (member.role === 'MAIN_ADMIN' || member.role === 'SALES_REPRESENTATIVE' || member.role === 'SALES_HEAD' || member.role === 'ACCOUNTING');
     setFormData({
       memberId: member.memberId,
       name: member.name,
@@ -293,6 +295,25 @@ export const AdminMemberManagementTab: React.FC = () => {
       }
     } catch {
       alert('Network error updating status.');
+    }
+  };
+
+  const handlePromoteToSalesHead = async (member: MemberUser) => {
+    const authToken = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || 'admin_master_session';
+    try {
+      const response = await fetch(`/api/members/${member.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${authToken}`, 'x-auth-token': authToken },
+        body: JSON.stringify({ role: 'SALES_HEAD' })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        alert(result.error || 'Could not promote this member to Sales Head.');
+        return;
+      }
+      await fetchMembers();
+    } catch {
+      alert('Network error promoting Sales Representative to Sales Head.');
     }
   };
 
@@ -466,7 +487,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       </div>
 
       {/* Role Counts Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
         {(Object.keys(ROLE_INFO) as MemberRole[]).map(roleKey => {
           const info = ROLE_INFO[roleKey];
           const Icon = info.icon;
@@ -645,6 +666,17 @@ export const AdminMemberManagementTab: React.FC = () => {
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
+                          {member.role === 'SALES_REPRESENTATIVE' && (
+                            <button
+                              type="button"
+                              onClick={() => handlePromoteToSalesHead(member)}
+                              className="p-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 transition-colors"
+                              title="Promote to Sales Head"
+                              aria-label={`Promote ${member.name} to Sales Head`}
+                            >
+                              <UsersRound className="w-3.5 h-3.5" />
+                            </button>
+                          )}
 
                           {/* Reset Password */}
                           <button
@@ -747,7 +779,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                   </div>
                 </div>
 
-                {formData.role === 'SALES_REPRESENTATIVE' && (
+                {(formData.role === 'SALES_REPRESENTATIVE' || formData.role === 'SALES_HEAD') && (
                   <div className="space-y-3 bg-indigo-50/50 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-indigo-200 min-w-0">
                     <span className="text-[10px] font-black uppercase text-indigo-700 tracking-wider block">
                       🎯 Monthly Target Quotas Setup (Compulsory)
@@ -1123,7 +1155,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                   </div>
                 </div>
 
-                {formData.role === 'SALES_REPRESENTATIVE' && (
+                {(formData.role === 'SALES_REPRESENTATIVE' || formData.role === 'SALES_HEAD') && (
                   <div className="space-y-3 bg-indigo-50/50 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-indigo-200 min-w-0">
                     <span className="text-[10px] font-black uppercase text-indigo-700 tracking-wider block">
                       🎯 Monthly Target Quotas Setup (Compulsory)

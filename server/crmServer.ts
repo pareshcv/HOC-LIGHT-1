@@ -882,7 +882,7 @@ function findMemberForSalesRep(db: any, rep: any): any | undefined {
   const repId = String(rep?.id || '');
   const repEmployeeId = String(rep?.employeeId || '').trim().toLowerCase();
   const repMobile = normalizeMobile(String(rep?.mobile || ''));
-  return (db.members || []).find((member: any) => member.role === 'SALES_REPRESENTATIVE' && (
+  return (db.members || []).find((member: any) => ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(member.role) && (
     member.id === repId || member.id === `member-${repId}` ||
     (repEmployeeId && String(member.memberId || '').trim().toLowerCase() === repEmployeeId) ||
     (repMobile && normalizeMobile(String(member.mobile || '')) === repMobile)
@@ -1359,6 +1359,13 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
         const salesRep = db.salesReps?.find((r: any) => r.id === cleanRepId || r.id === userId || r.mobile === userId);
         const customer = db.customers?.find((c: any) => c.id === userId || c.username === userId || c.mobile === userId);
 
+        if (member && ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(member.role)) {
+          userPayload.role = member.role;
+          userPayload.name = member.name;
+          userPayload.identifier = member.memberId;
+          activeSessions.set(token, userPayload);
+        }
+
         const isMemberInactive = member && member.status === 'inactive';
         const isRepInactive = salesRep && salesRep.status === 'inactive';
         const isCustInactive = customer && customer.status === 'inactive';
@@ -1485,6 +1492,7 @@ export function createCrmRouter(
       monthlyInquiryTarget: member?.monthlyInquiryTarget ?? r.monthlyInquiryTarget ?? 50,
       monthlyOrderTarget: member?.monthlyOrderTarget ?? r.monthlyOrderTarget ?? 20,
       monthlyAmountTarget: member?.monthlyAmountTarget ?? r.monthlyAmountTarget ?? 500000,
+      role: member?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE',
       plainPassword: r.plainPassword || 'rep123',
       createdAt: r.createdAt,
     });
@@ -2640,7 +2648,7 @@ export function createCrmRouter(
       if (!isValidPass) {
         // Also check if member table has an updated password
         const matchingMember = db.members.find(m => 
-          m.role === 'SALES_REPRESENTATIVE' && 
+          ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(m.role) && 
           (m.id === matchedRep.id || m.id === `member-${matchedRep.id}` || (m.mobile && normalizeMobile(m.mobile) === cleanDigits))
         );
         const isMemPass = matchingMember && (
@@ -2656,24 +2664,30 @@ export function createCrmRouter(
         return res.status(401).json({ error: 'Invalid ID or password' });
       }
 
+      const linkedMember = findMemberForSalesRep(db, matchedRep);
+      const loginRole = linkedMember?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE';
       const token = `member-rep-token-${matchedRep.id}-${Date.now()}`;
-      registerSession(token, matchedRep.id, 'SALES_REPRESENTATIVE', matchedRep.name, matchedRep.employeeId);
-      logAudit(db, matchedRep.name, 'sales_rep', 'LOGIN', `Member Login: ${matchedRep.name} (SALES_REPRESENTATIVE)`, getClientIp(req));
+      registerSession(token, matchedRep.id, loginRole, linkedMember?.name || matchedRep.name, linkedMember?.memberId || matchedRep.employeeId);
+      logAudit(db, linkedMember?.name || matchedRep.name, loginRole === 'SALES_HEAD' ? 'admin' : 'sales_rep', 'LOGIN', `Member Login: ${linkedMember?.name || matchedRep.name} (${loginRole})`, getClientIp(req));
       saveDatabase(db);
 
       const { passwordHash: _, ...safeRep } = matchedRep;
       return res.json({
         success: true,
         token,
-        role: 'SALES_REPRESENTATIVE',
+        role: loginRole,
         member: {
           id: matchedRep.id,
-          memberId: matchedRep.employeeId || matchedRep.mobile,
-          name: matchedRep.name,
-          role: 'SALES_REPRESENTATIVE',
-          mobile: matchedRep.mobile,
-          email: matchedRep.email,
-          status: matchedRep.status
+          memberId: linkedMember?.memberId || matchedRep.employeeId || matchedRep.mobile,
+          name: linkedMember?.name || matchedRep.name,
+          role: loginRole,
+          mobile: linkedMember?.mobile || matchedRep.mobile,
+          email: linkedMember?.email || matchedRep.email,
+          status: linkedMember?.status || matchedRep.status,
+          monthlyTarget: linkedMember?.monthlyTarget ?? matchedRep.monthlyTarget,
+          monthlyInquiryTarget: linkedMember?.monthlyInquiryTarget ?? matchedRep.monthlyInquiryTarget,
+          monthlyOrderTarget: linkedMember?.monthlyOrderTarget ?? matchedRep.monthlyOrderTarget,
+          monthlyAmountTarget: linkedMember?.monthlyAmountTarget ?? matchedRep.monthlyAmountTarget
         },
         rep: safeRep
       });
@@ -2761,7 +2775,7 @@ export function createCrmRouter(
 
     // If member is a sales rep, synchronize with salesReps
     let attachedRep: any = undefined;
-    if (member.role === 'SALES_REPRESENTATIVE') {
+    if (member.role === 'SALES_REPRESENTATIVE' || member.role === 'SALES_HEAD') {
       attachedRep = db.salesReps.find(r => 
         r.id === member!.id || 
         r.id === member!.id.replace('member-', '') ||
@@ -2901,7 +2915,7 @@ export function createCrmRouter(
       if (member.status === 'inactive') {
         return res.json({ valid: false, reason: 'member_deactivated' });
       }
-      const linkedRep = member.role === 'SALES_REPRESENTATIVE'
+      const linkedRep = (member.role === 'SALES_REPRESENTATIVE' || member.role === 'SALES_HEAD')
         ? findSalesRepForMember(db, member)
         : undefined;
       return res.json({
@@ -2949,6 +2963,81 @@ export function createCrmRouter(
     }
 
     return res.json({ valid: true });
+  });
+
+  // Sales Head team overview. Restricted server-side to Sales Heads and Main Admins.
+  router.get('/sales-head/dashboard', requireRoles('SALES_HEAD'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const actor = (req as any).user;
+    const actorRepId = String(actor?.userId || '').replace(/^member-/, '');
+    const actorMember = (db.members || []).find((m: any) =>
+      m.id === actor?.userId || m.id === `member-${actorRepId}` || m.memberId === actor?.identifier
+    );
+    const isMainAdmin = actor?.role === 'MAIN_ADMIN' || actor?.role === 'admin';
+    if (!isMainAdmin && actorMember?.role !== 'SALES_HEAD') {
+      return res.status(403).json({ error: 'Sales Head access is required.' });
+    }
+
+    const customers = (db.customers || []).map(({ passwordHash: _hash, plainPassword: _plain, ...customer }: any) => customer);
+    const reps = (db.salesReps || []).map((rep: any) => {
+      const member = findMemberForSalesRep(db, rep);
+      const repId = String(rep.id);
+      const repMobile = normalizeMobile(String(member?.mobile || rep.mobile || ''));
+      const assignedCustomers = customers.filter((customer: any) =>
+        customer.assignedSalesRepId === repId ||
+        (repMobile && normalizeMobile(String(customer.referenceId || '')) === repMobile)
+      );
+      const customerIds = new Set(assignedCustomers.map((customer: any) => customer.id));
+      const inquiries = (db.enquiries || []).filter((item: any) =>
+        item.salesRepId === repId ||
+        (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
+        customerIds.has(item.customerId)
+      );
+      const orders = (db.orders || []).filter((item: any) =>
+        item.salesRepId === repId ||
+        (repMobile && normalizeMobile(String(item.referenceId || '')) === repMobile) ||
+        customerIds.has(item.customerId)
+      );
+      const inquiryStages = inquiries.reduce((counts: Record<string, number>, item: any) => {
+        const stage = String(item.status || 'pending');
+        counts[stage] = (counts[stage] || 0) + 1;
+        return counts;
+      }, {});
+      return {
+        id: rep.id,
+        name: member?.name || rep.name,
+        employeeId: member?.memberId || rep.employeeId,
+        mobile: member?.mobile || rep.mobile,
+        email: member?.email || rep.email,
+        city: rep.city,
+        status: member?.status || rep.status,
+        role: member?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE',
+        monthlyTarget: member?.monthlyTarget ?? rep.monthlyTarget ?? 30,
+        monthlyInquiryTarget: member?.monthlyInquiryTarget ?? rep.monthlyInquiryTarget ?? 50,
+        monthlyOrderTarget: member?.monthlyOrderTarget ?? rep.monthlyOrderTarget ?? 20,
+        monthlyAmountTarget: member?.monthlyAmountTarget ?? rep.monthlyAmountTarget ?? 500000,
+        totalCustomers: assignedCustomers.length,
+        totalInquiries: inquiries.length,
+        totalOrders: orders.length,
+        convertedInquiries: inquiries.filter((item: any) => item.status === 'converted').length,
+        completedOrders: orders.filter((item: any) => ['completed', 'confirmed'].includes(item.orderStatus)).length,
+        inquiryStages
+      };
+    });
+
+    return res.json({
+      summary: {
+        salesRepresentatives: reps.filter((rep: any) => rep.role === 'SALES_REPRESENTATIVE').length,
+        totalCustomers: customers.length,
+        totalInquiries: (db.enquiries || []).length,
+        totalOrders: (db.orders || []).length,
+        activeFollowUps: (db.enquiries || []).filter((item: any) => ['pending', 'contacted', 'pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(item.status)).length
+      },
+      salesReps: reps,
+      customers,
+      inquiries: db.enquiries || [],
+      orders: db.orders || []
+    });
   });
 
   // Sales Rep Dashboard Data: View ONLY Assigned Customers, Inquiries, Orders
@@ -6919,12 +7008,13 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'A member with this Member ID already exists.' });
     }
 
-    const targetVal = role === 'SALES_REPRESENTATIVE' ? (Number(monthlyTarget) || 30) : 0;
-    const inquiryVal = role === 'SALES_REPRESENTATIVE' ? (Number(monthlyInquiryTarget) || 50) : 0;
-    const orderVal = role === 'SALES_REPRESENTATIVE' ? (Number(monthlyOrderTarget) || 20) : 0;
-    const amountVal = role === 'SALES_REPRESENTATIVE' ? (Number(monthlyAmountTarget) || 500000) : 0;
+    const isSalesRole = role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD';
+    const targetVal = isSalesRole ? (Number(monthlyTarget) || 30) : 0;
+    const inquiryVal = isSalesRole ? (Number(monthlyInquiryTarget) || 50) : 0;
+    const orderVal = isSalesRole ? (Number(monthlyOrderTarget) || 20) : 0;
+    const amountVal = isSalesRole ? (Number(monthlyAmountTarget) || 500000) : 0;
 
-    const defaultHistoryAccess = (role === 'MAIN_ADMIN' || role === 'SALES_REPRESENTATIVE' || role === 'ACCOUNTING');
+    const defaultHistoryAccess = (role === 'MAIN_ADMIN' || isSalesRole || role === 'ACCOUNTING');
 
     const newMember: MemberUser = {
       id: `member-${Date.now()}`,
@@ -6952,8 +7042,8 @@ export function createCrmRouter(
 
     db.members.push(newMember);
 
-    // If role is SALES_REPRESENTATIVE, also sync/create a matching entry in db.salesReps
-    if (role === 'SALES_REPRESENTATIVE') {
+    // Sales Representatives and Sales Heads share the sales identity/profile record.
+    if (isSalesRole) {
       if (!db.salesReps) db.salesReps = [];
       const cleanMobile = String(mobile || '').replace(/[^0-9]/g, '');
       const existingRep = db.salesReps.find(r => normalizeMobile(r.mobile) === cleanMobile || r.id === newMember.id.replace('member-', ''));
@@ -6961,6 +7051,7 @@ export function createCrmRouter(
         const cleanWhatsApp = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile}`;
         const newRep = {
           id: newMember.id.replace('member-', ''),
+          role,
           name: newMember.name,
           employeeId: cleanMemberId.toUpperCase(),
           mobile: cleanMobile,
@@ -7212,7 +7303,8 @@ export function createCrmRouter(
       fullName: String(fullName || '').trim(),
       shopName: String(shopName).trim(),
       mobile: cleanMobile,
-      // Email is optional. Customer login already uses the mobile number, so do not synthesize an address.
+      // Email is optional. Preserve it only when the user explicitly provides one;
+      // customer login already uses the mobile number, so do not synthesize an address.
       email: email ? String(email).trim().toLowerCase() : '',
       address: address ? String(address).trim() : '',
       area: area ? String(area).trim() : '',
@@ -7401,6 +7493,17 @@ export function createCrmRouter(
   // Admin: Reassign Customer to a Different Sales Representative
   router.put(['/customers/:id/reassign', '/customers/:id/reassign-rep'], (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
+    const actor = (req as any).user;
+    if (!actor || !['MAIN_ADMIN', 'admin', 'SALES_HEAD'].includes(actor.role)) {
+      return res.status(403).json({ error: 'Only Main Admins and Sales Heads can reassign customer ownership.' });
+    }
+    if (actor.role === 'SALES_HEAD') {
+      const actorRepId = String(actor.userId || '').replace(/^member-/, '');
+      const actorMember = (db.members || []).find((m: any) =>
+        m.role === 'SALES_HEAD' && (m.id === actor.userId || m.id === `member-${actorRepId}` || m.memberId === actor.identifier)
+      );
+      if (!actorMember) return res.status(403).json({ error: 'Active Sales Head access could not be verified.' });
+    }
     const { id } = req.params;
     const { newSalesRepId } = req.body;
 
@@ -7421,14 +7524,26 @@ export function createCrmRouter(
     customer.assignedSalesRepWhatsApp = newRep.whatsappNumber;
     customer.referenceId = newRep.mobile;
 
-    logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Reassigned customer ${customer.fullName} (${customer.shopName}) from ${oldRepName} to ${newRep.name} [Ref: ${newRep.mobile}]`, getClientIp(req));
+    // Move only active follow-up work with the customer; keep completed/rejected inquiry
+    // and historical order ownership intact for reporting and audit history.
+    const activeInquiryStages = new Set(['pending', 'contacted', 'pricing_shared', 'followup_1', 'followup_2', 'followup_3']);
+    let reroutedInquiryCount = 0;
+    for (const inquiry of db.enquiries || []) {
+      if (inquiry.customerId !== customer.id || !activeInquiryStages.has(String(inquiry.status || '').toLowerCase())) continue;
+      inquiry.salesRepId = newRep.id;
+      inquiry.salesRepName = newRep.name;
+      inquiry.referenceId = newRep.mobile;
+      reroutedInquiryCount++;
+    }
+
+    logAudit(db, actor.name || 'Administrator', actor.role === 'MAIN_ADMIN' || actor.role === 'admin' ? 'super_admin' : 'admin', 'ADMIN_ACTION', `Reassigned customer ${customer.fullName} (${customer.shopName}) from ${oldRepName} to ${newRep.name} [Ref: ${newRep.mobile}; Active follow-ups moved: ${reroutedInquiryCount}]`, getClientIp(req));
     saveDatabase(db);
 
     const { passwordHash: _, ...safe } = customer;
     return res.json({ 
       success: true, 
       customer: safe, 
-      message: `Customer ${customer.shopName} successfully reassigned to ${newRep.name} (${newRep.mobile}).` 
+      message: `Customer ${customer.shopName} and ${reroutedInquiryCount} active follow-up(s) successfully reassigned to ${newRep.name} (${newRep.mobile}).`
     });
   });
 
@@ -7887,8 +8002,9 @@ export function createCrmRouter(
     }
 
     // Keep the canonical member profile and its linked Sales Rep record synchronized.
-    if (linkedSalesRep && (originalRole === 'SALES_REPRESENTATIVE' || member.role === 'SALES_REPRESENTATIVE')) {
+    if (linkedSalesRep && (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(originalRole) || ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(member.role))) {
       const rep = linkedSalesRep;
+      rep.role = member.role;
       rep.name = member.name;
       rep.employeeId = member.memberId;
       if (mobile) rep.mobile = normalizeMobile(String(member.mobile || ''));
