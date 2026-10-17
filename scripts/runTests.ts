@@ -9,6 +9,7 @@ import {
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedCustomerIds, filterDeletedCustomerRecords, addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { mergeRelationalRecords } from '../server/persistenceUtils';
+import { collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
 
 interface TestSummary {
   name: string;
@@ -93,7 +94,10 @@ async function runAllTests() {
     assert.deepStrictEqual(deletedIds, ['member-1', 'member-2', 'rep-1']);
   });
   test('deleted order IDs stay removed when stale JSON and SQL order rows are merged', () => {
-    const deletedOrderIds = new Set(['factory-order-deleted']);
+    const auditDerivedIds = collectDeletedOrderIdsFromAuditLogs([
+      { action: 'ADMIN_ACTION', details: 'Deleted Order #factory-order-deleted (Test Shop)' }
+    ]);
+    const deletedOrderIds = new Set(['factory-order-deleted', ...auditDerivedIds]);
     const mergedOrders = mergeRelationalRecords(
       [{ id: 'factory-order-deleted', source: 'snapshot' }, { id: 'order-live', source: 'snapshot' }],
       [{ id: 'factory-order-deleted', source: 'mysql' }, { id: 'order-live', source: 'mysql' }],
@@ -106,6 +110,7 @@ async function runAllTests() {
     assert(adapterSource.includes("getDeletedRecordIds('order')"), 'Order tombstones must load from MySQL during hydration and save');
     assert(adapterSource.includes('deletedOrderIds: Array.from(deletedOrderIds)'), 'Order tombstones must remain in the durable snapshot');
     assert(adapterSource.includes("INSERT INTO deleted_records (id, entity_type) VALUES (?, 'order')"), 'Order tombstones must persist to MySQL');
+    assert(adapterSource.includes('collectDeletedOrderIdsFromAuditLogs(baseDb.auditLogs)'), 'Legacy deletion audit entries must prevent order resurrection');
   });
 
   console.log('▶ SUITE 1: Filesystem & Directory Structure Integrity');
