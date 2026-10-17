@@ -1,7 +1,8 @@
 import type { OrderRecord } from '../types';
+import { isOrderCancelled } from './universalOrderItemUtils';
 
 export interface OrderStatusPresentation {
-  /** Canonical value used by the CRM order-stage filter. */
+  /** Canonical value used by order-status filters and badges. */
   key: string;
   /** Customer-facing stage shown in the CRM list. */
   label: string;
@@ -38,12 +39,12 @@ export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPrese
   const orderStatus = String(order.orderStatus || '').toLowerCase();
   const factoryStage = String(order.factoryStage || '').toLowerCase();
 
-  if (order.isHold || order.holdStatus === 'ON_HOLD' || orderStatus === 'hold') {
-    return { key: 'HOLD', label: 'ON HOLD', className: STATUS_STYLES.HOLD };
+  if (isOrderCancelled(order)) {
+    return { key: 'cancelled', label: 'CANCELLED', className: STATUS_STYLES.cancelled };
   }
 
-  if (orderStatus === 'cancelled') {
-    return { key: 'cancelled', label: 'CANCELLED', className: STATUS_STYLES.cancelled };
+  if (order.isHold || order.holdStatus === 'ON_HOLD' || orderStatus === 'hold') {
+    return { key: 'HOLD', label: 'ON HOLD', className: STATUS_STYLES.HOLD };
   }
 
   if (orderStatus === 'completed' || factoryStage === 'completed') {
@@ -112,7 +113,6 @@ export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPrese
     className: STATUS_STYLES[fallback === 'hold' ? 'HOLD' : fallback] || STATUS_STYLES.pending
   };
 }
-
 
 /** @deprecated Use getOrderStatusPresentation from all order views. */
 export const getCrmOrderStatusPresentation = getOrderStatusPresentation;

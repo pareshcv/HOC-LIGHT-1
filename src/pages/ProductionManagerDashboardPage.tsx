@@ -3,6 +3,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
+import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { 
@@ -267,31 +268,31 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
   // Sub-stages for Production Line
   const newQueue = productionOrders.filter(o => 
-    o.factoryStage === 'order_confirmed' || !o.factoryStage || o.factoryStage === 'new_order'
+    !isOrderCancelled(o) && (o.factoryStage === 'order_confirmed' || !o.factoryStage || o.factoryStage === 'new_order')
   );
   const stockCheckQueue = productionOrders.filter(o => 
-    (o.factoryStage === 'order_confirmed' || !o.factoryStage || o.factoryStage === 'new_order') && !o.readyStockQty && !o.materialRequestedQty
+    !isOrderCancelled(o) && (o.factoryStage === 'order_confirmed' || !o.factoryStage || o.factoryStage === 'new_order') && !o.readyStockQty && !o.materialRequestedQty
   );
   const materialReqQueue = productionOrders.filter(o => 
-    o.factoryStage === 'material_requested'
+    !isOrderCancelled(o) && o.factoryStage === 'material_requested'
   );
   const materialIssuedQueue = productionOrders.filter(o => 
-    o.factoryStage === 'material_issued' || o.productionStatus === 'MATERIAL_ISSUED'
+    !isOrderCancelled(o) && (o.factoryStage === 'material_issued' || o.productionStatus === 'MATERIAL_ISSUED')
   );
   const inProductionQueue = productionOrders.filter(o => 
-    o.factoryStage === 'in_production' || o.productionStatus === 'STARTED'
+    !isOrderCancelled(o) && (o.factoryStage === 'in_production' || o.productionStatus === 'STARTED')
   );
   const qcQueue = productionOrders.filter(o => 
-    o.factoryStage === 'qc_inspection'
+    !isOrderCancelled(o) && o.factoryStage === 'qc_inspection'
   );
   const packingQueue = productionOrders.filter(o => 
-    o.factoryStage === 'packing'
+    !isOrderCancelled(o) && o.factoryStage === 'packing'
   );
   const dispatchQueue = productionOrders.filter(o => 
-    o.factoryStage === 'dispatch'
+    !isOrderCancelled(o) && o.factoryStage === 'dispatch'
   );
   const completedQueue = productionOrders.filter(o => 
-    o.factoryStage === 'completed' || o.orderStatus === 'completed'
+    isOrderCancelled(o) || o.factoryStage === 'completed' || o.orderStatus === 'completed'
   );
 
   // Pipeline Distribution Cards (Exact Sales Rep CRM aesthetic)
@@ -316,7 +317,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     { id: 'qc_inspection', label: '5. QC Check', count: qcQueue.length },
     { id: 'packing', label: '6. Packing', count: packingQueue.length },
     { id: 'dispatch', label: '7. Delivery / Dispatch', count: dispatchQueue.length },
-    { id: 'completed', label: '8. Completed ✓', count: completedQueue.length },
+    { id: 'completed', label: '8. Completed / Cancelled', count: completedQueue.length },
     { id: 'all', label: 'All Orders', count: productionOrders.length }
   ];
 
@@ -327,7 +328,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     { id: 'ready_stock', label: '3. Material Requests & Issues', icon: Boxes, badge: (materialReqQueue.length + materialIssuedQueue.length) || undefined },
     { id: 'qc_queue', label: '4. QC Inspection', icon: ShieldCheck, badge: qcQueue.length || undefined },
     { id: 'packing_dispatch', label: '5. Packing & Dispatch', icon: Truck, badge: (packingQueue.length + dispatchQueue.length) || undefined },
-    { id: 'completed', label: '6. Completed Orders', icon: CheckCircle2, badge: completedQueue.length },
+    { id: 'completed', label: '6. Completed / Cancelled', icon: CheckCircle2, badge: completedQueue.length },
     { id: 'all_orders', label: '7. All Production Orders', icon: Layers, badge: productionOrders.length }
   ];
 
@@ -347,19 +348,19 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     // Nav Tab routing
     if (activeNavTab === 'new_orders') {
-      return (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order') && !order.readyStockQty && !order.materialRequestedQty;
+      return !isOrderCancelled(order) && (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order') && !order.readyStockQty && !order.materialRequestedQty;
     }
     if (activeNavTab === 'ready_stock') {
-      return order.factoryStage === 'material_requested' || order.factoryStage === 'material_issued';
+      return !isOrderCancelled(order) && (order.factoryStage === 'material_requested' || order.factoryStage === 'material_issued');
     }
     if (activeNavTab === 'qc_queue') {
-      return order.factoryStage === 'qc_inspection';
+      return !isOrderCancelled(order) && order.factoryStage === 'qc_inspection';
     }
     if (activeNavTab === 'packing_dispatch') {
-      return order.factoryStage === 'packing' || order.factoryStage === 'dispatch';
+      return !isOrderCancelled(order) && (order.factoryStage === 'packing' || order.factoryStage === 'dispatch');
     }
     if (activeNavTab === 'completed') {
-      return order.factoryStage === 'completed' || order.orderStatus === 'completed';
+      return isOrderCancelled(order) || order.factoryStage === 'completed' || order.orderStatus === 'completed';
     }
     if (activeNavTab === 'all_orders') {
       return true;
@@ -367,6 +368,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
     // Default: 'production_line' view with stage tabs
     if (activeStage === 'all') return true;
+    if (activeStage === 'completed') return isOrderCancelled(order) || order.factoryStage === 'completed' || order.orderStatus === 'completed';
+    if (isOrderCancelled(order)) return false;
     if (activeStage === 'stock_check') return (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order') && !order.readyStockQty && !order.materialRequestedQty;
     return order.factoryStage === activeStage;
   });
@@ -793,7 +796,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {filteredOrders.map((order) => {
+              {filteredOrders.map((order, orderIndex) => {
                 const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
                 const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
                 const orderedQty = activeItems.length > 0 
@@ -810,7 +813,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 const isOrderCompleted = perfInfo.isCompleted;
 
                 return (
-                  <div key={order.id} id={`order-card-${order.id}`} className={`${order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : 'bg-white'} p-2 sm:p-4 md:p-6 transition-colors relative border-b border-slate-100 overflow-hidden rounded-2xl`}>
+                  <div key={order.id} id={`order-card-${order.id}`} className={`${order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative border-b overflow-hidden rounded-2xl`}>
                     {/* Urgency Overlapping Stamp (Only for active running orders) */}
                     {!isOrderCompleted && (
                       <UrgentStamp isEmergency={uInfo.isEmergency} isTodayUrgent={uInfo.isTodayUrgent} remainingDays={uInfo.remainingDays} />

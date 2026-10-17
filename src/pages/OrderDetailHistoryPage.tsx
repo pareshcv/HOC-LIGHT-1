@@ -7,6 +7,7 @@ import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAc
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
 import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
+import { isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -319,6 +320,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const uInfo = getOrderUrgencyInfo(order);
   const perfInfo = getCompletedOrderPerformanceInfo(order);
   const isOrderCompleted = perfInfo.isCompleted;
+  const isCancelled = isOrderCancelled(order);
 
   // Pipeline milestone steps (10 Progression Stages in exact sequence)
   const milestones = [
@@ -379,6 +381,13 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
       active: order.factoryStage === 'dispatch'
     }
   ];
+  if (isCancelled) {
+    milestones.forEach(milestone => {
+      milestone.done = false;
+      milestone.active = false;
+    });
+    milestones[milestones.length - 1].label = '10. CANCELLED';
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
@@ -1106,23 +1115,23 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <div key={m.key} className="flex items-center flex-1 last:flex-none">
                   <div className="flex flex-col items-center">
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
-                      m.done 
+                      isCancelled ? 'bg-rose-600 text-white shadow-md' : m.done 
                         ? 'bg-emerald-600 text-white shadow-md' 
                         : m.active 
                         ? 'bg-amber-500 text-slate-950 animate-pulse' 
                         : 'bg-slate-100 text-slate-400 border border-slate-200'
                     }`}>
-                      {m.done ? <Check className="w-4 h-4 stroke-[3]" /> : idx + 1}
+                      {isCancelled && idx === milestones.length - 1 ? <X className="w-4 h-4 stroke-[3]" /> : m.done ? <Check className="w-4 h-4 stroke-[3]" /> : idx + 1}
                     </div>
                     <span className={`text-[11px] font-bold mt-1 text-center whitespace-nowrap ${
-                      m.done ? 'text-emerald-700' : m.active ? 'text-amber-700' : 'text-slate-400'
+                      isCancelled ? 'text-rose-700' : m.done ? 'text-emerald-700' : m.active ? 'text-amber-700' : 'text-slate-400'
                     }`}>
                       {m.label}
                     </span>
                   </div>
                   {idx < milestones.length - 1 && (
                     <div className={`flex-1 h-0.5 mx-2 ${
-                      m.done ? 'bg-emerald-500' : 'bg-slate-200'
+                      isCancelled ? 'bg-rose-400' : m.done ? 'bg-emerald-500' : 'bg-slate-200'
                     }`} />
                   )}
                 </div>
@@ -1192,7 +1201,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                     >
                       <td className="p-3 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
                       <td className={`p-3 font-mono font-bold ${isRej ? 'text-slate-400' : 'text-amber-800'} break-words`}>
-                        {it.modelNumber}
+                        {String(it.modelNumber || '').toUpperCase() === 'HOC-DIRECT' || (it.isCustom && String(it.modelNumber || '').toUpperCase() === 'CUSTOM')
+                          ? String(it.productName || it.description || (it as any).customName || 'Custom Item').trim().split(/\s+/)[0]
+                          : it.modelNumber}
                       </td>
                       <td className="p-3 font-medium break-words whitespace-normal leading-snug">
                         <span className="block text-slate-900">{it.productName}</span>

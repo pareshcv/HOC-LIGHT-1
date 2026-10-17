@@ -682,10 +682,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
         const desc = r.description.trim();
         return {
           productName: desc,
-          modelNumber: 'HOC-DIRECT',
+          modelNumber: 'Custom',
+          customName: desc,
           variant: `${supplyType} · ${desc}`,
+          description: desc,
           supplyType: supplyType,
           itemType: supplyType,
+          isCustom: true,
           quantity: parsedQty,
           unit: r.unit?.trim() || 'PCS',
           quotedPrice: showQuotedPrices && r.quotedPrice?.trim() ? r.quotedPrice.trim() : undefined,
@@ -1150,7 +1153,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 </div>
 
                 {/* Rows List */}
-                <div className="space-y-2 lg:space-y-0 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-slate-50 lg:divide-y lg:divide-slate-200 lg:overflow-hidden">
+                <div className="relative space-y-2 lg:space-y-0 lg:rounded-xl lg:border lg:border-slate-200 lg:bg-slate-50 lg:divide-y lg:divide-slate-200 lg:overflow-visible">
                   {orderRows.map((row, idx) => (
                     <div 
                       key={row.id}

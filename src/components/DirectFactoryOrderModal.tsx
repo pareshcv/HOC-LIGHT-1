@@ -271,8 +271,13 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         salesRepMobile: salesRepUser?.mobile || '',
         items: validItems.map(it => ({
           productName: it.productName.trim(),
-          modelNumber: 'HOC-DIRECT',
+          modelNumber: 'Custom',
+          customName: it.productName.trim(),
+          description: it.productName.trim(),
           variant: it.productName.trim(),
+          supplyType: 'Finish',
+          itemType: 'Finish',
+          isCustom: true,
           quantity: Number(it.quantity),
           unit: it.unit || 'PCS'
         })),
