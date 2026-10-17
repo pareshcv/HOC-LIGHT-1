@@ -22,7 +22,7 @@ import { OrderRecord } from '../types';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
-import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
+import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 
 export interface UniversalOrderSearchPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -226,7 +226,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
     if (s === 'qc_packing' || s === 'testing') {
       return { label: 'QC & TESTING', bg: 'bg-purple-100 text-purple-900 border-purple-300' };
     }
-    if (s === 'cancelled' || s === 'rejected') {
+    if (isOrderCancelled(order) || s === 'rejected') {
       return { label: 'CANCELLED', bg: 'bg-rose-100 text-rose-900 border-rose-300' };
     }
     return { label: 'CONFIRMED / NEW', bg: 'bg-amber-100 text-amber-900 border-amber-300' };
