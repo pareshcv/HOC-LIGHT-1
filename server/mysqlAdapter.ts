@@ -774,10 +774,11 @@ async function saveToMySQLNow(key: string, value: any): Promise<boolean> {
     // stale request payload can therefore never put a deleted account back.
     if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
       const db = payloadToStore as any;
-      const [sqlDeletedCustomers, sqlDeletedMembers, sqlDeletedSalesReps] = await Promise.all([
+      const [sqlDeletedCustomers, sqlDeletedMembers, sqlDeletedSalesReps, sqlDeletedOrders] = await Promise.all([
         getDeletedRecordIds('customer'),
         getDeletedRecordIds('member'),
-        getDeletedRecordIds('sales_rep')
+        getDeletedRecordIds('sales_rep'),
+        getDeletedRecordIds('order')
       ]);
       const deletedCustomerIds = new Set<string>([
         ...sqlDeletedCustomers,
@@ -791,15 +792,21 @@ async function saveToMySQLNow(key: string, value: any): Promise<boolean> {
         ...sqlDeletedSalesReps,
         ...(Array.isArray(db.deletedSalesRepIds) ? db.deletedSalesRepIds.map((id: unknown) => String(id).trim()).filter(Boolean) : [])
       ]);
+      const deletedOrderIds = new Set<string>([
+        ...sqlDeletedOrders,
+        ...(Array.isArray(db.deletedOrderIds) ? db.deletedOrderIds.map((id: unknown) => String(id).trim()).filter(Boolean) : [])
+      ]);
 
       payloadToStore = {
         ...db,
+        orders: (Array.isArray(db.orders) ? db.orders : []).filter((order: any) => !deletedOrderIds.has(String(order?.id || '').trim())),
         customers: filterDeletedCustomerRecords(Array.isArray(db.customers) ? db.customers : [], deletedCustomerIds),
         members: filterDeletedRecords(Array.isArray(db.members) ? db.members : [], deletedMemberIds),
         salesReps: filterDeletedRecords(Array.isArray(db.salesReps) ? db.salesReps : [], deletedSalesRepIds),
         deletedCustomerIds: Array.from(deletedCustomerIds),
         deletedMemberIds: Array.from(deletedMemberIds),
-        deletedSalesRepIds: Array.from(deletedSalesRepIds)
+        deletedSalesRepIds: Array.from(deletedSalesRepIds),
+        deletedOrderIds: Array.from(deletedOrderIds)
       };
 
       // Persist account tombstones and remove stale relational rows before the
@@ -814,6 +821,11 @@ async function saveToMySQLNow(key: string, value: any): Promise<boolean> {
       }
       for (const id of deletedSalesRepIds) {
         await currentPool.execute("INSERT INTO deleted_records (id, entity_type) VALUES (?, 'sales_rep') ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP", [id]);
+      }
+      for (const id of deletedOrderIds) {
+        await currentPool.execute('DELETE FROM order_items WHERE order_id = ?', [id]);
+        await currentPool.execute('DELETE FROM orders WHERE id = ?', [id]);
+        await currentPool.execute("INSERT INTO deleted_records (id, entity_type) VALUES (?, 'order') ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP", [id]);
       }
     }
 
@@ -874,7 +886,7 @@ export async function syncSingleProductToMySQL(p: any): Promise<boolean> {
   }
 }
 
-export async function markRecordAsDeleted(id: string, entityType: 'product' | 'enquiry'): Promise<boolean> {
+export async function markRecordAsDeleted(id: string, entityType: 'product' | 'enquiry' | 'order'): Promise<boolean> {
   const currentPool = await initMySQLPool();
   if (!currentPool || !id) return false;
   try {
@@ -883,6 +895,9 @@ export async function markRecordAsDeleted(id: string, entityType: 'product' | 'e
       await currentPool.execute(`DELETE FROM products WHERE id = ?`, [cleanId]);
     } else if (entityType === 'enquiry') {
       await currentPool.execute(`DELETE FROM enquiries WHERE id = ?`, [cleanId]);
+    } else if (entityType === 'order') {
+      await currentPool.execute(`DELETE FROM order_items WHERE order_id = ?`, [cleanId]);
+      await currentPool.execute(`DELETE FROM orders WHERE id = ?`, [cleanId]);
     }
     await currentPool.execute(
       `INSERT INTO deleted_records (id, entity_type) VALUES (?, ?) ON DUPLICATE KEY UPDATE deleted_at = CURRENT_TIMESTAMP`,
@@ -907,7 +922,7 @@ export async function unmarkRecordAsDeleted(id: string): Promise<boolean> {
   }
 }
 
-export async function getDeletedRecordIds(entityType?: 'product' | 'enquiry' | 'customer' | 'member' | 'sales_rep'): Promise<Set<string>> {
+export async function getDeletedRecordIds(entityType?: 'product' | 'enquiry' | 'customer' | 'member' | 'sales_rep' | 'order'): Promise<Set<string>> {
   const deletedSet = new Set<string>();
   const currentPool = await initMySQLPool();
   if (!currentPool) return deletedSet;
@@ -1226,6 +1241,10 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       ...(Array.isArray(baseDb.deletedSalesRepIds) ? baseDb.deletedSalesRepIds.map((id: unknown) => String(id).trim()) : []),
       ...await getDeletedRecordIds('sales_rep')
     ]);
+    const deletedOrderIds = new Set<string>([
+      ...(Array.isArray(baseDb.deletedOrderIds) ? baseDb.deletedOrderIds.map((id: unknown) => String(id).trim()).filter(Boolean) : []),
+      ...await getDeletedRecordIds('order')
+    ]);
 
     // 2. Load relational tables. Each row's data_json is written by the CRUD
     // persistence path and is the latest per-record state. This matters when a
@@ -1401,7 +1420,10 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
     }
     const mergedEnquiries = Array.from(mergedEnquiriesMap.values());
 
-    const mergedOrders = mergeRelationalRecords(baseDb.orders, relationalOrders, snapshotMissing);
+    const mergedOrders = filterDeletedRecords(
+      mergeRelationalRecords(baseDb.orders, relationalOrders, snapshotMissing),
+      deletedOrderIds
+    );
     for (const order of mergedOrders) {
       if ((!Array.isArray(order.items) || order.items.length === 0) && relationalOrderItems.has(String(order.id))) {
         order.items = relationalOrderItems.get(String(order.id));
@@ -1428,6 +1450,7 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       deletedCustomerIds: Array.from(deletedCustomerIds),
       deletedMemberIds: Array.from(deletedMemberIds),
       deletedSalesRepIds: Array.from(deletedSalesRepIds),
+      deletedOrderIds: Array.from(deletedOrderIds),
       // Newer existing setting values are stored in this table on every save.
       settings: mergeRelationalSettings(baseDb.settings, relationalSettings, snapshotMissing),
       reviews: baseDb.reviews || [],
