@@ -44,7 +44,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     state: 'Gujarat',
     pincode: '',
     gstNumber: '',
-    businessType: 'Retailer / Dealer',
+    businessType: '',
     password: '',
     referenceId: currentRep?.mobile || '',
     photoUrl: ''
@@ -96,7 +96,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
       const waText = encodeURIComponent(
         `*Lacto Enterprise & HOC Lighting - Official B2B Trade Portal*\n` +
         `----------------------------------------\n` +
-        `Hello *${data.customer.shopName}* (${data.customer.fullName}),\n` +
+        `Hello *${data.customer.shopName}*${data.customer.fullName ? ` (${data.customer.fullName})` : ''},\n` +
         `Your official B2B trade account has been activated.\n\n` +
         `👤 *Login ID / Mobile:* ${data.customer.mobile}\n` +
         `🔑 *Login Password:* ${plainPassword}\n` +
@@ -129,7 +129,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     if (!createdData) return;
     const text = [
       `*Lacto Enterprise & HOC Lighting - B2B Customer Account*`,
-      `Hello ${createdData.customer.shopName} (${createdData.customer.fullName}),`,
+      `Hello ${createdData.customer.shopName}${createdData.customer.fullName ? ` (${createdData.customer.fullName})` : ''},`,
       `Your official B2B trade account has been activated.`,
       ``,
       `🌐 *Website Link:* ${window.location.origin}`,
@@ -203,7 +203,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                   />
                   <div>
                     <h5 className="font-extrabold text-slate-900 text-sm">{createdData.customer.shopName}</h5>
-                    <p className="text-[11px] text-slate-500">Contact: {createdData.customer.fullName}</p>
+                    {createdData.customer.fullName && <p className="text-[11px] text-slate-500">Contact: {createdData.customer.fullName}</p>}
                   </div>
                 </div>
                 <div className="flex items-center justify-between pb-2 border-b border-slate-200">
@@ -215,6 +215,10 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                   <span className="font-mono font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
                     {createdData.plainPassword}
                   </span>
+                </div>
+                <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                  <span className="font-bold text-slate-700">Customer / Shop ID:</span>
+                  <span className="font-mono font-bold text-slate-800">{createdData.customer.id}</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-700">Sales Rep Reference ID:</span>
@@ -260,7 +264,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                       state: 'Gujarat',
                       pincode: '',
                       gstNumber: '',
-                      businessType: 'Retailer / Dealer',
+                      businessType: '',
                       password: '',
                       referenceId: currentRep?.mobile || '',
                       photoUrl: ''
@@ -323,11 +327,10 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
 
                 <div>
                   <label className="font-bold text-slate-700 block mb-1">
-                    Customer Full Name *
+                    Customer Full Name (Optional)
                   </label>
                   <input
                     type="text"
-                    required
                     placeholder="e.g. Bhavesh Patel"
                     value={formData.fullName}
                     onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
@@ -438,12 +441,14 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
               {/* 4. Business Type & GST */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Business Type</label>
+                  <label className="font-semibold text-slate-700 block mb-1">Business Type *</label>
                   <select
+                    required
                     value={formData.businessType}
                     onChange={(e) => setFormData({ ...formData, businessType: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none bg-white font-medium"
                   >
+                    <option value="" disabled>Select business type *</option>
                     <option value="Retailer / Dealer">Lighting Retailer / Dealer</option>
                     <option value="Electrical Contractor">Electrical Contractor</option>
                     <option value="Architect / Interior Designer">Architect / Interior Designer</option>
