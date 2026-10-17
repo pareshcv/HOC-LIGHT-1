@@ -1,3 +1,5 @@
+import { isSixteenByNine } from '../src/utils/lightingSimulator';
+
 export interface ValidatedSceneImage {
   mime: 'image/jpeg' | 'image/png' | 'image/webp';
   width: number;
@@ -71,8 +73,8 @@ export function validateSceneImageDataUrl(dataUrl: unknown): ValidatedSceneImage
   const detected = formats.find(format => format.dimensions);
   if (!detected || detected.mime !== declaredMime || !detected.dimensions) throw new Error('The file data does not match its declared image format.');
   const { width, height } = detected.dimensions;
-  if (width < 640 || height < 360 || Math.abs(width / height - 16 / 9) >= 0.01) {
-    throw new Error(`Scene photos must be 16:9 landscape images (minimum 640×360); received ${width}×${height}.`);
+  if (!isSixteenByNine(width, height)) {
+    throw new Error(`Scene photos must have a 16:9 landscape ratio; received ${width}×${height}. No minimum resolution is required.`);
   }
   return { mime: detected.mime, width, height, buffer };
 }
