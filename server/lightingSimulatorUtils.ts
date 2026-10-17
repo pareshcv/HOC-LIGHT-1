@@ -1,4 +1,17 @@
-import { isSixteenByNine } from '../src/utils/lightingSimulator';
+import { isSixteenByNine, LIGHTING_SCENES } from '../src/utils/lightingSimulator';
+
+/** Apply the same scene completeness and 16:9 rules to database rows before
+ * publishing and before returning published simulators to the homepage. */
+export function hasEightValidSimulatorScenes(sceneRows: any[]): boolean {
+  if (!Array.isArray(sceneRows) || sceneRows.length !== LIGHTING_SCENES.length) return false;
+  return LIGHTING_SCENES.every(definition => {
+    const row = sceneRows.find(scene => Number(scene.scene_number) === definition.sceneNumber);
+    return Boolean(row && Number(row.track_on) === Number(definition.trackOn) &&
+      Number(row.cob_on) === Number(definition.cobOn) && Number(row.strip_on) === Number(definition.stripOn) &&
+      row.image_url && ['image/jpeg', 'image/png', 'image/webp'].includes(String(row.image_mime)) &&
+      isSixteenByNine(Number(row.image_width), Number(row.image_height)));
+  });
+}
 
 export interface ValidatedSceneImage {
   mime: 'image/jpeg' | 'image/png' | 'image/webp';
