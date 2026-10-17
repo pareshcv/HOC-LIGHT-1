@@ -1,6 +1,6 @@
 import React, { ChangeEvent, useEffect, useMemo, useState } from 'react';
 import { Archive, ArrowDown, ArrowUp, Copy, Eye, EyeOff, ImagePlus, LoaderCircle, Plus, Save, Volume2 } from 'lucide-react';
-import { getLightingSceneNumber, LIGHTING_SCENES, LightingSimulatorRecord } from '../../utils/lightingSimulator';
+import { getLightingSceneNumber, isSixteenByNine, LIGHTING_SCENES, LightingSimulatorRecord } from '../../utils/lightingSimulator';
 
 const authHeaders = () => ({
   'Content-Type': 'application/json',
@@ -29,8 +29,8 @@ async function readAndValidateImage(file: File): Promise<string> {
     image.onerror = () => reject(new Error('This is not a valid image file.'));
     image.src = dataUrl;
   });
-  if (dimensions.width < 640 || dimensions.height < 360 || Math.abs(dimensions.width / dimensions.height - 16 / 9) >= 0.01) {
-    throw new Error(`The image must be 16:9 and at least 640×360. Received: ${dimensions.width}×${dimensions.height}.`);
+  if (!isSixteenByNine(dimensions.width, dimensions.height)) {
+    throw new Error(`The image must have a 16:9 landscape ratio. Received: ${dimensions.width}×${dimensions.height}. No minimum resolution is required.`);
   }
   return dataUrl;
 }
@@ -175,7 +175,7 @@ export const AdminLightingSimulatorTab: React.FC = () => {
             <label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={Boolean(draft.clickSound)} onChange={event => setDraft(current => ({ ...current, clickSound: event.target.checked }))} className="h-4 w-4 accent-amber-500" /><Volume2 className="h-4 w-4" /> Optional switch click sound</label>
             <div className="flex flex-wrap gap-2"><button type="button" onClick={() => void saveDraft()} disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-700 disabled:opacity-50"><Save className="h-4 w-4" /> Save draft</button><button type="button" onClick={() => void setPublished(!selected.isPublished)} disabled={busy || selected.isArchived} className={`rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-50 ${selected.isPublished ? 'border border-slate-300 text-slate-700 hover:bg-slate-50' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}>{selected.isPublished ? 'Unpublish' : 'Publish'}</button><button type="button" onClick={() => void archive()} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50"><Archive className="h-4 w-4" /> Archive</button></div>
 
-            <section className="border-t border-slate-200 pt-5"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-slate-900">Eight scene photos</h3><p className="text-xs text-slate-500">JPG / PNG / WebP · 16:9 · minimum 640×360 · maximum 10 MB · no crop/stretch</p></div><span className="text-xs font-bold text-slate-600">{selected.scenes.filter(item => item.imageUrl && item.imageWidth >= 640 && Math.abs(item.imageWidth / item.imageHeight - 16 / 9) < 0.01).length}/8 ready</span></div>
+            <section className="border-t border-slate-200 pt-5"><div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-slate-900">Eight scene photos</h3><p className="text-xs text-slate-500">JPG / PNG / WebP · 16:9 · any resolution · file size up to 10 MB · no crop/stretch</p></div><span className="text-xs font-bold text-slate-600">{selected.scenes.filter(item => item.imageUrl && isSixteenByNine(item.imageWidth, item.imageHeight)).length}/8 ready</span></div>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{LIGHTING_SCENES.map(mapping => { const image = selected.scenes.find(item => item.sceneNumber === mapping.sceneNumber); const isActive = previewScene === mapping.sceneNumber; return <article key={mapping.sceneNumber} className={`overflow-hidden rounded-xl border ${isActive ? 'border-amber-400 ring-2 ring-amber-100' : 'border-slate-200'}`}><button type="button" onClick={() => { setPreviewLights({ track: mapping.trackOn, cob: mapping.cobOn, strip: mapping.stripOn }); setPreviewScene(mapping.sceneNumber); }} className="block w-full text-left"><div className="relative aspect-video bg-slate-100">{image?.imageUrl ? <img src={image.imageUrl} alt={`${selected.name}, scene ${mapping.sceneNumber}`} className="h-full w-full object-contain" /> : <div className="flex h-full items-center justify-center text-slate-400"><ImagePlus className="h-7 w-7" /></div>}<span className="absolute bottom-1.5 left-1.5 rounded bg-slate-950/80 px-2 py-1 text-[10px] font-bold text-white">Scene {mapping.sceneNumber}</span></div><div className="p-2 text-[10px] text-slate-600">Track {mapping.trackOn ? 'ON' : 'OFF'} · COB {mapping.cobOn ? 'ON' : 'OFF'} · Strip {mapping.stripOn ? 'ON' : 'OFF'}</div></button><label className="flex cursor-pointer items-center justify-center gap-1 border-t px-2 py-2 text-xs font-bold text-amber-800 hover:bg-amber-50">{busyScene === mapping.sceneNumber ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}{image?.imageUrl ? 'Replace photo' : 'Upload photo'}<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={busyScene !== null} onChange={event => void uploadScene(event, mapping.sceneNumber)} /></label></article>; })}</div>
             </section>
 
