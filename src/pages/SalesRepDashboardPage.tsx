@@ -1191,7 +1191,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setEditShopName(cust.shopName || '');
     setEditFullName(cust.fullName || '');
     setEditMobile(cust.mobile || '');
-    setEditEmail(cust.email || '');
+    const existingEmail = String(cust.email || '').trim();
+    const generatedEmail = `${String(cust.mobile || '').trim()}@hocclient.in`;
+    // Older records may contain the former mobile-derived placeholder address.
+    setEditEmail(existingEmail.toLowerCase() === generatedEmail.toLowerCase() ? '' : existingEmail);
     setEditCity(cust.city || '');
     setEditAddress(cust.address || '');
     setEditArea(cust.area || '');
@@ -3949,11 +3952,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Shop / Firm Name *</label>
-                  <input type="text" required value={editShopName} onChange={(e) => setEditShopName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" placeholder="e.g. Maruti Electricals" />
+                  <input type="text" required value={editShopName} onChange={(e) => setEditShopName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"  />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Customer Full Name (Optional)</label>
-                  <input type="text" value={editFullName} onChange={(e) => setEditFullName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" placeholder="Optional — add customer name later" />
+                  <input type="text" value={editFullName} onChange={(e) => setEditFullName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"  />
                 </div>
               </div>
 
@@ -3969,7 +3972,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     value={editMobile}
                     onChange={(e) => setEditMobile(e.target.value.replace(/[^0-9]/g, ''))}
                     className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono font-bold"
-                    placeholder="9825012345"
+                    
                   />
                 </div>
                 <div>
@@ -3977,7 +3980,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   <input
                     type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)}
                     className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
-                    placeholder="shop@example.com"
+                    
                   />
                 </div>
               </div>
@@ -3987,26 +3990,26 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <textarea
                   rows={2} required value={editAddress} onChange={(e) => setEditAddress(e.target.value)}
                   className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold"
-                  placeholder="Shop No., Complex, Road"
+                  
                 />
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">City *</label>
-                  <input type="text" required value={editCity} onChange={(e) => setEditCity(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" placeholder="Surat" />
+                  <input type="text" required value={editCity} onChange={(e) => setEditCity(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Area / Landmark</label>
-                  <input type="text" value={editArea} onChange={(e) => setEditArea(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" placeholder="Varachha" />
+                  <input type="text" value={editArea} onChange={(e) => setEditArea(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">State</label>
-                  <input type="text" value={editState} onChange={(e) => setEditState(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" placeholder="Gujarat" />
+                  <input type="text" value={editState} onChange={(e) => setEditState(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"  />
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Pincode</label>
-                  <input type="text" maxLength={6} value={editPincode} onChange={(e) => setEditPincode(e.target.value.replace(/[^0-9]/g, ''))} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" placeholder="395006" />
+                  <input type="text" maxLength={6} value={editPincode} onChange={(e) => setEditPincode(e.target.value.replace(/[^0-9]/g, ''))} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono"  />
                 </div>
               </div>
 
@@ -4024,13 +4027,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">GST Number (Optional)</label>
-                  <input type="text" value={editGstNumber} onChange={(e) => setEditGstNumber(e.target.value.toUpperCase())} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" placeholder="24AAAAA0000A1Z5" />
+                  <input type="text" value={editGstNumber} onChange={(e) => setEditGstNumber(e.target.value.toUpperCase())} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono"  />
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Customer Password (Optional — leave blank to keep current password)</label>
-                <input type="text" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" placeholder="Enter a new portal password only if changing it" />
+                <input type="text" value={editPassword} onChange={(e) => setEditPassword(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono"  />
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
