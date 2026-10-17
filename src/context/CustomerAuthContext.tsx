@@ -414,7 +414,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         localStorage.setItem('hoc_member_user', JSON.stringify(member));
         localStorage.setItem('hoc_member_role', 'MAIN_ADMIN');
         window.location.hash = '#admin';
-      } else if (mRole === 'SALES_REPRESENTATIVE') {
+      } else if (mRole === 'SALES_REPRESENTATIVE' || mRole === 'SALES_HEAD') {
         const repData: SalesRepresentative = {
           ...(rep || {}),
           id: rep?.id || member.id,
@@ -429,13 +429,13 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         };
         setSalesRepUser(repData);
         setMemberUser(member);
-        setMemberRole('SALES_REPRESENTATIVE');
+        setMemberRole(mRole);
         localStorage.setItem('hoc_rep_token', token);
         localStorage.setItem('hoc_rep_user', JSON.stringify(repData));
         localStorage.setItem('hoc_member_token', token);
         localStorage.setItem('hoc_member_user', JSON.stringify(member));
-        localStorage.setItem('hoc_member_role', 'SALES_REPRESENTATIVE');
-        window.location.hash = '#rep-dashboard';
+        localStorage.setItem('hoc_member_role', mRole);
+        window.location.hash = mRole === 'SALES_HEAD' ? '#sales-head-dashboard' : '#rep-dashboard';
       } else if (mRole === 'FACTORY_MANAGER') {
         setMemberUser(member);
         setMemberRole('FACTORY_MANAGER');
@@ -734,6 +734,12 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         if (data?.member && memberUser && (
           data.member.id === memberUser.id || data.member.memberId === memberUser.memberId
         )) {
+          if (data.member.role && data.member.role !== memberRole) {
+            setMemberRole(data.member.role as MemberRole);
+            safeLocalStorage.setItem('hoc_member_role', data.member.role);
+            if (data.member.role === 'SALES_HEAD') window.location.hash = '#sales-head-dashboard';
+            else if (memberRole === 'SALES_HEAD') window.location.hash = '#rep-dashboard';
+          }
           setMemberUser((current) => {
             if (!current) return current;
             const updated = { ...current, ...data.member } as MemberUser;
@@ -748,7 +754,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         }
 
         const latestRep = data?.salesRep || data?.rep;
-        const latestMemberRep = data?.member?.role === 'SALES_REPRESENTATIVE'
+        const latestMemberRep = (data?.member?.role === 'SALES_REPRESENTATIVE' || data?.member?.role === 'SALES_HEAD')
           ? data.member
           : undefined;
         if (salesRepUser && (latestRep || latestMemberRep)) {
