@@ -17,7 +17,7 @@ export const LightingSimulatorSection: React.FC = () => {
   const [shownScene, setShownScene] = useState(1);
   const [incomingScene, setIncomingScene] = useState<number | null>(null);
   const [fadeIn, setFadeIn] = useState(false);
-  const [desktopCardWidth, setDesktopCardWidth] = useState<number | null>(null);
+  const [desktopCardSize, setDesktopCardSize] = useState<{ width: number; height: number } | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const sceneFrameRef = useRef<HTMLDivElement>(null);
@@ -121,20 +121,25 @@ export const LightingSimulatorSection: React.FC = () => {
       const frame = sceneFrameRef.current;
       if (!section || !card || !frame) return;
       if (!window.matchMedia('(min-width: 768px)').matches) {
-        setDesktopCardWidth(current => current === null ? current : null);
+        setDesktopCardSize(current => current === null ? current : null);
         return;
       }
-      const frameHeight = frame.getBoundingClientRect().height;
+      const cardRect = card.getBoundingClientRect();
+      const frameRect = frame.getBoundingClientRect();
+      const frameHeight = frameRect.height;
       if (frameHeight <= 0) return;
       const image = frame.querySelector('img');
       const ratio = image?.naturalWidth && image.naturalHeight
         ? image.naturalWidth / image.naturalHeight
         : 16 / 9;
-      const cardChrome = card.getBoundingClientRect().width - frame.getBoundingClientRect().width;
+      const cardChromeWidth = cardRect.width - frameRect.width;
+      const cardChromeHeight = cardRect.height - frameRect.height;
       const sectionStyle = window.getComputedStyle(section);
       const availableWidth = section.clientWidth - parseFloat(sectionStyle.paddingLeft) - parseFloat(sectionStyle.paddingRight);
-      const width = Math.min(availableWidth, Math.ceil(frameHeight * ratio + cardChrome));
-      setDesktopCardWidth(current => current === width ? current : width);
+      const frameWidth = Math.min(frameHeight * ratio, Math.max(1, availableWidth - cardChromeWidth));
+      const width = Math.round(frameWidth + cardChromeWidth);
+      const height = Math.round(frameWidth / ratio + cardChromeHeight);
+      setDesktopCardSize(current => current?.width === width && current.height === height ? current : { width, height });
     };
     const section = sectionRef.current;
     const card = cardRef.current;
@@ -159,7 +164,7 @@ export const LightingSimulatorSection: React.FC = () => {
 
   return (
     <section ref={sectionRef} className="w-full px-2 py-2 sm:px-4 sm:py-4 md:box-border md:flex md:justify-center md:h-[calc(100svh-4rem)] md:min-h-0 md:px-3 md:py-1" aria-label="HOC Lighting Simulator">
-      <div ref={cardRef} style={desktopCardWidth ? { width: `${desktopCardWidth}px` } : undefined} className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5">
+      <div ref={cardRef} style={desktopCardSize ? { width: `${desktopCardSize.width}px`, height: `${desktopCardSize.height}px` } : undefined} className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5">
         <div className="flex shrink-0 flex-col gap-2 px-3 pt-2 pb-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-5 sm:pt-2 sm:pb-1">
           <div>
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-amber-700">
