@@ -1198,7 +1198,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setEditState(cust.state || 'Gujarat');
     setEditPincode(cust.pincode || '');
     setEditGstNumber(cust.gstNumber || '');
-    setEditBusinessType(cust.businessType || 'Retailer / Dealer');
+    setEditBusinessType(cust.businessType || '');
     // Blank means keep the current password, matching the optional password field on Add Customer.
     setEditPassword('');
     setEditPhotoUrl(cust.photoUrl || cust.shopLogoUrl || '');
@@ -1208,8 +1208,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const handleSaveCustomerEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCustomer) return;
-    if (!editShopName.trim() || !editFullName.trim() || !editMobile.trim()) {
-      setEditError('Shop name, contact person, and mobile number are required.');
+    if (!editShopName.trim() || !editMobile.trim() || !editAddress.trim() || !editCity.trim() || !editBusinessType.trim()) {
+      setEditError('Shop name, mobile/login ID, shop address, city, and business type are required. Customer full name is optional.');
       return;
     }
     const cleanMobile = editMobile.replace(/[^0-9]/g, '').slice(-10);
@@ -3936,6 +3936,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               {/* Same customer profile fields as Add Customer. The internal record ID stays stable. */}
               <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-slate-800">Assigned Representative: {editingCustomer.assignedSalesRepName || salesRepUser?.name || 'Sales Desk'}</span>
+                <span className="font-mono text-amber-900 font-bold">Customer / Shop ID: {editingCustomer.id}</span>
                 <span className="font-mono text-amber-900 font-bold">Ref ID: +91 {editingCustomer.referenceId || salesRepUser?.mobile || ''}</span>
               </div>
               <PhotoUploadInput
@@ -3951,8 +3952,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   <input type="text" required value={editShopName} onChange={(e) => setEditShopName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" placeholder="e.g. Maruti Electricals" />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Customer Full Name *</label>
-                  <input type="text" required value={editFullName} onChange={(e) => setEditFullName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" placeholder="e.g. Bhavesh Patel" />
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Customer Full Name (Optional)</label>
+                  <input type="text" value={editFullName} onChange={(e) => setEditFullName(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" placeholder="Optional — add customer name later" />
                 </div>
               </div>
 
@@ -4011,8 +4012,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Business Type</label>
-                  <select value={editBusinessType} onChange={(e) => setEditBusinessType(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none bg-white font-medium">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Business Type *</label>
+                  <select required value={editBusinessType} onChange={(e) => setEditBusinessType(e.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none bg-white font-medium">
+                    <option value="" disabled>Select business type *</option>
                     <option value="Retailer / Dealer">Lighting Retailer / Dealer</option>
                     <option value="Electrical Contractor">Electrical Contractor</option>
                     <option value="Architect / Interior Designer">Architect / Interior Designer</option>
