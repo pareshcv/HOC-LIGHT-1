@@ -1,4 +1,6 @@
 import mysql from 'mysql2/promise';
+import { ORDER_ITEM_SUGGESTION_SEED } from './orderItemSuggestionSeed';
+import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, OrderSuggestionType } from './orderItemSuggestionUtils';
 import { filterDeletedCustomerRecords, filterDeletedRecords } from './customerDeletionUtils';
 import {
   cloneSnapshotForPersistence,
@@ -409,6 +411,58 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
       `INSERT IGNORE INTO hoc_lighting_simulator_settings (setting_key, setting_value) VALUES ('master_visible', '0')`
     );
 
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS hoc_order_item_suggestions (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        supply_type VARCHAR(20) NOT NULL,
+        suggestion_value VARCHAR(255) NOT NULL,
+        normalized_value VARCHAR(255) NOT NULL,
+        source VARCHAR(24) NOT NULL DEFAULT 'manual',
+        created_by VARCHAR(255) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_hoc_order_suggestion_type_value (supply_type, normalized_value),
+        INDEX idx_hoc_order_suggestion_search (supply_type, normalized_value)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS hoc_order_item_suggestion_imports (
+        import_key VARCHAR(100) NOT NULL PRIMARY KEY,
+        imported_count INT UNSIGNED NOT NULL DEFAULT 0,
+        imported_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    `);
+
+    // Import the supplied catalogues once. MySQL remains the live source of truth
+    // after this idempotent bootstrap, so later additions are never reseeded over.
+    for (const [supplyType, suggestions] of Object.entries(ORDER_ITEM_SUGGESTION_SEED) as [OrderSuggestionType, readonly string[]][]) {
+      const importKey = `order-suggestions-${supplyType.toLowerCase()}-v1`;
+      const [existingImport]: any = await connection.execute(
+        'SELECT import_key FROM hoc_order_item_suggestion_imports WHERE import_key = ? LIMIT 1',
+        [importKey]
+      );
+      if (existingImport.length) continue;
+
+      const batchSize = 200;
+      for (let offset = 0; offset < suggestions.length; offset += batchSize) {
+        const batch = suggestions.slice(offset, offset + batchSize);
+        const tuples = batch.map(() => '(?, ?, ?, \'catalogue-import\', NULL)').join(', ');
+        const values = batch.flatMap(value => [
+          supplyType,
+          value.slice(0, 255),
+          normalizeOrderSuggestionValue(value).slice(0, 255)
+        ]);
+        await connection.execute(
+          `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, source, created_by) VALUES ${tuples}`,
+          values
+        );
+      }
+      await connection.execute(
+        'INSERT IGNORE INTO hoc_order_item_suggestion_imports (import_key, imported_count) VALUES (?, ?)',
+        [importKey, suggestions.length]
+      );
+      console.log(`[Hostinger MySQL] Imported ${suggestions.length} ${supplyType} order-item suggestions.`);
+    }
+
       connection.release();
       pool = tempPool;
       lastErrorMsg = null;
@@ -446,6 +500,54 @@ export function getMySQLStatusInfo() {
     lastError: lastErrorMsg,
     accessDeniedIp: lastAccessDeniedIp
   };
+}
+
+export async function searchOrderItemSuggestions(supplyTypeValue: unknown, queryValue: unknown): Promise<string[]> {
+  const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
+  const query = normalizeOrderSuggestionValue(queryValue);
+  if (!supplyType || query.length < 2) return [];
+
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is not connected.');
+  const likeQuery = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
+  const prefixQuery = `${query.replace(/[\\%_]/g, '\\$&')}%`;
+  const [rows]: any = await currentPool.execute(
+    `SELECT suggestion_value
+       FROM hoc_order_item_suggestions
+      WHERE supply_type = ? AND normalized_value LIKE ?
+      ORDER BY (normalized_value LIKE ?) DESC, suggestion_value ASC
+      LIMIT 12`,
+    [supplyType, likeQuery, prefixQuery]
+  );
+  return rows.map((row: any) => String(row.suggestion_value || '')).filter(Boolean);
+}
+
+export async function saveOrderItemSuggestions(
+  entries: Array<{ supplyType: unknown; value: unknown }>,
+  source: 'manual' | 'order' = 'manual',
+  createdBy = ''
+): Promise<{ created: number; accepted: number }> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is not connected.');
+
+  const uniqueEntries = new Map<string, { supplyType: OrderSuggestionType; value: string; normalized: string }>();
+  for (const entry of entries) {
+    const supplyType = normalizeOrderSuggestionType(entry?.supplyType);
+    const value = String(entry?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ').slice(0, 255);
+    const normalized = normalizeOrderSuggestionValue(value).slice(0, 255);
+    if (!supplyType || value.length < 2 || !normalized) continue;
+    uniqueEntries.set(`${supplyType}:${normalized}`, { supplyType, value, normalized });
+  }
+  if (!uniqueEntries.size) return { created: 0, accepted: 0 };
+
+  const rows = Array.from(uniqueEntries.values());
+  const tuples = rows.map(() => '(?, ?, ?, ?, ?)').join(', ');
+  const values = rows.flatMap(row => [row.supplyType, row.value, row.normalized, source, createdBy.slice(0, 255) || null]);
+  const [result]: any = await currentPool.execute(
+    `INSERT IGNORE INTO hoc_order_item_suggestions (supply_type, suggestion_value, normalized_value, source, created_by) VALUES ${tuples}`,
+    values
+  );
+  return { created: Number(result?.affectedRows || 0), accepted: rows.length };
 }
 
 // Log admin/member actions into admin_audit_logs table

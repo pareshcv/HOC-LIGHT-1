@@ -10,6 +10,8 @@ import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedCustomerIds, filterDeletedCustomerRecords, addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { mergeRelationalRecords } from '../server/persistenceUtils';
 import { collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
+import { ORDER_ITEM_SUGGESTION_SEED } from '../server/orderItemSuggestionSeed';
+import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue } from '../server/orderItemSuggestionUtils';
 
 interface TestSummary {
   name: string;
@@ -69,6 +71,23 @@ async function runAllTests() {
     assert.strictEqual(safeSettingsValue(logoUrl), '/uploads/hoc_logo.png');
     assert.strictEqual(safeSettingsValue(legacyValue), legacyValue);
     assert.strictEqual(safeSettingsValue(null), '');
+  });
+  test('order-item suggestions normalize supply types and trim/collapse duplicate text safely', () => {
+    assert.strictEqual(normalizeOrderSuggestionType('Finished'), 'Finish');
+    assert.strictEqual(normalizeOrderSuggestionType('skd'), 'SKD');
+    assert.strictEqual(normalizeOrderSuggestionType('HOUSING'), 'Housing');
+    assert.strictEqual(normalizeOrderSuggestionType('unknown'), null);
+    assert.strictEqual(normalizeOrderSuggestionValue('  101   8W RD WH 3K  '), '101 8w rd wh 3k');
+  });
+  test('supplied Finish and Housing catalogues are non-empty and contain no blank or duplicate entries', () => {
+    for (const [type, entries] of Object.entries(ORDER_ITEM_SUGGESTION_SEED)) {
+      assert(entries.length > 0, `${type} catalogue must contain source suggestions`);
+      const normalized = entries.map(normalizeOrderSuggestionValue);
+      assert(normalized.every(Boolean), `${type} catalogue cannot contain blank suggestions`);
+      assert.strictEqual(new Set(normalized).size, normalized.length, `${type} catalogue suggestions must be unique`);
+    }
+    assert.strictEqual(ORDER_ITEM_SUGGESTION_SEED.Finish.length, 1589);
+    assert.strictEqual(ORDER_ITEM_SUGGESTION_SEED.Housing.length, 488);
   });
   test('deleted customer IDs remain tombstoned across JSON and relational merges', () => {
     const deletedIds = addDeletedCustomerIds(['customer-1'], ['customer-2', 'customer-1']);
