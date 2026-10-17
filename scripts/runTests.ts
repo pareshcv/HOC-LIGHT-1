@@ -8,6 +8,7 @@ import {
 } from '../server/uploadStorageUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedCustomerIds, filterDeletedCustomerRecords, addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
+import { mergeRelationalRecords } from '../server/persistenceUtils';
 
 interface TestSummary {
   name: string;
@@ -90,6 +91,21 @@ async function runAllTests() {
     assert.deepStrictEqual(members.map(record => record.id), ['member-live']);
     assert.deepStrictEqual(reps.map(record => record.id), ['rep-live']);
     assert.deepStrictEqual(deletedIds, ['member-1', 'member-2', 'rep-1']);
+  });
+  test('deleted order IDs stay removed when stale JSON and SQL order rows are merged', () => {
+    const deletedOrderIds = new Set(['factory-order-deleted']);
+    const mergedOrders = mergeRelationalRecords(
+      [{ id: 'factory-order-deleted', source: 'snapshot' }, { id: 'order-live', source: 'snapshot' }],
+      [{ id: 'factory-order-deleted', source: 'mysql' }, { id: 'order-live', source: 'mysql' }],
+      false
+    );
+    const visibleOrders = filterDeletedRecords(mergedOrders, deletedOrderIds);
+    assert.deepStrictEqual(visibleOrders.map(order => order.id), ['order-live']);
+
+    const adapterSource = fs.readFileSync(path.join(process.cwd(), 'server', 'mysqlAdapter.ts'), 'utf8');
+    assert(adapterSource.includes("getDeletedRecordIds('order')"), 'Order tombstones must load from MySQL during hydration and save');
+    assert(adapterSource.includes('deletedOrderIds: Array.from(deletedOrderIds)'), 'Order tombstones must remain in the durable snapshot');
+    assert(adapterSource.includes("INSERT INTO deleted_records (id, entity_type) VALUES (?, 'order')"), 'Order tombstones must persist to MySQL');
   });
 
   console.log('▶ SUITE 1: Filesystem & Directory Structure Integrity');
@@ -693,3 +709,4 @@ runAllTests().catch(err => {
   console.error('Fatal error during test run:', err);
   process.exit(1);
 });
+
