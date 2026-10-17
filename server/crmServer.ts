@@ -85,6 +85,7 @@ export interface ExtendedDatabase {
   deletedCustomerIds?: string[];
   deletedMemberIds?: string[];
   deletedSalesRepIds?: string[];
+  deletedOrderIds?: string[];
   comprehensiveLogic?: ComprehensiveCompatibilityLogic;
 }
 
@@ -3007,6 +3008,9 @@ export function createCrmRouter(
         id: rep.id,
         name: member?.name || rep.name,
         employeeId: member?.memberId || rep.employeeId,
+        photoUrl: member?.photoUrl || rep.photoUrl,
+        avatarUrl: member?.avatarUrl || rep.avatarUrl,
+        whatsappNumber: member?.whatsappNumber || rep.whatsappNumber,
         mobile: member?.mobile || rep.mobile,
         email: member?.email || rep.email,
         city: rep.city,
@@ -3034,6 +3038,10 @@ export function createCrmRouter(
         activeFollowUps: (db.enquiries || []).filter((item: any) => ['pending', 'contacted', 'pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(item.status)).length
       },
       salesReps: reps,
+      ownSalesRepId: (db.salesReps || []).find((rep: any) => {
+        const member = findMemberForSalesRep(db, rep);
+        return String(rep.id) === actorRepId || Boolean(actorMember && member?.id === actorMember.id);
+      })?.id || actorRepId,
       customers,
       inquiries: db.enquiries || [],
       orders: db.orders || []
@@ -5089,6 +5097,8 @@ export function createCrmRouter(
     }
 
     const deleted = db.orders.splice(orderIndex, 1)[0];
+    // Durable tombstones prevent stale SQL order rows from reappearing at startup.
+    db.deletedOrderIds = addDeletedRecordIds(db.deletedOrderIds, [String(deleted.id)]);
     logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Order #${id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
     saveDatabase(db);
     return res.json({ success: true, message: `Order #${id} deleted successfully.` });
@@ -8674,7 +8684,7 @@ export function createCrmRouter(
   });
 
   // Admin: Item-by-item Modification of running orders & triggering fullscreen blocking alerts
-  router.put('/admin/orders/:id/modify-items', (req: Request, res: Response) => {
+  router.put('/admin/orders/:id/modify-items', requireRoles('SALES_HEAD', 'SALES_REPRESENTATIVE'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { items, updatedBy } = req.body;
