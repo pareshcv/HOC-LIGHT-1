@@ -350,6 +350,11 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   // Execute Division Routing
   const handleConfirmRouting = async () => {
     if (!routingOrder) return;
+    if (isOrderCancelled(routingOrder)) {
+      setRoutingOrder(null);
+      setFeedbackMsg('This order is cancelled and cannot be routed.');
+      return;
+    }
     setRoutingSubmitting(true);
     setFeedbackMsg('');
 
@@ -713,9 +718,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   )}
 
                   {/* Big CANCELED stamp watermark if order is cancelled */}
-                  {(order.orderStatus === 'cancelled' || order.cancellationStatus === 'APPROVED') && (
+                  {isOrderCancelled(order) && (
                     <div className="absolute top-6 right-6 z-20 pointer-events-none select-none rotate-[-12deg] border-4 border-rose-600/95 bg-rose-50/95 text-rose-700 px-5 py-2 rounded-xl shadow-xl font-black font-mono tracking-widest text-lg sm:text-2xl uppercase">
-                      ❌ CANCELED ORDER
+                      ❌ CANCELLED ORDER
                     </div>
                   )}
 
@@ -877,7 +882,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       />
                     );
 
-                    if (!order.factoryDivision) {
+                    if (!order.factoryDivision && !isOrderCancelled(order)) {
                       return (
                         <>
                           {/* Desktop View: Item matrix on left (slightly smaller flex-1), Where to Send & Reject Order stacked on right */}
@@ -972,7 +977,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         )}
 
                         {/* Running Stage Tag */}
-                        {order.factoryStage && (
+                        {isOrderCancelled(order) ? (
+                          <span className="text-xs font-black uppercase px-2 py-1 rounded-md bg-rose-100 text-rose-800 border border-rose-300">CANCELLED — PROCESSING STOPPED</span>
+                        ) : order.factoryStage && (
                           <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-mono">
                             Stage: <strong className="text-slate-900">{order.factoryStage.replace(/_/g, ' ').toUpperCase()}</strong>
                           </span>
@@ -980,13 +987,13 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
                         {/* Status Tag */}
                         {order.orderStatus && (
-                          <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 tracking-wider">
-                            {getOrderStatusPresentation(order).label}
+                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md tracking-wider ${isOrderCancelled(order) ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}`}>
+                            {isOrderCancelled(order) ? 'CANCELLED' : getOrderStatusPresentation(order).label}
                           </span>
                         )}
                       </div>
 
-                      <button
+                      {!isOrderCancelled(order) && <button
                         type="button"
                         onClick={() => {
                           setRoutingOrder(order);
@@ -997,7 +1004,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       >
                         <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
                         <span>Edit Department / Transfer</span>
-                      </button>
+                      </button>}
                     </div>
                   )}
                 </div>
@@ -1010,7 +1017,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
       {/* MODAL 1: Factory Manager Routing Modal */}
       {/* MODAL 1: Factory Manager Routing Modal */}
-      {routingOrder && (
+      {routingOrder && !isOrderCancelled(routingOrder) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
           <div className="bg-white w-full max-w-lg my-auto max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
             {/* Header */}
