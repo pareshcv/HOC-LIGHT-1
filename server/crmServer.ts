@@ -7314,14 +7314,25 @@ export function createCrmRouter(
       editorRole 
     } = req.body;
 
+    // The customer login ID is the 10-digit mobile number. Validate it before
+    // changing any fields so an invalid or duplicate ID cannot partially save.
+    let cleanMobile: string | undefined;
+    if (mobile !== undefined) {
+      cleanMobile = normalizeMobile(mobile);
+      if (cleanMobile.length !== 10) {
+        return res.status(400).json({ error: 'Please enter a valid 10-digit mobile/login ID.' });
+      }
+      const duplicate = db.customers.find(c => c.id !== customer.id && normalizeMobile(c.mobile) === cleanMobile);
+      if (duplicate) {
+        return res.status(409).json({ error: `Mobile/login ID ${cleanMobile} is already used by ${duplicate.shopName} (${duplicate.fullName}).` });
+      }
+    }
+
     if (fullName) customer.fullName = String(fullName).trim();
     if (shopName) customer.shopName = String(shopName).trim();
-    if (mobile) {
-      const cleanMobile = normalizeMobile(mobile);
-      if (cleanMobile.length === 10) {
-        customer.mobile = cleanMobile;
-        customer.username = cleanMobile;
-      }
+    if (cleanMobile !== undefined) {
+      customer.mobile = cleanMobile;
+      customer.username = cleanMobile;
     }
     if (address !== undefined) customer.address = String(address).trim();
     if (area !== undefined) customer.area = String(area).trim();
