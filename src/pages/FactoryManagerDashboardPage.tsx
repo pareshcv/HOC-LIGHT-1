@@ -342,7 +342,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'running_orders', label: '2. Running Orders', icon: RefreshCw, badge: runningOrders.length > 0 ? runningOrders.length : undefined },
     { id: 'production_line', label: '3. Production Line', icon: Factory, badge: productionLineOrders.length },
     { id: 'skd_line', label: '4. SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
-    { id: 'completed', label: '5. Completed Deliveries', icon: CheckCircle2, badge: completedOrders.length },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: completedOrders.length },
     { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: orders.length },
     { id: 'order_search', label: 'Universal Order Search', icon: Search }
   ];
@@ -613,7 +613,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         {activeNavTab === 'completed' && (
           <div className="flex items-center justify-between border-b border-slate-200/80 pb-2.5">
             <h3 className="text-lg font-bold text-slate-900 tracking-tight">
-              Completed Deliveries & Archive
+              Completed / Cancelled Orders & Archive
             </h3>
             <span className="text-xs font-semibold text-slate-500">
               Total: <strong className="text-slate-900 font-mono">{completedOrders.length}</strong> Finished

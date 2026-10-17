@@ -359,7 +359,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'issued', label: '2. Material Issued', count: allStoreOrders.filter(isStoreIssued).length },
     { id: 'packing', label: '3. Packing (SKD)', count: allStoreOrders.filter(isStorePacking).length },
     { id: 'dispatch', label: '4. Delivery / Dispatch', count: allStoreOrders.filter(isStoreDispatch).length },
-    { id: 'completed', label: '5. Completed ✓', count: allStoreOrders.filter(isStoreCompleted).length },
+    { id: 'completed', label: '5. Completed / Cancelled', count: allStoreOrders.filter(isStoreCompleted).length },
     { id: 'all', label: '6. All Orders', count: allStoreOrders.length }
   ];
 
@@ -369,7 +369,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'issued', label: '2. Material Issued', count: allStoreOrders.filter(isStoreIssued).length, colorClass: 'text-blue-600' },
     { id: 'packing', label: '3. Packing (SKD)', count: allStoreOrders.filter(isStorePacking).length, colorClass: 'text-pink-600' },
     { id: 'dispatch', label: '4. Delivery / Dispatch', count: allStoreOrders.filter(isStoreDispatch).length, colorClass: 'text-rose-600' },
-    { id: 'completed', label: '5. Completed Orders', count: allStoreOrders.filter(isStoreCompleted).length, colorClass: 'text-emerald-600' },
+    { id: 'completed', label: '5. Completed / Cancelled', count: allStoreOrders.filter(isStoreCompleted).length, colorClass: 'text-emerald-600' },
     { id: 'all', label: '6. All Orders', count: allStoreOrders.length, colorClass: 'text-slate-800' }
   ];
 
@@ -379,7 +379,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'issued', label: '2. Material Issued', icon: Layers, badge: allStoreOrders.filter(isStoreIssued).length || undefined },
     { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: allStoreOrders.filter(isStorePacking).length || undefined },
     { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: allStoreOrders.filter(isStoreDispatch).length || undefined },
-    { id: 'completed', label: '5. Completed Orders', icon: CheckCircle2, badge: allStoreOrders.filter(isStoreCompleted).length || undefined },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: allStoreOrders.filter(isStoreCompleted).length || undefined },
     { id: 'all', label: '6. All Orders', icon: Boxes, badge: allStoreOrders.length }
   ];
 
