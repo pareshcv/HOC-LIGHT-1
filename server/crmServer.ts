@@ -33,8 +33,11 @@ import {
 } from '../src/types';
 import { syncDocToFirestore } from './firestoreSync';
 import { 
-  deleteEnquiryFromMySQL
+  deleteEnquiryFromMySQL,
+  searchOrderItemSuggestions,
+  saveOrderItemSuggestions
 } from './mysqlAdapter';
+import { normalizeOrderSuggestionType } from './orderItemSuggestionUtils';
 import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
 
 export interface AppNotificationRecord {
@@ -1426,6 +1429,48 @@ export function createCrmRouter(
     }
     return req.socket.remoteAddress || '127.0.0.1';
   };
+
+  const suggestionRoles: (MemberRole | 'customer' | 'admin')[] = [
+    'SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER',
+    'STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM', 'ACCOUNTING', 'customer'
+  ];
+
+  // Shared, supply-type-specific autocomplete for custom order line descriptions.
+  router.get('/crm/order-item-suggestions', requireRoles(...suggestionRoles), async (req: Request, res: Response) => {
+    const supplyType = normalizeOrderSuggestionType(req.query.supplyType);
+    const query = String(req.query.q || '').trim();
+    if (!supplyType) return res.status(400).json({ error: 'Choose a valid supply type.' });
+    if (query.length < 2) return res.json({ suggestions: [] });
+    try {
+      const suggestions = await searchOrderItemSuggestions(supplyType, query);
+      return res.json({ suggestions });
+    } catch (error: any) {
+      console.error('[Order item suggestions] Search failed:', error?.message || error);
+      return res.status(503).json({ error: 'Suggestions are temporarily unavailable.' });
+    }
+  });
+
+  router.post('/crm/order-item-suggestions', requireRoles(...suggestionRoles), async (req: Request, res: Response) => {
+    const rawEntries = Array.isArray(req.body?.items)
+      ? req.body.items.slice(0, 50)
+      : [{ supplyType: req.body?.supplyType, value: req.body?.value }];
+    const items = rawEntries.map((item: any) => ({
+      supplyType: normalizeOrderSuggestionType(item?.supplyType),
+      value: String(item?.value ?? '').trim()
+    }));
+    if (items.some((item: any) => !item.supplyType || item.value.length > 255)) {
+      return res.status(400).json({ error: 'Each suggestion needs a valid supply type and must be 255 characters or fewer.' });
+    }
+    const source = req.body?.source === 'order' ? 'order' : 'manual';
+    const user = (req as any).user || {};
+    try {
+      const result = await saveOrderItemSuggestions(items, source, String(user.name || user.identifier || user.userId || ''));
+      return res.json({ success: true, ...result });
+    } catch (error: any) {
+      console.error('[Order item suggestions] Save failed:', error?.message || error);
+      return res.status(503).json({ error: 'Suggestion could not be saved. Please try again.' });
+    }
+  });
 
   // ==========================================
   // 1. SALES REPRESENTATIVES & REFERENCE ID
@@ -5097,7 +5142,8 @@ export function createCrmRouter(
     }
 
     const deleted = db.orders.splice(orderIndex, 1)[0];
-    // Durable tombstones prevent stale SQL order rows from reappearing at startup.
+    // Keep a durable tombstone: deleting only from the in-memory snapshot lets
+    // an older relational orders row win again during the next MySQL hydrate.
     db.deletedOrderIds = addDeletedRecordIds(db.deletedOrderIds, [String(deleted.id)]);
     logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Order #${id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
     saveDatabase(db);
