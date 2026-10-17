@@ -7935,7 +7935,7 @@ export function createCrmRouter(
     }
 
     const member = db.members[idx];
-    if (member.memberId === 'admin') {
+    if (member.role === 'MAIN_ADMIN' || member.memberId === 'admin' || member.id === 'member-admin-1') {
       return res.status(403).json({ error: 'Primary Master Admin account cannot be deleted.' });
     }
 
