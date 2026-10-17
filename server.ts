@@ -12,7 +12,7 @@ import { ensureDefaultBrochureExists } from './server/brochureGenerator';
 import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken } from './server/crmServer';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
-import { validateSceneImageDataUrl } from './server/lightingSimulatorUtils';
+import { validateSceneImageDataUrl, hasEightValidSimulatorScenes } from './server/lightingSimulatorUtils';
 import { LIGHTING_SCENES } from './src/utils/lightingSimulator';
 import { 
   pullDatabaseFromFirestore, 
@@ -250,17 +250,7 @@ function simulatorFromRows(row: any, sceneRows: any[]) {
   };
 }
 
-function simulatorHasEightValidScenes(sceneRows: any[]): boolean {
-  if (sceneRows.length !== 8) return false;
-  return LIGHTING_SCENES.every(definition => {
-    const row = sceneRows.find(scene => Number(scene.scene_number) === definition.sceneNumber);
-    return Boolean(row && Number(row.track_on) === Number(definition.trackOn) &&
-      Number(row.cob_on) === Number(definition.cobOn) && Number(row.strip_on) === Number(definition.stripOn) &&
-      row.image_url && ['image/jpeg', 'image/png', 'image/webp'].includes(String(row.image_mime)) &&
-      Number(row.image_width) >= 640 && Number(row.image_height) >= 360 &&
-      Math.abs(Number(row.image_width) / Number(row.image_height) - 16 / 9) < 0.01);
-  });
-}
+
 
 function validSimulatorId(id: string): boolean {
   return /^[a-f0-9-]{36}$/i.test(id);
@@ -291,7 +281,16 @@ app.get('/api/lighting-simulators', async (_req: Request, res: Response) => {
     const visible = String(settingRows?.[0]?.setting_value || '0') === '1';
     if (!visible) return res.json({ success: true, visible: false, simulators: [] });
     const simulators = await getSimulatorRows(pool);
-    const published = simulators.filter((item: any) => item.isPublished && !item.isArchived && simulatorHasEightValidScenes(item.scenes));
+    const published = simulators.filter((item: any) => item.isPublished && !item.isArchived && hasEightValidSimulatorScenes(item.scenes.map((scene: any) => ({
+      scene_number: scene.sceneNumber,
+      track_on: Number(scene.trackOn),
+      cob_on: Number(scene.cobOn),
+      strip_on: Number(scene.stripOn),
+      image_url: scene.imageUrl,
+      image_mime: scene.imageMime,
+      image_width: scene.imageWidth,
+      image_height: scene.imageHeight,
+    }))));
     return res.json({ success: true, visible: true, simulators: published });
   } catch (error: any) {
     console.error('[Lighting Simulator] Public read failed:', error?.message || error);
@@ -433,7 +432,7 @@ app.put('/api/admin/lighting-simulators/:id', requireMainAdminAuth, async (req: 
     if (body.isPublished !== undefined && typeof body.isPublished !== 'boolean') return res.status(400).json({ success: false, error: 'INVALID_PUBLISH_STATE', message: 'isPublished must be true or false.' });
     if (nextPublished) {
       const [scenes]: any = await pool.execute('SELECT * FROM hoc_lighting_simulator_scenes WHERE simulator_id = ? ORDER BY scene_number', [id]);
-      if (!simulatorHasEightValidScenes(scenes || [])) return res.status(400).json({ success: false, error: 'INCOMPLETE_SIMULATOR', message: 'Add eight valid 16:9 scene photos before publishing.' });
+      if (!hasEightValidSimulatorScenes(scenes || [])) return res.status(400).json({ success: false, error: 'INCOMPLETE_SIMULATOR', message: 'Add eight valid 16:9 scene photos before publishing.' });
     }
     const updates: string[] = [];
     const params: any[] = [];
