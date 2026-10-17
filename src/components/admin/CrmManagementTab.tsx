@@ -609,7 +609,7 @@ export const CrmManagementTab: React.FC = () => {
     try {
       const res = await fetch(`/api/customers/${reassignModalCustomer.id}/reassign-rep`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || 'admin_master_session'}` },
         body: JSON.stringify({ newSalesRepId: targetRepId })
       });
       if (res.ok) {
@@ -2203,7 +2203,7 @@ export const CrmManagementTab: React.FC = () => {
               >
                 {salesReps.map(r => (
                   <option key={r.id} value={r.id}>
-                    {r.name} ({r.city}) - Ref ID: {r.mobile}
+                    {r.name} · {r.role === 'SALES_HEAD' ? 'Sales Head' : 'Sales Representative'} ({r.city}) - Ref ID: {r.mobile}
                   </option>
                 ))}
               </select>
