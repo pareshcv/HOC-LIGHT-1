@@ -319,8 +319,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
   const uInfo = getOrderUrgencyInfo(order);
   const perfInfo = getCompletedOrderPerformanceInfo(order);
-  const isOrderCompleted = perfInfo.isCompleted;
   const isCancelled = isOrderCancelled(order);
+  const isOrderCompleted = isCancelled || perfInfo.isCompleted;
 
   // Pipeline milestone steps (10 Progression Stages in exact sequence)
   const milestones = [
@@ -512,7 +512,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </button>
 
               {/* 2. Active / Hold Status Tag */}
-              {order.isHold ? (
+              {isCancelled ? (
+                <span className="w-full px-1.5 sm:px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-black bg-rose-700 text-white border border-rose-800 flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap"><X className="w-3.5 h-3.5"/><span>CANCELLED</span></span>
+              ) : order.isHold ? (
                 <span className="w-full px-1.5 sm:px-3 py-1.5 rounded-lg text-[10px] sm:text-xs font-black bg-rose-600 text-white animate-pulse flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap">
                   <PauseCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>HOLD</span>
@@ -525,13 +527,15 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               )}
 
               {/* 3. Hold Order / Resume Order Button */}
-              {order.isHold ? (
+              {isCancelled ? (
+                <span className="w-full px-1.5 py-1.5 rounded-lg text-[10px] font-black bg-slate-200 text-slate-500 border border-slate-300 flex items-center justify-center text-center">ACTIONS DISABLED</span>
+              ) : order.isHold ? (
                 <button
                   type="button"
                   onClick={() => setIsResumeModalOpen(true)}
-                  disabled={!canHoldOrCancel || isPackingOrDispatchStage}
+                  disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                   className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap ${
-                    !canHoldOrCancel || isPackingOrDispatchStage
+                    !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
                       ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                       : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
                   }`}
@@ -550,9 +554,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsHoldModalOpen(true)}
-                  disabled={!canHoldOrCancel || isPackingOrDispatchStage}
+                  disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                   className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg flex items-center justify-center gap-1 shadow-2xs transition-all whitespace-nowrap ${
-                    !canHoldOrCancel || isPackingOrDispatchStage
+                    !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
                       ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                       : 'bg-amber-500 hover:bg-amber-600 text-slate-950 cursor-pointer'
                   }`}
@@ -573,11 +577,11 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <button
                 type="button"
                 onClick={() => setIsCancelModalOpen(true)}
-                disabled={!canHoldOrCancel || order.orderStatus === 'cancelled' || isPackingOrDispatchStage}
+                disabled={!canHoldOrCancel || isCancelled || isPackingOrDispatchStage}
                 className={`w-full px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg shadow-2xs transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
-                  !canHoldOrCancel || isPackingOrDispatchStage
+                  !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
                     ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
-                    : order.orderStatus === 'cancelled'
+                    : isCancelled
                     ? 'bg-rose-300 border-rose-300 cursor-not-allowed opacity-60 text-white'
                     : 'bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white cursor-pointer'
                 }`}
@@ -586,7 +590,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                     ? 'Cancel rights reserved for Admin and Sales Representative'
                     : isPackingOrDispatchStage
                     ? 'Cancel Order disabled during Packing and Dispatch stages'
-                    : order.orderStatus === 'cancelled'
+                    : isCancelled
                     ? 'Order is already cancelled'
                     : 'Cancel Order'
                 }
@@ -701,7 +705,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 </button>
 
                 {/* Active / Hold Status Tag */}
-                {order.isHold ? (
+                {isCancelled ? (
+                  <span className="px-3 py-1.5 h-8 rounded-lg text-[11px] font-black bg-rose-700 text-white border border-rose-800 flex items-center justify-center gap-1.5 whitespace-nowrap"><X className="w-3.5 h-3.5"/><span>CANCELLED</span></span>
+                ) : order.isHold ? (
                   <span className="px-3 py-1.5 h-8 rounded-lg text-[11px] font-black bg-rose-600 text-white border border-rose-700 animate-pulse flex items-center justify-center gap-1.5 shadow-2xs whitespace-nowrap">
                     <PauseCircle className="w-3.5 h-3.5 shrink-0" />
                     <span>HOLD</span>
@@ -713,12 +719,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   </span>
                 )}
 
-                {order.isHold ? (
+                {isCancelled ? (
+                  <span className="px-3 py-1.5 h-8 text-[11px] font-black rounded-lg bg-slate-200 text-slate-500 border border-slate-300 flex items-center justify-center gap-1.5 whitespace-nowrap"><Lock className="w-3.5 h-3.5"/>ACTIONS DISABLED</span>
+                ) : order.isHold ? (
                   <button
                     onClick={() => setIsResumeModalOpen(true)}
-                    disabled={!canHoldOrCancel || isPackingOrDispatchStage}
+                    disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                     className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg flex items-center justify-center gap-1.5 border transition-all whitespace-nowrap ${
-                      !canHoldOrCancel || isPackingOrDispatchStage
+                      !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
                         ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                         : 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-700 cursor-pointer shadow-2xs'
                     }`}
@@ -736,9 +744,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 ) : (
                   <button
                     onClick={() => setIsHoldModalOpen(true)}
-                    disabled={!canHoldOrCancel || isPackingOrDispatchStage}
+                    disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                     className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg flex items-center justify-center gap-1.5 border transition-all whitespace-nowrap ${
-                      !canHoldOrCancel || isPackingOrDispatchStage
+                      !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
                         ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                         : 'bg-amber-500 hover:bg-amber-600 text-slate-950 border-amber-600 cursor-pointer shadow-2xs'
                     }`}
@@ -758,11 +766,11 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 {/* Cancel Order Button */}
                 <button
                   onClick={() => setIsCancelModalOpen(true)}
-                  disabled={!canHoldOrCancel || order.orderStatus === 'cancelled' || isPackingOrDispatchStage}
+                  disabled={!canHoldOrCancel || isCancelled || isPackingOrDispatchStage}
                   className={`px-3 py-1.5 h-8 text-[11px] font-black rounded-lg shadow-2xs border transition-all flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                    !canHoldOrCancel || isPackingOrDispatchStage
+                    !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
                       ? 'bg-slate-200 border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
-                      : order.orderStatus === 'cancelled'
+                      : isCancelled
                       ? 'bg-rose-300 border-rose-300 cursor-not-allowed opacity-60 text-white'
                       : 'bg-rose-600 border-rose-700 hover:bg-rose-700 active:bg-rose-800 text-white cursor-pointer'
                   }`}
@@ -771,7 +779,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       ? 'Cancel rights reserved for Admin and Sales Representative'
                       : isPackingOrDispatchStage
                       ? 'Cancel Order disabled during Packing and Dispatch stages'
-                      : order.orderStatus === 'cancelled'
+                      : isCancelled
                       ? 'Order is already cancelled'
                       : 'Cancel Order'
                   }
@@ -807,7 +815,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
       <main className="flex-1 max-w-7xl w-full mx-auto px-1.5 py-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         
         {/* HOLD ALERT BANNER */}
-        {order.isHold && (
+        {order.isHold && !isCancelled && (
           <div className="bg-rose-50 border-2 border-rose-300 p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xs">
             <div className="flex items-start gap-3">
               <div className="p-2 bg-rose-100 text-rose-700 rounded-xl shrink-0 mt-0.5">
@@ -829,9 +837,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
               <button
                 onClick={() => setIsResumeModalOpen(true)}
-                disabled={!canHoldOrCancel || isPackingOrDispatchStage}
+                disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                 className={`flex-1 sm:flex-initial px-4 py-2 font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-1.5 transition-all ${
-                  !canHoldOrCancel || isPackingOrDispatchStage
+                  !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
                     ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                     : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
                 }`}
@@ -848,9 +856,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               </button>
               <button
                 onClick={() => setIsCancelModalOpen(true)}
-                disabled={!canHoldOrCancel || isPackingOrDispatchStage}
+                disabled={!canHoldOrCancel || isPackingOrDispatchStage || isCancelled}
                 className={`flex-1 sm:flex-initial px-4 py-2 font-bold text-xs rounded-xl border flex items-center justify-center gap-1.5 transition-all ${
-                  !canHoldOrCancel || isPackingOrDispatchStage
+                  !canHoldOrCancel || isPackingOrDispatchStage || isCancelled
                     ? 'bg-slate-200 border border-slate-300 text-slate-400 cursor-not-allowed opacity-75'
                     : 'bg-rose-100 hover:bg-rose-200 text-rose-800 border-rose-300 cursor-pointer'
                 }`}
@@ -1029,17 +1037,17 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-[10px] text-slate-500 font-bold uppercase">Bill Status:</span>
                 <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-                  order.billingStatus === 'BILLING_COMPLETED' 
+                  isCancelled ? 'bg-rose-100 text-rose-800 border border-rose-300' : order.billingStatus === 'BILLING_COMPLETED' 
                     ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' 
                     : 'bg-amber-100 text-amber-900 border border-amber-300 animate-pulse'
                 }`}>
-                  {order.billingStatus === 'BILLING_COMPLETED' ? 'COMPLETED ✓' : 'PENDING'}
+                  {isCancelled ? 'CANCELLED' : order.billingStatus === 'BILLING_COMPLETED' ? 'COMPLETED ✓' : 'PENDING'}
                 </span>
               </div>
               {canViewFullHistoryAndFinancials ? (
                 <>
                   <p className="text-sm font-mono font-black text-slate-900 truncate">
-                    {order.invoiceNumber ? `#${order.invoiceNumber}` : 'Pending Invoice'}
+                    {order.invoiceNumber ? `#${order.invoiceNumber}` : isCancelled ? 'Cancelled — no further billing' : 'Pending Invoice'}
                   </p>
                   <div className="pt-1 border-t border-slate-200 flex items-center justify-between">
                     <span className="text-[10px] text-slate-500">Bill Amount:</span>
@@ -1080,27 +1088,27 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
                 <ClipboardCheck className="w-3.5 h-3.5" /> Pipeline Status
               </span>
-              <h3 className="text-base font-black text-slate-900 uppercase tracking-wide mt-1">
-                {getOrderStatusPresentation(order).label}
+              <h3 className={`text-base font-black uppercase tracking-wide mt-1 ${isCancelled ? 'text-rose-700' : 'text-slate-900'}`}>
+                {isCancelled ? 'CANCELLED' : getOrderStatusPresentation(order).label}
               </h3>
               <p className="text-xs text-slate-500 mt-1">
-                Acceptance: <strong className="text-emerald-700">{order.factoryAcceptanceStatus || 'Pending'}</strong>
+                Acceptance: <strong className={isCancelled ? 'text-rose-700' : 'text-emerald-700'}>{isCancelled ? 'CANCELLED' : order.factoryAcceptanceStatus || 'Pending'}</strong>
               </p>
               <p className="text-xs text-slate-500">
-                Material: <strong className="text-amber-700">{order.materialStatus || 'Pending'}</strong>
+                Material: <strong className={isCancelled ? 'text-rose-700' : 'text-amber-700'}>{isCancelled ? 'CANCELLED — NOT TO BE ISSUED' : order.materialStatus || 'Pending'}</strong>
               </p>
               <p className="text-xs text-slate-500">
-                Stock JV: <strong className="text-indigo-700">{order.stockJournalStatus || 'Pending'}</strong>
+                Stock JV: <strong className={isCancelled ? 'text-rose-700' : 'text-indigo-700'}>{isCancelled ? 'CANCELLED — NO ACTION' : order.stockJournalStatus || 'Pending'}</strong>
               </p>
             </div>
 
-            <button
+            {!isCancelled && <button
               onClick={fetchOrderDetails}
               className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>Refresh Status</span>
-            </button>
+            </button>}
           </div>
         </div>
 
