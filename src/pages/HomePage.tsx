@@ -49,6 +49,8 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
 
   return (
     <div className="space-y-10 sm:space-y-14 pb-14" id="home-page">
+      <LightingSimulatorSection />
+
       {/* 1. Hero Section: Top Highlight Product Carousel */}
       {settings.homeShowHero !== false && settings.homeShowHeroCarousel !== false && (
         <HeroProductHighlightCarousel
@@ -56,8 +58,6 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
           setCurrentView={setCurrentView}
         />
       )}
-
-      <LightingSimulatorSection />
 
       {/* 2. Dual Brand Overview Section (HOC light & Lacto Enterprise) */}
       {Boolean(settings.homeShowDualBrand) && (
