@@ -21,6 +21,8 @@ export const LightingSimulatorSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const sceneFrameRef = useRef<HTMLDivElement>(null);
+  const touchDevice = typeof window !== 'undefined' &&
+    (window.matchMedia('(hover: none) and (pointer: coarse)').matches || navigator.maxTouchPoints > 0);
 
   useEffect(() => {
     let active = true;
@@ -120,7 +122,7 @@ export const LightingSimulatorSection: React.FC = () => {
       const card = cardRef.current;
       const frame = sceneFrameRef.current;
       if (!section || !card || !frame) return;
-      if (!window.matchMedia('(min-width: 768px)').matches) {
+      if (!window.matchMedia('(min-width: 768px)').matches || touchDevice) {
         setDesktopCardSize(current => current === null ? current : null);
         return;
       }
@@ -163,8 +165,8 @@ export const LightingSimulatorSection: React.FC = () => {
   if (!visible || !selected || !scene) return null;
 
   return (
-    <section ref={sectionRef} className="w-full px-2 py-2 sm:px-4 sm:py-4 md:box-border md:flex md:justify-center md:h-[calc(100svh-4rem)] md:min-h-0 md:px-3 md:py-1" aria-label="HOC Lighting Simulator">
-      <div ref={cardRef} style={desktopCardSize ? { width: `${desktopCardSize.width}px`, height: `${desktopCardSize.height}px` } : undefined} className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5">
+    <section ref={sectionRef} style={touchDevice ? { height: "auto", minHeight: 0 } : undefined} className="w-full px-2 py-2 sm:px-4 sm:py-4 md:box-border md:flex md:justify-center md:h-[calc(100svh-4rem)] md:min-h-0 md:px-3 md:py-1" aria-label="HOC Lighting Simulator">
+      <div ref={cardRef} style={touchDevice ? { width: "100%", height: "auto" } : desktopCardSize ? { width: `${desktopCardSize.width}px`, height: `${desktopCardSize.height}px` } : undefined} className="flex h-full min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-900/5">
         <div className="flex shrink-0 flex-col gap-2 px-3 pt-2 pb-1 sm:flex-row sm:items-end sm:justify-between sm:gap-4 sm:px-5 sm:pt-2 sm:pb-1">
           <div>
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-amber-700">
@@ -183,17 +185,17 @@ export const LightingSimulatorSection: React.FC = () => {
         </div>
 
         <div className="flex min-h-0 flex-col px-2 pb-2 sm:px-4 sm:pb-2 md:flex-1">
-          <div ref={sceneFrameRef} className="relative aspect-video min-h-0 w-full overflow-hidden rounded-[1.25rem] bg-slate-950 md:aspect-auto md:flex-1 md:bg-white" aria-live="polite">
+          <div ref={sceneFrameRef} style={touchDevice ? { aspectRatio: "16 / 9", flex: "none" } : undefined} className="relative aspect-video min-h-0 w-full overflow-hidden rounded-[1.25rem] bg-slate-950 md:aspect-auto md:flex-1 md:bg-white" aria-live="polite">
             <img src={shownUrl} alt={`${selected.name} lighting scene ${shownScene}`} className="absolute inset-0 h-full w-full object-contain opacity-100" />
             {incomingUrl && <img src={incomingUrl} alt={`${selected.name} lighting scene ${incomingScene}`} className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-[450ms] ease-in-out ${fadeIn ? 'opacity-100' : 'opacity-0'}`} />}
           </div>
 
-          <div className="mx-auto mt-2 grid w-full shrink-0 grid-cols-3 gap-2 sm:mt-2 sm:gap-3 md:flex md:justify-center md:gap-3">
+          <div className={`mx-auto mt-2 flex shrink-0 justify-center gap-2 ${touchDevice ? "" : "w-full sm:mt-2 sm:gap-3 md:gap-3"}`}>
             {controls.map(control => {
               const isOn = lights[control.key];
               return (
-                <button key={control.key} type="button" role="switch" aria-checked={isOn} onClick={() => { playClick(selected.clickSound); setLights(current => ({ ...current, [control.key]: !current[control.key] })); }} className={`flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border px-1.5 py-2 text-xs font-bold transition-colors focus:outline-none focus:ring-4 focus:ring-amber-200 sm:min-h-11 sm:gap-3 sm:rounded-2xl sm:px-3 sm:py-2.5 sm:text-base md:min-h-10 md:w-36 md:flex-none md:py-1.5 md:px-3 ${isOn ? 'border-amber-500 bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20' : 'border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-                  <span className={`relative h-4 w-9 shrink-0 overflow-hidden rounded-full transition-colors sm:h-5 sm:w-10 ${isOn ? 'bg-slate-950/25' : 'bg-slate-400/70'}`}><span className={`absolute left-0.5 top-0.5 h-3 w-3 rounded-full bg-white shadow transition-transform duration-200 sm:h-4 sm:w-4 ${isOn ? 'translate-x-4 sm:translate-x-5' : 'translate-x-0'}`} /></span>
+                <button key={control.key} type="button" role="switch" aria-checked={isOn} onClick={() => { playClick(selected.clickSound); setLights(current => ({ ...current, [control.key]: !current[control.key] })); }} className={`flex min-w-0 items-center justify-center rounded-xl border font-bold transition-colors focus:outline-none focus:ring-4 focus:ring-amber-200 ${touchDevice ? "min-h-9 w-[min(28vw,110px)] flex-none gap-1.5 px-2 py-1 text-[11px]" : "min-h-10 w-full gap-1.5 px-1.5 py-2 text-xs sm:min-h-11 sm:gap-3 sm:rounded-2xl sm:px-3 sm:py-2.5 sm:text-base md:min-h-10 md:w-36 md:flex-none md:py-1.5 md:px-3"} ${isOn ? 'border-amber-500 bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20' : 'border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+                  <span className={`relative shrink-0 overflow-hidden rounded-full transition-colors ${touchDevice ? "h-3.5 w-7" : "h-4 w-9 sm:h-5 sm:w-10"} ${isOn ? 'bg-slate-950/25' : 'bg-slate-400/70'}`}><span className={`absolute left-0.5 top-0.5 rounded-full bg-white shadow transition-transform duration-200 ${touchDevice ? "h-2.5 w-2.5" : "h-3 w-3 sm:h-4 sm:w-4"} ${isOn ? (touchDevice ? 'translate-x-3.5' : 'translate-x-4 sm:translate-x-5') : 'translate-x-0'}`} /></span>
                   <span className="shrink-0 whitespace-nowrap">{control.label}</span>
                 </button>
               );
