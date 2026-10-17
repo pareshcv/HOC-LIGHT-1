@@ -28,7 +28,6 @@ import { TermsPage } from './pages/TermsPage';
 import { AuthPortal } from './components/auth/AuthPortal';
 import { CustomerDashboardPage } from './pages/CustomerDashboardPage';
 import { SalesRepDashboardPage } from './pages/SalesRepDashboardPage';
-import { SalesHeadDashboardPage } from './pages/SalesHeadDashboardPage';
 import { AccountingDashboardPage } from './pages/AccountingDashboardPage';
 import { FactoryManagerDashboardPage } from './pages/FactoryManagerDashboardPage';
 import { StoreKeeperDashboardPage } from './pages/StoreKeeperDashboardPage';
@@ -251,7 +250,7 @@ function CatalogueAppContent() {
       document.title = `Customer Trade Dashboard | ${settings.companyName}`;
       return;
     } else if (currentView === 'rep-dashboard') {
-      document.title = `Sales Representative CRM | ${settings.companyName}`;
+      document.title = `${memberRole === 'SALES_HEAD' ? 'Sales Head CRM' : 'Sales Representative CRM'} | ${settings.companyName}`;
       return;
     } else if (currentView === 'factory-manager') {
       document.title = `Factory Operations Head | ${settings.companyName}`;
@@ -406,7 +405,7 @@ function CatalogueAppContent() {
     if (!isMemberAuthenticated || memberRole !== 'SALES_HEAD') {
       return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={() => navigateTo('sales-head-dashboard')} />;
     }
-    return <SalesHeadDashboardPage setCurrentView={navigateTo} />;
+    return <SalesRepDashboardPage setCurrentView={navigateTo} isSalesHead />;
   }
 
   // 4. Sales Representative CRM Dashboard View
