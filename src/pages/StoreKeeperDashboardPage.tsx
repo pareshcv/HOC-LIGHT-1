@@ -225,6 +225,15 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     }
   };
 
+  useEffect(() => {
+    const handleOrderNavigation = (event: Event) => {
+      const orderId = (event as CustomEvent<{ orderId?: string }>).detail?.orderId;
+      if (orderId) handleScanSuccess(orderId);
+    };
+    window.addEventListener('hoc-navigate-order', handleOrderNavigation);
+    return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
+  }, [orders]);
+
   const fetchOrders = async () => {
     try {
       setLoading(true);

@@ -401,7 +401,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     } catch (e) {}
     return 'newest';
   });
-  const [orderSearchText, setOrderSearchText] = useState<string>('');
 
   const handleSetOrderSortMethod = (method: 'day_wise' | 'stage_wise' | 'newest' | 'oldest' | 'party_name') => {
     setOrderSortMethod(method);
@@ -850,6 +849,27 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       loadRepData(true);
     }
   }, [salesRepUser]);
+
+  useEffect(() => {
+    const handleOrderNavigation = (event: Event) => {
+      const orderId = (event as CustomEvent<{ orderId?: string }>).detail?.orderId;
+      if (!orderId || !orders.some(order => order.id === orderId || order.masterOrderId === orderId)) return;
+      setActiveTab('orders');
+      setSelectedMonth('ALL');
+      setOrderStatusFilter('cancelled');
+      window.setTimeout(() => {
+        const order = orders.find(item => item.id === orderId || item.masterOrderId === orderId);
+        const element = order && document.getElementById(`order-card-${order.id}`);
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          element.classList.add('ring-4', 'ring-amber-400');
+          window.setTimeout(() => element.classList.remove('ring-4', 'ring-amber-400'), 4000);
+        }
+      }, 350);
+    };
+    window.addEventListener('hoc-navigate-order', handleOrderNavigation);
+    return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
+  }, [orders]);
 
   // Real-time polling check every 15 seconds
   useEffect(() => {
@@ -3188,7 +3208,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
 
                     return (
-                      <div key={ord.id} className={`py-4 space-y-3 hover:bg-slate-100 p-3 sm:p-4 rounded-xl border transition-colors shadow-2xs relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
+                      <div key={ord.id} id={`order-card-${ord.id}`} className={`py-4 space-y-3 hover:bg-slate-100 p-3 sm:p-4 rounded-xl border transition-colors shadow-2xs relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
                         {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div>

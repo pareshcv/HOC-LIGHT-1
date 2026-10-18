@@ -17,6 +17,9 @@ interface DashboardNotification {
   customerShopName?: string;
   customerName?: string;
   details?: string[];
+  targetDepartment?: string;
+  targetStage?: string;
+  targetDivision?: string;
 }
 
 interface BlockingAlert extends DashboardNotification {
@@ -139,13 +142,8 @@ export const NotificationCenter: React.FC = () => {
 
   const pendingAlert = blockingAlerts[0];
   const pending = pendingAlert || notifications.find(n => n.requiresAcknowledgement && !n.acknowledged);
-  const blockingPending = pending || (!alertStateReady ? {
-    id: 'checking-required-alerts',
-    title: 'Checking required order notices',
-    message: 'Please wait while this dashboard checks for pending notices.',
-    createdAt: new Date().toISOString(),
-    colorVariant: 'cancellation' as const
-  } : null);
+  // Only show a blocking notice after the server confirms it is pending.
+  const blockingPending = alertStateReady ? pending : null;
   const pendingColor = pendingAlert ? 'cancellation' : (pending?.colorVariant || 'cancellation');
   const unread = notifications.filter(n => !n.read).length;
 
@@ -157,6 +155,15 @@ export const NotificationCenter: React.FC = () => {
         : `/api/notifications/${encodeURIComponent(notification.id)}/acknowledge`;
       const response = await fetch(endpoint, { method: 'POST', headers: authHeaders, credentials: 'same-origin' });
       if (!response.ok) throw new Error('Could not acknowledge notification');
+      if ('eventType' in notification && notification.eventType === 'ORDER_CANCELLED') {
+        const data = await response.json();
+        const alert = data?.alert;
+        if (alert?.orderId) {
+          window.dispatchEvent(new CustomEvent('hoc-navigate-order', {
+            detail: { orderId: String(alert.orderId), targetDepartment: alert.targetDepartment, targetStage: alert.targetStage, targetDivision: alert.targetDivision }
+          }));
+        }
+      }
       await load();
     } catch {
       // Leave the blocking alert open unless the server confirms its persistent acknowledgement.
