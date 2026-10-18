@@ -140,10 +140,10 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
   return (
     <div className="sticky top-0 z-40 bg-slate-950 px-2 shadow-md sm:px-4">
       <section className="border-b border-slate-700 bg-slate-950 px-2 sm:px-3" aria-label="Administrator Dashboard Quick Controls">
-        <div className="flex min-h-[76px] flex-wrap items-center gap-x-1 gap-y-2 py-2 lg:flex-nowrap lg:gap-y-0 xl:gap-x-8 2xl:gap-x-8">
-          <h1 className="min-w-[160px] max-w-[190px] flex-1 text-xl font-black leading-[1.05] tracking-tight text-white sm:text-2xl lg:w-auto lg:max-w-none lg:flex-none lg:whitespace-nowrap lg:text-lg lg:leading-none xl:basis-[26%] xl:text-xl 2xl:basis-[24%] 2xl:text-[26px]">Administrator Dashboard</h1>
+        <div className="flex min-h-[76px] flex-wrap items-center gap-x-1 gap-y-2 py-2 lg:flex-nowrap lg:gap-y-0 xl:gap-x-4 2xl:gap-x-8">
+          <h1 className="min-w-[160px] max-w-[190px] flex-1 text-xl font-black leading-[1.05] tracking-tight text-white sm:text-2xl lg:w-auto lg:max-w-none lg:flex-none lg:whitespace-nowrap lg:text-lg lg:leading-none xl:basis-[24%] xl:text-xl 2xl:basis-[24%] 2xl:text-[26px]">Administrator Dashboard</h1>
 
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 xl:flex-nowrap xl:justify-between xl:gap-1.5 2xl:grid 2xl:grid-cols-[minmax(230px,1.2fr)_minmax(160px,0.9fr)_minmax(145px,0.85fr)_minmax(420px,2.2fr)] 2xl:gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 xl:grid xl:grid-cols-[minmax(216px,0.8fr)_minmax(142px,0.7fr)_minmax(120px,0.6fr)_minmax(288px,2fr)] xl:gap-1.5 2xl:gap-2">
           <label className="inline-flex min-w-0 shrink-0 items-center justify-center gap-1 rounded-lg border border-blue-400/40 bg-slate-900 px-1.5 py-1.5 xl:flex-[1.8_1_0%] 2xl:gap-1.5 2xl:px-2">
             <input type="checkbox" checked={piEnabled} disabled={busy} onChange={event => void handlePiMasterChange(event.target.checked)} className="h-4 w-4 shrink-0 accent-blue-500" />
             <span className="whitespace-nowrap text-[10px] font-extrabold text-slate-100 2xl:text-[11px]">Customer PI &amp; Accounting Data</span>
@@ -152,7 +152,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             </span>
           </label>
 
-          <div className="flex shrink-0 flex-col items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 xl:flex-[1.55_1_0%] 2xl:px-2">
+          <div className="flex shrink-0 flex-col items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 2xl:px-2">
             <div className="flex items-center gap-1">
               <label htmlFor="admin-access-lock-duration" className="text-[10px] font-extrabold text-slate-100 2xl:text-[11px]">Lock duration</label>
               <input
@@ -188,7 +188,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             <span id="admin-access-lock-duration-range" className="whitespace-nowrap text-[8px] leading-none text-slate-300 2xl:text-[9px]">0.1 to 100 hours</span>
           </div>
 
-          <div className="flex shrink-0 flex-col items-center leading-none xl:flex-[1.35_1_0%]">
+          <div className="flex shrink-0 flex-col items-center leading-none">
             {shouldShowInactivate ? (
               <button type="button" disabled={busy || lockActive} onClick={() => void handleInactivateAll()} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-rose-300 bg-rose-600 px-2 py-1.5 text-[11px] font-black text-white hover:bg-rose-700 disabled:opacity-50 2xl:min-h-10 2xl:px-2.5 2xl:text-xs">
                 <LockKeyhole className="h-3 w-3" /> Inactivate All
@@ -201,7 +201,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             <span className="mt-0.5 whitespace-nowrap text-[8px] font-medium text-slate-400">{status ? `${status.staff.activeStaff} active · ${status.staff.inactiveStaff} inactive` : 'Loading staff status…'}</span>
           </div>
 
-            <div className="flex min-w-0 items-center justify-between gap-2 2xl:grid 2xl:grid-cols-[minmax(160px,1.2fr)_minmax(135px,1fr)_minmax(95px,0.8fr)] 2xl:gap-2">
+            <div className="grid min-w-0 grid-cols-[minmax(105px,1.2fr)_minmax(90px,1fr)_minmax(75px,0.85fr)] items-center gap-1 xl:gap-1.5 2xl:grid-cols-[minmax(160px,1.2fr)_minmax(135px,1fr)_minmax(95px,0.8fr)] 2xl:gap-2">
             <span className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-full border px-2 py-1.5 text-[9px] font-semibold xl:flex-[1.3_1_0%] 2xl:min-h-10 2xl:px-2.5 2xl:text-xs ${databaseConnected ? 'border-emerald-400/50 bg-emerald-950 text-emerald-200' : 'border-slate-600 bg-slate-900 text-slate-200'}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${databaseConnected ? 'bg-emerald-500' : 'bg-slate-400'}`} />
               {databaseConnected ? 'Connected · Live' : databaseConnected === false ? 'Connection unavailable' : 'Checking connection'}
