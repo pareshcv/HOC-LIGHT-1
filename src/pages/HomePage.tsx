@@ -52,7 +52,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
     <>
       <LightingSimulatorSection onReady={() => setSimulatorReady(true)} />
       {!simulatorReady ? (
-        <div className="flex min-h-[65vh] items-center justify-center bg-white" role="status" aria-label="Loading homepage">
+        <div className="fixed inset-0 z-[9999] flex min-h-screen items-center justify-center bg-white" role="status" aria-label="Loading homepage">
           <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" aria-hidden="true" />
             <span>Loading homepage...</span>
