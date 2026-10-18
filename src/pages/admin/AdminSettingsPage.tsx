@@ -469,7 +469,8 @@ export const AdminSettingsPage: React.FC = () => {
       const iconSet = resetToDefault ? {} : {
         icon192Base64: await renderPwaPng(pwaIconBase64, 192),
         icon512Base64: await renderPwaPng(pwaIconBase64, 512),
-        maskableBase64: await renderPwaPng(pwaIconBase64, 512, 0.18),
+        // Keep 30% of the previous 18% safe-area padding (5.4% per edge).
+        maskableBase64: await renderPwaPng(pwaIconBase64, 512, 0.18 * 0.3),
         appleTouchBase64: await renderPwaPng(pwaIconBase64, 180)
       };
       const res = await fetch('/api/settings/pwa-icon', {
