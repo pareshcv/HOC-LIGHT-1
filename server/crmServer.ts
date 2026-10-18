@@ -39,6 +39,7 @@ import {
 } from './mysqlAdapter';
 import { normalizeOrderSuggestionType } from './orderItemSuggestionUtils';
 import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
+import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 
 export interface AppNotificationRecord {
   id: string;
@@ -1315,17 +1316,20 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
     ? authHeader.substring(7) 
     : (req.headers['x-auth-token'] as string || req.query.token as string);
 
-  const loginRoute = req.method === 'POST' && [
+  const credentialLoginRoute = req.method === 'POST' && [
     '/auth/member-login',
     '/auth/customer/login',
-    '/auth/rep/login',
-    '/auth/customer/verify-account'
+    '/auth/rep/login'
   ].includes(req.path);
-  const requiresLockCheck = loginRoute || req.path === '/auth/validate-session' || Boolean(token);
+  const isCustomerVerificationRoute = req.method === 'POST' && req.path === '/auth/customer/verify-account';
+  const requiresLockCheck = credentialLoginRoute || isCustomerVerificationRoute || req.path === '/auth/validate-session' || Boolean(token);
   const getDb = globalGetDatabase;
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
   const loginLocked = isGlobalAccessLockActive(currentDb);
-  if (loginLocked && loginRoute) {
+  if (loginLocked && credentialLoginRoute) {
+    return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
+  }
+  if (loginLocked && isCustomerVerificationRoute) {
     return res.status(204).end();
   }
   if (loginLocked && req.path === '/auth/validate-session') {
@@ -2212,7 +2216,7 @@ export function createCrmRouter(
     const { identifier, password } = req.body;
 
     if (!identifier || !password) {
-      return res.status(400).json({ error: 'Username, Email or Mobile Number and Password are required.' });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     const cleanInput = String(identifier).trim();
@@ -2228,33 +2232,18 @@ export function createCrmRouter(
     });
 
     if (!customer) {
-      return res.status(401).json({ error: 'No customer account found with these credentials. Please check your username, email, mobile, or Customer ID.' });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     const isCustPassValid = customer.passwordHash === passHash || 
       ((customer as any).plainPassword && (customer as any).plainPassword === password && hashPassword((customer as any).plainPassword) === customer.passwordHash);
 
     if (!isCustPassValid) {
-      const assignedRep = db.salesReps.find(r => r.id === customer.assignedSalesRepId) ||
-        db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)) ||
-        db.salesReps[0];
-      return res.status(401).json({ 
-        error: 'Incorrect Password. If you forgot your password, please contact your sales representative or admin.',
-        incorrectPassword: true,
-        customerShopName: customer.shopName,
-        customerName: customer.fullName,
-        customerMobile: customer.mobile,
-        salesRep: assignedRep ? {
-          name: assignedRep.name,
-          employeeId: assignedRep.employeeId,
-          mobile: assignedRep.mobile,
-          whatsappNumber: assignedRep.whatsappNumber
-        } : null
-      });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     if (customer.status === 'inactive') {
-      return res.status(401).json({ error: 'Invalid ID or password' });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     if (!customer.isVerified) {
@@ -2660,7 +2649,7 @@ export function createCrmRouter(
     const { identifier, password } = req.body;
 
     if (!identifier || !password) {
-      return res.status(400).json({ error: 'Employee ID, Mobile, Username or Email and Password are required.' });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     const cleanInput = String(identifier).trim();
@@ -2677,18 +2666,18 @@ export function createCrmRouter(
     });
 
     if (!rep) {
-      return res.status(401).json({ error: 'No Sales Representative account found with these credentials.' });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     const isValidPass = (rep.passwordHash && rep.passwordHash === passHash) || 
       ((rep as any).plainPassword && (rep as any).plainPassword === password && hashPassword((rep as any).plainPassword) === rep.passwordHash);
 
     if (!isValidPass) {
-      return res.status(401).json({ error: 'Incorrect password.' });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     if (rep.status === 'inactive') {
-      return res.status(401).json({ error: 'Invalid ID or password' });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     const token = `rep-token-${rep.id}-${Date.now()}`;
@@ -2714,7 +2703,7 @@ export function createCrmRouter(
     const { identifier, password } = req.body;
 
     if (!identifier || !password) {
-      return res.status(400).json({ error: 'Member ID and Password are required.' });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     const cleanId = String(identifier).trim();
@@ -2734,6 +2723,9 @@ export function createCrmRouter(
       (cleanDigits.length === 10 && cleanDigits === adminMobile);
 
     if (isAdminIdentifier) {
+      if (mainAdminMember?.status === 'inactive') {
+        return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
+      }
       const adminPassHash = db.admin?.passwordHash || mainAdminMember?.passwordHash;
       const isPassValid = 
         password === adminPassHash || 
@@ -2760,7 +2752,7 @@ export function createCrmRouter(
           }
         });
       } else {
-        return res.status(401).json({ error: 'Incorrect member password.' });
+        return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
       }
     }
 
@@ -2788,15 +2780,18 @@ export function createCrmRouter(
           (matchingMember.plainPassword && matchingMember.plainPassword === password && hashPassword(matchingMember.plainPassword) === matchingMember.passwordHash)
         );
         if (!isMemPass) {
-          return res.status(401).json({ error: 'Incorrect member password.' });
+          return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
         }
       }
 
       if (matchedRep.status === 'inactive') {
-        return res.status(401).json({ error: 'Invalid ID or password' });
+        return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
       }
 
       const linkedMember = findMemberForSalesRep(db, matchedRep);
+      if (linkedMember?.status === 'inactive') {
+        return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
+      }
       const loginRole = linkedMember?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE';
       const token = `member-rep-token-${matchedRep.id}-${Date.now()}`;
       registerSession(token, matchedRep.id, loginRole, linkedMember?.name || matchedRep.name, linkedMember?.memberId || matchedRep.employeeId);
@@ -2848,11 +2843,11 @@ export function createCrmRouter(
           ((customer as any).plainPassword && (customer as any).plainPassword === password && hashPassword((customer as any).plainPassword) === customer.passwordHash);
 
         if (!isCustomerPassValid) {
-          return res.status(401).json({ error: 'Incorrect password.' });
+          return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
         }
 
         if (customer.status === 'inactive') {
-          return res.status(401).json({ error: 'Invalid ID or password' });
+          return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
         }
 
         customer.lastLogin = new Date().toISOString();
@@ -2891,18 +2886,18 @@ export function createCrmRouter(
         });
       }
 
-      return res.status(401).json({ error: 'No account found with this User ID. Please check your credentials.' });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     const isMatch = (member.passwordHash && member.passwordHash === passHash) || 
       (member.plainPassword && member.plainPassword === password && hashPassword(member.plainPassword) === member.passwordHash);
 
     if (!isMatch) {
-      return res.status(401).json({ error: 'Incorrect member password.' });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     if (member.status === 'inactive') {
-      return res.status(401).json({ error: 'Invalid ID or password' });
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     // If member is a sales rep, synchronize with salesReps
