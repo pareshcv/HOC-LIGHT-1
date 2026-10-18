@@ -130,6 +130,15 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     }
   };
 
+  useEffect(() => {
+    const handleOrderNavigation = (event: Event) => {
+      const orderId = (event as CustomEvent<{ orderId?: string }>).detail?.orderId;
+      if (orderId) handleScanSuccess(orderId);
+    };
+    window.addEventListener('hoc-navigate-order', handleOrderNavigation);
+    return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
+  }, [orders]);
+
   // Tab 1: Inquiry PI State
   const [selectedInquiryForPi, setSelectedInquiryForPi] = useState<EnquiryRecord | null>(null);
   const [inquiryPiFile, setInquiryPiFile] = useState<string>('');
