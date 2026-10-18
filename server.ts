@@ -9,7 +9,7 @@ import { initialProducts, initialCategories, initialSettings } from './src/data/
 import { initialCustomerReviews } from './src/data/reviewsData';
 import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
-import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, saveSessionsToDisk } from './server/crmServer';
+import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, revokeStaffSessions, saveSessionsToDisk } from './server/crmServer';
 import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
@@ -2178,7 +2178,7 @@ app.get('/api/auth/login-window', (req: Request, res: Response) => {
 });
 
 function summarizeStaffAccess(db: DatabaseSchema) {
-  const nonAdminMembers = ((db as any).members || []).filter((member: any) => String(member.role || '').toUpperCase() !== 'MAIN_ADMIN');
+  const nonAdminMembers = ((db as any).members || []).filter((member: any) => !['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(String(member.role || '').toUpperCase()));
   const repIds = new Set(nonAdminMembers
     .filter((member: any) => ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase()))
     .map((member: any) => String(member.id || '').replace(/^member-/, '')));
@@ -2224,7 +2224,7 @@ app.post('/api/admin/quick-controls/inactivate-all', requireMainAdminAuth, async
 
   db.adminGlobalAccessLock = { startedAt, until };
   ((db as any).members || []).forEach((member: any) => {
-    if (String(member.role || '').toUpperCase() !== 'MAIN_ADMIN') member.status = 'inactive';
+    if (!['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(String(member.role || '').toUpperCase())) member.status = 'inactive';
   });
   ((db as any).salesReps || []).forEach((rep: any) => { rep.status = 'inactive'; });
 
@@ -2242,7 +2242,7 @@ app.post('/api/admin/quick-controls/inactivate-all', requireMainAdminAuth, async
   }
 
   scheduleFirestoreSync(db);
-  activeSessions.clear();
+  revokeStaffSessions();
   saveSessionsToDisk();
   return res.json({ success: true, loginLockUntil: until });
 });
@@ -2257,7 +2257,7 @@ app.post('/api/admin/quick-controls/activate-all', requireMainAdminAuth, async (
   const previousMembers = ((db as any).members || []).map((member: any) => ({ ...member }));
   const previousSalesReps = ((db as any).salesReps || []).map((rep: any) => ({ ...rep }));
   ((db as any).members || []).forEach((member: any) => {
-    if (String(member.role || '').toUpperCase() !== 'MAIN_ADMIN') member.status = 'active';
+    if (!['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(String(member.role || '').toUpperCase())) member.status = 'active';
   });
   ((db as any).salesReps || []).forEach((rep: any) => { rep.status = 'active'; });
 

@@ -1,0 +1,27 @@
+/* Mobile only: title, duration + PI control, then staff + utility actions. */
+@media (max-width: 767px) {
+  .admin-mobile-notification { top: auto; bottom: 16px; }
+  .admin-mobile-notification > section { bottom: calc(100% + 8px); margin-top: 0; }
+  .admin-quick-bar { display: block; min-height: 0; padding: 6px 0; }
+  .admin-quick-bar > h1 { min-width: 0; max-width: none; margin: 0 0 6px; white-space: nowrap; font-size: clamp(17px, 4.8vw, 24px); line-height: 1.2; }
+  .admin-quick-controls { display: grid; grid-template-columns: minmax(100px, 1.5fr) minmax(40px, .65fr) minmax(65px, 1fr) minmax(48px, .75fr); gap: 5px 4px; align-items: start; }
+  .admin-quick-duration { grid-row: 1; grid-column: 1; padding: 3px; gap: 2px; }
+  .admin-quick-duration > div { flex-wrap: wrap; justify-content: center; gap: 2px 3px; }
+  .admin-quick-duration label { font-size: 9px; line-height: 1; flex-basis: 100%; text-align: center; }
+  .admin-quick-duration input { height: 23px; width: 43px; font-size: 13px; }
+  .admin-quick-duration > span { font-size: 7px; }
+  .admin-quick-pi { grid-row: 1; grid-column: 2 / 5; align-self: stretch; padding: 4px; gap: 4px; }
+  .admin-quick-pi > span:first-of-type { white-space: normal; font-size: 10px; line-height: 1.25; }
+  .admin-quick-pi > input { width: 16px; height: 16px; }
+  .admin-quick-pi > span:last-child { padding: 2px 4px; font-size: 8px; }
+  .admin-quick-pi > span:last-child svg { display: none; }
+  .admin-quick-staff { grid-row: 2; grid-column: 1; }
+  .admin-quick-staff button { min-height: 32px; padding: 5px 3px; font-size: 10px; white-space: nowrap; }
+  .admin-quick-staff > span { font-size: 7px; }
+  .admin-quick-utilities { display: contents; }
+  .admin-quick-utilities > * { grid-row: 2; min-width: 0; min-height: 32px; padding: 4px 2px; gap: 3px; font-size: 10px; }
+  .admin-quick-utilities > :nth-child(1) { grid-column: 2; font-size: 9px; }
+  .admin-quick-utilities > :nth-child(2) { grid-column: 3; }
+  .admin-quick-utilities > :nth-child(3) { grid-column: 4; }
+  .admin-quick-utilities svg { width: 11px; height: 11px; }
+}

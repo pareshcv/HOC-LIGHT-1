@@ -1,3 +1,4 @@
+import './AdminQuickControls.css';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, LockKeyhole, RefreshCw, Settings2, ShieldAlert, ShieldCheck, UnlockKeyhole } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
@@ -89,7 +90,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
       setMessage('Enter a lock duration from 0.1 to 100 hours.');
       return;
     }
-    if (!window.confirm(`Inactivate all staff accounts and sign out the Administrator now? No account will be able to sign in for ${duration} hour${duration === 1 ? '' : 's'}.`)) return;
+    if (!window.confirm(`Inactivate all staff accounts and sign out the Administrator now? Admin and staff will not be able to sign in for ${duration} hour${duration === 1 ? '' : 's'}.`)) return;
 
     setBusy(true);
     setMessage('');
@@ -140,11 +141,11 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
   return (
     <div className="sticky top-0 z-40 bg-slate-950 px-2 shadow-md sm:px-4">
       <section className="border-b border-slate-700 bg-slate-950 px-2 sm:px-3" aria-label="Administrator Dashboard Quick Controls">
-        <div className="flex min-h-[76px] flex-wrap items-center gap-x-1 gap-y-2 py-2 lg:flex-nowrap lg:gap-y-0 xl:gap-x-4 2xl:gap-x-8">
+        <div className="admin-quick-bar flex min-h-[76px] flex-wrap items-center gap-x-1 gap-y-2 py-2 lg:flex-nowrap lg:gap-y-0 xl:gap-x-4 2xl:gap-x-8">
           <h1 className="min-w-[160px] max-w-[190px] flex-1 text-xl font-black leading-[1.05] tracking-tight text-white sm:text-2xl lg:w-auto lg:max-w-none lg:flex-none lg:whitespace-nowrap lg:text-lg lg:leading-none xl:basis-[24%] xl:text-xl 2xl:basis-[24%] 2xl:text-[26px]">Administrator Dashboard</h1>
 
-          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 xl:grid xl:justify-normal xl:grid-cols-[minmax(224px,1.1fr)_minmax(145px,0.8fr)_minmax(132px,0.5fr)_max-content] xl:gap-1.5 2xl:grid-cols-[minmax(276px,1.2fr)_minmax(160px,0.9fr)_minmax(150px,0.4fr)_max-content] 2xl:gap-2">
-          <label className="inline-flex min-w-0 shrink-0 items-center justify-center gap-1 rounded-lg border border-blue-400/40 bg-slate-900 px-1.5 py-1.5 2xl:gap-2 2xl:px-3">
+          <div className="admin-quick-controls flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1 xl:grid xl:justify-normal xl:grid-cols-[minmax(224px,1.1fr)_minmax(145px,0.8fr)_minmax(132px,0.5fr)_max-content] xl:gap-1.5 2xl:grid-cols-[minmax(276px,1.2fr)_minmax(160px,0.9fr)_minmax(150px,0.4fr)_max-content] 2xl:gap-2">
+          <label className="admin-quick-pi inline-flex min-w-0 shrink-0 items-center justify-center gap-1 rounded-lg border border-blue-400/40 bg-slate-900 px-1.5 py-1.5 2xl:gap-2 2xl:px-3">
             <input type="checkbox" checked={piEnabled} disabled={busy} onChange={event => void handlePiMasterChange(event.target.checked)} className="h-4 w-4 shrink-0 accent-blue-500" />
             <span className="whitespace-nowrap text-[10px] font-extrabold text-slate-100 2xl:text-xs">Customer PI &amp; Accounting Data</span>
             <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[8px] font-black 2xl:px-2 2xl:text-[10px] ${piEnabled ? 'bg-emerald-300 text-emerald-950' : 'bg-slate-300 text-slate-900'}`}>
@@ -152,7 +153,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             </span>
           </label>
 
-          <div className="flex shrink-0 flex-col items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 2xl:px-2">
+          <div className="admin-quick-duration flex shrink-0 flex-col items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1 2xl:px-2">
             <div className="flex items-center gap-1">
               <label htmlFor="admin-access-lock-duration" className="text-[10px] font-extrabold text-slate-100 2xl:text-xs">Lock duration</label>
               <input
@@ -188,7 +189,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             <span id="admin-access-lock-duration-range" className="whitespace-nowrap text-[8px] leading-none text-slate-300 2xl:text-[9px]">0.1 to 100 hours</span>
           </div>
 
-          <div className="flex shrink-0 flex-col items-center leading-none">
+          <div className="admin-quick-staff flex shrink-0 flex-col items-center leading-none">
             {shouldShowInactivate ? (
               <button type="button" disabled={busy || lockActive} onClick={() => void handleInactivateAll()} className="inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg border border-rose-300 bg-rose-600 px-2 py-1.5 text-[11px] font-black text-white hover:bg-rose-700 disabled:opacity-50 2xl:min-h-10 2xl:px-3 2xl:text-sm">
                 <LockKeyhole className="h-3 w-3" /> Inactivate All
@@ -201,7 +202,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
             <span className="mt-0.5 whitespace-nowrap text-[8px] font-medium text-slate-400">{status ? `${status.staff.activeStaff} active · ${status.staff.inactiveStaff} inactive` : 'Loading staff status…'}</span>
           </div>
 
-            <div className="flex min-w-0 items-center justify-end gap-1.5 2xl:gap-2">
+            <div className="admin-quick-utilities flex min-w-0 items-center justify-end gap-1.5 2xl:gap-2">
             <span title={databaseConnected ? 'Database connection is live' : 'Database connection status'} className={`inline-flex min-h-8 shrink-0 items-center justify-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold 2xl:min-h-9 2xl:px-2.5 2xl:text-[11px] ${databaseConnected ? 'border-emerald-400/50 bg-emerald-950 text-emerald-200' : 'border-slate-600 bg-slate-900 text-slate-200'}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${databaseConnected ? 'bg-emerald-500' : 'bg-slate-400'}`} />
               {databaseConnected ? 'Live' : databaseConnected === false ? 'Offline' : 'Checking'}

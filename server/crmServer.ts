@@ -1222,6 +1222,12 @@ export interface AuthSession {
 
 export const activeSessions = new Map<string, AuthSession>();
 
+export function revokeStaffSessions() {
+  for (const [token, session] of activeSessions) {
+    if (String(session.role).toUpperCase() !== 'CUSTOMER') activeSessions.delete(token);
+  }
+}
+
 export function globalAccessLockDurationMs(hours: number): number | null {
   if (!Number.isFinite(hours) || hours < 0.1 || hours > 100) return null;
   return Math.round(hours * 60 * 60 * 1000);
@@ -1326,17 +1332,9 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
   const getDb = globalGetDatabase;
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
   const loginLocked = isGlobalAccessLockActive(currentDb);
-  if (loginLocked && credentialLoginRoute) {
+  const customerEntryRoute = req.path === '/auth/customer/login' || isCustomerVerificationRoute;
+  if (loginLocked && credentialLoginRoute && !customerEntryRoute) {
     return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-  }
-  if (loginLocked && isCustomerVerificationRoute) {
-    return res.status(204).end();
-  }
-  if (loginLocked && req.path === '/auth/validate-session') {
-    return res.json({ valid: false, reason: 'global_access_lock' });
-  }
-  if (loginLocked && token) {
-    return res.status(204).end();
   }
 
   let userPayload: any = null;
@@ -1396,6 +1394,17 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
     };
   }
 
+  // Resolve identity first; a staff token cannot bypass the lock using a customer query role.
+  const sessionIsCustomer = String(userPayload?.role || '').toUpperCase() === 'CUSTOMER';
+  const customerHeartbeat = req.path === '/auth/validate-session' && !token &&
+    String(req.query.role || '').toUpperCase() === 'CUSTOMER';
+  if (loginLocked && !customerEntryRoute && !sessionIsCustomer && !customerHeartbeat) {
+    if (req.path === '/auth/validate-session') {
+      return res.json({ valid: false, reason: 'global_access_lock' });
+    }
+    if (token) return res.status(204).end();
+  }
+
   if (userPayload) {
     const getDb = globalGetDatabase;
     const db = getDb ? ensureCrmDataInitialized(getDb()) : null;
@@ -1410,7 +1419,7 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
         const salesRep = db.salesReps?.find((r: any) => r.id === cleanRepId || r.id === userId || r.mobile === userId);
         const customer = db.customers?.find((c: any) => c.id === userId || c.username === userId || c.mobile === userId);
 
-        if (member && ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(member.role)) {
+        if (!sessionIsCustomer && member && ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(member.role)) {
           userPayload.role = member.role;
           userPayload.name = member.name;
           userPayload.identifier = member.memberId;
@@ -1421,7 +1430,7 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
         const isRepInactive = salesRep && salesRep.status === 'inactive';
         const isCustInactive = customer && customer.status === 'inactive';
 
-        if (isMemberInactive || isRepInactive || isCustInactive) {
+        if (sessionIsCustomer ? isCustInactive : (isMemberInactive || isRepInactive)) {
           if (token) activeSessions.delete(token);
           return res.status(401).json({ 
             error: 'INVALID_SESSION', 
@@ -2190,6 +2199,9 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'Invalid or expired OTP. Please check the code.' });
     }
 
+    if (customer.status === 'inactive') {
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
+    }
     validOtp.verified = true;
     customer.isVerified = true;
     customer.lastLogin = new Date().toISOString();
@@ -2933,10 +2945,11 @@ export function createCrmRouter(
   // Session Integrity / Account Deletion Heartbeat Check
   router.get('/auth/validate-session', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    if (isGlobalAccessLockActive(db)) {
+    const { role, id } = req.query;
+    const sessionRole = (req as any).user?.role || role;
+    if (isGlobalAccessLockActive(db) && String(sessionRole || '').toUpperCase() !== 'CUSTOMER') {
       return res.json({ valid: false, reason: 'global_access_lock' });
     }
-    const { role, id } = req.query;
 
     if (!id || typeof id !== 'string') {
       return res.status(400).json({ valid: false, reason: 'missing_id' });
