@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { AlertOctagon, ArrowRight } from 'lucide-react';
+import { AlertOctagon, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider, useCatalogue } from './context/CatalogueContext';
 import { CustomerAuthProvider, useCustomerAuth } from './context/CustomerAuthContext';
 import { WishlistProvider } from './context/WishlistContext';
@@ -13,6 +13,7 @@ import { EnquiryModal } from './components/EnquiryModal';
 import { ProductGalleryModal } from './components/ProductGalleryModal';
 import { WishlistDrawer } from './components/WishlistDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { LOGIN_SUCCESS_MESSAGE } from './utils/authMessages';
 
 // Public & Catalogue Pages
 import { HomePage } from './pages/HomePage';
@@ -798,6 +799,21 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
   const { isAdminAuthenticated } = useCatalogue();
   const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
   const [isAcknowledging, setIsAcknowledging] = useState<boolean>(false);
+  const [loginSuccessToast, setLoginSuccessToast] = useState(false);
+
+  useEffect(() => {
+    let toastTimer: number | undefined;
+    const showLoginSuccessToast = () => {
+      if (toastTimer) window.clearTimeout(toastTimer);
+      setLoginSuccessToast(true);
+      toastTimer = window.setTimeout(() => setLoginSuccessToast(false), 3000);
+    };
+    window.addEventListener('hoc-login-success', showLoginSuccessToast);
+    return () => {
+      window.removeEventListener('hoc-login-success', showLoginSuccessToast);
+      if (toastTimer) window.clearTimeout(toastTimer);
+    };
+  }, []);
 
   useEffect(() => {
     // Determine current user's role for fetching alerts
@@ -857,6 +873,12 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
   return (
     <>
       {children}
+      {loginSuccessToast && (
+        <div role="status" aria-live="polite" className="fixed right-4 top-4 z-[100001] flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900 shadow-xl">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+          <span>{LOGIN_SUCCESS_MESSAGE}</span>
+        </div>
+      )}
       {currentAlert && (
         <div className="fixed inset-0 z-[99999] bg-slate-950/95 backdrop-blur-md flex flex-col items-center justify-center p-4 text-center">
           <div className="max-w-md w-full bg-slate-900 border border-red-500/50 rounded-3xl p-8 shadow-2xl flex flex-col items-center space-y-6 animate-in fade-in zoom-in-95 duration-200">

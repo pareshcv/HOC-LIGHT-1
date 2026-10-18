@@ -2,7 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import assert from 'assert/strict';
 import express from 'express';
-import { createCrmRouter, globalAccessLockDurationMs, isGlobalAccessLockActive } from '../server/crmServer';
+import { createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive } from '../server/crmServer';
+import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
@@ -25,12 +26,15 @@ const tests: Test[] = [
     }
   },
   {
-    name: 'temporary global lock silently blocks login and fails active-session validation',
+    name: 'bad, inactive, and globally locked login attempts share one generic response',
     run: async () => {
       const now = Date.now();
       const db: any = {
         adminGlobalAccessLock: { startedAt: now, until: now + 60000 },
-        members: [], salesReps: [], customers: [], orders: [], settings: {},
+        members: [
+          { id: 'inactive-staff', memberId: 'inactive-staff', role: 'FACTORY_MANAGER', status: 'inactive', passwordHash: hashPassword('correct-password') },
+          { id: 'active-staff', memberId: 'active-staff', role: 'ACCOUNTING', status: 'active', passwordHash: hashPassword('correct-password') }
+        ], salesReps: [], customers: [], orders: [], settings: {},
         admin: { email: 'admin@example.test', passwordHash: 'unused' },
         enquiries: [], notifications: [], auditLogs: [], otpLogs: [],
         orderRequests: [], materialRequests: [], stockGeneral: []
@@ -51,8 +55,9 @@ const tests: Test[] = [
         const login = await fetch(`${base}/auth/member-login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: 'staff', password: 'wrong' })
         });
-        assert.equal(login.status, 204);
-        assert.equal(await login.text(), '');
+        assert.equal(login.status, 401);
+        const lockResponse = await login.json();
+        assert.deepEqual(lockResponse, { error: INVALID_LOGIN_MESSAGE });
 
         const heartbeat = await fetch(`${base}/auth/validate-session?role=member&id=staff`);
         assert.equal(heartbeat.status, 200);
@@ -61,6 +66,19 @@ const tests: Test[] = [
         const protectedRequest = await fetch(`${base}/orders`, { headers: { 'x-auth-token': 'member-token-staff-123' } });
         assert.equal(protectedRequest.status, 204);
         assert.equal(await protectedRequest.text(), '');
+
+        db.adminGlobalAccessLock.until = Date.now() - 1;
+        const attempt = (identifier: string, password: string) => fetch(`${base}/auth/member-login`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, password })
+        });
+        const unknown = await attempt('not-a-user', 'wrong-password');
+        const badPassword = await attempt('active-staff', 'wrong-password');
+        const inactive = await attempt('inactive-staff', 'correct-password');
+        for (const response of [unknown, badPassword, inactive]) {
+          assert.equal(response.status, 401);
+          assert.deepEqual(await response.json(), { error: INVALID_LOGIN_MESSAGE });
+        }
+
       } finally {
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       }

@@ -10,6 +10,7 @@ import { initialCustomerReviews } from './src/data/reviewsData';
 import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
 import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, saveSessionsToDisk } from './server/crmServer';
+import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
 import { validateSceneImageDataUrl, hasEightValidSimulatorScenes } from './server/lightingSimulatorUtils';
@@ -505,6 +506,7 @@ const RATE_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
 const MAX_AUTH_ATTEMPTS = 15; // Max 15 attempts per minute per IP
 
 app.use('/api/auth', (req: Request, res: Response, next: NextFunction) => {
+  const isCredentialLogin = req.method === 'POST' && ['/login', '/member-login', '/customer/login', '/rep/login'].includes(req.path);
   if (req.method === 'POST') {
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
@@ -519,8 +521,8 @@ app.use('/api/auth', (req: Request, res: Response, next: NextFunction) => {
     authRateLimitMap[ip] = entry;
 
     if (entry.count > MAX_AUTH_ATTEMPTS) {
-      return res.status(429).json({
-        error: 'Too many login attempts. Firewall protection has temporarily locked requests from this IP for 1 minute.'
+      return res.status(isCredentialLogin ? 401 : 429).json({
+        error: isCredentialLogin ? INVALID_LOGIN_MESSAGE : 'Too many requests. Please try again later.'
       });
     }
   }
@@ -2624,22 +2626,25 @@ app.delete('/api/enquiries/:id', requireAdminAuth, (req: Request, res: Response)
 // Auth: Mandatory Admin Login ID (lactoenterprise2016@gmail.com or 6356771469) and Password
 app.post('/api/auth/login', (req: Request, res: Response) => {
   const db = getDatabase();
-  if (isGlobalAccessLockActive(db)) return res.status(204).end();
+  if (isGlobalAccessLockActive(db)) return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
   const rawIdentifier = String(req.body?.email || req.body?.identifier || '').trim();
   const rawPassword = String(req.body?.password || '').trim();
 
   if (!rawIdentifier) {
-    return res.status(400).json({ error: 'Login ID is mandatory. Please enter registered company email (lactoenterprise2016@gmail.com) or official mobile (6356771469).' });
+    return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
   }
 
   if (!rawPassword) {
-    return res.status(400).json({ error: 'Password is mandatory. Please enter your administrator password.' });
+    return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
   }
 
   const cleanInput = rawIdentifier.toLowerCase();
   const inputDigits = rawIdentifier.replace(/[^0-9]/g, '').slice(-10);
 
   const mainAdminMember = ((db as any).members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
+  if (mainAdminMember?.status === 'inactive') {
+    return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
+  }
   const adminDbEmail = (db.admin?.email || mainAdminMember?.email || 'lactoenterprise2016@gmail.com').toLowerCase();
   const adminDbMobile = String(db.admin?.mobile || mainAdminMember?.mobile || '6356771469').replace(/[^0-9]/g, '').slice(-10);
   const adminDbPassHash = String(db.admin?.passwordHash || mainAdminMember?.passwordHash || '').trim();
@@ -2656,7 +2661,7 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
     (inputDigits.length === 10 && (inputDigits === '6356771469' || inputDigits === adminDbMobile));
 
   if (!isIdentifierValid) {
-    return res.status(401).json({ error: 'Invalid login ID. Please enter registered company email or official mobile number.' });
+    return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
   }
 
   // Validate Password strictly against MySQL/Memory DB hash or active OTP
@@ -2681,7 +2686,7 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
     });
   }
 
-  res.status(401).json({ error: 'Invalid administrator password. Please enter your correct current password.' });
+  res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
 });
 
 app.put('/api/auth/profile', (req: Request, res: Response) => {
