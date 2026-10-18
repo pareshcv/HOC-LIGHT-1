@@ -48,6 +48,48 @@ import { AdminEnquiriesPage } from './pages/admin/AdminEnquiriesPage';
 import { AdminSettingsPage } from './pages/admin/AdminSettingsPage';
 import { AdminLightingSimulatorTab } from './pages/admin/AdminLightingSimulatorTab';
 
+// Resolve hash routes before the first React paint. Otherwise a refresh starts
+// with the public homepage and only switches to the dashboard after useEffect,
+// briefly exposing the live catalogue to authenticated staff.
+function getInitialViewFromHash(): string {
+  if (typeof window === 'undefined') return 'home';
+
+  const hash = window.location.hash.replace(/^#/, '').trim();
+  if (!hash) return 'home';
+  if (hash.startsWith('order-detail/')) return 'order-detail';
+  if (hash.startsWith('product/')) return 'product-detail';
+
+  const hashRoutes: Record<string, string> = {
+    home: 'home',
+    products: 'products',
+    categories: 'categories',
+    about: 'about',
+    contact: 'contact',
+    privacy: 'privacy',
+    terms: 'home',
+    admin: 'admin-panel',
+    auth: 'auth',
+    login: 'auth',
+    register: 'auth',
+    'customer-dashboard': 'customer-dashboard',
+    account: 'customer-dashboard',
+    'sales-head-dashboard': 'sales-head-dashboard',
+    'rep-dashboard': 'rep-dashboard',
+    'seller-crm': 'rep-dashboard',
+    'factory-manager': 'factory-manager',
+    'factory-dashboard': 'factory-manager',
+    factory: 'factory-manager',
+    'store-keeper': 'store-keeper',
+    'production-manager': 'production-manager',
+    'accounting-dashboard': 'accounting-dashboard',
+    accounting: 'accounting-dashboard',
+    'order-search': 'order-search',
+    'search-orders': 'order-search',
+  };
+
+  return hashRoutes[hash] || 'home';
+}
+
 function CatalogueAppContent() {
   const { 
     products, 
@@ -76,7 +118,7 @@ function CatalogueAppContent() {
     authModalInitialTab
   } = useCustomerAuth();
 
-  const [currentView, setCurrentView] = useState<string>('home');
+  const [currentView, setCurrentView] = useState<string>(getInitialViewFromHash);
   const [activeProductSlug, setActiveProductSlug] = useState<string>('');
   const [activeOrderId, setActiveOrderId] = useState<string>('');
   const [adminActiveTab, setAdminActiveTab] = useState<string>('dashboard');
