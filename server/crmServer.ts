@@ -7484,7 +7484,7 @@ export function createCrmRouter(
         );
         if (cancelledOrder) {
           const alert = (db.settings?.dashboardAlerts || []).find((item: any) => item?.eventType === 'ORDER_CANCELLED' && String(item.orderId || item.masterOrderId) === String(n.masterOrderId));
-          if (!alert || !Array.isArray(alert.recipientIds) || !alert.recipientIds.includes(userId)) return false;
+          if (!alert || !alert.targetStage || !Array.isArray(alert.recipientIds) || !alert.recipientIds.includes(userId)) return false;
         }
       }
       return true;
@@ -8790,7 +8790,7 @@ export function createCrmRouter(
           division: currentDivision === 'PRODUCTION_LINE' ? 'PRODUCTION_LINE' : currentDivision === 'RAW_MATERIAL' ? 'RAW_MATERIAL' : 'BOTH',
           targetDepartment: Array.from(activeRoles).map(role => activeDepartmentNames[role]).join(', '),
           activeDepartments: Array.from(activeRoles),
-          targetStage: currentStage,
+          targetStage: currentStage || 'unknown',
           targetDivision: currentDivision,
           recipientIds: Array.from(targetUsers.keys()),
           colorVariant: 'cancellation',
@@ -9207,7 +9207,7 @@ export function createCrmRouter(
       
       const activeAlerts = alerts.filter((alert: any) => {
         if (!alert) return false;
-        if (alert.eventType === 'ORDER_CANCELLED' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
+        if (alert.eventType === 'ORDER_CANCELLED' && (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role) || !alert.targetStage)) return false;
         const alreadyAcked = Array.isArray(alert.acknowledgedBy) &&
           (alert.acknowledgedBy.includes(userId) || alert.acknowledgedBy.includes(role));
         if (alreadyAcked) return false;
@@ -9244,6 +9244,10 @@ export function createCrmRouter(
 
       const alert = db.settings.dashboardAlerts.find((a: any) => a && a.id === id);
       if (alert) {
+        const role = String((req as any).user?.role || '').toUpperCase();
+        if (alert.eventType === 'ORDER_CANCELLED' && (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role) || !alert.targetStage)) {
+          return res.status(403).json({ error: 'This cancellation notice is not assigned to your dashboard.' });
+        }
         if (Array.isArray(alert.recipientIds) && !alert.recipientIds.includes(userId)) {
           return res.status(403).json({ error: 'This alert is not assigned to your account.' });
         }
