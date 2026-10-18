@@ -1450,6 +1450,28 @@ export function createCrmRouter(
         .map(([key, nested]) => [key, stripCustomerFinancialFields(nested)])
     );
   };
+
+  // Customer accounts use the sanitized order and inquiry endpoints only.
+  // Block staff-only finance and global order-report endpoints even if a
+  // customer manually requests them with a valid session.
+  router.use((req: Request, res: Response, next: () => void) => {
+    const role = String((req as any).user?.role || '').trim().toUpperCase();
+    if (role !== 'CUSTOMER') return next();
+
+    const path = String(req.path || '').replace(/\/+$/, '') || '/';
+    const blockedCustomerPaths = [
+      /^\/accounting(?:\/|$)/i,
+      /^\/crm\/inquiry-pis$/i,
+      /^\/crm\/enquiries\/export$/i,
+      /^\/stock-general$/i,
+      /^\/orders\/(?:master-tracking|universal-search)$/i,
+      /^\/orders\/[^/]+\/pi\/share-data$/i
+    ];
+    if (blockedCustomerPaths.some(pattern => pattern.test(path))) {
+      return res.status(403).json({ error: 'This internal accounting or PI endpoint is not available to customer accounts.' });
+    }
+    return next();
+  });
   const addUserNotification = (db: ExtendedDatabase, recipientId: string, recipientRole: any, title: string, message: string, options: Partial<AppNotificationRecord> = {}) => {
     if (!db.notifications) db.notifications = [];
     db.notifications.unshift({
