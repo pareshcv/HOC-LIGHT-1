@@ -139,7 +139,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 <button
                   key={item.id}
                   onClick={() => handleNavClick(item.id)}
-                  className={`w-full flex min-h-7 items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-semibold leading-tight transition-colors cursor-pointer ${
+                  className={`w-full flex min-h-7 items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-semibold leading-tight transition-colors cursor-pointer md:min-h-8 md:text-xs ${
                     isActive
                       ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
                       : 'text-slate-400 hover:text-white hover:bg-slate-900'
@@ -160,7 +160,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 </button>
               );
             })}
-            <button type="button" onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))} className="w-full flex min-h-7 items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold leading-tight text-slate-400 hover:text-white hover:bg-slate-900">
+            <button type="button" onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))} className="w-full flex min-h-7 items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold leading-tight text-slate-400 hover:text-white hover:bg-slate-900 md:min-h-8 md:text-xs">
               <Bell className="h-3.5 w-3.5" /><span>Notifications</span>
             </button>
           </nav>
