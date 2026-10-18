@@ -41,7 +41,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   setActiveTab,
   onExitAdmin
 }) => {
-  const { logoutAdmin, enquiries, products, settings } = useCatalogue();
+  const { logoutAdmin, enquiries, products } = useCatalogue();
   const { silentLogout } = useCustomerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -118,28 +118,20 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       `}>
         <div>
           {/* Logo Brand Header */}
-          <div className="p-4 border-b border-slate-800/80 hidden md:block space-y-2">
-            <div className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
+          <div className="p-2 border-b border-slate-800/80 hidden md:block">
+            <div className="bg-white p-2 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[50px]">
               <div className="flex-1 flex items-center justify-center">
-                <DynamicBrandLogo type="hoc" className="h-8.5 sm:h-9 w-auto max-w-[95px] object-contain" />
+                <DynamicBrandLogo type="hoc" className="h-7.5 w-auto max-w-[95px] object-contain" />
               </div>
-              <div className="h-7 w-px bg-slate-200 shrink-0" />
+              <div className="h-6 w-px bg-slate-200 shrink-0" />
               <div className="flex-1 flex items-center justify-center">
-                <DynamicBrandLogo type="lacto" className="h-10 sm:h-11 w-auto max-w-[125px] object-contain scale-110" showSubtitle={false} />
+                <DynamicBrandLogo type="lacto" className="h-8 w-auto max-w-[125px] object-contain" showSubtitle={false} />
               </div>
-            </div>
-            <div className="flex items-center justify-between px-1">
-              <span className="text-[10px] text-amber-400 font-bold uppercase tracking-wider">
-                B2B Master CMS
-              </span>
-              <span className="text-[10px] text-slate-500">
-                {settings.locationCity || 'Surat, GJ'}
-              </span>
             </div>
           </div>
 
           {/* Navigation Links */}
-          <nav className="p-4 space-y-1.5">
+          <nav className="p-2 space-y-0.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -147,19 +139,19 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 <button
                   key={item.id}
                   onClick={() => handleNavClick(item.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`w-full flex min-h-7 items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-semibold leading-tight transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
                       : 'text-slate-400 hover:text-white hover:bg-slate-900'
                   }`}
                   id={`admin-nav-${item.id}`}
                 >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="w-4 h-4" />
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
                     <span>{item.label}</span>
                   </span>
                   {item.badge !== undefined && (
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
                       isActive ? 'bg-slate-950 text-white' : 'bg-slate-800 text-amber-400'
                     }`}>
                       {item.badge}
@@ -168,17 +160,17 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 </button>
               );
             })}
-            <button type="button" onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-900">
-              <Bell className="h-4 w-4" /><span>Notifications</span>
+            <button type="button" onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))} className="w-full flex min-h-7 items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold leading-tight text-slate-400 hover:text-white hover:bg-slate-900">
+              <Bell className="h-3.5 w-3.5" /><span>Notifications</span>
             </button>
           </nav>
         </div>
 
         {/* Bottom Sidebar Action Items */}
-        <div className="p-4 border-t border-slate-800/80 space-y-2">
+        <div className="p-2 border-t border-slate-800/80 space-y-1">
           <button
             onClick={onExitAdmin}
-            className="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-900 transition-colors cursor-pointer"
+            className="w-full flex min-h-7 items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-slate-900 transition-colors cursor-pointer"
           >
             <Globe className="w-4 h-4 text-emerald-400" />
             <span>View Live Website</span>
@@ -190,13 +182,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               silentLogout();
               onExitAdmin();
             }}
-            className="w-full flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+            className="w-full flex min-h-7 items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             <span>Sign Out</span>
           </button>
 
-          <div className="pt-2 text-[10px] text-slate-500 px-3">
+          <div className="pt-1 text-[9px] text-slate-500 px-2">
             HOC Admin CMS v2.0 • Secured
           </div>
         </div>

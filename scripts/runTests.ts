@@ -121,6 +121,39 @@ const tests: Test[] = [
     }
   },
   {
+    name: 'only an administrator can delete a cancelled order and its durable tombstone is saved',
+    run: async () => {
+      const db: any = {
+        products: [], categories: [], settings: {}, enquiries: [], customers: [], salesReps: [],
+        members: [{ id: 'sales-1', memberId: 'sales-1', role: 'SALES_REPRESENTATIVE', status: 'active' }],
+        orders: [{ id: 'order-cancel-1', masterOrderId: 'HOC-002', customerShopName: 'Test Shop', orderStatus: 'cancelled', items: [] }],
+        notifications: [], auditLogs: [], otpLogs: [], orderRequests: [], materialRequests: [], stockGeneral: []
+      };
+      let persistedDb: any = null;
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, nextDb => { persistedDb = nextDb; }));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const endpoint = `http://127.0.0.1:${address.port}/api/orders/order-cancel-1`;
+      try {
+        const repDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'member-token-sales-1-test' } });
+        assert.equal(repDelete.status, 409);
+        assert.equal(db.orders.length, 1, 'sales roles cannot delete cancelled orders');
+
+        const adminDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'admin_master_session' } });
+        assert.equal(adminDelete.status, 200);
+        assert.equal(db.orders.length, 0, 'the deleted order is removed from the canonical database');
+        assert.deepEqual(db.deletedOrderIds, ['order-cancel-1']);
+        assert.equal(persistedDb, db, 'the database save callback runs before successful deletion is returned');
+      } finally {
+        await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      }
+    }
+  },
+  {
     name: 'cancelled orders have their own CRM chart slice, not an active stage',
     run: () => {
       const data = getOrderStatusDistribution([
