@@ -35,6 +35,8 @@ export const NotificationCenter: React.FC = () => {
   const [alertStateReady, setAlertStateReady] = useState(false);
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState('');
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
 
   const identity = useMemo(() => {
     if (isAdminAuthenticated) return { id: 'member-admin-1', role: 'MAIN_ADMIN' };
@@ -44,16 +46,41 @@ export const NotificationCenter: React.FC = () => {
     return null;
   }, [currentUser?.id, currentRep?.id, isAdminAuthenticated, memberRole, memberUser?.id, memberUser?.role, role]);
 
+  const authHeaders = useMemo(() => {
+    if (typeof window === 'undefined') return {};
+    const readToken = (key: string) => {
+      try {
+        return window.localStorage.getItem(key) || window.sessionStorage.getItem(key) || '';
+      } catch {
+        return '';
+      }
+    };
+    const roleName = String(identity?.role || '').toUpperCase();
+    const token = roleName === 'CUSTOMER'
+      ? readToken('hoc_customer_token')
+      : roleName === 'SALES_REPRESENTATIVE' || roleName === 'SALES_REP'
+        ? readToken('hoc_rep_token') || readToken('hoc_member_token')
+        : readToken('hoc_member_token') || readToken('hoc_rep_token') || readToken('hoc_customer_token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }, [identity?.role]);
+
   const load = useCallback(async () => {
     if (!identity) return;
     try {
+      const requestOptions: RequestInit = { headers: authHeaders, credentials: 'same-origin' };
       const [response, alertResponse] = await Promise.all([
-        fetch('/api/notifications?limit=100'),
-        fetch(`/api/admin/alerts?role=${encodeURIComponent(String(identity.role))}`)
+        fetch('/api/notifications?limit=100&offset=0', requestOptions),
+        fetch(`/api/admin/alerts?role=${encodeURIComponent(String(identity.role))}`, requestOptions)
       ]);
       if (response.ok) {
         const data = await response.json();
-        if (Array.isArray(data)) setNotifications(data);
+        if (Array.isArray(data)) {
+          setNotifications(previous => {
+            const pageIds = new Set(data.map((item: DashboardNotification) => item.id));
+            return [...data, ...previous.filter(item => !pageIds.has(item.id))];
+          });
+          setHasMore(data.length === 100);
+        }
       }
       if (alertResponse.ok) {
         const data = await alertResponse.json();
@@ -63,11 +90,36 @@ export const NotificationCenter: React.FC = () => {
     } catch {
       // Keep the latest server-confirmed notification state visible during transient network loss.
     }
-  }, [identity]);
+  }, [identity, authHeaders]);
+
+  const loadOlder = async () => {
+    if (!identity || !hasMore || loadingOlder) return;
+    setLoadingOlder(true);
+    try {
+      const response = await fetch(`/api/notifications?limit=100&offset=${notifications.length}`, {
+        headers: authHeaders,
+        credentials: 'same-origin'
+      });
+      if (!response.ok) throw new Error('Could not load notification history');
+      const data = await response.json();
+      if (Array.isArray(data)) {
+        setNotifications(previous => {
+          const existingIds = new Set(previous.map(item => item.id));
+          return [...previous, ...data.filter((item: DashboardNotification) => !existingIds.has(item.id))];
+        });
+        setHasMore(data.length === 100);
+      }
+    } catch {
+      // Keep the existing history available when paging temporarily fails.
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   useEffect(() => {
     if (!identity) {
       setNotifications([]);
+      setHasMore(false);
       setBlockingAlerts([]);
       setAlertStateReady(false);
       return;
@@ -90,8 +142,7 @@ export const NotificationCenter: React.FC = () => {
 
   const pendingAlert = blockingAlerts[0];
   const pending = pendingAlert || notifications.find(n => n.requiresAcknowledgement && !n.acknowledged);
-  // Do not flash a blocking "checking" modal during every page load. A real
-  // server-confirmed, unacknowledged notice still blocks immediately once loaded.
+  // Only show a blocking notice after the server confirms it is pending.
   const blockingPending = alertStateReady ? pending : null;
   const pendingColor = pendingAlert ? 'cancellation' : (pending?.colorVariant || 'cancellation');
   const unread = notifications.filter(n => !n.read).length;
@@ -102,19 +153,14 @@ export const NotificationCenter: React.FC = () => {
       const endpoint = 'eventType' in notification && notification.eventType === 'ORDER_CANCELLED'
         ? `/api/admin/alerts/${encodeURIComponent(notification.id)}/acknowledge`
         : `/api/notifications/${encodeURIComponent(notification.id)}/acknowledge`;
-      const response = await fetch(endpoint, { method: 'POST' });
+      const response = await fetch(endpoint, { method: 'POST', headers: authHeaders, credentials: 'same-origin' });
       if (!response.ok) throw new Error('Could not acknowledge notification');
       if ('eventType' in notification && notification.eventType === 'ORDER_CANCELLED') {
         const data = await response.json();
         const alert = data?.alert;
         if (alert?.orderId) {
           window.dispatchEvent(new CustomEvent('hoc-navigate-order', {
-            detail: {
-              orderId: String(alert.orderId),
-              targetDepartment: alert.targetDepartment,
-              targetStage: alert.targetStage,
-              targetDivision: alert.targetDivision
-            }
+            detail: { orderId: String(alert.orderId), targetDepartment: alert.targetDepartment, targetStage: alert.targetStage, targetDivision: alert.targetDivision }
           }));
         }
       }
@@ -128,7 +174,7 @@ export const NotificationCenter: React.FC = () => {
 
   const markRead = async (notification: DashboardNotification) => {
     try {
-      await fetch(`/api/notifications/${encodeURIComponent(notification.id)}/read`, { method: 'POST' });
+      await fetch(`/api/notifications/${encodeURIComponent(notification.id)}/read`, { method: 'POST', headers: authHeaders, credentials: 'same-origin' });
       await load();
     } catch {
       // Retry automatically on the next refresh.
@@ -165,6 +211,11 @@ export const NotificationCenter: React.FC = () => {
                   </article>
                 ))}
               </div>
+            )}
+            {hasMore && (
+              <button type="button" onClick={() => void loadOlder()} disabled={loadingOlder} className="mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-60">
+                {loadingOlder ? 'Loading older notifications…' : 'Load older notifications'}
+              </button>
             )}
           </section>
         )}
