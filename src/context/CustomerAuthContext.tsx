@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Customer, SalesRepresentative, AdminUser, MemberRole, MemberUser } from '../types';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
+import { INVALID_LOGIN_MESSAGE } from '../utils/authMessages';
 
 interface RegisterData {
   fullName: string;
@@ -261,7 +262,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       });
       if (res.status === 204) {
         setLoading(false);
-        return { success: false, silentBlocked: true };
+        return { success: false, error: INVALID_LOGIN_MESSAGE };
       }
       const resData = await res.json();
       setLoading(false);
@@ -275,7 +276,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
             error: resData.error
           };
         }
-        return { success: false, error: resData.error || 'Login failed' };
+        return { success: false, error: INVALID_LOGIN_MESSAGE };
       }
 
       const cust = resData.customer;
@@ -309,7 +310,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       return { success: true, customer: cust };
     } catch (err: any) {
       setLoading(false);
-      return { success: false, error: 'Network error during login' };
+      return { success: false, error: INVALID_LOGIN_MESSAGE };
     }
   };
 
@@ -324,13 +325,13 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       });
       if (res.status === 204) {
         setLoading(false);
-        return { success: false, silentBlocked: true };
+        return { success: false, error: INVALID_LOGIN_MESSAGE };
       }
       const resData = await res.json();
       setLoading(false);
 
       if (!res.ok) {
-        return { success: false, error: resData.error || 'Login failed' };
+        return { success: false, error: INVALID_LOGIN_MESSAGE };
       }
 
       const rep = resData.rep;
@@ -358,7 +359,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       return { success: true, rep };
     } catch (err: any) {
       setLoading(false);
-      return { success: false, error: 'Network error during representative login' };
+      return { success: false, error: INVALID_LOGIN_MESSAGE };
     }
   };
 
@@ -373,13 +374,13 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       });
       if (res.status === 204) {
         setLoading(false);
-        return { success: false, silentBlocked: true };
+        return { success: false, error: INVALID_LOGIN_MESSAGE };
       }
       const resData = await res.json();
       setLoading(false);
 
       if (!res.ok || !resData.success) {
-        return { success: false, error: resData.error || 'Member login failed' };
+        return { success: false, error: INVALID_LOGIN_MESSAGE };
       }
 
       const { role: mRole, member, token, rep } = resData;
@@ -488,7 +489,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       return { success: true, role: mRole, member, customer: resData.customer };
     } catch (err: any) {
       setLoading(false);
-      return { success: false, error: 'Network error during login' };
+      return { success: false, error: INVALID_LOGIN_MESSAGE };
     }
   };
 
