@@ -8,7 +8,7 @@ import { collectDeletedOrderIdsFromAuditLogs } from '../server/mysqlAdapter';
 import { ORDER_ITEM_SUGGESTION_SEED } from '../server/orderItemSuggestionSeed';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue } from '../server/orderItemSuggestionUtils';
 import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../src/utils/universalOrderItemUtils';
-import { getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
+import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
 
 type Test = { name: string; run: () => void | Promise<void> };
@@ -63,6 +63,19 @@ const tests: Test[] = [
       ]) assert.equal(isOrderCancelled(order), true, JSON.stringify(order));
       assert.equal(isOrderCancelled({ orderStatus: 'in_production' }), false);
       assert.equal(getOrderStatusPresentation({ orderStatus: 'canceled', isHold: true } as any).label, 'CANCELLED');
+    }
+  },
+  {
+    name: 'cancelled orders have their own CRM chart slice, not an active stage',
+    run: () => {
+      const data = getOrderStatusDistribution([
+        { orderStatus: 'cancelled', factoryStage: 'material_requested' } as any,
+        { orderStatus: 'pending', factoryStage: 'material_requested' } as any
+      ]);
+      assert.deepEqual(data.map(item => [item.statusKey, item.value]), [
+        ['material_requested', 1], ['cancelled', 1]
+      ]);
+      assert.equal(data.find(item => item.statusKey === 'cancelled')?.color, '#ef4444');
     }
   },
   {

@@ -33,13 +33,13 @@ import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
 
 const ROLE_INFO: Record<MemberRole, { label: string; icon: any; color: string; bg: string }> = {
-  MAIN_ADMIN: { label: 'Main Admin', icon: ShieldCheck, color: 'text-amber-400', bg: 'bg-amber-500/15 border-amber-500/30' },
-  SALES_REPRESENTATIVE: { label: 'Sales Representative', icon: Briefcase, color: 'text-blue-400', bg: 'bg-blue-500/15 border-blue-500/30' },
-  SALES_HEAD: { label: 'Sales Head', icon: UsersRound, color: 'text-violet-400', bg: 'bg-violet-500/15 border-violet-500/30' },
-  FACTORY_MANAGER: { label: 'Factory Manager', icon: Factory, color: 'text-purple-400', bg: 'bg-purple-500/15 border-purple-500/30' },
-  STORE_KEEPER_WAREHOUSE: { label: 'Store Keeper / Warehouse', icon: Package, color: 'text-cyan-400', bg: 'bg-cyan-500/15 border-cyan-500/30' },
-  PRODUCTION_TEAM: { label: 'Production Team', icon: Wrench, color: 'text-orange-400', bg: 'bg-orange-500/15 border-orange-500/30' },
-  ACCOUNTING: { label: 'Accounting & Finance', icon: FileText, color: 'text-emerald-400', bg: 'bg-emerald-500/15 border-emerald-500/30' },
+  MAIN_ADMIN: { label: 'Main Admin', icon: ShieldCheck, color: 'text-amber-950', bg: 'bg-amber-100 border-amber-300' },
+  SALES_REPRESENTATIVE: { label: 'Sales Representative', icon: Briefcase, color: 'text-blue-950', bg: 'bg-blue-100 border-blue-300' },
+  SALES_HEAD: { label: 'Sales Head', icon: UsersRound, color: 'text-violet-950', bg: 'bg-violet-100 border-violet-300' },
+  FACTORY_MANAGER: { label: 'Factory Manager', icon: Factory, color: 'text-purple-950', bg: 'bg-purple-100 border-purple-300' },
+  STORE_KEEPER_WAREHOUSE: { label: 'Store Keeper / Warehouse', icon: Package, color: 'text-cyan-950', bg: 'bg-cyan-100 border-cyan-300' },
+  PRODUCTION_TEAM: { label: 'Production Team', icon: Wrench, color: 'text-orange-950', bg: 'bg-orange-100 border-orange-300' },
+  ACCOUNTING: { label: 'Accounting & Finance', icon: FileText, color: 'text-emerald-950', bg: 'bg-emerald-100 border-emerald-300' },
 };
 
 export const AdminMemberManagementTab: React.FC = () => {
@@ -636,18 +636,14 @@ export const AdminMemberManagementTab: React.FC = () => {
 
                       <td className="py-3.5 px-4">
                         {member.role === 'MAIN_ADMIN' || member.memberId === 'admin' ? (
-                          <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300 tracking-wider inline-block">
+                          <span className="record-status-badge record-status-active">
                             Always Active (Admin)
                           </span>
                         ) : (
                           <button
                             type="button"
                             onClick={() => handleToggleStatus(member)}
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase transition-all cursor-pointer ${
-                              member.status === 'active'
-                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
-                                : 'bg-rose-100 text-rose-800 hover:bg-rose-200'
-                            }`}
+                            className={`record-status-badge cursor-pointer transition-colors ${member.status === 'active' ? 'record-status-active' : 'record-status-inactive'}`}
                             title="Click to toggle status"
                           >
                             {member.status}
@@ -686,7 +682,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                               setNewPassword('');
                               setFormError('');
                             }}
-                            className="px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-semibold flex items-center gap-1 transition-colors"
+                            className="px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-950 text-white border border-slate-950 text-xs font-bold flex items-center gap-1 transition-colors"
                             title="Reset password and generate WhatsApp share link"
                           >
                             <Key className="w-3.5 h-3.5" />

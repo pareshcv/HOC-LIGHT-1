@@ -1550,7 +1550,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   const isApprovalPending = ord.approvalPendingStatus && ord.approvalPendingStatus !== 'NONE';
 
                   return (
-                    <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr key={ord.id} className={`${isOrderCancelled(ord) ? 'cancelled-order-row hover:bg-rose-100' : 'hover:bg-slate-50/70'} transition-colors`}>
                       <td className="py-3 px-4 font-mono font-bold text-slate-900">
                         <div className="flex items-center gap-1.5">
                           <span className={`text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 font-extrabold ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}>
@@ -1604,7 +1604,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
                       <td className="py-3 px-4">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
-                          ord.factoryStage === 'dispatch' || ord.factoryStage === 'completed'
+                          isOrderCancelled(ord)
+                            ? 'cancelled-status-badge'
+                            : ord.factoryStage === 'dispatch' || ord.factoryStage === 'completed'
                             ? 'bg-emerald-100 text-emerald-800'
                             : ord.factoryStage === 'in_production'
                             ? 'bg-blue-100 text-blue-800'

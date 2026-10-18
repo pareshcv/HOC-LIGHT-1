@@ -690,8 +690,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     setPiErrorMessage('');
     setPiSuccessMessage('');
 
-    if (!piFileUrl.trim() || !accountingMessage.trim()) {
-      setPiErrorMessage('PI File and Payment Terms / Accounting Message are mandatory.');
+    if (!piFileUrl.trim()) {
+      setPiErrorMessage('PI File is mandatory. Payment terms and notes are optional.');
       return;
     }
 
@@ -922,6 +922,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
         {/* 1. Colorful Metric Distribution Cards */}
         <PipelineDistributionCards
           cards={distributionCards}
+          compactDesktop
           onSelectCard={(id) => {
             if (id === 'completed_billing') setActiveNavTab('billing');
             else setActiveNavTab(id);
@@ -936,6 +937,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               title="Accounting & Commercial Billing Pipelines"
               totalCount={orders.length}
               stages={stageTabs}
+              compactDesktop
               activeStageId={activeNavTab}
               onSelectStage={(tabId) => setActiveNavTab(tabId)}
               onSyncData={handleSyncData}
@@ -1126,7 +1128,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                                 setSelectedOrderForPi(order);
                                 setPiFileUrl('');
                                 setPiFileName('');
-                                setAccountingMessage('50% Advance with Order Confirmation, Balance Before Dispatch.');
+                                setAccountingMessage(order.piInstructions || '');
                                 setPiChangeReason('');
                                 setPiErrorMessage('');
                                 setPiSuccessMessage('');
@@ -1475,7 +1477,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                                     setSelectedOrderForPi(order);
                                     setPiFileUrl('');
                                     setPiFileName('');
-                                    setAccountingMessage(order.piInstructions || 'Standard Trade Terms: Advance with Order, Balance before Dispatch');
+                                    setAccountingMessage(order.piInstructions || '');
                                     setPiChangeReason('');
                                   }}
                                   className="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
@@ -1960,7 +1962,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 statusBadge={selectedOrderForPi.piStatus || 'PI IN PROGRESS'}
                 items={selectedOrderForPi.items || []}
                 showQuotedPrice
-                terms={accountingMessage || selectedOrderForPi.piInstructions}
+                terms={accountingMessage}
               />
 
               <form onSubmit={handleCreatePiRevision} className="space-y-4 pt-2 border-t border-slate-100">
@@ -1989,12 +1991,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 />
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Payment Terms & Message *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Payment Terms & Message (Optional)</label>
                   <textarea
                     rows={2}
                     value={accountingMessage}
                     onChange={(e) => setAccountingMessage(e.target.value)}
-                    placeholder="e.g. 50% Advance with Order Confirmation, Balance Before Dispatch"
+                    placeholder=""
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
                   />
                 </div>
@@ -2880,7 +2882,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     <span className="text-[10px] text-slate-400 font-mono">{rev.createdAt?.slice(0, 10)}</span>
                   </div>
 
-                  <p className="text-xs text-slate-700"><strong>Terms:</strong> {rev.accountingMessage || 'Standard Terms'}</p>
+                  <p className="text-xs text-slate-700"><strong>Terms:</strong> {rev.accountingMessage || ''}</p>
                   {rev.changeReason && (
                     <p className="text-xs text-slate-500"><strong>Revision Reason:</strong> {rev.changeReason}</p>
                   )}
@@ -2915,7 +2917,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     setSelectedOrderForPi(ord);
                     setPiFileUrl('');
                     setPiFileName('');
-                    setAccountingMessage(ord.piInstructions || 'Standard Trade Terms: Advance with Order, Balance before Dispatch');
+                    setAccountingMessage(ord.piInstructions || '');
                     setPiChangeReason('');
                   }}
                   className="px-4 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl cursor-pointer flex items-center gap-1.5 shadow-xs"

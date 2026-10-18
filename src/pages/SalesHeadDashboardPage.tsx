@@ -145,7 +145,7 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
                 <td className="px-4 py-4"><div className="font-bold">{rep.totalCustomers}</div><div className="text-slate-500">assigned accounts</div></td>
                 <td className="max-w-[340px] px-4 py-4"><div className="mb-1 font-bold">{rep.totalInquiries} total · {rep.convertedInquiries} won</div><div className="flex flex-wrap gap-1">{Object.entries(rep.inquiryStages).map(([stage,count]) => <span key={stage} className="rounded-md bg-slate-100 px-1.5 py-1 text-[10px] text-slate-600">{STAGE_LABELS[stage] || stage}: {Number(count)}</span>)}</div></td>
                 <td className="px-4 py-4"><div className="font-bold">{rep.totalOrders}</div><div className="text-slate-500">{rep.completedOrders} completed</div></td>
-                <td className="px-4 py-4"><span className={`rounded-full px-2 py-1 text-[10px] font-black uppercase ${rep.status === 'inactive' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>{rep.status || 'active'}</span></td>
+                <td className="px-4 py-4"><span className={`record-status-badge ${rep.status === 'inactive' ? 'record-status-inactive' : 'record-status-active'}`}>{rep.status || 'active'}</span></td>
               </tr>)}</tbody>
             </table>}
 
@@ -155,7 +155,7 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
                 <td className="px-4 py-3"><div className="font-bold">{customer.shopName || 'Unnamed Shop'}</div><div className="text-slate-500">{customer.fullName || '—'} · {customer.id}</div></td><td className="px-4 py-3">{customer.mobile || '—'}<div className="text-slate-500">{customer.email || ''}</div></td><td className="px-4 py-3">{[customer.city,customer.area].filter(Boolean).join(', ') || '—'}</td>
                 <td className="px-4 py-3"><select aria-label={`Assign ${customer.shopName} to Sales Representative`} value={customer.assignedSalesRepId || ''} disabled={savingCustomerId === customer.id} onChange={event => void assignCustomer(customer,event.target.value)} className="max-w-[360px] rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold outline-none focus:border-violet-400 disabled:opacity-60">
                   <option value="" disabled>Select Sales Representative</option>{data.salesReps.filter(rep => rep.status !== 'inactive').map(rep => <option key={rep.id} value={rep.id}>{rep.name}{rep.role === 'SALES_HEAD' ? ' · Sales Head' : ' · Sales Representative'} ({rep.mobile || rep.employeeId})</option>)}
-                </select></td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-black uppercase ${customer.status === 'inactive' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}`}>{customer.status || 'active'}</span></td>
+                </select></td><td className="px-4 py-3"><span className={`record-status-badge ${customer.status === 'inactive' ? 'record-status-inactive' : 'record-status-active'}`}>{customer.status || 'active'}</span></td>
               </tr>)}</tbody>
             </table>}
 

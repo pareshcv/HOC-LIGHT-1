@@ -74,7 +74,7 @@ import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
-import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
+import { getOrderStatusDistribution, getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { SalesHeadTeamOverview } from './SalesHeadTeamOverview';
 
 export interface SalesRepDashboardPageProps {
@@ -1173,7 +1173,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const data = await res.json();
       if (res.ok && data.success) {
         // STRICT ZERO-SLOP RULE: Strictly the uploaded PI link and exact accounting message!
-        const message = `${data.piFileUrl}\n\n${data.accountingMessage}`;
+        const message = [data.piFileUrl, data.accountingMessage].filter(Boolean).join('\n\n');
         const cleanMobile = (data.customerMobile || order.customerMobile || '').replace(/[^0-9]/g, '');
         const targetNumber = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
         const waUrl = `https://wa.me/${targetNumber}?text=${encodeURIComponent(message)}`;
@@ -1377,49 +1377,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
   ).slice().sort(sortByOldestFirst);
 
-  const orderStatusDistributionData = useMemo(() => {
-    const stageMap: Record<string, { label: string; count: number; color: string }> = {
-      'new_order': { label: 'New Order', count: 0, color: '#3b82f6' },
-      'order_confirmed': { label: 'Confirmed', count: 0, color: '#6366f1' },
-      'material_skd': { label: 'Material SKD', count: 0, color: '#0ea5e9' },
-      'material_requested': { label: 'Material Requested', count: 0, color: '#a855f7' },
-      'material_issued': { label: 'Material Issued', count: 0, color: '#06b6d4' },
-      'in_production': { label: 'In Production', count: 0, color: '#a855f7' },
-      'qc': { label: 'QC Inspection', count: 0, color: '#ec4899' },
-      'packing': { label: 'Packing', count: 0, color: '#10b981' },
-      'dispatch': { label: 'Dispatch', count: 0, color: '#14b8a6' },
-      'completed': { label: 'Completed', count: 0, color: '#22c55e' },
-      'HOLD': { label: 'On Hold', count: 0, color: '#f43f5e' }
-    };
-
-    monthOrders.forEach(ord => {
-      const stage = ord.factoryStage || ord.orderStatus || 'new_order';
-      if (ord.isHold || ord.orderStatus === 'HOLD' || ord.holdStatus === 'ON_HOLD') {
-        stageMap['HOLD'].count += 1;
-      } else if (stageMap[stage]) {
-        stageMap[stage].count += 1;
-      } else {
-        if (!stageMap['new_order']) {
-          stageMap['new_order'] = { label: 'New Order', count: 0, color: '#3b82f6' };
-        }
-        stageMap['new_order'].count += 1;
-      }
-    });
-
-    return Object.entries(stageMap)
-      .filter(([_, val]) => val.count > 0)
-      .map(([key, val]) => ({
-        name: val.label,
-        value: val.count,
-        color: val.color,
-        statusKey: key
-      }));
-  }, [monthOrders]);
+  const orderStatusDistributionData = useMemo(() => getOrderStatusDistribution(monthOrders), [monthOrders]);
 
   const filteredOrders = useMemo(() => {
     return monthOrders.filter(ord => {
       if (orderStatusFilter !== 'ALL') {
-        if (orderStatusFilter === 'HOLD') {
+        if (orderStatusFilter === 'cancelled') {
+          if (!isOrderCancelled(ord)) return false;
+        } else if (orderStatusFilter === 'HOLD') {
           if (!ord.isHold && ord.orderStatus !== 'HOLD' && ord.holdStatus !== 'ON_HOLD') return false;
         } else {
           const statusMatch = ord.orderStatus === orderStatusFilter;
@@ -2969,14 +2934,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                               type="button"
                               onClick={() => handleToggleCustomerStatus(cust)}
                               disabled={togglingCustomerId === cust.id}
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase transition-all cursor-pointer flex items-center gap-1 border ${
-                                cust.status === 'active'
-                                  ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border-emerald-300'
-                                  : 'bg-rose-100 hover:bg-rose-200 text-rose-800 border-rose-300'
-                              }`}
+                              className={`record-status-badge cursor-pointer transition-colors ${cust.status === 'active' ? 'record-status-active' : 'record-status-inactive'}`}
                               title={`Click to mark ${cust.status === 'active' ? 'Inactive' : 'Active'}`}
                             >
-                              <span className={`w-1.5 h-1.5 rounded-full ${cust.status === 'active' ? 'bg-emerald-600' : 'bg-rose-600'}`} />
+                              <span className="w-1.5 h-1.5 rounded-full bg-white" />
                               <span>{cust.status === 'active' ? 'Active' : 'Inactive'}</span>
                             </button>
 

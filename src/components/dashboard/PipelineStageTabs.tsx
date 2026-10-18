@@ -17,6 +17,7 @@ export interface PipelineStageTabsProps {
   countSuffix?: string;
   onSyncData?: () => void;
   syncing?: boolean;
+  compactDesktop?: boolean;
 }
 
 export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
@@ -27,7 +28,8 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
   onSelectStage,
   countSuffix = 'Orders',
   onSyncData,
-  syncing = false
+  syncing = false,
+  compactDesktop = false
 }) => {
   return (
     <div className="space-y-2 sm:space-y-3">
@@ -57,21 +59,22 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
       </div>
 
       {/* Horizontal Scrollable Tabs */}
-      <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 sm:pb-2 scrollbar-thin scrollbar-thumb-slate-300 w-full max-w-full touch-pan-x overscroll-x-contain">
+      <div className={`flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 sm:pb-2 scrollbar-thin scrollbar-thumb-slate-300 w-full max-w-full touch-pan-x overscroll-x-contain ${compactDesktop ? 'xl:overflow-x-hidden xl:gap-1' : ''}`}>
         {stages.map((stage) => {
           const isActive = activeStageId === stage.id;
           return (
             <button
               key={stage.id}
               onClick={() => onSelectStage(stage.id)}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${
+              title={stage.label}
+              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${compactDesktop ? 'xl:flex-1 xl:min-w-0 xl:justify-center xl:gap-1 xl:px-1.5 xl:py-1 xl:text-[10px]' : ''} ${
                 isActive
                   ? 'bg-slate-950 text-white font-black border-slate-950 shadow-xs'
                   : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200 shadow-2xs'
               }`}
             >
-              <span>{stage.label}</span>
-              <span className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-black ${
+              <span className={compactDesktop ? 'xl:min-w-0 xl:truncate' : ''}>{stage.label}</span>
+              <span className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-black ${compactDesktop ? 'xl:w-4 xl:h-4 xl:shrink-0' : ''} ${
                 isActive
                   ? 'bg-amber-400 text-slate-950 font-black'
                   : 'bg-slate-100 text-slate-600'

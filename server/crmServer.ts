@@ -5245,8 +5245,8 @@ export function createCrmRouter(
     const { id } = req.params;
     const { piFileUrl, accountingMessage, changeReason, createdBy } = req.body;
 
-    if (!piFileUrl || !accountingMessage) {
-      return res.status(400).json({ error: 'PI File and Accounting Message / Notice are required.' });
+    if (!piFileUrl) {
+      return res.status(400).json({ error: 'PI File is required.' });
     }
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
@@ -5260,7 +5260,7 @@ export function createCrmRouter(
       id: `pi-rev-${Date.now()}-${order.piRevisions.length + 1}`,
       revisionNumber: order.piRevisions.length + 1,
       piFileUrl,
-      accountingMessage: String(accountingMessage).trim(),
+      accountingMessage: String(accountingMessage || '').trim(),
       createdBy: createdBy || 'Accounting Department',
       createdAt: new Date().toISOString(),
       verified: false,

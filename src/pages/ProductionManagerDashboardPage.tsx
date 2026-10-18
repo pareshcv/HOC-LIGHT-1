@@ -669,6 +669,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         {/* 1. Colorful Metric Distribution Cards (Screenshot 2 style) */}
         <PipelineDistributionCards
           cards={distributionCards}
+          compactDesktop
           activeCardId={
             activeStage === 'stock_check' ? 'stock_check' :
             activeStage === 'material_requested' ? 'mat_req' :
@@ -720,6 +721,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               title="Production Line Assembly Pipeline"
               totalCount={productionOrders.length}
               stages={stageTabs}
+              compactDesktop
               activeStageId={activeStage}
               onSelectStage={(s) => {
                 setActiveStage(s);

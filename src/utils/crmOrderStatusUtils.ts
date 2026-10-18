@@ -10,6 +10,13 @@ export interface OrderStatusPresentation {
   className: string;
 }
 
+export interface OrderStatusDistributionItem {
+  name: string;
+  value: number;
+  color: string;
+  statusKey: string;
+}
+
 const STATUS_STYLES: Record<string, string> = {
   pending: 'bg-amber-100 text-amber-800',
   confirmed: 'bg-blue-100 text-blue-800',
@@ -26,7 +33,7 @@ const STATUS_STYLES: Record<string, string> = {
   billing_completed: 'bg-emerald-100 text-emerald-800',
   dispatched: 'bg-indigo-100 text-indigo-800',
   completed: 'bg-emerald-100 text-emerald-800',
-  cancelled: 'bg-rose-100 text-rose-800',
+  cancelled: 'cancelled-status-badge',
   HOLD: 'bg-rose-100 text-rose-800'
 };
 
@@ -112,6 +119,46 @@ export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPrese
     label: labels[fallback] || fallback.replace(/_/g, ' ').toUpperCase(),
     className: STATUS_STYLES[fallback === 'hold' ? 'HOLD' : fallback] || STATUS_STYLES.pending
   };
+}
+
+/** Keep terminal cancelled orders out of active pipeline slices in CRM charts. */
+export function getOrderStatusDistribution(orders: OrderRecord[]): OrderStatusDistributionItem[] {
+  const stageMap: Record<string, { label: string; count: number; color: string }> = {
+    new_order: { label: 'New Order', count: 0, color: '#3b82f6' },
+    order_confirmed: { label: 'Confirmed', count: 0, color: '#6366f1' },
+    material_skd: { label: 'Material SKD', count: 0, color: '#0ea5e9' },
+    material_requested: { label: 'Material Requested', count: 0, color: '#a855f7' },
+    material_issued: { label: 'Material Issued', count: 0, color: '#06b6d4' },
+    in_production: { label: 'In Production', count: 0, color: '#a855f7' },
+    qc: { label: 'QC Inspection', count: 0, color: '#ec4899' },
+    packing: { label: 'Packing', count: 0, color: '#10b981' },
+    dispatch: { label: 'Dispatch', count: 0, color: '#14b8a6' },
+    completed: { label: 'Completed', count: 0, color: '#22c55e' },
+    cancelled: { label: 'Cancelled', count: 0, color: '#ef4444' },
+    HOLD: { label: 'On Hold', count: 0, color: '#f43f5e' }
+  };
+
+  orders.forEach(order => {
+    const stage = order.factoryStage || order.orderStatus || 'new_order';
+    if (isOrderCancelled(order)) {
+      stageMap.cancelled.count += 1;
+    } else if (order.isHold || order.orderStatus === 'HOLD' || order.holdStatus === 'ON_HOLD') {
+      stageMap.HOLD.count += 1;
+    } else if (stageMap[stage]) {
+      stageMap[stage].count += 1;
+    } else {
+      stageMap.new_order.count += 1;
+    }
+  });
+
+  return Object.entries(stageMap)
+    .filter(([, item]) => item.count > 0)
+    .map(([statusKey, item]) => ({
+      name: item.label,
+      value: item.count,
+      color: item.color,
+      statusKey
+    }));
 }
 
 /** @deprecated Use getOrderStatusPresentation from all order views. */

@@ -36,7 +36,7 @@ import {
 } from 'lucide-react';
 import { EnquiryReminderModal } from '../EnquiryReminderModal';
 import { sortByOldestFirst, getItemTimestamp } from '../../utils/pipelineDateUtils';
-import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
+import { getOrderStatusDistribution, getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
@@ -295,44 +295,7 @@ export const CrmManagementTab: React.FC = () => {
     return Array.from(repMap.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [orders]);
 
-  const orderStatusDistributionData = React.useMemo(() => {
-    const stageMap: Record<string, { label: string; count: number; color: string }> = {
-      'new_order': { label: 'New Order', count: 0, color: '#3b82f6' },
-      'order_confirmed': { label: 'Confirmed', count: 0, color: '#6366f1' },
-      'material_skd': { label: 'Material SKD', count: 0, color: '#0ea5e9' },
-      'material_requested': { label: 'Material Requested', count: 0, color: '#a855f7' },
-      'material_issued': { label: 'Material Issued', count: 0, color: '#06b6d4' },
-      'in_production': { label: 'In Production', count: 0, color: '#a855f7' },
-      'qc': { label: 'QC Inspection', count: 0, color: '#ec4899' },
-      'packing': { label: 'Packing', count: 0, color: '#10b981' },
-      'dispatch': { label: 'Dispatch', count: 0, color: '#14b8a6' },
-      'completed': { label: 'Completed', count: 0, color: '#22c55e' },
-      'HOLD': { label: 'On Hold', count: 0, color: '#f43f5e' }
-    };
-
-    orders.forEach(ord => {
-      const stage = ord.factoryStage || ord.orderStatus || 'new_order';
-      if (ord.isHold || ord.orderStatus === 'HOLD' || ord.holdStatus === 'ON_HOLD') {
-        stageMap['HOLD'].count += 1;
-      } else if (stageMap[stage]) {
-        stageMap[stage].count += 1;
-      } else {
-        if (!stageMap['new_order']) {
-          stageMap['new_order'] = { label: 'New Order', count: 0, color: '#3b82f6' };
-        }
-        stageMap['new_order'].count += 1;
-      }
-    });
-
-    return Object.entries(stageMap)
-      .filter(([_, val]) => val.count > 0)
-      .map(([key, val]) => ({
-        name: val.label,
-        value: val.count,
-        color: val.color,
-        statusKey: key
-      }));
-  }, [orders]);
+  const orderStatusDistributionData = React.useMemo(() => getOrderStatusDistribution(orders), [orders]);
 
   // Compute Filtered and Sorted Orders List
   const filteredOrders = React.useMemo(() => {
@@ -1018,9 +981,7 @@ export const CrmManagementTab: React.FC = () => {
                         </div>
                       </td>
                       <td className="p-3.5 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          rep.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
-                        }`}>
+                        <span className={`record-status-badge ${rep.status === 'active' ? 'record-status-active' : 'record-status-inactive'}`}>
                           {rep.status}
                         </span>
                       </td>
@@ -1161,14 +1122,10 @@ export const CrmManagementTab: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleToggleCustomerStatus(cust)}
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase transition-all cursor-pointer inline-flex items-center gap-1 border ${
-                            cust.status === 'active' 
-                              ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border-emerald-300' 
-                              : 'bg-rose-100 hover:bg-rose-200 text-rose-800 border-rose-300'
-                          }`}
+                          className={`record-status-badge cursor-pointer transition-colors ${cust.status === 'active' ? 'record-status-active' : 'record-status-inactive'}`}
                           title={`Click to mark ${cust.status === 'active' ? 'Inactive' : 'Active'}`}
                         >
-                          <span className={`w-1.5 h-1.5 rounded-full ${cust.status === 'active' ? 'bg-emerald-600' : 'bg-rose-600'}`} />
+                          <span className="w-1.5 h-1.5 rounded-full bg-white" />
                           <span>{cust.status}</span>
                         </button>
                       </td>
@@ -1180,10 +1137,10 @@ export const CrmManagementTab: React.FC = () => {
                               setReassignModalCustomer(cust);
                               setTargetRepId(cust.assignedSalesRepId);
                             }}
-                            className="px-2 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold rounded text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                            className="px-2 py-1 bg-slate-800 hover:bg-slate-950 text-white border border-slate-950 font-bold rounded-md text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors"
                             title="Reassign to another Sales Representative"
                           >
-                            <UserCheck className="w-3 h-3 text-amber-600" />
+                            <UserCheck className="w-3 h-3 text-white" />
                             <span>Reassign</span>
                           </button>
 
@@ -1605,6 +1562,7 @@ export const CrmManagementTab: React.FC = () => {
                   <option value="packing">Packing / Packed</option>
                   <option value="dispatched">Dispatched</option>
                   <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
                   <option value="HOLD">On Hold ⏸️</option>
                   <option value="BILLING_PENDING">Billing Pending 💳</option>
                   <option value="BILLING_COMPLETED">Billing Cleared ✅</option>
@@ -1770,7 +1728,9 @@ export const CrmManagementTab: React.FC = () => {
                           {ord.date} {ord.time}
                         </td>
                         <td className="p-3.5 text-right whitespace-nowrap">
-                          {isOrderLocked(ord) ? (
+                          {isOrderCancelled(ord) ? (
+                            <span className="cancelled-status-badge" title="Cancelled orders are read-only">CANCELLED — ACTIONS DISABLED</span>
+                          ) : isOrderLocked(ord) ? (
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 uppercase" title="Locked in Packing or Dispatch stage">
                               Locked (Packing/Dispatch)
                             </span>
@@ -2334,9 +2294,7 @@ export const CrmManagementTab: React.FC = () => {
                       <span className="text-xs font-mono font-bold bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded border border-amber-400/30">
                         {rep.employeeId}
                       </span>
-                      <span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${
-                        rep.status === 'active' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'
-                      }`}>
+                          <span className={`record-status-badge ${rep.status === 'active' ? 'record-status-active' : 'record-status-inactive'}`}>
                         {rep.status}
                       </span>
                     </div>
