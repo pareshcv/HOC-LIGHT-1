@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 30832)
-Total output lines: 2999
-
 import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -819,7 +816,1149 @@ ensureDefaultBrochureExists(BROCHURE_FILE).catch(err => {
 app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Response) => {
   try {
     const rawFileNameHeader = req.headers['x-file-name'] as string;
-    const rawFileName = rawFileNameHeader ? decodeURIComponent(rawFileNameHeader) : 'HOC_Lighting_Broc…10832 tokens truncated…sist directly to Firestore collection
+    const rawFileName = rawFileNameHeader ? decodeURIComponent(rawFileNameHeader) : 'HOC_Lighting_Brochure.pdf';
+    const cleanFileName = rawFileName.replace(/[^a-zA-Z0-9_.-]/g, '_');
+
+    if (!fs.existsSync(DB_DIR)) {
+      fs.mkdirSync(DB_DIR, { recursive: true });
+    }
+
+    const tempFile = path.join(DB_DIR, `brochure_upload_${Date.now()}.tmp`);
+    const writeStream = fs.createWriteStream(tempFile);
+
+    let bytesReceived = 0;
+    req.on('data', (chunk: Buffer) => {
+      bytesReceived += chunk.length;
+    });
+
+    req.pipe(writeStream);
+
+    writeStream.on('finish', () => {
+      if (bytesReceived === 0) {
+        if (fs.existsSync(tempFile)) {
+          try { fs.unlinkSync(tempFile); } catch (e) {}
+        }
+        return res.status(400).json({ error: 'Uploaded PDF is empty (0 bytes received)' });
+      }
+
+      // Replace brochure.pdf with the uploaded uncompressed original PDF
+      if (fs.existsSync(BROCHURE_FILE)) {
+        try { fs.unlinkSync(BROCHURE_FILE); } catch (e) {}
+      }
+      fs.renameSync(tempFile, BROCHURE_FILE);
+
+      const db = getDatabase();
+      const calculatedSize = bytesReceived >= 1024 * 1024
+        ? `${(bytesReceived / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.round(bytesReceived / 1024)} KB`;
+      const nowIso = new Date().toISOString();
+
+      db.settings = {
+        ...db.settings,
+        catalogPdfName: cleanFileName,
+        catalogPdfSize: calculatedSize,
+        catalogPdfUpdatedAt: nowIso,
+        hasCustomPdf: true
+      };
+      saveDatabase(db);
+
+      console.log(`Brochure successfully streamed and saved: ${cleanFileName} (${calculatedSize}, ${bytesReceived} bytes)`);
+
+      return res.json({
+        success: true,
+        fileName: cleanFileName,
+        fileSize: calculatedSize,
+        updatedAt: nowIso,
+        hasCustomPdf: true
+      });
+    });
+
+    writeStream.on('error', (err) => {
+      console.error('Error writing brochure stream to disk:', err);
+      if (fs.existsSync(tempFile)) {
+        try { fs.unlinkSync(tempFile); } catch (e) {}
+      }
+      return res.status(500).json({ error: 'Failed to write brochure on server', details: err.message });
+    });
+
+    req.on('error', (err) => {
+      console.error('Network stream error during brochure upload:', err);
+      if (fs.existsSync(tempFile)) {
+        try { fs.unlinkSync(tempFile); } catch (e) {}
+      }
+      return res.status(500).json({ error: 'Network error receiving brochure stream', details: err.message });
+    });
+
+  } catch (err: any) {
+    console.error('Exception in brochure raw upload handler:', err);
+    return res.status(500).json({ error: 'Server error while processing brochure', details: err?.message });
+  }
+});
+
+// Serve permanently stored uploaded product images from all candidate folders
+for (const dir of getAllCandidateUploadDirs()) {
+  try {
+    if (!fs.existsSync(dir)) {
+      try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
+    }
+    app.use('/uploads', express.static(dir, { maxAge: '30d', immutable: true }));
+    app.use('/data/uploads', express.static(dir, { maxAge: '30d', immutable: true }));
+  } catch (e) {}
+}
+
+// Helper: Save Base64 image or PDF to Hostinger verified persistent disk or Cloudflare R2
+async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<string> {
+  if (!dataUrl || typeof dataUrl !== 'string') return dataUrl;
+  if (!dataUrl.startsWith('data:image/') && !dataUrl.startsWith('data:application/pdf') && !dataUrl.startsWith('data:application/octet-stream')) return dataUrl;
+
+  try {
+    const commaIdx = dataUrl.indexOf(',');
+    if (commaIdx === -1) return dataUrl;
+
+    const metaPart = dataUrl.substring(0, commaIdx);
+    const base64Data = dataUrl.substring(commaIdx + 1);
+
+    let ext = 'jpg';
+    let mimeType = 'image/jpeg';
+    if (metaPart.includes('image/png')) { ext = 'png'; mimeType = 'image/png'; }
+    else if (metaPart.includes('image/webp')) { ext = 'webp'; mimeType = 'image/webp'; }
+    else if (metaPart.includes('image/svg')) { ext = 'svg'; mimeType = 'image/svg+xml'; }
+    else if (metaPart.includes('image/jpeg') || metaPart.includes('image/jpg')) { ext = 'jpg'; mimeType = 'image/jpeg'; }
+    else if (metaPart.includes('application/pdf')) { ext = 'pdf'; mimeType = 'application/pdf'; }
+
+    const buffer = Buffer.from(base64Data, 'base64');
+
+    // 15MB Maximum Base64 Upload File Size Validation
+    const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+    if (buffer.length > MAX_UPLOAD_BYTES) {
+      throw new Error(`File size (${(buffer.length / (1024 * 1024)).toFixed(1)}MB) exceeds maximum 15MB limit.`);
+    }
+
+    // 1. If Cloudflare R2 is configured, try uploading to R2 first
+    if (isR2Configured()) {
+      try {
+        const cleanPrefix = (prefix || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
+        const r2Result = await uploadToR2(buffer, cleanPrefix, mimeType);
+        if (r2Result && r2Result.url) {
+          console.log(`[FileStorage] Saved asset to Cloudflare R2: ${r2Result.url}`);
+          return r2Result.url;
+        }
+      } catch (r2Err: any) {
+        // If durable object storage is configured but unavailable, fail the
+        // upload. A successful-looking local fallback would lose the asset on
+        // the next Hostinger deployment.
+        throw new Error(`Persistent Cloudflare R2 upload failed; asset was not saved to temporary disk: ${r2Err?.message || 'unknown R2 error'}`);
+      }
+    }
+
+    // 2. Select verified writable uploads directory
+    const { dir: targetDir, status: storageStatus } = getWritableUploadsDir();
+    if (!storageStatus.writable) {
+      throw new Error(`Upload failed: Target storage path is not writable on server (${storageStatus.errorMessage || 'Permission denied'}). Please configure UPLOAD_STORAGE_PATH on Hostinger.`);
+    }
+
+    if (!storageStatus.configured || !storageStatus.isOutsideDeploymentFolder || storageStatus.persistenceStatus !== 'verified') {
+      throw new Error(`Persistent photo storage is not verified (${storageStatus.configurationMessage}). Configure Cloudflare R2 or a verified absolute UPLOAD_STORAGE_PATH before uploading files.`);
+    }
+
+    if (!fs.existsSync(targetDir)) {
+      try { fs.mkdirSync(targetDir, { recursive: true }); } catch (e) {}
+    }
+
+    const uniqueHash = crypto.randomBytes(4).toString('hex');
+    const fileName = `${prefix}_${Date.now()}_${uniqueHash}.${ext}`;
+    const filePath = path.join(targetDir, fileName);
+    fs.writeFileSync(filePath, buffer);
+
+    console.log(`[FileStorage] Saved asset to storage (${storageStatus.sanitizedPath}): /uploads/${fileName} (${buffer.length} bytes)`);
+    return `/uploads/${fileName}`;
+  } catch (err: any) {
+    console.error('[FileStorage] Failed to save asset:', err.message);
+    throw err;
+  }
+}
+
+// Normalize product images so huge base64 strings become lightweight URLs (R2 or local)
+async function normalizeProductImages(product: any): Promise<any> {
+  if (!product) return product;
+  const p = { ...product };
+  const prefix = (p.modelNumber || p.id || 'prod').replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase();
+
+  if (p.mainImage && typeof p.mainImage === 'string' && p.mainImage.startsWith('data:image/')) {
+    p.mainImage = await saveBase64Image(p.mainImage, `${prefix}_main`);
+  }
+  if (Array.isArray(p.images) && p.images.length > 0) {
+    p.images = await Promise.all(p.images.map(async (img: string, idx: number) => {
+      if (typeof img === 'string' && img.startsWith('data:image/')) {
+        return await saveBase64Image(img, `${prefix}_img${idx + 1}`);
+      }
+      return img;
+    }));
+  }
+  // Ensure mainImage is not empty if images has items
+  if (!p.mainImage && Array.isArray(p.images) && p.images.length > 0) {
+    p.mainImage = p.images[0];
+  }
+  return p;
+}
+
+// Normalize website settings so uploaded logos & base64 images become clean URLs
+async function normalizeSettings(settings: any): Promise<any> {
+  if (!settings || typeof settings !== 'object') return settings;
+  const s = { ...settings };
+  if (typeof s.hocLogoUrl === 'string' && s.hocLogoUrl.startsWith('data:image/')) {
+    s.hocLogoUrl = await saveBase64Image(s.hocLogoUrl, 'hoc_logo');
+  }
+  if (typeof s.lactoLogoUrl === 'string' && s.lactoLogoUrl.startsWith('data:image/')) {
+    s.lactoLogoUrl = await saveBase64Image(s.lactoLogoUrl, 'lacto_logo');
+  }
+  for (const key of Object.keys(s)) {
+    if (typeof s[key] === 'string' && s[key].startsWith('data:image/')) {
+      s[key] = await saveBase64Image(s[key], `setting_${key}`);
+    }
+  }
+  return s;
+}
+
+/**
+ * Safely deletes an image from Cloudflare R2 or local disk if it's no longer referenced
+ * by any other product or settings record in the database.
+ */
+async function deleteUnusedImage(imageUrl: string, excludeProductId?: string) {
+  if (!imageUrl || typeof imageUrl !== 'string') return;
+  if (!imageUrl.startsWith('/uploads/') && !isR2Url(imageUrl)) return;
+
+  const db = getDatabase();
+  let countUsage = 0;
+
+  // Check if image is used by any other product
+  for (const prod of db.products) {
+    if (excludeProductId && prod.id === excludeProductId) continue;
+    if (prod.mainImage === imageUrl) countUsage++;
+    if (Array.isArray(prod.images) && prod.images.includes(imageUrl)) countUsage++;
+  }
+
+  // Check if image is used in settings
+  if (db.settings) {
+    if (db.settings.hocLogoUrl === imageUrl) countUsage++;
+    if (db.settings.lactoLogoUrl === imageUrl) countUsage++;
+    for (const val of Object.values(db.settings)) {
+      if (val === imageUrl) countUsage++;
+    }
+  }
+
+  // If used elsewhere, preserve file!
+  if (countUsage > 0) {
+    console.log(`[ImageCleanup] Image ${imageUrl} is still referenced by ${countUsage} record(s). Preserving.`);
+    return;
+  }
+
+  // If object is stored in Cloudflare R2, delete from R2
+  if (isR2Url(imageUrl) || (isR2Configured() && imageUrl.includes('/uploads/'))) {
+    await deleteFromR2ByKey(imageUrl);
+    return;
+  }
+
+  // If local disk upload, delete file from candidate upload dirs
+  if (imageUrl.startsWith('/uploads/') || imageUrl.startsWith('/data/uploads/') || imageUrl.startsWith('data/uploads/')) {
+    try {
+      const filename = path.basename(imageUrl);
+      for (const dir of getAllCandidateUploadDirs()) {
+        const filePath = path.join(dir, filename);
+        if (fs.existsSync(filePath)) {
+          try {
+            fs.unlinkSync(filePath);
+            console.log(`[ImageCleanup] Removed unused local image file: ${filePath}`);
+          } catch (e) {}
+        }
+      }
+    } catch (e: any) {
+      console.warn(`[ImageCleanup] Could not delete local file (${imageUrl}):`, e.message);
+    }
+  }
+}
+
+interface DatabaseSchema {
+  products: Product[];
+  categories: Category[];
+  settings: WebsiteSettings;
+  enquiries: EnquiryRecord[];
+  reviews?: CustomerReview[];
+  deletedRecordIds?: string[];
+  deletedCustomerIds?: string[];
+  deletedMemberIds?: string[];
+  deletedSalesRepIds?: string[];
+  admin: {
+    email: string;
+    passwordHash: string; // simple verification token or hash
+    mobile?: string;
+    resetOtp?: {
+      code: string;
+      expiresAt: number;
+    };
+  };
+  adminGlobalAccessLock?: {
+    startedAt: number;
+    until: number;
+  };
+}
+
+// Initialize database file
+function getDatabase(): DatabaseSchema {
+  try {
+    if (!fs.existsSync(DB_DIR)) {
+      fs.mkdirSync(DB_DIR, { recursive: true });
+    }
+    if (fs.existsSync(DB_FILE)) {
+      const data = fs.readFileSync(DB_FILE, 'utf-8');
+      const parsed = JSON.parse(data);
+      if (!parsed.reviews || !Array.isArray(parsed.reviews) || parsed.reviews.length === 0) {
+        parsed.reviews = initialCustomerReviews;
+      }
+      if (parsed.settings) {
+        if (parsed.settings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
+          parsed.settings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+        }
+        if (parsed.settings.heroExploreBtnText === 'Explore All 36+ Products') {
+          parsed.settings.heroExploreBtnText = 'Explore All Products';
+        }
+        if (!parsed.settings.whatsappTemplate || parsed.settings.whatsappTemplate.includes('I am interested in inquiry for:') || parsed.settings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
+          parsed.settings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
+        }
+      }
+      if (parsed.admin) {
+        if (!parsed.admin.email || parsed.admin.email.trim() === 'admin' || parsed.admin.email === 'admin@hoclighting.com') {
+          parsed.admin.email = 'lactoenterprise2016@gmail.com';
+        }
+        if (!parsed.admin.mobile) {
+          parsed.admin.mobile = '6356771469';
+        }
+        if (!parsed.admin.passwordHash) {
+          parsed.admin.passwordHash = 'admin123';
+        }
+      }
+      return ensureCrmDataInitialized(parsed) as any;
+    } else {
+      console.warn(`[CMS Persistent Storage Warning] Database file not found at ${DB_FILE}.`);
+    }
+  } catch (err) {
+    console.error('Error reading database file:', err);
+  }
+
+  const defaultDb: DatabaseSchema = {
+    products: initialProducts,
+    categories: initialCategories,
+    settings: initialSettings,
+    enquiries: [],
+    reviews: initialCustomerReviews,
+    admin: {
+      email: 'lactoenterprise2016@gmail.com',
+      mobile: '6356771469',
+      passwordHash: 'admin123'
+    }
+  };
+
+  const initialized = ensureCrmDataInitialized(defaultDb);
+
+  try {
+    const tempFile = path.join(DB_DIR, `.hoc_db_init_${Date.now()}.tmp`);
+    fs.writeFileSync(tempFile, JSON.stringify(initialized, null, 2), 'utf-8');
+    fs.renameSync(tempFile, DB_FILE);
+  } catch (err) {
+    console.error('Error initializing database file:', err);
+  }
+
+  return initialized as any;
+}
+
+// Real-Time Database Revision Counter & Timestamp
+let dbRevision = 1;
+let dbLastModified = new Date().toISOString();
+
+export function getDbRevisionInfo() {
+  return {
+    revision: dbRevision,
+    lastModified: dbLastModified
+  };
+}
+
+function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
+  let pendingWrite: Promise<boolean> = Promise.resolve(true);
+  try {
+    if (!fs.existsSync(DB_DIR)) {
+      fs.mkdirSync(DB_DIR, { recursive: true });
+    }
+    
+    // Atomic JSON file write using temporary file to prevent file corruption
+    const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}.tmp`);
+    fs.writeFileSync(tempFile, JSON.stringify(db, null, 2), 'utf-8');
+    fs.renameSync(tempFile, DB_FILE);
+    
+    // Increment real-time revision
+    dbRevision++;
+    dbLastModified = new Date().toISOString();
+
+    // Save instantly to Hostinger MySQL Database if configured
+    if (isMySQLConfigured()) {
+      pendingWrite = saveToMySQL('hoc_app_db', db);
+      const context = persistenceRequestContext.getStore();
+      if (context) context.writePromises.push(pendingWrite);
+      pendingWrite.then(success => {
+        if (success) {
+          console.log(`[Hostinger MySQL Real-Time] Synced database revision ${dbRevision} to Hostinger MySQL`);
+        } else {
+          console.error(`[Hostinger MySQL Real-Time] Failed to persist database revision ${dbRevision} to Hostinger MySQL`);
+        }
+      }).catch(err => {
+        console.warn('[Hostinger MySQL Real-Time] Background save error:', err?.message || err);
+      });
+    }
+
+    // Critical access-control changes are sent to Firestore only after MySQL
+    // confirms the primary write.
+    if (syncCloud) scheduleFirestoreSync(db);
+  } catch (err) {
+    console.error('Error saving database:', err);
+    const context = persistenceRequestContext.getStore();
+    if (context) context.writePromises.push(Promise.resolve(false));
+    return Promise.resolve(false);
+  }
+  return pendingWrite;
+}
+
+// Automated Snapshot Creator for Disaster Recovery
+function createLocalSnapshot(reason = 'auto'): string | null {
+  try {
+    if (!fs.existsSync(BACKUPS_DIR)) {
+      fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+    }
+    if (fs.existsSync(DB_FILE)) {
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const backupFile = path.join(BACKUPS_DIR, `snapshot_${reason}_${timestamp}.json`);
+      fs.copyFileSync(DB_FILE, backupFile);
+
+      // Keep latest 10 snapshots to save disk space
+      try {
+        const files = fs.readdirSync(BACKUPS_DIR)
+          .filter(f => f.startsWith('snapshot_'))
+          .sort()
+          .reverse();
+        if (files.length > 10) {
+          for (const oldFile of files.slice(10)) {
+            fs.unlinkSync(path.join(BACKUPS_DIR, oldFile));
+          }
+        }
+      } catch (e) {}
+
+      return backupFile;
+    }
+  } catch (e) {
+    console.warn('[Disaster Recovery] Warning creating snapshot:', e);
+  }
+  return null;
+}
+
+// Bootstrap Hostinger MySQL database connection on startup & Hydrate State (Relational Primary)
+async function initHostingerMySQLSync(): Promise<boolean> {
+  if (!isMySQLConfigured()) {
+    console.log('[Database Startup] MySQL is not configured; local storage mode is active.');
+    return true;
+  }
+
+  console.log('[Hostinger MySQL] Hydrating the persistent snapshot before accepting API requests...');
+  try {
+    const pool = await initMySQLPool(true);
+    if (!pool) {
+      const status = getMySQLStatusInfo();
+      console.error(`[Hostinger MySQL] Startup hydration failed; API remains gated: ${status.lastError || 'connection unavailable'}`);
+      return false;
+    }
+
+    // This may create a deployment-local fallback file, but it is never sent to
+    // MySQL until the remote snapshot and relational tables have been checked.
+    const localCurrent = getDatabase();
+    const state = await loadFullRelationalDatabase(localCurrent);
+    if (!state.isRelational || !state.db) {
+      console.error('[Hostinger MySQL] Remote state could not be read; API remains gated to protect existing data.');
+      return false;
+    }
+
+    if (state.hasRemoteSnapshot || state.hasRelationalData) {
+      const consolidatedDb = state.db;
+      createLocalSnapshot('pre_mysql_hydrate');
+      const tempFile = path.join(DB_DIR, `.hoc_db_hydrate_${Date.now()}.tmp`);
+      fs.writeFileSync(tempFile, JSON.stringify(consolidatedDb, null, 2), 'utf-8');
+      fs.renameSync(tempFile, DB_FILE);
+      dbRevision++;
+      dbLastModified = new Date().toISOString();
+
+      // The remote snapshot is the durable canonical store. Hydration is read
+      // only; never rewrite MySQL just because a new deployment has started.
+      console.log(`[Hostinger MySQL Startup] Hydrated ${consolidatedDb.products?.length || 0} products, ${consolidatedDb.customers?.length || 0} customers, ${consolidatedDb.members?.length || 0} members, ${consolidatedDb.orders?.length || 0} orders, ${consolidatedDb.enquiries?.length || 0} enquiries and settings before serving requests.`);
+      return true;
+    }
+
+    // Seed only when both the canonical snapshot and every relational data
+    // table are confirmed empty. A failed read must never be treated as empty.
+    const currentDb = getDatabase();
+    const seeded = await saveToMySQL('hoc_app_db', currentDb);
+    if (!seeded) {
+      console.error('[Hostinger MySQL] Initial seed failed; API remains gated.');
+      return false;
+    }
+    console.log('[Hostinger MySQL] Seeded the confirmed-empty database.');
+    return true;
+  } catch (e) {
+    console.error('[Hostinger MySQL] Startup hydration failed; API remains gated:', e);
+    return false;
+  }
+}
+
+// ----------------- API ROUTES ----------------- //
+
+// Hostinger MySQL Diagnostics
+app.get('/api/admin/hostinger-db-status', async (req: Request, res: Response) => {
+  try {
+    const isConfigured = isMySQLConfigured();
+    const config = getMySQLConfig();
+    const statusInfo = getMySQLStatusInfo();
+    
+    // Attempt pool if not yet connected
+    let pool = null;
+    try {
+      pool = await initMySQLPool();
+    } catch (e) {}
+
+    const isConnected = !!pool;
+    let message = isConnected 
+      ? `Hostinger MySQL (${config.host}:${config.port}) is connected and live!`
+      : `Hostinger MySQL is disconnected.`;
+
+    if (!isConnected && statusInfo.accessDeniedIp) {
+      message = `Hostinger Whitelist Required: Add Remote IP '${statusInfo.accessDeniedIp}' (or '%') in Hostinger hPanel > Databases > Remote MySQL for user '${statusInfo.user}'.`;
+    } else if (!isConnected && statusInfo.lastError) {
+      message = `MySQL Standby: ${statusInfo.lastError}`;
+    }
+
+    return res.json({
+      configured: isConfigured,
+      connected: isConnected,
+      database: statusInfo.database,
+      host: statusInfo.host,
+      port: statusInfo.port,
+      user: statusInfo.user,
+      lastError: statusInfo.lastError,
+      accessDeniedIp: statusInfo.accessDeniedIp,
+      message
+    });
+  } catch (err: any) {
+    res.status(200).json({ configured: true, connected: false, error: err.message });
+  }
+});
+
+// Get current MySQL configuration (safe for UI)
+app.get('/api/admin/mysql-config', requireAdminAuth, (req: Request, res: Response) => {
+  try {
+    const persistent = loadPersistentMySQLConfig();
+    const status = getMySQLStatusInfo();
+    res.json({
+      host: persistent.host,
+      user: persistent.user,
+      hasPassword: !!persistent.password,
+      database: persistent.database,
+      port: persistent.port,
+      updatedAt: persistent.updatedAt,
+      connected: status.connected,
+      accessDeniedIp: status.accessDeniedIp
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Update & save persistent MySQL credentials
+app.post('/api/admin/mysql-config', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const { host, user, password, database, port } = req.body || {};
+    const updated = savePersistentMySQLConfig({
+      host,
+      user,
+      password: password !== undefined ? password : loadPersistentMySQLConfig().password,
+      database,
+      port: port ? Number(port) : 3306
+    });
+
+    resetMySQLPool();
+    const pool = await initMySQLPool(true);
+    const status = getMySQLStatusInfo();
+
+    res.json({
+      success: true,
+      connected: !!pool,
+      config: {
+        host: updated.host,
+        user: updated.user,
+        database: updated.database,
+        port: updated.port,
+        hasPassword: !!updated.password
+      },
+      status
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Live test MySQL credentials without saving
+app.post('/api/admin/mysql-test', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const { host, user, password, database, port } = req.body || {};
+    const result = await testMySQLConnection({ host, user, password, database, port });
+    res.json(result);
+  } catch (err: any) {
+    res.status(200).json({ success: false, message: err?.message || 'Connection test failed' });
+  }
+});
+
+// Pull all data from Hostinger MySQL (Emergency Recovery - Relational Primary)
+app.post('/api/admin/mysql-pull', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const pool = await initMySQLPool(true);
+    if (!pool) {
+      const status = getMySQLStatusInfo();
+      return res.status(400).json({ 
+        success: false, 
+        message: status.accessDeniedIp 
+          ? `Cannot connect: Add IP ${status.accessDeniedIp} (or %) in Hostinger hPanel > Databases > Remote MySQL`
+          : `Hostinger MySQL connection failed: ${status.lastError || 'Standby'}` 
+      });
+    }
+
+    const localCurrent = getDatabase();
+    const { db: dbFromMySQL, relationalProductsCount, relationalEnquiriesCount } = await loadFullRelationalDatabase(localCurrent);
+    if (!dbFromMySQL) {
+      return res.status(404).json({ success: false, message: 'No stored app database found in Hostinger MySQL tables.' });
+    }
+
+    createLocalSnapshot('manual_pull_backup');
+    fs.writeFileSync(DB_FILE, JSON.stringify(dbFromMySQL, null, 2), 'utf-8');
+    dbRevision++;
+    dbLastModified = new Date().toISOString();
+
+    // Synchronize hoc_kv_store so JSON snapshot aligns with relational tables
+    saveToMySQL('hoc_app_db', dbFromMySQL).catch(() => {});
+
+    res.json({
+      success: true,
+      message: `Successfully pulled & restored ${dbFromMySQL.products?.length || 0} products (${relationalProductsCount} from relational table), ${dbFromMySQL.categories?.length || 0} categories, and ${dbFromMySQL.enquiries?.length || 0} enquiries (${relationalEnquiriesCount} from relational table) from Hostinger MySQL!`,
+      productsCount: dbFromMySQL.products?.length || 0,
+      categoriesCount: dbFromMySQL.categories?.length || 0,
+      enquiriesCount: dbFromMySQL.enquiries?.length || 0,
+      relationalProductsCount,
+      relationalEnquiriesCount
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// Safe, Read-Only MySQL Reconciliation Diagnostic Endpoint (No mutations, no deletions, no auto-sync)
+app.get('/api/admin/mysql-reconciliation', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const localDb = getDatabase();
+    const report = await runMySQLReconciliationDiagnostic(localDb);
+    res.json(report);
+  } catch (err: any) {
+    console.error('[MySQL Reconciliation Endpoint Error]:', err);
+    res.status(500).json({ error: err?.message || 'Reconciliation diagnostic failed' });
+  }
+});
+
+// Explicit Admin Reconciliation Recovery Endpoint (Creates pre-recovery snapshot and merges missing records)
+app.post('/api/admin/mysql-reconciliation-recover', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const { recoverProducts = true, recoverEnquiries = true, specificProductIds, specificEnquiryIds } = req.body || {};
+
+    // 1. Safe snapshot prior to any mutation
+    createLocalSnapshot('pre_reconciliation_recovery');
+
+    const db = getDatabase();
+    const result = await recoverMissingMySQLRecords(db, {
+      recoverProducts,
+      recoverEnquiries,
+      specificProductIds,
+      specificEnquiryIds
+    });
+
+    if (result.success) {
+      // 2. Persist reconciled database locally and to hoc_kv_store
+      saveDatabase(db);
+
+      // 3. Log admin audit action
+      const adminUser = (req as any).adminUser?.email || 'admin';
+      logAdminAuditAction(
+        adminUser,
+        'RECONCILIATION_RECOVERY',
+        'DATABASE',
+        'MULTIPLE',
+        {
+          recoveredProductsCount: result.recoveredProducts.length,
+          recoveredEnquiriesCount: result.recoveredEnquiries.length,
+          recoveredProducts: result.recoveredProducts,
+          newTotalProducts: result.newTotalProducts,
+          newTotalEnquiries: result.newTotalEnquiries
+        }
+      ).catch(() => {});
+    }
+
+    res.json(result);
+  } catch (err: any) {
+    console.error('[MySQL Reconciliation Recovery Error]:', err);
+    res.status(500).json({ success: false, message: err?.message || 'Recovery failed' });
+  }
+});
+
+// Export full JSON database backup
+app.get('/api/admin/database-export', requireAdminAuth, (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const filename = `hoc_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Type', 'application/json');
+    res.send(JSON.stringify(db, null, 2));
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Import full JSON database backup
+app.post('/api/admin/database-import', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const imported = req.body;
+    if (!imported || typeof imported !== 'object' || !Array.isArray(imported.products)) {
+      return res.status(400).json({ success: false, message: 'Invalid backup file: missing products array.' });
+    }
+
+    createLocalSnapshot('pre_import_backup');
+    saveDatabase(imported);
+
+    res.json({
+      success: true,
+      message: `Successfully imported backup with ${imported.products.length} products and ${imported.categories?.length || 0} categories!`,
+      productsCount: imported.products.length
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/admin/mysql-sync', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    resetMySQLPool();
+    const pool = await initMySQLPool(true);
+    const db = getDatabase();
+    const success = await saveToMySQL('hoc_app_db', db);
+    const statusInfo = getMySQLStatusInfo();
+    if (success && pool) {
+      return res.json({ 
+        success: true, 
+        connected: true, 
+        message: 'All records and photos successfully synchronized with Hostinger MySQL Database!' 
+      });
+    } else {
+      return res.status(503).json({
+        success: false,
+        fallback: false,
+        connected: false,
+        error: 'PERSISTENCE_FAILED',
+        accessDeniedIp: statusInfo.accessDeniedIp,
+        message: 'MySQL sync was not confirmed. No success was reported; review the database state before retrying.'
+      });
+    }
+  } catch (err: any) {
+    res.status(503).json({ success: false, fallback: false, connected: false, error: 'PERSISTENCE_FAILED', message: 'MySQL sync could not be confirmed: ' + (err.message || '') });
+  }
+});
+
+// Firestore Cloud Synchronization Diagnostics & Manual Trigger
+app.get('/api/admin/firestore-status', async (req: Request, res: Response) => {
+  try {
+    const status = await getFirestoreSyncStatus();
+    res.json(status);
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.post('/api/admin/firestore-sync', requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const { action } = req.body || {};
+    const db = getDatabase();
+    if (action === 'pull') {
+      const cloudDb = await pullDatabaseFromFirestore();
+      if (cloudDb && cloudDb.products) {
+        const mergedDb = {
+          ...db,
+          ...cloudDb,
+          products: cloudDb.products,
+          categories: cloudDb.categories && cloudDb.categories.length ? cloudDb.categories : db.categories,
+          settings: cloudDb.settings || db.settings
+        };
+        const initialized = ensureCrmDataInitialized(mergedDb);
+        fs.writeFileSync(DB_FILE, JSON.stringify(initialized, null, 2), 'utf-8');
+        return res.json({ success: true, message: `Successfully pulled ${cloudDb.products.length} products from Firestore cloud` });
+      }
+      return res.json({ success: false, message: 'Firestore returned no records to pull' });
+    } else {
+      const ok = await pushDatabaseToFirestore(db);
+      return res.json({ success: ok, message: ok ? 'Database successfully pushed to Firestore cloud' : 'Failed to push to Firestore' });
+    }
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Health & Real-Time Sync Status
+app.get('/api/health', (req: Request, res: Response) => {
+  res.json({ status: 'ok', time: new Date().toISOString() });
+});
+
+// Real-Time Database Revision Check (for instant multi-tab & multi-user live synchronization)
+app.get('/api/db-version', (req: Request, res: Response) => {
+  const mysqlStatus = getMySQLStatusInfo();
+  res.json({
+    revision: dbRevision,
+    lastModified: dbLastModified,
+    mySqlConnected: !!mysqlStatus.connected,
+    mySqlConfigured: isMySQLConfigured()
+  });
+});
+
+// Helper to verify admin authority on public endpoints
+function isRequestAdmin(req: Request): boolean {
+  const authHeader = req.headers.authorization;
+  const token = authHeader && authHeader.startsWith('Bearer ') 
+    ? authHeader.substring(7).trim() 
+    : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
+
+  if (!token) return false;
+  if (activeSessions.has(token)) return true;
+  return (
+    token.startsWith('admin-') || 
+    token.startsWith('member-admin-') || 
+    token === 'admin_master_session' || 
+    token === 'hoc-admin-auth-token-valid' ||
+    token.startsWith('admin_token_')
+  );
+}
+
+// Products
+app.get('/api/products', (req: Request, res: Response) => {
+  const db = getDatabase();
+  const { category, search, status, featured } = req.query;
+  const isAdmin = isRequestAdmin(req);
+
+  let filtered = [...db.products];
+
+  // PUBLIC API PRIVACY GUARD: Public visitors cannot view hidden or test products
+  if (isAdmin) {
+    if (status && status !== 'all') {
+      filtered = filtered.filter(p => p.status === status);
+    }
+  } else {
+    // Non-admin / public callers only receive active products
+    filtered = filtered.filter(p => p.status === 'active');
+  }
+
+  if (featured === 'true') {
+    filtered = filtered.filter(p => p.featured);
+  }
+
+  if (category && category !== 'all') {
+    filtered = filtered.filter(p => p.categoryId === category || p.categoryName?.toLowerCase() === (category as string).toLowerCase());
+  }
+
+  if (search) {
+    const q = (search as string).toLowerCase().trim();
+    filtered = filtered.filter(p => {
+      const inModel = p.modelNumber?.toLowerCase().includes(q);
+      const inName = p.name?.toLowerCase().includes(q);
+      const inCat = p.categoryName?.toLowerCase().includes(q);
+      const inWatt = p.wattage?.toLowerCase().includes(q);
+      const inDesc = p.description?.toLowerCase().includes(q);
+      const inLed = p.ledType?.toLowerCase().includes(q);
+      const inSpec = p.specifications?.some(s => s.name?.toLowerCase().includes(q) || s.value?.toLowerCase().includes(q));
+      return inModel || inName || inCat || inWatt || inDesc || inLed || inSpec;
+    });
+  }
+
+  filtered.sort((a, b) => (a.displayOrder || 999) - (b.displayOrder || 999));
+  res.json(filtered);
+});
+
+app.get('/api/products/:slugOrId', (req: Request, res: Response, next: NextFunction) => {
+  const { slugOrId } = req.params;
+  if (slugOrId === 'compatibility-rules' || slugOrId === 'compatibility-logic' || slugOrId.startsWith('compatibility-logic/')) {
+    return next();
+  }
+  const db = getDatabase();
+  const product = db.products.find(p => p.slug === slugOrId || p.id === slugOrId);
+
+  if (!product) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+
+  // PUBLIC API PRIVACY GUARD: If product is hidden, only authenticated admin can view it
+  const isAdmin = isRequestAdmin(req);
+  if (product.status === 'hidden' && !isAdmin) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+
+  // Increment views
+  product.viewsCount = (product.viewsCount || 0) + 1;
+  saveDatabase(db);
+
+  res.json(product);
+});
+
+// Individual Product Architectural PDF Specification Sheet
+app.get('/api/products/:slugOrId/pdf-spec', async (req: Request, res: Response) => {
+  try {
+    const db = getDatabase();
+    const { slugOrId } = req.params;
+    const cleanId = String(slugOrId).trim().toLowerCase();
+    const product = db.products.find(p => 
+      p.slug?.toLowerCase() === cleanId || 
+      p.id?.toLowerCase() === cleanId || 
+      p.modelNumber?.toLowerCase() === cleanId
+    );
+
+    if (!product) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const pdfBuffer = await generateProductPdf(product, db.settings);
+    const cleanFileName = `HOC_Light_Model_${product.modelNumber.replace(/[^a-zA-Z0-9_-]/g, '_')}_Datasheet.pdf`;
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Length', pdfBuffer.length.toString());
+    res.setHeader('Content-Disposition', `attachment; filename="${cleanFileName}"`);
+    return res.end(Buffer.from(pdfBuffer));
+  } catch (err: any) {
+    console.error('Error generating product PDF specification:', err);
+    return res.status(500).json({ error: 'Failed to generate product specification PDF', details: err?.message });
+  }
+});
+
+// Standalone upload endpoint for images, PDFs, camera photos, Bilty receipts, and invoices (Requires Admin Auth)
+app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Request, res: Response) => {
+  try {
+    const { image, file, dataUrl, name } = req.body || {};
+    const fileData = file || image || dataUrl;
+    if (!fileData || typeof fileData !== 'string') {
+      return res.status(400).json({ error: 'Missing file data in upload request payload.' });
+    }
+
+    const cleanPrefix = (name || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
+    const savedUrl = await saveBase64Image(fileData, cleanPrefix);
+
+    const { status: storageStatus } = getWritableUploadsDir();
+    const isR2 = isR2Url(savedUrl);
+
+    const warningMessage = (!isR2 && !storageStatus.configured && !storageStatus.isOutsideDeploymentFolder)
+      ? storageStatus.configurationMessage
+      : undefined;
+
+    return res.json({
+      success: true,
+      url: savedUrl,
+      storage: isR2 ? 'cloudflare_r2' : (storageStatus.persistenceStatus === 'verified' ? 'persistent_disk' : 'local_disk'),
+      isPersistent: isR2 || storageStatus.persistenceStatus === 'verified',
+      warning: warningMessage,
+      message: warningMessage ? `Image saved on server, but persistent storage is unverified: ${warningMessage}` : 'Image saved successfully on persistent storage.'
+    });
+  } catch (err: any) {
+    console.error('Error in /api/upload endpoint:', err);
+    return res.status(500).json({ error: err?.message || 'Failed to process image upload' });
+  }
+});
+
+// Admin Safe Storage Diagnostic Endpoint (Requires Admin Auth)
+app.get('/api/admin/upload-storage-diagnostics', requireAdminAuth, (req: Request, res: Response) => {
+  const { status } = getWritableUploadsDir();
+
+  res.json({
+    configured: status.configured,
+    exists: status.exists,
+    readable: status.readable,
+    writable: status.writable,
+    isOutsideDeploymentFolder: status.isOutsideDeploymentFolder,
+    persistenceStatus: status.persistenceStatus,
+    currentDeploymentId: status.currentDeploymentId,
+    markerFound: status.markerFound,
+    fileCount: status.fileCount,
+    sanitizedPath: status.sanitizedPath,
+    message: status.configurationMessage
+  });
+});
+
+// Admin Cloudflare R2 Storage Status Diagnostic
+app.get('/api/admin/r2-status', requireAdminAuth, (req: Request, res: Response) => {
+  const configured = isR2Configured();
+  const config = getR2Config();
+  res.json({
+    configured,
+    bucketName: config?.bucketName || null,
+    publicUrl: config?.publicUrl || null,
+    message: configured
+      ? `Cloudflare R2 object storage is ACTIVE for bucket "${config?.bucketName}"!`
+      : 'Cloudflare R2 is not configured. Uploads are using local persistent disk storage.'
+  });
+});
+
+// Admin One-Click Cloudflare R2 Migration Endpoint
+app.post('/api/admin/r2-migrate', requireAdminAuth, async (req: Request, res: Response) => {
+  if (!isR2Configured()) {
+    return res.status(400).json({
+      success: false,
+      message: 'Cloudflare R2 environment variables are not configured on server.'
+    });
+  }
+
+  try {
+    const db = getDatabase();
+    let migratedCount = 0;
+    const urlMap: Record<string, string> = {};
+
+    const migrateLocalUrl = async (localUrl: string, prefix = 'migrated'): Promise<string> => {
+      if (!localUrl || typeof localUrl !== 'string' || !localUrl.startsWith('/uploads/')) {
+        return localUrl;
+      }
+      if (urlMap[localUrl]) {
+        return urlMap[localUrl];
+      }
+
+      const fileName = path.basename(localUrl);
+      let filePath = '';
+      for (const dir of getAllCandidateUploadDirs()) {
+        const candidatePath = path.join(dir, fileName);
+        if (fs.existsSync(candidatePath)) {
+          filePath = candidatePath;
+          break;
+        }
+      }
+
+      if (filePath && fs.existsSync(filePath)) {
+        const fileBuffer = fs.readFileSync(filePath);
+        let mimeType = 'image/jpeg';
+        if (fileName.endsWith('.png')) mimeType = 'image/png';
+        else if (fileName.endsWith('.webp')) mimeType = 'image/webp';
+        else if (fileName.endsWith('.svg')) mimeType = 'image/svg+xml';
+        else if (fileName.endsWith('.pdf')) mimeType = 'application/pdf';
+
+        const r2Res = await uploadToR2(fileBuffer, `${prefix}_${fileName.split('.')[0]}`, mimeType);
+        urlMap[localUrl] = r2Res.url;
+        migratedCount++;
+        console.log(`[R2Migrate] Migrated local file ${fileName} -> R2 URL: ${r2Res.url}`);
+        return r2Res.url;
+      }
+
+      return localUrl;
+    };
+
+    // Migrate product images
+    for (const prod of db.products) {
+      if (prod.mainImage) {
+        prod.mainImage = await migrateLocalUrl(prod.mainImage, `prod_${prod.modelNumber || prod.id}`);
+      }
+      if (Array.isArray(prod.images)) {
+        prod.images = await Promise.all(
+          prod.images.map(img => migrateLocalUrl(img, `prod_${prod.modelNumber || prod.id}`))
+        );
+      }
+    }
+
+    // Migrate settings logos
+    if (db.settings) {
+      if (db.settings.hocLogoUrl) {
+        db.settings.hocLogoUrl = await migrateLocalUrl(db.settings.hocLogoUrl, 'setting_hoc_logo');
+      }
+      if (db.settings.lactoLogoUrl) {
+        db.settings.lactoLogoUrl = await migrateLocalUrl(db.settings.lactoLogoUrl, 'setting_lacto_logo');
+      }
+    }
+
+    saveDatabase(db);
+
+    res.json({
+      success: true,
+      migratedCount,
+      message: `Successfully migrated ${migratedCount} local image(s) to Cloudflare R2 object storage!`
+    });
+  } catch (err: any) {
+    console.error('Error during R2 migration:', err);
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.post('/api/products', requireAdminAuth, async (req: Request, res: Response) => {
+  const db = getDatabase();
+  const productData = req.body;
+  const normalized = await normalizeProductImages(productData);
+
+  const newProduct: Product = {
+    ...normalized,
+    id: normalized.id || `prod-${Date.now()}`,
+    displayOrder: normalized.displayOrder || db.products.length + 1,
+    status: normalized.status || 'active',
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  db.products.push(newProduct);
+  saveDatabase(db);
+  // Persist directly to Firestore collection
+  syncDocToFirestore('products', newProduct.id, newProduct).catch(err => {
+    console.error('[FirestoreSync] Error syncing new product to cloud:', err);
+  });
+
+  res.status(201).json(newProduct);
+});
+
+app.put('/api/products/:id', requireAdminAuth, async (req: Request, res: Response, next: NextFunction) => {
+  const { id } = req.params;
+  if (id === 'compatibility-rules' || id === 'compatibility-logic' || id.startsWith('compatibility-logic/') || id.includes('compatibility-logic')) {
+    return next();
+  }
+  const db = getDatabase();
+  const index = db.products.findIndex(p => p.id === id);
+
+  if (index === -1) {
+    return res.status(404).json({ error: 'Product not found' });
+  }
+
+  const existingProduct = db.products[index];
+  const oldMainImage = existingProduct.mainImage;
+  const oldImages = Array.isArray(existingProduct.images) ? [...existingProduct.images] : [];
+
+  const normalized = await normalizeProductImages(req.body);
+
+  // Preserve existing uploaded photos if update payload didn't supply replacement photos
+  if (!normalized.mainImage && existingProduct.mainImage) {
+    normalized.mainImage = existingProduct.mainImage;
+  }
+  if ((!normalized.images || normalized.images.length === 0) && existingProduct.images && existingProduct.images.length > 0) {
+    normalized.images = existingProduct.images;
+  }
+
+  db.products[index] = {
+    ...existingProduct,
+    ...normalized,
+    updatedAt: new Date().toISOString()
+  };
+
+  saveDatabase(db);
+  // Persist directly to Firestore collection
   syncDocToFirestore('products', id, db.products[index]).catch(err => {
     console.error('[FirestoreSync] Error syncing updated product to cloud:', err);
   });
