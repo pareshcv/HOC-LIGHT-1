@@ -8739,7 +8739,7 @@ export function createCrmRouter(
         const currentStage = activeStageBeforeDecision;
         const currentDivision = activeDivisionBeforeDecision;
         const activeRoles = new Set<string>();
-        const storeWorkActive = currentDivision === 'RAW_MATERIAL' ||
+        const storeWorkActive =
           ['material_skd', 'material_requested', 'material_request', 'material_pending', 'awaiting_store_issue', 'store_issue'].includes(currentStage) ||
           ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED'].includes(String(order.materialStatus || '').toUpperCase());
         const productionWorkActive = currentDivision === 'PRODUCTION_LINE' ||
