@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
 import { ProductCard } from '../components/ProductCard';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
@@ -28,6 +28,7 @@ interface HomePageProps {
 }
 
 export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduct }) => {
+  const [simulatorReady, setSimulatorReady] = useState(false);
   const { 
     products, 
     categories, 
@@ -48,8 +49,17 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
   };
 
   return (
-    <div className="space-y-10 sm:space-y-14 pb-14" id="home-page">
-      <LightingSimulatorSection />
+    <>
+      <LightingSimulatorSection onReady={() => setSimulatorReady(true)} />
+      {!simulatorReady ? (
+        <div className="flex min-h-[65vh] items-center justify-center bg-white" role="status" aria-label="Loading homepage">
+          <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
+            <span className="h-5 w-5 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" aria-hidden="true" />
+            <span>Loading homepage...</span>
+          </div>
+        </div>
+      ) : (
+      <div className="space-y-10 sm:space-y-14 pb-14" id="home-page">
 
       {/* 1. Hero Section: Top Highlight Product Carousel */}
       {settings.homeShowHero !== false && settings.homeShowHeroCarousel !== false && (
@@ -388,6 +398,8 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
           </div>
         </section>
       )}
-    </div>
+      </div>
+      )}
+    </>
   );
 };
