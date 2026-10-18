@@ -1221,6 +1221,11 @@ export interface AuthSession {
 
 export const activeSessions = new Map<string, AuthSession>();
 
+export function globalAccessLockDurationMs(hours: number): number | null {
+  if (!Number.isFinite(hours) || hours < 0.1 || hours > 100) return null;
+  return Math.round(hours * 60 * 60 * 1000);
+}
+
 export function isGlobalAccessLockActive(db: any, now = Date.now()): boolean {
   const until = Number(db?.adminGlobalAccessLock?.until || 0);
   return Number.isFinite(until) && until > now;

@@ -9,7 +9,7 @@ import { initialProducts, initialCategories, initialSettings } from './src/data/
 import { initialCustomerReviews } from './src/data/reviewsData';
 import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
-import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken, isGlobalAccessLockActive, saveSessionsToDisk } from './server/crmServer';
+import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, saveSessionsToDisk } from './server/crmServer';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
 import { validateSceneImageDataUrl, hasEightValidSimulatorScenes } from './server/lightingSimulatorUtils';
@@ -2208,16 +2208,17 @@ app.post('/api/admin/quick-controls/inactivate-all', requireMainAdminAuth, async
     return res.status(503).json({ success: false, error: 'DATABASE_NOT_READY', message: 'Persistent MySQL is required for this security action.' });
   }
 
-  const durationMinutes = Number(req.body?.durationMinutes);
-  if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 72 * 60) {
-    return res.status(400).json({ success: false, error: 'INVALID_DURATION', message: 'Choose a lock duration from 5 minutes to 72 hours.' });
+  const durationHours = Number(req.body?.durationHours);
+  const durationMs = globalAccessLockDurationMs(durationHours);
+  if (durationMs === null) {
+    return res.status(400).json({ success: false, error: 'INVALID_DURATION', message: 'Choose a lock duration from 0.1 to 100 hours.' });
   }
 
   const previousLock = db.adminGlobalAccessLock ? { ...db.adminGlobalAccessLock } : undefined;
   const previousMembers = ((db as any).members || []).map((member: any) => ({ ...member }));
   const previousSalesReps = ((db as any).salesReps || []).map((rep: any) => ({ ...rep }));
   const startedAt = Date.now();
-  const until = startedAt + durationMinutes * 60 * 1000;
+  const until = startedAt + durationMs;
 
   db.adminGlobalAccessLock = { startedAt, until };
   ((db as any).members || []).forEach((member: any) => {
