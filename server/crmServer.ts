@@ -60,6 +60,8 @@ export interface AppNotificationRecord {
   customerShopName?: string;
   customerName?: string;
   createdAt: string;
+  targetStage?: string;
+  targetDivision?: string;
 }
 
 export interface ExtendedDatabase {
@@ -5139,6 +5141,38 @@ export function createCrmRouter(
     const db = ensureCrmDataInitialized(getDatabase());
     const { salesRepId, customerId } = req.query;
 
+    let repairedApprovalState = false;
+    for (const order of db.orders || []) {
+      const cancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
+        String(order.cancellationStatus || '').toUpperCase() === 'APPROVED';
+      if (!cancelled) continue;
+      const resolvedAt = order.updatedAt || order.createdAt || new Date().toISOString();
+      for (const request of order.approvalHistory || []) {
+        if (request.type === 'CANCEL' && request.status === 'PENDING') {
+          request.status = 'APPROVED';
+          request.adminDecisionAt = request.adminDecisionAt || resolvedAt;
+          request.adminDecisionBy = request.adminDecisionBy || 'Admin';
+          repairedApprovalState = true;
+        }
+      }
+      if (order.pendingApproval?.type === 'CANCEL' && order.pendingApproval.status === 'PENDING') {
+        order.pendingApproval.status = 'APPROVED';
+        order.pendingApproval.adminDecisionAt = order.pendingApproval.adminDecisionAt || resolvedAt;
+        order.pendingApproval.adminDecisionBy = order.pendingApproval.adminDecisionBy || 'Admin';
+        order.pendingApproval = undefined;
+        repairedApprovalState = true;
+      }
+      for (const request of db.approvalRequests || []) {
+        if ((request.orderId === order.id || request.masterOrderId === order.masterOrderId) && request.type === 'CANCEL' && request.status === 'PENDING') {
+          request.status = 'APPROVED';
+          request.adminDecisionAt = request.adminDecisionAt || resolvedAt;
+          request.adminDecisionBy = request.adminDecisionBy || 'Admin';
+          repairedApprovalState = true;
+        }
+      }
+    }
+    if (repairedApprovalState) saveDatabase(db);
+
     let filtered = [...(db.orders || [])];
     const authUser = (req as any).user;
     const authRole = String(authUser?.role || '').toUpperCase();
@@ -7441,7 +7475,19 @@ export function createCrmRouter(
     notifs = notifs.filter(n => {
       const roleAllowed = !n.recipientRole || n.recipientRole === 'ALL' || String(n.recipientRole).toUpperCase() === role;
       const userAllowed = !n.recipientId || String(n.recipientId) === userId;
-      return roleAllowed && userAllowed;
+      if (!roleAllowed || !userAllowed) return false;
+      if (n.type === 'cancellation') {
+        if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
+        const cancelledOrder = (db.orders || []).find(order =>
+          String(order.masterOrderId || order.id) === String(n.masterOrderId || '') &&
+          (String(order.orderStatus || '').toLowerCase() === 'cancelled' || String(order.cancellationStatus || '').toUpperCase() === 'APPROVED')
+        );
+        if (cancelledOrder) {
+          const alert = (db.settings?.dashboardAlerts || []).find((item: any) => item?.eventType === 'ORDER_CANCELLED' && String(item.orderId || item.masterOrderId) === String(n.masterOrderId));
+          if (!alert || !Array.isArray(alert.recipientIds) || !alert.recipientIds.includes(userId)) return false;
+        }
+      }
+      return true;
     });
     const limit = Math.min(100, Math.max(1, Math.trunc(Number(req.query.limit) || 100)));
     const offset = Math.max(0, Math.trunc(Number(req.query.offset) || 0));
@@ -8598,7 +8644,12 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'No pending approval request found on this order.' });
     }
 
-    const currentReq = order.pendingApproval || order.approvalHistory![order.approvalHistory!.length - 1];
+    const currentReq = order.pendingApproval || [...(order.approvalHistory || [])].reverse().find(request => request.status === 'PENDING');
+    if (!currentReq || currentReq.status !== 'PENDING') {
+      return res.status(409).json({ error: 'No pending approval request remains for this order.' });
+    }
+    const activeStageBeforeDecision = String(order.factoryStage || '').toLowerCase();
+    const activeDivisionBeforeDecision = String(order.factoryDivision || '').toUpperCase();
     const isApprove = decision === 'APPROVE';
     const reviewer = adminName || 'Main Admin';
     const notes = adminNotes || (isApprove ? 'Approved by Main Admin' : 'Declined by Main Admin');
@@ -8607,16 +8658,24 @@ export function createCrmRouter(
     currentReq.adminDecisionBy = reviewer;
     currentReq.adminDecisionAt = new Date().toISOString();
     currentReq.adminNotes = notes;
+    for (const historicalRequest of order.approvalHistory || []) {
+      if (historicalRequest.id === currentReq.id) {
+        historicalRequest.status = currentReq.status;
+        historicalRequest.adminDecisionBy = reviewer;
+        historicalRequest.adminDecisionAt = currentReq.adminDecisionAt;
+        historicalRequest.adminNotes = notes;
+      }
+    }
 
-    // Update in global db.approvalRequests
-    if (db.approvalRequests) {
+    if (!db.approvalRequests) db.approvalRequests = [];
+    {
       const match = db.approvalRequests.find(r => r.id === currentReq.id);
       if (match) {
         match.status = currentReq.status;
         match.adminDecisionBy = reviewer;
         match.adminDecisionAt = currentReq.adminDecisionAt;
         match.adminNotes = notes;
-      }
+      } else db.approvalRequests.unshift({ ...currentReq });
     }
 
     order.approvalPendingStatus = 'NONE';
@@ -8677,13 +8736,11 @@ export function createCrmRouter(
           { reason: currentReq.reason, notes }
         );
         const now = new Date().toISOString();
-        const currentStage = String(order.factoryStage || '').toLowerCase();
-        const currentDivision = String(order.factoryDivision || '').toUpperCase();
-        const activeRoles = new Set<string>(['MAIN_ADMIN', 'SALES_HEAD', 'FACTORY_MANAGER']);
-        if (order.salesRepId) activeRoles.add('SALES_REPRESENTATIVE');
-        if (order.customerId) activeRoles.add('CUSTOMER');
+        const currentStage = activeStageBeforeDecision;
+        const currentDivision = activeDivisionBeforeDecision;
+        const activeRoles = new Set<string>();
         const storeWorkActive = currentDivision === 'RAW_MATERIAL' ||
-          ['material_skd', 'material_requested', 'material_request', 'material_pending'].includes(currentStage) ||
+          ['material_skd', 'material_requested', 'material_request', 'material_pending', 'awaiting_store_issue', 'store_issue'].includes(currentStage) ||
           ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED'].includes(String(order.materialStatus || '').toUpperCase());
         const productionWorkActive = currentDivision === 'PRODUCTION_LINE' ||
           ['in_production', 'production', 'qc', 'qc_inspection', 'packing', 'packed', 'parcel_packed', 'dispatch'].includes(currentStage);
@@ -8694,23 +8751,20 @@ export function createCrmRouter(
         if (storeWorkActive) activeRoles.add('STORE_KEEPER_WAREHOUSE');
         if (productionWorkActive) activeRoles.add('PRODUCTION_TEAM');
         if (accountingWorkActive) activeRoles.add('ACCOUNTING');
+        if (['new_order', 'order_confirmed'].includes(currentStage)) activeRoles.add('FACTORY_MANAGER');
         const activeDepartmentNames: Record<string, string> = {
-          SALES_HEAD: 'Sales Head',
-          SALES_REPRESENTATIVE: 'Sales Representative',
-          FACTORY_MANAGER: 'Factory Manager',
+          FACTORY_MANAGER: 'Factory Operations',
           PRODUCTION_TEAM: 'Production Line',
           STORE_KEEPER_WAREHOUSE: 'Store / Raw Material',
-          ACCOUNTING: 'Accounting (PI / Stock Journal / Billing)',
-          CUSTOMER: 'Customer Account'
+          ACCOUNTING: 'Accounting (PI / Stock Journal / Billing)'
         };
         const affectedMembers = (db.members || []).filter((member: any) =>
-          member.status !== 'inactive' && activeRoles.has(String(member.role || '').toUpperCase())
+          member.status !== 'inactive' && activeRoles.has(String(member.role || '').toUpperCase()) &&
+          String(member.id) !== 'member-admin-1'
         );
         const targetUsers = new Map<string, string>();
-        targetUsers.set('member-admin-1', 'MAIN_ADMIN');
         for (const member of affectedMembers) targetUsers.set(String(member.id), String(member.role));
         if (order.salesRepId) targetUsers.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
-        if (order.customerId) targetUsers.set(String(order.customerId), 'CUSTOMER');
         const orderNumber = order.masterOrderId || order.id;
         const customerLabel = order.customerShopName || order.customerName || 'Customer';
         const cancellationDetails = [
@@ -8733,9 +8787,11 @@ export function createCrmRouter(
           customerName: order.customerName || '',
           message: `Order #${orderNumber} for ${customerLabel} was cancelled by Admin.`,
           details: cancellationDetails,
-          division: 'BOTH',
-          targetDepartment: Array.from(activeRoles).filter(role => activeDepartmentNames[role]).map(role => activeDepartmentNames[role]).join(', '),
+          division: currentDivision === 'PRODUCTION_LINE' ? 'PRODUCTION_LINE' : currentDivision === 'RAW_MATERIAL' ? 'RAW_MATERIAL' : 'BOTH',
+          targetDepartment: Array.from(activeRoles).map(role => activeDepartmentNames[role]).join(', '),
           activeDepartments: Array.from(activeRoles),
+          targetStage: currentStage,
+          targetDivision: currentDivision,
           recipientIds: Array.from(targetUsers.keys()),
           colorVariant: 'cancellation',
           createdAt: now,
@@ -8749,7 +8805,9 @@ export function createCrmRouter(
             customerName: order.customerName || '',
             details: cancellationDetails,
             requiresAcknowledgement: false,
-            colorVariant: 'cancellation'
+            colorVariant: 'cancellation',
+            targetStage: currentStage,
+            targetDivision: currentDivision
           });
         }
       }
@@ -9149,6 +9207,7 @@ export function createCrmRouter(
       
       const activeAlerts = alerts.filter((alert: any) => {
         if (!alert) return false;
+        if (alert.eventType === 'ORDER_CANCELLED' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
         const alreadyAcked = Array.isArray(alert.acknowledgedBy) &&
           (alert.acknowledgedBy.includes(userId) || alert.acknowledgedBy.includes(role));
         if (alreadyAcked) return false;
@@ -9193,7 +9252,14 @@ export function createCrmRouter(
           alert.acknowledgedBy.push(userId);
         }
         saveDatabase(db);
-        return res.json({ success: true });
+        return res.json({ success: true, alert: {
+          id: alert.id,
+          eventType: alert.eventType,
+          orderId: alert.orderId || alert.masterOrderId,
+          targetDepartment: alert.targetDepartment,
+          targetStage: alert.targetStage,
+          targetDivision: alert.targetDivision
+        } });
       }
 
       return res.status(404).json({ error: 'Alert not found.' });
