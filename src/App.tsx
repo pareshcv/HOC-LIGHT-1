@@ -369,6 +369,7 @@ function CatalogueAppContent() {
         {adminActiveTab === 'dashboard' && (
           <AdminDashboardPage
             setActiveTab={setAdminActiveTab}
+            hideTopHeader
             onOpenAddProduct={() => {
               setAdminActiveTab('products');
               setIsAddModalOpen(true);
@@ -452,6 +453,9 @@ function CatalogueAppContent() {
 
   // 4. Sales Representative CRM Dashboard View
   if (currentView === 'rep-dashboard') {
+    if (memberRole === 'SALES_HEAD' && isMemberAuthenticated) {
+      return <SalesRepDashboardPage setCurrentView={navigateTo} isSalesHead />;
+    }
     if (!isRepAuthenticated || !currentRep) {
       return (
         <AuthPortal

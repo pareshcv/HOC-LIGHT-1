@@ -101,25 +101,37 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
     e.preventDefault();
     setLoginError('');
 
+    setLoginLoading(true);
+    try {
+      const accessWindow = await fetch('/api/auth/login-window', { cache: 'no-store' });
+      if (accessWindow.status === 204) {
+        setLoginLoading(false);
+        return;
+      }
+    } catch {
+      // The login API remains the authoritative gate if the preflight is unavailable.
+    }
+
     const cleanId = loginIdentifier.trim();
     const cleanPass = loginPassword.trim();
 
     if (!cleanId) {
+      setLoginLoading(false);
       setLoginError('User ID, Mobile Number, or Member ID is required.');
       return;
     }
 
     if (!cleanPass) {
+      setLoginLoading(false);
       setLoginError('Password is required.');
       return;
     }
 
-    setLoginLoading(true);
     const res = await loginUnified(cleanId, cleanPass, rememberMe);
     setLoginLoading(false);
 
     if (!res.success) {
-      setLoginError(res.error || 'Invalid User ID or Password');
+      if (!res.silentBlocked) setLoginError(res.error || 'Invalid User ID or Password');
     } else {
       closeAuthModal();
       onAuthSuccess?.(res.role);

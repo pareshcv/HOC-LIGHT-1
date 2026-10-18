@@ -4,7 +4,6 @@ import { OrderRecord } from '../../types';
 import { OrderItemMatrixTable } from '../../components/dashboard/OrderItemMatrixTable';
 import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
 import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
-import { NotificationCenter } from '../../components/dashboard/NotificationCenter';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
@@ -46,18 +45,19 @@ import {
   Wifi,
   WifiOff,
   RotateCcw,
-  X,
-  Bell
+  X
 } from 'lucide-react';
                                             
 interface AdminDashboardPageProps {
   setActiveTab: (tab: string) => void;
   onOpenAddProduct: () => void;
+  hideTopHeader?: boolean;
 }
 
 export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ 
   setActiveTab,
-  onOpenAddProduct
+  onOpenAddProduct,
+  hideTopHeader = false
 }) => {
   const { products, categories, enquiries, settings } = useCatalogue();
 
@@ -377,6 +377,20 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   };
 
   useEffect(() => {
+    const handleSyncRequest = () => { void handleManualSync(); };
+    const handleConfigureRequest = () => {
+      setShowConfigModal(true);
+      void loadSavedConfig();
+    };
+    window.addEventListener('hoc-admin-sync-database', handleSyncRequest);
+    window.addEventListener('hoc-admin-open-db-config', handleConfigureRequest);
+    return () => {
+      window.removeEventListener('hoc-admin-sync-database', handleSyncRequest);
+      window.removeEventListener('hoc-admin-open-db-config', handleConfigureRequest);
+    };
+  });
+
+  useEffect(() => {
     loadOrders();
     fetchDbStatus();
     loadSavedConfig();
@@ -415,9 +429,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
   return (
     <div className="w-full min-w-0 space-y-8" id="admin-dashboard-page">
-      <NotificationCenter />
-      {/* Top Header */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
+      {/* The shared title and controls live in the sticky AdminLayout header. */}
+      {!hideTopHeader && <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             Administrator Dashboard
@@ -459,13 +472,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             <span>{syncLoading ? 'Syncing...' : 'Sync'}</span>
           </button>
         </div>
-      </div>
+      </div>}
 
       {/* Focused admin shortcuts; main navigation remains in the sidebar. */}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-900 hover:bg-violet-100 transition-colors">
-          <Bell className="w-3.5 h-3.5" /> Notifications
-        </button>
         <button type="button" onClick={onOpenAddProduct} className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 transition-colors">
           <Plus className="w-3.5 h-3.5" /> New Product
         </button>

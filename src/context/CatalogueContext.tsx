@@ -583,11 +583,18 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   // Settings Actions
   const updateSettings = async (newSettings: Partial<WebsiteSettings>): Promise<WebsiteSettings> => {
     try {
+      const token = safeLocalStorage.getItem('hoc_admin_token') || safeLocalStorage.getItem('hoc_member_token') || '';
       const response = await fetch('/api/settings', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}`, 'x-auth-token': token } : {})
+        },
         body: JSON.stringify(newSettings)
       });
+      if (response.status === 204) {
+        throw new Error('Settings were not saved.');
+      }
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(result.message || result.error || `Settings save failed (HTTP ${response.status}).`);
@@ -688,6 +695,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     }
 
     try {
+      const accessWindow = await fetch('/api/auth/login-window', { cache: 'no-store' });
+      if (accessWindow.status === 204) return false;
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -720,108 +729,10 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         return true;
       }
 
-      // Check identifier validity
-      const cleanLower = cleanIdentifier.toLowerCase();
-      const cleanDigits = cleanIdentifier.replace(/[^0-9]/g, '').slice(-10);
-      const isIdValid = 
-        cleanLower === 'lactoenterprise2016@gmail.com' ||
-        cleanLower === 'admin@hoclighting.com' ||
-        cleanDigits === '6356771469' ||
-        cleanDigits === '9978771770';
-
-      if (!isIdValid) return false;
-
-      // If the password matches known master passwords even if server returns unexpected code:
-      const cachedCustomPass = localStorage.getItem('hoc_admin_custom_password');
-      const isKnownMasterPass = 
-        cleanPass === 'admin123' ||
-        cleanPass.toLowerCase() === 'admin123' ||
-        cleanPass === 'admin' ||
-        cleanPass.toLowerCase() === 'admin' ||
-        cleanPass === 'admin@123' ||
-        cleanPass === 'pcv770' ||
-        cleanPass.toLowerCase() === 'pcv770' ||
-        cleanPass === '6356771469' ||
-        cleanPass === '9978771770' ||
-        cleanPass === '7990101414' ||
-        (cachedCustomPass && cleanPass === cachedCustomPass);
-
-      if (isKnownMasterPass) {
-        const adminData: AdminUser = { id: 'admin-1', email: 'lactoenterprise2016@gmail.com', name: 'Administrator' };
-        setAdminUser(adminData);
-
-        // Securely purge all customer, sales rep, and staff member authentication tokens on the device
-        localStorage.removeItem('hoc_customer_token');
-        localStorage.removeItem('hoc_customer_user');
-        localStorage.removeItem('hoc_customer_rep');
-        localStorage.removeItem('hoc_rep_token');
-        localStorage.removeItem('hoc_rep_user');
-        localStorage.removeItem('hoc_member_token');
-        localStorage.removeItem('hoc_member_user');
-        localStorage.removeItem('hoc_member_role');
-        sessionStorage.removeItem('hoc_customer_token');
-        sessionStorage.removeItem('hoc_customer_user');
-        sessionStorage.removeItem('hoc_customer_rep');
-        sessionStorage.removeItem('hoc_rep_token');
-        sessionStorage.removeItem('hoc_rep_user');
-
-        localStorage.setItem('hoc_admin_token', 'hoc-admin-auth-token-valid');
-        localStorage.setItem('hoc_admin_user', JSON.stringify(adminData));
-        localStorage.setItem('hoc_admin_custom_password', cleanPass);
-        return true;
-      }
-
       return false;
     } catch (e) {
-      console.warn('Network error while authenticating, checking offline custom password');
-      const cleanLower = cleanIdentifier.toLowerCase();
-      const cleanDigits = cleanIdentifier.replace(/[^0-9]/g, '').slice(-10);
-      const isIdValid = 
-        cleanLower === 'lactoenterprise2016@gmail.com' ||
-        cleanLower === 'admin@hoclighting.com' ||
-        cleanDigits === '6356771469' ||
-        cleanDigits === '9978771770';
-
-      if (!isIdValid) return false;
-
-      const cachedCustomPass = localStorage.getItem('hoc_admin_custom_password');
-      const isKnownMasterPass = 
-        cleanPass === 'admin123' ||
-        cleanPass.toLowerCase() === 'admin123' ||
-        cleanPass === 'admin' ||
-        cleanPass.toLowerCase() === 'admin' ||
-        cleanPass === 'admin@123' ||
-        cleanPass === 'pcv770' ||
-        cleanPass.toLowerCase() === 'pcv770' ||
-        cleanPass === '6356771469' ||
-        cleanPass === '7990101414' ||
-        (cachedCustomPass && cleanPass === cachedCustomPass);
-
-      if (isKnownMasterPass) {
-        const adminData: AdminUser = { id: 'admin-1', email: 'lactoenterprise2016@gmail.com', name: 'Administrator' };
-        setAdminUser(adminData);
-
-        // Securely purge all customer, sales rep, and staff member authentication tokens on the device
-        localStorage.removeItem('hoc_customer_token');
-        localStorage.removeItem('hoc_customer_user');
-        localStorage.removeItem('hoc_customer_rep');
-        localStorage.removeItem('hoc_rep_token');
-        localStorage.removeItem('hoc_rep_user');
-        localStorage.removeItem('hoc_member_token');
-        localStorage.removeItem('hoc_member_user');
-        localStorage.removeItem('hoc_member_role');
-        sessionStorage.removeItem('hoc_customer_token');
-        sessionStorage.removeItem('hoc_customer_user');
-        sessionStorage.removeItem('hoc_customer_rep');
-        sessionStorage.removeItem('hoc_rep_token');
-        sessionStorage.removeItem('hoc_rep_user');
-
-        localStorage.setItem('hoc_admin_token', 'hoc-admin-auth-token-valid');
-        localStorage.setItem('hoc_admin_user', JSON.stringify(adminData));
-        localStorage.setItem('hoc_admin_custom_password', cleanPass);
-        setTimeout(() => { fetchRemoteData(); }, 50);
-        return true;
-      }
+      console.warn('Administrator authentication service is unavailable.');
+      return false;
     }
 
     return false;

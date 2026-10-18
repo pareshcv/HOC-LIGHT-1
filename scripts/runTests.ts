@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import assert from 'assert/strict';
+import express from 'express';
+import { createCrmRouter, isGlobalAccessLockActive } from '../server/crmServer';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
@@ -20,6 +22,48 @@ const tests: Test[] = [
       assert.equal(safeSettingsValue('  /uploads/logo.png  '), '/uploads/logo.png');
       assert.equal(safeSettingsValue(legacy), legacy);
       assert.equal(safeSettingsValue(null), '');
+    }
+  },
+  {
+    name: 'temporary global lock silently blocks login and fails active-session validation',
+    run: async () => {
+      const now = Date.now();
+      const db: any = {
+        adminGlobalAccessLock: { startedAt: now, until: now + 60000 },
+        members: [], salesReps: [], customers: [], orders: [], settings: {},
+        admin: { email: 'admin@example.test', passwordHash: 'unused' },
+        enquiries: [], notifications: [], auditLogs: [], otpLogs: [],
+        orderRequests: [], materialRequests: [], stockGeneral: []
+      };
+      assert.equal(isGlobalAccessLockActive(db, now), true);
+      assert.equal(isGlobalAccessLockActive(db, now + 60000), false);
+      assert.equal(isGlobalAccessLockActive({}, now), false);
+
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, () => {}));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const base = `http://127.0.0.1:${address.port}/api`;
+      try {
+        const login = await fetch(`${base}/auth/member-login`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: 'staff', password: 'wrong' })
+        });
+        assert.equal(login.status, 204);
+        assert.equal(await login.text(), '');
+
+        const heartbeat = await fetch(`${base}/auth/validate-session?role=member&id=staff`);
+        assert.equal(heartbeat.status, 200);
+        assert.deepEqual(await heartbeat.json(), { valid: false, reason: 'global_access_lock' });
+
+        const protectedRequest = await fetch(`${base}/orders`, { headers: { 'x-auth-token': 'member-token-staff-123' } });
+        assert.equal(protectedRequest.status, 204);
+        assert.equal(await protectedRequest.text(), '');
+      } finally {
+        await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      }
     }
   },
   {

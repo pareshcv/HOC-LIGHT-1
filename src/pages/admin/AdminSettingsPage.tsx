@@ -72,7 +72,6 @@ export const AdminSettingsPage: React.FC = () => {
   // Business Working Hours & Timing
   const [showBusinessHours, setShowBusinessHours] = useState(settings.showBusinessHours !== false);
   const [businessHours, setBusinessHours] = useState(settings.businessHours || 'Mon - Sat: 9:00 AM - 7:30 PM (IST)');
-  const [customerFinancialDataEnabled, setCustomerFinancialDataEnabled] = useState(settings.customerFinancialDataEnabled !== false);
 
   // Homepage Section & Item Visibility Controls
   const [homeShowHero, setHomeShowHero] = useState(settings.homeShowHero !== false);
@@ -697,7 +696,6 @@ export const AdminSettingsPage: React.FC = () => {
         googleMapsLink: safeSettingsValue(googleMapsLink),
         showBusinessHours,
         businessHours: safeSettingsValue(businessHours),
-        customerFinancialDataEnabled,
         gstNumber: safeSettingsValue(gstNumber),
         establishedYear: safeSettingsValue(establishedYear),
         catalogPdfName: catalogPdfName,
@@ -3207,15 +3205,6 @@ export const AdminSettingsPage: React.FC = () => {
             </button>
           </div>
         </div>
-        <section id="customer-financial-visibility" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-          <div className="flex items-start gap-3">
-            <input id="customer-financial-data-enabled" type="checkbox" checked={customerFinancialDataEnabled} onChange={event => setCustomerFinancialDataEnabled(event.target.checked)} className="mt-1 h-4 w-4 accent-slate-900" />
-            <div>
-              <label htmlFor="customer-financial-data-enabled" className="cursor-pointer text-sm font-black text-slate-900">Customer PI &amp; Accounting Data Master Control</label>
-              <p className="mt-1 text-xs leading-relaxed text-slate-600">When enabled, only individually approved and explicitly shared PI documents can appear in a customer account. Invoice amounts and accounting totals remain hidden. Turn this off to remove all PI and accounting data from customer responses.</p>
-            </div>
-          </div>
-        </section>
       </form>
 
       {/* Section: Website Sections & Bottom Footer CMS Manager */}
