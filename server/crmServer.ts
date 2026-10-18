@@ -7418,8 +7418,9 @@ export function createCrmRouter(
       const userAllowed = !n.recipientId || String(n.recipientId) === userId;
       return roleAllowed && userAllowed;
     });
-    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
-    return res.json(notifs.slice(0, limit).map(n => ({
+    const limit = Math.min(100, Math.max(1, Math.trunc(Number(req.query.limit) || 100)));
+    const offset = Math.max(0, Math.trunc(Number(req.query.offset) || 0));
+    return res.json(notifs.slice(offset, offset + limit).map(n => ({
       ...n,
       read: Array.isArray(n.readBy) ? n.readBy.includes(userId) : Boolean(n.read),
       acknowledged: Array.isArray(n.acknowledgedBy) && n.acknowledgedBy.includes(userId)
