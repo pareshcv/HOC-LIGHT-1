@@ -8651,9 +8651,34 @@ export function createCrmRouter(
           { reason: currentReq.reason, notes }
         );
         const now = new Date().toISOString();
+        const currentStage = String(order.factoryStage || '').toLowerCase();
+        const currentDivision = String(order.factoryDivision || '').toUpperCase();
+        const activeRoles = new Set<string>(['MAIN_ADMIN', 'SALES_HEAD', 'FACTORY_MANAGER']);
+        if (order.salesRepId) activeRoles.add('SALES_REPRESENTATIVE');
+        if (order.customerId) activeRoles.add('CUSTOMER');
+        const storeWorkActive = currentDivision === 'RAW_MATERIAL' ||
+          ['material_skd', 'material_requested', 'material_request', 'material_pending'].includes(currentStage) ||
+          ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED'].includes(String(order.materialStatus || '').toUpperCase());
+        const productionWorkActive = currentDivision === 'PRODUCTION_LINE' ||
+          ['in_production', 'production', 'qc', 'qc_inspection', 'packing', 'packed', 'parcel_packed', 'dispatch'].includes(currentStage);
+        const accountingWorkActive = String(order.stockJournalStatus || '').toUpperCase() === 'PENDING' ||
+          String(order.billingStatus || '').toUpperCase() === 'BILLING_PENDING' ||
+          (Boolean(order.piRequired) && ['PI_PENDING', 'PI_CREATED', 'PI_VERIFICATION_PENDING', 'PI_REVISION_REQUIRED'].includes(String(order.piStatus || '').toUpperCase())) ||
+          ['billing', 'stock_journal', 'stock_general'].includes(currentStage);
+        if (storeWorkActive) activeRoles.add('STORE_KEEPER_WAREHOUSE');
+        if (productionWorkActive) activeRoles.add('PRODUCTION_TEAM');
+        if (accountingWorkActive) activeRoles.add('ACCOUNTING');
+        const activeDepartmentNames: Record<string, string> = {
+          SALES_HEAD: 'Sales Head',
+          SALES_REPRESENTATIVE: 'Sales Representative',
+          FACTORY_MANAGER: 'Factory Manager',
+          PRODUCTION_TEAM: 'Production Line',
+          STORE_KEEPER_WAREHOUSE: 'Store / Raw Material',
+          ACCOUNTING: 'Accounting (PI / Stock Journal / Billing)',
+          CUSTOMER: 'Customer Account'
+        };
         const affectedMembers = (db.members || []).filter((member: any) =>
-          member.status !== 'inactive' &&
-          ['MAIN_ADMIN', 'SALES_HEAD', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'ACCOUNTING'].includes(String(member.role || '').toUpperCase())
+          member.status !== 'inactive' && activeRoles.has(String(member.role || '').toUpperCase())
         );
         const targetUsers = new Map<string, string>();
         targetUsers.set('member-admin-1', 'MAIN_ADMIN');
@@ -8665,6 +8690,7 @@ export function createCrmRouter(
         const cancellationDetails = [
           `Customer: ${customerLabel}${order.customerName ? ` · ${order.customerName}` : ''}`,
           `Order items: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'}${item.modelNumber && item.productName !== item.modelNumber ? ` (${item.modelNumber})` : ''} · ${item.quantity || 0} ${item.unit || 'pcs'}${item.supplyType ? ` · ${item.supplyType}` : ''}`).join('; ') || 'No item details recorded'}`,
+          `Active departments at cancellation: ${Array.from(activeRoles).filter(role => activeDepartmentNames[role]).map(role => activeDepartmentNames[role]).join(', ')}`,
           `Reason: ${currentReq.reason || order.cancellationReason || 'Cancellation approved by Admin'}`,
           `Admin note: ${notes}`,
           'This order is terminal. Do not produce, issue material, bill, dispatch, edit, or forward it.'
@@ -8682,7 +8708,8 @@ export function createCrmRouter(
           message: `Order #${orderNumber} for ${customerLabel} was cancelled by Admin.`,
           details: cancellationDetails,
           division: 'BOTH',
-          targetDepartment: 'All affected dashboards',
+          targetDepartment: Array.from(activeRoles).filter(role => activeDepartmentNames[role]).map(role => activeDepartmentNames[role]).join(', '),
+          activeDepartments: Array.from(activeRoles),
           recipientIds: Array.from(targetUsers.keys()),
           colorVariant: 'cancellation',
           createdAt: now,

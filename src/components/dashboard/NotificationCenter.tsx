@@ -29,6 +29,7 @@ export const NotificationCenter: React.FC = () => {
   const { isAdminAuthenticated } = useCatalogue();
   const [notifications, setNotifications] = useState<DashboardNotification[]>([]);
   const [blockingAlerts, setBlockingAlerts] = useState<BlockingAlert[]>([]);
+  const [alertStateReady, setAlertStateReady] = useState(false);
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState('');
 
@@ -54,6 +55,7 @@ export const NotificationCenter: React.FC = () => {
       if (alertResponse.ok) {
         const data = await alertResponse.json();
         if (Array.isArray(data)) setBlockingAlerts(data.filter((item: BlockingAlert) => item.eventType === 'ORDER_CANCELLED'));
+        setAlertStateReady(true);
       }
     } catch {
       // Keep the latest server-confirmed notification state visible during transient network loss.
@@ -63,6 +65,8 @@ export const NotificationCenter: React.FC = () => {
   useEffect(() => {
     if (!identity) {
       setNotifications([]);
+      setBlockingAlerts([]);
+      setAlertStateReady(false);
       return;
     }
     void load();
@@ -83,6 +87,14 @@ export const NotificationCenter: React.FC = () => {
 
   const pendingAlert = blockingAlerts[0];
   const pending = pendingAlert || notifications.find(n => n.requiresAcknowledgement && !n.acknowledged);
+  const blockingPending = pending || (!alertStateReady ? {
+    id: 'checking-required-alerts',
+    title: 'Checking required order notices',
+    message: 'Please wait while this dashboard checks for pending notices.',
+    createdAt: new Date().toISOString(),
+    colorVariant: 'cancellation' as const
+  } : null);
+  const pendingColor = pendingAlert ? 'cancellation' : (pending?.colorVariant || 'cancellation');
   const unread = notifications.filter(n => !n.read).length;
 
   const acknowledge = async (notification: DashboardNotification) => {
@@ -145,21 +157,21 @@ export const NotificationCenter: React.FC = () => {
         )}
       </div>
 
-      {pending && (
-        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-rose-700 p-4 sm:p-8" role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
-          <div className="w-full max-w-3xl rounded-2xl border-4 border-white bg-rose-600 p-5 text-white shadow-2xl sm:p-8">
-            <div className="mb-4 inline-flex rounded-full border-2 border-white bg-white px-4 py-1.5 text-sm font-black uppercase tracking-widest text-rose-700">Action Required · Order Cancelled</div>
-            <h1 id="required-order-alert-title" className="text-2xl font-black sm:text-4xl">{pending.title}</h1>
-            <div id="required-order-alert-message" className="mt-4 max-h-[48dvh] overflow-y-auto whitespace-pre-wrap rounded-xl border border-white/70 bg-white p-4 text-sm font-semibold leading-relaxed text-slate-950 sm:p-6 sm:text-base">
-              {pending.message}
-              {(pending.masterOrderId || ('orderId' in pending ? pending.orderId : undefined)) && <p className="mt-3"><strong>Order ID:</strong> {String(pending.masterOrderId || ('orderId' in pending ? pending.orderId : ''))}</p>}
-              {pending.customerShopName && <p><strong>Customer:</strong> {pending.customerShopName}{pending.customerName ? ` · ${pending.customerName}` : ''}</p>}
-              {(pending.details || []).map((line, index) => <p key={index}>{line}</p>)}
+      {blockingPending && (
+        <div className={`fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-8 ${pendingColor === 'admin-edit' ? 'bg-emerald-100' : pendingColor === 'rep-edit' ? 'bg-sky-100' : 'bg-rose-700'}`} role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
+          <div className={`w-full max-w-3xl rounded-2xl border-4 p-5 shadow-2xl sm:p-8 ${pendingColor === 'admin-edit' ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-700 bg-sky-50 text-sky-950' : 'border-white bg-rose-600 text-white'}`}>
+            <div className={`mb-4 inline-flex rounded-full border-2 px-4 py-1.5 text-sm font-black uppercase tracking-widest ${pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-200 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-200 text-sky-950' : 'border-white bg-white text-rose-800'}`}>{pendingColor === 'cancellation' ? 'Action Required · Order Cancelled' : pendingColor === 'admin-edit' ? 'Order Updated by Admin' : pendingColor === 'rep-edit' ? 'Order Updated by Sales Representative' : 'Action Required'}</div>
+            <h1 id="required-order-alert-title" className="text-2xl font-black sm:text-4xl" style={pendingColor === 'cancellation' ? { WebkitTextStroke: '0.55px #111827', paintOrder: 'stroke fill' } : undefined}>{blockingPending.title}</h1>
+            <div id="required-order-alert-message" className={`mt-4 max-h-[48dvh] overflow-y-auto whitespace-pre-wrap rounded-xl border-2 p-4 text-sm font-semibold leading-relaxed sm:p-6 sm:text-base ${pendingColor === 'admin-edit' ? 'border-emerald-300 bg-white text-slate-950' : pendingColor === 'rep-edit' ? 'border-sky-300 bg-white text-slate-950' : 'border-white bg-white text-slate-950'}`}>
+              {blockingPending.message}
+              {(blockingPending.masterOrderId || ('orderId' in blockingPending ? blockingPending.orderId : undefined)) && <p className="mt-3"><strong>Order ID:</strong> {String(blockingPending.masterOrderId || ('orderId' in blockingPending ? blockingPending.orderId : ''))}</p>}
+              {blockingPending.customerShopName && <p><strong>Customer:</strong> {blockingPending.customerShopName}{blockingPending.customerName ? ` · ${blockingPending.customerName}` : ''}</p>}
+              {(blockingPending.details || []).map((line, index) => <p key={index}>{line}</p>)}
             </div>
-            <p className="mt-4 text-sm font-bold text-white">Review the cancellation details, then acknowledge to continue.</p>
-            <button type="button" disabled={busyId === pending.id} onClick={() => void acknowledge(pending)} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-white bg-white px-5 py-3 font-black text-rose-800 hover:bg-rose-50 disabled:cursor-wait disabled:opacity-60">
+            <p className={`mt-4 text-sm font-bold ${pendingColor === 'admin-edit' ? 'text-emerald-950' : pendingColor === 'rep-edit' ? 'text-sky-950' : 'text-white'}`}>{pendingColor === 'cancellation' ? 'Review the cancellation details, then acknowledge to continue.' : 'Review the order update, then acknowledge to continue.'}</p>
+            {pending && <button type="button" disabled={busyId === pending.id} onClick={() => void acknowledge(pending)} className={`mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 px-5 py-3 font-black disabled:cursor-wait disabled:opacity-60 ${pendingColor === 'admin-edit' ? 'border-emerald-800 bg-emerald-700 text-white hover:bg-emerald-800' : pendingColor === 'rep-edit' ? 'border-sky-800 bg-sky-700 text-white hover:bg-sky-800' : 'border-white bg-white text-rose-800 hover:bg-rose-50'}`}>
               <Check className="h-5 w-5" />{busyId === pending.id ? 'Saving acknowledgement…' : 'OK — I have read this notice'}
-            </button>
+            </button>}
           </div>
         </div>
       )}
