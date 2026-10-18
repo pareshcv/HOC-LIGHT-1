@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import assert from 'assert/strict';
 import express from 'express';
-import { createCrmRouter, isGlobalAccessLockActive } from '../server/crmServer';
+import { createCrmRouter, globalAccessLockDurationMs, isGlobalAccessLockActive } from '../server/crmServer';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
@@ -64,6 +64,17 @@ const tests: Test[] = [
       } finally {
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       }
+    }
+  },
+  {
+    name: 'global lock duration accepts hour values from 0.1 through 100 and converts exactly',
+    run: () => {
+      assert.equal(globalAccessLockDurationMs(0.1), 6 * 60 * 1000);
+      assert.equal(globalAccessLockDurationMs(1), 60 * 60 * 1000);
+      assert.equal(globalAccessLockDurationMs(100), 100 * 60 * 60 * 1000);
+      assert.equal(globalAccessLockDurationMs(0.09), null);
+      assert.equal(globalAccessLockDurationMs(100.01), null);
+      assert.equal(globalAccessLockDurationMs(Number.NaN), null);
     }
   },
   {

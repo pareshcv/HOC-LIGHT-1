@@ -192,9 +192,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       </aside>
 
       {/* Main Admin Content Container */}
-      <main className="flex-1 min-h-0 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-3.5 sm:p-8 md:h-dvh md:overscroll-contain">
+      <main className="flex-1 min-h-0 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-0 md:h-dvh md:overscroll-contain">
         <AdminQuickControls activeTab={activeTab} setActiveTab={setActiveTab} />
-        {children}
+        <div className="p-3.5 sm:p-8">{children}</div>
       </main>
     </div>
   );
