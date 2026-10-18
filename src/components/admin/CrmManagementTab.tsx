@@ -141,8 +141,10 @@ export const CrmManagementTab: React.FC = () => {
   const handleDeleteOrder = async (orderId: string) => {
     if (!confirm(`Are you sure you want to delete order #${orderId}? This action cannot be undone.`)) return;
     try {
+      const token = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '';
       const res = await fetch(`/api/orders/${orderId}`, {
-        method: 'DELETE'
+        method: 'DELETE',
+        headers: token ? { Authorization: `Bearer ${token}`, 'x-auth-token': token } : undefined
       });
       if (res.ok) {
         setOrders(prev => prev.filter(o => o.id !== orderId));
@@ -1729,7 +1731,18 @@ export const CrmManagementTab: React.FC = () => {
                         </td>
                         <td className="p-3.5 text-right whitespace-nowrap">
                           {isOrderCancelled(ord) ? (
-                            <span className="cancelled-status-badge" title="Cancelled orders are read-only">CANCELLED — ACTIONS DISABLED</span>
+                            <div className="flex items-center justify-end gap-2">
+                              <span className="cancelled-status-badge" title="Cancelled orders cannot be modified or forwarded">CANCELLED — ACTIONS DISABLED</span>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteOrder(ord.id)}
+                                className="inline-flex items-center gap-1 rounded border border-rose-300 bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-700 transition-colors hover:bg-rose-100"
+                                title="Permanently delete this cancelled order"
+                                aria-label={`Delete cancelled order ${ord.masterOrderId || ord.id}`}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" /> Delete
+                              </button>
+                            </div>
                           ) : isOrderLocked(ord) ? (
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 uppercase" title="Locked in Packing or Dispatch stage">
                               Locked (Packing/Dispatch)
