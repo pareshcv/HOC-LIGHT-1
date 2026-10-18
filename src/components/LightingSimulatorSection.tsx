@@ -9,7 +9,11 @@ const fetchPublicSimulators = async (): Promise<{ visible: boolean; simulators: 
   return { visible: data.visible === true, simulators: Array.isArray(data.simulators) ? data.simulators : [] };
 };
 
-export const LightingSimulatorSection: React.FC = () => {
+interface LightingSimulatorSectionProps {
+  onReady?: () => void;
+}
+
+export const LightingSimulatorSection: React.FC<LightingSimulatorSectionProps> = ({ onReady }) => {
   const [simulators, setSimulators] = useState<LightingSimulatorRecord[]>([]);
   const [visible, setVisible] = useState(false);
   const [selectedId, setSelectedId] = useState('');
@@ -21,6 +25,13 @@ export const LightingSimulatorSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const sceneFrameRef = useRef<HTMLDivElement>(null);
+  const initialLoadNotifiedRef = useRef(false);
+
+  const notifyInitialLoadComplete = () => {
+    if (initialLoadNotifiedRef.current) return;
+    initialLoadNotifiedRef.current = true;
+    onReady?.();
+  };
   const touchDevice = typeof window !== 'undefined' &&
     (window.matchMedia('(hover: none) and (pointer: coarse)').matches || navigator.maxTouchPoints > 0);
 
@@ -33,8 +44,13 @@ export const LightingSimulatorSection: React.FC = () => {
         setVisible(data.visible && data.simulators.length > 0);
         setSimulators(data.simulators);
         setSelectedId(current => data.simulators.some(item => item.id === current) ? current : (data.simulators[0]?.id || ''));
+        notifyInitialLoadComplete();
       } catch {
-        if (active) { setVisible(false); setSimulators([]); }
+        if (active) {
+          setVisible(false);
+          setSimulators([]);
+          notifyInitialLoadComplete();
+        }
       }
     };
     void refresh();
