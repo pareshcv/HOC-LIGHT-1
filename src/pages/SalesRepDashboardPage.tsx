@@ -67,6 +67,7 @@ import { ConvertInquiryModal } from '../components/ConvertInquiryModal';
 import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoiceMatrixView';
 import { EnquiryReminderModal } from '../components/EnquiryReminderModal';
 import { FollowupReminderBanner } from '../components/dashboard/FollowupReminderBanner';
+import { NotificationCenter } from '../components/dashboard/NotificationCenter';
 import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -1465,6 +1466,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
     { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
     { id: 'orders', label: 'Customer Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
+    { id: 'notifications', label: 'Notifications', icon: Bell },
     ...(isSalesHead ? [{ id: 'team', label: 'Sales Team Overview', icon: Users, badge: undefined as string | undefined }] : []),
     { id: 'profile', label: 'Account & Password', icon: Key },
   ];
@@ -1610,7 +1612,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <button
                   key={item.id}
                   onClick={() => {
-                    setActiveTab(item.id as any);
+                    if (item.id === 'notifications') {
+                      window.dispatchEvent(new Event('hoc-open-notification-shade'));
+                    } else {
+                      setActiveTab(item.id as any);
+                    }
                     setMobileMenuOpen(false);
                   }}
                   className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
@@ -3182,7 +3188,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
 
                     return (
-                      <div key={ord.id} className={`py-4 space-y-3 hover:bg-slate-100 p-3 sm:p-4 rounded-xl border transition-colors shadow-2xs relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex)}`}>
+                      <div key={ord.id} className={`py-4 space-y-3 hover:bg-slate-100 p-3 sm:p-4 rounded-xl border transition-colors shadow-2xs relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
                         {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div>
@@ -4731,6 +4737,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       {/* Floating Place Custom Order Modal for Sales Representative */}
       <CustomOrderFloatingModal />
+      <NotificationCenter />
       </div>
     </div>
   );

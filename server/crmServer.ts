@@ -52,6 +52,13 @@ export interface AppNotificationRecord {
   enquiryId?: string;
   whatsappUrl?: string;
   read: boolean;
+  readBy?: string[];
+  acknowledgedBy?: string[];
+  requiresAcknowledgement?: boolean;
+  colorVariant?: 'cancellation' | 'admin-edit' | 'rep-edit' | 'standard';
+  details?: string[];
+  customerShopName?: string;
+  customerName?: string;
   createdAt: string;
 }
 
@@ -1422,6 +1429,23 @@ export function createCrmRouter(
 
   const router = Router();
   router.use(authenticateToken);
+  const addUserNotification = (db: ExtendedDatabase, recipientId: string, recipientRole: any, title: string, message: string, options: Partial<AppNotificationRecord> = {}) => {
+    if (!db.notifications) db.notifications = [];
+    db.notifications.unshift({
+      id: `notif-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      recipientId,
+      recipientRole,
+      title,
+      message,
+      type: options.type || 'order',
+      read: false,
+      readBy: [],
+      acknowledgedBy: [],
+      createdAt: new Date().toISOString(),
+      ...options
+    });
+    db.notifications = db.notifications.slice(0, 5000);
+  };
   // Approved cancellations are terminal across every workflow mutation route.
   // Keep this guard ahead of individual order endpoints so stale UI actions or
   // older clients cannot advance a cancelled order after refresh.
@@ -3479,6 +3503,7 @@ export function createCrmRouter(
 
     if (!db.enquiries) db.enquiries = [];
     db.enquiries.unshift(newEnquiry);
+    addUserNotification(db, assignedRep.id, 'SALES_REPRESENTATIVE', 'New customer inquiry', `New inquiry for ${newEnquiry.productModel || newEnquiry.productName || 'a lighting product'} from ${newEnquiry.customerShopName || newEnquiry.customerName}.`, { type: 'order', enquiryId: newEnquiry.id, customerShopName: newEnquiry.customerShopName, customerName: newEnquiry.customerName });
 
     // If product specified, increment view / enquiry counter
     if (productId) {
@@ -3488,6 +3513,7 @@ export function createCrmRouter(
 
     if (newEnquiry.inquiryPiRequired) {
       if (!db.notifications) db.notifications = [];
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'ACCOUNTING')) addUserNotification(db, member.id, member.role, 'New estimate PI request', `Inquiry #${newEnquiry.id} from ${newEnquiry.customerShopName || newEnquiry.customerName} requires an estimate PI.`, { type: 'pi', enquiryId: newEnquiry.id });
       db.notifications.unshift({
         id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         recipientRole: 'ACCOUNTING',
@@ -5019,6 +5045,14 @@ export function createCrmRouter(
 
     if (!db.orders) db.orders = [];
     db.orders.unshift(newOrder);
+    addUserNotification(db, assignedRep.id, 'SALES_REPRESENTATIVE', 'New customer order', `Order #${orderId} from ${customer.shopName || customer.fullName} is ready for review.`, { masterOrderId: orderId, customerShopName: customer.shopName, customerName: customer.fullName });
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'FACTORY_MANAGER')) {
+      addUserNotification(db, member.id, member.role, 'New incoming factory order', `Order #${orderId} from ${customer.shopName || customer.fullName} is awaiting factory routing.`, { masterOrderId: orderId, customerShopName: customer.shopName, customerName: customer.fullName });
+    }
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'SALES_HEAD')) {
+      addUserNotification(db, String(member.id), member.role, 'New team order', `Order #${orderId} from ${customer.shopName || customer.fullName} was placed by your sales team.`, { masterOrderId: orderId, customerShopName: customer.shopName, customerName: customer.fullName });
+    }
+    addUserNotification(db, 'member-admin-1', 'MAIN_ADMIN', 'New customer order', `Order #${orderId} from ${customer.shopName || customer.fullName} was created.`, { masterOrderId: orderId, customerShopName: customer.shopName, customerName: customer.fullName });
 
     logAudit(db, customer.username, 'customer', 'ORDER_PLACED', `Order request ${newOrder.id} placed by ${customer.shopName} (${customer.fullName}) routed to ${assignedRep.name}`, getClientIp(req));
     saveDatabase(db);
@@ -5063,6 +5097,11 @@ export function createCrmRouter(
     const { salesRepId, customerId } = req.query;
 
     let filtered = [...(db.orders || [])];
+    const authUser = (req as any).user;
+    const authRole = String(authUser?.role || '').toUpperCase();
+    if (authRole === 'CUSTOMER') {
+      filtered = filtered.filter(o => o.customerId === authUser.userId);
+    }
 
     if (salesRepId) {
       const rep = db.salesReps.find(r => r.id === salesRepId);
@@ -5077,6 +5116,29 @@ export function createCrmRouter(
       filtered = filtered.filter(o => o.customerId === customerId);
     }
 
+    if (authRole === 'CUSTOMER') {
+      const customerFinancialMaster = db.settings?.customerFinancialDataEnabled !== false;
+      const sanitized = filtered.map((order: any) => {
+        const visiblePi = customerFinancialMaster
+          ? (order.piRevisions || []).find((revision: any) => revision.isCurrentApproved && revision.visibleToCustomer === true)
+          : undefined;
+        const {
+          amount, invoiceAmount, finalInvoiceAmount, billedAmount, totalAmount, invoicePdfUrl, invoiceNumber, invoiceDate,
+          invoiceTotal, totalBilledAmount, taxableAmount, gstAmount, cgstAmount, sgstAmount, paymentTerms,
+          deliveryParts, piRevisions, currentApprovedPi, approvedPi, customerVisiblePi, piFileUrl, piFileName, inquiryPiFileUrl,
+          inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, piRequired, piInstructions,
+          piStatus, billingStatus, billingNotes, billingNotesForAccounting, accountingMessage, ...customerOrder
+        } = order;
+        customerOrder.items = (order.items || []).map((item: any) => {
+          const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
+          return safeItem;
+        });
+        return visiblePi
+          ? { ...customerOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
+          : customerOrder;
+      });
+      return res.json(sanitized);
+    }
     return res.json(filtered);
   });
 
@@ -5087,6 +5149,29 @@ export function createCrmRouter(
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    const authUser = (req as any).user;
+    if (String(authUser?.role || '').toUpperCase() === 'CUSTOMER') {
+      if (order.customerId !== authUser.userId) return res.status(404).json({ error: 'Order not found.' });
+      const customerFinancialMaster = db.settings?.customerFinancialDataEnabled !== false;
+      const visiblePi = customerFinancialMaster
+        ? (order.piRevisions || []).find((revision: any) => revision.isCurrentApproved && revision.visibleToCustomer === true)
+        : undefined;
+      const {
+        amount, invoiceAmount, finalInvoiceAmount, billedAmount, totalAmount, invoicePdfUrl, invoiceNumber, invoiceDate,
+        invoiceTotal, totalBilledAmount, taxableAmount, gstAmount, cgstAmount, sgstAmount, paymentTerms,
+        deliveryParts, piRevisions, currentApprovedPi, approvedPi, customerVisiblePi, piFileUrl, piFileName, inquiryPiFileUrl,
+        inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, piRequired, piInstructions,
+        piStatus, billingStatus, billingNotes, billingNotesForAccounting, accountingMessage, ...customerOrder
+      } = order as any;
+      customerOrder.items = (order.items || []).map((item: any) => {
+        const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
+        return safeItem;
+      });
+      return res.json(visiblePi
+        ? { ...customerOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
+        : customerOrder);
     }
 
     return res.json(order);
@@ -5226,6 +5311,17 @@ export function createCrmRouter(
       { piRequired: piReq }
     );
     logAudit(db, actor, 'sales_rep', 'WON_DECISION', `Order ${order.id} marked WON. PI Required: ${piReq ? 'YES' : 'NO'}. Dispatched to factory workflow.`, getClientIp(req));
+    const wonOrderId = order.masterOrderId || order.id;
+    const wonCustomer = order.customerShopName || order.customerName || 'Customer';
+    const wonMessage = `Order #${wonOrderId} for ${wonCustomer} was confirmed by ${actor} and is ready for factory processing.${piReq ? ' PI preparation is also pending.' : ''}`;
+    if (order.salesRepId) addUserNotification(db, String(order.salesRepId), 'SALES_REPRESENTATIVE', 'Order confirmed', wonMessage, { masterOrderId: wonOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+    addUserNotification(db, 'member-admin-1', 'MAIN_ADMIN', 'Order confirmed', wonMessage, { masterOrderId: wonOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'FACTORY_MANAGER')) {
+      addUserNotification(db, String(member.id), member.role, 'New confirmed factory order', wonMessage, { masterOrderId: wonOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+    }
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'SALES_HEAD')) {
+      addUserNotification(db, String(member.id), member.role, 'New team order', wonMessage, { masterOrderId: wonOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+    }
     saveDatabase(db);
 
     return res.json({
@@ -5243,7 +5339,7 @@ export function createCrmRouter(
   router.post('/orders/:id/pi', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { piFileUrl, accountingMessage, changeReason, createdBy } = req.body;
+    const { piFileUrl, accountingMessage, changeReason, createdBy, visibleToCustomer } = req.body;
 
     if (!piFileUrl) {
       return res.status(400).json({ error: 'PI File is required.' });
@@ -5265,6 +5361,7 @@ export function createCrmRouter(
       createdAt: new Date().toISOString(),
       verified: false,
       isCurrentApproved: false,
+      visibleToCustomer: Boolean(visibleToCustomer),
       changeReason
     };
 
@@ -5716,6 +5813,11 @@ export function createCrmRouter(
       `Routed Order #${order.masterOrderId || order.id} to ${division}`, 
       getClientIp(req)
     );
+    const routedRole = order.factoryDivision === 'RAW_MATERIAL' ? 'STORE_KEEPER_WAREHOUSE' : (hasZeroToMake ? 'ACCOUNTING' : 'PRODUCTION_TEAM');
+    const routedMessage = `Order #${order.masterOrderId || order.id} from ${order.customerShopName || order.customerName} has been routed to ${order.factoryDivision === 'RAW_MATERIAL' ? 'the SKD / Store Keeper line' : 'the Production Line'}.`;
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && (m.role === routedRole || (hasZeroToMake && m.role === 'PRODUCTION_TEAM')))) {
+      addUserNotification(db, member.id, member.role, 'New factory order assigned', routedMessage, { masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
+    }
     saveDatabase(db);
 
     return res.json({
@@ -6054,6 +6156,20 @@ export function createCrmRouter(
       { issueType, actualIssued, nextStage: order.factoryStage, totalDeliverableQty: order.totalDeliverableQty }
     );
 
+    const issuedOrderId = order.masterOrderId || order.id;
+    const issuedCustomer = order.customerShopName || order.customerName || 'Customer';
+    const issuedMessage = `Materials for Order #${issuedOrderId} (${issuedCustomer}) have been issued by the Store Keeper. ${actualIssued} units were issued; the order is now at ${order.factoryStage}.`;
+    if (order.factoryStage !== 'packing') {
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'PRODUCTION_TEAM')) {
+        addUserNotification(db, String(member.id), member.role, 'Material issued to production', issuedMessage, { type: 'factory', masterOrderId: issuedOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+      }
+    }
+    if (order.stockJournalStatus === 'PENDING') {
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'ACCOUNTING')) {
+        addUserNotification(db, String(member.id), member.role, 'Stock journal pending', `Order #${issuedOrderId} (${issuedCustomer}) has issued material. A stock journal is pending for ${actualIssued} units.`, { type: 'billing', masterOrderId: issuedOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+      }
+    }
+
     logAudit(db, updatedBy || 'Store Keeper', 'store_keeper', 'STAGE_UPDATE', 
       `Store Keeper issued ${actualIssued} units for Order #${order.masterOrderId || order.id}`, 
       getClientIp(req)
@@ -6175,6 +6291,12 @@ export function createCrmRouter(
       'PRODUCTION_TEAM',
       { producedQuantity: pQty, totalDeliverableQty: order.totalDeliverableQty }
     );
+
+    const completedProductionOrderId = order.masterOrderId || order.id;
+    const customerLabel = order.customerShopName || order.customerName || 'Customer';
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'ACCOUNTING')) {
+      addUserNotification(db, String(member.id), member.role, 'Billing and QC pending', `Order #${completedProductionOrderId} for ${customerLabel} completed production and entered QC. Billing is pending.`, { type: 'billing', masterOrderId: completedProductionOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+    }
 
     saveDatabase(db);
     return res.json({
@@ -6311,6 +6433,16 @@ export function createCrmRouter(
       `Order #${order.masterOrderId || order.id} dispatched via ${order.transporterName} (LR #${order.lrNumber}). Completed.`, 
       getClientIp(req)
     );
+    const completedNumber = order.masterOrderId || order.id;
+    const completionMessage = `Order #${completedNumber} for ${order.customerShopName || order.customerName} has completed packing and dispatch (LR ${order.lrNumber}). Parcel and bilty photos are available in the customer account.`;
+    const completedRecipients = new Map<string, string>([['member-admin-1', 'MAIN_ADMIN']]);
+    if (order.salesRepId) completedRecipients.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
+    if (order.customerId) completedRecipients.set(String(order.customerId), 'CUSTOMER');
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'FACTORY_MANAGER')) completedRecipients.set(String(member.id), String(member.role));
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'SALES_HEAD')) completedRecipients.set(String(member.id), String(member.role));
+    for (const [recipientId, recipientRole] of completedRecipients) {
+      addUserNotification(db, recipientId, recipientRole, 'Order completed and dispatched', completionMessage, { masterOrderId: completedNumber, customerShopName: order.customerShopName, customerName: order.customerName });
+    }
     saveDatabase(db);
 
     return res.json({
@@ -6522,6 +6654,18 @@ export function createCrmRouter(
       'STORE_KEEPER_WAREHOUSE',
       { issuedQuantity: qty, issueType, photoUrl, nextStage: order.factoryStage }
     );
+    const issuedOrderId = order.masterOrderId || order.id;
+    const issuedCustomer = order.customerShopName || order.customerName || 'Customer';
+    if (order.factoryStage === 'in_production') {
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'PRODUCTION_TEAM')) {
+        addUserNotification(db, String(member.id), member.role, 'Material issued to production', `Materials for Order #${issuedOrderId} (${issuedCustomer}) were issued by the Store Keeper.`, { type: 'factory', masterOrderId: issuedOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+      }
+    }
+    if (order.stockJournalStatus === 'PENDING') {
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'ACCOUNTING')) {
+        addUserNotification(db, String(member.id), member.role, 'Stock journal pending', `Order #${issuedOrderId} (${issuedCustomer}) has issued raw material. A stock journal is pending.`, { type: 'billing', masterOrderId: issuedOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+      }
+    }
     logAudit(db, updatedBy || 'Store Keeper', 'store_keeper', 'STAGE_UPDATE', 
       `Store Keeper issued raw materials for Order #${order.masterOrderId || order.id} (Status: ${order.materialStatus})`, 
       getClientIp(req)
@@ -7264,29 +7408,57 @@ export function createCrmRouter(
   // ==========================================
   router.get('/notifications', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const { role, userId } = req.query;
-
+    const user = (req as any).user;
+    if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
+    const role = String(user.role || '').toUpperCase();
+    const userId = String(user.userId);
     let notifs = [...(db.notifications || [])];
-    if (role && typeof role === 'string') {
-      notifs = notifs.filter(n => !n.recipientRole || n.recipientRole === 'ALL' || n.recipientRole.toUpperCase() === role.toUpperCase());
-    }
-    if (userId && typeof userId === 'string') {
-      notifs = notifs.filter(n => !n.recipientId || n.recipientId === userId);
-    }
-
-    return res.json(notifs);
+    notifs = notifs.filter(n => {
+      const roleAllowed = !n.recipientRole || n.recipientRole === 'ALL' || String(n.recipientRole).toUpperCase() === role;
+      const userAllowed = !n.recipientId || String(n.recipientId) === userId;
+      return roleAllowed && userAllowed;
+    });
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+    return res.json(notifs.slice(0, limit).map(n => ({
+      ...n,
+      read: Array.isArray(n.readBy) ? n.readBy.includes(userId) : Boolean(n.read),
+      acknowledged: Array.isArray(n.acknowledgedBy) && n.acknowledgedBy.includes(userId)
+    })));
   });
 
   router.post('/notifications/:id/read', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
 
-    const notif = (db.notifications || []).find(n => n.id === id);
+    const user = (req as any).user;
+    if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
+    const userId = String(user.userId);
+    const notif = (db.notifications || []).find(n => n.id === id &&
+      (!n.recipientId || String(n.recipientId) === userId) &&
+      (!n.recipientRole || n.recipientRole === 'ALL' || String(n.recipientRole).toUpperCase() === String(user.role || '').toUpperCase()));
     if (notif) {
-      notif.read = true;
+      if (!Array.isArray(notif.readBy)) notif.readBy = [];
+      if (!notif.readBy.includes(userId)) notif.readBy.push(userId);
       saveDatabase(db);
     }
 
+    return res.json({ success: true });
+  });
+
+  router.post('/notifications/:id/acknowledge', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const user = (req as any).user;
+    if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
+    const userId = String(user.userId);
+    const notif = (db.notifications || []).find(n => n.id === req.params.id &&
+      (!n.recipientId || String(n.recipientId) === userId) &&
+      (!n.recipientRole || n.recipientRole === 'ALL' || String(n.recipientRole).toUpperCase() === String(user.role || '').toUpperCase()));
+    if (!notif) return res.status(404).json({ error: 'Notification not found.' });
+    if (!Array.isArray(notif.acknowledgedBy)) notif.acknowledgedBy = [];
+    if (!notif.acknowledgedBy.includes(userId)) notif.acknowledgedBy.push(userId);
+    if (!Array.isArray(notif.readBy)) notif.readBy = [];
+    if (!notif.readBy.includes(userId)) notif.readBy.push(userId);
+    saveDatabase(db);
     return res.json({ success: true });
   });
 
@@ -8478,6 +8650,55 @@ export function createCrmRouter(
           'MAIN_ADMIN',
           { reason: currentReq.reason, notes }
         );
+        const now = new Date().toISOString();
+        const affectedMembers = (db.members || []).filter((member: any) =>
+          member.status !== 'inactive' &&
+          ['MAIN_ADMIN', 'SALES_HEAD', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'ACCOUNTING'].includes(String(member.role || '').toUpperCase())
+        );
+        const targetUsers = new Map<string, string>();
+        targetUsers.set('member-admin-1', 'MAIN_ADMIN');
+        for (const member of affectedMembers) targetUsers.set(String(member.id), String(member.role));
+        if (order.salesRepId) targetUsers.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
+        if (order.customerId) targetUsers.set(String(order.customerId), 'CUSTOMER');
+        const orderNumber = order.masterOrderId || order.id;
+        const customerLabel = order.customerShopName || order.customerName || 'Customer';
+        const cancellationDetails = [
+          `Customer: ${customerLabel}${order.customerName ? ` · ${order.customerName}` : ''}`,
+          `Order items: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'}${item.modelNumber && item.productName !== item.modelNumber ? ` (${item.modelNumber})` : ''} · ${item.quantity || 0} ${item.unit || 'pcs'}${item.supplyType ? ` · ${item.supplyType}` : ''}`).join('; ') || 'No item details recorded'}`,
+          `Reason: ${currentReq.reason || order.cancellationReason || 'Cancellation approved by Admin'}`,
+          `Admin note: ${notes}`,
+          'This order is terminal. Do not produce, issue material, bill, dispatch, edit, or forward it.'
+        ];
+        if (!db.settings) db.settings = {};
+        if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+        const cancelAlertId = `alert-cancel-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
+        db.settings.dashboardAlerts.unshift({
+          id: cancelAlertId,
+          eventType: 'ORDER_CANCELLED',
+          orderId: orderNumber,
+          masterOrderId: orderNumber,
+          customerShopName: customerLabel,
+          customerName: order.customerName || '',
+          message: `Order #${orderNumber} for ${customerLabel} was cancelled by Admin.`,
+          details: cancellationDetails,
+          division: 'BOTH',
+          targetDepartment: 'All affected dashboards',
+          recipientIds: Array.from(targetUsers.keys()),
+          colorVariant: 'cancellation',
+          createdAt: now,
+          acknowledgedBy: []
+        });
+        for (const [recipientId, recipientRole] of targetUsers) {
+          addUserNotification(db as ExtendedDatabase, recipientId, recipientRole, `Order cancelled · #${orderNumber}`, cancellationDetails.join('\n'), {
+            type: 'cancellation',
+            masterOrderId: orderNumber,
+            customerShopName: customerLabel,
+            customerName: order.customerName || '',
+            details: cancellationDetails,
+            requiresAcknowledgement: false,
+            colorVariant: 'cancellation'
+          });
+        }
       }
     } else {
       order.cancellationStatus = 'REJECTED';
@@ -8828,10 +9049,19 @@ export function createCrmRouter(
     const alertId = `alert-${Date.now()}-${crypto.randomBytes(2).toString('hex')}`;
     db.settings.dashboardAlerts.push({
       id: alertId,
+      eventType: 'ORDER_MODIFIED',
       orderId: order.id,
       message: `Changes to Order #${order.id}`,
       division: division,
       targetDepartment: targetDepartmentName,
+      updatedBy: editorName,
+      updatedByRole: isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN',
+      colorVariant: isRepEdit ? 'rep-edit' : 'admin-edit',
+      recipientIds: (db.members || [])
+        .filter((member: any) => member.status !== 'inactive' && (
+          division === 'RAW_MATERIAL' ? member.role === 'STORE_KEEPER_WAREHOUSE' : member.role === 'PRODUCTION_TEAM'
+        ))
+        .map((member: any) => String(member.id)),
       createdAt: new Date().toISOString(),
       acknowledgedBy: []
     });
@@ -8857,20 +9087,21 @@ export function createCrmRouter(
   router.get('/admin/alerts', (req: Request, res: Response) => {
     try {
       const db = ensureCrmDataInitialized(getDatabase());
-      const role = String(req.query.role || '').toUpperCase(); // FACTORY_MANAGER, STORE_KEEPER_WAREHOUSE, PRODUCTION_TEAM, ACCOUNTING
-      
-      // Admin roles should never receive modification alerts
-      if (role === 'MAIN_ADMIN' || role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'FACTORY_HEAD') {
-        return res.json([]);
-      }
+      const authUser = (req as any).user;
+      if (!authUser?.userId) return res.status(401).json({ error: 'Authentication required.' });
+      const role = String(authUser.role || '').toUpperCase();
+      const userId = String(authUser.userId);
 
       const alerts = db.settings?.dashboardAlerts || [];
       
       const activeAlerts = alerts.filter((alert: any) => {
         if (!alert) return false;
-        const alreadyAcked = Array.isArray(alert.acknowledgedBy) && alert.acknowledgedBy.includes(role);
+        const alreadyAcked = Array.isArray(alert.acknowledgedBy) &&
+          (alert.acknowledgedBy.includes(userId) || alert.acknowledgedBy.includes(role));
         if (alreadyAcked) return false;
 
+        if (Array.isArray(alert.recipientIds)) return alert.recipientIds.includes(userId);
+        if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'FACTORY_HEAD'].includes(role)) return false;
         if (role === 'PRODUCTION_TEAM' && (alert.division === 'PRODUCTION_LINE' || alert.division === 'BOTH')) return true;
         if (role === 'STORE_KEEPER_WAREHOUSE' && (alert.division === 'RAW_MATERIAL' || alert.division === 'BOTH')) return true;
         if (role === 'ACCOUNTING' && (alert.division === 'ACCOUNTING' || alert.division === 'BOTH')) return true;
@@ -8891,7 +9122,8 @@ export function createCrmRouter(
     try {
       const db = ensureCrmDataInitialized(getDatabase());
       const { id } = req.params;
-      const { role } = req.body;
+      const userId = String((req as any).user?.userId || '');
+      if (!userId) return res.status(401).json({ error: 'Authentication required.' });
 
       if (!db.settings) db.settings = {};
       if (!db.settings.dashboardAlerts) {
@@ -8900,9 +9132,12 @@ export function createCrmRouter(
 
       const alert = db.settings.dashboardAlerts.find((a: any) => a && a.id === id);
       if (alert) {
+        if (Array.isArray(alert.recipientIds) && !alert.recipientIds.includes(userId)) {
+          return res.status(403).json({ error: 'This alert is not assigned to your account.' });
+        }
         if (!alert.acknowledgedBy) alert.acknowledgedBy = [];
-        if (!alert.acknowledgedBy.includes(role)) {
-          alert.acknowledgedBy.push(role);
+        if (!alert.acknowledgedBy.includes(userId)) {
+          alert.acknowledgedBy.push(userId);
         }
         saveDatabase(db);
         return res.json({ success: true });

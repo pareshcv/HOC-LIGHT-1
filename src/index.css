@@ -56,7 +56,8 @@ button.record-status-active:hover { background: #14532d; }
 button.record-status-inactive:hover { background: #7f1d1d; }
 
 .cancelled-order-row {
-  background: #fff1f2;
+  background: #fff1f2 !important;
+  border-color: #fecaca !important;
 }
 
 /* HOC LIGHT professional dashboard palette: deep slate foundations, refined amber/copper accents,

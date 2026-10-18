@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { OrderRecord } from '../../types';
+import { OrderItemMatrixTable } from '../../components/dashboard/OrderItemMatrixTable';
 import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
 import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
 import { 
@@ -69,6 +70,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   // Master Order Tracking Console State (Phase 49)
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
+  const [matrixOrder, setMatrixOrder] = useState<OrderRecord | null>(null);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [orderSearch, setOrderSearch] = useState('');
   const [orderFilter, setOrderFilter] = useState<'ALL' | 'PI_PENDING' | 'IN_FACTORY' | 'DISPATCHED' | 'MODIFICATION_PENDING'>('ALL');
@@ -1541,7 +1543,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   <th className="py-3 px-4">PI Status</th>
                   <th className="py-3 px-4">Factory Stage</th>
                   <th className="py-3 px-4">Gate Approval</th>
-                  <th className="py-3 px-4 text-right">Quick Jump</th>
+                  <th className="py-3 px-4 text-right">Order Items</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -1640,18 +1642,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
-                            onClick={() => setActiveTab('factory_hub')}
-                            className="px-2 py-1 bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 rounded-lg text-[10px] font-bold cursor-pointer transition-colors"
-                            title="Open in Factory Pipeline"
+                            onClick={() => setMatrixOrder(ord)}
+                            className="px-2.5 py-1 bg-slate-900 hover:bg-slate-700 text-white rounded-lg text-[10px] font-bold cursor-pointer transition-colors inline-flex items-center gap-1"
+                            title="View order item matrix"
                           >
-                            Factory
-                          </button>
-                          <button
-                            onClick={() => setActiveTab('accounting_hub')}
-                            className="px-2 py-1 bg-slate-100 hover:bg-blue-100 text-slate-700 hover:text-blue-900 rounded-lg text-[10px] font-bold cursor-pointer transition-colors"
-                            title="Open in Accounting Hub"
-                          >
-                            Billing
+                            <Eye className="w-3 h-3" /> Item Matrix
                           </button>
                         </div>
                       </td>
@@ -1685,6 +1680,20 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           </button>
         </div>
       </div>
+      {matrixOrder && (
+        <div className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Order item matrix">
+          <div className="w-full max-w-6xl max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-3 sm:p-5 shadow-2xl">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-black text-slate-900">Order Item Matrix</h2>
+                <p className="text-xs text-slate-500">{matrixOrder.customerShopName || matrixOrder.customerName} · #{matrixOrder.masterOrderId || matrixOrder.id}</p>
+              </div>
+              <button type="button" onClick={() => setMatrixOrder(null)} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700">Close</button>
+            </div>
+            <OrderItemMatrixTable items={matrixOrder.items || []} factoryDivision={matrixOrder.factoryDivision} title="Order Items" showTitleHeader={false} maxHeightClass="max-h-[70dvh]" showQuotedPrice={false} />
+          </div>
+        </div>
+      )}
 
       {/* Recent Enquiries & Top Products Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

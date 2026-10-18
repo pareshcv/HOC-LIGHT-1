@@ -36,11 +36,13 @@ import {
   Truck,
   Check,
   Download,
-  AlertTriangle
+  AlertTriangle,
+  Bell
 } from 'lucide-react';
 import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
+import { NotificationCenter } from '../components/dashboard/NotificationCenter';
 
 export interface CustomerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -457,6 +459,14 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
           </button>
 
           <button
+            onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))}
+            className="py-3 px-4 border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Bell className="w-4 h-4" />
+            <span>Notifications</span>
+          </button>
+
+          <button
             onClick={() => {
               setActiveTab('password');
               setPassError('');
@@ -649,12 +659,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               ) : (
                 <div className="space-y-4">
                   {orders.map((ord, orderIndex) => {
-                    const approvedPi = ord.currentApprovedPi || ord.piRevisions?.find(r => r.isCurrentApproved || r.verified);
+                    const approvedPi = ord.customerVisiblePi;
                     const pendingCancelReq = ord.modificationRequests?.find(r => r.requestType === 'CANCELLATION' && r.status === 'PENDING') || (ord.cancellationStatus === 'PENDING');
                     const biltyPhoto = ord.factoryPhotos?.find(p => p.stage === 'BILTY');
 
                     return (
-                      <div key={ord.id} className={`p-4 rounded-2xl border shadow-2xs space-y-3 relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex)}`}>
+                      <div key={ord.id} className={`p-4 rounded-2xl border shadow-2xs space-y-3 relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
                         {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -825,11 +835,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                                 <ExternalLink className="w-3 h-3" />
                               </button>
                             </div>
-                            {approvedPi.accountingMessage && (
-                              <p className="text-slate-700 italic bg-white p-2 rounded border border-blue-100 mt-1">
-                                "{approvedPi.accountingMessage}"
-                              </p>
-                            )}
                           </div>
                         )}
 
@@ -1414,6 +1419,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
         </div>
 
+        <NotificationCenter />
       </div>
     </div>
   );

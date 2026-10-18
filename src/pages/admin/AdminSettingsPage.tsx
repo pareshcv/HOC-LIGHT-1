@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
 import { SectionCustomizationManager } from '../../components/admin/SectionCustomizationManager';
+import { safeSettingsValue } from '../../utils/safeSettingsValue';
 import { 
   Save, 
   Key, 
@@ -33,8 +34,6 @@ import {
   Check,
   Smartphone
 } from 'lucide-react';
-
-import { safeSettingsValue } from '../../utils/safeSettingsValue';
 
 export const AdminSettingsPage: React.FC = () => {
   const { settings, updateSettings, updateAdminPassword } = useCatalogue();
@@ -73,6 +72,7 @@ export const AdminSettingsPage: React.FC = () => {
   // Business Working Hours & Timing
   const [showBusinessHours, setShowBusinessHours] = useState(settings.showBusinessHours !== false);
   const [businessHours, setBusinessHours] = useState(settings.businessHours || 'Mon - Sat: 9:00 AM - 7:30 PM (IST)');
+  const [customerFinancialDataEnabled, setCustomerFinancialDataEnabled] = useState(settings.customerFinancialDataEnabled !== false);
 
   // Homepage Section & Item Visibility Controls
   const [homeShowHero, setHomeShowHero] = useState(settings.homeShowHero !== false);
@@ -424,6 +424,7 @@ export const AdminSettingsPage: React.FC = () => {
       canvas.height = size;
       const context = canvas.getContext('2d');
       if (!context) return reject(new Error('This browser could not prepare the app icon.'));
+
       // Apply the same subtle corner radius to every generated PWA variant
       // (Android, iOS and desktop). Keep corners transparent outside the shape.
       const radius = Math.round(size * 0.20);
@@ -454,7 +455,7 @@ export const AdminSettingsPage: React.FC = () => {
     image.src = source;
   });
 
-  // Save generated PNG variants in persistent storage and reference them in the live manifest.
+  // Helper to trigger backend PWA icon generation and manifest update
   const handleApplyPwaIcon = async (resetToDefault: boolean = false) => {
     if (resetToDefault) {
       const confirmReset = window.confirm('Are you sure you want to reset the app icon back to the official HOC Light logo?');
@@ -483,19 +484,20 @@ export const AdminSettingsPage: React.FC = () => {
           resetToDefault
         })
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || data.error || 'Failed to save app icons.');
-      }
-      setPwaSuccessMsg('App icon set saved to persistent storage and linked to the install manifest.');
-      triggerToast('Mobile App (PWA) Icon & Name updated!');
-      if (resetToDefault) {
-        setPwaIconBase64('');
-        setPwaIconPreview(`/icons/icon-512.png?v=${Date.now()}`);
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setPwaSuccessMsg('App icon set saved to persistent storage and linked to the install manifest.');
+        triggerToast('Mobile App (PWA) Icon & Name updated!');
+        if (resetToDefault) {
+          setPwaIconBase64('');
+          setPwaIconPreview(`/icons/icon-512.png?v=${Date.now()}`);
         setPwaIconStatus('default');
-      } else if (data.settings?.pwaAppIconUrl) {
-        setPwaIconPreview(data.settings.pwaAppIconUrl);
+        } else if (data.settings?.pwaAppIconUrl) {
+          setPwaIconPreview(data.settings.pwaAppIconUrl);
         setPwaIconStatus('active');
+        }
+      } else {
+        throw new Error(data.message || data.error || 'Failed to save app icons.');
       }
     } catch (e: any) {
       alert('App icon save failed: ' + e.message);
@@ -504,13 +506,13 @@ export const AdminSettingsPage: React.FC = () => {
     }
   };
 
-  // Upload logos to verified persistent storage before storing their URL in website settings.
+  // Helper for file upload conversion to base64
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, setter: (val: string) => void, name: string) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
     if (file.size > 5 * 1024 * 1024) {
       alert('Logo file must be under 5MB.');
-      e.target.value = '';
       return;
     }
 
@@ -695,6 +697,7 @@ export const AdminSettingsPage: React.FC = () => {
         googleMapsLink: safeSettingsValue(googleMapsLink),
         showBusinessHours,
         businessHours: safeSettingsValue(businessHours),
+        customerFinancialDataEnabled,
         gstNumber: safeSettingsValue(gstNumber),
         establishedYear: safeSettingsValue(establishedYear),
         catalogPdfName: catalogPdfName,
@@ -1272,7 +1275,7 @@ export const AdminSettingsPage: React.FC = () => {
                 </div>
 
                 <p className="text-[11px] text-slate-400 leading-relaxed">
-                  💡 Use a high-resolution square PNG or SVG (512×512 recommended). Generated Android, iPhone and desktop icons get the same subtle rounded corners; Android and iOS may also apply their own system shape mask.
+                💡 Use a high-resolution square PNG or SVG (512×512 recommended). Generated Android, iPhone and desktop icons get the same subtle rounded corners; Android and iOS may also apply their own system shape mask.
                 </p>
               </div>
             </div>
@@ -3204,6 +3207,15 @@ export const AdminSettingsPage: React.FC = () => {
             </button>
           </div>
         </div>
+        <section id="customer-financial-visibility" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+          <div className="flex items-start gap-3">
+            <input id="customer-financial-data-enabled" type="checkbox" checked={customerFinancialDataEnabled} onChange={event => setCustomerFinancialDataEnabled(event.target.checked)} className="mt-1 h-4 w-4 accent-slate-900" />
+            <div>
+              <label htmlFor="customer-financial-data-enabled" className="cursor-pointer text-sm font-black text-slate-900">Customer PI &amp; Accounting Data Master Control</label>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">When enabled, only individually approved and explicitly shared PI documents can appear in a customer account. Invoice amounts and accounting totals remain hidden. Turn this off to remove all PI and accounting data from customer responses.</p>
+            </div>
+          </div>
+        </section>
       </form>
 
       {/* Section: Website Sections & Bottom Footer CMS Manager */}

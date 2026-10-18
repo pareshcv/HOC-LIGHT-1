@@ -255,6 +255,7 @@ export interface WebsiteSettings {
   adminPassword?: string;
   adminMobile?: string;
   businessHours: string;
+  customerFinancialDataEnabled?: boolean;
   showBusinessHours?: boolean;
   catalogPdfUrl?: string;
   catalogPdfData?: string; // base64 encoded PDF data or URL
@@ -811,11 +812,12 @@ export interface OrderRecord {
   piStatus?: 'PI_NOT_REQUIRED' | 'PI_PENDING' | 'PI_CREATED' | 'PI_VERIFICATION_PENDING' | 'PI_APPROVED' | 'PI_REVISION_REQUIRED' | 'PI_SUPERSEDED';
   piRevisions?: PIRevision[];
   currentApprovedPi?: PIRevision;
+  customerVisiblePi?: { revisionNumber: number; piFileUrl: string; createdAt?: string };
   piFileUrl?: string;
   piFileName?: string;
   inquiryPiFileUrl?: string;
   inquiryPiFileName?: string;
-  factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'billing' | 'dispatch' | 'completed';
+  factoryStage?: 'new_order' | 'order_confirmed' | 'material_skd' | 'material_requested' | 'material_issued' | 'in_production' | 'qc' | 'qc_inspection' | 'packing' | 'packed' | 'parcel_packed' | 'billing' | 'dispatch' | 'completed' | 'cancelled';
   factoryPhotos?: FactoryPhoto[];
   billingStatus?: 'NOT_TRIGGERED' | 'BILLING_PENDING' | 'BILLING_COMPLETED';
   invoiceNumber?: string;
@@ -1034,6 +1036,7 @@ export interface PIRevision {
   verifiedBy?: string;
   verifiedAt?: string;
   isCurrentApproved: boolean;
+  visibleToCustomer?: boolean;
   changeReason?: string;
 }
 

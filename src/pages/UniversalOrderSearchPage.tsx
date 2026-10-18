@@ -438,7 +438,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               return (
                 <div
                   key={ord.id}
-                  className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-4 sm:p-5 space-y-3.5 ${getAlternatingOrderCardClass(orderIndex)}`}
+                  className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-4 sm:p-5 space-y-3.5 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                 >
                   {/* Top Line: Master ID, Status Badge & Actions */}
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">

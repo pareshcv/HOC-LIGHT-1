@@ -5,9 +5,11 @@ import {
   X, 
   RefreshCw, 
   LogOut,
-  Scan 
+  Scan,
+  Bell
 } from 'lucide-react';
 import { DynamicBrandLogo } from '../logos/DynamicBrandLogo';
+import { NotificationCenter } from './NotificationCenter';
 
 export interface NavItem {
   id: string;
@@ -174,6 +176,9 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
                 </button>
               );
             })}
+            <button type="button" onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 hover:text-white">
+              <Bell className="h-4 w-4 text-slate-400" /><span>Notifications</span>
+            </button>
           </nav>
         </div>
 
@@ -206,6 +211,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       <main className="flex-1 min-w-0 px-1.5 py-2.5 sm:p-6 space-y-3 sm:space-y-5 max-w-7xl mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
         {children}
       </main>
+      {!embeddedInAdmin && <NotificationCenter />}
     </div>
   );
 };

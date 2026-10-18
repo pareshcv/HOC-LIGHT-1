@@ -143,6 +143,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const [piFileUrl, setPiFileUrl] = useState('');
   const [piFileName, setPiFileName] = useState('');
   const [accountingMessage, setAccountingMessage] = useState('');
+  const [sharePiWithCustomer, setSharePiWithCustomer] = useState(false);
   const [piChangeReason, setPiChangeReason] = useState('');
   const [piSubmitting, setPiSubmitting] = useState(false);
   const [piSuccessMessage, setPiSuccessMessage] = useState('');
@@ -703,6 +704,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
         body: JSON.stringify({
           piFileUrl: piFileUrl.trim(),
           accountingMessage: accountingMessage.trim(),
+          visibleToCustomer: sharePiWithCustomer,
           changeReason: piChangeReason.trim() || undefined,
           createdBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
         })
@@ -718,6 +720,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           setPiFileUrl('');
           setPiFileName('');
           setAccountingMessage('');
+          setSharePiWithCustomer(false);
           setPiChangeReason('');
           setPiSuccessMessage('');
           loadData();
@@ -1081,7 +1084,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         : (order.totalOrderedQty || 100);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-2 flex-1">
                             {/* Primary Card Title: Shop Logo + Big Shop Name */}
                             <div className="pb-1.5 border-b border-slate-100">
@@ -1247,7 +1250,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                       const deliverableQty = calculateOrderDeliverableQty(order);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1445,7 +1448,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         .map((order, orderIndex) => {
                           const isApproved = order.piStatus === 'PI_APPROVED';
                           return (
-                            <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} pt-3 first:pt-0 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl`}>
+                            <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} pt-3 first:pt-0 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl`}>
                               <div className="space-y-1">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className={`text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1616,7 +1619,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             const hasPdf = Boolean(order.invoicePdfUrl);
 
                             return (
-                              <tr key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} hover:bg-slate-100 transition-colors`}>
+                              <tr key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} hover:bg-slate-100 transition-colors`}>
                                 <td className="p-3 font-mono font-bold">
                                   <button
                                     type="button"
@@ -1728,7 +1731,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   {dispatchOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
                     .map((order, orderIndex) => (
-                      <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                      <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                         <div className="space-y-1.5 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className={`text-xs font-bold font-mono text-rose-800 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -2000,6 +2003,11 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
                   />
                 </div>
+
+                <label className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-slate-800">
+                  <input type="checkbox" checked={sharePiWithCustomer} onChange={event => setSharePiWithCustomer(event.target.checked)} className="mt-0.5 h-4 w-4 accent-blue-700" />
+                  <span><strong>Allow customer to view this approved PI in their account.</strong><br />The Admin master control can hide all PI and accounting data for customers at any time.</span>
+                </label>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Revision Reason / Remarks (Optional)</label>

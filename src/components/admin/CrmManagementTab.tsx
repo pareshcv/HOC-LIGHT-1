@@ -1673,7 +1673,7 @@ export const CrmManagementTab: React.FC = () => {
                     const statusPresentation = getOrderStatusPresentation(ord);
 
                     return (
-                      <tr key={ord.id} className={`${getAlternatingOrderCardClass(orderIndex)} hover:bg-slate-100 transition-colors`}>
+                      <tr key={ord.id} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))} hover:bg-slate-100 transition-colors`}>
                         <td className="p-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
                           <a
                             href={`#order-detail/${ord.id}`}

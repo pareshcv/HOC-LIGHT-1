@@ -83,6 +83,7 @@ const tests: Test[] = [
     run: () => {
       assert.notEqual(getAlternatingOrderCardClass(0), getAlternatingOrderCardClass(1));
       assert.equal(getAlternatingOrderCardClass(2), getAlternatingOrderCardClass(0));
+      assert.match(getAlternatingOrderCardClass(5, true), /cancelled-order-row/);
     }
   },
   {

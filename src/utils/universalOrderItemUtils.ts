@@ -313,7 +313,8 @@ export function isOrderCancelled(order?: any): boolean {
 }
 
 /** Shared alternating neutral backgrounds for order and inquiry cards. */
-export function getAlternatingOrderCardClass(index: number): string {
+export function getAlternatingOrderCardClass(index: number, cancelled = false): string {
+  if (cancelled) return 'cancelled-order-row border-rose-300';
   return index % 2 === 0 ? 'bg-slate-200 border-slate-300' : 'bg-slate-50 border-slate-200';
 }
 
