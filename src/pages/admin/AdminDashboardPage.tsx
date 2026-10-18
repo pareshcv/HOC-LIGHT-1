@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { OrderRecord } from '../../types';
 import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
+import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
@@ -1552,7 +1553,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                     <tr key={ord.id} className="hover:bg-slate-50/70 transition-colors">
                       <td className="py-3 px-4 font-mono font-bold text-slate-900">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 font-extrabold">
+                          <span className={`text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 font-extrabold ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}>
                             {ord.id}
                           </span>
                         </div>

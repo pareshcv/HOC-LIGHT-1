@@ -3236,7 +3236,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   setTimeout(() => setCopyToast(''), 2500);
                                 }}
                                 title="Tap to copy Order ID"
-                                className="font-mono font-bold text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded cursor-pointer transition-colors"
+                                className={`font-mono font-bold text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded cursor-pointer transition-colors ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
                               >
                                 Order #{ord.id}
                               </button>
@@ -3251,7 +3251,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     setTimeout(() => setCopyToast(''), 2500);
                                   }}
                                   title="Tap to copy Master Order ID"
-                                  className="text-[11px] font-mono text-slate-600 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors"
+                                  className={`text-[11px] font-mono text-slate-600 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
                                 >
                                   Master #{ord.masterOrderId}
                                 </button>

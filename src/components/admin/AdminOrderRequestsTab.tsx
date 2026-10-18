@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
+import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
 import { 
   ShieldCheck, 
   CheckCircle2, 
@@ -352,7 +353,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             </span>
 
                             <span className="font-mono font-bold text-sm text-slate-900">
-                              Order #{app.masterOrderId || app.orderId}
+                              Order <span className={matchedOrder && isOrderCancelled(matchedOrder) ? 'cancelled-order-id' : ''}>#{app.masterOrderId || app.orderId}</span>
                             </span>
 
                             {matchedOrder && (
@@ -489,7 +490,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                             </span>
 
                             <span className="font-mono font-bold text-sm text-slate-900">
-                              Order #{req.masterOrderId}
+                              Order <span className={matchedOrder && isOrderCancelled(matchedOrder) ? 'cancelled-order-id' : ''}>#{req.masterOrderId}</span>
                             </span>
 
                             {matchedOrder && (

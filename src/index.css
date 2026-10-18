@@ -1,5 +1,19 @@
 @import "tailwindcss";
 
+/* Keep cancelled order IDs unmistakable in every dashboard and history view. */
+.cancelled-order-id {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #b91c1c !important;
+  border-radius: 0.375rem;
+  background: #ef4444 !important;
+  color: #000 !important;
+  padding: 0.125rem 0.5rem;
+  font-weight: 900 !important;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
 /* HOC LIGHT professional dashboard palette: deep slate foundations, refined amber/copper accents,
    and clear cool-toned status colors. Semantic colors remain consistent across every dashboard. */
 @theme {
@@ -68,3 +82,4 @@ button, a, input, select, textarea {
     transition-duration: 0.01ms;
   }
 }
+

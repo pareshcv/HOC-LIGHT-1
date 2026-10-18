@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Customer, SalesRepresentative, EnquiryRecord, OrderRecord, AuditLogRecord, CrmStats } from '../../types';
-import { getAlternatingOrderCardClass } from '../../utils/universalOrderItemUtils';
+import { getAlternatingOrderCardClass, isOrderCancelled } from '../../utils/universalOrderItemUtils';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, Legend } from 'recharts';
 import { 
   Users, 
@@ -1726,7 +1726,7 @@ export const CrmManagementTab: React.FC = () => {
                             className="text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1 cursor-pointer"
                             title="Open full timeline, audit history and details"
                           >
-                            <span>#{ord.masterOrderId || ord.id}</span>
+                            <span className={isOrderCancelled(ord) ? 'cancelled-order-id' : ''}>#{ord.masterOrderId || ord.id}</span>
                             <ExternalLink className="w-3 h-3 text-blue-500 shrink-0" />
                           </a>
                         </td>
@@ -2680,7 +2680,7 @@ export const CrmManagementTab: React.FC = () => {
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs flex flex-wrap justify-between gap-2">
                 <div>
                   <span className="text-slate-500 block">Order ID</span>
-                  <strong className="text-slate-900 font-mono text-sm">#{modifyingOrder.masterOrderId || modifyingOrder.id}</strong>
+                  <strong className={`text-slate-900 font-mono text-sm ${isOrderCancelled(modifyingOrder) ? 'cancelled-order-id' : ''}`}>#{modifyingOrder.masterOrderId || modifyingOrder.id}</strong>
                 </div>
                 <div>
                   <span className="text-slate-500 block">Customer / Shop</span>

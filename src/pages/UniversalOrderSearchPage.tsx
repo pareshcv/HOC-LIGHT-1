@@ -446,7 +446,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         onClick={() => handleCopy(ord.masterOrderId || ord.id, 'Order ID')}
-                        className="px-2.5 py-1 bg-slate-950 text-amber-400 font-mono font-black text-xs rounded-lg flex items-center gap-1.5 hover:bg-slate-900 cursor-pointer shadow-2xs"
+                        className={`px-2.5 py-1 bg-slate-950 text-amber-400 font-mono font-black text-xs rounded-lg flex items-center gap-1.5 hover:bg-slate-900 cursor-pointer shadow-2xs ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
                         title="Click to copy Master Order ID"
                       >
                         <span>{ord.masterOrderId || `#${ord.id}`}</span>

@@ -464,7 +464,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                     setTimeout(() => setToastMessage(null), 2000);
                   }}
                   title="Tap to copy Order ID"
-                  className="font-mono font-black text-xs sm:text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border border-amber-300 shrink-0 transition-all cursor-pointer whitespace-nowrap shadow-2xs"
+                  className={`font-mono font-black text-xs sm:text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg border border-amber-300 shrink-0 transition-all cursor-pointer whitespace-nowrap shadow-2xs ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
                 >
                   #{order.masterOrderId || order.id}
                 </button>
@@ -664,7 +664,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   setTimeout(() => setToastMessage(null), 2000);
                 }}
                 title="Tap to copy Order ID"
-                className="font-mono font-black text-xs lg:text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-3 py-1.5 rounded-lg border border-amber-300 shrink-0 transition-all cursor-pointer whitespace-nowrap shadow-2xs"
+                className={`font-mono font-black text-xs lg:text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-3 py-1.5 rounded-lg border border-amber-300 shrink-0 transition-all cursor-pointer whitespace-nowrap shadow-2xs ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
               >
                 #{order.masterOrderId || order.id}
               </button>

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { X, Search, Printer, CheckSquare, Square, Download, Factory, Boxes, CheckCircle2, Clock, Filter } from 'lucide-react';
 import { OrderRecord } from '../../types';
 import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
+import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
 import { ThermalPrintModal } from './ThermalPrintModal';
 import { generateThermalPackingSlipPdf, downloadPdfBlob } from '../../utils/thermalPdfGenerator';
 
@@ -318,7 +319,7 @@ export const PrintOrderSelectorModal: React.FC<PrintOrderSelectorModalProps> = (
 
                         <div className="min-w-0 space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono font-black text-xs text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                            <span className={`font-mono font-black text-xs text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
                               #{order.masterOrderId || order.id}
                             </span>
 

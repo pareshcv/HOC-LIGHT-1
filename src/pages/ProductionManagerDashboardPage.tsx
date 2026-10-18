@@ -848,7 +848,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                   setTimeout(() => setCopyToast(''), 2000);
                                 }}
                                 title="Tap to copy Order ID"
-                                className="font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 cursor-pointer transition-colors"
+                                className={`font-mono font-black text-xs text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2 py-0.5 rounded-md border border-amber-300 shrink-0 cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
                               >
                                 #{order.id}
                               </button>
@@ -889,7 +889,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                 setTimeout(() => setCopyToast(''), 2000);
                               }}
                               title="Tap to copy Order ID"
-                              className="font-mono font-black text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2.5 py-0.5 rounded-lg border border-amber-300 shrink-0 cursor-pointer transition-colors"
+                              className={`font-mono font-black text-sm text-amber-800 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 px-2.5 py-0.5 rounded-lg border border-amber-300 shrink-0 cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
                             >
                               #{order.id}
                             </button>

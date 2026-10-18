@@ -1092,7 +1092,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
 
                             {/* Second Line: Order ID & Status Badges */}
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold font-mono text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md">
+                              <span className={`text-xs font-bold font-mono text-amber-800 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
                                 #{order.masterOrderId || order.id}
                               </span>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
@@ -1181,7 +1181,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         <div key={order.id} id={`order-card-${order.id}`} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md">
+                              <span className={`text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
                                 #{order.masterOrderId || order.id}
                               </span>
                               <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
@@ -1248,7 +1248,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md">
+                              <span className={`text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
                                 #{order.masterOrderId || order.id}
                               </span>
                               <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
@@ -1446,7 +1446,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} pt-3 first:pt-0 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl`}>
                               <div className="space-y-1">
                                 <div className="flex items-center gap-2 flex-wrap">
-                                  <span className="text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md">
+                                  <span className={`text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
                                     #{order.masterOrderId || order.id}
                                   </span>
                                   <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
@@ -1619,7 +1619,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                                   <button
                                     type="button"
                                     onClick={() => setInspectingOrder(order)}
-                                    className="text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300/80 px-2 py-0.5 rounded-md cursor-pointer transition-colors"
+                                    className={`text-amber-800 hover:text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300/80 px-2 py-0.5 rounded-md cursor-pointer transition-colors ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}
                                     title="Click to inspect order"
                                   >
                                     #{order.masterOrderId || order.id}
@@ -1729,7 +1729,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                       <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex)} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                         <div className="space-y-1.5 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold font-mono text-rose-800 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md">
+                            <span className={`text-xs font-bold font-mono text-rose-800 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
                               #{order.masterOrderId || order.id}
                             </span>
                             <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
