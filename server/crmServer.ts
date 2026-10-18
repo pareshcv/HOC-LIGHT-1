@@ -1487,6 +1487,11 @@ export function createCrmRouter(
   // older clients cannot advance a cancelled order after refresh.
   router.use('/orders/:id', (req: Request, res: Response, next: () => void) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase())) return next();
+    const requesterRole = String((req as any).user?.role || '').trim().toUpperCase();
+    // Admin deletion is the one permitted mutation on a cancelled order. The
+    // DELETE route below performs its own admin authorization and persists the
+    // tombstone so MySQL hydration cannot resurrect the record.
+    if (req.method.toUpperCase() === 'DELETE' && ['MAIN_ADMIN', 'ADMIN'].includes(requesterRole)) return next();
     const orderId = String(req.params.id || '');
     const db = ensureCrmDataInitialized(getDatabase());
     const order = (db.orders || []).find(o => o.id === orderId || o.masterOrderId === orderId);
@@ -5313,11 +5318,11 @@ export function createCrmRouter(
   });
 
   // Admin Delete Order
-  router.delete('/orders/:id', (req: Request, res: Response) => {
+  router.delete('/orders/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
 
-    const orderIndex = (db.orders || []).findIndex(o => o.id === id);
+    const orderIndex = (db.orders || []).findIndex(o => o.id === id || o.masterOrderId === id);
     if (orderIndex === -1) {
       return res.status(404).json({ error: 'Order not found.' });
     }
@@ -5326,9 +5331,9 @@ export function createCrmRouter(
     // Keep a durable tombstone: deleting only from the in-memory snapshot lets
     // an older relational orders row win again during the next MySQL hydrate.
     db.deletedOrderIds = addDeletedRecordIds(db.deletedOrderIds, [String(deleted.id)]);
-    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Order #${id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
+    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Order #${deleted.masterOrderId || deleted.id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
     saveDatabase(db);
-    return res.json({ success: true, message: `Order #${id} deleted successfully.` });
+    return res.json({ success: true, message: `Order #${deleted.masterOrderId || deleted.id} deleted successfully.` });
   });
 
   // ==========================================
