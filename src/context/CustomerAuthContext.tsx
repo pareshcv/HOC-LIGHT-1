@@ -47,10 +47,10 @@ interface CustomerAuthContextType {
   validateReferenceId: (refId: string) => Promise<{ valid: boolean; rep?: Partial<SalesRepresentative>; error?: string }>;
   registerCustomer: (data: RegisterData) => Promise<{ success: boolean; customerId?: string; mobile?: string; whatsappUrl?: string; error?: string }>;
   verifyCustomerAccount: (identifier: string, otp: string) => Promise<{ success: boolean; customer?: Customer; error?: string }>;
-  loginCustomer: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; customer?: Customer; needsVerification?: boolean; mobile?: string; error?: string }>;
-  loginSalesRep: (identifier: string, password: string) => Promise<{ success: boolean; rep?: SalesRepresentative; error?: string }>;
-  loginMember: (identifier: string, password: string) => Promise<{ success: boolean; role?: MemberRole | 'CUSTOMER'; member?: MemberUser; customer?: Customer; error?: string }>;
-  loginUnified: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; role?: string; member?: any; customer?: any; rep?: any; error?: string }>;
+  loginCustomer: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; customer?: Customer; needsVerification?: boolean; mobile?: string; silentBlocked?: boolean; error?: string }>;
+  loginSalesRep: (identifier: string, password: string) => Promise<{ success: boolean; rep?: SalesRepresentative; silentBlocked?: boolean; error?: string }>;
+  loginMember: (identifier: string, password: string) => Promise<{ success: boolean; role?: MemberRole | 'CUSTOMER'; member?: MemberUser; customer?: Customer; silentBlocked?: boolean; error?: string }>;
+  loginUnified: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; role?: string; member?: any; customer?: any; rep?: any; silentBlocked?: boolean; error?: string }>;
   logout: () => void;
 
   // Password / Username Recovery
@@ -259,6 +259,10 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier, password })
       });
+      if (res.status === 204) {
+        setLoading(false);
+        return { success: false, silentBlocked: true };
+      }
       const resData = await res.json();
       setLoading(false);
 
@@ -318,6 +322,10 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier, password })
       });
+      if (res.status === 204) {
+        setLoading(false);
+        return { success: false, silentBlocked: true };
+      }
       const resData = await res.json();
       setLoading(false);
 
@@ -363,6 +371,10 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier, password })
       });
+      if (res.status === 204) {
+        setLoading(false);
+        return { success: false, silentBlocked: true };
+      }
       const resData = await res.json();
       setLoading(false);
 

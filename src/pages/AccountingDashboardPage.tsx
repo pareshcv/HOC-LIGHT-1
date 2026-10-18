@@ -152,7 +152,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const [piFileUrl, setPiFileUrl] = useState('');
   const [piFileName, setPiFileName] = useState('');
   const [accountingMessage, setAccountingMessage] = useState('');
-  const [sharePiWithCustomer, setSharePiWithCustomer] = useState(false);
   const [piChangeReason, setPiChangeReason] = useState('');
   const [piSubmitting, setPiSubmitting] = useState(false);
   const [piSuccessMessage, setPiSuccessMessage] = useState('');
@@ -713,7 +712,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
         body: JSON.stringify({
           piFileUrl: piFileUrl.trim(),
           accountingMessage: accountingMessage.trim(),
-          visibleToCustomer: sharePiWithCustomer,
           changeReason: piChangeReason.trim() || undefined,
           createdBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
         })
@@ -729,7 +727,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           setPiFileUrl('');
           setPiFileName('');
           setAccountingMessage('');
-          setSharePiWithCustomer(false);
           setPiChangeReason('');
           setPiSuccessMessage('');
           loadData();
@@ -2012,11 +2009,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
                   />
                 </div>
-
-                <label className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-slate-800">
-                  <input type="checkbox" checked={sharePiWithCustomer} onChange={event => setSharePiWithCustomer(event.target.checked)} className="mt-0.5 h-4 w-4 accent-blue-700" />
-                  <span><strong>Allow customer to view this approved PI in their account.</strong><br />The Admin master control can hide all PI and accounting data for customers at any time.</span>
-                </label>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Revision Reason / Remarks (Optional)</label>

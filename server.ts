@@ -9,7 +9,7 @@ import { initialProducts, initialCategories, initialSettings } from './src/data/
 import { initialCustomerReviews } from './src/data/reviewsData';
 import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
-import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken } from './server/crmServer';
+import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken, isGlobalAccessLockActive, saveSessionsToDisk } from './server/crmServer';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
 import { validateSceneImageDataUrl, hasEightValidSimulatorScenes } from './server/lightingSimulatorUtils';
@@ -144,6 +144,9 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
 // Admin Authorization Guard Middleware for Catalog & System Settings (Server Session Verified)
 function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
+  if (isGlobalAccessLockActive(getDatabase())) {
+    return res.status(204).end();
+  }
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7).trim() 
@@ -249,8 +252,6 @@ function simulatorFromRows(row: any, sceneRows: any[]) {
     scenes: sceneRows.filter(scene => String(scene.simulator_id) === String(row.id)).map(simulatorSceneFromRow),
   };
 }
-
-
 
 function validSimulatorId(id: string): boolean {
   return /^[a-f0-9-]{36}$/i.test(id);
@@ -1096,6 +1097,10 @@ interface DatabaseSchema {
       expiresAt: number;
     };
   };
+  adminGlobalAccessLock?: {
+    startedAt: number;
+    until: number;
+  };
 }
 
 // Initialize database file
@@ -1177,7 +1182,8 @@ export function getDbRevisionInfo() {
   };
 }
 
-function saveDatabase(db: DatabaseSchema) {
+function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
+  let pendingWrite: Promise<boolean> = Promise.resolve(true);
   try {
     if (!fs.existsSync(DB_DIR)) {
       fs.mkdirSync(DB_DIR, { recursive: true });
@@ -1194,7 +1200,7 @@ function saveDatabase(db: DatabaseSchema) {
 
     // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
-      const pendingWrite = saveToMySQL('hoc_app_db', db);
+      pendingWrite = saveToMySQL('hoc_app_db', db);
       const context = persistenceRequestContext.getStore();
       if (context) context.writePromises.push(pendingWrite);
       pendingWrite.then(success => {
@@ -1208,13 +1214,16 @@ function saveDatabase(db: DatabaseSchema) {
       });
     }
 
-    // Asynchronously synchronize changes to Firestore permanent cloud storage
-    scheduleFirestoreSync(db);
+    // Critical access-control changes are sent to Firestore only after MySQL
+    // confirms the primary write.
+    if (syncCloud) scheduleFirestoreSync(db);
   } catch (err) {
     console.error('Error saving database:', err);
     const context = persistenceRequestContext.getStore();
     if (context) context.writePromises.push(Promise.resolve(false));
+    return Promise.resolve(false);
   }
+  return pendingWrite;
 }
 
 // Automated Snapshot Creator for Disaster Recovery
@@ -2159,6 +2168,107 @@ app.get('/api/settings', (req: Request, res: Response) => {
   res.json({ ...initialSettings, ...db.settings });
 });
 
+// Login preflight uses empty responses so a temporary global access lock never
+// reveals its status or duration in the sign-in UI.
+app.get('/api/auth/login-window', (req: Request, res: Response) => {
+  if (isGlobalAccessLockActive(getDatabase())) return res.status(204).end();
+  return res.status(200).end();
+});
+
+function summarizeStaffAccess(db: DatabaseSchema) {
+  const nonAdminMembers = ((db as any).members || []).filter((member: any) => String(member.role || '').toUpperCase() !== 'MAIN_ADMIN');
+  const repIds = new Set(nonAdminMembers
+    .filter((member: any) => ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase()))
+    .map((member: any) => String(member.id || '').replace(/^member-/, '')));
+  const staff = [
+    ...nonAdminMembers.map((member: any) => ({ id: String(member.id), status: member.status })),
+    ...(((db as any).salesReps || []).filter((rep: any) => !repIds.has(String(rep.id))).map((rep: any) => ({ id: String(rep.id), status: rep.status })))
+  ];
+  return {
+    totalStaff: staff.length,
+    activeStaff: staff.filter((member: any) => member.status !== 'inactive').length,
+    inactiveStaff: staff.filter((member: any) => member.status === 'inactive').length,
+  };
+}
+
+app.get('/api/admin/quick-controls', requireMainAdminAuth, (req: Request, res: Response) => {
+  const db = getDatabase();
+  return res.json({
+    success: true,
+    staff: summarizeStaffAccess(db),
+    loginLockUntil: Number(db.adminGlobalAccessLock?.until || 0),
+    customerFinancialDataEnabled: db.settings?.customerFinancialDataEnabled !== false,
+  });
+});
+
+app.post('/api/admin/quick-controls/inactivate-all', requireMainAdminAuth, async (req: Request, res: Response) => {
+  const db = getDatabase();
+  if (isGlobalAccessLockActive(db)) return res.status(204).end();
+  if (!isMySQLConfigured() || !mysqlStartupReady) {
+    return res.status(503).json({ success: false, error: 'DATABASE_NOT_READY', message: 'Persistent MySQL is required for this security action.' });
+  }
+
+  const durationMinutes = Number(req.body?.durationMinutes);
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 72 * 60) {
+    return res.status(400).json({ success: false, error: 'INVALID_DURATION', message: 'Choose a lock duration from 5 minutes to 72 hours.' });
+  }
+
+  const previousLock = db.adminGlobalAccessLock ? { ...db.adminGlobalAccessLock } : undefined;
+  const previousMembers = ((db as any).members || []).map((member: any) => ({ ...member }));
+  const previousSalesReps = ((db as any).salesReps || []).map((rep: any) => ({ ...rep }));
+  const startedAt = Date.now();
+  const until = startedAt + durationMinutes * 60 * 1000;
+
+  db.adminGlobalAccessLock = { startedAt, until };
+  ((db as any).members || []).forEach((member: any) => {
+    if (String(member.role || '').toUpperCase() !== 'MAIN_ADMIN') member.status = 'inactive';
+  });
+  ((db as any).salesReps || []).forEach((rep: any) => { rep.status = 'inactive'; });
+
+  // Do not publish a lock to secondary cloud storage until the authoritative
+  // Hostinger MySQL snapshot confirms it. This prevents a failed DB write from
+  // leaving users locked out after the in-memory rollback.
+  const saved = await saveDatabase(db, false);
+  if (!saved) {
+    (db as any).members = previousMembers;
+    (db as any).salesReps = previousSalesReps;
+    if (previousLock) db.adminGlobalAccessLock = previousLock;
+    else delete db.adminGlobalAccessLock;
+    await saveDatabase(db, false);
+    return res.status(503).json({ success: false, error: 'PERSISTENCE_FAILED', message: 'The access lock was not confirmed in MySQL.' });
+  }
+
+  scheduleFirestoreSync(db);
+  activeSessions.clear();
+  saveSessionsToDisk();
+  return res.json({ success: true, loginLockUntil: until });
+});
+
+app.post('/api/admin/quick-controls/activate-all', requireMainAdminAuth, async (req: Request, res: Response) => {
+  const db = getDatabase();
+  if (isGlobalAccessLockActive(db)) return res.status(204).end();
+  if (!isMySQLConfigured() || !mysqlStartupReady) {
+    return res.status(503).json({ success: false, error: 'DATABASE_NOT_READY', message: 'Persistent MySQL is required for this security action.' });
+  }
+
+  const previousMembers = ((db as any).members || []).map((member: any) => ({ ...member }));
+  const previousSalesReps = ((db as any).salesReps || []).map((rep: any) => ({ ...rep }));
+  ((db as any).members || []).forEach((member: any) => {
+    if (String(member.role || '').toUpperCase() !== 'MAIN_ADMIN') member.status = 'active';
+  });
+  ((db as any).salesReps || []).forEach((rep: any) => { rep.status = 'active'; });
+
+  const saved = await saveDatabase(db, false);
+  if (!saved) {
+    (db as any).members = previousMembers;
+    (db as any).salesReps = previousSalesReps;
+    await saveDatabase(db, false);
+    return res.status(503).json({ success: false, error: 'PERSISTENCE_FAILED', message: 'Account activation was not confirmed in MySQL.' });
+  }
+  scheduleFirestoreSync(db);
+  return res.json({ success: true, staff: summarizeStaffAccess(db) });
+});
+
 app.put('/api/settings', requireAdminAuth, async (req: Request, res: Response) => {
   try {
     const db = getDatabase();
@@ -2513,6 +2623,7 @@ app.delete('/api/enquiries/:id', requireAdminAuth, (req: Request, res: Response)
 // Auth: Mandatory Admin Login ID (lactoenterprise2016@gmail.com or 6356771469) and Password
 app.post('/api/auth/login', (req: Request, res: Response) => {
   const db = getDatabase();
+  if (isGlobalAccessLockActive(db)) return res.status(204).end();
   const rawIdentifier = String(req.body?.email || req.body?.identifier || '').trim();
   const rawPassword = String(req.body?.password || '').trim();
 

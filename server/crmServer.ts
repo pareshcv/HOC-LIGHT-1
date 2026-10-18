@@ -99,6 +99,10 @@ export interface ExtendedDatabase {
   deletedSalesRepIds?: string[];
   deletedOrderIds?: string[];
   comprehensiveLogic?: ComprehensiveCompatibilityLogic;
+  adminGlobalAccessLock?: {
+    startedAt: number;
+    until: number;
+  };
 }
 
 // Seed default active sales representatives if none exist
@@ -1217,6 +1221,11 @@ export interface AuthSession {
 
 export const activeSessions = new Map<string, AuthSession>();
 
+export function isGlobalAccessLockActive(db: any, now = Date.now()): boolean {
+  const until = Number(db?.adminGlobalAccessLock?.until || 0);
+  return Number.isFinite(until) && until > now;
+}
+
 function getSessionFilePath(): string {
   const dbDir = process.env.HOC_DATA_DIR
     ? path.resolve(process.env.HOC_DATA_DIR)
@@ -1300,6 +1309,26 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
   const token = authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7) 
     : (req.headers['x-auth-token'] as string || req.query.token as string);
+
+  const loginRoute = req.method === 'POST' && [
+    '/auth/member-login',
+    '/auth/customer/login',
+    '/auth/rep/login',
+    '/auth/customer/verify-account'
+  ].includes(req.path);
+  const requiresLockCheck = loginRoute || req.path === '/auth/validate-session' || Boolean(token);
+  const getDb = globalGetDatabase;
+  const currentDb = requiresLockCheck && getDb ? getDb() : null;
+  const loginLocked = isGlobalAccessLockActive(currentDb);
+  if (loginLocked && loginRoute) {
+    return res.status(204).end();
+  }
+  if (loginLocked && req.path === '/auth/validate-session') {
+    return res.json({ valid: false, reason: 'global_access_lock' });
+  }
+  if (loginLocked && token) {
+    return res.status(204).end();
+  }
 
   let userPayload: any = null;
 
@@ -1431,49 +1460,6 @@ export function createCrmRouter(
 
   const router = Router();
   router.use(authenticateToken);
-
-  // Customer-facing order and enquiry responses must never expose internal
-  // pricing/accounting data. Operational progress and uploaded dispatch photos
-  // remain available; explicitly shared final order PI is added separately.
-  const isCustomerFinancialField = (key: string): boolean => {
-    const normalized = key.replace(/[^a-z0-9]/gi, '').toLowerCase();
-    return /(price|amount|invoice|billing|accounting|financial|payment|tax|gst|proforma|stockjournal|stockjv|jvnumber|deliveryparts|quote|commercialterms)/.test(normalized)
-      || /^(pi(?:required|status|revisions?|fileurl|filename|instructions?|revisionnotes|rejectionreason)|inquirypi.*)$/.test(normalized)
-      || /(?:approvedpi|visiblepi)$/.test(normalized)
-      || /^(audittrail|orderaudittrail|approvalhistory|pendingapproval|approvalpendingstatus)$/.test(normalized);
-  };
-
-  const stripCustomerFinancialFields = (value: any): any => {
-    if (Array.isArray(value)) return value.map(stripCustomerFinancialFields);
-    if (!value || typeof value !== 'object') return value;
-    return Object.fromEntries(
-      Object.entries(value)
-        .filter(([key]) => !isCustomerFinancialField(key))
-        .map(([key, nested]) => [key, stripCustomerFinancialFields(nested)])
-    );
-  };
-
-  // Customer accounts use the sanitized order and inquiry endpoints only.
-  // Block staff-only finance and global order-report endpoints even if a
-  // customer manually requests them with a valid session.
-  router.use((req: Request, res: Response, next: () => void) => {
-    const role = String((req as any).user?.role || '').trim().toUpperCase();
-    if (role !== 'CUSTOMER') return next();
-
-    const path = String(req.path || '').replace(/\/+$/, '') || '/';
-    const blockedCustomerPaths = [
-      /^\/accounting(?:\/|$)/i,
-      /^\/crm\/inquiry-pis$/i,
-      /^\/crm\/enquiries\/export$/i,
-      /^\/stock-general$/i,
-      /^\/orders\/(?:master-tracking|universal-search)$/i,
-      /^\/orders\/[^/]+\/pi\/share-data$/i
-    ];
-    if (blockedCustomerPaths.some(pattern => pattern.test(path))) {
-      return res.status(403).json({ error: 'This internal accounting or PI endpoint is not available to customer accounts.' });
-    }
-    return next();
-  });
   const addUserNotification = (db: ExtendedDatabase, recipientId: string, recipientRole: any, title: string, message: string, options: Partial<AppNotificationRecord> = {}) => {
     if (!db.notifications) db.notifications = [];
     db.notifications.unshift({
@@ -2942,6 +2928,9 @@ export function createCrmRouter(
   // Session Integrity / Account Deletion Heartbeat Check
   router.get('/auth/validate-session', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
+    if (isGlobalAccessLockActive(db)) {
+      return res.json({ valid: false, reason: 'global_access_lock' });
+    }
     const { role, id } = req.query;
 
     if (!id || typeof id !== 'string') {
@@ -3627,7 +3616,7 @@ export function createCrmRouter(
     if (user.role === 'customer') {
       const allowedId = user.userId;
       filtered = filtered.filter(e => e.customerId === allowedId);
-      return res.json(filtered.map(enquiry => stripCustomerFinancialFields(enquiry)));
+      return res.json(filtered);
     }
 
     // Restrict sales rep strictly to their assigned inquiries
@@ -5141,6 +5130,8 @@ export function createCrmRouter(
     const db = ensureCrmDataInitialized(getDatabase());
     const { salesRepId, customerId } = req.query;
 
+    // Repair legacy cancellation approvals whose request copy remained PENDING after
+    // the order itself became terminal. This keeps old records from reappearing in the queue.
     let repairedApprovalState = false;
     for (const order of db.orders || []) {
       const cancelled = String(order.orderStatus || '').toLowerCase() === 'cancelled' ||
@@ -5199,8 +5190,17 @@ export function createCrmRouter(
         const visiblePi = customerFinancialMaster
           ? (order.piRevisions || []).find((revision: any) => revision.isCurrentApproved && revision.visibleToCustomer === true)
           : undefined;
-        const customerOrder = stripCustomerFinancialFields(order);
-        customerOrder.items = (order.items || []).map((item: any) => stripCustomerFinancialFields(item));
+        const {
+          amount, invoiceAmount, finalInvoiceAmount, billedAmount, totalAmount, invoicePdfUrl, invoiceNumber, invoiceDate,
+          invoiceTotal, totalBilledAmount, taxableAmount, gstAmount, cgstAmount, sgstAmount, paymentTerms,
+          deliveryParts, piRevisions, currentApprovedPi, approvedPi, customerVisiblePi, piFileUrl, piFileName, inquiryPiFileUrl,
+          inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, piRequired, piInstructions,
+          piStatus, billingStatus, billingNotes, billingNotesForAccounting, accountingMessage, ...customerOrder
+        } = order;
+        customerOrder.items = (order.items || []).map((item: any) => {
+          const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
+          return safeItem;
+        });
         return visiblePi
           ? { ...customerOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
           : customerOrder;
@@ -5226,8 +5226,17 @@ export function createCrmRouter(
       const visiblePi = customerFinancialMaster
         ? (order.piRevisions || []).find((revision: any) => revision.isCurrentApproved && revision.visibleToCustomer === true)
         : undefined;
-      const customerOrder = stripCustomerFinancialFields(order);
-      customerOrder.items = (order.items || []).map((item: any) => stripCustomerFinancialFields(item));
+      const {
+        amount, invoiceAmount, finalInvoiceAmount, billedAmount, totalAmount, invoicePdfUrl, invoiceNumber, invoiceDate,
+        invoiceTotal, totalBilledAmount, taxableAmount, gstAmount, cgstAmount, sgstAmount, paymentTerms,
+        deliveryParts, piRevisions, currentApprovedPi, approvedPi, customerVisiblePi, piFileUrl, piFileName, inquiryPiFileUrl,
+        inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, piRequired, piInstructions,
+        piStatus, billingStatus, billingNotes, billingNotesForAccounting, accountingMessage, ...customerOrder
+      } = order as any;
+      customerOrder.items = (order.items || []).map((item: any) => {
+        const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
+        return safeItem;
+      });
       return res.json(visiblePi
         ? { ...customerOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
         : customerOrder);
@@ -5398,7 +5407,7 @@ export function createCrmRouter(
   router.post('/orders/:id/pi', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { piFileUrl, accountingMessage, changeReason, createdBy, visibleToCustomer } = req.body;
+    const { piFileUrl, accountingMessage, changeReason, createdBy } = req.body;
 
     if (!piFileUrl) {
       return res.status(400).json({ error: 'PI File is required.' });
@@ -5420,7 +5429,9 @@ export function createCrmRouter(
       createdAt: new Date().toISOString(),
       verified: false,
       isCurrentApproved: false,
-      visibleToCustomer: Boolean(visibleToCustomer),
+      // Customer visibility is decided by the assigned Sales Representative
+      // only when approving this revision, never by Accounting at upload time.
+      visibleToCustomer: false,
       changeReason
     };
 
@@ -5465,14 +5476,23 @@ export function createCrmRouter(
   router.post('/orders/:id/pi-decision', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { decision, reason, actorName } = req.body;
+    const { decision, reason, actorName, visibleToCustomer } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
-    const repName = actorName || order.salesRepName || 'Sales Representative';
+    const actingUser = (req as any).user;
+    const actingRole = String(actingUser?.role || '').toUpperCase();
+    if (!actingUser || !['SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'].includes(actingRole)) {
+      return res.status(403).json({ error: 'Only the assigned Sales Representative or an administrator can approve this PI.' });
+    }
+    if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actingRole) && order.salesRepId && String(order.salesRepId) !== String(actingUser.userId)) {
+      return res.status(403).json({ error: 'This order is assigned to a different Sales Representative.' });
+    }
+
+    const repName = actingUser?.name || actorName || order.salesRepName || 'Sales Representative';
 
     if (decision === 'APPROVE') {
       if (order.piRevisions && order.piRevisions.length > 0) {
@@ -5481,6 +5501,7 @@ export function createCrmRouter(
         latestRev.verifiedBy = repName;
         latestRev.verifiedAt = new Date().toISOString();
         latestRev.isCurrentApproved = true;
+        latestRev.visibleToCustomer = Boolean(visibleToCustomer);
 
         order.piRevisions.forEach(r => {
           if (r.id !== latestRev.id) r.isCurrentApproved = false;
@@ -5570,6 +5591,9 @@ export function createCrmRouter(
     latestRev.verifiedBy = verifiedBy || order.salesRepName || 'Sales Representative';
     latestRev.verifiedAt = new Date().toISOString();
     latestRev.isCurrentApproved = true;
+    // Legacy verification route cannot grant customer access; the explicit
+    // sharing choice is captured by the Sales Representative approval flow.
+    latestRev.visibleToCustomer = false;
 
     // Mark prior revisions as superseded
     order.piRevisions.forEach(r => {
@@ -7484,14 +7508,13 @@ export function createCrmRouter(
         );
         if (cancelledOrder) {
           const alert = (db.settings?.dashboardAlerts || []).find((item: any) => item?.eventType === 'ORDER_CANCELLED' && String(item.orderId || item.masterOrderId) === String(n.masterOrderId));
-          if (!alert || !alert.targetStage || !Array.isArray(alert.recipientIds) || !alert.recipientIds.includes(userId)) return false;
+          if (!alert || !Array.isArray(alert.recipientIds) || !alert.recipientIds.includes(userId)) return false;
         }
       }
       return true;
     });
-    const limit = Math.min(100, Math.max(1, Math.trunc(Number(req.query.limit) || 100)));
-    const offset = Math.max(0, Math.trunc(Number(req.query.offset) || 0));
-    return res.json(notifs.slice(offset, offset + limit).map(n => ({
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
+    return res.json(notifs.slice(0, limit).map(n => ({
       ...n,
       read: Array.isArray(n.readBy) ? n.readBy.includes(userId) : Boolean(n.read),
       acknowledged: Array.isArray(n.acknowledgedBy) && n.acknowledgedBy.includes(userId)
@@ -8648,6 +8671,7 @@ export function createCrmRouter(
     if (!currentReq || currentReq.status !== 'PENDING') {
       return res.status(409).json({ error: 'No pending approval request remains for this order.' });
     }
+    // Keep the active workflow position before cancellation makes the order terminal.
     const activeStageBeforeDecision = String(order.factoryStage || '').toLowerCase();
     const activeDivisionBeforeDecision = String(order.factoryDivision || '').toUpperCase();
     const isApprove = decision === 'APPROVE';
@@ -8658,6 +8682,9 @@ export function createCrmRouter(
     currentReq.adminDecisionBy = reviewer;
     currentReq.adminDecisionAt = new Date().toISOString();
     currentReq.adminNotes = notes;
+
+    // pendingApproval and approvalHistory are separate serialized objects. Update both so
+    // the Admin queue cannot resurrect a stale PENDING copy after refresh.
     for (const historicalRequest of order.approvalHistory || []) {
       if (historicalRequest.id === currentReq.id) {
         historicalRequest.status = currentReq.status;
@@ -8667,6 +8694,7 @@ export function createCrmRouter(
       }
     }
 
+    // Update in global db.approvalRequests
     if (!db.approvalRequests) db.approvalRequests = [];
     {
       const match = db.approvalRequests.find(r => r.id === currentReq.id);
@@ -8738,8 +8766,10 @@ export function createCrmRouter(
         const now = new Date().toISOString();
         const currentStage = activeStageBeforeDecision;
         const currentDivision = activeDivisionBeforeDecision;
+        // Only notify the actual order owner and departments that had this order in
+        // an active queue. Never broadcast cancellation notices to all staff, Admin, or customers.
         const activeRoles = new Set<string>();
-        const storeWorkActive =
+        const storeWorkActive = currentDivision === 'RAW_MATERIAL' ||
           ['material_skd', 'material_requested', 'material_request', 'material_pending', 'awaiting_store_issue', 'store_issue'].includes(currentStage) ||
           ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED'].includes(String(order.materialStatus || '').toUpperCase());
         const productionWorkActive = currentDivision === 'PRODUCTION_LINE' ||
@@ -8787,10 +8817,10 @@ export function createCrmRouter(
           customerName: order.customerName || '',
           message: `Order #${orderNumber} for ${customerLabel} was cancelled by Admin.`,
           details: cancellationDetails,
-          division: currentDivision === 'PRODUCTION_LINE' ? 'PRODUCTION_LINE' : currentDivision === 'RAW_MATERIAL' ? 'RAW_MATERIAL' : 'BOTH',
-          targetDepartment: Array.from(activeRoles).map(role => activeDepartmentNames[role]).join(', '),
+          division: 'BOTH',
+          targetDepartment: Array.from(activeRoles).filter(role => activeDepartmentNames[role]).map(role => activeDepartmentNames[role]).join(', '),
           activeDepartments: Array.from(activeRoles),
-          targetStage: currentStage || 'unknown',
+          targetStage: currentStage,
           targetDivision: currentDivision,
           recipientIds: Array.from(targetUsers.keys()),
           colorVariant: 'cancellation',
@@ -9207,7 +9237,7 @@ export function createCrmRouter(
       
       const activeAlerts = alerts.filter((alert: any) => {
         if (!alert) return false;
-        if (alert.eventType === 'ORDER_CANCELLED' && (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role) || !alert.targetStage)) return false;
+        if (alert.eventType === 'ORDER_CANCELLED' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
         const alreadyAcked = Array.isArray(alert.acknowledgedBy) &&
           (alert.acknowledgedBy.includes(userId) || alert.acknowledgedBy.includes(role));
         if (alreadyAcked) return false;
@@ -9243,14 +9273,14 @@ export function createCrmRouter(
       }
 
       const alert = db.settings.dashboardAlerts.find((a: any) => a && a.id === id);
-      if (alert) {
-        const role = String((req as any).user?.role || '').toUpperCase();
-        if (alert.eventType === 'ORDER_CANCELLED' && (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role) || !alert.targetStage)) {
-          return res.status(403).json({ error: 'This cancellation notice is not assigned to your dashboard.' });
-        }
+        if (alert) {
         if (Array.isArray(alert.recipientIds) && !alert.recipientIds.includes(userId)) {
           return res.status(403).json({ error: 'This alert is not assigned to your account.' });
         }
+          const role = String((req as any).user?.role || '').toUpperCase();
+          if (alert.eventType === 'ORDER_CANCELLED' && ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) {
+            return res.status(403).json({ error: 'This cancellation notice is not assigned to your dashboard.' });
+          }
         if (!alert.acknowledgedBy) alert.acknowledgedBy = [];
         if (!alert.acknowledgedBy.includes(userId)) {
           alert.acknowledgedBy.push(userId);

@@ -715,6 +715,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   // PI Rejection Modal State
   const [rejectingPiOrder, setRejectingPiOrder] = useState<OrderRecord | null>(null);
+  const [approvingPiOrder, setApprovingPiOrder] = useState<OrderRecord | null>(null);
+  const [shareApprovedPiWithCustomer, setShareApprovedPiWithCustomer] = useState(false);
+  const [piApprovalSubmitting, setPiApprovalSubmitting] = useState(false);
   const [piRejectReasonSelect, setPiRejectReasonSelect] = useState('Price Mismatch / Incorrect Rates');
   const [piRejectCustomNotes, setPiRejectCustomNotes] = useState('');
   const [piRejectSubmitting, setPiRejectSubmitting] = useState(false);
@@ -1072,20 +1075,27 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
 
-  const handleVerifyPi = async (orderId: string) => {
+  const handleVerifyPi = async (orderId: string, visibleToCustomer: boolean) => {
     try {
+      const authToken = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_rep_token') || '';
       const res = await fetch(`/api/orders/${orderId}/pi-decision`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(authToken ? { Authorization: `Bearer ${authToken}`, 'x-auth-token': authToken } : {})
+        },
         body: JSON.stringify({
           decision: 'APPROVE',
+          visibleToCustomer,
           actorName: salesRepUser?.name || 'Sales Representative'
         })
       });
       const data = await res.json();
       if (res.ok && data.success) {
         setOrders(prev => prev.map(o => o.id === orderId ? (data.order || o) : o));
-        alert('PI Approved! You can now share it directly to customer on WhatsApp.');
+        setApprovingPiOrder(null);
+        setShareApprovedPiWithCustomer(false);
+        alert('PI approved.');
       } else {
         alert(data.error || 'Failed to approve PI');
       }
@@ -3532,7 +3542,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                                       <button
                                         type="button"
-                                        onClick={() => handleVerifyPi(ord.id)}
+                                        onClick={() => {
+                                          setShareApprovedPiWithCustomer(false);
+                                          setApprovingPiOrder(ord);
+                                        }}
                                         className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 ring-2 ring-emerald-200"
                                       >
                                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -4051,6 +4064,41 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {approvingPiOrder && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={async event => {
+              event.preventDefault();
+              setPiApprovalSubmitting(true);
+              await handleVerifyPi(approvingPiOrder.id, shareApprovedPiWithCustomer);
+              setPiApprovalSubmitting(false);
+            }}
+            className="w-full max-w-lg space-y-4 rounded-2xl border border-emerald-200 bg-white p-5 text-slate-900 shadow-2xl"
+          >
+            <div>
+              <div className="text-[10px] font-black uppercase tracking-wide text-emerald-700">Final PI Approval</div>
+              <h3 className="mt-1 text-lg font-black">Approve PI for {approvingPiOrder.customerShopName || approvingPiOrder.customerName || 'Customer'}</h3>
+              <p className="mt-1 text-xs text-slate-600">Order #{approvingPiOrder.masterOrderId || approvingPiOrder.id}</p>
+            </div>
+
+            <label className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs text-slate-800">
+              <input
+                type="checkbox"
+                checked={shareApprovedPiWithCustomer}
+                onChange={event => setShareApprovedPiWithCustomer(event.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-blue-700"
+              />
+              <span><strong>Allow customer to view this approved PI in their account.</strong><br />The Admin master control must also be ON. Invoice amounts remain hidden from the customer account.</span>
+            </label>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <button type="button" disabled={piApprovalSubmitting} onClick={() => setApprovingPiOrder(null)} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+              <button type="submit" disabled={piApprovalSubmitting} className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-black text-white hover:bg-emerald-800 disabled:opacity-50">{piApprovalSubmitting ? 'Approving…' : 'Approve PI'}</button>
+            </div>
+          </form>
         </div>
       )}
 
