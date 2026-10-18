@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../logos/DynamicBrandLogo';
+import { INVALID_LOGIN_MESSAGE } from '../../utils/authMessages';
 import { 
   Lock, 
   User, 
@@ -44,6 +45,12 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
   const [authMode, setAuthMode] = useState<'login' | 'forgot_password' | 'register'>(
     initialTab === 'register' ? 'register' : initialTab === 'forgot_password' ? 'forgot_password' : 'login'
   );
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
 
   useEffect(() => {
     if (initialTab === 'register') {
@@ -65,20 +72,13 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        handleClose();
+        if (loginError) setLoginError('');
+        else handleClose();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, closeAuthModal]);
-
-  // Single Unified Login States
-  const [loginIdentifier, setLoginIdentifier] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
-  const [showPassword, setShowPassword] = useState(false);
-  const [loginError, setLoginError] = useState('');
-  const [loginLoading, setLoginLoading] = useState(false);
+  }, [onClose, closeAuthModal, loginError]);
 
   // Forgot Password / OTP Reset States
   const [forgotIdentifier, setForgotIdentifier] = useState('');
@@ -100,30 +100,20 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
-
     setLoginLoading(true);
-    try {
-      const accessWindow = await fetch('/api/auth/login-window', { cache: 'no-store' });
-      if (accessWindow.status === 204) {
-        setLoginLoading(false);
-        return;
-      }
-    } catch {
-      // The login API remains the authoritative gate if the preflight is unavailable.
-    }
 
     const cleanId = loginIdentifier.trim();
     const cleanPass = loginPassword.trim();
 
     if (!cleanId) {
       setLoginLoading(false);
-      setLoginError('User ID, Mobile Number, or Member ID is required.');
+      setLoginError(INVALID_LOGIN_MESSAGE);
       return;
     }
 
     if (!cleanPass) {
       setLoginLoading(false);
-      setLoginError('Password is required.');
+      setLoginError(INVALID_LOGIN_MESSAGE);
       return;
     }
 
@@ -131,8 +121,9 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
     setLoginLoading(false);
 
     if (!res.success) {
-      if (!res.silentBlocked) setLoginError(res.error || 'Invalid User ID or Password');
+      setLoginError(INVALID_LOGIN_MESSAGE);
     } else {
+      window.dispatchEvent(new Event('hoc-login-success'));
       closeAuthModal();
       onAuthSuccess?.(res.role);
     }
@@ -242,6 +233,22 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
       onClick={handleClose}
       id="auth-portal-backdrop"
     >
+      {loginError && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/55 p-4" onClick={event => event.stopPropagation()}>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="login-error-title" aria-describedby="login-error-description" className="w-full max-w-sm rounded-2xl border border-red-200 bg-white p-5 shadow-2xl animate-in fade-in zoom-in-95">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700">
+                <AlertCircle className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h2 id="login-error-title" className="text-base font-extrabold text-slate-900">Login Failed</h2>
+                <p id="login-error-description" className="mt-1 text-sm font-semibold text-slate-700">{INVALID_LOGIN_MESSAGE}</p>
+              </div>
+            </div>
+            <button type="button" autoFocus onClick={() => setLoginError('')} className="mt-5 w-full rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2">OK</button>
+          </div>
+        </div>
+      )}
       <div 
         className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto cursor-default animate-in fade-in zoom-in-95 duration-200"
         id="auth-portal-card"
@@ -289,13 +296,6 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
               <div className="pb-0.5">
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Sign In</h3>
               </div>
-
-              {loginError && (
-                <div className="p-2.5 bg-red-50 border border-red-200 text-red-700 text-xs rounded-xl flex items-start gap-2 animate-in fade-in">
-                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" />
-                  <span>{loginError}</span>
-                </div>
-              )}
 
               <form onSubmit={handleLoginSubmit} className="space-y-3.5" autoComplete="off">
                 <div>
