@@ -371,10 +371,6 @@ function CatalogueAppContent() {
           <AdminDashboardPage
             setActiveTab={setAdminActiveTab}
             hideTopHeader
-            onOpenAddProduct={() => {
-              setAdminActiveTab('products');
-              setIsAddModalOpen(true);
-            }}
           />
         )}
         {adminActiveTab === 'members' && <AdminMemberManagementTab />}
