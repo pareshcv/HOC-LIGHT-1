@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 64994)
-Total output lines: 4812
-
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
@@ -2031,7 +2028,1212 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   </button>
                   <button
                     onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('pending'); }}
-                    className="w-full p-2.5 bg-slate-50 hover:bg-amber-50 hover:text-amber-…19994 tokens truncated…-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded cursor-pointer transition-colors ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
+                    className="w-full p-2.5 bg-slate-50 hover:bg-amber-50 hover:text-amber-900 border border-slate-200 rounded-xl font-bold flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-amber-600" />
+                      <span>Follow Up Pending Inquiries</span>
+                    </span>
+                    <span className="px-2 py-0.5 bg-amber-200 rounded-full font-bold text-[10px] text-slate-950">
+                      {pendingInquiries}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('customers')}
+                    className="w-full p-2.5 bg-slate-50 hover:bg-blue-50 hover:text-blue-900 border border-slate-200 rounded-xl font-bold flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Key className="w-4 h-4 text-blue-600" />
+                      <span>Lookup Customer Passwords</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('profile')}
+                    className="w-full p-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl font-bold flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Lock className="w-4 h-4 text-slate-600" />
+                      <span>Change Login Password</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'team' && isSalesHead && (
+          <SalesHeadTeamOverview setCurrentView={setCurrentView} />
+        )}
+
+        <div className="bg-white rounded-2xl shadow-2xs border border-slate-200 p-1.5 sm:p-5 mt-4 sm:mt-6">
+
+          {/* TAB 1: 8-STAGE INQUIRIES PIPELINE */}
+          {activeTab === 'inquiries' && (
+            <div className="space-y-3">
+              {/* Clean compact header with Month Filter */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                <div>
+                  <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
+                    Inquiries Pipeline
+                  </h3>
+                  <span className="text-xs font-bold text-slate-500">
+                    Total: {filteredInquiries.length} {filteredInquiries.length === 1 ? 'Inquiry' : 'Inquiries'}
+                  </span>
+                </div>
+
+                {/* Month Dropdown Filter */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs"
+                  >
+                    {monthOptions.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* 1. MOBILE VIEW: Horizontally Scrollable Single Row for 9 Stages */}
+              <div className="md:hidden overflow-x-auto pb-1.5 scrollbar-none -mx-1 px-1">
+                <div className="flex items-center gap-1.5 min-w-max p-1 bg-slate-200/70 rounded-xl border border-slate-300/80">
+                  {PIPELINE_STAGES.map((st) => {
+                    const count = st.id === 'all' 
+                      ? monthInquiries.length 
+                      : monthInquiries.filter(i => (st.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === st.id)).length;
+                    const isActive = inquiryStatusFilter === st.id;
+
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setInquiryStatusFilter(st.id)}
+                        className={`px-3 py-1.5 rounded-lg text-center flex items-center gap-1.5 whitespace-nowrap text-xs transition-all cursor-pointer ${
+                          isActive
+                            ? 'bg-slate-900 text-amber-400 font-black shadow-xs ring-1 ring-amber-400/50'
+                            : 'bg-white hover:bg-slate-50 text-slate-700 font-bold border border-slate-200/80'
+                        }`}
+                      >
+                        <span>{st.labelEn}</span>
+                        <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
+                          isActive ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-600'
+                        }`}>
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 2. DESKTOP VIEW: 9-Stage Button Grid Untouched */}
+              <div className="hidden md:grid md:grid-cols-9 gap-1 p-1 bg-slate-200/70 rounded-xl border border-slate-300/80">
+                {PIPELINE_STAGES.map((st) => {
+                  const count = st.id === 'all' 
+                    ? monthInquiries.length 
+                    : monthInquiries.filter(i => (st.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === st.id)).length;
+                  const isActive = inquiryStatusFilter === st.id;
+
+                  return (
+                    <button
+                      key={st.id}
+                      onClick={() => setInquiryStatusFilter(st.id)}
+                      className={`px-1 py-1 rounded-lg text-center flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
+                        isActive
+                          ? 'bg-slate-900 text-amber-400 font-black shadow-xs ring-1 ring-amber-400/50'
+                          : 'bg-white hover:bg-slate-50 text-slate-700 font-bold border border-slate-200/80'
+                      }`}
+                      title={st.labelEn}
+                    >
+                      <span className="text-[10px] sm:text-[11px] leading-tight truncate w-full">{st.labelEn}</span>
+                      <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black shrink-0 ${
+                        isActive ? 'bg-amber-400 text-slate-950' : 'bg-slate-100 text-slate-700'
+                      }`}>
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Follow-up Reminder Banner (Office Hours 10:00 to 19:00 Alert) */}
+              <FollowupReminderBanner
+                inquiries={inquiries}
+                onOpenReminderModal={(inq) => {
+                  setReminderInquiry(inq);
+                  setIsReminderModalOpen(true);
+                }}
+                onAdvanceStage={(inquiryId, nextStage) => {
+                  updateInquiryStatus(inquiryId, nextStage);
+                }}
+                onCompleteReminder={handleCompleteReminder}
+                salesRepName={salesRepUser?.name}
+              />
+
+              {/* Inquiries List */}
+              {filteredInquiries.length === 0 ? (
+                <div className="text-center py-10 text-slate-400 text-xs sm:text-sm bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  <MessageSquare className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  No inquiries found in "{PIPELINE_STAGES.find(s => s.id === inquiryStatusFilter)?.labelEn}".
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredInquiries.map((inq, inquiryIndex) => {
+                    const custMobile = inq.phone || inq.customerMobile;
+                    const cleanPhone = custMobile?.replace(/[^0-9]/g, '').slice(-10);
+                    const waText = encodeURIComponent(
+                      `Hello ${inq.shopName || inq.customerShopName || inq.name || 'Client'},\n\n` +
+                      `I am ${salesRepUser.name}, your assigned Sales Representative from Lacto Enterprise & HOC Lighting.\n\n` +
+                      `Regarding your inquiry for Model ${inq.modelNumber || inq.productModel}: ${inq.productName}${inq.selectedVariant ? ` (${inq.selectedVariant})` : ''}.\n\n` +
+                      `I am sharing the wholesale commercial rates and ready stock availability.`
+                    );
+                    const waLink = `https://wa.me/91${cleanPhone}?text=${waText}`;
+                    const currentStatus = (inq.status || 'pending') as EnquiryStatus;
+                    const isNewInquiry = currentStatus === 'pending' || !inq.status;
+
+                    return (
+                      <div 
+                        key={inq.id} 
+                        className={`${getAlternatingOrderCardClass(inquiryIndex)} hover:bg-slate-100 rounded-2xl p-3 sm:p-3.5 shadow-xs transition-colors space-y-2.5`}
+                      >
+                        {/* Primary Card Title: Shop Logo + Big Shop Name */}
+                        <div className="pb-2 border-b border-slate-300">
+                          <ShopCardTitle
+                            shopName={inq.shopName || inq.customerShopName || inq.name}
+                            shopLogoUrl={(inq as any).shopLogoUrl || (inq as any).customerPhotoUrl}
+                            city={inq.city}
+                          />
+                        </div>
+
+                        {/* 1. SECOND ROW: [New round badge] -> [Inquiry ID Badge] -> [WhatsApp Icon] -> [Call Icon] -> [Stage Dropdown] */}
+                        <div className="flex items-center gap-1.5 flex-wrap pb-2 border-b border-slate-300">
+                          {/* Small round green "New" badge / button */}
+                          {isNewInquiry && (
+                            <button
+                              type="button"
+                              onClick={() => updateInquiryStatus(inq.id, 'contacted')}
+                              className="w-7 h-7 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow-xs shrink-0 flex items-center justify-center cursor-pointer transition-transform active:scale-95 ring-2 ring-emerald-200"
+                              title="New - Click to mark Contacted"
+                            >
+                              new
+                            </button>
+                          )}
+
+                          {/* Inquiry ID Label */}
+                          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 text-slate-800 font-mono font-extrabold text-xs border border-slate-300 shrink-0">
+                            <span>#ENQ-{inq.id}</span>
+                          </div>
+
+                          {/* WhatsApp Reply Icon Button */}
+                          <a
+                            href={waLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={() => {
+                              if (currentStatus === 'pending') {
+                                updateInquiryStatus(inq.id, 'contacted');
+                              }
+                            }}
+                            className="w-7 h-7 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center justify-center shadow-xs cursor-pointer transition-colors shrink-0"
+                            title="WhatsApp Reply"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5 fill-white" />
+                          </a>
+
+                          {/* Call Icon Button */}
+                          {cleanPhone && (
+                            <a
+                              href={`tel:+91${cleanPhone}`}
+                              className="w-7 h-7 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-lg flex items-center justify-center shadow-xs transition-colors shrink-0"
+                              title={`Call +91 ${cleanPhone}`}
+                            >
+                              <Phone className="w-3.5 h-3.5 text-slate-600" />
+                            </a>
+                          )}
+
+                          {/* Stage Dropdown Selector OR Locked Converted Badge */}
+                          {currentStatus === 'converted' || inq.wonOrderId ? (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-black bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg shadow-2xs">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                              <span>✓ Won / Converted</span>
+                            </span>
+                          ) : (
+                            <select
+                              value={currentStatus}
+                              onChange={(e) => {
+                                const val = e.target.value as EnquiryStatus;
+                                if (inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED') {
+                                  if (val !== 'pending' && val !== 'contacted' && val !== 'rejected') {
+                                    alert('Stage Locked: This inquiry requires an Estimate PI. It is locked in Contacted stage until Account Department shares the PI and you verify/accept it.');
+                                    return;
+                                  }
+                                }
+                                if (val === 'rejected') {
+                                  handleOpenRejectModal(inq);
+                                } else if (val === 'converted') {
+                                  setConvertingInquiry(inq);
+                                } else {
+                                  updateInquiryStatus(inq.id, val);
+                                }
+                              }}
+                              className="text-[11px] sm:text-xs px-1.5 py-1 border border-slate-300 rounded-lg bg-white font-semibold outline-none cursor-pointer max-w-[105px] sm:max-w-none truncate shrink-0"
+                            >
+                              <option value="pending" className="text-[11px] sm:text-xs py-0.5">1. New</option>
+                              <option value="contacted" className="text-[11px] sm:text-xs py-0.5">2. Contacted</option>
+                              <option value="pricing_shared" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
+                                3. Pricing Shared {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
+                              </option>
+                              <option value="followup_1" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
+                                4. Follow-up 1 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
+                              </option>
+                              <option value="followup_2" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
+                                5. Follow-up 2 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
+                              </option>
+                              <option value="followup_3" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
+                                6. Follow-up 3 {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
+                              </option>
+                              <option value="converted" disabled={inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED'} className="text-[11px] sm:text-xs py-0.5">
+                                7. Won / Converted ✓ {inq.inquiryPiRequired && inq.inquiryPiStatus !== 'VERIFIED' ? '🔒' : ''}
+                              </option>
+                              <option value="rejected" className="text-[11px] sm:text-xs py-0.5">8. Rejected ✗</option>
+                            </select>
+                          )}
+
+                          {/* RELOCATED Itemized Matrix Button: Placed in top right header next to stage dropdown */}
+                          <button
+                            type="button"
+                            onClick={() => setViewingPiInquiry(inq)}
+                            className="px-2 py-1 sm:px-2.5 sm:py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] sm:text-xs rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                            title="View Itemized Matrix"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            <span>Itemized Matrix</span>
+                          </button>
+
+                          {/* 🔔 Follow-up Alarm / Reminder Button: ONLY in pricing_shared, followup_1, followup_2, followup_3 */}
+                          {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(currentStatus) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReminderInquiry(inq);
+                                setIsReminderModalOpen(true);
+                              }}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold rounded-lg border shadow-2xs transition-all cursor-pointer ${
+                                inq.reminderDate && inq.reminderStatus !== 'completed'
+                                  ? inq.reminderDate <= todayStr
+                                    ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 animate-pulse ring-2 ring-rose-300'
+                                    : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-300 ring-1 ring-amber-400'
+                                  : inq.reminderStatus === 'completed'
+                                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                                  : 'bg-white hover:bg-amber-50 text-slate-700 hover:text-amber-900 border-slate-300'
+                              }`}
+                              title={inq.reminderDate ? `Follow-up set for: ${inq.reminderDate}. Click to view or edit notes` : 'Set Follow-up Alarm & Notes'}
+                            >
+                              <Bell className={`w-3.5 h-3.5 ${
+                                inq.reminderDate && inq.reminderStatus !== 'completed'
+                                  ? inq.reminderDate <= todayStr ? 'text-white' : 'text-amber-600'
+                                  : 'text-amber-600'
+                              }`} />
+                              <span>
+                                {inq.reminderDate && inq.reminderStatus !== 'completed'
+                                  ? inq.reminderDate <= todayStr
+                                    ? `🔔 Due Today: ${inq.reminderDate.slice(5)}`
+                                    : `🔔 Alarm: ${inq.reminderDate.slice(5)}`
+                                  : inq.reminderStatus === 'completed'
+                                  ? `✓ Done (${inq.reminderDate?.slice(5)})`
+                                  : '🔔 Set Alarm'}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+
+                        {/* 2. Structured Items & Full-Width Single-Row Item Table */}
+                        {(() => {
+                          const rawItems = inq.inquiryItems && inq.inquiryItems.length > 0
+                            ? inq.inquiryItems
+                            : parseInquiryItemsFromText(inq.message, inq.modelNumber || inq.productModel, inq.productName, inq.selectedVariant, inq.quantity);
+
+                          const orderInstructions = extractOrderInstructions(inq);
+                          const estPi = extractEstimatePiInfo(inq);
+                          const activeCount = rawItems.filter((i: any) => i.status !== 'rejected').length;
+                          const totalActiveQty = rawItems.filter((i: any) => i.status !== 'rejected').reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0);
+
+                          return (
+                            <div className="space-y-2 pt-1">
+                              {/* Item Rows Container - Full Width Single-Row Items */}
+                              <div className="bg-white rounded-xl border border-slate-300 overflow-hidden shadow-2xs">
+                                {/* Table Summary Bar */}
+                                <div className="bg-slate-100 px-3 py-1.5 border-b border-slate-200 flex items-center justify-between text-[11px] font-bold text-slate-700">
+                                  <span>
+                                    Requested Items ({rawItems.length} {rawItems.length === 1 ? 'Line' : 'Lines'})
+                                  </span>
+                                  <span className="font-mono text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-amber-200">
+                                    Active Qty: {totalActiveQty} {rawItems.length === 1 && rawItems[0]?.unit ? rawItems[0].unit : (rawItems.length > 0 && rawItems.every((it: any) => it.unit === rawItems[0]?.unit) && rawItems[0]?.unit ? rawItems[0].unit : 'Units')} {rawItems.length > activeCount && `(${rawItems.length - activeCount} rejected)`}
+                                  </span>
+                                </div>
+
+                                {/* Internal Horizontally Scrollable Table Container for Mobile Responsiveness */}
+                                <div className="overflow-x-auto min-w-full">
+                                  <div className="min-w-[500px]">
+                                    {/* Table Column Headers: # -> Description -> Qty -> Unit -> Action */}
+                                    <div className="bg-slate-50/90 px-3 py-1.5 border-b border-slate-200 flex items-center text-[10px] sm:text-[11px] font-black text-slate-600 uppercase tracking-wider">
+                                      <div className="w-8 shrink-0 text-center">#</div>
+                                      <div className="flex-1 min-w-0 px-2">Description (Model & Specs)</div>
+                                      <div className="w-16 sm:w-20 shrink-0 text-center">Qty</div>
+                                      <div className="w-16 sm:w-20 shrink-0 text-center">Unit</div>
+                                      <div className="w-24 shrink-0 text-right pr-2">Action</div>
+                                    </div>
+
+                                    {/* Single Row Item Lines (Sr No -> Description -> Qty -> Unit -> Action Buttons) */}
+                                    <div className="divide-y divide-slate-100 text-xs">
+                                  {rawItems.map((item: any, idx: number) => {
+                                    const rowKey = `${inq.id}-${idx}`;
+                                    const isEditing = editingItemKey === rowKey;
+                                    const isRejected = item.status === 'rejected';
+                                    const isSaving = savingItemKey === rowKey;
+
+                                    return (
+                                      <div
+                                        key={item.id || idx}
+                                        className={`px-3 py-2 flex items-center gap-2 sm:gap-3 transition-colors ${
+                                          isRejected
+                                            ? 'bg-rose-50/40 text-slate-400'
+                                            : isEditing
+                                            ? 'bg-amber-50/40'
+                                            : 'hover:bg-slate-50/80'
+                                        }`}
+                                      >
+                                        {isEditing ? (
+                                          /* Single Row Edit Mode */
+                                          <>
+                                            {/* 1. Sr No. */}
+                                            <div className="w-8 shrink-0 text-center">
+                                              <span className="w-6 h-6 rounded-md bg-amber-500 text-slate-950 font-mono font-bold text-xs inline-flex items-center justify-center shadow-2xs">
+                                                {idx + 1}
+                                              </span>
+                                            </div>
+
+                                            {/* 2. Description - Single Text Input without separate tags/dropdowns */}
+                                            <div className="flex-1 min-w-0">
+                                              <input
+                                                type="text"
+                                                value={editItemFullString}
+                                                onChange={(e) => setEditItemFullString(e.target.value)}
+                                                placeholder="Finish 102 12W Round White RoseGold 3000K Philips"
+                                                className="w-full px-2.5 py-1 bg-white border border-amber-300 rounded text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 shadow-2xs"
+                                              />
+                                            </div>
+
+                                            {/* 3. Quantity Input */}
+                                            <div className="w-16 sm:w-20 shrink-0">
+                                              <input
+                                                type="number"
+                                                min="1"
+                                                value={editItemQuantity}
+                                                onChange={(e) => setEditItemQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                                                className="w-full text-center px-1.5 py-1 bg-white border border-amber-300 rounded text-xs font-mono font-bold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500"
+                                              />
+                                            </div>
+
+                                            {/* 4. Unit Dropdown */}
+                                            <div className="w-16 sm:w-20 shrink-0">
+                                              <select
+                                                value={editItemUnit}
+                                                onChange={(e) => setEditItemUnit(e.target.value)}
+                                                className="w-full px-1.5 py-1 bg-white border border-amber-300 rounded text-xs font-bold text-slate-800 focus:outline-hidden focus:ring-1 focus:ring-amber-500 cursor-pointer"
+                                              >
+                                                {DEFAULT_UNITS.map(u => (
+                                                  <option key={u} value={u}>{u}</option>
+                                                ))}
+                                              </select>
+                                            </div>
+
+                                            {/* 5. Same Row Right Buttons: Cancel, Save, Reject */}
+                                            <div className="w-24 shrink-0 flex items-center justify-end gap-1">
+                                              <button
+                                                type="button"
+                                                onClick={handleCancelEditItem}
+                                                className="p-1.5 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-200 cursor-pointer transition-colors"
+                                                title="Cancel Editing"
+                                              >
+                                                <X className="w-3.5 h-3.5" />
+                                              </button>
+
+                                              <button
+                                                type="button"
+                                                onClick={() => handleSaveItemEdit(inq, idx, rawItems)}
+                                                disabled={isSaving}
+                                                className="p-1.5 rounded bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 cursor-pointer shadow-2xs transition-colors"
+                                                title="Save Changes"
+                                              >
+                                                {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                                              </button>
+
+                                              <button
+                                                type="button"
+                                                onClick={() => handleToggleItemReject(inq, idx, rawItems)}
+                                                disabled={isSaving}
+                                                className="p-1.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                                                title="Reject Item"
+                                              >
+                                                <X className="w-3.5 h-3.5" />
+                                              </button>
+                                            </div>
+                                          </>
+                                        ) : (
+                                          /* Single Row View Mode */
+                                          <>
+                                            {/* 1. Sr No. */}
+                                            <div className="w-8 shrink-0 text-center">
+                                              <span className="w-6 h-6 rounded-md bg-slate-900 text-amber-400 font-mono font-bold text-xs inline-flex items-center justify-center">
+                                                {idx + 1}
+                                              </span>
+                                            </div>
+
+                                            {/* 2. Description - Unified Plain Text Format */}
+                                            <div className="flex-1 min-w-0">
+                                              <div className="flex items-center gap-1.5 truncate">
+                                                <span className={`text-xs font-semibold text-slate-900 truncate ${isRejected ? 'line-through opacity-60' : ''}`}>
+                                                  {formatUniversalItemLine(item, { includeIndex: false, includeQuantity: false })}
+                                                </span>
+                                              {item.quotedPrice && <span className="shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800 border border-indigo-200">₹{item.quotedPrice}</span>}
+                                                {isRejected && (
+                                                  <span className="no-underline px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200 uppercase shrink-0">
+                                                    REJECTED
+                                                  </span>
+                                                )}
+                                              </div>
+                                            </div>
+
+                                            {/* 3. Quantity */}
+                                            <div className="w-16 sm:w-20 shrink-0 text-center font-mono font-bold text-xs text-slate-900 bg-slate-50 py-1 rounded border border-slate-200">
+                                              {item.quantity || 1}
+                                            </div>
+
+                                            {/* 4. Unit */}
+                                            <div className="w-16 sm:w-20 shrink-0 text-center text-xs font-semibold text-slate-700 bg-slate-50 py-1 rounded border border-slate-200">
+                                              {item.unit || 'PCS'}
+                                            </div>
+
+                                            {/* 5. Same Row Right Buttons: Edit, Save (disabled in view), Reject */}
+                                            <div className="w-24 shrink-0 flex items-center justify-end gap-1">
+                                              <button
+                                                type="button"
+                                                onClick={() => handleStartEditItem(inq.id, idx, item)}
+                                                disabled={isRejected || isSaving}
+                                                className={`p-1.5 rounded transition-all cursor-pointer ${
+                                                  isRejected
+                                                    ? 'text-slate-300 cursor-not-allowed'
+                                                    : 'text-slate-500 hover:text-amber-600 hover:bg-amber-50'
+                                                }`}
+                                                title="Edit Item Details"
+                                              >
+                                                <Pencil className="w-3.5 h-3.5" />
+                                              </button>
+
+                                              <button
+                                                type="button"
+                                                disabled={true}
+                                                className="p-1.5 rounded text-slate-300 cursor-not-allowed"
+                                                title="Save (Active only in Edit mode)"
+                                              >
+                                                <Save className="w-3.5 h-3.5" />
+                                              </button>
+
+                                              <button
+                                                type="button"
+                                                onClick={() => handleToggleItemReject(inq, idx, rawItems)}
+                                                disabled={isSaving}
+                                                className={`p-1.5 rounded transition-all cursor-pointer ${
+                                                  isRejected
+                                                    ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 ring-1 ring-emerald-300'
+                                                    : 'text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 ring-1 ring-rose-300'
+                                                }`}
+                                                title={isRejected ? 'Restore Item (Unmark Rejected)' : 'Reject Item (Cross out)'}
+                                              >
+                                                {isRejected ? <RotateCcw className="w-3.5 h-3.5" /> : <X className="w-3.5 h-3.5 stroke-[2.5]" />}
+                                              </button>
+                                            </div>
+                                          </>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Add Item Row Button inside container footer */}
+                            <div className="p-2 bg-slate-50/70 border-t border-slate-100 flex items-center justify-center">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTargetInquiryForNewItem(inq);
+                                  setNewItemModel('');
+                                  setNewItemVariant('');
+                                  setNewItemQuantity(50);
+                                  setIsAddItemModalOpen(true);
+                                }}
+                                className="w-full py-1.5 px-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-dashed border-amber-300 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+                              >
+                                <Plus className="w-3.5 h-3.5 text-amber-700" />
+                                <span>+ Add Item / Row to Inquiry</span>
+                              </button>
+                            </div>
+                          </div>
+
+                              {/* Single-Row Order Instructions (With Add & Edit) */}
+                              <div className="space-y-1">
+                                {orderInstructions || editingInstructionInqId === inq.id ? (
+                                  <div className="p-2.5 bg-amber-50/70 border border-amber-200/80 rounded-xl text-xs flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-slate-800 shadow-2xs">
+                                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                                      <Truck className="w-4 h-4 text-amber-700 shrink-0" />
+                                      <div className="flex-1 min-w-0">
+                                        <span className="font-bold text-amber-900">Order Instructions: </span>
+                                        {editingInstructionInqId === inq.id ? (
+                                          <input
+                                            type="text"
+                                            value={instructionDraft}
+                                            onChange={(e) => setInstructionDraft(e.target.value)}
+                                            className="w-full mt-1 px-2.5 py-1 bg-white border border-amber-400 rounded-lg text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium"
+                                            placeholder="e.g. Confirm delivery address before dispatch"
+                                            autoFocus
+                                          />
+                                        ) : (
+                                          <span className="text-slate-700">{orderInstructions}</span>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-1 shrink-0 self-end sm:self-center">
+                                      {editingInstructionInqId === inq.id ? (
+                                        <>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleSaveInstruction(inq)}
+                                            disabled={isSavingInstruction}
+                                            className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                                          >
+                                            {isSavingInstruction ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
+                                            <span>Save</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setEditingInstructionInqId(null)}
+                                            className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-200 rounded cursor-pointer"
+                                            title="Cancel"
+                                          >
+                                            <X className="w-3.5 h-3.5" />
+                                          </button>
+                                        </>
+                                      ) : (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setEditingInstructionInqId(inq.id);
+                                            setInstructionDraft(orderInstructions || '');
+                                          }}
+                                          className="p-1.5 text-slate-400 hover:text-amber-800 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
+                                          title="Edit Instructions"
+                                        >
+                                          <Pencil className="w-3.5 h-3.5" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingInstructionInqId(inq.id);
+                                      setInstructionDraft('');
+                                    }}
+                                    className="w-full py-1.5 px-3 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-800 border border-dashed border-slate-300 rounded-xl text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                  >
+                                    <Truck className="w-3.5 h-3.5 text-slate-400" />
+                                    <span>+ Add Order Delivery Instructions</span>
+                                  </button>
+                                )}
+                              </div>
+
+                              {/* Estimate PI Single-Row Summary Block */}
+                              <div className="p-2.5 bg-blue-50/70 border border-blue-200/80 rounded-xl text-xs space-y-1 text-slate-800 shadow-2xs">
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <FileText className="w-4 h-4 text-blue-700 shrink-0" />
+                                    <span className="font-bold text-blue-950">Estimate PI:</span>
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
+                                      inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED'
+                                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                                        : estPi.requested || inq.inquiryPiRequired
+                                        ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                                        : 'bg-slate-100 text-slate-700 border border-slate-200'
+                                    }`}>
+                                      {inq.inquiryPiFileUrl || inq.inquiryPiStatus === 'GENERATED' ? 'PI Ready' : estPi.requested || inq.inquiryPiRequired ? 'Requested (Yes)' : 'Standard Inquiry'}
+                                    </span>
+                                    {estPi.terms && (
+                                      <span className="text-[11px] text-slate-600 italic">
+                                        Terms: "{estPi.terms}"
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {/* If Estimate PI photo is attached by Accounts */}
+                                  {inq.inquiryPiFileUrl && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openDocumentViewer({
+                                        url: inq.inquiryPiFileUrl!,
+                                        title: `Estimate Proforma Invoice - ${inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}`,
+                                        subtitle: `Model: ${inq.modelNumber} • Created: ${new Date(inq.createdAt).toLocaleDateString()}`,
+                                        customerName: inq.shopName || inq.customerShopName || inq.name,
+                                        documentType: 'PI'
+                                      })}
+                                      className="px-2.5 py-1 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs shrink-0 ml-auto"
+                                      title="View Estimate Proforma Invoice in unified gallery viewer"
+                                    >
+                                      <Eye className="w-3.5 h-3.5" />
+                                      <span>View PI</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                              {/* Inquiry PI Review & Verification Section (For Inquiries with PI Required) */}
+                              {inq.inquiryPiRequired && (
+                                <div className="space-y-2">
+                                  {/* 1. PI Ready for Review: Shared by Accounts */}
+                                  {inq.inquiryPiStatus === 'GENERATED' && (
+                                    <div className="p-3 bg-gradient-to-r from-blue-50 via-indigo-50 to-emerald-50 border-2 border-blue-400 rounded-xl space-y-2 text-xs shadow-xs">
+                                      <div className="flex items-center justify-between flex-wrap gap-2">
+                                        <div className="flex items-center gap-2">
+                                          <span className="relative flex h-3 w-3">
+                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                                            <span className="relative inline-flex rounded-full h-3 w-3 bg-blue-600"></span>
+                                          </span>
+                                          <span className="font-black text-blue-950 text-sm">
+                                            Your inquiry PI is ready for review.
+                                          </span>
+                                        </div>
+                                        <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase bg-blue-100 text-blue-800 border border-blue-300">
+                                          Shared by Accounting Hub
+                                        </span>
+                                      </div>
+
+                                      <p className="text-slate-600 text-xs">
+                                        Accounting department has uploaded the Estimate PI. Please review rates and terms. Accept PI to unlock all ahead pipeline stages, or Reject PI to request revision.
+                                      </p>
+
+                                      {inq.inquiryPiNotes && (
+                                        <div className="text-slate-700 italic bg-white p-2 rounded-lg border border-blue-200">
+                                          <strong className="text-slate-900 not-italic font-bold">Accounting Notice / Terms: </strong>
+                                          "{inq.inquiryPiNotes}"
+                                        </div>
+                                      )}
+
+                                      <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                                        {inq.inquiryPiFileUrl && (
+                                          <button
+                                            type="button"
+                                            onClick={() => openDocumentViewer({
+                                              url: inq.inquiryPiFileUrl!,
+                                              title: `Estimate Proforma Invoice - ${inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}`,
+                                              subtitle: `Inquiry #${inq.id} • Created: ${new Date(inq.createdAt).toLocaleDateString()}`,
+                                              customerName: inq.shopName || inq.customerShopName || inq.name,
+                                              documentType: 'PI'
+                                            })}
+                                            className="px-3 py-1.5 bg-white hover:bg-blue-50 text-blue-700 border border-blue-300 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+                                          >
+                                            <Eye className="w-3.5 h-3.5" />
+                                            <span>View Shared PI</span>
+                                          </button>
+                                        )}
+
+                                        <div className="flex items-center gap-2 ml-auto flex-wrap">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setRejectingInquiryForPi(inq);
+                                              setInquiryPiRejectReasonSelect('Price Mismatch / Incorrect Rates');
+                                              setInquiryPiRejectCustomNotes('');
+                                              setInquiryPiRejectError('');
+                                            }}
+                                            className="px-3.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                          >
+                                            <X className="w-3.5 h-3.5 text-rose-600" />
+                                            <span>Reject PI</span>
+                                          </button>
+
+                                          <button
+                                            type="button"
+                                            onClick={() => handleVerifyInquiryPi(inq)}
+                                            className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 ring-2 ring-emerald-200"
+                                          >
+                                            <CheckCircle2 className="w-3.5 h-3.5 text-white" />
+                                            <span>Verify & Accept PI</span>
+                                          </button>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {/* 2. PI Rejected State: Sent back to Accounting */}
+                                  {inq.inquiryPiStatus === 'REJECTED' && (
+                                    <div className="p-2.5 bg-rose-50 border border-rose-300 rounded-xl space-y-1 text-xs text-rose-900 shadow-2xs">
+                                      <div className="flex items-center gap-2 font-bold">
+                                        <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                                        <span>Inquiry PI Rejected & Sent to Accounting Pending Queue</span>
+                                      </div>
+                                      <p className="text-slate-700 text-[11px] pl-6 italic">
+                                        Rejection Reason: "{inq.inquiryPiRejectionReason || 'Price/Specification revision requested'}". Ahead pipeline stages remain locked until Accounting department shares a revised PI and you verify it.
+                                      </p>
+                                    </div>
+                                  )}
+
+                                  {/* 4. PI Accepted & Verified: All Ahead Stages Unlocked */}
+                                  {inq.inquiryPiStatus === 'VERIFIED' && (
+                                    <div className="p-2.5 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center justify-between gap-2 text-xs text-emerald-900 shadow-2xs">
+                                      <div className="flex items-center gap-2 font-bold">
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                                        <span>✓ Inquiry PI Accepted & Verified — All Ahead Stages Unlocked</span>
+                                      </div>
+                                      {inq.inquiryPiFileUrl && (
+                                        <button
+                                          type="button"
+                                          onClick={() => openDocumentViewer({
+                                            url: inq.inquiryPiFileUrl!,
+                                            title: `Verified Estimate PI - ${inq.shopName || inq.customerShopName || inq.name || 'Commercial Client'}`,
+                                            subtitle: `Inquiry #${inq.id}`,
+                                            customerName: inq.shopName || inq.customerShopName || inq.name,
+                                            documentType: 'PI'
+                                          })}
+                                          className="text-emerald-700 hover:text-emerald-800 underline font-semibold flex items-center gap-1 cursor-pointer"
+                                        >
+                                          <Eye className="w-3.5 h-3.5" />
+                                          <span>View Verified PI</span>
+                                        </button>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+
+                        {/* Follow-up Alarm Conversation Details / Instruction Notes */}
+                        {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(currentStatus) && inq.reminderDescription && (
+                          <div className="p-2.5 bg-amber-50/80 border border-amber-200/90 rounded-xl text-xs flex items-start justify-between gap-2 text-slate-800 shadow-2xs">
+                            <div className="flex items-start gap-2 flex-1 min-w-0">
+                              <Bell className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-bold text-amber-950">Follow-up Alarm Notes:</span>
+                                  {inq.reminderDate && (
+                                    <span className="text-[10px] font-mono font-bold bg-amber-200 text-amber-900 px-1.5 py-0.2 rounded">
+                                      Due: {inq.reminderDate}
+                                    </span>
+                                  )}
+                                  {inq.reminderStatus === 'completed' && (
+                                    <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded">
+                                      ✓ Follow-up Taken
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-slate-700 italic mt-0.5 whitespace-pre-wrap">{inq.reminderDescription}</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReminderInquiry(inq);
+                                setIsReminderModalOpen(true);
+                              }}
+                              className="p-1 text-slate-400 hover:text-amber-800 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer shrink-0"
+                              title="Edit Follow-up Alarm & Notes"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Rejection Details Display */}
+                        {currentStatus === 'rejected' && inq.rejectionReason && (
+                          <div className="bg-red-50 text-red-800 p-2 rounded-lg border border-red-200 text-xs space-y-0.5">
+                            <p className="font-bold flex items-center gap-1 text-red-900">
+                              <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
+                              <span>Rejection Reason: {inq.rejectionReason}</span>
+                            </p>
+                            {inq.rejectionNotes && (
+                              <p className="text-red-700 italic">Notes: "{inq.rejectionNotes}"</p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Footer Timestamp */}
+                        <div className="text-[11px] text-slate-400 flex items-center gap-2 pt-1 border-t border-slate-200/60">
+                          <span>Received: {inq.date || inq.createdAt?.slice(0, 10)} {inq.time}</span>
+                          {inq.lastFollowupDate && (
+                            <span>• Last Follow-up: {inq.lastFollowupDate}</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 2: REGISTERED CUSTOMER DIRECTORY & PASSWORDS */}
+          {activeTab === 'customers' && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base">Registered Customer Directory & Credentials</h3>
+                  <p className="text-xs text-slate-500">
+                    Retailers, contractors, and distributors registered with your Reference ID (+91 {salesRepUser.mobile}). Passwords and login details visible for instant support.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setIsAddCustomerModalOpen(true)}
+                    className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-lg flex items-center gap-1.5 shadow-xs transition-colors shrink-0 cursor-pointer"
+                    id="btn-register-new-customer-tab"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>+ Add Customer</span>
+                  </button>
+
+                  <div className="relative w-full sm:w-56">
+                    <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                    <input
+                      type="text"
+                      placeholder="Search shop, name, city..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-300 rounded-lg outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {filteredCustomers.length === 0 ? (
+                <div className="text-center py-12 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  No customers found. Share your Reference ID (+91 {salesRepUser.mobile}) with new clients or click "+ Add Customer".
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {filteredCustomers.map((cust) => {
+                    const custPass = cust.plainPassword || cust.mobile;
+                    const custShareText = encodeURIComponent(
+                      `*Lacto Enterprise & HOC Lighting - B2B Access*\n` +
+                      `----------------------------------------\n` +
+                      `Hello ${cust.fullName} (${cust.shopName}),\n` +
+                      `Your B2B trade account is now active.\n\n` +
+                      `👤 *Login ID / Mobile:* ${cust.mobile}\n` +
+                      `🔑 *Password:* ${custPass}\n` +
+                      `🌐 *Login Link:* ${window.location.origin}/#auth\n\n` +
+                      `Your Assigned Sales Representative: ${salesRepUser.name} (+91 ${salesRepUser.mobile})\n` +
+                      `----------------------------------------`
+                    );
+                    const waShareUrl = `https://wa.me/91${cust.mobile}?text=${custShareText}`;
+
+                    return (
+                      <div key={cust.id} className="p-4 rounded-xl border border-slate-200 hover:border-amber-400 bg-slate-50/50 hover:bg-white transition-all space-y-3 shadow-2xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <UserAvatar
+                              src={cust.photoUrl || cust.shopLogoUrl}
+                              name={cust.shopName}
+                              size="md"
+                              status={cust.status}
+                              className="shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <h4 className="font-bold text-sm text-slate-900 truncate">
+                                {cust.shopName}
+                              </h4>
+                              <p className="text-xs text-slate-600 font-medium truncate">
+                                Contact: {cust.fullName}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleCustomerStatus(cust)}
+                              disabled={togglingCustomerId === cust.id}
+                              className={`record-status-badge cursor-pointer transition-colors ${cust.status === 'active' ? 'record-status-active' : 'record-status-inactive'}`}
+                              title={`Click to mark ${cust.status === 'active' ? 'Inactive' : 'Active'}`}
+                            >
+                              <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                              <span>{cust.status === 'active' ? 'Active' : 'Inactive'}</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditCustomer(cust)}
+                              className="p-1 bg-white hover:bg-amber-50 text-slate-600 hover:text-amber-800 border border-slate-300 rounded-lg transition-colors cursor-pointer"
+                              title="Edit Customer Details"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="text-xs text-slate-600 space-y-1">
+                          <p>📍 {cust.address}, {cust.area}, {cust.city} - {cust.pincode}</p>
+                          <p>📞 +91 {cust.mobile} • ✉️ {cust.email}</p>
+                          {cust.gstNumber && <p className="font-mono text-[11px] text-slate-500">GST: {cust.gstNumber}</p>}
+                        </div>
+
+                        {/* Customer Login Credentials Box */}
+                        <div className="bg-amber-50/80 p-2.5 rounded-xl border border-amber-200/80 flex items-center justify-between text-xs">
+                          <div>
+                            <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider block">
+                              Portal Credentials
+                            </span>
+                            <div className="mt-0.5 font-mono text-[11px] text-slate-800 flex items-center gap-2 flex-wrap">
+                              <span>ID: <strong>{cust.mobile}</strong></span>
+                              <span>•</span>
+                              <span>Pass: <strong className="text-amber-900 font-bold">{custPass}</strong></span>
+                            </div>
+                          </div>
+                          
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(`ID: ${cust.mobile} | Password: ${custPass}`, 'Credentials')}
+                            className="p-1.5 bg-white hover:bg-slate-100 border border-amber-300 rounded-lg text-slate-700 cursor-pointer transition-colors"
+                            title="Copy Login & Password"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-slate-200">
+                          <span className="text-[11px] text-slate-400">
+                            Joined: {cust.createdAt?.slice(0, 10)}
+                          </span>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEditCustomer(cust)}
+                              className="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-semibold rounded-lg text-xs flex items-center gap-1 cursor-pointer transition-colors"
+                              title="Edit Customer Details"
+                            >
+                              <Edit2 className="w-3 h-3 text-amber-600" />
+                              <span>Edit</span>
+                            </button>
+
+                            {/* Send Credentials WhatsApp Button */}
+                            <a
+                              href={waShareUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg flex items-center gap-1 shadow-2xs"
+                              title="Send ID and Password to Customer on WhatsApp"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span>WhatsApp Pass</span>
+                            </a>
+                            <a
+                              href={`tel:+91${cust.mobile}`}
+                              className="px-2 py-1 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg text-xs"
+                            >
+                              Call
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 3: CUSTOMER ORDERS */}
+          {activeTab === 'orders' && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-3xs">
+                <div>
+                  <h3 className="font-bold text-slate-900 text-base">Direct Customer Orders</h3>
+                  <p className="text-xs text-slate-500">
+                    Bulk order and quotation submissions received from your assigned customers.
+                  </p>
+                </div>
+
+                {/* Month Dropdown Filter */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs"
+                  >
+                    {monthOptions.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Recharts Pie Chart - Order Status Distribution */}
+              {orderStatusDistributionData.length > 0 && (
+                <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm">
+                  <div className="flex items-center justify-between mb-2">
+                    <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
+                      <span>My Running Orders Status Distribution</span>
+                      <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Interactive Pie</span>
+                    </h3>
+                    {orderStatusFilter !== 'ALL' && (
+                      <button
+                        type="button"
+                        onClick={() => setOrderStatusFilter('ALL')}
+                        className="px-3 py-1 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
+                      >
+                        Clear Filter ({orderStatusFilter})
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mb-2">Click on any chart segment or legend item to instantly filter and view your running orders for that stage.</p>
+                  <div className="w-full h-64 sm:h-72">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={orderStatusDistributionData}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={0}
+                          outerRadius={105}
+                          paddingAngle={1.5}
+                          dataKey="value"
+                          onClick={(entry: any) => {
+                            const key = entry?.statusKey || entry?.payload?.statusKey;
+                            if (key) {
+                              setOrderStatusFilter(key);
+                            }
+                          }}
+                          className="cursor-pointer"
+                          labelLine={false}
+                          label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, name, value }: any) => {
+                            if (!value || percent <= 0) return null;
+                            const RADIAN = Math.PI / 180;
+                            const radius = (innerRadius || 0) + ((outerRadius || 105) - (innerRadius || 0)) * 0.58;
+                            const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                            const y = cy + radius * Math.sin(-midAngle * RADIAN);
+                            const pctString = `${(percent * 100).toFixed(0)}%`;
+
+                            if (percent < 0.06) {
+                              return (
+                                <text
+                                  x={x}
+                                  y={y}
+                                  fill="#ffffff"
+                                  textAnchor="middle"
+                                  dominantBaseline="central"
+                                  style={{
+                                    fontSize: '10px',
+                                    fontWeight: 'bold',
+                                    filter: 'drop-shadow(0px 1px 2px rgba(0,0,0,0.85))',
+                                    pointerEvents: 'none',
+                                    userSelect: 'none'
+                                  }}
+                                >
+                                  {`${value} (${pctString})`}
+                                </text>
+                              );
+                            }
+
+                            return (
+                              <text
+                                x={x}
+                                y={y}
+                                fill="#ffffff"
+                                textAnchor="middle"
+                                dominantBaseline="central"
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: '800',
+                                  filter: 'drop-shadow(0px 1.5px 2.5px rgba(0,0,0,0.9))',
+                                  pointerEvents: 'none',
+                                  userSelect: 'none'
+                                }}
+                              >
+                                <tspan x={x} dy="-0.5em">{name}</tspan>
+                                <tspan x={x} dy="1.2em">{`${value} (${pctString})`}</tspan>
+                              </text>
+                            );
+                          }}
+                        >
+                          {orderStatusDistributionData.map((entry, index) => (
+                            <Cell 
+                              key={`cell-${index}`} 
+                              fill={entry.color} 
+                              stroke="#ffffff"
+                              strokeWidth={1.5}
+                              className="cursor-pointer hover:opacity-85 transition-opacity" 
+                            />
+                          ))}
+                        </Pie>
+                        <Tooltip formatter={(value: any, name: any) => [`${value} Orders`, name]} />
+                        <Legend 
+                          verticalAlign="bottom" 
+                          height={36} 
+                          onClick={(e: any) => {
+                            const key = e?.payload?.statusKey || e?.statusKey;
+                            if (key) {
+                              setOrderStatusFilter(key);
+                            }
+                          }}
+                          wrapperStyle={{ fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
+
+              {filteredOrders.length === 0 ? (
+                <div className="text-center py-12 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  No orders found for the selected stage / month ({monthOptions.find(o => o.value === selectedMonth)?.label}).
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {filteredOrders.map((ord, orderIndex) => {
+                    const latestRevision = ord.piRevisions && ord.piRevisions.length > 0 
+                      ? ord.piRevisions[ord.piRevisions.length - 1] 
+                      : ord.currentApprovedPi;
+                    const isPiPending = ord.piRequired && ord.piStatus === 'PI_PENDING';
+                    const isPiRevisionRequired = ord.piRequired && ord.piStatus === 'PI_REVISION_REQUIRED';
+                    const isPiNeedsVerification = ord.piRequired && (ord.piStatus === 'PI_CREATED' || ord.piStatus === 'PI_VERIFICATION_PENDING');
+                    const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
+
+                    return (
+                      <div key={ord.id} id={`order-card-${ord.id}`} className={`py-4 space-y-3 hover:bg-slate-100 p-3 sm:p-4 rounded-xl border transition-colors shadow-2xs relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
+                        {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const oid = String(ord.masterOrderId || ord.id);
+                                  navigator.clipboard.writeText(oid);
+                                  setCopyToast(`✓ Order ID #${oid} copied to clipboard!`);
+                                  setTimeout(() => setCopyToast(''), 2500);
+                                }}
+                                title="Tap to copy Order ID"
+                                className={`font-mono font-bold text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded cursor-pointer transition-colors ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
                               >
                                 Order #{ord.id}
                               </button>

@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 48238)
-Total output lines: 3450
-
 import React, { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
@@ -1743,7 +1740,229 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                       <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                         <div className="space-y-1.5 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className={`text-xs font-bold font-mono text-rose-80…3238 tokens truncated…  customerShopName={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName}
+                            <span className={`text-xs font-bold font-mono text-rose-800 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
+                              #{order.masterOrderId || order.id}
+                            </span>
+                            <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
+                            <span className="text-[11px] text-slate-500">📍 {order.city || 'Surat'}</span>
+                            {order.invoiceNumber ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                Invoice #{order.invoiceNumber} (₹{order.invoiceAmount?.toLocaleString('en-IN')})
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                                Pending Formal Invoice
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-4 text-xs text-slate-600 font-medium">
+                            <span>Transporter: <strong className="text-slate-900">{order.transporterName || 'Express Logistics'}</strong></span>
+                            <span>LR Number: <strong className="text-slate-900 font-mono">{order.lrNumber || 'LR-Pending'}</strong></span>
+                            <span>Status: <strong className="text-slate-900">{order.factoryStage === 'completed' ? 'Delivered ✓' : 'In Transit'}</strong></span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {order.biltyPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: order.biltyPhoto!,
+                                title: 'Transport Bilty / LR Document',
+                                orderId: order.id,
+                                customerName: order.customerShopName || order.customerName,
+                                documentType: 'BILTY'
+                              })}
+                              className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>View Bilty</span>
+                            </button>
+                          )}
+                          {order.parcelLabelPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: order.parcelLabelPhoto!,
+                                title: 'Dispatch Parcel Box Label',
+                                orderId: order.id,
+                                customerName: order.customerShopName || order.customerName,
+                                documentType: 'PARCEL'
+                              })}
+                              className="px-3 py-1.5 text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              <span>View Parcel</span>
+                            </button>
+                          )}
+                          {order.invoicePdfUrl && (
+                            <button
+                              type="button"
+                              onClick={() => openDocumentViewer({
+                                url: order.invoicePdfUrl!,
+                                title: `Tax Invoice #${order.invoiceNumber || 'Final'}`,
+                                orderId: order.id,
+                                customerName: order.customerShopName || order.customerName,
+                                documentType: 'INVOICE'
+                              })}
+                              className="px-3 py-1.5 text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl flex items-center gap-1 cursor-pointer transition-colors"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>View Invoice</span>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => setInspectingOrder(order)}
+                            className="px-3 py-1.5 text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white rounded-xl flex items-center gap-1 cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Details</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ========================================================
+          MODAL 1: Upload Inquiry Estimate PI
+          ======================================================== */}
+      {selectedInquiryForPi && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh] flex flex-col">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2">
+                <FileText className="w-5 h-5 text-amber-400" />
+                <div>
+                  <h3 className="font-extrabold text-sm sm:text-base text-white">
+                    Estimate Proforma Invoice (PI) - Inquiry #{selectedInquiryForPi.id}
+                  </h3>
+                  <p className="text-[10px] text-amber-400 font-mono">
+                    Client: {selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName || selectedInquiryForPi.customerName}
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setSelectedInquiryForPi(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+              {/* Production Line Aligned Master Order Item Matrix View */}
+              <ProformaInvoiceMatrixView
+                title="Estimate Proforma Invoice (PI)"
+                referenceId={selectedInquiryForPi.id}
+                customerName={selectedInquiryForPi.customerName}
+                customerShopName={selectedInquiryForPi.customerShopName || selectedInquiryForPi.companyName}
+                customerCity={selectedInquiryForPi.city}
+                customerMobile={selectedInquiryForPi.customerMobile || selectedInquiryForPi.customerPhone}
+                salesRepName={selectedInquiryForPi.salesRepName}
+                date={selectedInquiryForPi.date}
+                time={selectedInquiryForPi.time}
+                statusBadge={selectedInquiryForPi.inquiryPiStatus || 'ESTIMATE PI PENDING'}
+                items={
+                  selectedInquiryForPi.inquiryItems && selectedInquiryForPi.inquiryItems.length > 0
+                    ? selectedInquiryForPi.inquiryItems
+                    : [{
+                        productName: selectedInquiryForPi.productName || selectedInquiryForPi.productModel || 'Standard Fitting',
+                        modelNumber: selectedInquiryForPi.modelNumber || 'HOC-SPEC-01',
+                        variant: selectedInquiryForPi.selectedVariant || 'Standard',
+                        quantity: typeof selectedInquiryForPi.quantity === 'number' ? selectedInquiryForPi.quantity : 50,
+                        isRejected: false
+                      }]
+                }
+                showQuotedPrice
+                terms={inquiryPiNotes || selectedInquiryForPi.inquiryPiInstructions}
+              />
+
+              <form onSubmit={handleSubmitInquiryPi} className="space-y-4 pt-2 border-t border-slate-100">
+                {inquiryPiSuccess && (
+                  <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold">
+                    {inquiryPiSuccess}
+                  </div>
+                )}
+
+                <RichWhatsAppPasteBox
+                  label="Upload Estimate PI Document (PDF / Scan / Excel Paste)"
+                  required={true}
+                  accentColor="amber"
+                  fileUrl={inquiryPiFile}
+                  fileName={inquiryPiFileName}
+                  onFileSelect={(url, name) => {
+                    setInquiryPiFile(url);
+                    setInquiryPiFileName(name);
+                  }}
+                  placeholderText="Paste copied Excel table (Ctrl+V), paste screenshot image, drop file, or choose file..."
+                />
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Commercial Notes / Terms</label>
+                  <textarea
+                    rows={2}
+                    value={inquiryPiNotes}
+                    onChange={(e) => setInquiryPiNotes(e.target.value)}
+                    placeholder="e.g. Valid for 15 days, GST extra at 18%"
+                    className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedInquiryForPi(null)}
+                    className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={inquiryPiSubmitting || !inquiryPiFile}
+                    className="px-5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer disabled:opacity-50"
+                  >
+                    {inquiryPiSubmitting ? 'Uploading...' : 'Confirm & Save Estimate PI'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================
+          MODAL 2: Create Master Order PI / Immutable Revision
+          ======================================================== */}
+      {selectedOrderForPi && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[92vh] flex flex-col">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2">
+                <Plus className="w-5 h-5 text-orange-400" />
+                <div>
+                  <h3 className="font-extrabold text-sm sm:text-base text-white">
+                    Proforma Invoice (PI) - Order #{selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
+                  </h3>
+                  <p className="text-[10px] text-orange-400 font-mono">
+                    Client: {selectedOrderForPi.customerShopName || selectedOrderForPi.shopName || selectedOrderForPi.customerName}
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setSelectedOrderForPi(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto flex-1">
+              {/* Production Line Aligned Master Order Item Matrix View */}
+              <ProformaInvoiceMatrixView
+                title="Proforma Invoice (PI)"
+                referenceId={selectedOrderForPi.masterOrderId || selectedOrderForPi.id}
+                customerName={selectedOrderForPi.customerName}
+                customerShopName={selectedOrderForPi.customerShopName || selectedOrderForPi.shopName}
                 customerCity={selectedOrderForPi.customerCity || selectedOrderForPi.city}
                 customerMobile={selectedOrderForPi.customerMobile}
                 salesRepName={selectedOrderForPi.salesRepName}
