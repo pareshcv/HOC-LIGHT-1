@@ -140,20 +140,20 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
   return (
     <div className="sticky top-0 z-40 bg-slate-950 px-2 shadow-md sm:px-4">
       <section className="border-b border-slate-700 bg-slate-950 px-2 sm:px-3" aria-label="Administrator Dashboard Quick Controls">
-        <div className="flex min-h-[76px] flex-wrap items-center gap-x-2 gap-y-2 py-2 sm:gap-x-2.5">
-          <h1 className="mr-auto shrink-0 text-sm font-black tracking-tight text-white sm:text-base">Administrator Dashboard</h1>
+        <div className="flex min-h-[76px] flex-wrap items-center gap-x-1.5 gap-y-2 py-2 sm:gap-x-2">
+          <h1 className="mr-auto shrink-0 text-[13px] font-black tracking-tight text-white sm:text-sm">Administrator Dashboard</h1>
 
-          <label className="inline-flex min-w-0 items-center gap-1.5 rounded-lg border border-blue-400/40 bg-slate-900 px-2 py-2">
-            <input type="checkbox" checked={piEnabled} disabled={busy} onChange={event => void handlePiMasterChange(event.target.checked)} className="h-4 w-4 shrink-0 accent-blue-500" />
-            <span className="whitespace-nowrap text-[10px] font-bold text-slate-100">Customer PI &amp; Accounting Data</span>
-            <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-black ${piEnabled ? 'bg-emerald-300 text-emerald-950' : 'bg-slate-300 text-slate-900'}`}>
+          <label className="inline-flex min-w-0 items-center gap-1 rounded-lg border border-blue-400/40 bg-slate-900 px-1.5 py-2">
+            <input type="checkbox" checked={piEnabled} disabled={busy} onChange={event => void handlePiMasterChange(event.target.checked)} className="h-3.5 w-3.5 shrink-0 accent-blue-500" />
+            <span className="whitespace-nowrap text-[9px] font-bold text-slate-100">Customer PI &amp; Accounting Data</span>
+            <span className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-1 py-0.5 text-[8px] font-black ${piEnabled ? 'bg-emerald-300 text-emerald-950' : 'bg-slate-300 text-slate-900'}`}>
               {piEnabled ? <ShieldCheck className="h-2.5 w-2.5" /> : <ShieldAlert className="h-2.5 w-2.5" />}{piEnabled ? 'ON' : 'OFF'}
             </span>
           </label>
 
-          <div className="flex flex-col items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1">
+          <div className="flex flex-col items-center gap-0.5 rounded-lg border border-slate-700 bg-slate-900 px-1.5 py-1">
             <div className="flex items-center gap-1">
-              <label htmlFor="admin-access-lock-duration" className="text-[10px] font-bold text-slate-200">Lock duration</label>
+              <label htmlFor="admin-access-lock-duration" className="text-[9px] font-bold text-slate-200">Lock duration</label>
               <input
                 id="admin-access-lock-duration"
                 type="number"
@@ -163,36 +163,36 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                 value={durationHours}
                 onChange={event => setDurationHours(event.target.value)}
                 disabled={busy || !shouldShowInactivate || lockActive}
-                className="[appearance:textfield] w-[48px] border-0 bg-transparent p-0 text-center text-xs font-bold text-white outline-none disabled:bg-slate-800 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                className="[appearance:textfield] w-[40px] border-0 bg-transparent p-0 text-center text-[11px] font-bold text-white outline-none disabled:bg-slate-800 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                 aria-label="Global account lock duration in hours"
               />
-              <span className="text-[10px] font-medium text-slate-300">hours</span>
+              <span className="text-[9px] font-medium text-slate-300">hours</span>
             </div>
             <span className="whitespace-nowrap text-[9px] leading-none text-slate-400">0.1 to 100 hours</span>
           </div>
 
           <div className="flex flex-col items-center leading-none">
             {shouldShowInactivate ? (
-              <button type="button" disabled={busy || lockActive} onClick={() => void handleInactivateAll()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-600 px-3 py-2 text-[11px] font-black text-white hover:bg-rose-700 disabled:opacity-50">
+              <button type="button" disabled={busy || lockActive} onClick={() => void handleInactivateAll()} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-rose-300 bg-rose-600 px-2.5 py-2 text-[10px] font-black text-white hover:bg-rose-700 disabled:opacity-50">
                 <LockKeyhole className="h-3.5 w-3.5" /> Inactivate All
               </button>
             ) : (
-              <button type="button" disabled={busy || lockActive || !status?.staff.inactiveStaff} onClick={() => void handleActivateAll()} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-700 px-3 py-2 text-[11px] font-black text-white hover:bg-emerald-800 disabled:opacity-50">
+              <button type="button" disabled={busy || lockActive || !status?.staff.inactiveStaff} onClick={() => void handleActivateAll()} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-700 px-2.5 py-2 text-[10px] font-black text-white hover:bg-emerald-800 disabled:opacity-50">
                 <UnlockKeyhole className="h-3.5 w-3.5" /> Activate All
               </button>
             )}
             <span className="mt-0.5 whitespace-nowrap text-[9px] font-medium text-slate-400">{status ? `${status.staff.activeStaff} active · ${status.staff.inactiveStaff} inactive` : 'Loading staff status…'}</span>
           </div>
 
-          <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            <span className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 py-2 text-[10px] font-semibold sm:text-[11px] ${databaseConnected ? 'border-emerald-400/50 bg-emerald-950 text-emerald-200' : 'border-slate-600 bg-slate-900 text-slate-200'}`}>
+          <div className="ml-auto flex flex-wrap items-center gap-1">
+            <span className={`inline-flex min-h-10 items-center gap-1 rounded-full border px-2.5 py-2 text-[9px] font-semibold sm:text-[10px] ${databaseConnected ? 'border-emerald-400/50 bg-emerald-950 text-emerald-200' : 'border-slate-600 bg-slate-900 text-slate-200'}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${databaseConnected ? 'bg-emerald-500' : 'bg-slate-400'}`} />
               {databaseConnected ? 'Connected · Live' : databaseConnected === false ? 'Connection unavailable' : 'Checking connection'}
             </span>
-            <button type="button" onClick={() => runDashboardAction('hoc-admin-open-db-config')} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-slate-500 bg-slate-800 px-3 py-2 text-[10px] font-semibold text-slate-100 hover:bg-slate-700 sm:text-[11px]" title="Configure database connection">
+            <button type="button" onClick={() => runDashboardAction('hoc-admin-open-db-config')} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-slate-500 bg-slate-800 px-2.5 py-2 text-[9px] font-semibold text-slate-100 hover:bg-slate-700 sm:text-[10px]" title="Configure database connection">
               <Settings2 className="h-3.5 w-3.5" /> Configure
             </button>
-            <button type="button" disabled={busy} onClick={() => runDashboardAction('hoc-admin-sync-database')} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-white/20 bg-white px-3 py-2 text-[10px] font-bold text-slate-950 hover:bg-slate-200 disabled:opacity-50 sm:text-[11px]" title="Synchronize with Hostinger MySQL">
+            <button type="button" disabled={busy} onClick={() => runDashboardAction('hoc-admin-sync-database')} className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-white/20 bg-white px-2.5 py-2 text-[9px] font-bold text-slate-950 hover:bg-slate-200 disabled:opacity-50 sm:text-[10px]" title="Synchronize with Hostinger MySQL">
               <RefreshCw className="h-3.5 w-3.5" /> Synchronize
             </button>
           </div>
