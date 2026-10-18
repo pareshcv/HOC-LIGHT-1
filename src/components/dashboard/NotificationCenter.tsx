@@ -35,6 +35,14 @@ export const NotificationCenter: React.FC = () => {
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
 
+  const identity = useMemo(() => {
+    if (isAdminAuthenticated) return { id: 'member-admin-1', role: 'MAIN_ADMIN' };
+    if (memberUser?.id) return { id: memberUser.id, role: memberRole || memberUser.role || 'STAFF' };
+    if (currentRep?.id) return { id: currentRep.id, role: 'SALES_REPRESENTATIVE' };
+    if (currentUser?.id) return { id: currentUser.id, role: 'CUSTOMER' };
+    return null;
+  }, [currentUser?.id, currentRep?.id, isAdminAuthenticated, memberRole, memberUser?.id, memberUser?.role, role]);
+
   const authHeaders = useMemo(() => {
     if (typeof window === 'undefined') return {};
     const readToken = (key: string) => {
@@ -52,14 +60,6 @@ export const NotificationCenter: React.FC = () => {
         : readToken('hoc_member_token') || readToken('hoc_rep_token') || readToken('hoc_customer_token');
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, [identity?.role]);
-
-  const identity = useMemo(() => {
-    if (isAdminAuthenticated) return { id: 'member-admin-1', role: 'MAIN_ADMIN' };
-    if (memberUser?.id) return { id: memberUser.id, role: memberRole || memberUser.role || 'STAFF' };
-    if (currentRep?.id) return { id: currentRep.id, role: 'SALES_REPRESENTATIVE' };
-    if (currentUser?.id) return { id: currentUser.id, role: 'CUSTOMER' };
-    return null;
-  }, [currentUser?.id, currentRep?.id, isAdminAuthenticated, memberRole, memberUser?.id, memberUser?.role, role]);
 
   const load = useCallback(async () => {
     if (!identity) return;
