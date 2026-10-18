@@ -104,7 +104,7 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
             <button type="button" onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100" title="Open notification history">
               <Bell className="h-4 w-4" /><span className="hidden sm:inline">Notifications</span>
             </button>
-            <button onClick={() => void loadData() className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100" title="Refresh team data">
+            <button onClick={() => void loadData()} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100" title="Refresh team data">
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /><span className="hidden sm:inline">Refresh</span>
             </button>
             <button onClick={() => { logout(); setCurrentView('home'); }} className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800">
