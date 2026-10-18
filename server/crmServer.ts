@@ -1429,6 +1429,27 @@ export function createCrmRouter(
 
   const router = Router();
   router.use(authenticateToken);
+
+  // Customer-facing order and enquiry responses must never expose internal
+  // pricing/accounting data. Operational progress and uploaded dispatch photos
+  // remain available; explicitly shared final order PI is added separately.
+  const isCustomerFinancialField = (key: string): boolean => {
+    const normalized = key.replace(/[^a-z0-9]/gi, '').toLowerCase();
+    return /(price|amount|invoice|billing|accounting|financial|payment|tax|gst|proforma|stockjournal|stockjv|jvnumber|deliveryparts|quote|commercialterms)/.test(normalized)
+      || /^(pi(?:required|status|revisions?|fileurl|filename|instructions?|revisionnotes|rejectionreason)|inquirypi.*)$/.test(normalized)
+      || /(?:approvedpi|visiblepi)$/.test(normalized)
+      || /^(audittrail|orderaudittrail|approvalhistory|pendingapproval|approvalpendingstatus)$/.test(normalized);
+  };
+
+  const stripCustomerFinancialFields = (value: any): any => {
+    if (Array.isArray(value)) return value.map(stripCustomerFinancialFields);
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => !isCustomerFinancialField(key))
+        .map(([key, nested]) => [key, stripCustomerFinancialFields(nested)])
+    );
+  };
   const addUserNotification = (db: ExtendedDatabase, recipientId: string, recipientRole: any, title: string, message: string, options: Partial<AppNotificationRecord> = {}) => {
     if (!db.notifications) db.notifications = [];
     db.notifications.unshift({
@@ -3582,7 +3603,7 @@ export function createCrmRouter(
     if (user.role === 'customer') {
       const allowedId = user.userId;
       filtered = filtered.filter(e => e.customerId === allowedId);
-      return res.json(filtered);
+      return res.json(filtered.map(enquiry => stripCustomerFinancialFields(enquiry)));
     }
 
     // Restrict sales rep strictly to their assigned inquiries
@@ -5122,17 +5143,8 @@ export function createCrmRouter(
         const visiblePi = customerFinancialMaster
           ? (order.piRevisions || []).find((revision: any) => revision.isCurrentApproved && revision.visibleToCustomer === true)
           : undefined;
-        const {
-          amount, invoiceAmount, finalInvoiceAmount, billedAmount, totalAmount, invoicePdfUrl, invoiceNumber, invoiceDate,
-          invoiceTotal, totalBilledAmount, taxableAmount, gstAmount, cgstAmount, sgstAmount, paymentTerms,
-          deliveryParts, piRevisions, currentApprovedPi, approvedPi, customerVisiblePi, piFileUrl, piFileName, inquiryPiFileUrl,
-          inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, piRequired, piInstructions,
-          piStatus, billingStatus, billingNotes, billingNotesForAccounting, accountingMessage, ...customerOrder
-        } = order;
-        customerOrder.items = (order.items || []).map((item: any) => {
-          const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
-          return safeItem;
-        });
+        const customerOrder = stripCustomerFinancialFields(order);
+        customerOrder.items = (order.items || []).map((item: any) => stripCustomerFinancialFields(item));
         return visiblePi
           ? { ...customerOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
           : customerOrder;
@@ -5158,17 +5170,8 @@ export function createCrmRouter(
       const visiblePi = customerFinancialMaster
         ? (order.piRevisions || []).find((revision: any) => revision.isCurrentApproved && revision.visibleToCustomer === true)
         : undefined;
-      const {
-        amount, invoiceAmount, finalInvoiceAmount, billedAmount, totalAmount, invoicePdfUrl, invoiceNumber, invoiceDate,
-        invoiceTotal, totalBilledAmount, taxableAmount, gstAmount, cgstAmount, sgstAmount, paymentTerms,
-        deliveryParts, piRevisions, currentApprovedPi, approvedPi, customerVisiblePi, piFileUrl, piFileName, inquiryPiFileUrl,
-        inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, piRequired, piInstructions,
-        piStatus, billingStatus, billingNotes, billingNotesForAccounting, accountingMessage, ...customerOrder
-      } = order as any;
-      customerOrder.items = (order.items || []).map((item: any) => {
-        const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
-        return safeItem;
-      });
+      const customerOrder = stripCustomerFinancialFields(order);
+      customerOrder.items = (order.items || []).map((item: any) => stripCustomerFinancialFields(item));
       return res.json(visiblePi
         ? { ...customerOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
         : customerOrder);
