@@ -14,8 +14,6 @@ import {
   Layers, 
   MessageSquare, 
   Eye, 
-  Plus,
-  ClipboardList,
   ArrowUpRight, 
   TrendingUp, 
   Clock, 
@@ -50,13 +48,11 @@ import {
                                             
 interface AdminDashboardPageProps {
   setActiveTab: (tab: string) => void;
-  onOpenAddProduct: () => void;
   hideTopHeader?: boolean;
 }
 
 export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({ 
   setActiveTab,
-  onOpenAddProduct,
   hideTopHeader = false
 }) => {
   const { products, categories, enquiries, settings } = useCatalogue();
@@ -428,7 +424,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     .sort(sortByOldestFirst);
 
   return (
-    <div className="w-full min-w-0 space-y-8" id="admin-dashboard-page">
+    <div className="w-full min-w-0 space-y-4 sm:space-y-5" id="admin-dashboard-page">
       {/* The shared title and controls live in the sticky AdminLayout header. */}
       {!hideTopHeader && <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
         <div className="min-w-0">
@@ -473,22 +469,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           </button>
         </div>
       </div>}
-
-      {/* Focused admin shortcuts; main navigation remains in the sidebar. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onOpenAddProduct} className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 transition-colors">
-          <Plus className="w-3.5 h-3.5" /> New Product
-        </button>
-        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('open-custom-order-modal'))} className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100 transition-colors">
-          <Factory className="w-3.5 h-3.5" /> New Factory Order
-        </button>
-        <button type="button" onClick={() => setActiveTab('crm')} className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800 hover:bg-sky-100 transition-colors">
-          <Briefcase className="w-3.5 h-3.5" /> CRM & Customers
-        </button>
-        <button type="button" onClick={() => setActiveTab('order_requests')} className="inline-flex items-center gap-1.5 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 hover:bg-violet-100 transition-colors">
-          <ClipboardList className="w-3.5 h-3.5" /> Order Approvals
-        </button>
-      </div>
 
       {/* Keep operational feedback without the former database banner. */}
       <div className="space-y-2">
