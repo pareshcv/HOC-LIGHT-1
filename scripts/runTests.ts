@@ -520,7 +520,7 @@ const tests: Test[] = [
       const endpoint = `http://127.0.0.1:${address.port}/api/orders/order-cancel-1`;
       try {
         const repDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'member-token-sales-1-test' } });
-        assert.equal(repDelete.status, 409);
+        assert.equal(repDelete.status, 404, 'unrelated Sales Rep may not discover a cancelled order');
         assert.equal(db.orders.length, 1, 'sales roles cannot delete cancelled orders');
 
         const adminDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'admin_master_session' } });
