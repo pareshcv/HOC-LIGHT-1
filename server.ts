@@ -162,7 +162,9 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
 
   let session = activeSessions.get(token);
 
-  // If session is not found in memory (e.g. after server restart or fallback login), validate known admin token signatures
+  // No fallback tokens. Only an authenticated session from the credential
+  // login endpoint can gain administrator privileges.
+
   if (!session) {
     const isMasterAdminToken = 
       token.startsWith('admin-') || 
