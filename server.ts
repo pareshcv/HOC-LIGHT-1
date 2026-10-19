@@ -14,6 +14,7 @@ import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
 import { validateSceneImageDataUrl, hasEightValidSimulatorScenes } from './server/lightingSimulatorUtils';
+import { privateMediaOwners, canViewPrivateMedia, privateMediaFilename } from './server/privateMediaAccess';
 import { LIGHTING_SCENES } from './src/utils/lightingSimulator';
 import { 
   pullDatabaseFromFirestore, 
@@ -886,6 +887,42 @@ app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Respo
     return res.status(500).json({ error: 'Server error while processing brochure', details: err?.message });
   }
 });
+
+// F14: protect business uploads before Express static has a chance to serve
+// them. Public product/brochure files remain public. Same-origin HttpOnly media
+// cookie is issued by the CRM authentication middleware during API requests.
+const protectBusinessUpload = (req: Request, res: Response, next: NextFunction) => {
+  const filename = privateMediaFilename(req.path);
+  if (!filename) return res.status(400).end();
+  const db = getDatabase() as any;
+  const owners = privateMediaOwners(filename, db);
+  // Unknown files are not automatically marked private: legacy catalogue and
+  // uploaded product images must remain accessible on the public website.
+  if (!owners) {
+    if (/^(?:invoice|private-pi|internal-pi|stock-jv)[-_]/i.test(filename)) {
+      return res.status(403).end();
+    }
+    return next();
+  }
+  const cookie = String(req.headers.cookie || '').split(';').map(x => x.trim())
+    .find(x => x.startsWith('hoc_media_session='));
+  const raw = cookie ? cookie.substring('hoc_media_session='.length) : '';
+  let cookieToken = '';
+  try { cookieToken = decodeURIComponent(raw); } catch { cookieToken = ''; }
+  const authHeader = String(req.headers.authorization || '');
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : cookieToken;
+  const session = token ? activeSessions.get(token) : undefined;
+  const age = session ? Date.now() - Number(session.createdAt || 0) : Infinity;
+  if (!session || age < 0 || age >= 30 * 24 * 60 * 60 * 1000 ||
+      !canViewPrivateMedia(filename, db, session)) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(403).end();
+  }
+  res.setHeader('Cache-Control', 'private, no-store');
+  return next();
+};
+app.use('/uploads', protectBusinessUpload);
+app.use('/data/uploads', protectBusinessUpload);
 
 // Serve permanently stored uploaded product images from all candidate folders
 for (const dir of getAllCandidateUploadDirs()) {
