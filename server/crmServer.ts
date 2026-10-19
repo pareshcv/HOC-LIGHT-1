@@ -3213,6 +3213,25 @@ export function createCrmRouter(
     if (!id || typeof id !== 'string') {
       return res.status(400).json({ valid: false, reason: 'missing_id' });
     }
+    const authUser = (req as any).user;
+    const identityRole = String(authUser?.role || '').toUpperCase();
+    if (!authUser?.userId) return res.status(401).json({ valid: false, reason: 'login_required' });
+    // A role or ID supplied in the URL cannot authorize inspecting a different
+    // customer/member's session or profile. Admin retains its management role.
+    if (!['MAIN_ADMIN','ADMIN'].includes(identityRole)) {
+      const requestedCustomer = String(role || '').toLowerCase() === 'customer';
+      if ((identityRole === 'CUSTOMER') !== requestedCustomer) {
+        return res.status(403).json({ valid: false, reason: 'role_mismatch' });
+      }
+      const requestedId = String(id);
+      const self = String(authUser.userId);
+      const member = (db.members || []).find((m: any) => String(m.id) === self);
+      const rep = (db.salesReps || []).find((r: any) => String(r.id) === self);
+      const allowedIds = [self, String(member?.memberId || ''), String(rep?.employeeId || ''), String(rep?.mobile || '')];
+      if (!allowedIds.includes(requestedId)) {
+        return res.status(403).json({ valid: false, reason: 'identity_mismatch' });
+      }
+    }
 
     if (role === 'customer') {
       const customer = db.customers.find(c => c.id === id);
