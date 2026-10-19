@@ -1456,7 +1456,32 @@ export function createCrmRouter(
     if (!user && !isAuthEntry && !isPublicRead && !publicOtp && !publicLead) {
       return res.status(401).json({ error: 'Authentication required. Please log in.' });
     }
+    if (user && !['MAIN_ADMIN', 'ADMIN'].includes(role)) {
+      // Financial, credentials, destructive maintenance and site administration
+      // must not be callable by another department's valid session.
+      if ((path.startsWith('/accounting/') && role !== 'ACCOUNTING') ||
+          (path.startsWith('/members') && method !== 'GET') ||
+          (path.startsWith('/admin/') && !path.startsWith('/admin/alerts')) ||
+          (path === '/crm/clear-all-orders-enquiries') ||
+          (method !== 'GET' && path.startsWith('/sales-reps') && role !== 'SALES_HEAD' && role !== 'SALES_REPRESENTATIVE') ||
+          (method !== 'GET' && path.startsWith('/products/compatibility-') && !['SALES_HEAD', 'FACTORY_MANAGER'].includes(role))) {
+        return res.status(403).json({ error: 'This action requires the authorized department or administrator.' });
+      }
+    }
     if (role === 'CUSTOMER') {
+      // The customerId in a request body is untrusted. Own-account ownership
+      // always comes from the server session, not URL or browser state.
+      if (method === 'POST' && ['/orders', '/crm/enquiries', '/crm/custom-order'].includes(path)) {
+        req.body = { ...req.body, customerId: String(user.userId) };
+      }
+      const requestMatch = path.match(/^\/orders\/([^/]+)\/requests$/);
+      if (method === 'POST' && requestMatch) {
+        const db = ensureCrmDataInitialized(getDatabase());
+        const record = (db.orders || []).find(o => String(o.id) === requestMatch[1] || String(o.masterOrderId) === requestMatch[1]);
+        if (!record || String(record.customerId || '') !== String(user.userId)) {
+          return res.status(404).json({ error: 'Order not found.' });
+        }
+      }
       const customerView = method === 'GET' &&
         (path === '/orders' || /^\/orders\/[^/]+$/.test(path) ||
          path === '/crm/enquiries' || path === '/sales-reps' || path.startsWith('/sales-reps/validate-ref/') ||
@@ -1775,7 +1800,7 @@ export function createCrmRouter(
       createdAt: r.createdAt,
     });
     });
-    return res.json(viewer ? sanitized : sanitized.map(({ id, name, employeeId, mobile, whatsappNumber, city, status }) => ({ id, name, employeeId, mobile, whatsappNumber, city, status })));
+    return res.json(viewer && staffRole !== 'CUSTOMER' ? sanitized : sanitized.map(({ id, name, employeeId, mobile, whatsappNumber, city, status }) => ({ id, name, employeeId, mobile, whatsappNumber, city, status })));
   });
 
   // Admin: Create Sales Representative
@@ -3757,7 +3782,7 @@ export function createCrmRouter(
   });
 
   // Get Inquiries (Filtered by Role: Admin gets all, Rep gets assigned, Customer gets own)
-  router.get('/crm/enquiries', (req: Request, res: Response) => {
+  router.get('/crm/enquiries', requireRoles('customer', 'SALES_REPRESENTATIVE', 'SALES_HEAD', 'ACCOUNTING'), (req: Request, res: Response) => {
     const user = (req as any).user;
     if (!user) {
       return res.status(401).json({ error: 'Authentication required to access enquiries.' });
@@ -5989,12 +6014,18 @@ export function createCrmRouter(
   });
 
   // Approved PI WhatsApp Share Payload (Strictly Approved File + Exact Accounting Message)
-  router.get('/orders/:id/pi/share-data', (req: Request, res: Response) => {
+  router.get('/orders/:id/pi/share-data', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
+
+    const viewer = (req as any).user;
+    if (String(viewer?.role || '').toUpperCase() === 'SALES_REPRESENTATIVE' &&
+        String(order.salesRepId || '') !== String(viewer?.userId || '')) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
@@ -8162,7 +8193,7 @@ export function createCrmRouter(
   });
 
   // Admin: List Customers with Search & Rep Filter
-  router.get('/customers', (req: Request, res: Response) => {
+  router.get('/customers', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { search, salesRepId, status } = req.query;
 
