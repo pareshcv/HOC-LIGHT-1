@@ -9,7 +9,7 @@ import { initialProducts, initialCategories, initialSettings } from './src/data/
 import { initialCustomerReviews } from './src/data/reviewsData';
 import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
-import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, revokeStaffSessions, saveSessionsToDisk } from './server/crmServer';
+import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken, isHardenedSessionToken, isGlobalAccessLockActive, globalAccessLockDurationMs, revokeStaffSessions, saveSessionsToDisk } from './server/crmServer';
 import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
@@ -161,7 +161,7 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
   }
 
   // Accept only a session minted by a successful server-side login.
-  const session = activeSessions.get(token);
+  const session = isHardenedSessionToken(token) ? activeSessions.get(token) : undefined;
   const sessionAge = session ? Date.now() - Number(session.createdAt || 0) : -1;
   if (session && (sessionAge < 0 || sessionAge >= 30 * 24 * 60 * 60 * 1000)) {
     activeSessions.delete(token);
