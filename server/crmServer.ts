@@ -1401,6 +1401,13 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
     }
 
     (req as any).user = userPayload;
+    // Browser images and document previews cannot send Bearer headers. Issue
+    // an HttpOnly, same-site cookie for protected local media only. CRM mutations
+    // continue to require an explicit header token (no cookie authentication).
+    if (token) res.cookie('hoc_media_session', token, {
+      httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax',
+      path: '/', maxAge: 30 * 24 * 60 * 60 * 1000
+    });
     return next();
   }
 
