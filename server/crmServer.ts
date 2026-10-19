@@ -1494,14 +1494,47 @@ export function createCrmRouter(
       if (method === 'POST' && routePath === '/orders' && String(req.body?.customerId || '') !== userId) {
         return res.status(403).json({ error: 'CUSTOMER_ID_MISMATCH' });
       }
+      const requestMatch = method === 'POST' && routePath.match(/^\/orders\/([^/]+)\/requests$/);
+      if (requestMatch) {
+        const db = ensureCrmDataInitialized(getDatabase());
+        const ownedOrder = (db.orders || []).find(o =>
+          (String(o.id) === requestMatch[1] || String(o.masterOrderId) === requestMatch[1]) &&
+          String(o.customerId || '') === userId);
+        if (!ownedOrder) return res.status(404).json({ error: 'Order not found.' });
+      }
       return next();
     }
     if (!staff) return res.status(403).json({ error: 'FORBIDDEN' });
+    if (sales && role === 'SALES_REPRESENTATIVE') {
+      const matchOrder = routePath.match(/^\/orders\/([^/]+)(?:\/|$)/);
+      if (matchOrder && !['assignable-members', 'archived', 'master-tracking', 'requests', 'universal-search'].includes(matchOrder[1])) {
+        const db = ensureCrmDataInitialized(getDatabase());
+        const own = (db.orders || []).find(o =>
+          (String(o.id) === matchOrder[1] || String(o.masterOrderId) === matchOrder[1]) &&
+          String(o.salesRepId || '') === userId);
+        if (!own) return res.status(404).json({ error: 'Order not found.' });
+      }
+      const repDashboard = routePath.match(/^\/rep\/([^/]+)\/dashboard$/);
+      if (repDashboard && String(repDashboard[1]) !== userId) {
+        return res.status(403).json({ error: 'SALES_REP_SCOPE' });
+      }
+    }
+    if (!admin && (
+      (method !== 'GET' && /^\/sales-reps(?:\/|$)/.test(routePath)) ||
+      /^\/crm\/(?:enquiries\/export|clear-all-orders-enquiries)$/.test(routePath) ||
+      /^\/customers\/export$/.test(routePath) ||
+      /^\/audit-logs$|^\/crm\/audit-logs$/.test(routePath) ||
+      /^\/admin\/approval-requests$/.test(routePath) ||
+      (method !== 'GET' && /^\/orders\/requests\/[^/]+\/decision$/.test(routePath))
+    )) return res.status(403).json({ error: 'ADMIN_ONLY' });
     // Limit accounting, payroll, member and administrative account mutations.
     if (/^\/members(?:\/|$)/.test(routePath) ||
         /^\/admin\/history-cleaner\//.test(routePath) ||
         /^\/sales-reps\/(?:[^/]+(?:\/password)?)$/.test(routePath) && method !== 'GET') {
       if (!admin) return res.status(403).json({ error: 'ADMIN_ONLY' });
+    }
+    if (method === 'GET' && routePath === '/sales-head/dashboard' && !['SALES_HEAD'].includes(role)) {
+      return res.status(403).json({ error: 'SALES_HEAD_ONLY' });
     }
     if (method === 'GET' && routePath === '/orders/archived' && !admin) {
       return res.status(403).json({ error: 'ADMIN_ONLY' });
