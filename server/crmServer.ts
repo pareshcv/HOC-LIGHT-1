@@ -3737,7 +3737,7 @@ export function createCrmRouter(
     }
 
     // Restrict sales rep strictly to their assigned inquiries
-    if (user.role === 'SALES_REP') {
+    if (user.role === 'SALES_REPRESENTATIVE' || user.role === 'SALES_REP') {
       const repId = user.userId;
       const rep = db.salesReps.find(r => r.id === repId);
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
@@ -5413,6 +5413,8 @@ export function createCrmRouter(
       filtered = filtered.filter(o => !o.archivedAt);
     }
 
+    if (authRole === 'SALES_REPRESENTATIVE') filtered = filtered.filter(o => String(o.salesRepId || '') === String(authUser.userId));
+
     if (salesRepId) {
       const rep = db.salesReps.find(r => r.id === salesRepId);
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
@@ -5531,6 +5533,7 @@ export function createCrmRouter(
     }
 
     const authUser = (req as any).user;
+    if (String(authUser?.role || '').toUpperCase() === 'SALES_REPRESENTATIVE' && String(order.salesRepId || '') !== String(authUser.userId)) return res.status(404).json({ error: 'Order not found.' });
     if (String(authUser?.role || '').toUpperCase() === 'CUSTOMER') {
       if (order.customerId !== authUser.userId) return res.status(404).json({ error: 'Order not found.' });
       const customerFinancialMaster = db.settings?.customerFinancialDataEnabled !== false;
@@ -8115,11 +8118,12 @@ export function createCrmRouter(
   });
 
   // Admin: List Customers with Search & Rep Filter
-  router.get('/customers', (req: Request, res: Response) => {
+  router.get('/customers', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { search, salesRepId, status } = req.query;
 
     let list = [...db.customers];
+    if (String((req as any).user?.role || '').toUpperCase() === 'SALES_REPRESENTATIVE') list = list.filter(c => String(c.assignedSalesRepId || '') === String((req as any).user.userId));
 
     if (salesRepId) {
       list = list.filter(c => c.assignedSalesRepId === salesRepId);
@@ -8141,10 +8145,7 @@ export function createCrmRouter(
         c.referenceId.includes(q)
       );
     }
-    const sanitized = list.map(({ passwordHash: _, ...c }) => ({
-      ...c,
-      plainPassword: c.plainPassword || c.mobile
-    }));
+    const sanitized = list.map(c => sanitizeUser(c));
     return res.json(sanitized);
   });
   // Customer updates profile (or Sales Rep / Admin updates customer)
@@ -8407,7 +8408,7 @@ export function createCrmRouter(
   });
 
   // Export Inquiry Data as CSV
-  router.get('/crm/enquiries/export', (req: Request, res: Response) => {
+  router.get('/crm/enquiries/export', requireRoles('MAIN_ADMIN', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const headers = [
       'Inquiry ID', 'Date', 'Time', 'Customer Name', 'Shop Name', 'Customer Mobile',
@@ -9852,6 +9853,7 @@ export function createCrmRouter(
       const repFilter = String(req.query.rep || 'ALL');
 
       let allOrders = db.orders || [];
+      if (String((req as any).user?.role || '').toUpperCase() === 'SALES_REPRESENTATIVE') allOrders = allOrders.filter(o => String(o.salesRepId || '') === String((req as any).user.userId));
 
       if (query) {
         allOrders = allOrders.filter((ord: any) => {
