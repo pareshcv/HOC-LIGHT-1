@@ -7318,6 +7318,11 @@ export function createCrmRouter(
 
   // Accounting Stock Journal (JV) History
   router.get('/accounting/stock-jv-history', (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
     const db = ensureCrmDataInitialized(getDatabase());
     // Only return posted records (ignore any store keeper pending drafts)
     const validRecords = (db.stockJvRecords || []).filter(r => r.postedBy !== 'Store Keeper Pending');
@@ -7621,6 +7626,11 @@ export function createCrmRouter(
 
   // Get all modification and cancellation requests
   router.get('/orders/requests', (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
     const db = ensureCrmDataInitialized(getDatabase());
     const { status, type } = req.query;
 
@@ -9372,6 +9382,11 @@ export function createCrmRouter(
 
   // Stock General / Material Consumption Board
   router.get('/stock-general', (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
     const db = ensureCrmDataInitialized(getDatabase());
     const { masterOrderId } = req.query;
 
@@ -9387,6 +9402,11 @@ export function createCrmRouter(
   // MASTER ORDER TRACKING VIEW (ADMIN & ACCOUNTING)
   // ==========================================
   router.get('/orders/master-tracking', (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
     const db = ensureCrmDataInitialized(getDatabase());
 
     const trackingList = (db.orders || []).map((o: any) => {
