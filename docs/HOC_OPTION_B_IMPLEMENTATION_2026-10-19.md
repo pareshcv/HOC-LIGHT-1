@@ -39,3 +39,13 @@ Feature branch: `feature/workflow-option-b-2026-10-19`
 New endpoint scenario tests were added to `scripts/runTests.ts` for staff directory, assignment, archive/restore, customer archived history, customer financial staff-view denial, and delivery confirmation idempotency. Previous tests include F01–F18 prior baseline regressions. CI workflow `.github/workflows/option-b-regression.yml` requests TypeScript, integration/unit tests, lighting simulator tests and production bundle on PR. **These are not declared passed without actual GitHub Actions run results.**
 
 Before merge or live deployment: check CI, snapshot MySQL, validate all role dashboards + customer login + staff-only Inactivate All + old orders + approved PI sharing, and perform a controlled staging rollout. No live deployment has been attempted.
+
+## GitHub Actions verified results
+
+- Run: https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39212493247
+- Status: **SUCCESS** (all four steps passed)
+  - TypeScript `bun run lint`: passed
+  - Regression `bun run test`: passed
+  - Lighting `bun run test:lighting-simulator`: passed
+  - Bundle `bun run build`: passed
+- No real Hostinger/live-MySQL staging or browser E2E run is claimed. Existing customer privacy risk under F14 remains a release blocker, despite green CI.
