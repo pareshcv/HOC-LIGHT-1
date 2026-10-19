@@ -791,7 +791,26 @@ export interface OrderRecord {
   materialRequestedQty?: number;
   materialIssuedQty?: number;
   producedQty?: number;
+  /** Supervisor-observed quantity, informational only; existing billing/stock quantities remain issued-based. */
+  productionReportedQty?: number;
   totalDeliverableQty?: number;
+  /** Opt-in Option B read-only workflow context, not a factory status. */
+  orderEntrySource?: 'INQUIRY_CONVERSION' | 'DIRECT_FACTORY' | 'WON';
+  orderEntryAt?: string;
+  piReviewRecommendedAt?: string;
+  piReviewReason?: string;
+  responsibleMemberId?: string;
+  responsibleMemberName?: string;
+  responsibleDepartment?: string;
+  /** Non-destructive Admin archive; no change to orderStatus or factoryStage. */
+  archivedAt?: string;
+  archivedBy?: string;
+  archiveReason?: string;
+  /** Independent proof-of-delivery overlay, not a replacement for completed. */
+  deliveryStatus?: 'NOT_CONFIRMED' | 'IN_TRANSIT' | 'DELIVERED';
+  deliveredAt?: string;
+  deliveryConfirmedBy?: string;
+  deliveryProofUrl?: string;
   packingPhotoUrl?: string;
   packingPhotoUrls?: string[];
   parcelPhotoUrl?: string;
