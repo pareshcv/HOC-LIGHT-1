@@ -5497,6 +5497,92 @@ export function createCrmRouter(
     return res.json(filtered);
   });
 
+  router.get('/orders/master-tracking', (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+
+    const trackingList = (db.orders || []).map((o: any) => {
+      // Calculate SLA Due-date status:
+      // Day 1: Normal, Day 2: Priority, Day 3: Urgent, After 3 days: Delayed
+      const placedTime = new Date(o.createdAt || o.date).getTime();
+      const elapsedHours = (Date.now() - placedTime) / (1000 * 60 * 60);
+
+      let slaStatus: 'NORMAL' | 'PRIORITY' | 'URGENT' | 'DELAYED' = 'NORMAL';
+      if (elapsedHours > 72) {
+        slaStatus = 'DELAYED';
+      } else if (elapsedHours > 48) {
+        slaStatus = 'URGENT';
+      } else if (elapsedHours > 24) {
+        slaStatus = 'PRIORITY';
+      }
+
+      const totalOrderedQty = (o.items || []).reduce((sum: number, it: any) => {
+        const q = parseInt(String(it.quantity).replace(/[^0-9]/g, '')) || 0;
+        return sum + q;
+      }, 0);
+
+      const approvedPi = o.currentApprovedPi || (o.piRevisions && o.piRevisions[o.piRevisions.length - 1]);
+      const biltyPhoto = (o.factoryPhotos || []).find((p: any) => p.stage === 'BILTY');
+
+      return {
+        masterOrderId: o.masterOrderId || o.id,
+        orderId: o.id,
+        customerName: o.customerName,
+        customerShopName: o.customerShopName || o.shopName,
+        salesRepName: o.salesRepName,
+        orderType: o.orderType || 'FINISHED',
+        products: (o.items || []).map((it: any) => `${it.modelNumber} (${it.productName})`).join(', '),
+        orderedQuantity: totalOrderedQty,
+        currentStage: o.factoryStage || 'order_confirmed',
+        orderStatus: o.orderStatus,
+        dueDate: o.dueDate || new Date(placedTime + 3 * 86400000).toISOString(),
+        slaStatus,
+        isHold: Boolean(o.isHold),
+        holdReason: o.holdReason,
+        piStatus: o.piRequired ? (o.piStatus || 'PI_PENDING') : 'PI_NOT_REQUIRED',
+        hasApprovedPi: Boolean(approvedPi && (approvedPi.isCurrentApproved || approvedPi.verified)),
+        piFileUrl: approvedPi ? approvedPi.piFileUrl : undefined,
+        materialStatus: o.materialStatus || 'PENDING',
+        hasBilty: Boolean(biltyPhoto),
+        biltyUrl: biltyPhoto ? biltyPhoto.photoUrl : undefined,
+        billingStatus: o.billingStatus || 'NOT_TRIGGERED',
+        invoiceNumber: o.invoiceNumber,
+        invoiceAmount: o.invoiceAmount,
+        invoicePdfUrl: o.invoicePdfUrl,
+        deliveryPartsCount: (o.deliveryParts || []).length,
+        modificationStatus: (o.modificationRequests || []).length > 0 ? o.modificationRequests[0].status : 'NONE',
+        cancellationStatus: o.cancellationStatus || 'NONE',
+        createdAt: o.createdAt || o.date
+      };
+    });
+
+    return res.json(trackingList);
+  });
+
+  router.get('/orders/requests', (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { status, type } = req.query;
+
+    let requests = [...(db.orderRequests || [])];
+    if (status && typeof status === 'string') {
+      requests = requests.filter(r => r.status.toUpperCase() === status.toUpperCase());
+    }
+    if (type && typeof type === 'string') {
+      requests = requests.filter(r => r.requestType.toUpperCase() === type.toUpperCase());
+    }
+
+    return res.json(requests);
+  });
+
   // Get Single Order with Full Audit Trail & Details
   router.get('/orders/:id', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -7630,25 +7716,7 @@ export function createCrmRouter(
   });
 
   // Get all modification and cancellation requests
-  router.get('/orders/requests', (req: Request, res: Response) => {
-    // F14: a signed-in customer must not view staff financial/audit queues.
-    // Staff response shape and customer-owned /orders projections stay unchanged.
-    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
-      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
-    }
-    const db = ensureCrmDataInitialized(getDatabase());
-    const { status, type } = req.query;
 
-    let requests = [...(db.orderRequests || [])];
-    if (status && typeof status === 'string') {
-      requests = requests.filter(r => r.status.toUpperCase() === status.toUpperCase());
-    }
-    if (type && typeof type === 'string') {
-      requests = requests.filter(r => r.requestType.toUpperCase() === type.toUpperCase());
-    }
-
-    return res.json(requests);
-  });
 
   // ==========================================
   // MEMBERS & ROLES MANAGEMENT
@@ -9406,71 +9474,7 @@ export function createCrmRouter(
   // ==========================================
   // MASTER ORDER TRACKING VIEW (ADMIN & ACCOUNTING)
   // ==========================================
-  router.get('/orders/master-tracking', (req: Request, res: Response) => {
-    // F14: a signed-in customer must not view staff financial/audit queues.
-    // Staff response shape and customer-owned /orders projections stay unchanged.
-    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
-      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
-    }
-    const db = ensureCrmDataInitialized(getDatabase());
 
-    const trackingList = (db.orders || []).map((o: any) => {
-      // Calculate SLA Due-date status:
-      // Day 1: Normal, Day 2: Priority, Day 3: Urgent, After 3 days: Delayed
-      const placedTime = new Date(o.createdAt || o.date).getTime();
-      const elapsedHours = (Date.now() - placedTime) / (1000 * 60 * 60);
-
-      let slaStatus: 'NORMAL' | 'PRIORITY' | 'URGENT' | 'DELAYED' = 'NORMAL';
-      if (elapsedHours > 72) {
-        slaStatus = 'DELAYED';
-      } else if (elapsedHours > 48) {
-        slaStatus = 'URGENT';
-      } else if (elapsedHours > 24) {
-        slaStatus = 'PRIORITY';
-      }
-
-      const totalOrderedQty = (o.items || []).reduce((sum: number, it: any) => {
-        const q = parseInt(String(it.quantity).replace(/[^0-9]/g, '')) || 0;
-        return sum + q;
-      }, 0);
-
-      const approvedPi = o.currentApprovedPi || (o.piRevisions && o.piRevisions[o.piRevisions.length - 1]);
-      const biltyPhoto = (o.factoryPhotos || []).find((p: any) => p.stage === 'BILTY');
-
-      return {
-        masterOrderId: o.masterOrderId || o.id,
-        orderId: o.id,
-        customerName: o.customerName,
-        customerShopName: o.customerShopName || o.shopName,
-        salesRepName: o.salesRepName,
-        orderType: o.orderType || 'FINISHED',
-        products: (o.items || []).map((it: any) => `${it.modelNumber} (${it.productName})`).join(', '),
-        orderedQuantity: totalOrderedQty,
-        currentStage: o.factoryStage || 'order_confirmed',
-        orderStatus: o.orderStatus,
-        dueDate: o.dueDate || new Date(placedTime + 3 * 86400000).toISOString(),
-        slaStatus,
-        isHold: Boolean(o.isHold),
-        holdReason: o.holdReason,
-        piStatus: o.piRequired ? (o.piStatus || 'PI_PENDING') : 'PI_NOT_REQUIRED',
-        hasApprovedPi: Boolean(approvedPi && (approvedPi.isCurrentApproved || approvedPi.verified)),
-        piFileUrl: approvedPi ? approvedPi.piFileUrl : undefined,
-        materialStatus: o.materialStatus || 'PENDING',
-        hasBilty: Boolean(biltyPhoto),
-        biltyUrl: biltyPhoto ? biltyPhoto.photoUrl : undefined,
-        billingStatus: o.billingStatus || 'NOT_TRIGGERED',
-        invoiceNumber: o.invoiceNumber,
-        invoiceAmount: o.invoiceAmount,
-        invoicePdfUrl: o.invoicePdfUrl,
-        deliveryPartsCount: (o.deliveryParts || []).length,
-        modificationStatus: (o.modificationRequests || []).length > 0 ? o.modificationRequests[0].status : 'NONE',
-        cancellationStatus: o.cancellationStatus || 'NONE',
-        createdAt: o.createdAt || o.date
-      };
-    });
-
-    return res.json(trackingList);
-  });
 
   // Dedicated upload for PI and Invoices (PDF/Image)
   router.post('/upload/pi-document', (req: Request, res: Response) => {
