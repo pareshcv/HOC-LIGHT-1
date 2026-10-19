@@ -365,7 +365,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
 
   // Unified Member Login (Auto detects role across MAIN_ADMIN, SALES_REPRESENTATIVE, FACTORY_MANAGER, etc.)
   const loginMember = async (identifier: string, password: string) => {
-    setLoading(true);
+    // AuthPortal owns submit loading; global loading would unmount it and lose the error dialog.
     try {
       const res = await fetch('/api/auth/member-login', {
         method: 'POST',
@@ -373,11 +373,9 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         body: JSON.stringify({ identifier, password })
       });
       if (res.status === 204) {
-        setLoading(false);
         return { success: false, error: INVALID_LOGIN_MESSAGE };
       }
       const resData = await res.json();
-      setLoading(false);
 
       if (!res.ok || !resData.success) {
         return { success: false, error: INVALID_LOGIN_MESSAGE };
@@ -488,7 +486,6 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       setIsAuthModalOpen(false);
       return { success: true, role: mRole, member, customer: resData.customer };
     } catch (err: any) {
-      setLoading(false);
       return { success: false, error: INVALID_LOGIN_MESSAGE };
     }
   };
