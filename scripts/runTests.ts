@@ -107,6 +107,62 @@ const tests: Test[] = [
         assert.equal(custom.status, 201);
         assert(db.notifications.some((n: any) => n.recipientId === 'rep-work' && n.enquiryId), 'custom inquiry must notify assigned representative');
 
+        db.orders.push({
+          id: 'order-stock', masterOrderId: 'order-stock',
+          orderStatus: 'pending', factoryStage: 'order_confirmed', factoryDivision: 'PRODUCTION_LINE',
+          customerShopName: 'Stock Test', items: [{ id: 'stock-item', productName: 'Light', modelNumber: 'LED', quantity: 6 }],
+          totalOrderedQty: 6, orderAuditTrail: []
+        } as any);
+        const stockCheck = await post('/orders/order-stock/production-stock-check', { readyStockQty: 0, manufacturingQty: 6, updatedBy: 'Production' });
+        assert.equal(stockCheck.status, 200);
+        assert(db.notifications.some((n: any) => n.recipientId === 'store-work' && n.masterOrderId === 'order-stock'),
+          'production stock check must notify Store');
+
+        db.orders.push({
+          id: 'order-skd', masterOrderId: 'order-skd', orderStatus: 'pending',
+          factoryStage: 'material_skd', factoryDivision: 'RAW_MATERIAL', orderSource: 'DIRECT_SKD',
+          customerShopName: 'SKD Test',
+          items: [{ id: 'skd-item', productName: 'SKD Housing', modelNumber: 'SKD', quantity: 4 }], orderAuditTrail: []
+        } as any);
+        const skdIssued = await post('/orders/order-skd/store-issue-material', {
+          issueType: 'FULL', issuedQuantity: 4, photoUrl: 'https://example.test/material.jpg', updatedBy: 'Store'
+        });
+        assert.equal(skdIssued.status, 200);
+        assert(db.notifications.some((n: any) => n.recipientId === 'acct-work' && n.masterOrderId === 'order-skd' && n.type === 'billing'),
+          'direct SKD issue must notify Accounting of billing');
+
+        db.orders.push({
+          id: 'order-reported', masterOrderId: 'order-reported', orderStatus: 'pending',
+          factoryStage: 'in_production', factoryDivision: 'PRODUCTION_LINE',
+          materialIssuedQty: 3, readyStockQty: 1, toManufactureQty: 3,
+          customerShopName: 'Production Test',
+          items: [{ id: 'reported-item', productName: 'Lamp', modelNumber: 'LED', quantity: 3, issuedQuantity: 3 }],
+          orderAuditTrail: []
+        } as any);
+        const productionDone = await post('/orders/order-reported/production-complete', { producedQuantity: 2, updatedBy: 'Production' });
+        assert.equal(productionDone.status, 200);
+        const reported = db.orders.find((o: any) => o.id === 'order-reported');
+        assert.equal(reported.producedQty, 3, 'legacy deliverable math must still use issued quantity');
+        assert.equal(reported.productionReportedQty, 2, 'separately preserve actual quantity submitted by production');
+
+        db.orders.push({
+          id: 'order-edit', masterOrderId: 'order-edit', orderStatus: 'pending',
+          factoryStage: 'in_production', factoryDivision: 'PRODUCTION_LINE',
+          stockJournalStatus: 'PENDING', billingStatus: 'BILLING_PENDING',
+          customerShopName: 'Edited Test',
+          items: [{ id: 'edit-item', productName: 'Lamp', modelNumber: 'LED', quantity: 6 }],
+          orderAuditTrail: []
+        } as any);
+        const editOrder = await fetch(base + '/admin/orders/order-edit/modify-items', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' },
+          body: JSON.stringify({ items: [{ id: 'edit-item', productName: 'Lamp', modelNumber: 'LED', quantity: 5 }], updatedBy: 'Main Admin' })
+        });
+        assert.equal(editOrder.status, 200);
+        assert(db.notifications.some((n: any) => n.recipientId === 'prod-work' && n.masterOrderId === 'order-edit'),
+          'item edit must be retained in Production notification history');
+        assert(db.notifications.some((n: any) => n.recipientId === 'acct-work' && n.masterOrderId === 'order-edit'),
+          'active Accounting queue must receive order edit notice');
+
         const accept = await post('/orders/order-work/production-accept-material', { updatedBy: 'Production' });
         assert.equal(accept.status, 200);
         const request = db.materialRequests.find((r: any) => r.id === 'mat-work');
