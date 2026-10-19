@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import assert from 'assert/strict';
 import express from 'express';
-import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive } from '../server/crmServer';
+import { activeSessions, registerSession, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive } from '../server/crmServer';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
@@ -627,6 +627,11 @@ const tests: Test[] = [
 ];
 
 async function runAllTests() {
+  // Legacy tests use synthetic tokens. They must be explicitly registered;
+  // prefix-shaped strings are no longer accepted as authentication.
+  registerSession('admin_master_session', 'member-admin-1', 'MAIN_ADMIN', 'Main Admin', 'admin');
+  registerSession('cust-token-b-customer-12345', 'b-customer', 'customer', 'Test Customer', 'b-customer');
+  registerSession('member-token-sales-1-test', 'sales-1', 'SALES_REPRESENTATIVE', 'Test Rep', 'sales-1');
   console.log('\nHOC Lighting isolated regression suite\n');
   let passed = 0;
   const failures: string[] = [];
