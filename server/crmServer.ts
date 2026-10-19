@@ -1778,8 +1778,10 @@ export function createCrmRouter(
   // Get active sales reps (public list for reference directory / validation)
   router.get('/sales-reps', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const includeInactive = req.query.all === 'true' || req.query.forAdmin === 'true';
-    const forAdmin = req.query.forAdmin === 'true';
+    const role = String((req as any).user?.role || '').toUpperCase();
+    const staff = ['MAIN_ADMIN','ADMIN','SALES_HEAD','SALES_REPRESENTATIVE','FACTORY_MANAGER','STORE_KEEPER_WAREHOUSE','PRODUCTION_TEAM','ACCOUNTING'].includes(role);
+    const includeInactive = staff && (req.query.all === 'true' || req.query.forAdmin === 'true');
+    const forAdmin = (role === 'MAIN_ADMIN' || role === 'ADMIN') && req.query.forAdmin === 'true';
     const reps = includeInactive 
       ? db.salesReps 
       : db.salesReps.filter(r => r.status === 'active');
@@ -1801,7 +1803,6 @@ export function createCrmRouter(
       monthlyOrderTarget: member?.monthlyOrderTarget ?? r.monthlyOrderTarget ?? 20,
       monthlyAmountTarget: member?.monthlyAmountTarget ?? r.monthlyAmountTarget ?? 500000,
       role: member?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE',
-      plainPassword: r.plainPassword || 'rep123',
       createdAt: r.createdAt,
     });
     });
@@ -3805,7 +3806,7 @@ export function createCrmRouter(
     }
 
     // Restrict sales rep strictly to their assigned inquiries
-    if (user.role === 'SALES_REP') {
+    if (user.role === 'SALES_REP' || user.role === 'SALES_REPRESENTATIVE') {
       const repId = user.userId;
       const rep = db.salesReps.find(r => r.id === repId);
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
@@ -5475,6 +5476,8 @@ export function createCrmRouter(
     if (authRole === 'CUSTOMER') {
       // Archived orders remain visible in a customer's own history.
       filtered = filtered.filter(o => o.customerId === authUser.userId);
+    } else if (authRole === 'SALES_REPRESENTATIVE') {
+      filtered = filtered.filter(o => String(o.salesRepId || '') === String(authUser.userId) && !o.archivedAt);
     } else {
       // Archives are hidden from active staff queues; Admin can view/restore
       // them through /orders/archived. Old orders without this field unchanged.
@@ -5599,6 +5602,8 @@ export function createCrmRouter(
     }
 
     const authUser = (req as any).user;
+    if (String(authUser?.role || '').toUpperCase() === 'SALES_REPRESENTATIVE' &&
+        String(order.salesRepId || '') !== String(authUser.userId)) return res.status(404).json({ error: 'Order not found.' });
     if (String(authUser?.role || '').toUpperCase() === 'CUSTOMER') {
       if (order.customerId !== authUser.userId) return res.status(404).json({ error: 'Order not found.' });
       const customerFinancialMaster = db.settings?.customerFinancialDataEnabled !== false;
@@ -8188,8 +8193,12 @@ export function createCrmRouter(
     const db = ensureCrmDataInitialized(getDatabase());
     const { search, salesRepId, status } = req.query;
 
+    const identity = (req as any).user;
+    const role = String(identity?.role || '').toUpperCase();
     let list = [...db.customers];
-
+    if (role === 'SALES_REPRESENTATIVE') {
+      list = list.filter(c => String(c.assignedSalesRepId || '') === String(identity.userId));
+    }
     if (salesRepId) {
       list = list.filter(c => c.assignedSalesRepId === salesRepId);
     }
@@ -8210,10 +8219,7 @@ export function createCrmRouter(
         c.referenceId.includes(q)
       );
     }
-    const sanitized = list.map(({ passwordHash: _, ...c }) => ({
-      ...c,
-      plainPassword: c.plainPassword || c.mobile
-    }));
+    const sanitized = list.map((c: any) => sanitizeUser(c));
     return res.json(sanitized);
   });
   // Customer updates profile (or Sales Rep / Admin updates customer)
@@ -8274,12 +8280,13 @@ export function createCrmRouter(
     if (req.body.photoUrl !== undefined) customer.photoUrl = req.body.photoUrl ? String(req.body.photoUrl).trim() : undefined;
     if (req.body.shopLogoUrl !== undefined) customer.shopLogoUrl = req.body.shopLogoUrl ? String(req.body.shopLogoUrl).trim() : undefined;
     if (req.body.avatarUrl !== undefined) customer.avatarUrl = req.body.avatarUrl ? String(req.body.avatarUrl).trim() : undefined;
-    if (status && (status === 'active' || status === 'inactive')) {
+    const isSelfCustomer = String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER';
+    if (!isSelfCustomer && status && (status === 'active' || status === 'inactive')) {
       customer.status = status;
     }
 
     const { password } = req.body;
-    if (password !== undefined && String(password).trim().length > 0) {
+    if (!isSelfCustomer && password !== undefined && String(password).trim().length > 0) {
       const finalPass = String(password).trim();
       customer.passwordHash = hashPassword(finalPass);
       customer.plainPassword = finalPass;
@@ -8290,8 +8297,7 @@ export function createCrmRouter(
     logAudit(db, actor, actorRole, 'ADMIN_ACTION', `Customer ${customer.fullName} (${customer.shopName}) details updated [Status: ${customer.status}]`, getClientIp(req));
     saveDatabase(db);
 
-    const { passwordHash: _, ...safe } = customer;
-    return res.json({ success: true, customer: safe });
+    return res.json({ success: true, customer: sanitizeUser(customer) });
   });
 
   // Admin: Reassign Customer to a Different Sales Representative
