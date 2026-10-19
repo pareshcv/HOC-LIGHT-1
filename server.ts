@@ -11,6 +11,7 @@ import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } fro
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
 import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, revokeStaffSessions, saveSessionsToDisk } from './server/crmServer';
 import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
+import { isPublicCatalogueUpload, mayReadLocalUpload } from './server/privateMediaAccess';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
 import { validateSceneImageDataUrl, hasEightValidSimulatorScenes } from './server/lightingSimulatorUtils';
@@ -899,14 +900,52 @@ app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Respo
   }
 });
 
+// Security F14: distinguish genuinely public catalogue images from uploads
+// containing invoices, PI files and private order-stage photos. Browser image
+// requests use a server-set HttpOnly session cookie; no token in the URL.
+const privateUploadGate = (req: Request, res: Response, next: NextFunction) => {
+  let filename = '';
+  try { filename = decodeURIComponent(req.path).split('/').pop() || ''; }
+  catch { return res.status(400).end(); }
+  if (!filename || filename.startsWith('.') || filename.includes('/') || filename.includes('\\')) {
+    return res.status(403).end();
+  }
+  const db = getDatabase() as any;
+  if (isPublicCatalogueUpload(filename, db)) return next();
+  const cookieValue = (req.headers.cookie || '').split(';').map(v => v.trim())
+    .find(v => v.startsWith('hoc_session='))?.slice('hoc_session='.length) || '';
+  const authorization = String(req.headers.authorization || '');
+  const sessionToken = authorization.startsWith('Bearer ') ? authorization.slice(7).trim()
+    : (req.headers['x-auth-token'] as string || cookieValue);
+  const session = sessionToken ? activeSessions.get(sessionToken) : undefined;
+  const maxAge = 30 * 24 * 60 * 60 * 1000;
+  if (!session || Date.now() - session.createdAt > maxAge) return res.status(401).end();
+  const role = String(session.role || '').toUpperCase();
+  if (role === 'CUSTOMER' && (db.customers || []).find((c: any) => String(c.id) === String(session.userId))?.status === 'inactive') {
+    return res.status(403).end();
+  }
+  if (role !== 'CUSTOMER' && role !== 'MAIN_ADMIN' && (db.members || []).find((m: any) => String(m.id) === String(session.userId))?.status === 'inactive') {
+    return res.status(403).end();
+  }
+  if (!mayReadLocalUpload(filename, db, { userId: String(session.userId), role })) return res.status(403).end();
+  res.setHeader('Cache-Control', 'private, no-store');
+  return next();
+};
+app.use('/uploads', privateUploadGate);
+app.use('/data/uploads', privateUploadGate);
+
 // Serve permanently stored uploaded product images from all candidate folders
 for (const dir of getAllCandidateUploadDirs()) {
   try {
     if (!fs.existsSync(dir)) {
       try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
     }
-    app.use('/uploads', express.static(dir, { maxAge: '30d', immutable: true }));
-    app.use('/data/uploads', express.static(dir, { maxAge: '30d', immutable: true }));
+    app.use('/uploads', express.static(dir, { maxAge: '30d', immutable: true,
+      setHeaders: (response, filename) => { if (!isPublicCatalogueUpload(path.basename(filename), getDatabase() as any)) response.setHeader('Cache-Control', 'private, no-store'); }
+    }));
+    app.use('/data/uploads', express.static(dir, { maxAge: '30d', immutable: true,
+      setHeaders: (response, filename) => { if (!isPublicCatalogueUpload(path.basename(filename), getDatabase() as any)) response.setHeader('Cache-Control', 'private, no-store'); }
+    }));
   } catch (e) {}
 }
 
