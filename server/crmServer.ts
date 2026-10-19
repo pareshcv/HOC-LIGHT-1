@@ -40,7 +40,7 @@ import {
 import { normalizeOrderSuggestionType } from './orderItemSuggestionUtils';
 import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
-import { sanitizeCustomerOrderNestedFinancials } from './customerOrderSanitizer';
+import { sanitizeCustomerOrderNestedFinancials, sanitizeOperationalOrderFinancials } from './customerOrderSanitizer';
 
 export interface AppNotificationRecord {
   id: string;
@@ -5606,6 +5606,7 @@ export function createCrmRouter(
       });
       return res.json(sanitized);
     }
+    if (['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)) return res.json(filtered.map(o => sanitizeOperationalOrderFinancials(o)));
     return res.json(filtered);
   });
 
@@ -5712,6 +5713,9 @@ export function createCrmRouter(
         : safeOrder);
     }
 
+    if (['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(String(authUser?.role || '').toUpperCase())) {
+      return res.json(sanitizeOperationalOrderFinancials(order));
+    }
     return res.json(order);
   });
 
@@ -10067,9 +10071,13 @@ export function createCrmRouter(
         allOrders = allOrders.filter((ord: any) => ord.salesRepId === repFilter || ord.salesRepName === repFilter);
       }
 
+      const identity = (req as any).user;
+      const role = String(identity?.role || '').toUpperCase();
+      if (role === 'SALES_REPRESENTATIVE') allOrders = allOrders.filter((o: any) => String(o.salesRepId || '') === String(identity.userId));
+      allOrders = allOrders.filter((o: any) => !o.archivedAt);
       return res.json({
         totalMatches: allOrders.length,
-        orders: allOrders
+        orders: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(role) ? allOrders.map((o: any) => sanitizeOperationalOrderFinancials(o)) : allOrders
       });
     } catch (error: any) {
       console.error('[API Error] /orders/universal-search failed:', error);
