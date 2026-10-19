@@ -1497,6 +1497,77 @@ export function createCrmRouter(
     });
     db.notifications = db.notifications.slice(0, 5000);
   };
+  // Customer-request cancellation uses the same department/owner delivery
+  // contract as the operational approval path, without notifying every user.
+  const notifyCustomerRequestCancellation = (
+    db: ExtendedDatabase, order: OrderRecord, previousStage: string,
+    previousDivision: string, reason: string, adminNotes: string
+  ) => {
+    const stage = previousStage.toLowerCase();
+    const division = previousDivision.toUpperCase();
+    const activeRoles = new Set<string>();
+    if (division === 'RAW_MATERIAL' ||
+        ['material_skd', 'material_requested', 'material_request', 'material_pending', 'awaiting_store_issue', 'store_issue'].includes(stage) ||
+        ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED'].includes(String(order.materialStatus || '').toUpperCase())) activeRoles.add('STORE_KEEPER_WAREHOUSE');
+    if (division === 'PRODUCTION_LINE' ||
+        ['in_production', 'production', 'qc', 'qc_inspection', 'packing', 'packed', 'parcel_packed', 'dispatch'].includes(stage)) activeRoles.add('PRODUCTION_TEAM');
+    if (String(order.stockJournalStatus || '').toUpperCase() === 'PENDING' ||
+        String(order.billingStatus || '').toUpperCase() === 'BILLING_PENDING' ||
+        (Boolean(order.piRequired) && ['PI_PENDING', 'PI_CREATED', 'PI_VERIFICATION_PENDING', 'PI_REVISION_REQUIRED'].includes(String(order.piStatus || '').toUpperCase())) ||
+        ['billing', 'stock_journal', 'stock_general'].includes(stage)) activeRoles.add('ACCOUNTING');
+    if (['new_order', 'order_confirmed'].includes(stage)) activeRoles.add('FACTORY_MANAGER');
+
+    const roleNames: Record<string, string> = {
+      FACTORY_MANAGER: 'Factory Operations',
+      PRODUCTION_TEAM: 'Production Line',
+      STORE_KEEPER_WAREHOUSE: 'Store / Raw Material',
+      ACCOUNTING: 'Accounting (PI / Stock Journal / Billing)'
+    };
+    const users = new Map<string, string>();
+    for (const member of db.members || []) {
+      if (member.status !== 'inactive' && activeRoles.has(String(member.role || '').toUpperCase()) && member.id !== 'member-admin-1') {
+        users.set(String(member.id), member.role);
+      }
+    }
+    if (order.salesRepId) users.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
+    if (users.size === 0) return;
+
+    const id = order.masterOrderId || order.id;
+    const customer = order.customerShopName || order.customerName || 'Customer';
+    const details = [
+      `Customer: ${customer}${order.customerName ? ` · ${order.customerName}` : ''}`,
+      `Order items: ${(order.items || []).map((item: any) => `${item.productName || item.modelNumber || item.itemName || 'Item'} · ${item.quantity || 0} ${item.unit || 'pcs'}`).join('; ') || 'No item details recorded'}`,
+      `Active departments at cancellation: ${Array.from(activeRoles).map(role => roleNames[role] || role).join(', ')}`,
+      `Reason: ${reason || 'Cancellation approved by Admin'}`,
+      `Admin note: ${adminNotes || 'Approved'}`,
+      'This order is terminal. Do not produce, issue material, bill, dispatch, edit, or forward it.'
+    ];
+    if (!db.settings) db.settings = {} as any;
+    if (!Array.isArray(db.settings.dashboardAlerts)) db.settings.dashboardAlerts = [];
+    db.settings.dashboardAlerts.unshift({
+      id: `alert-cancel-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      eventType: 'ORDER_CANCELLED',
+      orderId: id, masterOrderId: id,
+      customerShopName: customer, customerName: order.customerName || '',
+      message: `Order #${id} for ${customer} was cancelled by Admin.`,
+      details, division: 'BOTH',
+      targetDepartment: Array.from(activeRoles).map(role => roleNames[role] || role).join(', '),
+      activeDepartments: Array.from(activeRoles),
+      targetStage: stage, targetDivision: division,
+      recipientIds: Array.from(users.keys()),
+      colorVariant: 'cancellation',
+      createdAt: new Date().toISOString(), acknowledgedBy: []
+    });
+    for (const [recipientId, recipientRole] of users) {
+      addUserNotification(db, recipientId, recipientRole, `Order cancelled · #${id}`, details.join('\n'), {
+        type: 'cancellation', masterOrderId: id, customerShopName: customer,
+        customerName: order.customerName || '', details,
+        requiresAcknowledgement: false, colorVariant: 'cancellation',
+        targetStage: stage, targetDivision: division
+      });
+    }
+  };
+
   // Terminal-state check shared by order routes and alternate accounting/store URLs.
   const isTerminalCancelledOrder = (order: any): boolean => {
     if (!order) return false;
@@ -7266,6 +7337,9 @@ export function createCrmRouter(
     if (!order) {
       return res.status(404).json({ error: 'Associated Master Order not found.' });
     }
+    // Capture the department position before cancellation makes it terminal.
+    const previousStage = String(order.factoryStage || '');
+    const previousDivision = String(order.factoryDivision || '');
 
     request.status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
     request.adminDecisionBy = adminName || 'Super Admin';
@@ -7289,6 +7363,7 @@ export function createCrmRouter(
         order.factoryStage = 'cancelled';
         order.cancellationStatus = 'APPROVED';
         (db.materialRequests || []).filter((r: any) => r.masterOrderId === (order.masterOrderId || order.id) && r.status !== 'ISSUED' && r.status !== 'COMPLETED').forEach((r: any) => { r.status = 'CANCELLED'; });
+        notifyCustomerRequestCancellation(db, order, previousStage, previousDivision, request.reason, adminNotes || '');
       } else if (request.requestType === 'MODIFICATION') {
         // Apply changes
         if (request.requestedData?.totalQuantity) {
