@@ -899,7 +899,7 @@ const protectBusinessUpload = (req: Request, res: Response, next: NextFunction) 
   // Unknown files are not automatically marked private: legacy catalogue and
   // uploaded product images must remain accessible on the public website.
   if (!owners) {
-    if (/^(?:invoice|private-pi|internal-pi|stock-jv)[-_]/i.test(filename)) {
+    if (/^(?:invoice|bill|pi|private-pi|internal-pi|stock-jv)[-_]/i.test(filename)) {
       return res.status(403).end();
     }
     return next();
