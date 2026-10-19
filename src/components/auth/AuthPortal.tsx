@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../logos/DynamicBrandLogo';
@@ -47,6 +47,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
   );
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const loginPasswordRef = useRef<HTMLInputElement>(null);
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState('');
@@ -309,6 +310,13 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                       required
                       autoComplete="off"
                       placeholder="Enter User ID or Mobile"
+                      enterKeyHint="next"
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                          event.preventDefault();
+                          loginPasswordRef.current?.focus();
+                        }
+                      }}
                       value={loginIdentifier}
                       onChange={(e) => setLoginIdentifier(e.target.value)}
                       className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all shadow-xs"
@@ -338,6 +346,8 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                   <div className="relative">
                     <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
+                      ref={loginPasswordRef}
+                      enterKeyHint="go"
                       type={showPassword ? 'text' : 'password'}
                       required
                       autoComplete="new-password"
