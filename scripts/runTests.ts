@@ -17,6 +17,19 @@ import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostin
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
 
 type Test = { name: string; run: () => void | Promise<void> };
+// Test fixtures create an actual registry entry; a guessed token string alone
+// must never confer privileges after F14's authentication hardening.
+const f14AdminToken = 'test-admin-token-' + process.pid + '-' + Date.now();
+const f14CustomerToken = 'test-customer-token-' + process.pid + '-' + Date.now();
+activeSessions.set(f14AdminToken, {
+  token: f14AdminToken, userId: 'member-admin-1', role: 'MAIN_ADMIN',
+  name: 'Test Administrator', identifier: 'admin', createdAt: Date.now()
+});
+activeSessions.set(f14CustomerToken, {
+  token: f14CustomerToken, userId: 'b-customer', role: 'customer',
+  name: 'Test Customer', identifier: 'b-customer', createdAt: Date.now()
+});
+
 const tests: Test[] = [
   {
     name: 'Option B preserves historical stages while supporting optional staff, archive and delivery metadata',
@@ -53,7 +66,7 @@ const tests: Test[] = [
       const address = server.address();
       assert(address && typeof address === 'object');
       const base = 'http://127.0.0.1:' + address.port + '/api';
-      const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' };
+      const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ${f14AdminToken}' };
       const post = (url: string, body: any = {}) => fetch(base + url,
         { method: 'POST', headers: adminHeaders, body: JSON.stringify(body) });
       try {
@@ -81,13 +94,13 @@ const tests: Test[] = [
         assert((await archiveList.json() as any[]).some(o => o.id === 'b-completed'));
 
         const customerOrders = await fetch(base + '/orders', {
-          headers: { Authorization: 'Bearer cust-token-b-customer-12345' }
+          headers: { Authorization: 'Bearer ' + f14CustomerToken }
         });
         assert.equal(customerOrders.status, 200);
         assert((await customerOrders.json() as any[]).some(o => o.id === 'b-completed'),
           'customer must keep access to own archived order history');
         const customerTracking = await fetch(base + '/orders/master-tracking', {
-          headers: { Authorization: 'Bearer cust-token-b-customer-12345' }
+          headers: { Authorization: 'Bearer ' + f14CustomerToken }
         });
         assert.equal(customerTracking.status, 403, 'customer must not see staff tracking with financials');
 
@@ -244,7 +257,7 @@ const tests: Test[] = [
           orderAuditTrail: []
         } as any);
         const editOrder = await fetch(base + '/admin/orders/order-edit/modify-items', {
-          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' },
+          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ${f14AdminToken}' },
           body: JSON.stringify({ items: [{ id: 'edit-item', productName: 'Lamp', modelNumber: 'LED', quantity: 5 }], updatedBy: 'Main Admin' })
         });
         assert.equal(editOrder.status, 200);
@@ -268,7 +281,7 @@ const tests: Test[] = [
         const requestId = (await cancelReq.json()).request.id;
 
         const adminNotifs = await fetch(base + '/notifications?limit=100', {
-          headers: { Authorization: 'Bearer admin_master_session' }
+          headers: { Authorization: 'Bearer ${f14AdminToken}' }
         });
         assert.equal(adminNotifs.status, 200);
         const adminEvents: any[] = await adminNotifs.json();
@@ -277,7 +290,7 @@ const tests: Test[] = [
 
         const approve = await post('/orders/requests/' + requestId + '/decision', {
           decision: 'APPROVE', adminName: 'Main Admin'
-        }, 'admin_master_session');
+        }, f14AdminToken);
         assert.equal(approve.status, 200);
         const alert = db.settings.dashboardAlerts.find((a: any) => a.eventType === 'ORDER_CANCELLED' && a.orderId === 'order-work');
         assert(alert, 'customer cancellation approval must produce durable staff alert');
@@ -285,9 +298,9 @@ const tests: Test[] = [
         assert(alert.recipientIds.includes('rep-work'), 'order Sales Rep must be targeted');
         assert(!alert.recipientIds.includes('acct-work'), 'unrelated Accounting role must not be targeted');
 
-        const badJv = await post('/accounting/stock-jv/order-work/post', { jvNumber: 'JV-BAD' }, 'admin_master_session');
+        const badJv = await post('/accounting/stock-jv/order-work/post', { jvNumber: 'JV-BAD' }, f14AdminToken);
         assert.equal(badJv.status, 409, 'cancelled order stock JV must be blocked');
-        const badIssue = await post('/material-requests/mat-work/issue', { issuedQuantity: 1 }, 'admin_master_session');
+        const badIssue = await post('/material-requests/mat-work/issue', { issuedQuantity: 1 }, f14AdminToken);
         assert.equal(badIssue.status, 409, 'cancelled order issue must be blocked');
         assert.equal(db.materialRequests.find((r: any) => r.id === 'mat-work').issuedQuantity, 3);
       } finally {
@@ -523,7 +536,7 @@ const tests: Test[] = [
         assert.equal(repDelete.status, 409);
         assert.equal(db.orders.length, 1, 'sales roles cannot delete cancelled orders');
 
-        const adminDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'admin_master_session' } });
+        const adminDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': f14AdminToken } });
         assert.equal(adminDelete.status, 200);
         assert.equal(db.orders.length, 0, 'the deleted order is removed from the canonical database');
         assert.deepEqual(db.deletedOrderIds, ['order-cancel-1']);
