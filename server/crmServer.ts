@@ -1342,65 +1342,21 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
 
   let userPayload: any = null;
 
-  if (token && (token.startsWith('admin-token-') || token.startsWith('member-admin-') || token === 'admin_master_session' || token === 'hoc-admin-auth-token-valid')) {
-    userPayload = {
-      token,
-      userId: 'member-admin-1',
-      role: 'MAIN_ADMIN',
-      name: 'Main Administrator',
-      identifier: 'admin'
-    };
-  } else if (token && activeSessions.has(token)) {
-    userPayload = activeSessions.get(token);
-  } else if (token && token.startsWith('cust-token-')) {
-    const parts = token.split('-');
-    const customerId = parts.slice(2, parts.length - 1).join('-') || parts[2];
-    userPayload = {
-      token,
-      userId: customerId,
-      role: 'customer',
-      name: 'Customer',
-      identifier: customerId
-    };
-  } else if (token && token.startsWith('member-rep-token-')) {
-    const parts = token.split('-');
-    const repId = parts.slice(3, parts.length - 1).join('-') || parts[3];
-    userPayload = {
-      token,
-      userId: repId,
-      role: 'SALES_REPRESENTATIVE',
-      name: 'Sales Rep',
-      identifier: repId
-    };
-  } else if (token && token.startsWith('rep-token-')) {
-    const parts = token.split('-');
-    const repId = parts.slice(2, parts.length - 1).join('-') || parts[2];
-    userPayload = {
-      token,
-      userId: repId,
-      role: 'SALES_REPRESENTATIVE',
-      name: 'Sales Rep',
-      identifier: repId
-    };
-  } else if (token && token.startsWith('member-token-')) {
-    const parts = token.split('-');
-    const memberId = parts.slice(2, parts.length - 1).join('-') || parts[2];
-    const getDb = globalGetDatabase;
-    const db = getDb ? ensureCrmDataInitialized(getDb()) : null;
-    const foundMember = db?.members?.find((m: any) => m.id === memberId || m.memberId === memberId || m.id === `member-${memberId}`);
-    userPayload = {
-      token,
-      userId: foundMember?.id || memberId,
-      role: foundMember?.role || 'FACTORY_MANAGER',
-      name: foundMember?.name || 'Staff Member',
-      identifier: foundMember?.memberId || memberId
-    };
+  // F14: the token format is never proof of identity. Only an explicitly
+  // registered, unexpired server session grants access.
+  const storedSession = token ? activeSessions.get(token) : undefined;
+  if (storedSession) {
+    const age = Date.now() - Number(storedSession.createdAt || 0);
+    if (age >= 0 && age < 30 * 24 * 60 * 60 * 1000) {
+      userPayload = storedSession;
+    } else {
+      activeSessions.delete(token!);
+    }
   }
 
   // Resolve identity first; a staff token cannot bypass the lock using a customer query role.
   const sessionIsCustomer = String(userPayload?.role || '').toUpperCase() === 'CUSTOMER';
-  const customerHeartbeat = req.path === '/auth/validate-session' && !token &&
-    String(req.query.role || '').toUpperCase() === 'CUSTOMER';
+  const customerHeartbeat = false; // no role query may bypass the staff lock
   if (loginLocked && !customerEntryRoute && !sessionIsCustomer && !customerHeartbeat) {
     if (req.path === '/auth/validate-session') {
       return res.json({ valid: false, reason: 'global_access_lock' });
@@ -1481,6 +1437,74 @@ export function createCrmRouter(
 
   const router = Router();
   router.use(authenticateToken);
+
+  // F14 access firewall. Public catalogue inquiry/login/OTP endpoints remain
+  // public; every other CRM route must have a validated server session.
+  router.use((req: Request, res: Response, next: () => void) => {
+    const method = req.method.toUpperCase();
+    const routePath = req.path;
+    const role = String((req as any).user?.role || '').toUpperCase();
+    const userId = String((req as any).user?.userId || '');
+    const admin = role === 'MAIN_ADMIN' || role === 'ADMIN';
+    const sales = role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD';
+    const operational = ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'ACCOUNTING'].includes(role);
+    const staff = admin || sales || operational;
+    const publicGet = method === 'GET' && (
+      /^\/sales-reps\/validate-ref\//.test(routePath) ||
+      routePath === '/sales-reps' ||
+      routePath === '/products/compatibility-rules' ||
+      routePath === '/products/compatibility-logic' ||
+      routePath === '/auth/login-window'
+    );
+    const publicPost = method === 'POST' && (
+      /^\/auth\/(?:customer\/(?:register|verify-account|login|forgot-password-request|forgot-password-reset|forgot-username-request|forgot-username-verify)|rep\/login|member-login|admin\/request-otp|admin\/verify-otp-reset)$/.test(routePath) ||
+      /^\/otp\/(?:send|verify)$/.test(routePath) ||
+      routePath === '/crm/enquiries'
+    );
+    if (publicGet || publicPost) return next();
+    if (!role || !userId) return res.status(401).json({ error: 'AUTHENTICATION_REQUIRED' });
+    if (admin) return next();
+    if (role === 'CUSTOMER') {
+      const allowed =
+        (method === 'GET' && (
+          routePath === '/orders' || /^\/orders\/[^/]+$/.test(routePath) ||
+          routePath === '/crm/enquiries' ||
+          /^\/customers\/[^/]+$/.test(routePath) ||
+          routePath === '/auth/validate-session' ||
+          routePath === '/sales-reps'
+        )) ||
+        (method === 'POST' && (
+          routePath === '/orders' || /^\/orders\/[^/]+\/requests$/.test(routePath) ||
+          routePath === '/auth/customer/rep-contact'
+        )) ||
+        (method === 'PUT' && (
+          /^\/customers\/[^/]+$/.test(routePath) || routePath === '/auth/customer/change-password'
+        ));
+      if (!allowed) return res.status(403).json({ error: 'CUSTOMER_ROUTE_FORBIDDEN' });
+      if (/^\/customers\/[^/]+$/.test(routePath) && routePath.split('/')[2] !== userId) {
+        return res.status(404).json({ error: 'Customer not found.' });
+      }
+      if (method === 'POST' && routePath === '/orders' && String(req.body?.customerId || '') !== userId) {
+        return res.status(403).json({ error: 'CUSTOMER_ID_MISMATCH' });
+      }
+      return next();
+    }
+    if (!staff) return res.status(403).json({ error: 'FORBIDDEN' });
+    // Limit accounting, payroll, member and administrative account mutations.
+    if (/^\/members(?:\/|$)/.test(routePath) ||
+        /^\/admin\/history-cleaner\//.test(routePath) ||
+        /^\/sales-reps\/(?:[^/]+(?:\/password)?)$/.test(routePath) && method !== 'GET') {
+      if (!admin) return res.status(403).json({ error: 'ADMIN_ONLY' });
+    }
+    if (method === 'GET' && routePath === '/orders/archived' && !admin) {
+      return res.status(403).json({ error: 'ADMIN_ONLY' });
+    }
+    if (/^\/accounting\/|^\/orders\/[^/]+\/billing$|^\/orders\/[^/]+\/pi$/.test(routePath) &&
+        !['ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER'].includes(role)) {
+      return res.status(403).json({ error: 'FINANCIAL_STAFF_ONLY' });
+    }
+    return next();
+  });
   const addUserNotification = (db: ExtendedDatabase, recipientId: string, recipientRole: any, title: string, message: string, options: Partial<AppNotificationRecord> = {}) => {
     if (!db.notifications) db.notifications = [];
     db.notifications.unshift({
@@ -7724,10 +7748,7 @@ export function createCrmRouter(
   // ==========================================
   router.get('/members', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const safeMembers = (db.members || []).map(({ passwordHash: _, ...m }) => ({
-      ...m,
-      plainPassword: m.plainPassword || (m.memberId === 'admin' ? 'admin123' : 'member123')
-    }));
+    const safeMembers = (db.members || []).map((m: any) => sanitizeUser(m));
     return res.json(safeMembers);
   });
 
