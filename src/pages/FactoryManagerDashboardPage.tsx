@@ -161,6 +161,19 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     finally { setAssigningResponsible(false); }
   };
 
+  const confirmReceipt = async (order: OrderRecord) => {
+    if (!window.confirm('Confirm that this parcel was physically delivered to the customer?')) return;
+    try {
+      const res = await fetch('/api/orders/' + order.id + '/confirm-delivery', {
+        method: 'POST', headers: getStaffHeader(), body: JSON.stringify({})
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Unable to confirm receipt');
+      setInspectingOrder(body.order);
+      await fetchOrders();
+    } catch (error: any) { alert(error.message || 'Delivery update failed'); }
+  };
+
   useEffect(() => {
     const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token');
     if (!token) return;
@@ -1301,7 +1314,21 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       ).map(member => <option key={member.id} value={member.id}>{member.name} ({member.role})</option>)}
                     </select>
                   </div>
-                  {/* Summary Metric Cards */}
+                  {inspectingOrder.orderStatus === 'completed' && (
+                    <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-2 flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-indigo-900 font-bold">
+                        Delivery: {inspectingOrder.deliveryStatus === 'DELIVERED' ? 'Delivered and confirmed' : 'Awaiting receipt confirmation'}
+                        {inspectingOrder.deliveredAt && ' · ' + inspectingOrder.deliveredAt}
+                      </span>
+                      {inspectingOrder.deliveryStatus !== 'DELIVERED' && (
+                        <button type="button" onClick={() => confirmReceipt(inspectingOrder)}
+                          className="px-3 py-1.5 rounded-lg bg-indigo-700 text-white font-bold">
+                          Confirm Received
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {/* Summary Metric Cards */
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-2xl border border-slate-200">
                     <div>
                       <span className="text-[10px] text-slate-400 block font-bold uppercase">Ordered Qty (Active)</span>
