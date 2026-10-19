@@ -15,6 +15,7 @@ import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
+import { mayReadLocalUpload } from '../server/privateMediaAccess';
 
 type Test = { name: string; run: () => void | Promise<void> };
 // Test fixtures create an actual registry entry; a guessed token string alone
@@ -36,6 +37,101 @@ activeSessions.set(f14CustomerToken, {
 });
 
 const tests: Test[] = [
+  {
+    name: 'F14 media policy protects invoices and unpublished PI while allowing approved own PI',
+    run: () => {
+      const db: any = {
+        products: [{ mainImage: '/uploads/product-public.jpg', images: ['/uploads/product-angle.jpg'] }],
+        categories: [], settings: { customerFinancialDataEnabled: true },
+        orders: [
+          {
+            id: 'first', customerId: 'customer-one', salesRepId: 'rep-one',
+            invoicePdfUrl: '/uploads/invoice-private.pdf',
+            piRevisions: [
+              { piFileUrl: '/uploads/pi-approved.pdf', isCurrentApproved: true, visibleToCustomer: true },
+              { piFileUrl: '/uploads/pi-draft.pdf', isCurrentApproved: false, visibleToCustomer: false }
+            ],
+            factoryPhotos: [{ photoUrl: '/uploads/packing-own.jpg', stage: 'PACKING' }]
+          },
+          {
+            id: 'other', customerId: 'customer-two', salesRepId: 'rep-two',
+            factoryPhotos: [{ photoUrl: '/uploads/packing-other.jpg', stage: 'PACKING' }]
+          }
+        ]
+      };
+      const customer = { userId: 'customer-one', role: 'customer' };
+      assert(mayReadLocalUpload('product-public.jpg', db, null));
+      assert(!mayReadLocalUpload('invoice-private.pdf', db, null));
+      assert(!mayReadLocalUpload('invoice-private.pdf', db, customer));
+      assert(!mayReadLocalUpload('pi-draft.pdf', db, customer));
+      assert(mayReadLocalUpload('pi-approved.pdf', db, customer));
+      assert(mayReadLocalUpload('packing-own.jpg', db, customer));
+      assert(!mayReadLocalUpload('packing-other.jpg', db, customer));
+      assert(!mayReadLocalUpload('file-not-yet-attached.jpg', db, customer));
+      assert(mayReadLocalUpload('invoice-private.pdf', db, { userId:'accountant', role:'ACCOUNTING' }));
+      assert(!mayReadLocalUpload('invoice-private.pdf', db, { userId:'rep-one', role:'SALES_REPRESENTATIVE' }));
+      db.settings.customerFinancialDataEnabled = false;
+      assert(!mayReadLocalUpload('pi-approved.pdf', db, customer));
+    }
+  },
+  {
+    name: 'F14 sensitive APIs deny forged sessions, anonymous order lists and staff secrets',
+    run: async () => {
+      const db: any = {
+        products: [], categories: [], settings: {}, enquiries: [],
+        salesReps: [{ id: 'rep-one', name:'Rep', employeeId:'REP-01', plainPassword:'must-not-leak',
+          status:'active', mobile:'9000012345', whatsappNumber:'919000012345' }],
+        members: [{ id:'m-one', memberId:'m-one', role:'FACTORY_MANAGER', status:'active',
+          passwordHash:'privatehash', plainPassword:'privateplain', name:'Private Member' }],
+        customers: [
+          { id:'b-customer', fullName:'B Customer', shopName:'B', status:'active' },
+          { id:'other', fullName:'Other', shopName:'Other', status:'active' }
+        ],
+        orders: [
+          { id:'own', masterOrderId:'own', customerId:'b-customer', salesRepId:'rep-one',
+            items:[], invoiceAmount:4500, orderStatus:'pending', orderAuditTrail:[] },
+          { id:'foreign', masterOrderId:'foreign', customerId:'other', salesRepId:'rep-two',
+            items:[], invoiceAmount:5000, orderStatus:'pending', orderAuditTrail:[] }
+        ],
+        notifications: [], auditLogs: [], otpLogs: [], orderRequests:[], materialRequests:[], stockGeneral:[]
+      };
+      const app = express(); app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, () => {}));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const addr = server.address(); assert(addr && typeof addr === 'object');
+      const base = 'http://127.0.0.1:' + addr.port + '/api';
+      try {
+        const anonymous = await fetch(base + '/orders');
+        assert.equal(anonymous.status, 401);
+        const forged = await fetch(base + '/orders', { headers: { Authorization:'Bearer admin_master_session' } });
+        assert.equal(forged.status, 401);
+        const publicReps: any[] = await (await fetch(base + '/sales-reps')).json();
+        assert.equal(publicReps[0].plainPassword, undefined);
+        assert.equal(publicReps[0].monthlyAmountTarget, undefined);
+        const customersOnly = await fetch(base + '/orders?customerId=other',
+          { headers:{Authorization:'Bearer ' + f14CustomerToken} });
+        assert.equal(customersOnly.status, 200);
+        assert.deepEqual(await customersOnly.json(), []);
+        const foreign = await fetch(base + '/orders/foreign',
+          { headers:{Authorization:'Bearer ' + f14CustomerToken} });
+        assert.equal(foreign.status, 404);
+        const membersWithoutAuth = await fetch(base + '/members');
+        assert.equal(membersWithoutAuth.status, 401);
+        const membersAsCustomer = await fetch(base + '/members',
+          { headers:{Authorization:'Bearer ' + f14CustomerToken} });
+        assert.equal(membersAsCustomer.status, 403);
+        const membersAsAdmin = await fetch(base + '/members',
+          { headers:{Authorization:'Bearer ' + f14AdminToken} });
+        assert.equal(membersAsAdmin.status, 200);
+        const safe: any[] = await membersAsAdmin.json();
+        assert.equal(safe[0].plainPassword, undefined);
+        assert.equal(safe[0].passwordHash, undefined);
+      } finally {
+        await new Promise<void>((resolve,reject)=>server.close(err=>err?reject(err):resolve()));
+      }
+    }
+  },
   {
     name: 'Option B preserves historical stages while supporting optional staff, archive and delivery metadata',
     run: async () => {
