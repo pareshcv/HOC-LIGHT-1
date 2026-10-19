@@ -10,6 +10,7 @@ Static analysis of the website's source, roles, data flows, HTTP interfaces and 
 
 ## Start with these documents
 
+- [**18-point workflow findings: verified, fixed and deferred**](HOC_WORKFLOW_F01_F18_AUDIT_2026-10-19.md) — 2026-10-19 source review of the uploaded Gujarati workflow audit; current remediation and regression status.
 - [System functional baseline](HOC_CODEBASE_FUNCTIONAL_BASELINE.md) — app architecture, roles, feature behavior and interconnected workflows.
 - [Regression and change-safety checklist](HOC_CHANGE_SAFETY_CHECKLIST.md) — mandatory cross-role positive and negative scenarios.
 - [Complete Express/CRM route registration catalog](HOC_API_ROUTE_BASELINE.md) — verb/path/line/guard map.
