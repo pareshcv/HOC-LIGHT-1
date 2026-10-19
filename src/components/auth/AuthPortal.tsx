@@ -3,6 +3,7 @@ import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../logos/DynamicBrandLogo';
 import { INVALID_LOGIN_MESSAGE } from '../../utils/authMessages';
+import { getLoginEnterAction } from '../../utils/loginKeyboardUtils';
 import { 
   Lock, 
   User, 
@@ -47,6 +48,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
   );
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const loginIdentifierRef = useRef<HTMLInputElement>(null);
   const loginPasswordRef = useRef<HTMLInputElement>(null);
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
@@ -114,7 +116,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
 
     if (!cleanPass) {
       setLoginLoading(false);
-      setLoginError(INVALID_LOGIN_MESSAGE);
+      loginPasswordRef.current?.focus();
       return;
     }
 
@@ -298,7 +300,21 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Sign In</h3>
               </div>
 
-              <form onSubmit={handleLoginSubmit} className="space-y-3.5" autoComplete="off" noValidate>
+              <form
+                onSubmit={handleLoginSubmit}
+                onKeyDownCapture={(event) => {
+                  const field = event.target === loginIdentifierRef.current ? 'identifier' : event.target === loginPasswordRef.current ? 'password' : null;
+                  const action = getLoginEnterAction(event.key, field, event.nativeEvent.isComposing);
+                  if (action === 'ignore') return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  if (action === 'focus-password') loginPasswordRef.current?.focus();
+                  else if (!loginLoading) event.currentTarget.requestSubmit();
+                }}
+                className="space-y-3.5"
+                autoComplete="off"
+                noValidate
+              >
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     User ID / Mobile Number *
@@ -306,17 +322,12 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                     <input
+                      ref={loginIdentifierRef}
                       type="text"
                       required
                       autoComplete="off"
                       placeholder="Enter User ID or Mobile"
                       enterKeyHint="next"
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                          event.preventDefault();
-                          loginPasswordRef.current?.focus();
-                        }
-                      }}
                       value={loginIdentifier}
                       onChange={(e) => setLoginIdentifier(e.target.value)}
                       className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all shadow-xs"
