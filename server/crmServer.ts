@@ -1498,6 +1498,64 @@ export function createCrmRouter(
     });
     db.notifications = db.notifications.slice(0, 5000);
   };
+  // Option B: consistent informational source metadata. Does not move the
+  // order between PI / Factory stages or replace existing role notifications.
+  const recordOrderEntryContext = (
+    db: ExtendedDatabase, order: OrderRecord,
+    source: 'INQUIRY_CONVERSION' | 'DIRECT_FACTORY' | 'WON',
+    notifyOwner: boolean
+  ) => {
+    order.orderEntrySource = source;
+    order.orderEntryAt = new Date().toISOString();
+    const id = order.masterOrderId || order.id;
+    const msg = `Order #${id} entered via ${source.replace(/_/g, ' ')}; PI ${order.piRequired ? 'required' : 'not required'}; Customer ${order.customerShopName || order.customerName}; Assigned Rep ${order.salesRepName || 'unassigned'}. Existing factory routing policy remains unchanged.`;
+    appendOrderAudit(order, 'ORDER_ENTRY_CONTEXT', 'Order Entry Source Recorded', msg, 'System', 'MAIN_ADMIN',
+      { entrySource: source, piRequired: Boolean(order.piRequired), factoryStage: order.factoryStage });
+    // The original WON path already notifies its owner, Admin and Factory.
+    // Avoid a second notice for the same logical WON decision.
+    if (!notifyOwner) return;
+    const recipients = new Map<string, string>([['member-admin-1', 'MAIN_ADMIN']]);
+    if (order.salesRepId) recipients.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'SALES_HEAD')) {
+      recipients.set(String(member.id), 'SALES_HEAD');
+    }
+    for (const [userId, role] of recipients) {
+      addUserNotification(db, userId, role, 'Factory order entry recorded', msg,
+        { type: 'order', masterOrderId: id, customerShopName: order.customerShopName, customerName: order.customerName });
+    }
+  };
+
+  const notifyFactoryPiApproved = (db: ExtendedDatabase, order: OrderRecord) => {
+    const id = order.masterOrderId || order.id;
+    const revision = String(order.currentApprovedPi?.id || order.piRevisions?.length || 'legacy');
+    const message = `Order #${id}: Final PI approved (revision ${revision}). Factory routing and stage rules are unchanged.`;
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'FACTORY_MANAGER')) {
+      const alreadySent = (db.notifications || []).some((n: any) =>
+        n.recipientId === member.id && n.title === 'Final PI approved (informational)' && n.message === message);
+      if (!alreadySent) addUserNotification(db, String(member.id), member.role, 'Final PI approved (informational)',
+        message, { type: 'pi', masterOrderId: id });
+    }
+  };
+  // F13 Option B: flag a potentially stale commercial PI without changing
+  // approval or customer-sharing semantics.
+  const recommendPiReviewAfterChange = (db: ExtendedDatabase, order: OrderRecord, editor: string, beforeItems: string) => {
+    if (beforeItems === JSON.stringify(order.items || [])) return;
+    if (!(order.piFileUrl || (order.piRevisions || []).length > 0)) return;
+    order.piReviewRecommendedAt = new Date().toISOString();
+    order.piReviewReason = 'Order items were changed after a PI was prepared. Confirm that the current PI still matches the order.';
+    const id = order.masterOrderId || order.id;
+    appendOrderAudit(order, 'PI_REVIEW_RECOMMENDED', 'PI Review Recommended (Non-Blocking)',
+      `Order #${id} items changed by ${editor}; review existing PI. PI approval and customer visibility were not changed.`,
+      editor, 'MAIN_ADMIN');
+    const recipients = new Map<string, string>();
+    if (order.salesRepId) recipients.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'ACCOUNTING')) {
+      recipients.set(String(member.id), 'ACCOUNTING');
+    }
+    for (const [userId, role] of recipients) addUserNotification(db, userId, role,
+      'PI review recommended after order edit', `Order #${id}: items changed by ${editor}; please check existing PI. This is an advisory, not an automatic rejection.`,
+      { type: 'pi', masterOrderId: id });
+  };
   // Customer-request cancellation uses the same department/owner delivery
   // contract as the operational approval path, without notifying every user.
   const notifyCustomerRequestCancellation = (
@@ -1584,6 +1642,9 @@ export function createCrmRouter(
   // older clients cannot advance a cancelled order after refresh.
   router.use('/orders/:id', (req: Request, res: Response, next: () => void) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase())) return next();
+    // Admin-only archive/restore are metadata operations, not production actions.
+    if (['/archive', '/restore'].some(suffix => req.path.endsWith(suffix)) &&
+        ['MAIN_ADMIN', 'ADMIN'].includes(String((req as any).user?.role || '').toUpperCase())) return next();
     const requesterRole = String((req as any).user?.role || '').trim().toUpperCase();
     // Admin deletion is the one permitted mutation on a cancelled order. The
     // DELETE route below performs its own admin authorization and persists the
@@ -4186,6 +4247,7 @@ export function createCrmRouter(
       });
     }
 
+    recordOrderEntryContext(db, newOrder, 'INQUIRY_CONVERSION', true);
     saveDatabase(db);
     return res.json({ success: true, order: newOrder, enquiry });
   });
@@ -4353,6 +4415,7 @@ export function createCrmRouter(
       });
     }
 
+    recordOrderEntryContext(db, newOrder, 'DIRECT_FACTORY', true);
     saveDatabase(db);
     return res.status(201).json({ success: true, order: newOrder, message: `Direct Factory Order #${orderId} created successfully.` });
   });
@@ -5234,6 +5297,115 @@ export function createCrmRouter(
     });
   });
 
+  // F16 — explicit optional ownership; never suppress role-wide alerts.
+  // Return only an assignment-safe directory, never member credentials.
+  router.get('/orders/assignable-members', requireRoles('FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const allowed = ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'ACCOUNTING'];
+    return res.json((db.members || [])
+      .filter((m: any) => m.status !== 'inactive' && allowed.includes(String(m.role || '').toUpperCase()))
+      .map((m: any) => ({ id: m.id, name: m.name, role: m.role })));
+  });
+
+  router.post('/orders/:id/assign-responsible', requireRoles('FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    const targetId = String(req.body?.memberId || '').trim();
+    const member = targetId ? (db.members || []).find((m: any) =>
+      String(m.id) === targetId && m.status !== 'inactive' &&
+      ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'ACCOUNTING'].includes(m.role)) : null;
+    if (targetId && !member) return res.status(400).json({ error: 'Select an active operational staff member.' });
+    if (member && order.factoryDivision === 'RAW_MATERIAL' && member.role === 'PRODUCTION_TEAM') {
+      return res.status(400).json({ error: 'Production Team cannot be assigned a Raw Material / SKD task.' });
+    }
+    if (member && order.factoryDivision === 'PRODUCTION_LINE' && member.role === 'STORE_KEEPER_WAREHOUSE') {
+      return res.status(400).json({ error: 'Store Keeper cannot be assigned a Production Line task.' });
+    }
+    if (String(order.responsibleMemberId || '') === targetId) return res.json({ success: true, order, unchanged: true });
+    const oldName = order.responsibleMemberName || 'unassigned';
+    order.responsibleMemberId = member ? String(member.id) : undefined;
+    order.responsibleMemberName = member ? String(member.name) : undefined;
+    order.responsibleDepartment = member ? String(member.role) : undefined;
+    const actor = String((req as any).user?.name || 'Factory Head');
+    const id = order.masterOrderId || order.id;
+    appendOrderAudit(order, 'RESPONSIBILITY_ASSIGNED', 'Responsible Staff Updated',
+      `Responsible staff changed from ${oldName} to ${member?.name || 'unassigned'} by ${actor}.`, actor, 'FACTORY_MANAGER');
+    if (member) addUserNotification(db, String(member.id), member.role,
+      'You are responsible for an order', `You were assigned to Order #${id} by ${actor}. Existing department alerts remain active.`,
+      { type: 'order', masterOrderId: id });
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+
+  // F17 — separate reversible archive. Existing DELETE/tombstones unchanged.
+  router.get('/orders/archived', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    return res.json((db.orders || []).filter(o => Boolean(o.archivedAt)));
+  });
+  router.post('/orders/:id/archive', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (order.archivedAt) return res.json({ success: true, order, unchanged: true });
+    if (!isTerminalCancelledOrder(order) && order.orderStatus !== 'completed' && order.factoryStage !== 'completed') {
+      return res.status(409).json({ error: 'Only completed or cancelled orders may be archived.' });
+    }
+    const actor = String((req as any).user?.name || 'Main Admin');
+    order.archivedAt = new Date().toISOString();
+    order.archivedBy = actor;
+    order.archiveReason = String(req.body?.reason || '').trim().slice(0, 500) || 'Non-destructive administrative archive';
+    appendOrderAudit(order, 'ORDER_ARCHIVED', 'Order Archived (Retained)', order.archiveReason, actor, 'MAIN_ADMIN');
+    logAudit(db, actor, 'super_admin', 'ADMIN_ACTION', `Archived Order #${order.id} without deleting financial records`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+  router.post('/orders/:id/restore', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (!order.archivedAt) return res.json({ success: true, order, unchanged: true });
+    const actor = String((req as any).user?.name || 'Main Admin');
+    order.archivedAt = undefined;
+    order.archivedBy = undefined;
+    order.archiveReason = undefined;
+    appendOrderAudit(order, 'ORDER_RESTORED', 'Order Restored from Archive', 'Order restored to standard dashboard lists.', actor, 'MAIN_ADMIN');
+    logAudit(db, actor, 'super_admin', 'ADMIN_ACTION', `Restored Order #${order.id} from archive`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+
+  // F18 — proof-of-delivery is independent of dispatch completion.
+  router.post('/orders/:id/confirm-delivery', requireRoles('FACTORY_MANAGER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (order.orderStatus !== 'completed' || !order.biltyPhotoUrl) {
+      return res.status(409).json({ error: 'Confirm delivery only after parcel and bilty dispatch completion.' });
+    }
+    if (order.deliveryStatus === 'DELIVERED') return res.json({ success: true, order, unchanged: true });
+    const user = (req as any).user;
+    if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(String(user?.role || '').toUpperCase()) &&
+        String(order.salesRepId || '') !== String(user?.userId || '')) {
+      return res.status(403).json({ error: 'Only the assigned Sales Rep can confirm delivery of this order.' });
+    }
+    order.deliveryStatus = 'DELIVERED';
+    order.deliveredAt = new Date().toISOString();
+    order.deliveryConfirmedBy = String(user?.name || 'Authorized Staff');
+    // Optional existing stored photo URL; do not overwrite or delete media.
+    if (typeof req.body?.proofUrl === 'string' && /^\/uploads\/|^https:\/\//i.test(req.body.proofUrl)) {
+      order.deliveryProofUrl = req.body.proofUrl.slice(0, 2048);
+    }
+    appendOrderAudit(order, 'DELIVERY_CONFIRMED', 'Delivery Received (Independent Tracking)',
+      `Delivery confirmed by ${order.deliveryConfirmedBy}. Original order and factory Completed statuses remain unchanged.`,
+      order.deliveryConfirmedBy, String(user?.role || 'FACTORY_MANAGER'));
+    if (order.customerId) addUserNotification(db, String(order.customerId), 'CUSTOMER',
+      'Delivery confirmation updated', `Order #${order.masterOrderId || order.id} marked Delivered. Thank you.`,
+      { type: 'order', masterOrderId: order.masterOrderId || order.id });
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+
   // Get Orders
   router.get('/orders', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -5277,7 +5449,12 @@ export function createCrmRouter(
     const authUser = (req as any).user;
     const authRole = String(authUser?.role || '').toUpperCase();
     if (authRole === 'CUSTOMER') {
+      // Archived orders remain visible in a customer's own history.
       filtered = filtered.filter(o => o.customerId === authUser.userId);
+    } else {
+      // Archives are hidden from active staff queues; Admin can view/restore
+      // them through /orders/archived. Old orders without this field unchanged.
+      filtered = filtered.filter(o => !o.archivedAt);
     }
 
     if (salesRepId) {
@@ -5319,6 +5496,74 @@ export function createCrmRouter(
     }
     return res.json(filtered);
   });
+
+  router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+
+    const trackingList = (db.orders || []).map((o: any) => {
+      // Calculate SLA Due-date status:
+      // Day 1: Normal, Day 2: Priority, Day 3: Urgent, After 3 days: Delayed
+      const placedTime = new Date(o.createdAt || o.date).getTime();
+      const elapsedHours = (Date.now() - placedTime) / (1000 * 60 * 60);
+
+      let slaStatus: 'NORMAL' | 'PRIORITY' | 'URGENT' | 'DELAYED' = 'NORMAL';
+      if (elapsedHours > 72) {
+        slaStatus = 'DELAYED';
+      } else if (elapsedHours > 48) {
+        slaStatus = 'URGENT';
+      } else if (elapsedHours > 24) {
+        slaStatus = 'PRIORITY';
+      }
+
+      const totalOrderedQty = (o.items || []).reduce((sum: number, it: any) => {
+        const q = parseInt(String(it.quantity).replace(/[^0-9]/g, '')) || 0;
+        return sum + q;
+      }, 0);
+
+      const approvedPi = o.currentApprovedPi || (o.piRevisions && o.piRevisions[o.piRevisions.length - 1]);
+      const biltyPhoto = (o.factoryPhotos || []).find((p: any) => p.stage === 'BILTY');
+
+      return {
+        masterOrderId: o.masterOrderId || o.id,
+        orderId: o.id,
+        customerName: o.customerName,
+        customerShopName: o.customerShopName || o.shopName,
+        salesRepName: o.salesRepName,
+        orderType: o.orderType || 'FINISHED',
+        products: (o.items || []).map((it: any) => `${it.modelNumber} (${it.productName})`).join(', '),
+        orderedQuantity: totalOrderedQty,
+        currentStage: o.factoryStage || 'order_confirmed',
+        orderStatus: o.orderStatus,
+        dueDate: o.dueDate || new Date(placedTime + 3 * 86400000).toISOString(),
+        slaStatus,
+        isHold: Boolean(o.isHold),
+        holdReason: o.holdReason,
+        piStatus: o.piRequired ? (o.piStatus || 'PI_PENDING') : 'PI_NOT_REQUIRED',
+        hasApprovedPi: Boolean(approvedPi && (approvedPi.isCurrentApproved || approvedPi.verified)),
+        piFileUrl: approvedPi ? approvedPi.piFileUrl : undefined,
+        materialStatus: o.materialStatus || 'PENDING',
+        hasBilty: Boolean(biltyPhoto),
+        biltyUrl: biltyPhoto ? biltyPhoto.photoUrl : undefined,
+        billingStatus: o.billingStatus || 'NOT_TRIGGERED',
+        invoiceNumber: o.invoiceNumber,
+        invoiceAmount: o.invoiceAmount,
+        invoicePdfUrl: o.invoicePdfUrl,
+        deliveryPartsCount: (o.deliveryParts || []).length,
+        modificationStatus: (o.modificationRequests || []).length > 0 ? o.modificationRequests[0].status : 'NONE',
+        cancellationStatus: o.cancellationStatus || 'NONE',
+        createdAt: o.createdAt || o.date
+      };
+    });
+
+    return res.json(trackingList);
+  });
+
+
 
   // Get Single Order with Full Audit Trail & Details
   router.get('/orders/:id', (req: Request, res: Response) => {
@@ -5395,6 +5640,7 @@ export function createCrmRouter(
     if (factoryInstructions !== undefined) order.factoryInstructions = factoryInstructions;
     if (notes !== undefined) order.notes = notes;
 
+    const previousItemSnapshot = JSON.stringify(order.items || []);
     if (Array.isArray(items) && items.length > 0) {
       order.items = items;
       const activeItems = items.filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
@@ -5404,6 +5650,7 @@ export function createCrmRouter(
       order.totalDeliverableQty = totalQty;
     }
 
+    recommendPiReviewAfterChange(db, order, 'Main Admin', previousItemSnapshot);
     appendOrderAudit(
       order,
       'STAGE_UPDATE',
@@ -5501,6 +5748,7 @@ export function createCrmRouter(
     for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'SALES_HEAD')) {
       addUserNotification(db, String(member.id), member.role, 'New team order', wonMessage, { masterOrderId: wonOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
     }
+    recordOrderEntryContext(db, order, 'WON', false);
     saveDatabase(db);
 
     return res.json({
@@ -5621,6 +5869,7 @@ export function createCrmRouter(
       }
       order.piStatus = 'PI_APPROVED';
       order.piRejectionReason = undefined;
+      notifyFactoryPiApproved(db, order);
 
       appendOrderAudit(
         order,
@@ -5716,6 +5965,7 @@ export function createCrmRouter(
     order.currentApprovedPi = latestRev;
     order.piStatus = 'PI_APPROVED';
     order.piRejectionReason = undefined;
+    notifyFactoryPiApproved(db, order);
 
     appendOrderAudit(
       order,
@@ -5866,6 +6116,7 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'This order has already been accepted/routed by the Factory and can no longer be edited.' });
     }
 
+    const previousItemSnapshot = JSON.stringify(order.items || []);
     if (Array.isArray(items) && items.length > 0) {
       order.items = items.map((it: any) => ({
         ...it,
@@ -5907,6 +6158,7 @@ export function createCrmRouter(
       { itemsCount: order.items.length, totalQuantity: order.totalQuantity }
     );
 
+    recommendPiReviewAfterChange(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
     logAudit(db, updatedBy || 'Sales Rep', 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
     saveDatabase(db);
 
@@ -6478,6 +6730,16 @@ export function createCrmRouter(
     const reportedQty = producedQuantity !== undefined && Number.isFinite(Number(producedQuantity)) && Number(producedQuantity) >= 0
       ? Number(producedQuantity) : undefined;
     if (reportedQty !== undefined) (order as any).productionReportedQty = reportedQty;
+    if (reportedQty !== undefined && reportedQty !== pQty) {
+      const id = order.masterOrderId || order.id;
+      const varianceMessage = `Order #${id}: Store-issued ${pQty} units; supervisor-reported ${reportedQty}; variance ${reportedQty - pQty}. Review at QC. Billable and stock quantities remain unchanged.`;
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && ['PRODUCTION_TEAM', 'FACTORY_MANAGER'].includes(m.role))) {
+        const seen = (db.notifications || []).some((n: any) => n.recipientId === member.id && n.title === 'Production quantity variance (review)' && n.message === varianceMessage);
+        if (!seen) addUserNotification(db, String(member.id), member.role, 'Production quantity variance (review)', varianceMessage,
+          { type: 'factory', masterOrderId: id });
+      }
+    }
+
 
     if (Array.isArray(order.items)) {
       order.items.forEach((it: any) => {
@@ -6659,6 +6921,17 @@ export function createCrmRouter(
     for (const [recipientId, recipientRole] of completedRecipients) {
       addUserNotification(db, recipientId, recipientRole, 'Order completed and dispatched', completionMessage, { masterOrderId: completedNumber, customerShopName: order.customerShopName, customerName: order.customerName });
     }
+    // F08 / Option B: advisory only — dispatch remains permitted with pending billing.
+    if (order.billingStatus !== 'BILLING_COMPLETED' && !order.invoiceNumber) {
+      const warning = `Order #${completedNumber} was dispatched while Billing is pending. Please prepare/check its commercial invoice.`;
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'ACCOUNTING')) {
+        const seen = (db.notifications || []).some((n: any) => n.recipientId === member.id && n.title === 'Dispatched with billing pending' && n.masterOrderId === completedNumber);
+        if (!seen) addUserNotification(db, String(member.id), member.role, 'Dispatched with billing pending',
+          warning, { type: 'billing', masterOrderId: completedNumber });
+      }
+    }
+    // F18: independent delivery confirmation overlay; completed remains completed.
+    if (!order.deliveryStatus) order.deliveryStatus = 'NOT_CONFIRMED';
     saveDatabase(db);
 
     return res.json({
@@ -7118,6 +7391,11 @@ export function createCrmRouter(
 
   // Accounting Stock Journal (JV) History
   router.get('/accounting/stock-jv-history', (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
     const db = ensureCrmDataInitialized(getDatabase());
     // Only return posted records (ignore any store keeper pending drafts)
     const validRecords = (db.stockJvRecords || []).filter(r => r.postedBy !== 'Store Keeper Pending');
@@ -7419,8 +7697,12 @@ export function createCrmRouter(
     });
   });
 
-  // Get all modification and cancellation requests
   router.get('/orders/requests', (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
     const db = ensureCrmDataInitialized(getDatabase());
     const { status, type } = req.query;
 
@@ -7434,6 +7716,8 @@ export function createCrmRouter(
 
     return res.json(requests);
   });
+  // Get all modification and cancellation requests
+
 
   // ==========================================
   // MEMBERS & ROLES MANAGEMENT
@@ -9172,6 +9456,11 @@ export function createCrmRouter(
 
   // Stock General / Material Consumption Board
   router.get('/stock-general', (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
     const db = ensureCrmDataInitialized(getDatabase());
     const { masterOrderId } = req.query;
 
@@ -9186,66 +9475,7 @@ export function createCrmRouter(
   // ==========================================
   // MASTER ORDER TRACKING VIEW (ADMIN & ACCOUNTING)
   // ==========================================
-  router.get('/orders/master-tracking', (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
 
-    const trackingList = (db.orders || []).map((o: any) => {
-      // Calculate SLA Due-date status:
-      // Day 1: Normal, Day 2: Priority, Day 3: Urgent, After 3 days: Delayed
-      const placedTime = new Date(o.createdAt || o.date).getTime();
-      const elapsedHours = (Date.now() - placedTime) / (1000 * 60 * 60);
-
-      let slaStatus: 'NORMAL' | 'PRIORITY' | 'URGENT' | 'DELAYED' = 'NORMAL';
-      if (elapsedHours > 72) {
-        slaStatus = 'DELAYED';
-      } else if (elapsedHours > 48) {
-        slaStatus = 'URGENT';
-      } else if (elapsedHours > 24) {
-        slaStatus = 'PRIORITY';
-      }
-
-      const totalOrderedQty = (o.items || []).reduce((sum: number, it: any) => {
-        const q = parseInt(String(it.quantity).replace(/[^0-9]/g, '')) || 0;
-        return sum + q;
-      }, 0);
-
-      const approvedPi = o.currentApprovedPi || (o.piRevisions && o.piRevisions[o.piRevisions.length - 1]);
-      const biltyPhoto = (o.factoryPhotos || []).find((p: any) => p.stage === 'BILTY');
-
-      return {
-        masterOrderId: o.masterOrderId || o.id,
-        orderId: o.id,
-        customerName: o.customerName,
-        customerShopName: o.customerShopName || o.shopName,
-        salesRepName: o.salesRepName,
-        orderType: o.orderType || 'FINISHED',
-        products: (o.items || []).map((it: any) => `${it.modelNumber} (${it.productName})`).join(', '),
-        orderedQuantity: totalOrderedQty,
-        currentStage: o.factoryStage || 'order_confirmed',
-        orderStatus: o.orderStatus,
-        dueDate: o.dueDate || new Date(placedTime + 3 * 86400000).toISOString(),
-        slaStatus,
-        isHold: Boolean(o.isHold),
-        holdReason: o.holdReason,
-        piStatus: o.piRequired ? (o.piStatus || 'PI_PENDING') : 'PI_NOT_REQUIRED',
-        hasApprovedPi: Boolean(approvedPi && (approvedPi.isCurrentApproved || approvedPi.verified)),
-        piFileUrl: approvedPi ? approvedPi.piFileUrl : undefined,
-        materialStatus: o.materialStatus || 'PENDING',
-        hasBilty: Boolean(biltyPhoto),
-        biltyUrl: biltyPhoto ? biltyPhoto.photoUrl : undefined,
-        billingStatus: o.billingStatus || 'NOT_TRIGGERED',
-        invoiceNumber: o.invoiceNumber,
-        invoiceAmount: o.invoiceAmount,
-        invoicePdfUrl: o.invoicePdfUrl,
-        deliveryPartsCount: (o.deliveryParts || []).length,
-        modificationStatus: (o.modificationRequests || []).length > 0 ? o.modificationRequests[0].status : 'NONE',
-        cancellationStatus: o.cancellationStatus || 'NONE',
-        createdAt: o.createdAt || o.date
-      };
-    });
-
-    return res.json(trackingList);
-  });
 
   // Dedicated upload for PI and Invoices (PDF/Image)
   router.post('/upload/pi-document', (req: Request, res: Response) => {
@@ -9295,6 +9525,7 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'Order is locked in packing, dispatch, or completed stage and cannot be modified.' });
     }
 
+    const previousItemSnapshot = JSON.stringify(order.items || []);
     if (Array.isArray(items)) {
       order.items = items.map((it: any) => ({
         ...it,
@@ -9375,6 +9606,7 @@ export function createCrmRouter(
     }
 
     const actorLabel = isRepEdit ? `Sales Representative ${editorName}` : `Admin ${editorName}`;
+    recommendPiReviewAfterChange(db, order, editorName, previousItemSnapshot);
     appendOrderAudit(
       order,
       'ORDER_MODIFIED',
@@ -9486,6 +9718,7 @@ export function createCrmRouter(
       // 1. Eligible Orders
       const eligibleOrders = (db.orders || []).filter((ord: any) => {
         if (!ord) return false;
+        if (ord.archivedAt) return false; // archived history must remain recoverable
         let ordTime = 0;
         if (ord.createdAt) ordTime = new Date(ord.createdAt).getTime();
         else if (ord.date) ordTime = new Date(ord.date).getTime();
@@ -9573,6 +9806,7 @@ export function createCrmRouter(
         const initialCount = db.orders.length;
         db.orders = db.orders.filter((ord: any) => {
           if (!ord) return false;
+          if (ord.archivedAt) return true; // don't purge intentionally archived historical order
           let ordTime = 0;
           if (ord.createdAt) ordTime = new Date(ord.createdAt).getTime();
           else if (ord.date) ordTime = new Date(ord.date).getTime();

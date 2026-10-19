@@ -511,7 +511,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to complete production');
 
-      alert(`Production assembly complete (${pQty} manufactured + ${completingOrder.readyStockQty || 0} ready stock = ${(completingOrder.readyStockQty || 0) + pQty} total deliverable). Order queued for Accounting Billing and forwarded to QC Inspection!`);
+      alert(`Production assembly recorded (${pQty} units reported). QC / Accounting notified; original issued-based deliverable and billing totals remain unchanged.`);
       setActiveStage('qc_inspection');
       setCompletingOrder(null);
       await fetchOrders();
@@ -1461,15 +1461,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Actual Manufactured Units Completed (Fixed to material issued)
+                  Actual Manufactured Units Reported (separate from material issued)
                 </label>
                 <input
                   type="number"
                   min="1"
                   value={producedQuantityInput}
-                  disabled={true}
-                  className="w-full px-3 py-2 text-sm bg-slate-100 border border-slate-300 rounded-xl font-bold text-blue-900 cursor-not-allowed"
+                  onChange={e => setProducedQuantityInput(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl font-bold text-blue-900"
                 />
+                <p className="text-[11px] text-blue-900 mt-2">Issued: {completingOrder.materialIssuedQty ?? 'N/A'} · Reported: {producedQuantityInput || '0'} · Variance: {Number(producedQuantityInput || 0) - Number(completingOrder.materialIssuedQty || 0)} units. QC will review differences. Existing billing / Stock JV calculations remain unchanged.</p>
               </div>
 
               <div>

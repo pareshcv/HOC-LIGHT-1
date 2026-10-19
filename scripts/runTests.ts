@@ -19,6 +19,96 @@ import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSa
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
   {
+    name: 'Option B preserves historical stages while supporting optional staff, archive and delivery metadata',
+    run: async () => {
+      const baseOrder: any = {
+        id: 'b-completed', masterOrderId: 'b-completed', customerId: 'b-customer',
+        customerName: 'B Customer', customerShopName: 'B Shop',
+        salesRepId: 'b-rep', salesRepName: 'Rep', orderStatus: 'completed',
+        factoryStage: 'completed', biltyPhotoUrl: 'https://example.test/bilty.jpg',
+        items: [{ id: 'item1', modelNumber: 'LED', quantity: 5 }],
+        piRequired: true, piStatus: 'PI_APPROVED',
+        currentApprovedPi: undefined, orderAuditTrail: [], createdAt: new Date().toISOString()
+      };
+      const db: any = {
+        products: [], categories: [], settings: {}, customers: [{ id: 'b-customer', status: 'active' }],
+        members: [
+          { id: 'b-prod', name: 'Production Worker', role: 'PRODUCTION_TEAM', status: 'active' },
+          { id: 'b-factory', name: 'Factory Head', role: 'FACTORY_MANAGER', status: 'active' }
+        ],
+        salesReps: [], orders: [
+          baseOrder,
+          { ...baseOrder, id: 'b-pending', masterOrderId: 'b-pending', orderStatus: 'pending',
+            factoryStage: 'in_production', factoryDivision: 'PRODUCTION_LINE', piFileUrl: 'https://example.test/pi.pdf',
+            orderAuditTrail: [], items: [{ id: 'item2', modelNumber: 'LED', quantity: 3 }] }
+        ],
+        notifications: [], auditLogs: [], enquiries: [], orderRequests: [], approvalRequests: [],
+        materialRequests: [], stockGeneral: [], stockJvRecords: []
+      };
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, () => {}));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const base = 'http://127.0.0.1:' + address.port + '/api';
+      const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' };
+      const post = (url: string, body: any = {}) => fetch(base + url,
+        { method: 'POST', headers: adminHeaders, body: JSON.stringify(body) });
+      try {
+        const staffDirectory = await fetch(base + '/orders/assignable-members', { headers: adminHeaders });
+        assert.equal(staffDirectory.status, 200);
+        const staff = await staffDirectory.json() as any[];
+        assert(staff.some(m => m.id === 'b-prod'));
+        assert(!staff.some(m => 'passwordHash' in m || 'plainPassword' in m));
+
+        const assign = await post('/orders/b-pending/assign-responsible', { memberId: 'b-prod' });
+        assert.equal(assign.status, 200);
+        assert.equal(db.orders[1].responsibleMemberId, 'b-prod');
+        assert(db.notifications.some((n: any) => n.recipientId === 'b-prod' && n.title === 'You are responsible for an order'));
+
+        const invalidArchive = await post('/orders/b-pending/archive');
+        assert.equal(invalidArchive.status, 409);
+        const arch = await post('/orders/b-completed/archive', { reason: 'Historical order' });
+        assert.equal(arch.status, 200);
+        assert.equal(baseOrder.orderStatus, 'completed', 'archival cannot rewrite factory completion');
+        assert(baseOrder.archivedAt);
+        const listed = await fetch(base + '/orders', { headers: adminHeaders });
+        assert(!(await listed.json() as any[]).some(o => o.id === 'b-completed'),
+          'archived order hidden only from active staff list');
+        const archiveList = await fetch(base + '/orders/archived', { headers: adminHeaders });
+        assert((await archiveList.json() as any[]).some(o => o.id === 'b-completed'));
+
+        const customerOrders = await fetch(base + '/orders', {
+          headers: { Authorization: 'Bearer cust-token-b-customer-12345' }
+        });
+        assert.equal(customerOrders.status, 200);
+        assert((await customerOrders.json() as any[]).some(o => o.id === 'b-completed'),
+          'customer must keep access to own archived order history');
+        const customerTracking = await fetch(base + '/orders/master-tracking', {
+          headers: { Authorization: 'Bearer cust-token-b-customer-12345' }
+        });
+        assert.equal(customerTracking.status, 403, 'customer must not see staff tracking with financials');
+
+        const restore = await post('/orders/b-completed/restore');
+        assert.equal(restore.status, 200);
+        assert.equal(baseOrder.archivedAt, undefined);
+        const delivered = await post('/orders/b-completed/confirm-delivery');
+        assert.equal(delivered.status, 200);
+        assert.equal(baseOrder.deliveryStatus, 'DELIVERED');
+        assert.equal(baseOrder.orderStatus, 'completed');
+        assert.equal(baseOrder.factoryStage, 'completed');
+        const deliveredAgain = await post('/orders/b-completed/confirm-delivery');
+        assert.equal(deliveredAgain.status, 200);
+        const duplicateDelivery: any = await deliveredAgain.json();
+        assert.equal(duplicateDelivery.unchanged, true, 'repeated delivery confirmation must be idempotent');
+      } finally {
+        await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      }
+    }
+  },
+  {
     name: 'customer order financial sanitizer redacts nested values without mutating source',
     run: () => {
       const order = {

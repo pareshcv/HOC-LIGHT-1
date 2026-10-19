@@ -139,6 +139,50 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [routingNotes, setRoutingNotes] = useState('');
   const [routingSubmitting, setRoutingSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
+  const [assignableMembers, setAssignableMembers] = useState<Array<{id: string; name: string; role: string}>>([]);
+  const [assigningResponsible, setAssigningResponsible] = useState(false);
+
+  const getStaffHeader = () => ({
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer ' + (localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token') || '')
+  });
+
+  const changeResponsible = async (order: OrderRecord, memberId: string) => {
+    setAssigningResponsible(true);
+    try {
+      const res = await fetch('/api/orders/' + order.id + '/assign-responsible', {
+        method: 'POST', headers: getStaffHeader(), body: JSON.stringify({ memberId })
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Unable to assign staff');
+      setInspectingOrder(body.order);
+      await fetchOrders();
+    } catch (error: any) { alert(error.message || 'Assignment failed'); }
+    finally { setAssigningResponsible(false); }
+  };
+
+  const confirmReceipt = async (order: OrderRecord) => {
+    if (!window.confirm('Confirm that this parcel was physically delivered to the customer?')) return;
+    try {
+      const res = await fetch('/api/orders/' + order.id + '/confirm-delivery', {
+        method: 'POST', headers: getStaffHeader(), body: JSON.stringify({})
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Unable to confirm receipt');
+      setInspectingOrder(body.order);
+      await fetchOrders();
+    } catch (error: any) { alert(error.message || 'Delivery update failed'); }
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token');
+    if (!token) return;
+    fetch('/api/orders/assignable-members', { headers: { Authorization: 'Bearer ' + token } })
+      .then(response => response.ok ? response.json() : [])
+      .then(rows => setAssignableMembers(Array.isArray(rows) ? rows : []))
+      .catch(() => setAssignableMembers([]));
+  }, []);
+
 
   // Cancellation State (Requires Admin Approval)
   const [cancellingOrder, setCancellingOrder] = useState<OrderRecord | null>(null);
@@ -733,6 +777,15 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     </div>
                   )}
 
+                  {/* Option B: informational badges never block old stages. */}
+                  <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                    {order.orderEntrySource && <span className="px-2 py-1 bg-slate-100 text-slate-700 rounded-md">Via: {order.orderEntrySource.replace(/_/g, ' ')}</span>}
+                    {order.piRequired && order.piStatus !== 'PI_APPROVED' && <span className="px-2 py-1 bg-amber-50 text-amber-900 border border-amber-300 rounded-md">PI {order.piStatus || 'PENDING'} — Check</span>}
+                    {order.piReviewRecommendedAt && <span className="px-2 py-1 bg-orange-50 text-orange-900 border border-orange-300 rounded-md">Review existing PI</span>}
+                    {order.responsibleMemberName && <span className="px-2 py-1 bg-blue-50 text-blue-900 rounded-md">Responsible: {order.responsibleMemberName}</span>}
+                    {order.productionReportedQty !== undefined && order.materialIssuedQty !== undefined && order.productionReportedQty !== order.materialIssuedQty && <span className="px-2 py-1 bg-rose-50 text-rose-900 rounded-md">Production variance {order.productionReportedQty - order.materialIssuedQty}</span>}
+                    {order.factoryStage === 'completed' && <span className="px-2 py-1 bg-indigo-50 text-indigo-900 rounded-md">Delivery: {order.deliveryStatus === 'DELIVERED' ? 'Delivered' : 'Not confirmed'}</span>}
+                  </div>
                   {/* Pending Cancellation Warning Banner */}
                   {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
                     <div className="bg-amber-50 border border-amber-300 p-2 sm:p-2.5 rounded-xl text-xs flex items-center gap-2 text-amber-900 font-bold mb-1.5">
@@ -1047,6 +1100,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
             {/* Body */}
             <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain">
+              {routingOrder.piRequired && routingOrder.piStatus !== 'PI_APPROVED' && (
+                <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 text-xs" role="status">
+                  PI approval pending ({routingOrder.piStatus || 'PI_PENDING'}). Please coordinate with Sales / Accounting.
+                  Routing continues under existing rules; this notice does not block the Confirm button.
+                </div>
+              )}
               <div>
                 <label className="text-xs font-bold text-slate-800 block mb-2">
                   Select Department to Send:
@@ -1228,6 +1287,47 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
               return (
                 <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
+                  {inspectingOrder.piReviewRecommendedAt && (
+                    <div className="rounded-lg p-2 border border-orange-300 bg-orange-50 text-orange-900 font-semibold">
+                      {inspectingOrder.piReviewReason || 'Order changed after PI creation. Please review commercial PI.'}
+                    </div>
+                  )}
+                  {inspectingOrder.productionReportedQty !== undefined && (
+                    <div className="rounded-lg p-2 border border-blue-200 bg-blue-50 text-blue-900 font-semibold">
+                      Store issued: {inspectingOrder.materialIssuedQty ?? 'N/A'} · Supervisor reported: {inspectingOrder.productionReportedQty} ·
+                      Variance: {inspectingOrder.materialIssuedQty !== undefined ? inspectingOrder.productionReportedQty - inspectingOrder.materialIssuedQty : 'N/A'} units.
+                      Existing billed/stock quantity is unchanged.
+                    </div>
+                  )}
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 flex items-center flex-wrap gap-2">
+                    <label htmlFor="responsible-staff-select" className="text-slate-800 font-bold">Responsible staff (optional):</label>
+                    <select id="responsible-staff-select"
+                      className="border border-slate-300 rounded-lg bg-white px-2 py-1"
+                      value={inspectingOrder.responsibleMemberId || ''}
+                      disabled={assigningResponsible || isOrderCancelled(inspectingOrder)}
+                      onChange={event => changeResponsible(inspectingOrder, event.target.value)}>
+                      <option value="">Unassigned (existing department alerts continue)</option>
+                      {assignableMembers.filter(member =>
+                        member.id === inspectingOrder.responsibleMemberId ||
+                        (!(inspectingOrder.factoryDivision === 'RAW_MATERIAL' && member.role === 'PRODUCTION_TEAM') &&
+                         !(inspectingOrder.factoryDivision === 'PRODUCTION_LINE' && member.role === 'STORE_KEEPER_WAREHOUSE'))
+                      ).map(member => <option key={member.id} value={member.id}>{member.name} ({member.role})</option>)}
+                    </select>
+                  </div>
+                  {inspectingOrder.orderStatus === 'completed' && (
+                    <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-2 flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-indigo-900 font-bold">
+                        Delivery: {inspectingOrder.deliveryStatus === 'DELIVERED' ? 'Delivered and confirmed' : 'Awaiting receipt confirmation'}
+                        {inspectingOrder.deliveredAt && ' · ' + inspectingOrder.deliveredAt}
+                      </span>
+                      {inspectingOrder.deliveryStatus !== 'DELIVERED' && (
+                        <button type="button" onClick={() => confirmReceipt(inspectingOrder)}
+                          className="px-3 py-1.5 rounded-lg bg-indigo-700 text-white font-bold">
+                          Confirm Received
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-2xl border border-slate-200">
                     <div>

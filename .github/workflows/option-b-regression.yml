@@ -1,0 +1,28 @@
+name: Option B Workflow Regression
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/workflow-option-b-2026-10-19]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install dependencies without postinstall deploy build
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: TypeScript check
+        run: bun run lint
+      - name: Regression tests
+        run: bun run test
+      - name: Lighting simulator checks
+        run: bun run test:lighting-simulator
+      - name: Bundle app
+        run: bun run build

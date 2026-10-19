@@ -68,6 +68,48 @@ export const AdminHistoryCleanerTab: React.FC = () => {
   const [executionResult, setExecutionResult] = useState<any | null>(null);
   const [lastPurgedAt, setLastPurgedAt] = useState<string>('');
 
+  // F17: reversible archive is separate from the existing permanent History Cleaner.
+  const [archivableOrders, setArchivableOrders] = useState<Array<{id:string; customerShopName?:string; orderStatus:string; factoryStage?:string}>>([]);
+  const [archivedOrders, setArchivedOrders] = useState<Array<{id:string; customerShopName?:string; archivedAt?:string}>>([]);
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [archiveMessage, setArchiveMessage] = useState('');
+  const archiveHeaders = () => ({
+    'Content-Type': 'application/json',
+    Authorization: 'Bearer ' + (localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '')
+  });
+  const refreshArchiveList = async () => {
+    const [activeResponse, archiveResponse] = await Promise.all([
+      fetch('/api/orders', { headers: archiveHeaders() }),
+      fetch('/api/orders/archived', { headers: archiveHeaders() })
+    ]);
+    if (!activeResponse.ok || !archiveResponse.ok) throw new Error('Could not load archive records');
+    const active = await activeResponse.json();
+    const archived = await archiveResponse.json();
+    setArchivableOrders((Array.isArray(active) ? active : []).filter((o: any) =>
+      o.orderStatus === 'completed' || o.orderStatus === 'cancelled' ||
+      o.factoryStage === 'completed' || o.factoryStage === 'cancelled'));
+    setArchivedOrders(Array.isArray(archived) ? archived : []);
+  };
+  useEffect(() => { refreshArchiveList().catch(() => {}); }, []);
+
+  const archiveAction = async (id: string, action: 'archive' | 'restore') => {
+    const wording = action === 'archive' ? 'archive this completed/cancelled order without deleting history' : 'restore this archived order';
+    if (!window.confirm('Are you sure you want to ' + wording + '?')) return;
+    setArchiveBusy(true);
+    setArchiveMessage('');
+    try {
+      const response = await fetch('/api/orders/' + encodeURIComponent(id) + '/' + action, {
+        method: 'POST', headers: archiveHeaders(),
+        body: JSON.stringify(action === 'archive' ? { reason: 'Admin archival via History screen' } : {})
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Archive operation failed');
+      setArchiveMessage('Order #' + id + ' ' + (action === 'archive' ? 'archived' : 'restored') + ' successfully. Accounting records were retained.');
+      await refreshArchiveList();
+    } catch (error: any) { setArchiveMessage(error.message || 'Archive request failed'); }
+    finally { setArchiveBusy(false); }
+  };
+
   const PRESET_PERIODS = [
     { days: 30, label: '30 Days', subtitle: '1 Month Retained' },
     { days: 60, label: '60 Days', subtitle: '2 Months Retained' },
@@ -159,6 +201,48 @@ export const AdminHistoryCleanerTab: React.FC = () => {
 
   return (
     <div className="space-y-6 pb-12">
+      {/* F17: Safe Archive / Restore — does not change the existing delete/purge functions. */}
+      <section className="rounded-2xl border border-indigo-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-black text-slate-900 flex items-center gap-2"><Archive className="w-5 h-5 text-indigo-600" /> Safe Order Archive & Restore</h2>
+            <p className="text-xs text-slate-600">Completed/Cancelled only. Archived orders leave active staff queues; their financial/audit records stay intact. This does not alter Permanent History Cleaner.</p>
+          </div>
+          <button type="button" onClick={() => refreshArchiveList().catch(err => setArchiveMessage(err.message))}
+            className="px-3 py-1.5 text-xs rounded-lg bg-indigo-50 text-indigo-700 font-bold border border-indigo-200">
+            Refresh Orders
+          </button>
+        </div>
+        {archiveMessage && <p className="text-xs p-2 bg-slate-50 rounded-lg" role="status">{archiveMessage}</p>}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="rounded-xl border border-slate-200 p-3">
+            <h3 className="text-xs font-black text-slate-900 mb-2">Eligible for Archive ({archivableOrders.length})</h3>
+            <div className="max-h-56 overflow-y-auto space-y-1.5">
+              {archivableOrders.length === 0 && <p className="text-xs text-slate-500">No completed/cancelled active orders.</p>}
+              {archivableOrders.map(order => (
+                <div key={order.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 p-2 text-xs">
+                  <span className="truncate text-slate-800 font-medium">#{order.id} · {order.customerShopName || 'Customer'} · {order.orderStatus}</span>
+                  <button type="button" disabled={archiveBusy} onClick={() => archiveAction(order.id, 'archive')}
+                    className="rounded-md bg-indigo-700 px-2 py-1 font-bold text-white disabled:opacity-50">Archive</button>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-200 p-3">
+            <h3 className="text-xs font-black text-slate-900 mb-2">Archived Orders ({archivedOrders.length})</h3>
+            <div className="max-h-56 overflow-y-auto space-y-1.5">
+              {archivedOrders.length === 0 && <p className="text-xs text-slate-500">No archived orders.</p>}
+              {archivedOrders.map(order => (
+                <div key={order.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 p-2 text-xs">
+                  <span className="truncate text-slate-800 font-medium">#{order.id} · {order.customerShopName || 'Customer'}</span>
+                  <button type="button" disabled={archiveBusy} onClick={() => archiveAction(order.id, 'restore')}
+                    className="rounded-md bg-emerald-700 px-2 py-1 font-bold text-white disabled:opacity-50">Restore</button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-slate-900 via-slate-950 to-rose-950 p-5 sm:p-7 rounded-2xl text-white border border-rose-900/40 shadow-xl relative overflow-hidden">
         <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-64 h-64 bg-rose-500/10 rounded-full blur-3xl pointer-events-none" />
