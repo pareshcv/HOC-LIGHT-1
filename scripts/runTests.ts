@@ -4,6 +4,7 @@ import assert from 'assert/strict';
 import express from 'express';
 import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive } from '../server/crmServer';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
+import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
 import { addDeletedRecordIds, filterDeletedRecords } from '../server/customerDeletionUtils';
 import { cloneSnapshotForPersistence, mergeRelationalRecords, mergeRelationalSettings } from '../server/persistenceUtils';
@@ -16,6 +17,22 @@ import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostin
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'universal sign-in Enter moves from User ID to Password before submission',
+    run: () => {
+      assert.equal(getLoginEnterAction('Enter', 'identifier'), 'focus-password');
+      assert.equal(getLoginEnterAction('NumpadEnter', 'identifier'), 'focus-password');
+      assert.equal(getLoginEnterAction('Enter', 'password'), 'submit');
+      assert.equal(getLoginEnterAction('NumpadEnter', 'password'), 'submit');
+      assert.equal(getLoginEnterAction('Enter', null), 'ignore');
+      assert.equal(getLoginEnterAction('Escape', 'identifier'), 'ignore');
+      assert.equal(getLoginEnterAction('Enter', 'identifier', true), 'ignore');
+      const authPortal = fs.readFileSync(path.join(process.cwd(), 'src/components/auth/AuthPortal.tsx'), 'utf8');
+      assert.match(authPortal, /onKeyDownCapture=\{/);
+      assert.match(authPortal, /loginPasswordRef\.current\?\.focus\(\)/);
+      assert.match(authPortal, /if \(!cleanPass\) \{\s*setLoginLoading\(false\);\s*loginPasswordRef\.current\?\.focus\(\);\s*return;/);
+    }
+  },
   {
     name: 'emergency logout revokes staff and admin sessions but preserves customers',
     run: () => {
