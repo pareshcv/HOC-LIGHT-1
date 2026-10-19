@@ -40,6 +40,7 @@ import {
 import { normalizeOrderSuggestionType } from './orderItemSuggestionUtils';
 import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
+import { sanitizeCustomerOrderNestedFinancials } from './customerOrderSanitizer';
 
 export interface AppNotificationRecord {
   id: string;
@@ -5309,9 +5310,10 @@ export function createCrmRouter(
           const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
           return safeItem;
         });
+        const safeOrder = sanitizeCustomerOrderNestedFinancials(customerOrder);
         return visiblePi
-          ? { ...customerOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
-          : customerOrder;
+          ? { ...safeOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
+          : safeOrder;
       });
       return res.json(sanitized);
     }
@@ -5345,9 +5347,10 @@ export function createCrmRouter(
         const { quotedPrice, unitPrice, price, totalPrice, amount: lineAmount, ...safeItem } = item;
         return safeItem;
       });
+      const safeOrder = sanitizeCustomerOrderNestedFinancials(customerOrder);
       return res.json(visiblePi
-        ? { ...customerOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
-        : customerOrder);
+        ? { ...safeOrder, customerVisiblePi: { revisionNumber: visiblePi.revisionNumber, piFileUrl: visiblePi.piFileUrl, createdAt: visiblePi.createdAt } }
+        : safeOrder);
     }
 
     return res.json(order);
