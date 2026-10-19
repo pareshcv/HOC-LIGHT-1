@@ -160,20 +160,12 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
     });
   }
 
-  let session = activeSessions.get(token);
-
-  // If session is not found in memory (e.g. after server restart or fallback login), validate known admin token signatures
-  if (!session) {
-    const isMasterAdminToken = 
-      token.startsWith('admin-') || 
-      token.startsWith('member-admin-') || 
-      token === 'admin_master_session' || 
-      token === 'hoc-admin-auth-token-valid' ||
-      token.startsWith('admin_token_');
-
-    if (isMasterAdminToken) {
-      session = registerSession(token, 'member-admin-1', 'MAIN_ADMIN', 'Main Administrator', 'admin');
-    }
+  // Accept only a session minted by a successful server-side login.
+  const session = activeSessions.get(token);
+  const sessionAge = session ? Date.now() - Number(session.createdAt || 0) : -1;
+  if (session && (sessionAge < 0 || sessionAge >= 30 * 24 * 60 * 60 * 1000)) {
+    activeSessions.delete(token);
+    return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Administrator session expired. Please log in.' });
   }
 
   if (!session) {
