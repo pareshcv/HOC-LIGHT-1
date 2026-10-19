@@ -176,7 +176,7 @@ const tests: Test[] = [
       const address = server.address();
       assert(address && typeof address === 'object');
       const base = `http://127.0.0.1:${address.port}/api`;
-      const post = (url: string, body: any, token = '') => fetch(base + url, {
+      const post = (url: string, body: any, token = 'admin_master_session') => fetch(base + url, {
         method: 'POST', headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -185,7 +185,7 @@ const tests: Test[] = [
       try {
         // A pending Estimate PI must not stop a sales representative rejecting the inquiry.
         const reject = await fetch(base + '/crm/enquiries/inq-work/status', {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' },
           body: JSON.stringify({ status: 'rejected', rejectionReason: 'Cancelled by customer' })
         });
         assert.equal(reject.status, 200);
@@ -631,6 +631,19 @@ async function runAllTests() {
   let passed = 0;
   const failures: string[] = [];
   for (const current of tests) {
+    // Tests must register actual server-side sessions. A token's spelling alone
+    // must never authorize anything in production or in regression tests.
+    const now = Date.now();
+    for (const fixture of [
+      { token: 'admin_master_session', userId: 'member-admin-1', role: 'MAIN_ADMIN' },
+      { token: 'cust-token-b-customer-12345', userId: 'b-customer', role: 'customer' },
+      { token: 'member-token-sales-1-test', userId: 'sales-1', role: 'SALES_REPRESENTATIVE' },
+      { token: 'member-token-staff-123', userId: 'staff-lock-test', role: 'FACTORY_MANAGER' },
+      { token: 'member-token-active-staff-123', userId: 'staff-active-test', role: 'FACTORY_MANAGER' }
+    ]) activeSessions.set(fixture.token, {
+      token: fixture.token, userId: fixture.userId, role: fixture.role as any,
+      name: fixture.role, identifier: fixture.userId, createdAt: now
+    });
     try {
       await current.run();
       passed++;
