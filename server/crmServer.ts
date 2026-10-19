@@ -1533,6 +1533,33 @@ export function createCrmRouter(
         /^\/sales-reps\/(?:[^/]+(?:\/password)?)$/.test(routePath) && method !== 'GET') {
       if (!admin) return res.status(403).json({ error: 'ADMIN_ONLY' });
     }
+    // Role-to-action permissions apply on the server, not just the Dashboard.
+    if (method === 'GET' && /^\/rep\/[^/]+\/dashboard$/.test(routePath) &&
+        !sales) return res.status(403).json({ error: 'SALES_ONLY' });
+    if (method === 'GET' && routePath === '/crm/enquiries' && !sales)
+      return res.status(403).json({ error: 'SALES_ONLY' });
+    if (method === 'GET' && routePath === '/customers' &&
+        !sales && role !== 'ACCOUNTING') return res.status(403).json({ error: 'CONTACT_DIRECTORY_RESTRICTED' });
+
+    const restrictedAction = method === 'POST' || method === 'PUT';
+    if (restrictedAction) {
+      const operationalMatrix: Array<[RegExp, string[]]> = [
+        [/^\/orders\/[^/]+\/route-division$/, ['FACTORY_MANAGER']],
+        [/^\/orders\/[^/]+\/(?:factory-accept|factory-stage)$/, ['FACTORY_MANAGER','PRODUCTION_TEAM','STORE_KEEPER_WAREHOUSE']],
+        [/^\/orders\/[^/]+\/(?:production-stock-check|production-accept-material|production-complete|production-action|qc-verify)$/, ['FACTORY_MANAGER','PRODUCTION_TEAM']],
+        [/^\/orders\/[^/]+\/(?:store-issue-material|store-issue|packing-done|dispatch-done)$/, ['FACTORY_MANAGER','STORE_KEEPER_WAREHOUSE','PRODUCTION_TEAM']],
+        [/^\/material-requests\/[^/]+\/issue$/, ['STORE_KEEPER_WAREHOUSE','FACTORY_MANAGER']],
+        [/^\/accounting\/stock-jv\/[^/]+\/post$/, ['ACCOUNTING']],
+        [/^\/orders\/[^/]+\/billing$/, ['ACCOUNTING']],
+        [/^\/orders\/[^/]+\/pi$/, ['ACCOUNTING']],
+        [/^\/orders\/[^/]+\/(?:pi-decision|pi\/verify|won-decision)$/, ['SALES_REPRESENTATIVE','SALES_HEAD']],
+        [/^\/products\/compatibility-(?:rules|logic)/, ['SALES_HEAD']]
+      ];
+      for (const [pattern, allowed] of operationalMatrix) {
+        if (pattern.test(routePath) && !allowed.includes(role))
+          return res.status(403).json({ error: 'ROLE_ACTION_FORBIDDEN' });
+      }
+    }
     if (method === 'GET' && routePath === '/sales-head/dashboard' && !['SALES_HEAD'].includes(role)) {
       return res.status(403).json({ error: 'SALES_HEAD_ONLY' });
     }
