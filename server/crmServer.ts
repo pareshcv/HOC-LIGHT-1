@@ -1333,6 +1333,8 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
   const loginLocked = isGlobalAccessLockActive(currentDb);
   const customerEntryRoute = req.path === '/auth/customer/login' || isCustomerVerificationRoute;
+  // Unified login resolves the account role in its handler; customers must bypass the staff lock.
+  if (credentialLoginRoute && req.path !== '/auth/rep/login') return next();
   if (loginLocked && credentialLoginRoute && !customerEntryRoute) {
     return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
   }
@@ -2735,6 +2737,7 @@ export function createCrmRouter(
       (cleanDigits.length === 10 && cleanDigits === adminMobile);
 
     if (isAdminIdentifier) {
+      if (isGlobalAccessLockActive(db)) return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
       if (mainAdminMember?.status === 'inactive') {
         return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
       }
@@ -2778,6 +2781,7 @@ export function createCrmRouter(
     );
 
     if (matchedRep) {
+      if (isGlobalAccessLockActive(db)) return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
       const isValidPass = (matchedRep.passwordHash && matchedRep.passwordHash === passHash) || 
         ((matchedRep as any).plainPassword && (matchedRep as any).plainPassword === password && hashPassword((matchedRep as any).plainPassword) === matchedRep.passwordHash);
 
@@ -2900,6 +2904,8 @@ export function createCrmRouter(
 
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
+
+    if (isGlobalAccessLockActive(db)) return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
 
     const isMatch = (member.passwordHash && member.passwordHash === passHash) || 
       (member.plainPassword && member.plainPassword === password && hashPassword(member.plainPassword) === member.passwordHash);

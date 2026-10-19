@@ -297,7 +297,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                 <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">Sign In</h3>
               </div>
 
-              <form onSubmit={handleLoginSubmit} className="space-y-3.5" autoComplete="off">
+              <form onSubmit={handleLoginSubmit} className="space-y-3.5" autoComplete="off" noValidate>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     User ID / Mobile Number *

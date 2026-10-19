@@ -101,11 +101,34 @@ const tests: Test[] = [
         assert.equal((await staffSpoof.json()).valid, false);
         const adminHeartbeat = await fetch(`${base}/auth/validate-session?role=customer&id=customer-lock-test`, { headers: { Authorization: 'Bearer admin-token-test' } });
         assert.equal((await adminHeartbeat.json()).valid, false);
+        // The real login form uses member-login, including on a device with an old staff token.
+        for (const identifier of ['customer-lock-test', '9000012345']) {
+          const unified = await fetch(`${base}/auth/member-login`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer member-token-active-staff-123' },
+            body: JSON.stringify({ identifier, password: 'customer-password' })
+          });
+          assert.equal(unified.status, 200);
+          assert.equal((await unified.json()).role, 'CUSTOMER');
+        }
+        for (const identifier of ['admin', 'active-staff', 'inactive-staff']) {
+          const blocked = await fetch(`${base}/auth/member-login`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ identifier, password: 'correct-password' })
+          });
+          assert.equal(blocked.status, 401);
+          assert.deepEqual(await blocked.json(), { error: INVALID_LOGIN_MESSAGE });
+        }
         db.customers[0].status = 'inactive';
         const manualInactive = await fetch(`${base}/auth/customer/login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ identifier: 'customer-lock-test', password: 'customer-password' })
         });
+        const unifiedInactive = await fetch(`${base}/auth/member-login`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: 'customer-lock-test', password: 'customer-password' })
+        });
+        assert.equal(unifiedInactive.status, 401);
+        assert.deepEqual(await unifiedInactive.json(), { error: INVALID_LOGIN_MESSAGE });
         assert.equal(manualInactive.status, 401);
         assert.deepEqual(await manualInactive.json(), { error: INVALID_LOGIN_MESSAGE });
         const inactiveSession = await fetch(`${base}/orders`, { headers: customerHeaders });
