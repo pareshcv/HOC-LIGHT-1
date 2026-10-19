@@ -139,6 +139,37 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [routingNotes, setRoutingNotes] = useState('');
   const [routingSubmitting, setRoutingSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
+  const [assignableMembers, setAssignableMembers] = useState<Array<{id: string; name: string; role: string}>>([]);
+  const [assigningResponsible, setAssigningResponsible] = useState(false);
+
+  const getStaffHeader = () => ({
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer ' + (localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token') || '')
+  });
+
+  const changeResponsible = async (order: OrderRecord, memberId: string) => {
+    setAssigningResponsible(true);
+    try {
+      const res = await fetch('/api/orders/' + order.id + '/assign-responsible', {
+        method: 'POST', headers: getStaffHeader(), body: JSON.stringify({ memberId })
+      });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || 'Unable to assign staff');
+      setInspectingOrder(body.order);
+      await fetchOrders();
+    } catch (error: any) { alert(error.message || 'Assignment failed'); }
+    finally { setAssigningResponsible(false); }
+  };
+
+  useEffect(() => {
+    const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token');
+    if (!token) return;
+    fetch('/api/orders/assignable-members', { headers: { Authorization: 'Bearer ' + token } })
+      .then(response => response.ok ? response.json() : [])
+      .then(rows => setAssignableMembers(Array.isArray(rows) ? rows : []))
+      .catch(() => setAssignableMembers([]));
+  }, []);
+
 
   // Cancellation State (Requires Admin Approval)
   const [cancellingOrder, setCancellingOrder] = useState<OrderRecord | null>(null);
