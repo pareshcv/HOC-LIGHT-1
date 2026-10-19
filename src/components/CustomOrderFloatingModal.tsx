@@ -34,7 +34,7 @@ const WhatsAppBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-4 
 
 export interface OrderLineItem {
   id: string;
-  supplyType: SupplyType;
+  supplyType: SupplyType | '';
   description: string;
   quantity: string;
   unit: string;
@@ -54,6 +54,8 @@ const OrderItemSuggestionInput: React.FC<OrderItemSuggestionInputProps> = ({ sup
   const [justAdded, setJustAdded] = useState(false);
 
   useEffect(() => {
+    // Never show cached results from a different supply type or search query.
+    setSuggestions([]);
     const query = value.trim();
     if (!supplyType || query.length < 2) {
       setSuggestions([]);
@@ -108,15 +110,18 @@ const OrderItemSuggestionInput: React.FC<OrderItemSuggestionInputProps> = ({ sup
       <input
         type="text"
         value={value}
-        onChange={event => { onChange(event.target.value); setJustAdded(false); }}
+        disabled={!supplyType}
+        onChange={event => { if (!supplyType) return; onChange(event.target.value); setJustAdded(false); }}
         onFocus={() => setFocused(true)}
         onBlur={() => window.setTimeout(() => setFocused(false), 140)}
-        placeholder=""
+        placeholder={supplyType ? 'Item description / specifications...' : 'Select supply type first'}
+        title={!supplyType ? 'Select Finish or Housing to unlock this field' : undefined}
         autoComplete="off"
         role="combobox"
+        aria-label="Item description / technical specification"
         aria-autocomplete="list"
         aria-expanded={showList && (suggestions.length > 0 || (!exactMatch && !justAdded))}
-        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium"
+        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed disabled:border-slate-200"
       />
       {showList && (suggestions.length > 0 || (!exactMatch && !justAdded)) && (
         <div className="absolute left-0 right-0 top-full z-[70] mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-xl">
@@ -333,7 +338,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   // Order lines: optional reference-only quoted price, never used for calculations.
   const createDefaultRow = (id: string, supplyType: SupplyType | '' = ''): OrderLineItem => ({
     id,
-    supplyType: supplyType as any,
+    supplyType,
     description: '',
     quantity: '',
     unit: 'PCS'
@@ -415,7 +420,15 @@ export const CustomOrderFloatingModal: React.FC = () => {
   };
 
   const handleRowChange = (id: string, field: keyof OrderLineItem, value: any) => {
-    setOrderRows(prev => prev.map(row => (row.id === id ? { ...row, [field]: value } : row)));
+    setOrderRows(prev => prev.map(row => {
+      if (row.id !== id) return row;
+      if (field === 'supplyType') {
+        const supplyType: SupplyType | '' = value === 'Finish' || value === 'Housing' ? value : '';
+        // Descriptions and autocomplete entries are specific to the chosen supply type.
+        return { ...row, supplyType, description: row.supplyType === supplyType ? row.description : '' };
+      }
+      return { ...row, [field]: value };
+    }));
   };
 
   const handleAddRow = () => {
@@ -503,6 +516,10 @@ export const CustomOrderFloatingModal: React.FC = () => {
     const validRows = orderRows.filter(r => r.description.trim().length > 0);
     if (validRows.length === 0) {
       setErrorMessage('Please enter at least one order line with item name or specification details.');
+      return false;
+    }
+    if (validRows.some(row => row.supplyType !== 'Finish' && row.supplyType !== 'Housing')) {
+      setErrorMessage('Please choose Finish or Housing for each item.');
       return false;
     }
 
@@ -1183,9 +1200,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           value={row.supplyType || ''}
                           onChange={(e) => handleRowChange(row.id, 'supplyType', e.target.value)}
                           className={`w-full px-2 py-1.5 rounded-lg text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
-                            row.supplyType === 'SKD'
-                              ? 'bg-blue-50 text-blue-900 border-blue-300 font-black focus:ring-1 focus:ring-blue-500'
-                              : row.supplyType === 'Housing'
+                            row.supplyType === 'Housing'
                               ? 'bg-amber-50 text-amber-950 border-amber-300 font-black focus:ring-1 focus:ring-amber-500'
                               : row.supplyType === 'Finish'
                               ? 'bg-emerald-50 text-emerald-950 border-emerald-300 font-black focus:ring-1 focus:ring-emerald-500'
@@ -1194,7 +1209,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         >
                           <option value="">Select</option>
                           <option value="Finish">Finish</option>
-                          <option value="SKD">SKD</option>
                           <option value="Housing">Housing</option>
                         </select>
                       </div>
