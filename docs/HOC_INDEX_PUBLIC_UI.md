@@ -113,3 +113,9 @@ Baseline: `583d553475cc779cf9cc72d0f907429288316e4e`. Static extraction, not a r
 ## Caveats
 
 Inline anonymous event callbacks and computed API addresses may not appear here. Review full source and related providers before editing.
+
+## `src/components/SidebarMenuDrawer.tsx` (495 lines)
+
+**Named handlers/functions (3):** `SidebarMenuDrawer` L38; `handleDownloadBrochure` L74; `downloadUrl` L80
+
+**Backend links:** `/api/brochure/download`
