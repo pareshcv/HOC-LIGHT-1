@@ -95,12 +95,12 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
         </div>
       </div>
 
-      {/* Sidebar Navigation (Replicating exact Sales Rep Dashboard style) */}
+      {/* Sidebar Navigation */}
       <aside className={`
         ${mobileMenuOpen ? 'fixed inset-x-0 top-14 bottom-0 flex' : 'hidden'}
-        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-dvh md:max-h-dvh md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-40 md:z-30 overflow-y-auto overscroll-contain md:sticky md:top-0
+        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-dvh md:max-h-dvh md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-40 md:z-30 overflow-y-auto overscroll-contain touch-pan-y md:sticky md:top-0
       `}>
-        <div className="p-4 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 md:p-4 space-y-3.5 md:space-y-4">
           {/* Logo Brand Header */}
           <div className="hidden md:block pb-3 border-b border-slate-800/80">
             <div className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
@@ -136,16 +136,19 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
 
           {onScanClick && (
             <button
-              onClick={onScanClick}
-              className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl flex items-center justify-center gap-2 text-xs transition-all shadow-xs cursor-pointer"
+              onClick={() => {
+                onScanClick();
+                setMobileMenuOpen(false);
+              }}
+              className="w-full min-h-[46px] md:min-h-9 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl flex items-center justify-center gap-2 text-sm md:text-xs transition-all shadow-xs cursor-pointer"
             >
-              <Scan className="w-4 h-4" />
+              <Scan className="w-5 h-5 md:w-4 md:h-4" />
               <span>Scan Packing Slip QR</span>
             </button>
           )}
 
           {/* Navigation Items */}
-          <nav className="space-y-1">
+          <nav className="operational-nav-menu">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeNavTab === item.id;
@@ -156,18 +159,16 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
                     onSelectNavTab(item.id);
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-amber-500 text-slate-950 shadow-md font-black'
-                      : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+                  className={`operational-nav-item ${
+                    isActive ? 'operational-nav-item-active' : 'operational-nav-item-inactive'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-slate-950' : 'text-slate-400'}`} />
-                    <span>{item.label}</span>
+                  <div className="flex items-center gap-3 md:gap-2.5 min-w-0">
+                    <Icon className={`operational-nav-icon ${isActive ? 'text-slate-950' : 'text-slate-400'}`} />
+                    <span className="truncate">{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    <span className={`operational-nav-badge ${
                       isActive ? 'bg-slate-950 text-amber-400' : 'bg-slate-800 text-slate-300'
                     }`}>
                       {item.badge}
@@ -176,31 +177,47 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
                 </button>
               );
             })}
-            <button type="button" onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:bg-slate-900 hover:text-white">
-              <Bell className="h-4 w-4 text-slate-400" /><span>Notifications</span>
+            <button 
+              type="button" 
+              onClick={() => {
+                window.dispatchEvent(new Event('hoc-open-notification-shade'));
+                setMobileMenuOpen(false);
+              }} 
+              className="operational-nav-item operational-nav-item-inactive"
+            >
+              <div className="flex items-center gap-3 md:gap-2.5 min-w-0">
+                <Bell className="operational-nav-icon text-slate-400" />
+                <span>Notifications</span>
+              </div>
             </button>
           </nav>
         </div>
 
         {/* Sidebar Footer Actions */}
-        <div className="p-4 border-t border-slate-800/80 space-y-2">
+        <div className="p-3.5 md:p-4 border-t border-slate-800/80 space-y-2 pb-8 md:pb-4 shrink-0 bg-slate-950">
           {onSyncData && (
             <button
-              onClick={onSyncData}
+              onClick={() => {
+                onSyncData();
+                setMobileMenuOpen(false);
+              }}
               disabled={syncing}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-900 hover:text-white rounded-xl transition-colors cursor-pointer"
+              className="w-full flex min-h-[46px] md:min-h-8 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-semibold text-slate-300 hover:bg-slate-900 hover:text-white rounded-xl transition-colors cursor-pointer"
             >
-              <RefreshCw className={`w-4 h-4 text-slate-400 ${syncing ? 'animate-spin text-amber-400' : ''}`} />
+              <RefreshCw className={`w-5 h-5 md:w-4 md:h-4 text-slate-400 ${syncing ? 'animate-spin text-amber-400' : ''}`} />
               <span>{syncing ? 'Syncing...' : 'Sync CRM Data'}</span>
             </button>
           )}
 
           {onLogout && (
             <button
-              onClick={onLogout}
-              className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-400 hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
+              onClick={() => {
+                onLogout();
+                setMobileMenuOpen(false);
+              }}
+              className="w-full flex min-h-[46px] md:min-h-8 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-semibold text-rose-400 hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
             >
-              <LogOut className="w-4 h-4 text-rose-400" />
+              <LogOut className="w-5 h-5 md:w-4 md:h-4 text-rose-400" />
               <span>Sign Out</span>
             </button>
           )}

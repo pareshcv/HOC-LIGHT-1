@@ -121,9 +121,9 @@ export const EnquiryReminderModal: React.FC<EnquiryReminderModalProps> = ({
   const custPhone = inquiry.phone || inquiry.customerMobile || '';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto">
       <div 
-        className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+        className="bg-white w-full max-w-lg my-auto sm:my-0 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
         role="dialog"
         aria-modal="true"
       >

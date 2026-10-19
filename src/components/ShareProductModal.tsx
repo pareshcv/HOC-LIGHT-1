@@ -286,9 +286,9 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
   const isCustomerView = !!currentUser && !salesRepUser && !isAuthedAdmin;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
       <div 
-        className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 max-h-[92vh] flex flex-col"
+        className="bg-white rounded-2xl shadow-2xl max-w-lg w-full my-auto sm:my-0 overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
         id="share-product-modal"
       >

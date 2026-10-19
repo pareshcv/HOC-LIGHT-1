@@ -1854,8 +1854,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
       {/* MODAL: PLACE ON HOLD */}
       {isHoldModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 max-w-md w-full p-6 rounded-2xl space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 max-w-md w-full my-auto sm:my-0 p-6 rounded-2xl space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <PauseCircle className="w-5 h-5 text-amber-600" />
@@ -1909,8 +1909,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
       {/* MODAL: RESUME ORDER */}
       {isResumeModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 max-w-md w-full p-6 rounded-2xl space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 max-w-md w-full my-auto sm:my-0 p-6 rounded-2xl space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <PlayCircle className="w-5 h-5 text-emerald-600" />
@@ -1964,8 +1964,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
       {/* MODAL: REQUEST CANCELLATION */}
       {isCancelModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 max-w-md w-full p-6 rounded-2xl space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div className="bg-white border border-slate-200 max-w-md w-full my-auto sm:my-0 p-6 rounded-2xl space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />

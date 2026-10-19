@@ -878,9 +878,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       {/* 2. IDENTICAL FORM MODAL (ACCESSED BOTH FROM FLOATING BUTTON & CART DRAWER) */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-slate-950/85 backdrop-blur-md overscroll-contain animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/85 backdrop-blur-md overscroll-contain overflow-y-auto animate-in fade-in duration-150">
           <div 
-            className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full lg:w-[70vw] lg:max-w-[45rem] overflow-hidden border border-slate-200 max-h-[96vh] flex flex-col"
+            className="bg-white rounded-2xl sm:rounded-3xl shadow-2xl w-full lg:w-[70vw] lg:max-w-[45rem] overflow-hidden border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[96vh] my-auto sm:my-0 flex flex-col"
             onClick={(e) => e.stopPropagation()}
             id="custom-order-modal"
           >
@@ -1459,9 +1459,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       {/* 3. SLA & EMERGENCY PRIORITY POPUP MODAL (Triggers when clicking 'Place Direct Factory Order') */}
       {showSlaPriorityPopup && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/85 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-3 pt-14 sm:pt-3 bg-slate-950/85 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
           <div 
-            className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-amber-300 flex flex-col"
+            className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-amber-300 flex flex-col my-auto sm:my-0"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Popup Header */}

@@ -89,11 +89,11 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <NotificationCenter />
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex items-center gap-2">
-              <DynamicBrandLogo type="hoc" className="h-9 max-w-[90px] object-contain" showSubtitle={false} />
-              <DynamicBrandLogo type="lacto" className="h-9 max-w-[105px] object-contain" showSubtitle={false} />
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-3 py-2 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <DynamicBrandLogo type="hoc" className="h-7.5 sm:h-9 max-w-[80px] sm:max-w-[90px] object-contain" showSubtitle={false} />
+              <DynamicBrandLogo type="lacto" className="h-7.5 sm:h-9 max-w-[95px] sm:max-w-[105px] object-contain" showSubtitle={false} />
             </div>
             <div className="min-w-0 border-l border-slate-200 pl-3">
               <div className="truncate text-sm font-black sm:text-base">Sales Head Dashboard</div>

@@ -716,8 +716,8 @@ export const AdminMemberManagementTab: React.FC = () => {
 
       {/* CREATE MEMBER MODAL */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto overscroll-contain">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto min-w-0">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto sm:my-0 min-w-0">
             {/* Modal Sticky Header */}
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
               <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2 truncate">
@@ -1002,8 +1002,8 @@ export const AdminMemberManagementTab: React.FC = () => {
 
       {/* EDIT MEMBER MODAL */}
       {editingMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto overscroll-contain">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto min-w-0">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-lg w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto sm:my-0 min-w-0">
             {/* Modal Sticky Header */}
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
               <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2 truncate">
@@ -1315,8 +1315,8 @@ export const AdminMemberManagementTab: React.FC = () => {
 
       {/* RESET PASSWORD MODAL */}
       {resettingMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto overscroll-contain">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto min-w-0">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto sm:my-0 min-w-0">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
               <h3 className="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2 truncate">
                 <Key className="w-5 h-5 text-amber-500 shrink-0" />
@@ -1391,8 +1391,8 @@ export const AdminMemberManagementTab: React.FC = () => {
 
       {/* ONE-TIME CREDENTIAL WHATSAPP DISPATCH MODAL */}
       {credentialDispatch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 overflow-y-auto overscroll-contain">
-          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[92dvh] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto min-w-0">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-md w-full max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden my-auto sm:my-0 min-w-0">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-6 sm:py-4 shrink-0 bg-white">
               <div className="flex items-center gap-2 min-w-0">
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
@@ -1449,8 +1449,8 @@ export const AdminMemberManagementTab: React.FC = () => {
 
       {/* DELETE MEMBER CONFIRMATION MODAL */}
       {deletingMember && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-md w-full p-6 border border-slate-200 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/75 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-md w-full my-auto sm:my-0 p-6 border border-slate-200 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
                 <Trash2 className="w-5 h-5 text-rose-600 shrink-0" />

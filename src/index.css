@@ -129,3 +129,99 @@ button, a, input, select, textarea {
   }
 }
 
+/* ==========================================================================
+   Staff Portal Operational Dashboard Navigation Menu Standards
+   Enforces unified flex spacing, reduced vertical padding, and consistent
+   touch-target sizes across Accounting, Factory, Store, Production, & Sales.
+   ========================================================================== */
+.operational-nav-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem; /* 6px vertical spacing on mobile */
+  width: 100%;
+}
+
+@media (min-width: 768px) {
+  .operational-nav-menu {
+    gap: 0.25rem; /* 4px vertical spacing on desktop */
+  }
+}
+
+.operational-nav-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 0.75rem; /* rounded-xl */
+  padding: 0.5rem 0.875rem; /* py-2 px-3.5 compact padding */
+  min-height: 2.625rem; /* 42px touch target on mobile */
+  font-size: 0.875rem; /* 14px font */
+  font-weight: 700;
+  line-height: 1.25;
+  transition: all 160ms ease-out;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+@media (min-width: 768px) {
+  .operational-nav-item {
+    border-radius: 0.5rem; /* rounded-lg */
+    padding: 0.375rem 0.625rem; /* py-1.5 px-2.5 on desktop */
+    min-height: 2.125rem; /* 34px compact desktop target */
+    font-size: 0.75rem; /* 12px desktop font */
+  }
+}
+
+.operational-nav-item-active {
+  background-color: #f4ad4c !important; /* amber-400 */
+  color: #020617 !important; /* slate-950 */
+  font-weight: 800 !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+}
+
+.operational-nav-item-inactive {
+  color: #cbd5e1; /* slate-300 */
+}
+
+.operational-nav-item-inactive:hover {
+  background-color: #0f172a; /* slate-900 */
+  color: #ffffff;
+}
+
+.operational-nav-item-inactive:active {
+  background-color: #1e293b; /* slate-800 */
+}
+
+.operational-nav-icon {
+  width: 1.125rem; /* 18px */
+  height: 1.125rem;
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .operational-nav-icon {
+    width: 0.875rem; /* 14px */
+    height: 0.875rem;
+  }
+}
+
+.operational-nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem; /* 11px */
+  font-weight: 800;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .operational-nav-badge {
+    padding: 0.125rem 0.375rem;
+    font-size: 0.5625rem; /* 9px */
+  }
+}
+
+

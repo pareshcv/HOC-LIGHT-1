@@ -24,6 +24,17 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('Uncaught error caught by ErrorBoundary:', error, errorInfo);
+    const msg = String(error?.message || '');
+    if (msg.includes('removeChild') || msg.includes('insertBefore') || msg.includes('not a child') || msg.includes('हटाया जाने वाला नोड')) {
+      const hasAutoReloaded = sessionStorage.getItem('hoc_dom_error_reloaded');
+      if (!hasAutoReloaded) {
+        sessionStorage.setItem('hoc_dom_error_reloaded', 'true');
+        setTimeout(() => {
+          window.location.reload();
+        }, 150);
+        return;
+      }
+    }
     this.setState({ error, errorInfo });
   }
 

@@ -1857,8 +1857,8 @@ export const CrmManagementTab: React.FC = () => {
 
       {/* SALES REPRESENTATIVE MODAL (CREATE / EDIT) */}
       {isRepModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto overscroll-contain">
-          <div className="w-full max-w-xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92dvh] sm:max-h-[92vh] my-auto min-w-0">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto overscroll-contain">
+          <div className="w-full max-w-xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 min-w-0">
             {/* Modal Header */}
             <div className="bg-slate-950 text-white p-4 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2 truncate">
@@ -2154,8 +2154,8 @@ export const CrmManagementTab: React.FC = () => {
 
       {/* REASSIGN CUSTOMER MODAL */}
       {reassignModalCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-6 space-y-4">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div className="w-full max-w-md bg-white rounded-2xl my-auto sm:my-0 shadow-2xl border border-slate-200 p-6 space-y-4">
             <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
               <UserCheck className="w-5 h-5 text-amber-600" />
               <span>Reassign Customer to Sales Rep</span>
@@ -2287,8 +2287,8 @@ export const CrmManagementTab: React.FC = () => {
           : rejectedInqs;
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto touch-pan-y overscroll-y-auto">
-            <div className="w-full max-w-4xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden my-auto">
+          <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/75 backdrop-blur-sm p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto touch-pan-y overscroll-y-auto">
+            <div className="w-full max-w-4xl bg-white rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] overflow-hidden my-auto sm:my-0">
               {/* Modal Header */}
               <div className="bg-slate-900 text-white p-4 sm:p-5 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-3">
@@ -2635,8 +2635,8 @@ export const CrmManagementTab: React.FC = () => {
 
       {/* Admin: Edit Order Items Modal popup */}
       {modifyingOrder && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-xs">
-          <div className="bg-white w-full max-w-4xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white w-full max-w-4xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto sm:my-0 overflow-hidden flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh]">
             <div className="bg-slate-900 text-white p-4 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <Briefcase className="w-5 h-5 text-amber-400" />

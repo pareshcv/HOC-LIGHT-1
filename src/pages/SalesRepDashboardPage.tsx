@@ -1597,9 +1597,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       {/* Sidebar Navigation */}
       <aside className={`
         ${mobileMenuOpen ? 'fixed inset-x-0 top-14 bottom-0 flex' : 'hidden'}
-        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-full md:max-h-full md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-40 md:z-30 overflow-y-auto overscroll-contain md:sticky md:top-0
+        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-full md:max-h-full md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-40 md:z-30 overflow-y-auto overscroll-contain touch-pan-y md:sticky md:top-0
       `}>
-        <div className="p-4 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 md:p-4 space-y-3.5 md:space-y-4">
           {/* Logo Brand Header */}
           <div className="hidden md:block pb-3 border-b border-slate-800/80">
             <div className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
@@ -1634,7 +1634,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           </div>
 
           {/* Menu Items */}
-          <nav className="space-y-1">
+          <nav className="operational-nav-menu">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -1649,18 +1649,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     }
                     setMobileMenuOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer ${
-                    isActive
-                      ? 'bg-amber-500 text-slate-950 shadow-md font-black'
-                      : 'text-slate-300 hover:bg-slate-900 hover:text-white'
+                  className={`operational-nav-item ${
+                    isActive ? 'operational-nav-item-active' : 'operational-nav-item-inactive'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-slate-950' : 'text-slate-400'}`} />
-                    <span>{item.label}</span>
+                  <div className="flex items-center gap-3 md:gap-2.5 min-w-0">
+                    <Icon className={`operational-nav-icon ${isActive ? 'text-slate-950' : 'text-slate-400'}`} />
+                    <span className="truncate">{item.label}</span>
                   </div>
                   {item.badge !== undefined && (
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                    <span className={`operational-nav-badge ${
                       isActive ? 'bg-slate-950 text-amber-400' : 'bg-slate-800 text-slate-300'
                     }`}>
                       {item.badge}
@@ -1673,34 +1671,41 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         </div>
 
         {/* Sidebar Footer Controls */}
-        <div className="p-4 border-t border-slate-800/80 space-y-2">
+        <div className="p-3.5 md:p-4 border-t border-slate-800/80 space-y-2 pb-8 md:pb-4 shrink-0 bg-slate-950">
           <button
             onClick={() => {
               window.location.hash = '';
               if (setCurrentView) setCurrentView('home');
+              setMobileMenuOpen(false);
             }}
-            className="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-900 rounded-xl transition-colors cursor-pointer"
+            className="w-full flex min-h-[46px] md:min-h-8 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-900 rounded-xl transition-colors cursor-pointer"
           >
-            <Globe className="w-4 h-4 text-amber-400" />
+            <Globe className="w-5 h-5 md:w-4 md:h-4 text-amber-400 shrink-0" />
             <span>Live Website</span>
           </button>
 
           <button
-            onClick={() => loadRepData(true)}
-            className="w-full flex items-center justify-between px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-900 rounded-xl transition-colors cursor-pointer"
+            onClick={() => {
+              loadRepData(true);
+              setMobileMenuOpen(false);
+            }}
+            className="w-full flex min-h-[46px] md:min-h-8 items-center justify-between px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-900 rounded-xl transition-colors cursor-pointer"
           >
-            <div className="flex items-center gap-2">
-              <RefreshCw className={`w-4 h-4 text-slate-400 ${loading ? 'animate-spin' : ''}`} />
+            <div className="flex items-center gap-3 md:gap-2">
+              <RefreshCw className={`w-5 h-5 md:w-4 md:h-4 text-slate-400 ${loading ? 'animate-spin' : ''}`} />
               <span>Sync CRM Data</span>
             </div>
-            {loading && <span className="text-[10px] text-amber-400">Syncing...</span>}
+            {loading && <span className="text-xs md:text-[10px] text-amber-400">Syncing...</span>}
           </button>
 
           <button
-            onClick={logout}
-            className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
+            onClick={() => {
+              logout();
+              setMobileMenuOpen(false);
+            }}
+            className="w-full flex min-h-[46px] md:min-h-8 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-3 md:py-2 text-sm md:text-xs font-bold text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 rounded-xl transition-colors cursor-pointer"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-5 h-5 md:w-4 md:h-4 text-rose-400" />
             <span>Sign Out</span>
           </button>
         </div>
@@ -3848,8 +3853,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       {/* Rejection Modal */}
       {rejectingInquiry && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full my-auto sm:my-0 p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2 text-red-600">
                 <XCircle className="w-5 h-5" />
@@ -3926,8 +3931,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       {/* Edit Customer Modal */}
       {editingCustomer && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full my-auto sm:my-0 p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2 text-amber-600">
                 <Edit2 className="w-5 h-5" />
@@ -4068,7 +4073,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       )}
 
       {approvingPiOrder && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[90] flex items-start sm:items-center justify-center bg-slate-950/70 p-2 sm:p-4 pt-14 sm:pt-4 backdrop-blur-sm overflow-y-auto">
           <form
             onSubmit={async event => {
               event.preventDefault();
@@ -4076,7 +4081,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               await handleVerifyPi(approvingPiOrder.id, shareApprovedPiWithCustomer);
               setPiApprovalSubmitting(false);
             }}
-            className="w-full max-w-lg space-y-4 rounded-2xl border border-emerald-200 bg-white p-5 text-slate-900 shadow-2xl"
+            className="w-full max-w-lg my-auto sm:my-0 space-y-4 rounded-2xl border border-emerald-200 bg-white p-5 text-slate-900 shadow-2xl"
           >
             <div>
               <div className="text-[10px] font-black uppercase tracking-wide text-emerald-700">Final PI Approval</div>
@@ -4104,8 +4109,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       {/* Reject PI & Request Revision Modal */}
       {rejectingPiOrder && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl border border-rose-200 text-slate-900 animate-in fade-in-50 zoom-in-95 duration-150">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 z-50 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full my-auto sm:my-0 p-5 space-y-4 shadow-2xl border border-rose-200 text-slate-900 animate-in fade-in-50 zoom-in-95 duration-150">
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -4204,8 +4209,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       {/* Reject Inquiry PI & Request Revision Modal */}
       {rejectingInquiryForPi && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl border border-rose-200 text-slate-900 animate-in fade-in-50 zoom-in-95 duration-150">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 z-50 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-lg w-full my-auto sm:my-0 p-5 space-y-4 shadow-2xl border border-rose-200 text-slate-900 animate-in fade-in-50 zoom-in-95 duration-150">
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -4326,8 +4331,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       {/* Quick Modal: Add Item / Row to Inquiry */}
       {isAddItemModalOpen && targetInquiryForNewItem && (
-        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 z-50 overflow-y-auto animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full my-auto sm:my-0 overflow-hidden shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-150">
             <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black">
@@ -4461,11 +4466,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       {/* Modal: View Itemized Proforma Invoice Matrix for Inquiry */}
       {viewingPiInquiry && (
         <div 
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50 animate-in fade-in duration-150 overflow-y-auto"
+          className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 z-50 animate-in fade-in duration-150 overflow-y-auto"
           onClick={() => setViewingPiInquiry(null)}
         >
           <div 
-            className="bg-white rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl border border-slate-300 flex flex-col max-h-[92vh]"
+            className="bg-white rounded-3xl max-w-4xl w-full my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] overflow-hidden shadow-2xl border border-slate-300 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bg-slate-950 text-white p-4 px-5 flex items-center justify-between border-b border-slate-800">
@@ -4528,11 +4533,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       {/* Modal: View Itemized Proforma Invoice Matrix for Master Order */}
       {viewingPiOrder && (
         <div 
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50 animate-in fade-in duration-150 overflow-y-auto"
+          className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 z-50 animate-in fade-in duration-150 overflow-y-auto"
           onClick={() => setViewingPiOrder(null)}
         >
           <div 
-            className="bg-white rounded-3xl max-w-4xl w-full overflow-hidden shadow-2xl border border-slate-300 flex flex-col max-h-[92vh]"
+            className="bg-white rounded-3xl max-w-4xl w-full my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] overflow-hidden shadow-2xl border border-slate-300 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bg-slate-950 text-white p-4 px-5 flex items-center justify-between border-b border-slate-800">
@@ -4585,13 +4590,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       {/* Modal: Edit Order Pre-Factory Acceptance */}
       {editingOrder && (
         <div 
-          className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 z-50 animate-in fade-in duration-150 overflow-y-auto"
+          className="fixed inset-0 bg-slate-950/80 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 z-50 animate-in fade-in duration-150 overflow-y-auto"
           onClick={() => {
             if (!isSavingOrderEdit) setEditingOrder(null);
           }}
         >
           <div 
-            className="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-300 flex flex-col max-h-[92vh]"
+            className="bg-white rounded-3xl max-w-2xl w-full my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] overflow-hidden shadow-2xl border border-slate-300 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}

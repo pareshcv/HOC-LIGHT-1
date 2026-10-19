@@ -114,9 +114,9 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       {/* Sidebar Navigation */}
       <aside className={`
         ${mobileMenuOpen ? 'fixed inset-x-0 top-14 bottom-0 flex' : 'hidden'}
-        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-dvh md:max-h-dvh md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-50 md:z-30 overflow-y-auto overscroll-contain md:sticky md:top-0
+        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-dvh md:max-h-dvh md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-50 md:z-30 overflow-y-auto overscroll-contain touch-pan-y md:sticky md:top-0
       `}>
-        <div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {/* Logo Brand Header */}
           <div className="p-2 border-b border-slate-800/80 hidden md:block">
             <div className="bg-white p-2 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[50px]">
@@ -131,7 +131,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           </div>
 
           {/* Navigation Links */}
-          <nav className="p-2 space-y-0.5">
+          <nav className="operational-nav-menu p-3 md:p-2">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -139,19 +139,17 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 <button
                   key={item.id}
                   onClick={() => handleNavClick(item.id)}
-                  className={`w-full flex min-h-7 items-center justify-between px-2.5 py-1.5 rounded-lg text-[11px] font-semibold leading-tight transition-colors cursor-pointer md:min-h-8 md:text-xs ${
-                    isActive
-                      ? 'bg-amber-500 text-slate-950 font-bold shadow-xs'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-900'
+                  className={`operational-nav-item ${
+                    isActive ? 'operational-nav-item-active' : 'operational-nav-item-inactive'
                   }`}
                   id={`admin-nav-${item.id}`}
                 >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{item.label}</span>
+                  <span className="flex min-w-0 items-center gap-3 md:gap-2">
+                    <Icon className="operational-nav-icon" />
+                    <span className="truncate">{item.label}</span>
                   </span>
                   {item.badge !== undefined && (
-                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
+                    <span className={`operational-nav-badge ${
                       isActive ? 'bg-slate-950 text-white' : 'bg-slate-800 text-amber-400'
                     }`}>
                       {item.badge}
@@ -160,19 +158,29 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                 </button>
               );
             })}
-            <button type="button" onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))} className="w-full flex min-h-7 items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold leading-tight text-slate-400 hover:text-white hover:bg-slate-900 md:min-h-8 md:text-xs">
-              <Bell className="h-3.5 w-3.5" /><span>Notifications</span>
+            <button 
+              type="button" 
+              onClick={() => {
+                window.dispatchEvent(new Event('hoc-open-notification-shade'));
+                setMobileMenuOpen(false);
+              }} 
+              className="operational-nav-item operational-nav-item-inactive"
+            >
+              <span className="flex min-w-0 items-center gap-3 md:gap-2">
+                <Bell className="operational-nav-icon" />
+                <span>Notifications</span>
+              </span>
             </button>
           </nav>
         </div>
 
         {/* Bottom Sidebar Action Items */}
-        <div className="p-2 border-t border-slate-800/80 space-y-1">
+        <div className="p-3 md:p-2 border-t border-slate-800/80 space-y-2 md:space-y-1 pb-8 md:pb-2 shrink-0 bg-slate-950">
           <button
             onClick={onExitAdmin}
-            className="w-full flex min-h-7 items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-slate-900 transition-colors cursor-pointer"
+            className="w-full flex min-h-[46px] md:min-h-7 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-xl md:rounded-lg text-sm md:text-[11px] font-semibold text-slate-300 hover:text-white hover:bg-slate-900 transition-colors cursor-pointer"
           >
-            <Globe className="w-4 h-4 text-emerald-400" />
+            <Globe className="w-5 h-5 md:w-4 md:h-4 text-emerald-400 shrink-0" />
             <span>View Live Website</span>
           </button>
 
@@ -182,13 +190,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               silentLogout();
               onExitAdmin();
             }}
-            className="w-full flex min-h-7 items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+            className="w-full flex min-h-[46px] md:min-h-7 items-center gap-3 md:gap-2 px-3.5 py-2.5 md:px-2.5 md:py-1.5 rounded-xl md:rounded-lg text-sm md:text-[11px] font-semibold text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-5 h-5 md:w-4 md:h-4 shrink-0" />
             <span>Sign Out</span>
           </button>
 
-          <div className="pt-1 text-[9px] text-slate-500 px-2">
+          <div className="pt-1 text-[11px] md:text-[9px] text-slate-500 px-2">
             HOC Admin CMS v2.0 • Secured
           </div>
         </div>

@@ -90,8 +90,8 @@ export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView, onO
     <>
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/90 shadow-2xs" id="main-header">
         
-        {/* Main Header Bar - Compact & Responsive (h-13 on mobile, h-16 on tablet/desktop) */}
-        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-13 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-4 min-w-0 w-full overflow-hidden">
+        {/* Main Header Bar - Compact & Responsive (h-12 on mobile, h-16 on tablet/desktop) */}
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 h-12 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-4 min-w-0 w-full overflow-hidden">
           
           {/* Left: Dual Brand Logo */}
           <div 

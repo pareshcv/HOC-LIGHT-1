@@ -489,8 +489,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
       {/* Database Configuration & Disaster Recovery Modal */}
       {showConfigModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-8 animate-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-auto sm:my-8 animate-in zoom-in-95 duration-150">
             {/* Modal Header */}
             <div className="bg-slate-950 p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -756,8 +756,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
       {/* Safe Read-Only Reconciliation Diagnostic Modal */}
       {showReconciliationModal && reconciliationReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-slate-700 w-full max-w-4xl max-h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-200">
+        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-black/80 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200">
+          <div className="bg-slate-900 border border-slate-700 w-full max-w-4xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-slate-200">
             {/* Modal Header */}
             <div className="p-4 sm:p-5 bg-slate-950 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -1677,8 +1677,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         </div>
       </div>
       {matrixOrder && (
-        <div className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Order item matrix">
-          <div className="w-full max-w-6xl max-h-[92dvh] overflow-y-auto rounded-2xl bg-white p-3 sm:p-5 shadow-2xl">
+        <div className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-md flex items-start sm:items-center justify-center p-2 sm:p-6 pt-14 sm:pt-6 overflow-y-auto" role="dialog" aria-modal="true" aria-label="Order item matrix">
+          <div className="w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92dvh] my-auto sm:my-0 overflow-y-auto rounded-2xl bg-white p-3 sm:p-5 shadow-2xl">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-black text-slate-900">Order Item Matrix</h2>

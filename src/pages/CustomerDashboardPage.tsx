@@ -923,8 +923,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
 
               {/* Cancellation Request Modal */}
               {cancelOrderId && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4">
-                  <div className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4 border border-slate-200 shadow-2xl">
+                <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+                  <div className="bg-white rounded-2xl max-w-md w-full my-auto sm:my-0 p-5 space-y-4 border border-slate-200 shadow-2xl">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <h4 className="font-bold text-slate-900 text-sm">
                         Request Order Cancellation (Order #{cancelOrderId})

@@ -399,9 +399,9 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
             </button>
           )}
 
-          {/* 4. Navigation Links */}
-          <div className="space-y-1">
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 block mb-1">
+          {/* 4. Navigation Links - Larger readable font text-sm/text-base with spacious touch targets */}
+          <div className="space-y-1.5">
+            <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider px-2 block mb-1">
               Main Menu
             </span>
             {navItems.map((item) => {
@@ -414,17 +414,17 @@ export const SidebarMenuDrawer: React.FC<SidebarMenuDrawerProps> = ({
                     setCurrentView(item.id);
                     onClose();
                   }}
-                  className={`w-full p-3 rounded-xl flex items-center justify-between text-xs font-bold transition-colors cursor-pointer ${
+                  className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl flex items-center justify-between text-sm sm:text-base font-bold transition-all cursor-pointer ${
                     isActive
-                      ? 'bg-amber-50 text-amber-900 border border-amber-200'
-                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'bg-amber-50 text-amber-950 border border-amber-300 shadow-2xs font-extrabold'
+                      : 'text-slate-800 hover:bg-slate-100 hover:text-slate-950 active:bg-slate-200'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-amber-600' : 'text-slate-400'}`} />
+                  <div className="flex items-center gap-3">
+                    <Icon className={`w-5 h-5 ${isActive ? 'text-amber-600' : 'text-slate-500'}`} />
                     <span>{item.label}</span>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
+                  <ChevronRight className="w-5 h-5 text-slate-400" />
                 </button>
               );
             })}
