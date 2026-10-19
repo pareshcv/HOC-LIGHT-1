@@ -1,53 +1,44 @@
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 
+/**
+ * Attach the session only to same-origin HOC API requests. Never overwrite a
+ * caller's explicit Authorization header or expose credentials to external URLs.
+ * This preserves the existing dashboards whose fetch calls predate F14.
+ */
 export function installSecureFetchInterceptor() {
   const originalFetch = window.fetch;
-  if (!originalFetch) return;
-  
-  const wrappedFetch = async function(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
-    try {
-      const token = 
-        safeLocalStorage.getItem('hoc_admin_token') ||
-        safeLocalStorage.getItem('hoc_member_token') ||
-        safeLocalStorage.getItem('hoc_rep_token') ||
-        safeLocalStorage.getItem('hoc_customer_token') ||
-        safeSessionStorage.getItem('hoc_admin_token') ||
-        safeSessionStorage.getItem('hoc_member_token') ||
-        safeSessionStorage.getItem('hoc_rep_token') ||
-        safeSessionStorage.getItem('hoc_customer_token');
+  if (!originalFetch || (originalFetch as any).__hocSecureFetchInstalled) return;
 
-      if (token) {
-        let headers: Record<string, string> = {};
-        if (init.headers) {
-          if (typeof Headers !== 'undefined' && init.headers instanceof Headers) {
-            init.headers.forEach((val, key) => { headers[key] = val; });
-          } else if (Array.isArray(init.headers)) {
-            init.headers.forEach(([key, val]) => { headers[key] = val; });
-          } else if (typeof init.headers === 'object') {
-            headers = { ...(init.headers as Record<string, string>) };
+  const wrappedFetch = async (input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> => {
+    try {
+      const requestUrl = typeof input === 'string' ? input :
+        input instanceof URL ? input.toString() : input.url;
+      const resolved = new URL(requestUrl, window.location.href);
+      if (resolved.origin === window.location.origin && resolved.pathname.startsWith('/api/')) {
+        const role = (safeLocalStorage.getItem('hoc_member_role') || '').toUpperCase();
+        const adminToken = safeLocalStorage.getItem('hoc_admin_token') || safeSessionStorage.getItem('hoc_admin_token');
+        const memberToken = safeLocalStorage.getItem('hoc_member_token') || safeSessionStorage.getItem('hoc_member_token');
+        const repToken = safeLocalStorage.getItem('hoc_rep_token') || safeSessionStorage.getItem('hoc_rep_token');
+        const customerToken = safeLocalStorage.getItem('hoc_customer_token') || safeSessionStorage.getItem('hoc_customer_token');
+        const isCustomer = role === 'CUSTOMER' || (!memberToken && !adminToken && !repToken && Boolean(customerToken));
+        const token = isCustomer ? customerToken :
+          role === 'MAIN_ADMIN' ? (adminToken || memberToken) :
+          role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD' ? (repToken || memberToken) :
+          (memberToken || adminToken || repToken || customerToken);
+        if (token) {
+          const headers = new Headers(input instanceof Request ? input.headers : undefined);
+          new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+          if (!headers.has('Authorization') && !headers.has('x-auth-token')) {
+            headers.set('Authorization', 'Bearer ' + token);
           }
+          init = { ...init, headers };
         }
-        headers['Authorization'] = `Bearer ${token}`;
-        headers['x-auth-token'] = token;
-        init.headers = headers;
       }
-    } catch (err) {
-      console.warn('Fetch interceptor header attachment error:', err);
+    } catch (error) {
+      console.warn('Secure API header attachment failed:', error);
     }
     return originalFetch(input, init);
   };
-
-  try {
-    Object.defineProperty(window, 'fetch', {
-      configurable: true,
-      writable: true,
-      value: wrappedFetch
-    });
-  } catch (e) {
-    try {
-      (window as any).fetch = wrappedFetch;
-    } catch (err) {
-      console.warn('Failed to install fetch interceptor:', err);
-    }
-  }
+  (wrappedFetch as any).__hocSecureFetchInstalled = true;
+  window.fetch = wrappedFetch;
 }
