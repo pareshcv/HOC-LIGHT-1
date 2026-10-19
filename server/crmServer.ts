@@ -1481,6 +1481,27 @@ export function createCrmRouter(
         return res.status(403).json({ error: 'This action requires the authorized department or administrator.' });
       }
     }
+    // Explicit workflow-role authorization prevents one employee's valid
+    // session from posting Accounting/Production/Store actions on their behalf.
+    if (user && !['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(role) &&
+        ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
+      const deptRules: Array<[RegExp, string[]]> = [
+        [/^\/orders\/[^/]+\/(?:billing|pi)$/, ['ACCOUNTING']],
+        [/^\/orders\/[^/]+\/pi-decision$/, ['SALES_REPRESENTATIVE', 'SALES_HEAD']],
+        [/^\/orders\/[^/]+\/pi\/verify$/, ['SALES_REPRESENTATIVE', 'SALES_HEAD']],
+        [/^\/orders\/[^/]+\/won-decision$/, ['SALES_REPRESENTATIVE', 'SALES_HEAD']],
+        [/^\/orders\/[^/]+\/route-division$/, ['FACTORY_MANAGER']],
+        [/^\/orders\/[^/]+\/(?:production-stock-check|production-accept-material|production-complete)$/, ['PRODUCTION_TEAM','FACTORY_MANAGER']],
+        [/^\/orders\/[^/]+\/(?:store-issue-material|store-issue|dispatch-done)$/, ['STORE_KEEPER_WAREHOUSE','FACTORY_MANAGER']],
+        [/^\/accounting\//, ['ACCOUNTING']],
+        [/^\/crm\/(?:enquiries|inquiries)\/[^/]+\/(?:pi|inquiry-pi)$/, ['ACCOUNTING']],
+        [/^\/material-requests\/[^/]+\/issue$/, ['STORE_KEEPER_WAREHOUSE','FACTORY_MANAGER']]
+      ];
+      const restricted = deptRules.find(([pattern]) => pattern.test(path));
+      if (restricted && !restricted[1].includes(role)) {
+        return res.status(403).json({ error: 'This workflow action belongs to a different authorized department.' });
+      }
+    }
     if (role === 'CUSTOMER') {
       // The customerId in a request body is untrusted. Own-account ownership
       // always comes from the server session, not URL or browser state.
