@@ -2606,6 +2606,27 @@ app.post('/api/enquiries', (req: Request, res: Response) => {
     }
   }
 
+  // F01 / Option B: preserve the legacy enquiry record and response. Add a
+  // targeted notice without silently moving the record into CRM or assigning it.
+  // This legacy route deliberately has no mandatory login (public product form).
+  const operationalDb = db as any;
+  const sourceRepId = String(newEnquiry.salesRepId || '').trim();
+  const customer = (operationalDb.customers || []).find((c: any) => c.id === newEnquiry.customerId);
+  const linkedRepId = sourceRepId || String(customer?.assignedSalesRepId || '').trim();
+  const linkedRep = (operationalDb.salesReps || []).find((rep: any) => rep.id === linkedRepId && rep.status !== 'inactive');
+  const entryId = newEnquiry.id;
+  if (!operationalDb.notifications) operationalDb.notifications = [];
+  operationalDb.notifications.unshift({
+    id: `notif-legacy-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+    recipientId: linkedRep ? String(linkedRep.id) : 'member-admin-1',
+    recipientRole: linkedRep ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN',
+    title: linkedRep ? 'New catalogue enquiry' : 'Unassigned catalogue enquiry',
+    message: `Catalogue enquiry #${entryId} for ${newEnquiry.productName || newEnquiry.productModel || 'lighting product'}.`,
+    type: 'order', enquiryId: entryId, read: false, readBy: [],
+    createdAt: now.toISOString(), source: 'legacy-catalogue'
+  });
+  operationalDb.notifications = operationalDb.notifications.slice(0, 5000);
+
   saveDatabase(db);
 
   res.status(201).json(newEnquiry);
