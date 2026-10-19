@@ -1522,8 +1522,19 @@ export function createCrmRouter(
         return res.status(403).json({ error: 'SALES_REP_SCOPE' });
       }
     }
+    if (role === 'SALES_REPRESENTATIVE' && /^\/customers\/[^/]+/.test(routePath) && method !== 'GET') {
+      const customerId = String(routePath.split('/')[2] || '');
+      const customer = (ensureCrmDataInitialized(getDatabase()).customers || []).find(c => String(c.id) === customerId);
+      if (!customer || String(customer.assignedSalesRepId || '') !== userId) {
+        return res.status(404).json({ error: 'Customer not found.' });
+      }
+    }
     if (!admin && (
       (method !== 'GET' && /^\/sales-reps(?:\/|$)/.test(routePath)) ||
+      (method !== 'GET' && /^\/customers(?:\/|$)/.test(routePath) && !sales) ||
+      (method === 'DELETE' && /^\/customers(?:\/|$)/.test(routePath)) ||
+      (method !== 'GET' && /^\/customers\/[^/]+\/(?:reassign|reassign-rep|status)$/.test(routePath) && role !== 'SALES_HEAD') ||
+      (method === 'DELETE' && /^\/crm\/enquiries\//.test(routePath)) ||
       /^\/crm\/(?:enquiries\/export|clear-all-orders-enquiries)$/.test(routePath) ||
       /^\/customers\/export$/.test(routePath) ||
       /^\/audit-logs$|^\/crm\/audit-logs$/.test(routePath) ||
