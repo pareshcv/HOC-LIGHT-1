@@ -32,7 +32,7 @@ export function sanitizeCustomerOrderNestedFinancials<T>(value: T): T {
  * Financial PDFs/JVs/prices are private to commercial staff, but stages,
  * quantities and billingStatus remain so existing workflow boards still work.
  */
-const INTERNAL_FINANCIAL_KEY = /^(?:invoice(?:Amount|Number|Date|PdfUrl|Total)?|finalInvoiceAmount|billedAmount|totalAmount|totalBilledAmount|taxableAmount|gstAmount|cgstAmount|sgstAmount|paymentTerms|paymentStatus|price|costPrice|unitPrice|totalPrice|sellingPrice|purchasePrice|quotedPrice|stockJvRecords|stockJv|lastJvNumber|piFileUrl|piFileName|piRevisions|currentApprovedPi|approvedPi|customerVisiblePi|inquiryPiFileUrl|inquiryPiFileName)$/i;
+const INTERNAL_FINANCIAL_KEY = /(?:invoice|billingnotes|stockjv|jvnumber|payment|gstamount|cgst|sgst|taxable|discount|subtotal|grandtotal|unitprice|unitcost|totalprice|quotedprice|costprice|sellingprice|purchaseprice|priceper|rateper|piFileUrl|piFileName|piRevisions|currentApprovedPi|approvedPi|customerVisiblePi|inquiryPiFile|totalAmount|billedAmount|^amount$)/i;
 
 export function sanitizeOperationalOrderFinancials<T>(value: T): T {
   if (typeof value === 'string') return concealFinancialText(value) as T;
