@@ -1274,6 +1274,33 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
               return (
                 <div className="p-3 sm:p-5 space-y-4 overflow-y-auto overflow-x-auto min-h-0 flex-1 text-xs">
+                  {inspectingOrder.piReviewRecommendedAt && (
+                    <div className="rounded-lg p-2 border border-orange-300 bg-orange-50 text-orange-900 font-semibold">
+                      {inspectingOrder.piReviewReason || 'Order changed after PI creation. Please review commercial PI.'}
+                    </div>
+                  )}
+                  {inspectingOrder.productionReportedQty !== undefined && (
+                    <div className="rounded-lg p-2 border border-blue-200 bg-blue-50 text-blue-900 font-semibold">
+                      Store issued: {inspectingOrder.materialIssuedQty ?? 'N/A'} · Supervisor reported: {inspectingOrder.productionReportedQty} ·
+                      Variance: {inspectingOrder.materialIssuedQty !== undefined ? inspectingOrder.productionReportedQty - inspectingOrder.materialIssuedQty : 'N/A'} units.
+                      Existing billed/stock quantity is unchanged.
+                    </div>
+                  )}
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 flex items-center flex-wrap gap-2">
+                    <label htmlFor="responsible-staff-select" className="text-slate-800 font-bold">Responsible staff (optional):</label>
+                    <select id="responsible-staff-select"
+                      className="border border-slate-300 rounded-lg bg-white px-2 py-1"
+                      value={inspectingOrder.responsibleMemberId || ''}
+                      disabled={assigningResponsible || isOrderCancelled(inspectingOrder)}
+                      onChange={event => changeResponsible(inspectingOrder, event.target.value)}>
+                      <option value="">Unassigned (existing department alerts continue)</option>
+                      {assignableMembers.filter(member =>
+                        member.id === inspectingOrder.responsibleMemberId ||
+                        (!(inspectingOrder.factoryDivision === 'RAW_MATERIAL' && member.role === 'PRODUCTION_TEAM') &&
+                         !(inspectingOrder.factoryDivision === 'PRODUCTION_LINE' && member.role === 'STORE_KEEPER_WAREHOUSE'))
+                      ).map(member => <option key={member.id} value={member.id}>{member.name} ({member.role})</option>)}
+                    </select>
+                  </div>
                   {/* Summary Metric Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-2xl border border-slate-200">
                     <div>
