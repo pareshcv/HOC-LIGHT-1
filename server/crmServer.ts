@@ -1740,7 +1740,7 @@ export function createCrmRouter(
   });
 
   // Get active sales reps (public list for reference directory / validation)
-  router.get('/sales-reps', (req: Request, res: Response) => {
+  router.get('/sales-reps', requireRoles('SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const includeInactive = req.query.all === 'true' || req.query.forAdmin === 'true';
     const forAdmin = req.query.forAdmin === 'true';
@@ -3240,7 +3240,7 @@ export function createCrmRouter(
   });
 
   // Sales Head team overview. Restricted server-side to Sales Heads and Main Admins.
-  router.get('/sales-head/dashboard', (req: Request, res: Response) => {
+  router.get('/sales-head/dashboard', requireRoles('SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const actor = (req as any).user;
     const actorRepId = String(actor?.userId || '').replace(/^member-/, '');
@@ -3323,7 +3323,12 @@ export function createCrmRouter(
   });
 
   // Sales Rep Dashboard Data: View ONLY Assigned Customers, Inquiries, Orders
-  router.get('/rep/:id/dashboard', (req: Request, res: Response) => {
+  router.get('/rep/:id/dashboard', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
+    const user = (req as any).user;
+    if (String(user?.role || '').toUpperCase() === 'SALES_REPRESENTATIVE' &&
+        String(user.userId) !== String(req.params.id)) {
+      return res.status(403).json({ error: 'Only your assigned dashboard may be viewed.' });
+    }
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const rep = db.salesReps.find(r => r.id === id);
@@ -8403,7 +8408,7 @@ export function createCrmRouter(
   });
 
   // Export Customer Data as CSV
-  router.get('/customers/export', (req: Request, res: Response) => {
+  router.get('/customers/export', requireRoles('MAIN_ADMIN', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const headers = [
       'Customer ID', 'Full Name', 'Shop Name', 'Mobile', 'Email',
