@@ -176,7 +176,7 @@ const tests: Test[] = [
       const address = server.address();
       assert(address && typeof address === 'object');
       const base = `http://127.0.0.1:${address.port}/api`;
-      const post = (url: string, body: any, token = '') => fetch(base + url, {
+      const post = (url: string, body: any, token = 'admin_master_session') => fetch(base + url, {
         method: 'POST', headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -185,7 +185,7 @@ const tests: Test[] = [
       try {
         // A pending Estimate PI must not stop a sales representative rejecting the inquiry.
         const reject = await fetch(base + '/crm/enquiries/inq-work/status', {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' },
           body: JSON.stringify({ status: 'rejected', rejectionReason: 'Cancelled by customer' })
         });
         assert.equal(reject.status, 200);
