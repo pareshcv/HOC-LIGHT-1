@@ -1400,6 +1400,15 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
       }
     }
 
+    // Private same-origin images/documents cannot supply Authorization headers.
+    // Establish a narrow HttpOnly cookie for their access checks, not a URL token.
+    if (token) res.cookie('hoc_session', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 30 * 24 * 60 * 60 * 1000
+    });
     (req as any).user = userPayload;
     return next();
   }
