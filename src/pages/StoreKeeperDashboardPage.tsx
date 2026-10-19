@@ -1382,6 +1382,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             </div>
 
             <div className="p-3.5 sm:p-5 space-y-4 text-xs overflow-y-auto min-h-0 flex-1 touch-pan-y">
+              <div className={`rounded-lg border p-3 font-semibold ${dispatchOrder.billingStatus === 'BILLING_COMPLETED' || dispatchOrder.invoiceNumber ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-300 text-amber-950'}`}>
+                {dispatchOrder.billingStatus === 'BILLING_COMPLETED' || dispatchOrder.invoiceNumber
+                  ? 'Billing completed. Dispatch photos and Bilty are still required.'
+                  : 'Billing Pending — Accounting will be notified after dispatch. Under current business rules, dispatch is still allowed with mandatory Parcel and Bilty photos.'}
+                {(dispatchOrder.deliveryParts || []).length > 0 && <span className="block mt-1">Recorded invoice parts: {dispatchOrder.deliveryParts?.length}</span>}
+              </div>
               {/* Transporter Details */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
