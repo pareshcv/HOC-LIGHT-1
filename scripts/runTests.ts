@@ -66,7 +66,7 @@ const tests: Test[] = [
       const address = server.address();
       assert(address && typeof address === 'object');
       const base = 'http://127.0.0.1:' + address.port + '/api';
-      const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ${f14AdminToken}' };
+      const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + f14AdminToken };
       const post = (url: string, body: any = {}) => fetch(base + url,
         { method: 'POST', headers: adminHeaders, body: JSON.stringify(body) });
       try {
@@ -257,7 +257,7 @@ const tests: Test[] = [
           orderAuditTrail: []
         } as any);
         const editOrder = await fetch(base + '/admin/orders/order-edit/modify-items', {
-          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ${f14AdminToken}' },
+          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + f14AdminToken },
           body: JSON.stringify({ items: [{ id: 'edit-item', productName: 'Lamp', modelNumber: 'LED', quantity: 5 }], updatedBy: 'Main Admin' })
         });
         assert.equal(editOrder.status, 200);
@@ -281,7 +281,7 @@ const tests: Test[] = [
         const requestId = (await cancelReq.json()).request.id;
 
         const adminNotifs = await fetch(base + '/notifications?limit=100', {
-          headers: { Authorization: 'Bearer ${f14AdminToken}' }
+          headers: { Authorization: 'Bearer ' + f14AdminToken }
         });
         assert.equal(adminNotifs.status, 200);
         const adminEvents: any[] = await adminNotifs.json();
