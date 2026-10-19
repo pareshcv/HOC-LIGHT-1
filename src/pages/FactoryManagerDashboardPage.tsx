@@ -733,6 +733,15 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     </div>
                   )}
 
+                  {/* Option B: informational badges never block old stages. */}
+                  <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                    {order.orderEntrySource && <span className="px-2 py-1 bg-slate-100 text-slate-700 rounded-md">Via: {order.orderEntrySource.replace(/_/g, ' ')}</span>}
+                    {order.piRequired && order.piStatus !== 'PI_APPROVED' && <span className="px-2 py-1 bg-amber-50 text-amber-900 border border-amber-300 rounded-md">PI {order.piStatus || 'PENDING'} — Check</span>}
+                    {order.piReviewRecommendedAt && <span className="px-2 py-1 bg-orange-50 text-orange-900 border border-orange-300 rounded-md">Review existing PI</span>}
+                    {order.responsibleMemberName && <span className="px-2 py-1 bg-blue-50 text-blue-900 rounded-md">Responsible: {order.responsibleMemberName}</span>}
+                    {order.productionReportedQty !== undefined && order.materialIssuedQty !== undefined && order.productionReportedQty !== order.materialIssuedQty && <span className="px-2 py-1 bg-rose-50 text-rose-900 rounded-md">Production variance {order.productionReportedQty - order.materialIssuedQty}</span>}
+                    {order.factoryStage === 'completed' && <span className="px-2 py-1 bg-indigo-50 text-indigo-900 rounded-md">Delivery: {order.deliveryStatus === 'DELIVERED' ? 'Delivered' : 'Not confirmed'}</span>}
+                  </div>
                   {/* Pending Cancellation Warning Banner */}
                   {order.approvalPendingStatus === 'PENDING_CANCELLATION' && (
                     <div className="bg-amber-50 border border-amber-300 p-2 sm:p-2.5 rounded-xl text-xs flex items-center gap-2 text-amber-900 font-bold mb-1.5">
@@ -1047,6 +1056,12 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
             {/* Body */}
             <div className="p-3.5 sm:p-5 space-y-4 overflow-y-auto min-h-0 flex-1 overscroll-contain">
+              {routingOrder.piRequired && routingOrder.piStatus !== 'PI_APPROVED' && (
+                <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-950 text-xs" role="status">
+                  PI approval pending ({routingOrder.piStatus || 'PI_PENDING'}). Please coordinate with Sales / Accounting.
+                  Routing continues under existing rules; this notice does not block the Confirm button.
+                </div>
+              )}
               <div>
                 <label className="text-xs font-bold text-slate-800 block mb-2">
                   Select Department to Send:
