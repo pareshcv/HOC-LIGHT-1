@@ -1639,6 +1639,9 @@ export function createCrmRouter(
   // older clients cannot advance a cancelled order after refresh.
   router.use('/orders/:id', (req: Request, res: Response, next: () => void) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase())) return next();
+    // Admin-only archive/restore are metadata operations, not production actions.
+    if (['/archive', '/restore'].some(suffix => req.path.endsWith(suffix)) &&
+        ['MAIN_ADMIN', 'ADMIN'].includes(String((req as any).user?.role || '').toUpperCase())) return next();
     const requesterRole = String((req as any).user?.role || '').trim().toUpperCase();
     // Admin deletion is the one permitted mutation on a cancelled order. The
     // DELETE route below performs its own admin authorization and persists the
@@ -5291,6 +5294,115 @@ export function createCrmRouter(
     });
   });
 
+  // F16 — explicit optional ownership; never suppress role-wide alerts.
+  // Return only an assignment-safe directory, never member credentials.
+  router.get('/orders/assignable-members', requireRoles('FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const allowed = ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'ACCOUNTING'];
+    return res.json((db.members || [])
+      .filter((m: any) => m.status !== 'inactive' && allowed.includes(String(m.role || '').toUpperCase()))
+      .map((m: any) => ({ id: m.id, name: m.name, role: m.role })));
+  });
+
+  router.post('/orders/:id/assign-responsible', requireRoles('FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    const targetId = String(req.body?.memberId || '').trim();
+    const member = targetId ? (db.members || []).find((m: any) =>
+      String(m.id) === targetId && m.status !== 'inactive' &&
+      ['PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'FACTORY_MANAGER', 'ACCOUNTING'].includes(m.role)) : null;
+    if (targetId && !member) return res.status(400).json({ error: 'Select an active operational staff member.' });
+    if (member && order.factoryDivision === 'RAW_MATERIAL' && member.role === 'PRODUCTION_TEAM') {
+      return res.status(400).json({ error: 'Production Team cannot be assigned a Raw Material / SKD task.' });
+    }
+    if (member && order.factoryDivision === 'PRODUCTION_LINE' && member.role === 'STORE_KEEPER_WAREHOUSE') {
+      return res.status(400).json({ error: 'Store Keeper cannot be assigned a Production Line task.' });
+    }
+    if (String(order.responsibleMemberId || '') === targetId) return res.json({ success: true, order, unchanged: true });
+    const oldName = order.responsibleMemberName || 'unassigned';
+    order.responsibleMemberId = member ? String(member.id) : undefined;
+    order.responsibleMemberName = member ? String(member.name) : undefined;
+    order.responsibleDepartment = member ? String(member.role) : undefined;
+    const actor = String((req as any).user?.name || 'Factory Head');
+    const id = order.masterOrderId || order.id;
+    appendOrderAudit(order, 'RESPONSIBILITY_ASSIGNED', 'Responsible Staff Updated',
+      `Responsible staff changed from ${oldName} to ${member?.name || 'unassigned'} by ${actor}.`, actor, 'FACTORY_MANAGER');
+    if (member) addUserNotification(db, String(member.id), member.role,
+      'You are responsible for an order', `You were assigned to Order #${id} by ${actor}. Existing department alerts remain active.`,
+      { type: 'order', masterOrderId: id });
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+
+  // F17 — separate reversible archive. Existing DELETE/tombstones unchanged.
+  router.get('/orders/archived', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    return res.json((db.orders || []).filter(o => Boolean(o.archivedAt)));
+  });
+  router.post('/orders/:id/archive', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (order.archivedAt) return res.json({ success: true, order, unchanged: true });
+    if (!isTerminalCancelledOrder(order) && order.orderStatus !== 'completed' && order.factoryStage !== 'completed') {
+      return res.status(409).json({ error: 'Only completed or cancelled orders may be archived.' });
+    }
+    const actor = String((req as any).user?.name || 'Main Admin');
+    order.archivedAt = new Date().toISOString();
+    order.archivedBy = actor;
+    order.archiveReason = String(req.body?.reason || '').trim().slice(0, 500) || 'Non-destructive administrative archive';
+    appendOrderAudit(order, 'ORDER_ARCHIVED', 'Order Archived (Retained)', order.archiveReason, actor, 'MAIN_ADMIN');
+    logAudit(db, actor, 'super_admin', 'ADMIN_ACTION', `Archived Order #${order.id} without deleting financial records`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+  router.post('/orders/:id/restore', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (!order.archivedAt) return res.json({ success: true, order, unchanged: true });
+    const actor = String((req as any).user?.name || 'Main Admin');
+    order.archivedAt = undefined;
+    order.archivedBy = undefined;
+    order.archiveReason = undefined;
+    appendOrderAudit(order, 'ORDER_RESTORED', 'Order Restored from Archive', 'Order restored to standard dashboard lists.', actor, 'MAIN_ADMIN');
+    logAudit(db, actor, 'super_admin', 'ADMIN_ACTION', `Restored Order #${order.id} from archive`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+
+  // F18 — proof-of-delivery is independent of dispatch completion.
+  router.post('/orders/:id/confirm-delivery', requireRoles('FACTORY_MANAGER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (order.orderStatus !== 'completed' || !order.biltyPhotoUrl) {
+      return res.status(409).json({ error: 'Confirm delivery only after parcel and bilty dispatch completion.' });
+    }
+    if (order.deliveryStatus === 'DELIVERED') return res.json({ success: true, order, unchanged: true });
+    const user = (req as any).user;
+    if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(String(user?.role || '').toUpperCase()) &&
+        String(order.salesRepId || '') !== String(user?.userId || '')) {
+      return res.status(403).json({ error: 'Only the assigned Sales Rep can confirm delivery of this order.' });
+    }
+    order.deliveryStatus = 'DELIVERED';
+    order.deliveredAt = new Date().toISOString();
+    order.deliveryConfirmedBy = String(user?.name || 'Authorized Staff');
+    // Optional existing stored photo URL; do not overwrite or delete media.
+    if (typeof req.body?.proofUrl === 'string' && /^\/uploads\/|^https:\/\//i.test(req.body.proofUrl)) {
+      order.deliveryProofUrl = req.body.proofUrl.slice(0, 2048);
+    }
+    appendOrderAudit(order, 'DELIVERY_CONFIRMED', 'Delivery Received (Independent Tracking)',
+      `Delivery confirmed by ${order.deliveryConfirmedBy}. Original order and factory Completed statuses remain unchanged.`,
+      order.deliveryConfirmedBy, String(user?.role || 'FACTORY_MANAGER'));
+    if (order.customerId) addUserNotification(db, String(order.customerId), 'CUSTOMER',
+      'Delivery confirmation updated', `Order #${order.masterOrderId || order.id} marked Delivered. Thank you.`,
+      { type: 'order', masterOrderId: order.masterOrderId || order.id });
+    saveDatabase(db);
+    return res.json({ success: true, order });
+  });
+
   // Get Orders
   router.get('/orders', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -5334,7 +5446,12 @@ export function createCrmRouter(
     const authUser = (req as any).user;
     const authRole = String(authUser?.role || '').toUpperCase();
     if (authRole === 'CUSTOMER') {
+      // Archived orders remain visible in a customer's own history.
       filtered = filtered.filter(o => o.customerId === authUser.userId);
+    } else {
+      // Archives are hidden from active staff queues; Admin can view/restore
+      // them through /orders/archived. Old orders without this field unchanged.
+      filtered = filtered.filter(o => !o.archivedAt);
     }
 
     if (salesRepId) {
