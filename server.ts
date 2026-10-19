@@ -2189,7 +2189,13 @@ function buildPwaManifest(db: DatabaseSchema) {
 
 app.get('/api/settings', (req: Request, res: Response) => {
   const db = getDatabase();
-  res.json({ ...initialSettings, ...db.settings });
+  const allSettings: any = { ...initialSettings, ...db.settings };
+  const safe: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(allSettings)) {
+    if (/secret|api.?key|password|session|credential|dashboardAlerts|resetOtp|privateToken/i.test(key)) continue;
+    safe[key] = value;
+  }
+  res.json(safe);
 });
 
 // Login preflight uses empty responses so a temporary global access lock never
