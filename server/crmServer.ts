@@ -1497,6 +1497,16 @@ export function createCrmRouter(
     });
     db.notifications = db.notifications.slice(0, 5000);
   };
+  // Terminal-state check shared by order routes and alternate accounting/store URLs.
+  const isTerminalCancelledOrder = (order: any): boolean => {
+    if (!order) return false;
+    const cancelled = (value: unknown) => ['cancelled', 'canceled', 'cancel', 'cancelled_order', 'canceled_order'].includes(String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_'));
+    return cancelled(order.orderStatus) || cancelled(order.factoryStage) ||
+      ['APPROVED', 'CANCELLED', 'CANCELED'].includes(String(order.cancellationStatus || '').trim().toUpperCase()) ||
+      ['CANCELLED', 'CANCELED', 'CANCELLATION_APPROVED'].includes(String(order.approvalPendingStatus || '').trim().toUpperCase()) ||
+      order.isCancelled === true || order.cancelled === true || order.canceled === true;
+  };
+
   // Approved cancellations are terminal across every workflow mutation route.
   // Keep this guard ahead of individual order endpoints so stale UI actions or
   // older clients cannot advance a cancelled order after refresh.
@@ -1510,13 +1520,7 @@ export function createCrmRouter(
     const orderId = String(req.params.id || '');
     const db = ensureCrmDataInitialized(getDatabase());
     const order = (db.orders || []).find(o => o.id === orderId || o.masterOrderId === orderId);
-    const isCancelledStatus = (value: unknown) => ['cancelled', 'canceled', 'cancel', 'cancelled_order', 'canceled_order'].includes(String(value || '').trim().toLowerCase().replace(/[\s-]+/g, '_'));
-    if (order && (
-      isCancelledStatus(order.orderStatus) || isCancelledStatus(order.factoryStage) ||
-      ['APPROVED', 'CANCELLED', 'CANCELED'].includes(String(order.cancellationStatus || '').trim().toUpperCase()) ||
-      ['CANCELLED', 'CANCELED', 'CANCELLATION_APPROVED'].includes(String(order.approvalPendingStatus || '').trim().toUpperCase()) ||
-      (order as any).isCancelled === true || (order as any).cancelled === true || (order as any).canceled === true
-    )) {
+    if (isTerminalCancelledOrder(order)) {
       return res.status(409).json({ error: 'This order is cancelled and cannot be processed further.' });
     }
     return next();
@@ -6930,6 +6934,9 @@ export function createCrmRouter(
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
     }
+    if (isTerminalCancelledOrder(order)) {
+      return res.status(409).json({ error: 'Cancelled orders cannot post stock journals.' });
+    }
 
     const jvRef = jvNumber || `JV-${Date.now().toString().slice(-6)}`;
     const now = new Date();
@@ -9010,6 +9017,10 @@ export function createCrmRouter(
     const reqItem = (db.materialRequests || []).find(r => r.id === reqId);
     if (!reqItem) {
       return res.status(404).json({ error: 'Material request record not found.' });
+    }
+    const parentOrder = (db.orders || []).find(o => o.masterOrderId === reqItem.masterOrderId || o.id === reqItem.masterOrderId);
+    if (isTerminalCancelledOrder(parentOrder) || reqItem.status === 'CANCELLED') {
+      return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
     }
 
     const issueQty = Number(issuedQuantity) || 0;
