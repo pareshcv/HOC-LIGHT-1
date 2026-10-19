@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import assert from 'assert/strict';
 import express from 'express';
-import { activeSessions, registerSession, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive } from '../server/crmServer';
+import { activeSessions, registerSession, generateSecureToken, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive } from '../server/crmServer';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
@@ -17,6 +17,9 @@ import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostin
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
 
 type Test = { name: string; run: () => void | Promise<void> };
+const F14_ADMIN_TOKEN = generateSecureToken('admin-token');
+const F14_CUSTOMER_TOKEN = generateSecureToken('cust-token');
+const F14_REP_TOKEN = generateSecureToken('member-token');
 const tests: Test[] = [
   {
     name: 'F14 authorization blocks guessed tokens, anonymous private APIs and cross-customer order access',
@@ -58,7 +61,7 @@ const tests: Test[] = [
         const rep: any[] = await (await get('/orders', 'f14-rep-a-test-token')).json();
         assert.equal(rep.length, 1, 'representative must not see another representative orders');
         assert.equal(rep[0].id, 'f14-order-a');
-        const staff = await get('/members', 'admin_master_session');
+        const staff = await get('/members', F14_ADMIN_TOKEN);
         const members: any[] = await staff.json();
         assert.equal(staff.status, 200);
         assert.equal(members[0].plainPassword, undefined);
@@ -105,7 +108,7 @@ const tests: Test[] = [
       const address = server.address();
       assert(address && typeof address === 'object');
       const base = 'http://127.0.0.1:' + address.port + '/api';
-      const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' };
+      const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + F14_ADMIN_TOKEN };
       const post = (url: string, body: any = {}) => fetch(base + url,
         { method: 'POST', headers: adminHeaders, body: JSON.stringify(body) });
       try {
@@ -133,13 +136,13 @@ const tests: Test[] = [
         assert((await archiveList.json() as any[]).some(o => o.id === 'b-completed'));
 
         const customerOrders = await fetch(base + '/orders', {
-          headers: { Authorization: 'Bearer cust-token-b-customer-12345' }
+          headers: { Authorization: 'Bearer ' + F14_CUSTOMER_TOKEN }
         });
         assert.equal(customerOrders.status, 200);
         assert((await customerOrders.json() as any[]).some(o => o.id === 'b-completed'),
           'customer must keep access to own archived order history');
         const customerTracking = await fetch(base + '/orders/master-tracking', {
-          headers: { Authorization: 'Bearer cust-token-b-customer-12345' }
+          headers: { Authorization: 'Bearer ' + F14_CUSTOMER_TOKEN }
         });
         assert.equal(customerTracking.status, 403, 'customer must not see staff tracking with financials');
 
@@ -228,7 +231,7 @@ const tests: Test[] = [
       const address = server.address();
       assert(address && typeof address === 'object');
       const base = `http://127.0.0.1:${address.port}/api`;
-      const post = (url: string, body: any, token = 'admin_master_session') => fetch(base + url, {
+      const post = (url: string, body: any, token = F14_ADMIN_TOKEN) => fetch(base + url, {
         method: 'POST', headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -237,7 +240,7 @@ const tests: Test[] = [
       try {
         // A pending Estimate PI must not stop a sales representative rejecting the inquiry.
         const reject = await fetch(base + '/crm/enquiries/inq-work/status', {
-          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' },
+          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + F14_ADMIN_TOKEN },
           body: JSON.stringify({ status: 'rejected', rejectionReason: 'Cancelled by customer' })
         });
         assert.equal(reject.status, 200);
@@ -296,7 +299,7 @@ const tests: Test[] = [
           orderAuditTrail: []
         } as any);
         const editOrder = await fetch(base + '/admin/orders/order-edit/modify-items', {
-          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' },
+          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + F14_ADMIN_TOKEN },
           body: JSON.stringify({ items: [{ id: 'edit-item', productName: 'Lamp', modelNumber: 'LED', quantity: 5 }], updatedBy: 'Main Admin' })
         });
         assert.equal(editOrder.status, 200);
@@ -320,7 +323,7 @@ const tests: Test[] = [
         const requestId = (await cancelReq.json()).request.id;
 
         const adminNotifs = await fetch(base + '/notifications?limit=100', {
-          headers: { Authorization: 'Bearer admin_master_session' }
+          headers: { Authorization: 'Bearer ' + F14_ADMIN_TOKEN }
         });
         assert.equal(adminNotifs.status, 200);
         const adminEvents: any[] = await adminNotifs.json();
@@ -329,7 +332,7 @@ const tests: Test[] = [
 
         const approve = await post('/orders/requests/' + requestId + '/decision', {
           decision: 'APPROVE', adminName: 'Main Admin'
-        }, 'admin_master_session');
+        }, F14_ADMIN_TOKEN);
         assert.equal(approve.status, 200);
         const alert = db.settings.dashboardAlerts.find((a: any) => a.eventType === 'ORDER_CANCELLED' && a.orderId === 'order-work');
         assert(alert, 'customer cancellation approval must produce durable staff alert');
@@ -337,9 +340,9 @@ const tests: Test[] = [
         assert(alert.recipientIds.includes('rep-work'), 'order Sales Rep must be targeted');
         assert(!alert.recipientIds.includes('acct-work'), 'unrelated Accounting role must not be targeted');
 
-        const badJv = await post('/accounting/stock-jv/order-work/post', { jvNumber: 'JV-BAD' }, 'admin_master_session');
+        const badJv = await post('/accounting/stock-jv/order-work/post', { jvNumber: 'JV-BAD' }, F14_ADMIN_TOKEN);
         assert.equal(badJv.status, 409, 'cancelled order stock JV must be blocked');
-        const badIssue = await post('/material-requests/mat-work/issue', { issuedQuantity: 1 }, 'admin_master_session');
+        const badIssue = await post('/material-requests/mat-work/issue', { issuedQuantity: 1 }, F14_ADMIN_TOKEN);
         assert.equal(badIssue.status, 409, 'cancelled order issue must be blocked');
         assert.equal(db.materialRequests.find((r: any) => r.id === 'mat-work').issuedQuantity, 3);
       } finally {
@@ -571,11 +574,11 @@ const tests: Test[] = [
       assert(address && typeof address === 'object');
       const endpoint = `http://127.0.0.1:${address.port}/api/orders/order-cancel-1`;
       try {
-        const repDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'member-token-sales-1-test' } });
+        const repDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': F14_REP_TOKEN } });
         assert.equal(repDelete.status, 409);
         assert.equal(db.orders.length, 1, 'sales roles cannot delete cancelled orders');
 
-        const adminDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'admin_master_session' } });
+        const adminDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': F14_ADMIN_TOKEN } });
         assert.equal(adminDelete.status, 200);
         assert.equal(db.orders.length, 0, 'the deleted order is removed from the canonical database');
         assert.deepEqual(db.deletedOrderIds, ['order-cancel-1']);
@@ -681,9 +684,9 @@ const tests: Test[] = [
 async function runAllTests() {
   // Legacy tests use synthetic tokens. They must be explicitly registered;
   // prefix-shaped strings are no longer accepted as authentication.
-  registerSession('admin_master_session', 'member-admin-1', 'MAIN_ADMIN', 'Main Admin', 'admin');
-  registerSession('cust-token-b-customer-12345', 'b-customer', 'customer', 'Test Customer', 'b-customer');
-  registerSession('member-token-sales-1-test', 'sales-1', 'SALES_REPRESENTATIVE', 'Test Rep', 'sales-1');
+  registerSession(F14_ADMIN_TOKEN, 'member-admin-1', 'MAIN_ADMIN', 'Main Admin', 'admin');
+  registerSession(F14_CUSTOMER_TOKEN, 'b-customer', 'customer', 'Test Customer', 'b-customer');
+  registerSession(F14_REP_TOKEN, 'sales-1', 'SALES_REPRESENTATIVE', 'Test Rep', 'sales-1');
   console.log('\nHOC Lighting isolated regression suite\n');
   let passed = 0;
   const failures: string[] = [];
