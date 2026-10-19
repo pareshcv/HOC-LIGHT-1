@@ -152,7 +152,7 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7).trim() 
-    : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
+    : ((req.headers['x-auth-token'] as string) || '').trim();
 
   if (!token) {
     return res.status(401).json({ 
@@ -211,7 +211,7 @@ function requireMainAdminAuth(req: Request, res: Response, next: NextFunction) {
     const authHeader = req.headers.authorization;
     const token = authHeader?.startsWith('Bearer ')
       ? authHeader.substring(7).trim()
-      : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
+      : ((req.headers['x-auth-token'] as string) || '').trim();
     const session = activeSessions.get(token);
     if (!session || !['MAIN_ADMIN', 'admin'].includes(String(session.role || ''))) {
       return res.status(403).json({ error: 'FORBIDDEN', message: 'Only the main administrator can manage HOC Lighting Simulators.' });
@@ -1691,7 +1691,7 @@ function isRequestAdmin(req: Request): boolean {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7).trim() 
-    : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
+    : ((req.headers['x-auth-token'] as string) || '').trim();
 
   if (!token) return false;
   if (activeSessions.has(token)) return true;
