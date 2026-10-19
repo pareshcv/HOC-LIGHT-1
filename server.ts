@@ -1360,7 +1360,7 @@ async function initHostingerMySQLSync(): Promise<boolean> {
 // ----------------- API ROUTES ----------------- //
 
 // Hostinger MySQL Diagnostics
-app.get('/api/admin/hostinger-db-status', async (req: Request, res: Response) => {
+app.get('/api/admin/hostinger-db-status', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const isConfigured = isMySQLConfigured();
     const config = getMySQLConfig();
@@ -1400,7 +1400,7 @@ app.get('/api/admin/hostinger-db-status', async (req: Request, res: Response) =>
 });
 
 // Get current MySQL configuration (safe for UI)
-app.get('/api/admin/mysql-config', requireAdminAuth, (req: Request, res: Response) => {
+app.get('/api/admin/mysql-config', requireMainAdminAuth, (req: Request, res: Response) => {
   try {
     const persistent = loadPersistentMySQLConfig();
     const status = getMySQLStatusInfo();
@@ -1453,7 +1453,7 @@ app.post('/api/admin/mysql-config', requireAdminAuth, async (req: Request, res: 
 });
 
 // Live test MySQL credentials without saving
-app.post('/api/admin/mysql-test', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-test', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const { host, user, password, database, port } = req.body || {};
     const result = await testMySQLConnection({ host, user, password, database, port });
@@ -1464,7 +1464,7 @@ app.post('/api/admin/mysql-test', requireAdminAuth, async (req: Request, res: Re
 });
 
 // Pull all data from Hostinger MySQL (Emergency Recovery - Relational Primary)
-app.post('/api/admin/mysql-pull', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-pull', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const pool = await initMySQLPool(true);
     if (!pool) {
@@ -1506,7 +1506,7 @@ app.post('/api/admin/mysql-pull', requireAdminAuth, async (req: Request, res: Re
 });
 
 // Safe, Read-Only MySQL Reconciliation Diagnostic Endpoint (No mutations, no deletions, no auto-sync)
-app.get('/api/admin/mysql-reconciliation', requireAdminAuth, async (req: Request, res: Response) => {
+app.get('/api/admin/mysql-reconciliation', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const localDb = getDatabase();
     const report = await runMySQLReconciliationDiagnostic(localDb);
@@ -1518,7 +1518,7 @@ app.get('/api/admin/mysql-reconciliation', requireAdminAuth, async (req: Request
 });
 
 // Explicit Admin Reconciliation Recovery Endpoint (Creates pre-recovery snapshot and merges missing records)
-app.post('/api/admin/mysql-reconciliation-recover', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-reconciliation-recover', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const { recoverProducts = true, recoverEnquiries = true, specificProductIds, specificEnquiryIds } = req.body || {};
 
@@ -1562,7 +1562,7 @@ app.post('/api/admin/mysql-reconciliation-recover', requireAdminAuth, async (req
 });
 
 // Export full JSON database backup
-app.get('/api/admin/database-export', requireAdminAuth, (req: Request, res: Response) => {
+app.get('/api/admin/database-export', requireMainAdminAuth, (req: Request, res: Response) => {
   try {
     const db = getDatabase();
     const filename = `hoc_backup_${new Date().toISOString().slice(0, 10)}.json`;
@@ -1575,7 +1575,7 @@ app.get('/api/admin/database-export', requireAdminAuth, (req: Request, res: Resp
 });
 
 // Import full JSON database backup
-app.post('/api/admin/database-import', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/database-import', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const imported = req.body;
     if (!imported || typeof imported !== 'object' || !Array.isArray(imported.products)) {
@@ -1595,7 +1595,7 @@ app.post('/api/admin/database-import', requireAdminAuth, async (req: Request, re
   }
 });
 
-app.post('/api/admin/mysql-sync', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-sync', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     resetMySQLPool();
     const pool = await initMySQLPool(true);
@@ -1624,7 +1624,7 @@ app.post('/api/admin/mysql-sync', requireAdminAuth, async (req: Request, res: Re
 });
 
 // Firestore Cloud Synchronization Diagnostics & Manual Trigger
-app.get('/api/admin/firestore-status', async (req: Request, res: Response) => {
+app.get('/api/admin/firestore-status', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const status = await getFirestoreSyncStatus();
     res.json(status);
@@ -1633,7 +1633,7 @@ app.get('/api/admin/firestore-status', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/admin/firestore-sync', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/firestore-sync', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const { action } = req.body || {};
     const db = getDatabase();
@@ -1827,7 +1827,7 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
 });
 
 // Admin Safe Storage Diagnostic Endpoint (Requires Admin Auth)
-app.get('/api/admin/upload-storage-diagnostics', requireAdminAuth, (req: Request, res: Response) => {
+app.get('/api/admin/upload-storage-diagnostics', requireMainAdminAuth, (req: Request, res: Response) => {
   const { status } = getWritableUploadsDir();
 
   res.json({
@@ -1846,7 +1846,7 @@ app.get('/api/admin/upload-storage-diagnostics', requireAdminAuth, (req: Request
 });
 
 // Admin Cloudflare R2 Storage Status Diagnostic
-app.get('/api/admin/r2-status', requireAdminAuth, (req: Request, res: Response) => {
+app.get('/api/admin/r2-status', requireMainAdminAuth, (req: Request, res: Response) => {
   const configured = isR2Configured();
   const config = getR2Config();
   res.json({
@@ -1860,7 +1860,7 @@ app.get('/api/admin/r2-status', requireAdminAuth, (req: Request, res: Response) 
 });
 
 // Admin One-Click Cloudflare R2 Migration Endpoint
-app.post('/api/admin/r2-migrate', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/r2-migrate', requireMainAdminAuth, async (req: Request, res: Response) => {
   if (!isR2Configured()) {
     return res.status(400).json({
       success: false,
