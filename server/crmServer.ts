@@ -1315,7 +1315,7 @@ export function registerSession(token: string, userId: string, role: MemberRole 
 
 export function sanitizeUser<T extends Record<string, any>>(user: T): any {
   if (!user) return user;
-  const { passwordHash, plainPassword, resetOtp, ...safe } = user;
+  const { passwordHash, plainPassword, initialPassword, resetOtp, resetPasswordToken, credentials, ...safe } = user;
   return safe;
 }
 
@@ -3843,7 +3843,11 @@ export function createCrmRouter(
     if (user.role === 'customer') {
       const allowedId = user.userId;
       filtered = filtered.filter(e => e.customerId === allowedId);
-      return res.json(filtered);
+      return res.json(filtered.map((enquiry: any) => {
+        const { inquiryPiFileUrl, inquiryPiFileName, inquiryPiNotes, inquiryPiInstructions,
+          accountingMessage, ...nonFinancialEnquiry } = enquiry;
+        return sanitizeCustomerOrderNestedFinancials(nonFinancialEnquiry);
+      }));
     }
 
     // Restrict sales rep strictly to their assigned inquiries
