@@ -1314,7 +1314,13 @@ export function registerSession(token: string, userId: string, role: MemberRole 
 
 export function sanitizeUser<T extends Record<string, any>>(user: T): any {
   if (!user) return user;
-  const { passwordHash, plainPassword, resetOtp, ...safe } = user;
+  // Never serialize any saved login secret, legacy onboarding plaintext or
+  // password reset data in staff/customer profile responses.
+  const safe: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(user)) {
+    if (/^(?:password|passwordHash|plainPassword|initialPassword|temporaryPassword|resetOtp|otpCode|secret|sessionToken)$/i.test(key)) continue;
+    safe[key] = value;
+  }
   return safe;
 }
 
@@ -3887,7 +3893,7 @@ export function createCrmRouter(
     if (user.role === 'customer') {
       const allowedId = user.userId;
       filtered = filtered.filter(e => e.customerId === allowedId);
-      return res.json(filtered);
+      return res.json(filtered.map(inquiry => sanitizeCustomerOrderNestedFinancials(inquiry)));
     }
 
     // Restrict sales rep strictly to their assigned inquiries
