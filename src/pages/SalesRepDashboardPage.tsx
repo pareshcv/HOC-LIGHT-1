@@ -963,7 +963,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   ) => {
     // If inquiry requires Estimate PI and PI is not yet verified/accepted, lock all ahead stages
     const targetInq = inquiries.find(i => i.id === inquiryId);
-    if (targetInq?.inquiryPiRequired && targetInq.inquiryPiStatus !== 'VERIFIED') {
+    if (targetInq?.inquiryPiRequired && !['VERIFIED', 'ACCEPTED'].includes(String(targetInq.inquiryPiStatus || ''))) {
       if (status !== 'pending' && status !== 'contacted' && status !== 'rejected') {
         alert('Stage Locked: This inquiry requires an Estimate PI. It is locked in Contacted stage until Account Department shares the PI and you verify/accept it.');
         return;
