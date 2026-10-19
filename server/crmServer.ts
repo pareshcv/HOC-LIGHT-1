@@ -3752,9 +3752,11 @@ export function createCrmRouter(
     // Lockdown for Inquiry PI: If inquiry requires PI, maximum allowed stage is 'contacted' until PI is accepted by Sales Rep!
     const isPiVerified = item.inquiryPiStatus === 'VERIFIED' || item.inquiryPiStatus === 'ACCEPTED';
     if (item.inquiryPiRequired && !isPiVerified) {
-      if (status !== 'pending' && status !== 'contacted') {
-        return res.status(400).json({ 
-          error: 'This inquiry is awaiting Proforma Invoice (PI) verification by the Sales Representative. Only "contacted" stage is unlocked until PI is accepted.' 
+      // Rejection is terminal and must remain available even when a pending
+      // estimate PI prevents *progressing* to pricing/follow-up/won.
+      if (status !== 'pending' && status !== 'contacted' && status !== 'rejected') {
+        return res.status(400).json({
+          error: 'This inquiry is awaiting Proforma Invoice (PI) verification by the Sales Representative. Only "contacted" stage is unlocked until PI is accepted.'
         });
       }
     }
@@ -4850,6 +4852,13 @@ export function createCrmRouter(
 
     if (!db.enquiries) db.enquiries = [];
     db.enquiries.unshift(newEnquiry);
+    // Match the regular CRM enquiry path: the assigned representative must
+    // receive a new-inquiry notice without changing the inquiry or factory stage.
+    if (newEnquiry.status === 'pending') {
+      addUserNotification(db, assignedRep.id, 'SALES_REPRESENTATIVE', 'New customer inquiry',
+        `New custom inquiry #${newEnquiry.id} from ${newEnquiry.customerShopName || newEnquiry.customerName} requires follow-up.`,
+        { type: 'order', enquiryId: newEnquiry.id, customerShopName: newEnquiry.customerShopName, customerName: newEnquiry.customerName });
+    }
 
     // If Estimate PI is requested for a NEW inquiry (not direct converted order), notify Accounting
     if (newEnquiry.inquiryPiRequired && status !== 'converted') {
@@ -6077,10 +6086,17 @@ export function createCrmRouter(
       { readyStockQty: rQty, manufacturingQty: mQty, totalDeliverableQty: delivQty }
     );
 
-    logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'STAGE_UPDATE', 
-      `Stock check for Order #${order.masterOrderId || order.id}: Ready=${rQty}, Mfg=${mQty}`, 
+    logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'STAGE_UPDATE',
+      `Stock check for Order #${order.masterOrderId || order.id}: Ready=${rQty}, Mfg=${mQty}`,
       getClientIp(req)
     );
+    if (mQty > 0) {
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'STORE_KEEPER_WAREHOUSE')) {
+        addUserNotification(db, member.id, member.role, 'New production material request',
+          `Order #${order.masterOrderId || order.id} needs material for ${mQty} units following production stock check.`,
+          { type: 'factory', masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
+      }
+    }
     saveDatabase(db);
 
     return res.json({
@@ -6276,6 +6292,13 @@ export function createCrmRouter(
         addUserNotification(db, String(member.id), member.role, 'Stock journal pending', `Order #${issuedOrderId} (${issuedCustomer}) has issued material. A stock journal is pending for ${actualIssued} units.`, { type: 'billing', masterOrderId: issuedOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
       }
     }
+    if (isDirectSkd && order.billingStatus === 'BILLING_PENDING') {
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'ACCOUNTING')) {
+        addUserNotification(db, member.id, member.role, 'Direct SKD billing pending',
+          `Order #${issuedOrderId} (${issuedCustomer}) has ${actualIssued} SKD units issued and is ready for billing.`,
+          { type: 'billing', masterOrderId: issuedOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
+      }
+    }
 
     logAudit(db, updatedBy || 'Store Keeper', 'store_keeper', 'STAGE_UPDATE', 
       `Store Keeper issued ${actualIssued} units for Order #${order.masterOrderId || order.id}`, 
@@ -6327,9 +6350,12 @@ export function createCrmRouter(
     if (db.materialRequests) {
       const mReq = db.materialRequests.find(m => m.masterOrderId === (order.masterOrderId || order.id));
       if (mReq) {
-        mReq.status = 'FULL_ISSUED';
-        mReq.issuedQuantity = mReq.requestedQuantity;
-        mReq.balanceQuantity = 0;
+        // Accepting the delivered material is not proof that the unissued
+        // remainder was supplied. Keep the Store Keeper's actual issue data.
+        const issuedQty = Math.max(0, Number(mReq.issuedQuantity) || 0);
+        const requestedQty = Math.max(0, Number(mReq.requestedQuantity) || 0);
+        mReq.balanceQuantity = Math.max(0, requestedQty - issuedQty);
+        mReq.status = mReq.balanceQuantity === 0 ? 'FULL_ISSUED' : (issuedQty > 0 ? 'PARTIAL_ISSUED' : 'PENDING');
       }
     }
 
@@ -7524,7 +7550,10 @@ export function createCrmRouter(
       const roleAllowed = !n.recipientRole || n.recipientRole === 'ALL' || String(n.recipientRole).toUpperCase() === role;
       const userAllowed = !n.recipientId || String(n.recipientId) === userId;
       if (!roleAllowed || !userAllowed) return false;
-      if (n.type === 'cancellation') {
+      // Pending customer cancellation requests carry requestId and are meant
+      // for Main Admin. Only completed-order cancellation alerts have the
+      // department-specific filtering and must stay hidden from Admin.
+      if (n.type === 'cancellation' && !n.requestId) {
         if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN', 'CUSTOMER'].includes(role)) return false;
         const cancelledOrder = (db.orders || []).find(order =>
           String(order.masterOrderId || order.id) === String(n.masterOrderId || '') &&
