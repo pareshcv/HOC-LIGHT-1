@@ -186,7 +186,12 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
   useEffect(() => {
     // 1. Fetch Comprehensive 4-Tier Logic
     fetch('/api/products/compatibility-logic')
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) throw new Error('Response is not JSON');
+        return res.json();
+      })
       .then(data => {
         if (data && (data.modelCctRules || data.modelDriverRules || data.wattageCctRules || data.cctDriverRules)) {
           setComprehensiveLogic({
@@ -197,15 +202,20 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
           });
         }
       })
-      .catch(err => console.error('Failed to load comprehensive compatibility logic:', err));
+      .catch(err => console.warn('Could not load comprehensive compatibility logic:', err?.message || err));
 
     // 2. Fetch Legacy Rules for backward compatibility
     fetch('/api/products/compatibility-rules')
-      .then(res => res.json())
+      .then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) throw new Error('Response is not JSON');
+        return res.json();
+      })
       .then(data => {
         if (Array.isArray(data)) setCompatibilityRules(data);
       })
-      .catch(err => console.error('Failed to load legacy rules:', err));
+      .catch(err => console.warn('Could not load legacy rules:', err?.message || err));
   }, []);
 
   // 1. Rule Check: Model Number -> CCT

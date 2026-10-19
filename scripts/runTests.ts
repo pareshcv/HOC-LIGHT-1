@@ -1,3 +1,4 @@
+process.env.NODE_ENV = 'test';
 import fs from 'fs';
 import path from 'path';
 import assert from 'assert/strict';
@@ -622,6 +623,83 @@ const tests: Test[] = [
     run: async () => {
       const { generateProductPdf } = await import('../server/productPdfGenerator');
       assert.equal(typeof generateProductPdf, 'function');
+    }
+  },
+  {
+    name: 'F14 security: forged tokens rejected, customer own-order isolation, and password redaction',
+    run: async () => {
+      const db: any = {
+        products: [], categories: [], settings: {},
+        customers: [
+          { id: 'cust-alpha', fullName: 'Customer Alpha', shopName: 'Alpha Shop', mobile: '9999911111', plainPassword: 'secret123', status: 'active' },
+          { id: 'cust-beta', fullName: 'Customer Beta', shopName: 'Beta Shop', mobile: '9999922222', plainPassword: 'secret456', status: 'active' }
+        ],
+        salesReps: [],
+        members: [
+          { id: 'member-1', name: 'Factory User', role: 'FACTORY_MANAGER', plainPassword: 'memberpassword', status: 'active' }
+        ],
+        orders: [
+          { id: 'order-alpha', masterOrderId: 'ORD-A', customerId: 'cust-alpha', customerName: 'Customer Alpha', orderStatus: 'in_production', items: [] },
+          { id: 'order-beta', masterOrderId: 'ORD-B', customerId: 'cust-beta', customerName: 'Customer Beta', orderStatus: 'in_production', items: [] }
+        ],
+        notifications: [], auditLogs: [], orderRequests: [], materialRequests: [], stockGeneral: []
+      };
+
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, () => {}));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address() as any;
+      const base = `http://127.0.0.1:${address.port}/api`;
+
+      try {
+        // 1. Forged / unissued admin token is rejected
+        const forged = await fetch(base + '/orders/assignable-members', {
+          headers: { Authorization: 'Bearer forged-admin-token-xyz' }
+        });
+        assert.equal(forged.status, 401, 'forged or unregistered tokens must be denied 401');
+
+        // 2. Member list excludes plainPassword
+        const membersRes = await fetch(base + '/members', {
+          headers: { Authorization: 'Bearer admin_master_session' }
+        });
+        assert.equal(membersRes.status, 200);
+        const membersList = await membersRes.json() as any[];
+        assert.equal(membersList.some(m => 'plainPassword' in m || 'passwordHash' in m), false, 'members list must not expose credentials');
+
+        // 3. Customer list excludes plainPassword
+        const customersRes = await fetch(base + '/customers', {
+          headers: { Authorization: 'Bearer admin_master_session' }
+        });
+        assert.equal(customersRes.status, 200);
+        const customersList = await customersRes.json() as any[];
+        assert.equal(customersList.some(c => 'plainPassword' in c || 'passwordHash' in c), false, 'customers list must not expose credentials');
+
+        // 4. Customer A attempting to access Customer B order returns 404
+        activeSessions.set('test-cust-alpha-session', {
+          token: 'test-cust-alpha-session',
+          userId: 'cust-alpha',
+          role: 'customer',
+          name: 'Customer Alpha',
+          identifier: '9999911111',
+          createdAt: Date.now()
+        });
+
+        const crossAccess = await fetch(base + '/orders/order-beta', {
+          headers: { Authorization: 'Bearer test-cust-alpha-session' }
+        });
+        assert.equal(crossAccess.status, 404, 'customer must receive 404 when querying another customer order');
+
+        // 5. Customer A accessing own order succeeds
+        const ownAccess = await fetch(base + '/orders/order-alpha', {
+          headers: { Authorization: 'Bearer test-cust-alpha-session' }
+        });
+        assert.equal(ownAccess.status, 200, 'customer querying own order succeeds');
+      } finally {
+        activeSessions.delete('test-cust-alpha-session');
+        await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
+      }
     }
   }
 ];

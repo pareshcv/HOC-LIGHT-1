@@ -14,6 +14,7 @@ config/db_credentials.json
 data/hoc_database.json
 data/uploads/
 data/backups/
+data/sessions.json
 
 # Other runtime-generated files
 *.log

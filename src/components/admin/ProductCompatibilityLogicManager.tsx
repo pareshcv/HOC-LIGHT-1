@@ -90,16 +90,19 @@ export const ProductCompatibilityLogicManager: React.FC = () => {
     try {
       const res = await fetch('/api/products/compatibility-logic');
       if (res.ok) {
-        const data = await res.json();
-        setLogicData({
-          modelCctRules: Array.isArray(data.modelCctRules) ? data.modelCctRules : [],
-          modelDriverRules: Array.isArray(data.modelDriverRules) ? data.modelDriverRules : [],
-          wattageCctRules: Array.isArray(data.wattageCctRules) ? data.wattageCctRules : [],
-          cctDriverRules: Array.isArray(data.cctDriverRules) ? data.cctDriverRules : []
-        });
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const data = await res.json();
+          setLogicData({
+            modelCctRules: Array.isArray(data.modelCctRules) ? data.modelCctRules : [],
+            modelDriverRules: Array.isArray(data.modelDriverRules) ? data.modelDriverRules : [],
+            wattageCctRules: Array.isArray(data.wattageCctRules) ? data.wattageCctRules : [],
+            cctDriverRules: Array.isArray(data.cctDriverRules) ? data.cctDriverRules : []
+          });
+        }
       }
     } catch (err) {
-      console.error('Failed to load comprehensive compatibility logic:', err);
+      console.warn('Could not load comprehensive compatibility logic:', err);
     } finally {
       setLoading(false);
     }

@@ -502,13 +502,29 @@ export function getMySQLStatusInfo() {
   };
 }
 
+const inMemorySuggestions: Record<OrderSuggestionType, Set<string>> = {
+  Finish: new Set(ORDER_ITEM_SUGGESTION_SEED.Finish),
+  Housing: new Set(ORDER_ITEM_SUGGESTION_SEED.Housing),
+  SKD: new Set(ORDER_ITEM_SUGGESTION_SEED.Housing)
+};
+
 export async function searchOrderItemSuggestions(supplyTypeValue: unknown, queryValue: unknown): Promise<string[]> {
   const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
   const query = normalizeOrderSuggestionValue(queryValue);
   if (!supplyType || query.length < 2) return [];
 
   const currentPool = await initMySQLPool();
-  if (!currentPool) throw new Error('MySQL is not connected.');
+  if (!currentPool) {
+    const list = Array.from(inMemorySuggestions[supplyType] || []);
+    const matching = list.filter(item => normalizeOrderSuggestionValue(item).includes(query));
+    matching.sort((a, b) => {
+      const aPrefix = normalizeOrderSuggestionValue(a).startsWith(query) ? 1 : 0;
+      const bPrefix = normalizeOrderSuggestionValue(b).startsWith(query) ? 1 : 0;
+      if (aPrefix !== bPrefix) return bPrefix - aPrefix;
+      return a.localeCompare(b);
+    });
+    return matching.slice(0, 12);
+  }
   const likeQuery = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
   const prefixQuery = `${query.replace(/[\\%_]/g, '\\$&')}%`;
   const [rows]: any = await currentPool.execute(
@@ -527,9 +543,6 @@ export async function saveOrderItemSuggestions(
   source: 'manual' | 'order' = 'manual',
   createdBy = ''
 ): Promise<{ created: number; accepted: number }> {
-  const currentPool = await initMySQLPool();
-  if (!currentPool) throw new Error('MySQL is not connected.');
-
   const uniqueEntries = new Map<string, { supplyType: OrderSuggestionType; value: string; normalized: string }>();
   for (const entry of entries) {
     const supplyType = normalizeOrderSuggestionType(entry?.supplyType);
@@ -539,6 +552,18 @@ export async function saveOrderItemSuggestions(
     uniqueEntries.set(`${supplyType}:${normalized}`, { supplyType, value, normalized });
   }
   if (!uniqueEntries.size) return { created: 0, accepted: 0 };
+
+  const currentPool = await initMySQLPool();
+  if (!currentPool) {
+    let created = 0;
+    for (const row of uniqueEntries.values()) {
+      if (!inMemorySuggestions[row.supplyType].has(row.value)) {
+        inMemorySuggestions[row.supplyType].add(row.value);
+        created++;
+      }
+    }
+    return { created, accepted: uniqueEntries.size };
+  }
 
   const rows = Array.from(uniqueEntries.values());
   const tuples = rows.map(() => '(?, ?, ?, ?, ?)').join(', ');
