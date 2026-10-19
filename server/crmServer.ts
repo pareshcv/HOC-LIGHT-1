@@ -5497,7 +5497,7 @@ export function createCrmRouter(
     return res.json(filtered);
   });
 
-  router.get('/orders/master-tracking', (req: Request, res: Response) => {
+  router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     // F14: a signed-in customer must not view staff financial/audit queues.
     // Staff response shape and customer-owned /orders projections stay unchanged.
     if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
@@ -5563,25 +5563,7 @@ export function createCrmRouter(
     return res.json(trackingList);
   });
 
-  router.get('/orders/requests', (req: Request, res: Response) => {
-    // F14: a signed-in customer must not view staff financial/audit queues.
-    // Staff response shape and customer-owned /orders projections stay unchanged.
-    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
-      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
-    }
-    const db = ensureCrmDataInitialized(getDatabase());
-    const { status, type } = req.query;
 
-    let requests = [...(db.orderRequests || [])];
-    if (status && typeof status === 'string') {
-      requests = requests.filter(r => r.status.toUpperCase() === status.toUpperCase());
-    }
-    if (type && typeof type === 'string') {
-      requests = requests.filter(r => r.requestType.toUpperCase() === type.toUpperCase());
-    }
-
-    return res.json(requests);
-  });
 
   // Get Single Order with Full Audit Trail & Details
   router.get('/orders/:id', (req: Request, res: Response) => {
@@ -7715,6 +7697,25 @@ export function createCrmRouter(
     });
   });
 
+  router.get('/orders/requests', (req: Request, res: Response) => {
+    // F14: a signed-in customer must not view staff financial/audit queues.
+    // Staff response shape and customer-owned /orders projections stay unchanged.
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
+      return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { status, type } = req.query;
+
+    let requests = [...(db.orderRequests || [])];
+    if (status && typeof status === 'string') {
+      requests = requests.filter(r => r.status.toUpperCase() === status.toUpperCase());
+    }
+    if (type && typeof type === 'string') {
+      requests = requests.filter(r => r.requestType.toUpperCase() === type.toUpperCase());
+    }
+
+    return res.json(requests);
+  });
   // Get all modification and cancellation requests
 
 
