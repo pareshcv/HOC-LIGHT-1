@@ -508,8 +508,8 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       try {
         fetch('/api/auth/logout', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token })
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({})
         }).catch(() => {/* fire and forget */});
       } catch (e) {
         /* ignore */

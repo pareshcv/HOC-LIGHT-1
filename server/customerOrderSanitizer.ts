@@ -26,3 +26,22 @@ export function sanitizeCustomerOrderNestedFinancials<T>(value: T): T {
   }
   return result as T;
 }
+
+/**
+ * Factory/Production/Store operational projection.
+ * Financial PDFs/JVs/prices are private to commercial staff, but stages,
+ * quantities and billingStatus remain so existing workflow boards still work.
+ */
+const INTERNAL_FINANCIAL_KEY = /(?:invoice|billingnotes|stockjv|jvnumber|payment|gstamount|cgst|sgst|taxable|discount|subtotal|grandtotal|unitprice|unitcost|totalprice|quotedprice|costprice|sellingprice|purchaseprice|priceper|rateper|piFileUrl|piFileName|piRevisions|currentApprovedPi|approvedPi|customerVisiblePi|inquiryPiFile|totalAmount|billedAmount|^amount$)/i;
+
+export function sanitizeOperationalOrderFinancials<T>(value: T): T {
+  if (typeof value === 'string') return concealFinancialText(value) as T;
+  if (Array.isArray(value)) return value.map(item => sanitizeOperationalOrderFinancials(item)) as T;
+  if (!value || typeof value !== 'object') return value;
+  const safe: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (INTERNAL_FINANCIAL_KEY.test(key)) continue;
+    safe[key] = sanitizeOperationalOrderFinancials(entry);
+  }
+  return safe as T;
+}

@@ -1,20 +1,17 @@
 # Dependencies and build output
-node_modules/
+node_modules
 dist/
 build/
 coverage/
-
 # Environment and credentials
 .env
 .env.*
 !.env.example
 config/db_credentials.json
-
-# Production CMS data
+# Runtime state must never be committed
 data/hoc_database.json
 data/uploads/
 data/backups/
-
-# Other runtime-generated files
+data/sessions*.json
 *.log
 .DS_Store

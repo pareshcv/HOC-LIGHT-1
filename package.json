@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit",
     "test": "node --import tsx/esm scripts/runTests.ts",
     "test:lighting-simulator": "node --import tsx/esm scripts/testLightingSimulator.ts",
-    "postinstall": "GOMAXPROCS=2 UV_THREADPOOL_SIZE=2 npm run build"
+    "postinstall": "GOMAXPROCS=2 UV_THREADPOOL_SIZE=2 npm run build",
+    "test:security": "node --import tsx/esm scripts/testF14Security.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1152.0",

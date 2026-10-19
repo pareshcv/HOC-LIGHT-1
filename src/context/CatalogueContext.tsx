@@ -739,6 +739,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   };
 
   const logoutAdmin = () => {
+    const token = localStorage.getItem('hoc_admin_token') || sessionStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token');
+    if (token) void fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => {});
     setAdminUser(null);
     setEnquiries([]);
     safeLocalStorage.removeItem('hoc_enquiries');

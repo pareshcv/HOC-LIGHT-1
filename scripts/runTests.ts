@@ -14,10 +14,99 @@ import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue } from '../
 import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
-import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
+import { sanitizeCustomerOrderNestedFinancials, sanitizeOperationalOrderFinancials } from '../server/customerOrderSanitizer';
+import { privateMediaOwners, canViewPrivateMedia } from '../server/privateMediaAccess';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'F14: operational order projection hides financials but retains factory stages and quantities',
+    run: () => {
+      const original = {
+        id:'f14-o1', factoryStage:'material_issued', billingStatus:'BILLING_PENDING',
+        materialIssuedQty:5, readyStockQty:1, invoiceAmount:12345,
+        invoicePdfUrl:'/uploads/private-invoice.pdf', stockJvRecords:[{jvNumber:'JV-SECRET'}],
+        items:[{quantity:6,modelNumber:'COB-1',quotedPrice:800}],
+        orderAuditTrail:[{description:'Invoice due INR 8,000', metadata:{totalAmount:8000}}]
+      };
+      const safe:any = sanitizeOperationalOrderFinancials(original);
+      assert.equal(safe.factoryStage,'material_issued');
+      assert.equal(safe.billingStatus,'BILLING_PENDING');
+      assert.equal(safe.materialIssuedQty,5);
+      assert.equal(safe.readyStockQty,1);
+      assert.equal(safe.invoiceAmount,undefined);
+      assert.equal(safe.invoicePdfUrl,undefined);
+      assert.equal(safe.stockJvRecords,undefined);
+      assert.equal(safe.items[0].quotedPrice,undefined);
+      assert(!safe.orderAuditTrail[0].description.includes('8,000'));
+      assert.equal(original.invoiceAmount,12345,'canonical data unchanged');
+    }
+  },
+  {
+    name: 'F14: rejects forged admin tokens, scopes customer orders and removes staff passwords',
+    run: async () => {
+      const db: any = {
+        products: [], categories: [], settings: {}, admin: {}, salesReps: [{id:'repA',name:'Rep A',status:'active',mobile:'9999999999',plainPassword:'SECRET-REP'}],
+        customers:[{id:'b-customer',status:'active',fullName:'Buyer A'}],
+        members:[{id:'test-staff',memberId:'STAFF1',name:'Test Staff',role:'ACCOUNTING',status:'active',plainPassword:'SECRET-PASSWORD',passwordHash:'private-hash'}],
+        orders:[
+          {id:'my-order',masterOrderId:'my-order',customerId:'b-customer',salesRepId:'repA',items:[],orderStatus:'pending',orderAuditTrail:[]},
+          {id:'other-order',masterOrderId:'other-order',customerId:'somebody-else',salesRepId:'repB',items:[],orderStatus:'pending',orderAuditTrail:[]}
+        ], enquiries:[],notifications:[],auditLogs:[],orderRequests:[],approvalRequests:[],materialRequests:[],stockGeneral:[],stockJvRecords:[]
+      };
+      const app = express();
+      app.use(express.json());
+      app.use('/api',createCrmRouter(()=>db,()=>{}));
+      const server = app.listen(0,'127.0.0.1');
+      await new Promise<void>(resolve=>server.once('listening',resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const url = 'http://127.0.0.1:' + address.port + '/api';
+      const headers = (token:string) => ({Authorization:'Bearer '+token});
+      try {
+        assert.equal((await fetch(url+'/orders')).status,401);
+        assert.equal((await fetch(url+'/orders',{headers:headers('hoc-admin-auth-token-valid')})).status,401);
+        assert.equal((await fetch(url+'/members',{headers:headers('cust-token-b-customer-12345')})).status,403);
+        const adminMembers = await fetch(url+'/members',{headers:headers('admin_master_session')});
+        assert.equal(adminMembers.status,200);
+        const members = await adminMembers.json() as any[];
+        assert.equal(members[0].plainPassword,undefined);
+        assert.equal(members[0].passwordHash,undefined);
+        const mine = await fetch(url+'/orders',{headers:headers('cust-token-b-customer-12345')});
+        assert.equal(mine.status,200);
+        assert.deepEqual((await mine.json() as any[]).map(o=>o.id),['my-order']);
+        assert.equal((await fetch(url+'/orders/other-order',{headers:headers('cust-token-b-customer-12345')})).status,404);
+        const cancelOther = await fetch(url+'/orders/other-order/requests',{
+          method:'POST',headers:{...headers('cust-token-b-customer-12345'),'Content-Type':'application/json'},
+          body:JSON.stringify({requestType:'CANCELLATION',reason:'not mine'})
+        });
+        assert.equal(cancelOther.status,404);
+        const publicReps = await fetch(url+'/sales-reps?all=true');
+        assert.equal(publicReps.status,200);
+        assert.equal((await publicReps.json() as any[])[0].plainPassword,undefined);
+      } finally {
+        await new Promise<void>((resolve,reject)=>server.close(e=>e?reject(e):resolve()));
+      }
+    }
+  },
+  {
+    name: 'F14: uploaded PI is visible only to its authorized customer; internal invoice denied',
+    run: () => {
+      const db:any = {orders:[{
+        id:'order-private',customerId:'buyer-1',salesRepId:'rep-1',
+        invoicePdfUrl:'/uploads/bill-sensitive.pdf',
+        piRevisions:[{piFileUrl:'/uploads/approved-pi.pdf',isCurrentApproved:true,visibleToCustomer:true}],
+        materialIssuedPhoto:'/uploads/material-sensitive.jpg'
+      }]};
+      assert(privateMediaOwners('bill-sensitive.pdf',db));
+      assert.equal(canViewPrivateMedia('approved-pi.pdf',db,{role:'customer',userId:'buyer-1'}),true);
+      assert.equal(canViewPrivateMedia('approved-pi.pdf',db,{role:'customer',userId:'buyer-2'}),false);
+      assert.equal(canViewPrivateMedia('bill-sensitive.pdf',db,{role:'customer',userId:'buyer-1'}),false);
+      assert.equal(canViewPrivateMedia('bill-sensitive.pdf',db,{role:'ACCOUNTING',userId:'accountant'}),true);
+      assert.equal(canViewPrivateMedia('material-sensitive.jpg',db,{role:'customer',userId:'buyer-1'}),false);
+      assert.equal(canViewPrivateMedia('material-sensitive.jpg',db,{role:'SALES_REPRESENTATIVE',userId:'rep-2'}),false);
+    }
+  },
   {
     name: 'Option B preserves historical stages while supporting optional staff, archive and delivery metadata',
     run: async () => {
@@ -31,7 +120,7 @@ const tests: Test[] = [
         currentApprovedPi: undefined, orderAuditTrail: [], createdAt: new Date().toISOString()
       };
       const db: any = {
-        products: [], categories: [], settings: {}, customers: [{ id: 'b-customer', status: 'active' }],
+        products: [], categories: [], settings: {}, admin: {}, customers: [{ id: 'b-customer', status: 'active' }],
         members: [
           { id: 'b-prod', name: 'Production Worker', role: 'PRODUCTION_TEAM', status: 'active' },
           { id: 'b-factory', name: 'Factory Head', role: 'FACTORY_MANAGER', status: 'active' }
@@ -139,7 +228,7 @@ const tests: Test[] = [
     name: 'workflow regression: inquiry rejection, material shortage, Admin cancellation notice and terminal guards',
     run: async () => {
       const db: any = {
-        products: [], categories: [], settings: {},
+        products: [], categories: [], settings: {}, admin: {},
         customers: [], salesReps: [{
           id: 'rep-work', name: 'Test Rep', mobile: '9000012346',
           whatsappNumber: '919000012346', status: 'active'
@@ -176,7 +265,7 @@ const tests: Test[] = [
       const address = server.address();
       assert(address && typeof address === 'object');
       const base = `http://127.0.0.1:${address.port}/api`;
-      const post = (url: string, body: any, token = '') => fetch(base + url, {
+      const post = (url: string, body: any, token = 'admin_master_session') => fetch(base + url, {
         method: 'POST', headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -185,7 +274,7 @@ const tests: Test[] = [
       try {
         // A pending Estimate PI must not stop a sales representative rejecting the inquiry.
         const reject = await fetch(base + '/crm/enquiries/inq-work/status', {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' },
           body: JSON.stringify({ status: 'rejected', rejectionReason: 'Cancelled by customer' })
         });
         assert.equal(reject.status, 200);
@@ -374,11 +463,11 @@ const tests: Test[] = [
 
         const heartbeat = await fetch(`${base}/auth/validate-session?role=member&id=staff`);
         assert.equal(heartbeat.status, 200);
-        assert.deepEqual(await heartbeat.json(), { valid: false, reason: 'global_access_lock' });
+        assert.deepEqual(await heartbeat.json(), { valid: false, reason: 'login_required' });
 
         const protectedRequest = await fetch(`${base}/orders`, { headers: { 'x-auth-token': 'member-token-staff-123' } });
-        assert.equal(protectedRequest.status, 204);
-        assert.equal(await protectedRequest.text(), '');
+        assert.equal(protectedRequest.status, 401);
+        assert.deepEqual(await protectedRequest.json(), { error: INVALID_LOGIN_MESSAGE });
 
         // Customer authentication and existing sessions survive the staff-only timer.
         const customerLogin = await fetch(`${base}/auth/customer/login`, {
@@ -504,7 +593,7 @@ const tests: Test[] = [
     name: 'only an administrator can delete a cancelled order and its durable tombstone is saved',
     run: async () => {
       const db: any = {
-        products: [], categories: [], settings: {}, enquiries: [], customers: [], salesReps: [],
+        products: [], categories: [], settings: {}, admin: {}, enquiries: [], customers: [], salesReps: [],
         members: [{ id: 'sales-1', memberId: 'sales-1', role: 'SALES_REPRESENTATIVE', status: 'active' }],
         orders: [{ id: 'order-cancel-1', masterOrderId: 'HOC-002', customerShopName: 'Test Shop', orderStatus: 'cancelled', items: [] }],
         notifications: [], auditLogs: [], otpLogs: [], orderRequests: [], materialRequests: [], stockGeneral: []
@@ -520,7 +609,7 @@ const tests: Test[] = [
       const endpoint = `http://127.0.0.1:${address.port}/api/orders/order-cancel-1`;
       try {
         const repDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'member-token-sales-1-test' } });
-        assert.equal(repDelete.status, 409);
+        assert.equal(repDelete.status, 403, 'unrelated Sales Rep may not discover a cancelled order');
         assert.equal(db.orders.length, 1, 'sales roles cannot delete cancelled orders');
 
         const adminDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'admin_master_session' } });
@@ -631,13 +720,26 @@ async function runAllTests() {
   let passed = 0;
   const failures: string[] = [];
   for (const current of tests) {
+    // Tests must register actual server-side sessions. A token's spelling alone
+    // must never authorize anything in production or in regression tests.
+    const now = Date.now();
+    for (const fixture of [
+      { token: 'admin_master_session', userId: 'member-admin-1', role: 'MAIN_ADMIN' },
+      { token: 'cust-token-b-customer-12345', userId: 'b-customer', role: 'customer' },
+      { token: 'member-token-sales-1-test', userId: 'sales-1', role: 'SALES_REPRESENTATIVE' },
+      { token: 'member-token-staff-123', userId: 'staff-lock-test', role: 'FACTORY_MANAGER' },
+      { token: 'member-token-active-staff-123', userId: 'staff-active-test', role: 'FACTORY_MANAGER' }
+    ]) activeSessions.set(fixture.token, {
+      token: fixture.token, userId: fixture.userId, role: fixture.role as any,
+      name: fixture.role, identifier: fixture.userId, createdAt: now
+    });
     try {
       await current.run();
       passed++;
       console.log(`  ✓ ${current.name}`);
     } catch (error: any) {
       failures.push(`${current.name}: ${error?.message || error}`);
-      console.error(`  ✗ ${current.name}: ${error?.message || error}`);
+      console.error(`  ✗ ${current.name}: ${error?.stack || error}`);
     }
   }
   console.log(`\nTEST RESULTS: ${passed} PASSED, ${failures.length} FAILED\n`);

@@ -1,3 +1,4 @@
+import { resolveActiveSession, requestSessionToken } from './server/sessionAccess';
 import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -14,6 +15,7 @@ import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
 import { validateSceneImageDataUrl, hasEightValidSimulatorScenes } from './server/lightingSimulatorUtils';
+import { privateMediaOwners, canViewPrivateMedia, privateMediaFilename, isPublicMedia } from './server/privateMediaAccess';
 import { LIGHTING_SCENES } from './src/utils/lightingSimulator';
 import { 
   pullDatabaseFromFirestore, 
@@ -46,6 +48,7 @@ import {
 } from './server/mysqlConfigStore';
 import {
   uploadToR2,
+  readPrivateR2File,
   isR2Configured,
   deleteFromR2ByKey,
   isR2Url,
@@ -146,12 +149,12 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 // Admin Authorization Guard Middleware for Catalog & System Settings (Server Session Verified)
 function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
   if (isGlobalAccessLockActive(getDatabase())) {
-    return res.status(204).end();
+    return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
   }
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7).trim() 
-    : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
+    : ((req.headers['x-auth-token'] as string) || '').trim();
 
   if (!token) {
     return res.status(401).json({ 
@@ -160,21 +163,8 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
     });
   }
 
-  let session = activeSessions.get(token);
-
-  // If session is not found in memory (e.g. after server restart or fallback login), validate known admin token signatures
-  if (!session) {
-    const isMasterAdminToken = 
-      token.startsWith('admin-') || 
-      token.startsWith('member-admin-') || 
-      token === 'admin_master_session' || 
-      token === 'hoc-admin-auth-token-valid' ||
-      token.startsWith('admin_token_');
-
-    if (isMasterAdminToken) {
-      session = registerSession(token, 'member-admin-1', 'MAIN_ADMIN', 'Main Administrator', 'admin');
-    }
-  }
+  const session = resolveActiveSession(token, activeSessions, getDatabase());
+  if (session) (req as any).user = session;
 
   if (!session) {
     return res.status(401).json({ 
@@ -208,7 +198,7 @@ function requireMainAdminAuth(req: Request, res: Response, next: NextFunction) {
     const authHeader = req.headers.authorization;
     const token = authHeader?.startsWith('Bearer ')
       ? authHeader.substring(7).trim()
-      : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
+      : ((req.headers['x-auth-token'] as string) || '').trim();
     const session = activeSessions.get(token);
     if (!session || !['MAIN_ADMIN', 'admin'].includes(String(session.role || ''))) {
       return res.status(403).json({ error: 'FORBIDDEN', message: 'Only the main administrator can manage HOC Lighting Simulators.' });
@@ -815,7 +805,7 @@ ensureDefaultBrochureExists(BROCHURE_FILE).catch(err => {
 });
 
 // 1. Direct raw binary stream upload for PDF brochure (Placed BEFORE json body parser so stream is unconsumed & uses zero RAM)
-app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Response) => {
+app.post('/api/brochure/upload-raw', requireMainAdminAuth, (req: Request, res: Response) => {
   try {
     const rawFileNameHeader = req.headers['x-file-name'] as string;
     const rawFileName = rawFileNameHeader ? decodeURIComponent(rawFileNameHeader) : 'HOC_Lighting_Brochure.pdf';
@@ -897,19 +887,63 @@ app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Respo
   }
 });
 
+// F14: protect business uploads before Express static has a chance to serve
+// them. Public product/brochure files remain public. Same-origin HttpOnly media
+// cookie is issued by the CRM authentication middleware during API requests.
+const uploadPreviews = new Map<string, { token: string; expires: number }>();
+const protectBusinessUpload = (req: Request, res: Response, next: NextFunction) => {
+  const filename = privateMediaFilename(req.path);
+  if (!filename) return res.status(400).end();
+  const db = getDatabase() as any;
+  const owners = privateMediaOwners(filename, db);
+  if (!owners && isPublicMedia(filename, db)) return next();
+  const cookie = String(req.headers.cookie || '').split(';').map(x => x.trim())
+    .find(x => x.startsWith('hoc_media_session='));
+  const raw = cookie ? cookie.substring('hoc_media_session='.length) : '';
+  let cookieToken = '';
+  try { cookieToken = decodeURIComponent(raw); } catch { cookieToken = ''; }
+  const authHeader = String(req.headers.authorization || '');
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : cookieToken;
+  const session = resolveActiveSession(token, activeSessions, db);
+  const age = session ? Date.now() - Number(session.createdAt || 0) : Infinity;
+  const preview = uploadPreviews.get(filename);
+  if (preview && preview.expires <= Date.now()) uploadPreviews.delete(filename);
+  const canPreview = !owners && preview?.token === token && preview.expires > Date.now();
+  if (!session || age < 0 || age >= 30 * 24 * 60 * 60 * 1000 ||
+      (!canPreview && !canViewPrivateMedia(filename, db, session))) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.status(403).end();
+  }
+  res.setHeader('Cache-Control', 'private, no-store');
+  return next();
+};
+app.use('/api/private-media/uploads', protectBusinessUpload);
+app.get('/api/private-media/uploads/:filename', async (req, res) => {
+  try {
+    const object = await readPrivateR2File(req.params.filename);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+    res.setHeader('Content-Type', object.ContentType || 'application/octet-stream');
+    res.send(Buffer.from(await object.Body!.transformToByteArray()));
+  } catch { res.status(404).end(); }
+});
+app.use('/uploads', protectBusinessUpload);
+app.use('/data/uploads', protectBusinessUpload);
+
 // Serve permanently stored uploaded product images from all candidate folders
 for (const dir of getAllCandidateUploadDirs()) {
   try {
     if (!fs.existsSync(dir)) {
       try { fs.mkdirSync(dir, { recursive: true }); } catch (e) {}
     }
-    app.use('/uploads', express.static(dir, { maxAge: '30d', immutable: true }));
-    app.use('/data/uploads', express.static(dir, { maxAge: '30d', immutable: true }));
+    app.use('/uploads', express.static(dir, { setHeaders: res => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'"); if (!res.getHeader('Cache-Control')) res.setHeader('Cache-Control', 'public, max-age=86400'); } }));
+    app.use('/data/uploads', express.static(dir, { setHeaders: res => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'"); if (!res.getHeader('Cache-Control')) res.setHeader('Cache-Control', 'public, max-age=86400'); } }));
   } catch (e) {}
 }
 
 // Helper: Save Base64 image or PDF to Hostinger verified persistent disk or Cloudflare R2
-async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<string> {
+async function saveBase64Image(dataUrl: string, prefix = 'upload', privateFile = false): Promise<string> {
   if (!dataUrl || typeof dataUrl !== 'string') return dataUrl;
   if (!dataUrl.startsWith('data:image/') && !dataUrl.startsWith('data:application/pdf') && !dataUrl.startsWith('data:application/octet-stream')) return dataUrl;
 
@@ -940,7 +974,7 @@ async function saveBase64Image(dataUrl: string, prefix = 'upload'): Promise<stri
     if (isR2Configured()) {
       try {
         const cleanPrefix = (prefix || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
-        const r2Result = await uploadToR2(buffer, cleanPrefix, mimeType);
+        const r2Result = await uploadToR2(buffer, cleanPrefix, mimeType, privateFile);
         if (r2Result && r2Result.url) {
           console.log(`[FileStorage] Saved asset to Cloudflare R2: ${r2Result.url}`);
           return r2Result.url;
@@ -1319,7 +1353,7 @@ async function initHostingerMySQLSync(): Promise<boolean> {
 // ----------------- API ROUTES ----------------- //
 
 // Hostinger MySQL Diagnostics
-app.get('/api/admin/hostinger-db-status', async (req: Request, res: Response) => {
+app.get('/api/admin/hostinger-db-status', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const isConfigured = isMySQLConfigured();
     const config = getMySQLConfig();
@@ -1359,7 +1393,7 @@ app.get('/api/admin/hostinger-db-status', async (req: Request, res: Response) =>
 });
 
 // Get current MySQL configuration (safe for UI)
-app.get('/api/admin/mysql-config', requireAdminAuth, (req: Request, res: Response) => {
+app.get('/api/admin/mysql-config', requireMainAdminAuth, (req: Request, res: Response) => {
   try {
     const persistent = loadPersistentMySQLConfig();
     const status = getMySQLStatusInfo();
@@ -1379,7 +1413,7 @@ app.get('/api/admin/mysql-config', requireAdminAuth, (req: Request, res: Respons
 });
 
 // Update & save persistent MySQL credentials
-app.post('/api/admin/mysql-config', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-config', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const { host, user, password, database, port } = req.body || {};
     const updated = savePersistentMySQLConfig({
@@ -1412,7 +1446,7 @@ app.post('/api/admin/mysql-config', requireAdminAuth, async (req: Request, res: 
 });
 
 // Live test MySQL credentials without saving
-app.post('/api/admin/mysql-test', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-test', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const { host, user, password, database, port } = req.body || {};
     const result = await testMySQLConnection({ host, user, password, database, port });
@@ -1423,7 +1457,7 @@ app.post('/api/admin/mysql-test', requireAdminAuth, async (req: Request, res: Re
 });
 
 // Pull all data from Hostinger MySQL (Emergency Recovery - Relational Primary)
-app.post('/api/admin/mysql-pull', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-pull', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const pool = await initMySQLPool(true);
     if (!pool) {
@@ -1465,7 +1499,7 @@ app.post('/api/admin/mysql-pull', requireAdminAuth, async (req: Request, res: Re
 });
 
 // Safe, Read-Only MySQL Reconciliation Diagnostic Endpoint (No mutations, no deletions, no auto-sync)
-app.get('/api/admin/mysql-reconciliation', requireAdminAuth, async (req: Request, res: Response) => {
+app.get('/api/admin/mysql-reconciliation', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const localDb = getDatabase();
     const report = await runMySQLReconciliationDiagnostic(localDb);
@@ -1477,7 +1511,7 @@ app.get('/api/admin/mysql-reconciliation', requireAdminAuth, async (req: Request
 });
 
 // Explicit Admin Reconciliation Recovery Endpoint (Creates pre-recovery snapshot and merges missing records)
-app.post('/api/admin/mysql-reconciliation-recover', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-reconciliation-recover', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const { recoverProducts = true, recoverEnquiries = true, specificProductIds, specificEnquiryIds } = req.body || {};
 
@@ -1521,7 +1555,7 @@ app.post('/api/admin/mysql-reconciliation-recover', requireAdminAuth, async (req
 });
 
 // Export full JSON database backup
-app.get('/api/admin/database-export', requireAdminAuth, (req: Request, res: Response) => {
+app.get('/api/admin/database-export', requireMainAdminAuth, (req: Request, res: Response) => {
   try {
     const db = getDatabase();
     const filename = `hoc_backup_${new Date().toISOString().slice(0, 10)}.json`;
@@ -1534,7 +1568,7 @@ app.get('/api/admin/database-export', requireAdminAuth, (req: Request, res: Resp
 });
 
 // Import full JSON database backup
-app.post('/api/admin/database-import', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/database-import', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const imported = req.body;
     if (!imported || typeof imported !== 'object' || !Array.isArray(imported.products)) {
@@ -1554,7 +1588,7 @@ app.post('/api/admin/database-import', requireAdminAuth, async (req: Request, re
   }
 });
 
-app.post('/api/admin/mysql-sync', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/mysql-sync', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     resetMySQLPool();
     const pool = await initMySQLPool(true);
@@ -1583,7 +1617,7 @@ app.post('/api/admin/mysql-sync', requireAdminAuth, async (req: Request, res: Re
 });
 
 // Firestore Cloud Synchronization Diagnostics & Manual Trigger
-app.get('/api/admin/firestore-status', async (req: Request, res: Response) => {
+app.get('/api/admin/firestore-status', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const status = await getFirestoreSyncStatus();
     res.json(status);
@@ -1592,7 +1626,7 @@ app.get('/api/admin/firestore-status', async (req: Request, res: Response) => {
   }
 });
 
-app.post('/api/admin/firestore-sync', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/firestore-sync', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const { action } = req.body || {};
     const db = getDatabase();
@@ -1641,17 +1675,12 @@ function isRequestAdmin(req: Request): boolean {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7).trim() 
-    : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
+    : ((req.headers['x-auth-token'] as string) || '').trim();
 
   if (!token) return false;
-  if (activeSessions.has(token)) return true;
-  return (
-    token.startsWith('admin-') || 
-    token.startsWith('member-admin-') || 
-    token === 'admin_master_session' || 
-    token === 'hoc-admin-auth-token-valid' ||
-    token.startsWith('admin_token_')
-  );
+  const session = activeSessions.get(token);
+  if (!session || Date.now() - Number(session.createdAt || 0) >= 30 * 24 * 60 * 60 * 1000) return false;
+  return ['MAIN_ADMIN', 'ADMIN'].includes(String(session.role || '').toUpperCase());
 }
 
 // Products
@@ -1762,7 +1791,8 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
     }
 
     const cleanPrefix = (name || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
-    const savedUrl = await saveBase64Image(fileData, cleanPrefix);
+    const savedUrl = await saveBase64Image(fileData, cleanPrefix, true);
+    uploadPreviews.set(savedUrl.split('/').pop()!, { token: requestSessionToken(req), expires: Date.now() + 10 * 60 * 1000 });
 
     const { status: storageStatus } = getWritableUploadsDir();
     const isR2 = isR2Url(savedUrl);
@@ -1786,7 +1816,7 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
 });
 
 // Admin Safe Storage Diagnostic Endpoint (Requires Admin Auth)
-app.get('/api/admin/upload-storage-diagnostics', requireAdminAuth, (req: Request, res: Response) => {
+app.get('/api/admin/upload-storage-diagnostics', requireMainAdminAuth, (req: Request, res: Response) => {
   const { status } = getWritableUploadsDir();
 
   res.json({
@@ -1805,7 +1835,7 @@ app.get('/api/admin/upload-storage-diagnostics', requireAdminAuth, (req: Request
 });
 
 // Admin Cloudflare R2 Storage Status Diagnostic
-app.get('/api/admin/r2-status', requireAdminAuth, (req: Request, res: Response) => {
+app.get('/api/admin/r2-status', requireMainAdminAuth, (req: Request, res: Response) => {
   const configured = isR2Configured();
   const config = getR2Config();
   res.json({
@@ -1819,7 +1849,7 @@ app.get('/api/admin/r2-status', requireAdminAuth, (req: Request, res: Response) 
 });
 
 // Admin One-Click Cloudflare R2 Migration Endpoint
-app.post('/api/admin/r2-migrate', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/admin/r2-migrate', requireMainAdminAuth, async (req: Request, res: Response) => {
   if (!isR2Configured()) {
     return res.status(400).json({
       success: false,
@@ -1903,7 +1933,7 @@ app.post('/api/admin/r2-migrate', requireAdminAuth, async (req: Request, res: Re
   }
 });
 
-app.post('/api/products', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/products', requireMainAdminAuth, async (req: Request, res: Response) => {
   const db = getDatabase();
   const productData = req.body;
   const normalized = await normalizeProductImages(productData);
@@ -1927,7 +1957,7 @@ app.post('/api/products', requireAdminAuth, async (req: Request, res: Response) 
   res.status(201).json(newProduct);
 });
 
-app.put('/api/products/:id', requireAdminAuth, async (req: Request, res: Response, next: NextFunction) => {
+app.put('/api/products/:id', requireMainAdminAuth, async (req: Request, res: Response, next: NextFunction) => {
   const { id } = req.params;
   if (id === 'compatibility-rules' || id === 'compatibility-logic' || id.startsWith('compatibility-logic/') || id.includes('compatibility-logic')) {
     return next();
@@ -1981,7 +2011,7 @@ app.put('/api/products/:id', requireAdminAuth, async (req: Request, res: Respons
   res.json(db.products[index]);
 });
 
-app.delete('/api/products/:id', requireAdminAuth, async (req: Request, res: Response, next: NextFunction) => {
+app.delete('/api/products/:id', requireMainAdminAuth, async (req: Request, res: Response, next: NextFunction) => {
   const { id } = req.params;
   if (id === 'compatibility-rules' || id === 'compatibility-logic' || id.startsWith('compatibility-logic/') || id.includes('compatibility-logic')) {
     return next();
@@ -2013,7 +2043,7 @@ app.delete('/api/products/:id', requireAdminAuth, async (req: Request, res: Resp
   res.json({ success: true, message: 'Product deleted successfully' });
 });
 
-app.post('/api/products/clear-configurations', requireAdminAuth, (req: Request, res: Response) => {
+app.post('/api/products/clear-configurations', requireMainAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   db.products = db.products.map(p => ({
     ...p,
@@ -2040,7 +2070,7 @@ app.post('/api/products/clear-configurations', requireAdminAuth, (req: Request, 
   res.json({ success: true, message: 'All preset configurations cleared across all products' });
 });
 
-app.post('/api/products/:id/duplicate', requireAdminAuth, (req: Request, res: Response) => {
+app.post('/api/products/:id/duplicate', requireMainAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;
   const source = db.products.find(p => p.id === id);
@@ -2066,7 +2096,7 @@ app.post('/api/products/:id/duplicate', requireAdminAuth, (req: Request, res: Re
   res.status(201).json(duplicated);
 });
 
-app.put('/api/products/reorder', requireAdminAuth, (req: Request, res: Response) => {
+app.put('/api/products/reorder', requireMainAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const { orderedIds } = req.body; // array of product ids in order
 
@@ -2092,7 +2122,7 @@ app.get('/api/categories', (req: Request, res: Response) => {
   res.json(sorted);
 });
 
-app.post('/api/categories', requireAdminAuth, (req: Request, res: Response) => {
+app.post('/api/categories', requireMainAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const newCat: Category = {
     ...req.body,
@@ -2104,7 +2134,7 @@ app.post('/api/categories', requireAdminAuth, (req: Request, res: Response) => {
   res.status(201).json(newCat);
 });
 
-app.put('/api/categories/:id', requireAdminAuth, (req: Request, res: Response) => {
+app.put('/api/categories/:id', requireMainAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;
   const index = db.categories.findIndex(c => c.id === id);
@@ -2114,7 +2144,7 @@ app.put('/api/categories/:id', requireAdminAuth, (req: Request, res: Response) =
   res.json(db.categories[index]);
 });
 
-app.delete('/api/categories/:id', requireAdminAuth, (req: Request, res: Response) => {
+app.delete('/api/categories/:id', requireMainAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;
   db.categories = db.categories.filter(c => c.id !== id);
@@ -2167,7 +2197,13 @@ function buildPwaManifest(db: DatabaseSchema) {
 
 app.get('/api/settings', (req: Request, res: Response) => {
   const db = getDatabase();
-  res.json({ ...initialSettings, ...db.settings });
+  const allSettings: any = { ...initialSettings, ...db.settings };
+  const safe: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(allSettings)) {
+    if (/secret|api.?key|password|session|credential|dashboardAlerts|resetOtp|privateToken/i.test(key)) continue;
+    safe[key] = value;
+  }
+  res.json(safe);
 });
 
 // Login preflight uses empty responses so a temporary global access lock never
@@ -2272,7 +2308,7 @@ app.post('/api/admin/quick-controls/activate-all', requireMainAdminAuth, async (
   return res.json({ success: true, staff: summarizeStaffAccess(db) });
 });
 
-app.put('/api/settings', requireAdminAuth, async (req: Request, res: Response) => {
+app.put('/api/settings', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const db = getDatabase();
     db.settings = await normalizeSettings({ ...db.settings, ...req.body });
@@ -2294,7 +2330,7 @@ app.put('/api/settings', requireAdminAuth, async (req: Request, res: Response) =
 });
 
 // PWA Icon & App Name Customization Endpoint
-app.post('/api/settings/pwa-icon', requireAdminAuth, async (req: Request, res: Response) => {
+app.post('/api/settings/pwa-icon', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     const { icon192Base64, icon512Base64, maskableBase64, appleTouchBase64, appName, appShortName, resetToDefault } = req.body;
     const db = getDatabase();
@@ -2403,7 +2439,7 @@ app.get('/api/brochure/download', async (req: Request, res: Response) => {
 });
 
 // Chunked brochure upload endpoint (Requires Admin Auth)
-app.post('/api/brochure/upload-chunk', requireAdminAuth, (req: Request, res: Response) => {
+app.post('/api/brochure/upload-chunk', requireMainAdminAuth, (req: Request, res: Response) => {
   try {
     const { uploadId, chunkIndex, totalChunks, fileName, fileSize, chunkData } = req.body;
     if (!uploadId || chunkIndex === undefined || totalChunks === undefined || !chunkData) {
@@ -2487,7 +2523,7 @@ app.post('/api/brochure/upload-chunk', requireAdminAuth, (req: Request, res: Res
 });
 
 // Direct brochure upload endpoint (Requires Admin Auth)
-app.post('/api/brochure/upload', requireAdminAuth, (req: Request, res: Response) => {
+app.post('/api/brochure/upload', requireMainAdminAuth, (req: Request, res: Response) => {
   try {
     const { pdfData, fileName, fileSize } = req.body;
     if (!pdfData) {
@@ -2539,7 +2575,7 @@ app.post('/api/brochure/upload', requireAdminAuth, (req: Request, res: Response)
 });
 
 // Delete/Revert brochure to default
-app.delete('/api/brochure', async (req: Request, res: Response) => {
+app.delete('/api/brochure', requireMainAdminAuth, async (req: Request, res: Response) => {
   try {
     if (fs.existsSync(BROCHURE_FILE)) {
       try {
@@ -2574,7 +2610,7 @@ app.delete('/api/brochure', async (req: Request, res: Response) => {
 });
 
 // Enquiries (Secured: Private customer & enquiry data accessible only to authenticated Admin)
-app.get('/api/enquiries', requireAdminAuth, (req: Request, res: Response) => {
+app.get('/api/enquiries', requireMainAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   res.json(db.enquiries || []);
 });
@@ -2632,7 +2668,7 @@ app.post('/api/enquiries', (req: Request, res: Response) => {
   res.status(201).json(newEnquiry);
 });
 
-app.delete('/api/enquiries/:id', requireAdminAuth, (req: Request, res: Response) => {
+app.delete('/api/enquiries/:id', requireMainAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const { id } = req.params;
   const targetId = String(id).trim();
@@ -2670,7 +2706,7 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
   const adminDbMobile = String(db.admin?.mobile || mainAdminMember?.mobile || '6356771469').replace(/[^0-9]/g, '').slice(-10);
   const adminDbPassHash = String(db.admin?.passwordHash || mainAdminMember?.passwordHash || '').trim();
   const adminMemberId = (mainAdminMember?.memberId || (db.admin as any)?.username || 'admin').toLowerCase();
-  const activeOtpCode = db.admin?.resetOtp?.code ? String(db.admin.resetOtp.code).trim() : '';
+
 
   // Validate Identifier: Must match registered email, mobile, or admin Member ID
   const isIdentifierValid = 
@@ -2688,10 +2724,9 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
   // Validate Password strictly against MySQL/Memory DB hash or active OTP
   const hashedInput = crypto.createHash('sha256').update(rawPassword + '_hoc_secure_salt_2026').digest('hex');
   const isPasswordValid = 
-    rawPassword === adminDbPassHash ||
+    (!/^[a-f0-9]{64}$/i.test(adminDbPassHash) && rawPassword === adminDbPassHash) ||
     hashedInput === adminDbPassHash ||
-    (mainAdminMember?.plainPassword && rawPassword === mainAdminMember.plainPassword) ||
-    (activeOtpCode && rawPassword === activeOtpCode);
+    (!adminDbPassHash && mainAdminMember?.plainPassword && rawPassword === mainAdminMember.plainPassword);
 
   if (isPasswordValid) {
     const token = generateSecureToken('admin');
@@ -2710,7 +2745,7 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
   res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
 });
 
-app.put('/api/auth/profile', (req: Request, res: Response) => {
+app.put('/api/auth/profile', requireMainAdminAuth, (req: Request, res: Response) => {
   const db = getDatabase();
   const { email, newPassword } = req.body;
 
@@ -2726,6 +2761,8 @@ app.put('/api/auth/profile', (req: Request, res: Response) => {
 });
 
 // Admin OTP Password Reset Request (WhatsApp / SMS Verification)
+app.use(['/api/auth/request-otp', '/api/auth/verify-otp-reset'], (_req, res) => res.status(503).json({ error: 'Account recovery is temporarily unavailable. Contact your administrator.' }));
+
 app.post('/api/auth/request-otp', (req: Request, res: Response) => {
   const db = getDatabase();
   const rawEmail = String(req.body?.email || '').trim().toLowerCase();
@@ -3021,5 +3058,3 @@ async function start() {
 }
 
 start();
-
-

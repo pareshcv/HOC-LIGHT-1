@@ -22,6 +22,8 @@ jobs:
         run: bun run lint
       - name: Regression tests
         run: bun run test
+      - name: F14 security matrix
+        run: bun run test:security
       - name: Lighting simulator checks
         run: bun run test:lighting-simulator
       - name: Bundle app
