@@ -1527,10 +1527,13 @@ export function createCrmRouter(
 
   const notifyFactoryPiApproved = (db: ExtendedDatabase, order: OrderRecord) => {
     const id = order.masterOrderId || order.id;
+    const revision = String(order.currentApprovedPi?.id || order.piRevisions?.length || 'legacy');
+    const message = `Order #${id}: Final PI approved (revision ${revision}). Factory routing and stage rules are unchanged.`;
     for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'FACTORY_MANAGER')) {
-      addUserNotification(db, String(member.id), member.role, 'Final PI approved (informational)',
-        `Order #${id}: Final PI approved by Sales. Factory routing and stage rules are unchanged.`,
-        { type: 'pi', masterOrderId: id });
+      const alreadySent = (db.notifications || []).some((n: any) =>
+        n.recipientId === member.id && n.title === 'Final PI approved (informational)' && n.message === message);
+      if (!alreadySent) addUserNotification(db, String(member.id), member.role, 'Final PI approved (informational)',
+        message, { type: 'pi', masterOrderId: id });
     }
   };
   // F13 Option B: flag a potentially stale commercial PI without changing
@@ -6045,6 +6048,7 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'This order has already been accepted/routed by the Factory and can no longer be edited.' });
     }
 
+    const previousItemSnapshot = JSON.stringify(order.items || []);
     if (Array.isArray(items) && items.length > 0) {
       order.items = items.map((it: any) => ({
         ...it,
@@ -6086,6 +6090,7 @@ export function createCrmRouter(
       { itemsCount: order.items.length, totalQuantity: order.totalQuantity }
     );
 
+    recommendPiReviewAfterChange(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
     logAudit(db, updatedBy || 'Sales Rep', 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
     saveDatabase(db);
 
@@ -9708,6 +9713,7 @@ export function createCrmRouter(
       // 1. Eligible Orders
       const eligibleOrders = (db.orders || []).filter((ord: any) => {
         if (!ord) return false;
+        if (ord.archivedAt) return false; // archived history must remain recoverable
         let ordTime = 0;
         if (ord.createdAt) ordTime = new Date(ord.createdAt).getTime();
         else if (ord.date) ordTime = new Date(ord.date).getTime();
@@ -9795,6 +9801,7 @@ export function createCrmRouter(
         const initialCount = db.orders.length;
         db.orders = db.orders.filter((ord: any) => {
           if (!ord) return false;
+          if (ord.archivedAt) return true; // don't purge intentionally archived historical order
           let ordTime = 0;
           if (ord.createdAt) ordTime = new Date(ord.createdAt).getTime();
           else if (ord.date) ordTime = new Date(ord.date).getTime();
