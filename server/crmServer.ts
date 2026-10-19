@@ -1498,6 +1498,53 @@ export function createCrmRouter(
     });
     db.notifications = db.notifications.slice(0, 5000);
   };
+  // Option B: consistent informational source metadata. Does not move the
+  // order between PI / Factory stages or replace existing role notifications.
+  const recordOrderEntryContext = (
+    db: ExtendedDatabase, order: OrderRecord,
+    source: 'INQUIRY_CONVERSION' | 'DIRECT_FACTORY' | 'WON',
+    notifyOwner: boolean
+  ) => {
+    order.orderEntrySource = source;
+    order.orderEntryAt = new Date().toISOString();
+    const id = order.masterOrderId || order.id;
+    const msg = `Order #${id} entered via ${source.replace(/_/g, ' ')}; PI ${order.piRequired ? 'required' : 'not required'}; Customer ${order.customerShopName || order.customerName}; Assigned Rep ${order.salesRepName || 'unassigned'}. Existing factory routing policy remains unchanged.`;
+    appendOrderAudit(order, 'ORDER_ENTRY_CONTEXT', 'Order Entry Source Recorded', msg, 'System', 'MAIN_ADMIN',
+      { entrySource: source, piRequired: Boolean(order.piRequired), factoryStage: order.factoryStage });
+    // The original WON path already notifies its owner, Admin and Factory.
+    // Avoid a second notice for the same logical WON decision.
+    if (!notifyOwner) return;
+    const recipients = new Map<string, string>([['member-admin-1', 'MAIN_ADMIN']]);
+    if (order.salesRepId) recipients.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'SALES_HEAD')) {
+      recipients.set(String(member.id), 'SALES_HEAD');
+    }
+    for (const [userId, role] of recipients) {
+      addUserNotification(db, userId, role, 'Factory order entry recorded', msg,
+        { type: 'order', masterOrderId: id, customerShopName: order.customerShopName, customerName: order.customerName });
+    }
+  };
+
+  // F13 Option B: flag a potentially stale commercial PI without changing
+  // approval or customer-sharing semantics.
+  const recommendPiReviewAfterChange = (db: ExtendedDatabase, order: OrderRecord, editor: string, beforeItems: string) => {
+    if (beforeItems === JSON.stringify(order.items || [])) return;
+    if (!(order.piFileUrl || (order.piRevisions || []).length > 0)) return;
+    order.piReviewRecommendedAt = new Date().toISOString();
+    order.piReviewReason = 'Order items were changed after a PI was prepared. Confirm that the current PI still matches the order.';
+    const id = order.masterOrderId || order.id;
+    appendOrderAudit(order, 'PI_REVIEW_RECOMMENDED', 'PI Review Recommended (Non-Blocking)',
+      `Order #${id} items changed by ${editor}; review existing PI. PI approval and customer visibility were not changed.`,
+      editor, 'MAIN_ADMIN');
+    const recipients = new Map<string, string>();
+    if (order.salesRepId) recipients.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'ACCOUNTING')) {
+      recipients.set(String(member.id), 'ACCOUNTING');
+    }
+    for (const [userId, role] of recipients) addUserNotification(db, userId, role,
+      'PI review recommended after order edit', `Order #${id}: items changed by ${editor}; please check existing PI. This is an advisory, not an automatic rejection.`,
+      { type: 'pi', masterOrderId: id });
+  };
   // Customer-request cancellation uses the same department/owner delivery
   // contract as the operational approval path, without notifying every user.
   const notifyCustomerRequestCancellation = (
@@ -4186,6 +4233,7 @@ export function createCrmRouter(
       });
     }
 
+    recordOrderEntryContext(db, newOrder, 'INQUIRY_CONVERSION', true);
     saveDatabase(db);
     return res.json({ success: true, order: newOrder, enquiry });
   });
@@ -4353,6 +4401,7 @@ export function createCrmRouter(
       });
     }
 
+    recordOrderEntryContext(db, newOrder, 'DIRECT_FACTORY', true);
     saveDatabase(db);
     return res.status(201).json({ success: true, order: newOrder, message: `Direct Factory Order #${orderId} created successfully.` });
   });
@@ -5501,6 +5550,7 @@ export function createCrmRouter(
     for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'SALES_HEAD')) {
       addUserNotification(db, String(member.id), member.role, 'New team order', wonMessage, { masterOrderId: wonOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
     }
+    recordOrderEntryContext(db, order, 'WON', false);
     saveDatabase(db);
 
     return res.json({
