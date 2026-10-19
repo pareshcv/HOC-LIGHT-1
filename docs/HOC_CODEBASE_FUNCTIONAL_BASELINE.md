@@ -165,3 +165,16 @@ For every new task:
 10. If any existing functionality must change, obtain the owner's explicit instruction and enumerate the impact *before* modifying it.
 
 **Protected functions are not an automatic ban on bug fixes**: targeted bug fixes, security fixes and newly approved features are allowed, but each must preserve unrelated contracts and have a measurable rollback path.
+
+## 14. 2026-10-19 — Universal sign-in keyboard flow fix
+
+Relevant files: `src/components/auth/AuthPortal.tsx`, `src/utils/loginKeyboardUtils.ts`, `scripts/runTests.ts`.
+
+- **User ID / mobile + Enter:** prevent implicit form submission and advance keyboard focus to the password field only.
+- **Password + Enter:** submit the sign-in form. The explicit Sign In button still submits.
+- **No password supplied:** do not show invalid-credentials feedback; return focus to the password field without calling authentication.
+- **Credentials supplied:** keep existing unified login, role checks, disabled-account rules, and generic invalid-credentials feedback for a failed authentication attempt.
+- **Composition and unrelated keys:** do not intercept IME Enter or unrelated keys.
+- **Regression evidence:** the extracted, Git-blob-SHA-verified keyboard helper passed 8 isolated Node assertions. The complete npm test, Vite build and live browser tests were not executed as part of this change. Repeat full tests prior to production sign-off.
+
+This is a keyboard/interaction change only; no backend login behavior, account activation, database schema, permissions, or historical order handling was altered.
