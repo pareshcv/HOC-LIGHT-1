@@ -1452,12 +1452,18 @@ export function createCrmRouter(
     const isCustomer = role === 'CUSTOMER';
     const protectedPath = /^\/(orders|members|customers|accounting|stock-general|material-requests|stock-jv|admin|upload)(?:\/|$)/.test(p);
     const privateCrm = /^\/crm\/(enquiries(?:\/|$)|inquiry-pis|stats|inquiries\/export)/.test(p);
-    if (!protectedPath && !privateCrm) return next();
+    const privateSales = /^\/(sales-reps(?:\/|$)|sales-head(?:\/|$)|rep\/[^/]+\/dashboard)/.test(p) &&
+      !/^\/sales-reps\/validate-ref\/[^/]+$/.test(p);
+    if (!protectedPath && !privateCrm && !privateSales) return next();
     // Visitor product inquiries / public customer registration keep their existing entry flow.
     if (method === 'POST' && (p === '/orders' || p === '/crm/enquiries')) {
       if (p === '/crm/enquiries') return next();
     }
     if (!(req as any).user) return res.status(401).json({ error: 'Authentication required. Please log in.' });
+    if (p.startsWith('/sales-reps') && method !== 'GET' &&
+        !['MAIN_ADMIN', 'ADMIN', 'SALES_HEAD'].includes(role)) {
+      return res.status(403).json({ error: 'Only administrators or Sales Head may change Sales Representative accounts.' });
+    }
     if (p === '/members' || p.startsWith('/members/')) {
       // Only Main Admin can create, alter, disable, reset or bulk-update staff.
       if (role !== 'MAIN_ADMIN' && role !== 'ADMIN')
