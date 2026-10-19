@@ -1437,6 +1437,33 @@ export function createCrmRouter(
 
   const router = Router();
   router.use(authenticateToken);
+  // F14: centralized private route boundary. Public product enquiry creation,
+  // customer verification and ordinary auth endpoints remain handled separately.
+  // Existing successful logins gain sessions; bare token-like strings do not.
+  router.use((req: Request, res: Response, next: () => void) => {
+    const p = req.path;
+    const method = req.method.toUpperCase();
+    const role = String((req as any).user?.role || '').toUpperCase();
+    const isCustomer = role === 'CUSTOMER';
+    const protectedPath = /^\/(orders|members|customers|accounting|stock-general|material-requests|stock-jv|admin|upload)(?:\/|$)/.test(p);
+    const privateCrm = /^\/crm\/(enquiries(?:\/|$)|inquiry-pis|stats|inquiries\/export)/.test(p);
+    if (!protectedPath && !privateCrm) return next();
+    // Visitor product inquiries / public customer registration keep their existing entry flow.
+    if (method === 'POST' && (p === '/orders' || p === '/crm/enquiries')) {
+      if (p === '/crm/enquiries') return next();
+    }
+    if (!(req as any).user) return res.status(401).json({ error: 'Authentication required. Please log in.' });
+    if (isCustomer) {
+      const customerRead = method === 'GET' && (p === '/orders' || /^\/orders\/[^/]+$/.test(p) || p === '/crm/enquiries');
+      const customerWrite = method === 'POST' && (p === '/orders' || /^\/orders\/[^/]+\/requests$/.test(p));
+      const customerOwnProfile = /^\/customers\/[^/]+$/.test(p) && method === 'PUT' &&
+        String(p.split('/')[2]) === String((req as any).user.userId);
+      if (!customerRead && !customerWrite && !customerOwnProfile)
+        return res.status(403).json({ error: 'Customers cannot access internal operational resources.' });
+    }
+    return next();
+  });
+
   const addUserNotification = (db: ExtendedDatabase, recipientId: string, recipientRole: any, title: string, message: string, options: Partial<AppNotificationRecord> = {}) => {
     if (!db.notifications) db.notifications = [];
     db.notifications.unshift({
