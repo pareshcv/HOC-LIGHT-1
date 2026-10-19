@@ -60,6 +60,15 @@ export function privateMediaOwners(filename: string, db: any): Array<{ order: Or
       if (ref.name === filename) results.push({ order, customerAllowed: ref.customerAllowed });
     }
   }
+  // Inquiry-stage estimate PI files precede conversion into a Factory Order.
+  // They must not silently become public merely because no order exists yet.
+  for (const inquiry of db?.enquiries || []) {
+    for (const value of [inquiry.inquiryPiFileUrl, inquiry.estimatePiUrl, inquiry.piFileUrl]) {
+      if (fileName(value) === filename) {
+        results.push({ order: inquiry, customerAllowed: false });
+      }
+    }
+  }
   return results.length ? results : null;
 }
 
