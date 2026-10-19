@@ -52,3 +52,21 @@ Because this needs current Hostinger/Cloudflare settings and live storage invent
 - Back up MySQL and photos before introducing private R2 storage or clearing previously exposed credentials.
 
 **No Hostinger deployment or R2 bucket changes have been performed by this PR.**
+
+## Additional verified safeguards
+
+- Factory/Production/Store order list, order detail and universal search use `sanitizeOperationalOrderFinancials`, preserving operational status and material quantities but redacting commercial totals, invoice files, PI revisions and JV details. Accounting/Main Admin remain authorized to access necessary records.
+- Sales Rep order and universal search views are ownership-scoped, preventing another Rep's Order ID enumeration.
+- Customer cancellation requests enforce ownership *before* any request object is created.
+- Existing customer inquiry responses are scrubbed of nested pricing and accounting metadata.
+- Previously persisted legacy timestamp/fixed sessions are not rehydrated; users may need to log in after deployment.
+- Public Sales Rep referral data remains minimal; historical initial/plain passwords are removed from response projections (not yet deleted from the underlying database).
+
+## Operational conditions before production approval
+
+- A successful GitHub Actions build is **not** a live penetration test, Hostinger deployment, Cloudflare R2 policy audit or browser E2E.
+- Review Cloudflare R2 **public base URL** and public-cache configuration; old permanent public object URLs cannot be made private by Express middleware.
+- Confirm legacy customers can still see *current approved* PI without accessing invoices or internal price history.
+- Coordinate cookie/CDN behavior on Hostinger `NODE_ENV=production` (Secure HttpOnly media cookie); force one-time sign-in for pre-hardening sessions.
+- Review existing object exposure and rotate leaked staff passwords through normal credential reset procedures.
+- Do not merge or deploy while external private files remain anonymously readable.
