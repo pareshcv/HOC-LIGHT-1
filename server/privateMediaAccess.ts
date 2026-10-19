@@ -62,9 +62,9 @@ export function mayReadLocalUpload(filename: string, db: any, actor: MediaActor)
     orderMediaRefs(order).filter(entry => matchesReference(entry.ref, filename))
       .map(entry => ({ ...entry, order })));
   if (entries.length === 0) {
-    // A file uploaded but not yet attached to an order can be previewed by staff,
-    // never by unauthenticated visitors/customers.
-    return role !== 'CUSTOMER' && role !== 'SALES_REPRESENTATIVE';
+    // Unknown files cannot be browsed by every staff member. A just-uploaded
+    // media preview is separately authorized to its original uploader.
+    return admin;
   }
   if (admin) return true;
   return entries.some(({ order, type, visiblePi }) => {
