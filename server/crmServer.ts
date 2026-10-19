@@ -1342,59 +1342,15 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
 
   let userPayload: any = null;
 
-  if (token && (token.startsWith('admin-token-') || token.startsWith('member-admin-') || token === 'admin_master_session' || token === 'hoc-admin-auth-token-valid')) {
-    userPayload = {
-      token,
-      userId: 'member-admin-1',
-      role: 'MAIN_ADMIN',
-      name: 'Main Administrator',
-      identifier: 'admin'
-    };
-  } else if (token && activeSessions.has(token)) {
-    userPayload = activeSessions.get(token);
-  } else if (token && token.startsWith('cust-token-')) {
-    const parts = token.split('-');
-    const customerId = parts.slice(2, parts.length - 1).join('-') || parts[2];
-    userPayload = {
-      token,
-      userId: customerId,
-      role: 'customer',
-      name: 'Customer',
-      identifier: customerId
-    };
-  } else if (token && token.startsWith('member-rep-token-')) {
-    const parts = token.split('-');
-    const repId = parts.slice(3, parts.length - 1).join('-') || parts[3];
-    userPayload = {
-      token,
-      userId: repId,
-      role: 'SALES_REPRESENTATIVE',
-      name: 'Sales Rep',
-      identifier: repId
-    };
-  } else if (token && token.startsWith('rep-token-')) {
-    const parts = token.split('-');
-    const repId = parts.slice(2, parts.length - 1).join('-') || parts[2];
-    userPayload = {
-      token,
-      userId: repId,
-      role: 'SALES_REPRESENTATIVE',
-      name: 'Sales Rep',
-      identifier: repId
-    };
-  } else if (token && token.startsWith('member-token-')) {
-    const parts = token.split('-');
-    const memberId = parts.slice(2, parts.length - 1).join('-') || parts[2];
-    const getDb = globalGetDatabase;
-    const db = getDb ? ensureCrmDataInitialized(getDb()) : null;
-    const foundMember = db?.members?.find((m: any) => m.id === memberId || m.memberId === memberId || m.id === `member-${memberId}`);
-    userPayload = {
-      token,
-      userId: foundMember?.id || memberId,
-      role: foundMember?.role || 'FACTORY_MANAGER',
-      name: foundMember?.name || 'Staff Member',
-      identifier: foundMember?.memberId || memberId
-    };
+  // An arbitrary token prefix is not authentication: require a server-issued session.
+  if (token && activeSessions.has(token)) {
+    const session = activeSessions.get(token)!;
+    const age = Date.now() - Number(session.createdAt || 0);
+    if (age >= 0 && age < 30 * 24 * 60 * 60 * 1000) userPayload = session;
+    else {
+      activeSessions.delete(token);
+      saveSessionsToDisk();
+    }
   }
 
   // Resolve identity first; a staff token cannot bypass the lock using a customer query role.
@@ -2345,7 +2301,7 @@ export function createCrmRouter(
     customer.isVerified = true;
     customer.lastLogin = new Date().toISOString();
 
-    const token = `cust-token-${customer.id}-${Date.now()}`;
+    const token = generateSecureToken('cust-token');
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer activated and logged in: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
 
@@ -2421,7 +2377,7 @@ export function createCrmRouter(
     }
 
     customer.lastLogin = new Date().toISOString();
-    const token = `cust-token-${customer.id}-${Date.now()}`;
+    const token = generateSecureToken('cust-token');
     registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile);
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
@@ -2831,7 +2787,7 @@ export function createCrmRouter(
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    const token = `rep-token-${rep.id}-${Date.now()}`;
+    const token = generateSecureToken('rep-token');
     registerSession(token, rep.id, 'SALES_REPRESENTATIVE', rep.name, rep.employeeId);
     logAudit(db, rep.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${rep.name} (${rep.employeeId})`, getClientIp(req));
     saveDatabase(db);
@@ -3004,7 +2960,7 @@ export function createCrmRouter(
         }
 
         customer.lastLogin = new Date().toISOString();
-        const token = `cust-token-${customer.id}-${Date.now()}`;
+        const token = generateSecureToken('cust-token');
         registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile);
         logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
         saveDatabase(db);
@@ -4474,7 +4430,7 @@ export function createCrmRouter(
   });
 
   // Get Inquiries requiring Estimate PI (Pending & Done)
-  router.get('/crm/inquiry-pis', (req: Request, res: Response) => {
+  router.get('/crm/inquiry-pis', requireRoles('ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { status } = req.query;
     let pis = (db.enquiries || []).filter(e => e.inquiryPiRequired && e.status !== 'converted' && !e.wonOrderId);
@@ -5407,7 +5363,7 @@ export function createCrmRouter(
   });
 
   // Get Orders
-  router.get('/orders', (req: Request, res: Response) => {
+  router.get('/orders', requireRoles('customer', 'SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { salesRepId, customerId } = req.query;
 
@@ -5566,7 +5522,7 @@ export function createCrmRouter(
 
 
   // Get Single Order with Full Audit Trail & Details
-  router.get('/orders/:id', (req: Request, res: Response) => {
+  router.get('/orders/:id', requireRoles('customer', 'SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
@@ -7390,7 +7346,7 @@ export function createCrmRouter(
   });
 
   // Accounting Stock Journal (JV) History
-  router.get('/accounting/stock-jv-history', (req: Request, res: Response) => {
+  router.get('/accounting/stock-jv-history', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     // F14: a signed-in customer must not view staff financial/audit queues.
     // Staff response shape and customer-owned /orders projections stay unchanged.
     if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
@@ -7722,13 +7678,9 @@ export function createCrmRouter(
   // ==========================================
   // MEMBERS & ROLES MANAGEMENT
   // ==========================================
-  router.get('/members', (req: Request, res: Response) => {
+  router.get('/members', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const safeMembers = (db.members || []).map(({ passwordHash: _, ...m }) => ({
-      ...m,
-      plainPassword: m.plainPassword || (m.memberId === 'admin' ? 'admin123' : 'member123')
-    }));
-    return res.json(safeMembers);
+    return res.json((db.members || []).map((member: any) => sanitizeUser(member)));
   });
 
   router.post('/members', (req: Request, res: Response) => {
@@ -9455,7 +9407,7 @@ export function createCrmRouter(
   });
 
   // Stock General / Material Consumption Board
-  router.get('/stock-general', (req: Request, res: Response) => {
+  router.get('/stock-general', requireRoles('ACCOUNTING', 'STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     // F14: a signed-in customer must not view staff financial/audit queues.
     // Staff response shape and customer-owned /orders projections stay unchanged.
     if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
@@ -9892,7 +9844,7 @@ export function createCrmRouter(
   // ==========================================
   // 13. UNIVERSAL ORDER SEARCH (ALL STAFF ROLES)
   // ==========================================
-  router.get('/orders/universal-search', (req: Request, res: Response) => {
+  router.get('/orders/universal-search', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'ACCOUNTING'), (req: Request, res: Response) => {
     try {
       const db = ensureCrmDataInitialized(getDatabase());
       const query = String(req.query.q || '').trim().toLowerCase();
