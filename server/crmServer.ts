@@ -9102,7 +9102,7 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Material request record not found.' });
     }
     const parentOrder = (db.orders || []).find(o => o.masterOrderId === reqItem.masterOrderId || o.id === reqItem.masterOrderId);
-    if (isTerminalCancelledOrder(parentOrder) || reqItem.status === 'CANCELLED') {
+    if (isTerminalCancelledOrder(parentOrder) || String(reqItem.status).toUpperCase() === 'CANCELLED') {
       return res.status(409).json({ error: 'Cancelled orders cannot issue materials.' });
     }
 
