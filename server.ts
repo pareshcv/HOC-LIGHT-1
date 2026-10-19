@@ -900,6 +900,10 @@ app.post('/api/brochure/upload-raw', requireAdminAuth, (req: Request, res: Respo
   }
 });
 
+// Newly uploaded image previews are visible only to the uploading session
+// until the object is linked to an authorized product or order record.
+const pendingUploadOwners = new Map<string, { token: string; until: number }>();
+
 // Security F14: distinguish genuinely public catalogue images from uploads
 // containing invoices, PI files and private order-stage photos. Browser image
 // requests use a server-set HttpOnly session cookie; no token in the URL.
@@ -927,7 +931,12 @@ const privateUploadGate = (req: Request, res: Response, next: NextFunction) => {
   if (role !== 'CUSTOMER' && role !== 'MAIN_ADMIN' && (db.members || []).find((m: any) => String(m.id) === String(session.userId))?.status === 'inactive') {
     return res.status(403).end();
   }
-  if (!mayReadLocalUpload(filename, db, { userId: String(session.userId), role })) return res.status(403).end();
+  const recentlyUploaded = pendingUploadOwners.get(filename);
+  const previewByUploader = recentlyUploaded && recentlyUploaded.token === sessionToken &&
+    recentlyUploaded.until > Date.now();
+  if (!previewByUploader && !mayReadLocalUpload(filename, db, { userId: String(session.userId), role })) {
+    return res.status(403).end();
+  }
   res.setHeader('Cache-Control', 'private, no-store');
   return next();
 };
@@ -1804,6 +1813,21 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
 
     const cleanPrefix = (name || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
     const savedUrl = await saveBase64Image(fileData, cleanPrefix);
+
+    // Do not expose an uploaded private file to unrelated staff while it is
+    // in an unlinked draft form. Cloudflare R2 public objects are a separate
+    // storage-policy concern and are not falsely claimed private here.
+    if (!isR2Url(savedUrl)) {
+      const authValue = String(req.headers.authorization || '');
+      const authToken = authValue.startsWith('Bearer ') ? authValue.slice(7).trim()
+        : String(req.headers['x-auth-token'] || '');
+      if (authToken && activeSessions.has(authToken)) {
+        try {
+          const name = decodeURIComponent(new URL(savedUrl, 'https://hoc.invalid').pathname.split('/').pop() || '');
+          pendingUploadOwners.set(name, { token: authToken, until: Date.now() + 60 * 60 * 1000 });
+        } catch { /* Invalid URL: no temporary permission is granted */ }
+      }
+    }
 
     const { status: storageStatus } = getWritableUploadsDir();
     const isR2 = isR2Url(savedUrl);
