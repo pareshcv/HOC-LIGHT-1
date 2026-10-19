@@ -89,3 +89,9 @@ Baseline: `583d553475cc779cf9cc72d0f907429288316e4e`. No environment values or s
 ## Security/deployment hygiene
 
 Do not include real secrets, customer data, persisted sessions, or live MySQL export data in Git. Verify Postinstall/Hostinger Node runtime, app startup path and current build before deployment. `data/sessions.json` is intentionally not inspected or reproduced here because it may carry session material.
+
+## `public/assets/aistudio/.gitignore` (asset build metadata)
+
+**Named operations:** None (ignore pattern configuration).
+
+**Document headings:** N/A
