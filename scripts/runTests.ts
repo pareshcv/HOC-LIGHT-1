@@ -101,7 +101,8 @@ const tests: Test[] = [
         assert.equal(baseOrder.factoryStage, 'completed');
         const deliveredAgain = await post('/orders/b-completed/confirm-delivery');
         assert.equal(deliveredAgain.status, 200);
-        assert.equal((deliveredAgain.json() as any) instanceof Promise, true);
+        const duplicateDelivery: any = await deliveredAgain.json();
+        assert.equal(duplicateDelivery.unchanged, true, 'repeated delivery confirmation must be idempotent');
       } finally {
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       }
