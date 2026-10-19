@@ -1273,7 +1273,11 @@ export function loadPersistedSessions() {
         const now = Date.now();
         const MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days
         for (const s of list) {
-          if (s && s.token && s.role && (now - s.createdAt) < MAX_AGE) {
+          // Legacy timestamp/prefix tokens could be guessed; invalidate them
+          // during this security rollout and require one fresh credential login.
+          const secureToken = typeof s?.token === 'string' &&
+            /^(?:cust-token|rep-token|admin-token|member-token|member-rep-token)-[0-9a-f]{32}-[0-9]+$/.test(s.token);
+          if (s && secureToken && s.role && (now - s.createdAt) < MAX_AGE) {
             activeSessions.set(s.token, s);
             loaded++;
           }
@@ -1321,7 +1325,7 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7) 
-    : (req.headers['x-auth-token'] as string || req.query.token as string);
+    : (req.headers['x-auth-token'] as string || '');
 
   const credentialLoginRoute = req.method === 'POST' && [
     '/auth/member-login',
@@ -2872,6 +2876,18 @@ export function createCrmRouter(
     });
   });
 
+  // Real logout invalidates the durable bearer session and its media cookie.
+  router.post('/auth/logout', (req: Request, res: Response) => {
+    const user = (req as any).user;
+    const token = String(user?.token || '');
+    if (!token || !activeSessions.has(token)) return res.status(401).json({ error: 'Not authenticated.' });
+    activeSessions.delete(token);
+    saveSessionsToDisk();
+    res.clearCookie('hoc_session', { httpOnly: true, sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production', path: '/' });
+    return res.json({ success: true });
+  });
+
   // ==========================================
   // UNIFIED MEMBER LOGIN (Role detected automatically)
   // Supported roles: MAIN_ADMIN, SALES_REPRESENTATIVE, FACTORY_MANAGER,
@@ -2974,7 +2990,7 @@ export function createCrmRouter(
         return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
       }
       const loginRole = linkedMember?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE';
-      const token = `member-rep-token-${matchedRep.id}-${Date.now()}`;
+      const token = generateSecureToken('member-rep-token');
       registerSession(token, matchedRep.id, loginRole, linkedMember?.name || matchedRep.name, linkedMember?.memberId || matchedRep.employeeId);
       logAudit(db, linkedMember?.name || matchedRep.name, loginRole === 'SALES_HEAD' ? 'admin' : 'sales_rep', 'LOGIN', `Member Login: ${linkedMember?.name || matchedRep.name} (${loginRole})`, getClientIp(req));
       saveDatabase(db);
@@ -3093,7 +3109,7 @@ export function createCrmRouter(
       );
     }
 
-    const token = `member-token-${member.id}-${Date.now()}`;
+    const token = generateSecureToken('member-token');
     registerSession(token, member.id, member.role, member.name, member.memberId);
     const auditRole = member.role === 'MAIN_ADMIN' ? 'super_admin' : (member.role === 'SALES_REPRESENTATIVE' ? 'sales_rep' : (member.role === 'FACTORY_MANAGER' ? 'factory_manager' : (member.role === 'STORE_KEEPER_WAREHOUSE' ? 'store_keeper' : 'admin')));
     logAudit(db, member.name, auditRole as any, 'LOGIN', `Member Login: ${member.name} (${member.role})`, getClientIp(req));
