@@ -1453,6 +1453,11 @@ export function createCrmRouter(
       if (p === '/crm/enquiries') return next();
     }
     if (!(req as any).user) return res.status(401).json({ error: 'Authentication required. Please log in.' });
+    if (p === '/members' || p.startsWith('/members/')) {
+      // Only Main Admin can create, alter, disable, reset or bulk-update staff.
+      if (role !== 'MAIN_ADMIN' && role !== 'ADMIN')
+        return res.status(403).json({ error: 'Only Main Admin may manage staff accounts.' });
+    }
     if (isCustomer) {
       const customerRead = method === 'GET' && (p === '/orders' || /^\/orders\/[^/]+$/.test(p) || p === '/crm/enquiries');
       const customerWrite = method === 'POST' && (p === '/orders' || /^\/orders\/[^/]+\/requests$/.test(p));
@@ -2868,7 +2873,7 @@ export function createCrmRouter(
         (mainAdminMember?.plainPassword && password === mainAdminMember.plainPassword);
 
       if (isPassValid) {
-        const token = `admin-token-${Date.now()}`;
+        const token = generateSecureToken('admin-token');
         registerSession(token, 'member-admin-1', 'MAIN_ADMIN', mainAdminMember?.name || 'Main Administrator', adminCustomUser);
         logAudit(db, 'Super Admin', 'super_admin', 'LOGIN', 'Admin Member Login', getClientIp(req));
         saveDatabase(db);
@@ -2929,7 +2934,7 @@ export function createCrmRouter(
         return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
       }
       const loginRole = linkedMember?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE';
-      const token = `member-rep-token-${matchedRep.id}-${Date.now()}`;
+      const token = generateSecureToken('member-rep-token');
       registerSession(token, matchedRep.id, loginRole, linkedMember?.name || matchedRep.name, linkedMember?.memberId || matchedRep.employeeId);
       logAudit(db, linkedMember?.name || matchedRep.name, loginRole === 'SALES_HEAD' ? 'admin' : 'sales_rep', 'LOGIN', `Member Login: ${linkedMember?.name || matchedRep.name} (${loginRole})`, getClientIp(req));
       saveDatabase(db);
@@ -3048,7 +3053,7 @@ export function createCrmRouter(
       );
     }
 
-    const token = `member-token-${member.id}-${Date.now()}`;
+    const token = generateSecureToken('member-token');
     registerSession(token, member.id, member.role, member.name, member.memberId);
     const auditRole = member.role === 'MAIN_ADMIN' ? 'super_admin' : (member.role === 'SALES_REPRESENTATIVE' ? 'sales_rep' : (member.role === 'FACTORY_MANAGER' ? 'factory_manager' : (member.role === 'STORE_KEEPER_WAREHOUSE' ? 'store_keeper' : 'admin')));
     logAudit(db, member.name, auditRole as any, 'LOGIN', `Member Login: ${member.name} (${member.role})`, getClientIp(req));
