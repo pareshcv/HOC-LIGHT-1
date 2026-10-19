@@ -1,0 +1,22 @@
+name: F14 Security Hardening Verification
+on:
+  push:
+    branches: [security/f14-complete-hardening-2026-10-19]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: TypeScript
+        run: bun run lint
+      - name: API security regression
+        run: bun run test
+      - name: Production build
+        run: bun run build
