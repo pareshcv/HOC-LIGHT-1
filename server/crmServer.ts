@@ -1846,6 +1846,10 @@ export function createCrmRouter(
       createdAt: r.createdAt,
     });
     });
+    if (!staff) {
+      return res.json(sanitized.map(({ id, name, mobile, whatsappNumber, city, status }) =>
+        ({ id, name, mobile, whatsappNumber, city, status })));
+    }
     return res.json(sanitized);
   });
 
