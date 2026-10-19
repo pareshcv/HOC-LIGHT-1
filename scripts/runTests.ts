@@ -43,22 +43,24 @@ const tests: Test[] = [
       const address = server.address();
       assert(address && typeof address === 'object');
       const base = 'http://127.0.0.1:' + address.port + '/api';
-      registerSession('f14-cust-a-test-token', 'f14-customer-a', 'customer', 'Customer A', 'A');
-      registerSession('f14-rep-a-test-token', 'rep-a', 'SALES_REPRESENTATIVE', 'Sales A', 'A');
+      const customerToken = generateSecureToken('cust-token');
+      const repToken = generateSecureToken('member-token');
+      registerSession(customerToken, 'f14-customer-a', 'customer', 'Customer A', 'A');
+      registerSession(repToken, 'rep-a', 'SALES_REPRESENTATIVE', 'Sales A', 'A');
       try {
         const get = (uri: string, token?: string) => fetch(base + uri, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
         assert.equal((await get('/orders')).status, 401, 'anonymous private orders denied');
         assert.equal((await get('/members')).status, 401, 'anonymous member list denied');
         assert.equal((await get('/orders', 'admin-token-fabricated-999')).status, 401, 'prefix admin token forged');
         assert.equal((await get('/orders', 'cust-token-f14-customer-a-123')).status, 401, 'prefix customer token forged');
-        assert.equal((await get('/orders/master-tracking', 'f14-cust-a-test-token')).status, 403, 'customer cannot read staff billing');
-        assert.equal((await get('/orders/f14-order-b', 'f14-cust-a-test-token')).status, 404, 'cross-account ID rejected');
-        const mine: any[] = await (await get('/orders?customerId=f14-customer-b', 'f14-cust-a-test-token')).json();
+        assert.equal((await get('/orders/master-tracking', customerToken)).status, 403, 'customer cannot read staff billing');
+        assert.equal((await get('/orders/f14-order-b', customerToken)).status, 404, 'cross-account ID rejected');
+        const mine: any[] = await (await get('/orders?customerId=f14-customer-b', customerToken)).json();
         assert.equal(mine.length, 0, 'customerId query cannot bypass customer session identity');
-        const owner: any[] = await (await get('/orders', 'f14-cust-a-test-token')).json();
+        const owner: any[] = await (await get('/orders', customerToken)).json();
         assert.equal(owner.length, 1);
         assert.equal(owner[0].invoiceAmount, undefined, 'customer financial details hidden');
-        const rep: any[] = await (await get('/orders', 'f14-rep-a-test-token')).json();
+        const rep: any[] = await (await get('/orders', repToken)).json();
         assert.equal(rep.length, 1, 'representative must not see another representative orders');
         assert.equal(rep[0].id, 'f14-order-a');
         const staff = await get('/members', F14_ADMIN_TOKEN);
@@ -67,8 +69,8 @@ const tests: Test[] = [
         assert.equal(members[0].plainPassword, undefined);
         assert.equal(members[0].passwordHash, undefined);
       } finally {
-        activeSessions.delete('f14-cust-a-test-token');
-        activeSessions.delete('f14-rep-a-test-token');
+        activeSessions.delete(customerToken);
+        activeSessions.delete(repToken);
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       }
     }
