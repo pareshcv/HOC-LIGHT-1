@@ -14,11 +14,34 @@ import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue } from '../
 import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
-import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
+import { sanitizeCustomerOrderNestedFinancials, sanitizeOperationalOrderFinancials } from '../server/customerOrderSanitizer';
 import { privateMediaOwners, canViewPrivateMedia } from '../server/privateMediaAccess';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'F14: operational order projection hides financials but retains factory stages and quantities',
+    run: () => {
+      const original = {
+        id:'f14-o1', factoryStage:'material_issued', billingStatus:'BILLING_PENDING',
+        materialIssuedQty:5, readyStockQty:1, invoiceAmount:12345,
+        invoicePdfUrl:'/uploads/private-invoice.pdf', stockJvRecords:[{jvNumber:'JV-SECRET'}],
+        items:[{quantity:6,modelNumber:'COB-1',quotedPrice:800}],
+        orderAuditTrail:[{description:'Invoice due INR 8,000', metadata:{totalAmount:8000}}]
+      };
+      const safe:any = sanitizeOperationalOrderFinancials(original);
+      assert.equal(safe.factoryStage,'material_issued');
+      assert.equal(safe.billingStatus,'BILLING_PENDING');
+      assert.equal(safe.materialIssuedQty,5);
+      assert.equal(safe.readyStockQty,1);
+      assert.equal(safe.invoiceAmount,undefined);
+      assert.equal(safe.invoicePdfUrl,undefined);
+      assert.equal(safe.stockJvRecords,undefined);
+      assert.equal(safe.items[0].quotedPrice,undefined);
+      assert(!safe.orderAuditTrail[0].description.includes('8,000'));
+      assert.equal(original.invoiceAmount,12345,'canonical data unchanged');
+    }
+  },
   {
     name: 'F14: rejects forged admin tokens, scopes customer orders and removes staff passwords',
     run: async () => {
