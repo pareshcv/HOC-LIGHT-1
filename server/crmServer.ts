@@ -1482,7 +1482,7 @@ export function createCrmRouter(
         )) ||
         (method === 'POST' && (
           routePath === '/orders' || /^\/orders\/[^/]+\/requests$/.test(routePath) ||
-          routePath === '/auth/customer/rep-contact'
+          routePath === '/auth/customer/rep-contact' || routePath === '/auth/customer/change-password'
         )) ||
         (method === 'PUT' && (
           /^\/customers\/[^/]+$/.test(routePath) || routePath === '/auth/customer/change-password'
@@ -2377,11 +2377,11 @@ export function createCrmRouter(
     customer.isVerified = true;
     customer.lastLogin = new Date().toISOString();
 
-    const token = `cust-token-${customer.id}-${Date.now()}`;
+    const token = generateSecureToken('cust');
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer activated and logged in: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
 
-    const { passwordHash: _, ...safeCustomer } = customer;
+    const safeCustomer = sanitizeUser(customer);
     return res.json({
       success: true,
       token,
@@ -2453,7 +2453,7 @@ export function createCrmRouter(
     }
 
     customer.lastLogin = new Date().toISOString();
-    const token = `cust-token-${customer.id}-${Date.now()}`;
+    const token = generateSecureToken('cust');
     registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile);
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
@@ -2464,7 +2464,7 @@ export function createCrmRouter(
       normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
     );
 
-    const { passwordHash: _, ...safeCustomer } = customer;
+    const safeCustomer = sanitizeUser(customer);
     return res.json({
       success: true,
       token,
@@ -2863,7 +2863,7 @@ export function createCrmRouter(
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    const token = `rep-token-${rep.id}-${Date.now()}`;
+    const token = generateSecureToken('rep');
     registerSession(token, rep.id, 'SALES_REPRESENTATIVE', rep.name, rep.employeeId);
     logAudit(db, rep.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${rep.name} (${rep.employeeId})`, getClientIp(req));
     saveDatabase(db);
@@ -2917,7 +2917,7 @@ export function createCrmRouter(
         (mainAdminMember?.plainPassword && password === mainAdminMember.plainPassword);
 
       if (isPassValid) {
-        const token = `admin-token-${Date.now()}`;
+        const token = generateSecureToken('admin');
         registerSession(token, 'member-admin-1', 'MAIN_ADMIN', mainAdminMember?.name || 'Main Administrator', adminCustomUser);
         logAudit(db, 'Super Admin', 'super_admin', 'LOGIN', 'Admin Member Login', getClientIp(req));
         saveDatabase(db);
@@ -2978,12 +2978,12 @@ export function createCrmRouter(
         return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
       }
       const loginRole = linkedMember?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE';
-      const token = `member-rep-token-${matchedRep.id}-${Date.now()}`;
+      const token = generateSecureToken('member-rep');
       registerSession(token, matchedRep.id, loginRole, linkedMember?.name || matchedRep.name, linkedMember?.memberId || matchedRep.employeeId);
       logAudit(db, linkedMember?.name || matchedRep.name, loginRole === 'SALES_HEAD' ? 'admin' : 'sales_rep', 'LOGIN', `Member Login: ${linkedMember?.name || matchedRep.name} (${loginRole})`, getClientIp(req));
       saveDatabase(db);
 
-      const { passwordHash: _, ...safeRep } = matchedRep;
+      const safeRep = sanitizeUser(matchedRep);
       return res.json({
         success: true,
         token,
@@ -3036,7 +3036,7 @@ export function createCrmRouter(
         }
 
         customer.lastLogin = new Date().toISOString();
-        const token = `cust-token-${customer.id}-${Date.now()}`;
+        const token = generateSecureToken('cust');
         registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile);
         logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
         saveDatabase(db);
@@ -3045,7 +3045,7 @@ export function createCrmRouter(
           db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)) ||
           null;
 
-        const { passwordHash: _, ...safeCustomer } = customer;
+        const safeCustomer = sanitizeUser(customer);
 
         return res.json({
           success: true,
@@ -3097,13 +3097,13 @@ export function createCrmRouter(
       );
     }
 
-    const token = `member-token-${member.id}-${Date.now()}`;
+    const token = generateSecureToken('member');
     registerSession(token, member.id, member.role, member.name, member.memberId);
     const auditRole = member.role === 'MAIN_ADMIN' ? 'super_admin' : (member.role === 'SALES_REPRESENTATIVE' ? 'sales_rep' : (member.role === 'FACTORY_MANAGER' ? 'factory_manager' : (member.role === 'STORE_KEEPER_WAREHOUSE' ? 'store_keeper' : 'admin')));
     logAudit(db, member.name, auditRole as any, 'LOGIN', `Member Login: ${member.name} (${member.role})`, getClientIp(req));
     saveDatabase(db);
 
-    const { passwordHash: _, ...safeMember } = member;
+    const safeMember = sanitizeUser(member);
     if (attachedRep) {
       safeMember.id = attachedRep.id;
     }
