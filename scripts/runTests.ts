@@ -19,6 +19,58 @@ import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSa
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
   {
+    name: 'F14 authorization blocks guessed tokens, anonymous private APIs and cross-customer order access',
+    run: async () => {
+      const db: any = {
+        products: [], categories: [], settings: {}, enquiries: [],
+        members: [{ id: 'test-f14-staff', role: 'ACCOUNTING', memberId: 'acct-f14', name: 'Accounts', passwordHash: 'secret-hash', plainPassword: 'unsafe-legacy', status: 'active' }],
+        customers: [{ id: 'f14-customer-a', status: 'active' }, { id: 'f14-customer-b', status: 'active' }],
+        salesReps: [],
+        orders: [
+          { id: 'f14-order-a', customerId: 'f14-customer-a', salesRepId: 'rep-a', orderStatus: 'pending', items: [{ id: '1', price: 50 }], invoiceAmount: 100, orderAuditTrail: [] },
+          { id: 'f14-order-b', customerId: 'f14-customer-b', salesRepId: 'rep-b', orderStatus: 'pending', items: [{ id: '2', price: 60 }], invoiceAmount: 200, orderAuditTrail: [] }
+        ],
+        notifications: [], auditLogs: [], stockJvRecords: [], materialRequests: []
+      };
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, () => {}));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const base = 'http://127.0.0.1:' + address.port + '/api';
+      registerSession('f14-cust-a-test-token', 'f14-customer-a', 'customer', 'Customer A', 'A');
+      registerSession('f14-rep-a-test-token', 'rep-a', 'SALES_REPRESENTATIVE', 'Sales A', 'A');
+      try {
+        const get = (uri: string, token?: string) => fetch(base + uri, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
+        assert.equal((await get('/orders')).status, 401, 'anonymous private orders denied');
+        assert.equal((await get('/members')).status, 401, 'anonymous member list denied');
+        assert.equal((await get('/orders', 'admin-token-fabricated-999')).status, 401, 'prefix admin token forged');
+        assert.equal((await get('/orders', 'cust-token-f14-customer-a-123')).status, 401, 'prefix customer token forged');
+        assert.equal((await get('/orders/master-tracking', 'f14-cust-a-test-token')).status, 403, 'customer cannot read staff billing');
+        assert.equal((await get('/orders/f14-order-b', 'f14-cust-a-test-token')).status, 404, 'cross-account ID rejected');
+        const mine: any[] = await (await get('/orders?customerId=f14-customer-b', 'f14-cust-a-test-token')).json();
+        assert.equal(mine.length, 0, 'customerId query cannot bypass customer session identity');
+        const owner: any[] = await (await get('/orders', 'f14-cust-a-test-token')).json();
+        assert.equal(owner.length, 1);
+        assert.equal(owner[0].invoiceAmount, undefined, 'customer financial details hidden');
+        const rep: any[] = await (await get('/orders', 'f14-rep-a-test-token')).json();
+        assert.equal(rep.length, 1, 'representative must not see another representative orders');
+        assert.equal(rep[0].id, 'f14-order-a');
+        const staff = await get('/members', 'admin_master_session');
+        const members: any[] = await staff.json();
+        assert.equal(staff.status, 200);
+        assert.equal(members[0].plainPassword, undefined);
+        assert.equal(members[0].passwordHash, undefined);
+      } finally {
+        activeSessions.delete('f14-cust-a-test-token');
+        activeSessions.delete('f14-rep-a-test-token');
+        await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      }
+    }
+  },
+  {
     name: 'Option B preserves historical stages while supporting optional staff, archive and delivery metadata',
     run: async () => {
       const baseOrder: any = {
