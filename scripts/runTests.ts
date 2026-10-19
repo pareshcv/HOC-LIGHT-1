@@ -15,9 +15,75 @@ import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
+import { privateMediaOwners, canViewPrivateMedia } from '../server/privateMediaAccess';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'F14: rejects forged admin tokens, scopes customer orders and removes staff passwords',
+    run: async () => {
+      const db: any = {
+        products: [], categories: [], settings: {}, admin: {}, salesReps: [{id:'repA',name:'Rep A',status:'active',mobile:'9999999999',plainPassword:'SECRET-REP'}],
+        customers:[{id:'b-customer',status:'active',fullName:'Buyer A'}],
+        members:[{id:'test-staff',memberId:'STAFF1',name:'Test Staff',role:'ACCOUNTING',status:'active',plainPassword:'SECRET-PASSWORD',passwordHash:'private-hash'}],
+        orders:[
+          {id:'my-order',masterOrderId:'my-order',customerId:'b-customer',salesRepId:'repA',items:[],orderStatus:'pending',orderAuditTrail:[]},
+          {id:'other-order',masterOrderId:'other-order',customerId:'somebody-else',salesRepId:'repB',items:[],orderStatus:'pending',orderAuditTrail:[]}
+        ], enquiries:[],notifications:[],auditLogs:[],orderRequests:[],approvalRequests:[],materialRequests:[],stockGeneral:[],stockJvRecords:[]
+      };
+      const app = express();
+      app.use(express.json());
+      app.use('/api',createCrmRouter(()=>db,()=>{}));
+      const server = app.listen(0,'127.0.0.1');
+      await new Promise<void>(resolve=>server.once('listening',resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const url = 'http://127.0.0.1:' + address.port + '/api';
+      const headers = (token:string) => ({Authorization:'Bearer '+token});
+      try {
+        assert.equal((await fetch(url+'/orders')).status,401);
+        assert.equal((await fetch(url+'/orders',{headers:headers('hoc-admin-auth-token-valid')})).status,401);
+        assert.equal((await fetch(url+'/members',{headers:headers('cust-token-b-customer-12345')})).status,403);
+        const adminMembers = await fetch(url+'/members',{headers:headers('admin_master_session')});
+        assert.equal(adminMembers.status,200);
+        const members = await adminMembers.json() as any[];
+        assert.equal(members[0].plainPassword,undefined);
+        assert.equal(members[0].passwordHash,undefined);
+        const mine = await fetch(url+'/orders',{headers:headers('cust-token-b-customer-12345')});
+        assert.equal(mine.status,200);
+        assert.deepEqual((await mine.json() as any[]).map(o=>o.id),['my-order']);
+        assert.equal((await fetch(url+'/orders/other-order',{headers:headers('cust-token-b-customer-12345')})).status,404);
+        const cancelOther = await fetch(url+'/orders/other-order/requests',{
+          method:'POST',headers:{...headers('cust-token-b-customer-12345'),'Content-Type':'application/json'},
+          body:JSON.stringify({requestType:'CANCELLATION',reason:'not mine'})
+        });
+        assert.equal(cancelOther.status,404);
+        const publicReps = await fetch(url+'/sales-reps?all=true');
+        assert.equal(publicReps.status,200);
+        assert.equal((await publicReps.json() as any[])[0].plainPassword,undefined);
+      } finally {
+        await new Promise<void>((resolve,reject)=>server.close(e=>e?reject(e):resolve()));
+      }
+    }
+  },
+  {
+    name: 'F14: uploaded PI is visible only to its authorized customer; internal invoice denied',
+    run: () => {
+      const db:any = {orders:[{
+        id:'order-private',customerId:'buyer-1',salesRepId:'rep-1',
+        invoicePdfUrl:'/uploads/bill-sensitive.pdf',
+        piRevisions:[{piFileUrl:'/uploads/approved-pi.pdf',isCurrentApproved:true,visibleToCustomer:true}],
+        materialIssuedPhoto:'/uploads/material-sensitive.jpg'
+      }]};
+      assert(privateMediaOwners('bill-sensitive.pdf',db));
+      assert.equal(canViewPrivateMedia('approved-pi.pdf',db,{role:'customer',userId:'buyer-1'}),true);
+      assert.equal(canViewPrivateMedia('approved-pi.pdf',db,{role:'customer',userId:'buyer-2'}),false);
+      assert.equal(canViewPrivateMedia('bill-sensitive.pdf',db,{role:'customer',userId:'buyer-1'}),false);
+      assert.equal(canViewPrivateMedia('bill-sensitive.pdf',db,{role:'ACCOUNTING',userId:'accountant'}),true);
+      assert.equal(canViewPrivateMedia('material-sensitive.jpg',db,{role:'customer',userId:'buyer-1'}),false);
+      assert.equal(canViewPrivateMedia('material-sensitive.jpg',db,{role:'SALES_REPRESENTATIVE',userId:'rep-2'}),false);
+    }
+  },
   {
     name: 'Option B preserves historical stages while supporting optional staff, archive and delivery metadata',
     run: async () => {
