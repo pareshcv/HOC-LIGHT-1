@@ -1437,6 +1437,44 @@ export function createCrmRouter(
 
   const router = Router();
   router.use(authenticateToken);
+
+  // F14: secure-by-default CRM router. The public catalogue, account-entry,
+  // and new (pending-only) lead submission flows remain explicitly public.
+  router.use((req: Request, res: Response, next: () => void) => {
+    const path = req.path;
+    const method = req.method.toUpperCase();
+    const user = (req as any).user;
+    const role = String(user?.role || '').toUpperCase();
+    const isAuthEntry = path.startsWith('/auth/') &&
+      !['/auth/customer/change-password', '/auth/sales-rep/change-password'].includes(path);
+    const isPublicRead = method === 'GET' &&
+      (path === '/sales-reps' || path.startsWith('/sales-reps/validate-ref/') ||
+       path === '/products/compatibility-rules' || path === '/products/compatibility-logic');
+    const publicOtp = method === 'POST' && (path === '/otp/send' || path === '/otp/verify');
+    const publicLead = method === 'POST' && (path === '/crm/enquiries' || path === '/crm/custom-order') &&
+      String(req.body?.status || 'pending').toLowerCase() === 'pending';
+    const publicCustomerRegistration = method === 'POST' && path === '/customers' &&
+      !req.body?.isAdminCreated;
+    if (!user && !isAuthEntry && !isPublicRead && !publicOtp && !publicLead && !publicCustomerRegistration) {
+      return res.status(401).json({ error: 'Authentication required. Please log in.' });
+    }
+    if (role === 'CUSTOMER') {
+      const customerView = method === 'GET' &&
+        (path === '/orders' || /^\/orders\/[^/]+$/.test(path) ||
+         path === '/crm/enquiries' || path === '/sales-reps' || path.startsWith('/sales-reps/validate-ref/') ||
+         path === '/products/compatibility-rules' || path === '/products/compatibility-logic');
+      const customerSubmission = method === 'POST' &&
+        (path === '/orders' || path === '/crm/enquiries' || path === '/crm/custom-order' ||
+         /^\/orders\/[^/]+\/requests$/.test(path));
+      const customerOwnProfile = /^\/customers\/[^/]+$/.test(path) &&
+        String(path.split('/')[2]) === String(user.userId) && ['GET','PUT'].includes(method);
+      const customerAuthenticatedApi = path.startsWith('/auth/') || path.startsWith('/notifications');
+      if (!customerView && !customerSubmission && !customerOwnProfile && !customerAuthenticatedApi) {
+        return res.status(403).json({ error: 'This operation is not available to customer accounts.' });
+      }
+    }
+    next();
+  });
   const addUserNotification = (db: ExtendedDatabase, recipientId: string, recipientRole: any, title: string, message: string, options: Partial<AppNotificationRecord> = {}) => {
     if (!db.notifications) db.notifications = [];
     db.notifications.unshift({
