@@ -1273,7 +1273,10 @@ export function loadPersistedSessions() {
         const now = Date.now();
         const MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days
         for (const s of list) {
-          if (s && s.token && s.role && (now - s.createdAt) < MAX_AGE) {
+          // Reject pre-hardening timestamp-only and fixed tokens on restart.
+          // Legitimate users may have to sign in again once after deployment.
+          const strongToken = typeof s?.token === 'string' && /^[a-z][a-z0-9-]*-[a-f0-9]{32}-[0-9]{13}$/i.test(s.token);
+          if (s && strongToken && s.role && Number(s.createdAt) <= now && (now - Number(s.createdAt)) < MAX_AGE) {
             activeSessions.set(s.token, s);
             loaded++;
           }
