@@ -1273,7 +1273,7 @@ export function loadPersistedSessions() {
         const now = Date.now();
         const MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days
         for (const s of list) {
-          if (s && s.token && s.role && (now - s.createdAt) < MAX_AGE) {
+          if (s && s.token && isHardenedSessionToken(s.token) && s.role && (now - s.createdAt) < MAX_AGE) {
             activeSessions.set(s.token, s);
             loaded++;
           }
@@ -1290,6 +1290,11 @@ export function loadPersistedSessions() {
 
 // Automatically rehydrate active sessions on startup
 loadPersistedSessions();
+
+// F14: refuse predictable legacy session signatures after a production upgrade.
+export function isHardenedSessionToken(token: unknown): boolean {
+  return typeof token === 'string' && /-[a-f0-9]{32}-[0-9]{12,13}$/.test(token);
+}
 
 export function generateSecureToken(prefix = 'token'): string {
   return `${prefix}-${crypto.randomBytes(16).toString('hex')}-${Date.now()}`;
@@ -1343,7 +1348,7 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
   let userPayload: any = null;
 
   // An arbitrary token prefix is not authentication: require a server-issued session.
-  if (token && activeSessions.has(token)) {
+  if (token && isHardenedSessionToken(token) && activeSessions.has(token)) {
     const session = activeSessions.get(token)!;
     const age = Date.now() - Number(session.createdAt || 0);
     if (age >= 0 && age < 30 * 24 * 60 * 60 * 1000) userPayload = session;
