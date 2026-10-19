@@ -1328,7 +1328,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                       )}
                     </div>
                   )}
-                  {/* Summary Metric Cards */
+                  {/* Summary Metric Cards */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 sm:p-3 rounded-2xl border border-slate-200">
                     <div>
                       <span className="text-[10px] text-slate-400 block font-bold uppercase">Ordered Qty (Active)</span>
