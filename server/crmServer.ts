@@ -1525,6 +1525,14 @@ export function createCrmRouter(
     }
   };
 
+  const notifyFactoryPiApproved = (db: ExtendedDatabase, order: OrderRecord) => {
+    const id = order.masterOrderId || order.id;
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'FACTORY_MANAGER')) {
+      addUserNotification(db, String(member.id), member.role, 'Final PI approved (informational)',
+        `Order #${id}: Final PI approved by Sales. Factory routing and stage rules are unchanged.`,
+        { type: 'pi', masterOrderId: id });
+    }
+  };
   // F13 Option B: flag a potentially stale commercial PI without changing
   // approval or customer-sharing semantics.
   const recommendPiReviewAfterChange = (db: ExtendedDatabase, order: OrderRecord, editor: string, beforeItems: string) => {
@@ -5444,6 +5452,7 @@ export function createCrmRouter(
     if (factoryInstructions !== undefined) order.factoryInstructions = factoryInstructions;
     if (notes !== undefined) order.notes = notes;
 
+    const previousItemSnapshot = JSON.stringify(order.items || []);
     if (Array.isArray(items) && items.length > 0) {
       order.items = items;
       const activeItems = items.filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
@@ -5453,6 +5462,7 @@ export function createCrmRouter(
       order.totalDeliverableQty = totalQty;
     }
 
+    recommendPiReviewAfterChange(db, order, 'Main Admin', previousItemSnapshot);
     appendOrderAudit(
       order,
       'STAGE_UPDATE',
@@ -5671,6 +5681,7 @@ export function createCrmRouter(
       }
       order.piStatus = 'PI_APPROVED';
       order.piRejectionReason = undefined;
+      notifyFactoryPiApproved(db, order);
 
       appendOrderAudit(
         order,
@@ -5766,6 +5777,7 @@ export function createCrmRouter(
     order.currentApprovedPi = latestRev;
     order.piStatus = 'PI_APPROVED';
     order.piRejectionReason = undefined;
+    notifyFactoryPiApproved(db, order);
 
     appendOrderAudit(
       order,
@@ -6528,6 +6540,16 @@ export function createCrmRouter(
     const reportedQty = producedQuantity !== undefined && Number.isFinite(Number(producedQuantity)) && Number(producedQuantity) >= 0
       ? Number(producedQuantity) : undefined;
     if (reportedQty !== undefined) (order as any).productionReportedQty = reportedQty;
+    if (reportedQty !== undefined && reportedQty !== pQty) {
+      const id = order.masterOrderId || order.id;
+      const varianceMessage = `Order #${id}: Store-issued ${pQty} units; supervisor-reported ${reportedQty}; variance ${reportedQty - pQty}. Review at QC. Billable and stock quantities remain unchanged.`;
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && ['PRODUCTION_TEAM', 'FACTORY_MANAGER'].includes(m.role))) {
+        const seen = (db.notifications || []).some((n: any) => n.recipientId === member.id && n.title === 'Production quantity variance (review)' && n.message === varianceMessage);
+        if (!seen) addUserNotification(db, String(member.id), member.role, 'Production quantity variance (review)', varianceMessage,
+          { type: 'factory', masterOrderId: id });
+      }
+    }
+
 
     if (Array.isArray(order.items)) {
       order.items.forEach((it: any) => {
@@ -6709,6 +6731,17 @@ export function createCrmRouter(
     for (const [recipientId, recipientRole] of completedRecipients) {
       addUserNotification(db, recipientId, recipientRole, 'Order completed and dispatched', completionMessage, { masterOrderId: completedNumber, customerShopName: order.customerShopName, customerName: order.customerName });
     }
+    // F08 / Option B: advisory only — dispatch remains permitted with pending billing.
+    if (order.billingStatus !== 'BILLING_COMPLETED' && !order.invoiceNumber) {
+      const warning = `Order #${completedNumber} was dispatched while Billing is pending. Please prepare/check its commercial invoice.`;
+      for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && m.role === 'ACCOUNTING')) {
+        const seen = (db.notifications || []).some((n: any) => n.recipientId === member.id && n.title === 'Dispatched with billing pending' && n.masterOrderId === completedNumber);
+        if (!seen) addUserNotification(db, String(member.id), member.role, 'Dispatched with billing pending',
+          warning, { type: 'billing', masterOrderId: completedNumber });
+      }
+    }
+    // F18: independent delivery confirmation overlay; completed remains completed.
+    if (!order.deliveryStatus) order.deliveryStatus = 'NOT_CONFIRMED';
     saveDatabase(db);
 
     return res.json({
@@ -9345,6 +9378,7 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'Order is locked in packing, dispatch, or completed stage and cannot be modified.' });
     }
 
+    const previousItemSnapshot = JSON.stringify(order.items || []);
     if (Array.isArray(items)) {
       order.items = items.map((it: any) => ({
         ...it,
@@ -9425,6 +9459,7 @@ export function createCrmRouter(
     }
 
     const actorLabel = isRepEdit ? `Sales Representative ${editorName}` : `Admin ${editorName}`;
+    recommendPiReviewAfterChange(db, order, editorName, previousItemSnapshot);
     appendOrderAudit(
       order,
       'ORDER_MODIFIED',
