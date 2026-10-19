@@ -1770,7 +1770,7 @@ export function createCrmRouter(
       monthlyOrderTarget: member?.monthlyOrderTarget ?? r.monthlyOrderTarget ?? 20,
       monthlyAmountTarget: member?.monthlyAmountTarget ?? r.monthlyAmountTarget ?? 500000,
       role: member?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE',
-      plainPassword: r.plainPassword || 'rep123',
+      // Credential secrets are never returned in directory API responses.
       createdAt: r.createdAt,
     });
     });
@@ -3344,10 +3344,7 @@ export function createCrmRouter(
     // Filter ONLY assigned customers
     const assignedCustomers = db.customers
       .filter(c => c.assignedSalesRepId === id || normalizeMobile(c.referenceId) === normalizeMobile(rep.mobile))
-      .map(({ passwordHash: _, ...c }) => ({
-        ...c,
-        plainPassword: c.plainPassword || c.mobile
-      }));
+      .map(c => sanitizeUser(c));
     // Filter ONLY assigned inquiries
     const assignedInquiries = (db.enquiries || []).filter(e => 
       e.salesRepId === id || 
