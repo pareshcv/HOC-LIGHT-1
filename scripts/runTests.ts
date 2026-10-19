@@ -14,9 +14,141 @@ import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue } from '../
 import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../src/utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
+import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'customer order financial sanitizer redacts nested values without mutating source',
+    run: () => {
+      const order = {
+        id: 'o-1',
+        orderAuditTrail: [{
+          title: 'Billing recorded',
+          description: 'Tax Invoice No. INV-20 issued for ₹1,250. Invoice due INR 150.',
+          metadata: { invoiceAmount: 1250, nested: { quotedPrice: 12, note: 'Rs. 400' } }
+        }],
+        items: [{ productName: 'Light', quantity: 8, price: 100, configurations: [{ costPrice: 90, cct: '3K' }] }],
+        stockJvRecords: [{ jvNumber: 'JV-1', totalAmount: 1250 }],
+        customerShopName: 'Test shop'
+      };
+      const cleaned: any = sanitizeCustomerOrderNestedFinancials(order);
+      assert.equal(order.stockJvRecords.length, 1, 'original data must remain untouched');
+      assert.equal(order.orderAuditTrail[0].metadata.invoiceAmount, 1250);
+      assert.equal(cleaned.stockJvRecords, undefined);
+      assert.equal(cleaned.orderAuditTrail[0].metadata.invoiceAmount, undefined);
+      assert.equal(cleaned.orderAuditTrail[0].metadata.nested.quotedPrice, undefined);
+      assert.equal(cleaned.orderAuditTrail[0].metadata.nested.note.includes('400'), false);
+      assert.equal(cleaned.orderAuditTrail[0].description.includes('1,250'), false);
+      assert.equal(cleaned.items[0].price, undefined);
+      assert.equal(cleaned.items[0].configurations[0].cct, '3K');
+      assert.equal(cleaned.customerShopName, 'Test shop');
+    }
+  },
+  {
+    name: 'workflow regression: inquiry rejection, material shortage, Admin cancellation notice and terminal guards',
+    run: async () => {
+      const db: any = {
+        products: [], categories: [], settings: {},
+        customers: [], salesReps: [{
+          id: 'rep-work', name: 'Test Rep', mobile: '9000012346',
+          whatsappNumber: '919000012346', status: 'active'
+        }],
+        members: [
+          { id: 'store-work', memberId: 'store-work', name: 'Store', role: 'STORE_KEEPER_WAREHOUSE', status: 'active' },
+          { id: 'prod-work', memberId: 'prod-work', name: 'Production', role: 'PRODUCTION_TEAM', status: 'active' },
+          { id: 'acct-work', memberId: 'acct-work', name: 'Accounting', role: 'ACCOUNTING', status: 'active' }
+        ],
+        orders: [{
+          id: 'order-work', masterOrderId: 'order-work',
+          salesRepId: 'rep-work', customerShopName: 'Test shop', customerName: 'Test',
+          orderStatus: 'pending', factoryStage: 'material_issued', factoryDivision: 'PRODUCTION_LINE',
+          readyStockQty: 0, toManufactureQty: 8, totalOrderedQty: 8, materialIssuedQty: 3,
+          items: [{ id: 'item-work', productName: 'Lamp', modelNumber: 'LED', quantity: 8, issuedQuantity: 3 }],
+          orderAuditTrail: [], stockJvRecords: [], holdHistory: []
+        }],
+        enquiries: [{
+          id: 'inq-work', status: 'contacted', inquiryPiRequired: true, inquiryPiStatus: 'PENDING',
+          customerName: 'Test', customerShopName: 'Test shop', salesRepId: 'rep-work'
+        }],
+        materialRequests: [{
+          id: 'mat-work', masterOrderId: 'order-work', requestedQuantity: 8,
+          issuedQuantity: 3, balanceQuantity: 5, status: 'PARTIAL_ISSUED'
+        }],
+        notifications: [], orderRequests: [], approvalRequests: [], auditLogs: [], otpLogs: [],
+        stockGeneral: [], stockJvRecords: []
+      };
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, () => {}));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const base = `http://127.0.0.1:${address.port}/api`;
+      const post = (url: string, body: any, token = '') => fetch(base + url, {
+        method: 'POST', headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }, body: JSON.stringify(body)
+      });
+      try {
+        // A pending Estimate PI must not stop a sales representative rejecting the inquiry.
+        const reject = await fetch(base + '/crm/enquiries/inq-work/status', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'rejected', rejectionReason: 'Cancelled by customer' })
+        });
+        assert.equal(reject.status, 200);
+
+        const custom = await post('/crm/custom-order', {
+          orderItemsText: 'Finish Lamp 2 PCS', customerName: 'Test',
+          customerShopName: 'Test shop', salesRepId: 'rep-work', status: 'pending'
+        });
+        assert.equal(custom.status, 201);
+        assert(db.notifications.some((n: any) => n.recipientId === 'rep-work' && n.enquiryId), 'custom inquiry must notify assigned representative');
+
+        const accept = await post('/orders/order-work/production-accept-material', { updatedBy: 'Production' });
+        assert.equal(accept.status, 200);
+        const request = db.materialRequests.find((r: any) => r.id === 'mat-work');
+        assert.equal(request.issuedQuantity, 3, 'acceptance must not forge issued quantity');
+        assert.equal(request.balanceQuantity, 5, 'unissued stock balance must survive acceptance');
+        assert.equal(request.status, 'PARTIAL_ISSUED');
+
+        const cancelReq = await post('/orders/order-work/requests', {
+          requestType: 'CANCELLATION', reason: 'Customer requested cancellation',
+          requesterName: 'Test shop', requesterRole: 'CUSTOMER'
+        });
+        assert.equal(cancelReq.status, 201);
+        const requestId = (await cancelReq.json()).request.id;
+
+        const adminNotifs = await fetch(base + '/notifications?limit=100', {
+          headers: { Authorization: 'Bearer admin_master_session' }
+        });
+        assert.equal(adminNotifs.status, 200);
+        const adminEvents: any[] = await adminNotifs.json();
+        assert(adminEvents.some(n => n.requestId === requestId && n.type === 'cancellation'),
+          'Admin must see pending customer cancellation request');
+
+        const approve = await post('/orders/requests/' + requestId + '/decision', {
+          decision: 'APPROVE', adminName: 'Main Admin'
+        }, 'admin_master_session');
+        assert.equal(approve.status, 200);
+        const alert = db.settings.dashboardAlerts.find((a: any) => a.eventType === 'ORDER_CANCELLED' && a.orderId === 'order-work');
+        assert(alert, 'customer cancellation approval must produce durable staff alert');
+        assert(alert.recipientIds.includes('prod-work'), 'active Production member must be targeted');
+        assert(alert.recipientIds.includes('rep-work'), 'order Sales Rep must be targeted');
+        assert(!alert.recipientIds.includes('acct-work'), 'unrelated Accounting role must not be targeted');
+
+        const badJv = await post('/accounting/stock-jv/order-work/post', { jvNumber: 'JV-BAD' }, 'admin_master_session');
+        assert.equal(badJv.status, 409, 'cancelled order stock JV must be blocked');
+        const badIssue = await post('/material-requests/mat-work/issue', { issuedQuantity: 1 }, 'admin_master_session');
+        assert.equal(badIssue.status, 409, 'cancelled order issue must be blocked');
+        assert.equal(db.materialRequests.find((r: any) => r.id === 'mat-work').issuedQuantity, 3);
+      } finally {
+        await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+      }
+    }
+  },
   {
     name: 'universal sign-in Enter moves from User ID to Password before submission',
     run: () => {
