@@ -5161,6 +5161,10 @@ export function createCrmRouter(
   router.post('/orders', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { customerId, items, notes, totalQuantity, shareInstructions, deliveryTimeline, emergencyProduction } = req.body;
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER' &&
+        String(customerId || '') !== String((req as any).user.userId)) {
+      return res.status(403).json({ error: 'You can only create orders for your own customer account.' });
+    }
 
     if (!customerId || !items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ error: 'Customer ID and at least one order item are required.' });
@@ -7549,6 +7553,10 @@ export function createCrmRouter(
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
+    if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER' &&
+        String(order.customerId || '') !== String((req as any).user.userId)) {
+      return res.status(404).json({ error: 'Master Order not found.' });
+    }
 
     if (!order.modificationRequests) order.modificationRequests = [];
     if (!db.orderRequests) db.orderRequests = [];
@@ -8200,6 +8208,11 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Customer not found.' });
     }
 
+    const isSelfService = String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER';
+    if (isSelfService && (req.body.status !== undefined || req.body.password !== undefined ||
+        req.body.assignedSalesRepId !== undefined || req.body.assignedSalesRepName !== undefined)) {
+      return res.status(403).json({ error: 'Customer status, passwords and assignments require their dedicated verified workflows.' });
+    }
     const { 
       fullName, 
       shopName, 
@@ -8264,7 +8277,7 @@ export function createCrmRouter(
     logAudit(db, actor, actorRole, 'ADMIN_ACTION', `Customer ${customer.fullName} (${customer.shopName}) details updated [Status: ${customer.status}]`, getClientIp(req));
     saveDatabase(db);
 
-    const { passwordHash: _, ...safe } = customer;
+    const safe = sanitizeUser(customer);
     return res.json({ success: true, customer: safe });
   });
 
