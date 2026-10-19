@@ -6470,6 +6470,11 @@ export function createCrmRouter(
     // Force the produced quantity to match the material issued by the storekeeper!
     const pQty = order.materialIssuedQty !== undefined ? order.materialIssuedQty : (order.toManufactureQty || maxActive);
     order.producedQty = pQty;
+    // Keep the supervisor's submitted figure as separate audit data, without
+    // silently changing the established issued-based deliverable calculation.
+    const reportedQty = producedQuantity !== undefined && Number.isFinite(Number(producedQuantity)) && Number(producedQuantity) >= 0
+      ? Number(producedQuantity) : undefined;
+    if (reportedQty !== undefined) (order as any).productionReportedQty = reportedQty;
 
     if (Array.isArray(order.items)) {
       order.items.forEach((it: any) => {
@@ -6497,7 +6502,7 @@ export function createCrmRouter(
       `Production completed: ${pQty} units manufactured (equal to material issued by storekeeper) + ${order.readyStockQty || 0} ready stock = ${order.totalDeliverableQty} Total Deliverable. Queued in Accounting Billing Pending and forwarded to QC.`,
       updatedBy || 'Production Supervisor',
       'PRODUCTION_TEAM',
-      { producedQuantity: pQty, totalDeliverableQty: order.totalDeliverableQty }
+      { producedQuantity: pQty, reportedProducedQuantity: reportedQty, totalDeliverableQty: order.totalDeliverableQty }
     );
 
     const completedProductionOrderId = order.masterOrderId || order.id;
@@ -9345,6 +9350,26 @@ export function createCrmRouter(
       createdAt: new Date().toISOString(),
       acknowledgedBy: []
     });
+    // Preserve the existing blocking popup audience, but also record a
+    // durable notification entry for relevant operating/accounting teams.
+    const orderNumber = order.masterOrderId || order.id;
+    const editedMessage = `Order #${orderNumber} was modified by ${editorName}. Review the updated line items before continuing work.`;
+    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive')) {
+      const relevantLine = division === 'RAW_MATERIAL'
+        ? member.role === 'STORE_KEEPER_WAREHOUSE'
+        : member.role === 'PRODUCTION_TEAM';
+      const accountingActive = member.role === 'ACCOUNTING' && (
+        String(order.stockJournalStatus || '').toUpperCase() === 'PENDING' ||
+        String(order.billingStatus || '').toUpperCase() === 'BILLING_PENDING' ||
+        (Boolean(order.piRequired) && ['PI_PENDING', 'PI_CREATED', 'PI_VERIFICATION_PENDING', 'PI_APPROVED', 'PI_REVISION_REQUIRED'].includes(String(order.piStatus || '').toUpperCase()))
+      );
+      if (relevantLine || accountingActive) {
+        addUserNotification(db, member.id, member.role, 'Order items modified', editedMessage, {
+          type: 'order', masterOrderId: orderNumber, customerShopName: order.customerShopName,
+          customerName: order.customerName
+        });
+      }
+    }
 
     const actorLabel = isRepEdit ? `Sales Representative ${editorName}` : `Admin ${editorName}`;
     appendOrderAudit(
