@@ -21,9 +21,14 @@ type Test = { name: string; run: () => void | Promise<void> };
 // must never confer privileges after F14's authentication hardening.
 const f14AdminToken = 'test-admin-token-' + process.pid + '-' + Date.now();
 const f14CustomerToken = 'test-customer-token-' + process.pid + '-' + Date.now();
+const f14RepToken = 'test-rep-token-' + process.pid + '-' + Date.now();
 activeSessions.set(f14AdminToken, {
   token: f14AdminToken, userId: 'member-admin-1', role: 'MAIN_ADMIN',
   name: 'Test Administrator', identifier: 'admin', createdAt: Date.now()
+});
+activeSessions.set(f14RepToken, {
+  token: f14RepToken, userId: 'sales-1', role: 'SALES_REPRESENTATIVE',
+  name: 'Test Rep', identifier: 'sales-1', createdAt: Date.now()
 });
 activeSessions.set(f14CustomerToken, {
   token: f14CustomerToken, userId: 'b-customer', role: 'customer',
@@ -189,7 +194,7 @@ const tests: Test[] = [
       const address = server.address();
       assert(address && typeof address === 'object');
       const base = `http://127.0.0.1:${address.port}/api`;
-      const post = (url: string, body: any, token = '') => fetch(base + url, {
+      const post = (url: string, body: any, token = f14AdminToken) => fetch(base + url, {
         method: 'POST', headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -198,7 +203,7 @@ const tests: Test[] = [
       try {
         // A pending Estimate PI must not stop a sales representative rejecting the inquiry.
         const reject = await fetch(base + '/crm/enquiries/inq-work/status', {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' },
+          method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + f14AdminToken },
           body: JSON.stringify({ status: 'rejected', rejectionReason: 'Cancelled by customer' })
         });
         assert.equal(reject.status, 200);
@@ -532,7 +537,7 @@ const tests: Test[] = [
       assert(address && typeof address === 'object');
       const endpoint = `http://127.0.0.1:${address.port}/api/orders/order-cancel-1`;
       try {
-        const repDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'member-token-sales-1-test' } });
+        const repDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': f14RepToken } });
         assert.equal(repDelete.status, 409);
         assert.equal(db.orders.length, 1, 'sales roles cannot delete cancelled orders');
 
