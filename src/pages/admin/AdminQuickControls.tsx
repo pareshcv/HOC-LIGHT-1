@@ -145,23 +145,13 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
         
         {/* ============================================================== */}
         {/* DESKTOP VIEW: STRICT SINGLE-ROW LAYOUT (All 7 items in 1 row) */}
-        {/* Left-to-right order:                                           */}
-        {/* 1. Title: Administrator Dashboard                              */}
-        {/* 2. Customer PI & Accounting Data                               */}
-        {/* 3. Lock duration                                               */}
-        {/* 4. Inactivate All / Activate All                               */}
-        {/* 5. Live status tag                                             */}
-        {/* 6. Config button                                               */}
-        {/* 7. Synchronize button                                          */}
         {/* ============================================================== */}
         <div className="hidden lg:flex items-center justify-between gap-3 w-full py-1">
-          {/* 1. Title */}
           <h1 className="text-base font-black tracking-tight text-white shrink-0 whitespace-nowrap">
             Administrator Dashboard
           </h1>
 
           <div className="flex items-center justify-end gap-2 flex-1 min-w-0">
-            {/* 2. Customer PI & Accounting Data */}
             <label className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-blue-400/30 bg-slate-900/90 px-3 py-1.5 cursor-pointer">
               <input 
                 type="checkbox" 
@@ -177,7 +167,6 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               </span>
             </label>
 
-            {/* 3. Lock duration */}
             <div className="flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-1.5">
               <label htmlFor="admin-access-lock-duration-desktop" className="text-xs font-bold text-slate-100 whitespace-nowrap">Lock:</label>
               <input
@@ -210,7 +199,6 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               <span className="text-xs font-semibold text-slate-300">hrs</span>
             </div>
 
-            {/* 4. Inactivate All / Activate All Button */}
             {shouldShowInactivate ? (
               <button 
                 type="button" 
@@ -231,7 +219,6 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               </button>
             )}
 
-            {/* 5. Live status badge */}
             <span 
               title={databaseConnected ? 'Database connection is live' : 'Database connection status'} 
               className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold whitespace-nowrap ${databaseConnected ? 'border-emerald-500/40 bg-emerald-950/80 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-300'}`}
@@ -240,7 +227,6 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               {databaseConnected ? 'Live' : databaseConnected === false ? 'Offline' : 'Checking'}
             </span>
 
-            {/* 6. Config button */}
             <button 
               type="button" 
               onClick={() => runDashboardAction('hoc-admin-open-db-config')} 
@@ -250,7 +236,6 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
               <Settings2 className="h-3.5 w-3.5" /> Config
             </button>
 
-            {/* 7. Synchronize button */}
             <button 
               type="button" 
               disabled={busy} 
@@ -264,10 +249,8 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
         </div>
 
         {/* ============================================================== */}
-        {/* MOBILE VIEW: EXACT 3-ROW LAYOUT MATCHING MARKED SCREENSHOT      */}
-        {/* Row 1: Title Belt (Click to expand/collapse other 2 rows)       */}
-        {/* Row 2: Left: Lock duration | Right: Customer PI & Accounting    */}
-        {/* Row 3: Inactivate All | Live | Configure | Sync (4 buttons)     */}
+        {/* MOBILE VIEW: EXACT 3-ROW EXPANDABLE LAYOUT (Smaller heights,     */}
+        {/* uniform card heights, clean wrapped text & proper captions)    */}
         {/* ============================================================== */}
         <div className="lg:hidden">
           {/* ROW 1: Administrator Dashboard Title Belt (Click to expand/collapse) */}
@@ -288,12 +271,12 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
           {/* EXPANDABLE ROWS 2 & 3 */}
           {expanded && (
             <div className="space-y-2 pt-1 pb-2">
-              {/* ROW 2: Exactly 2 side-by-side cards (Lock duration on Left, Customer PI on Right) */}
-              <div className="grid grid-cols-2 gap-2">
+              {/* ROW 2: Exactly 2 side-by-side cards with identical compact height */}
+              <div className="grid grid-cols-2 gap-2 items-stretch">
                 {/* Left Card: Lock duration */}
-                <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-2.5 flex flex-col justify-between">
+                <div className="rounded-xl border border-slate-800 bg-slate-900/90 py-1.5 px-2 flex flex-col justify-between h-full">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[11px] font-bold text-white whitespace-nowrap">Lock duration</span>
+                    <span className="text-[10px] font-bold text-white whitespace-nowrap">Lock duration</span>
                     <div className="flex items-center gap-1">
                       <input
                         id="admin-access-lock-duration-mobile"
@@ -319,36 +302,36 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                           setMessage('');
                         }}
                         disabled={busy || !shouldShowInactivate || lockActive}
-                        className="[appearance:textfield] h-6 w-11 rounded border border-slate-700 bg-white px-1 text-center text-xs font-black text-slate-950 outline-none focus:border-blue-500 disabled:bg-slate-200 disabled:text-slate-500 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        className="[appearance:textfield] h-5 w-10 rounded border border-slate-700 bg-white px-0.5 text-center text-[11px] font-black text-slate-950 outline-none focus:border-blue-500 disabled:bg-slate-200 disabled:text-slate-500 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                         aria-label="Global account lock duration in hours"
                       />
-                      <span className="text-[11px] font-semibold text-slate-300">hours</span>
+                      <span className="text-[10px] font-semibold text-slate-300">hrs</span>
                     </div>
                   </div>
-                  <div className="text-[9px] text-slate-400 mt-1">0.1 to 100 hours</div>
+                  <div className="text-[8px] text-slate-400 mt-0.5">0.1 to 100 hrs</div>
                 </div>
 
                 {/* Right Card: Customer PI & Accounting Data */}
-                <div className="rounded-xl border border-blue-400/30 bg-slate-900/90 p-2.5 flex items-center justify-between gap-1.5">
-                  <label className="flex items-center gap-1.5 cursor-pointer min-w-0">
+                <div className="rounded-xl border border-blue-400/30 bg-slate-900/90 py-1.5 px-2 flex items-center justify-between gap-1 h-full">
+                  <label className="flex items-center gap-1 cursor-pointer min-w-0 flex-1">
                     <input 
                       type="checkbox" 
                       checked={piEnabled} 
                       disabled={busy} 
                       onChange={event => void handlePiMasterChange(event.target.checked)} 
-                      className="h-4 w-4 shrink-0 accent-blue-500 cursor-pointer" 
+                      className="h-3.5 w-3.5 shrink-0 accent-blue-500 cursor-pointer" 
                       aria-label="Customer PI and Accounting Data toggle"
                     />
-                    <span className="text-[11px] font-bold text-white leading-tight">Customer PI &amp; Accounting Data</span>
+                    <span className="text-[10px] font-bold text-white leading-tight line-clamp-2">Customer PI &amp; Accounting</span>
                   </label>
-                  <span className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[9px] font-black ${piEnabled ? 'bg-emerald-400 text-emerald-950' : 'bg-slate-300 text-slate-900'}`}>
-                    {piEnabled ? '🛡️ ON' : 'OFF'}
+                  <span className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[8px] font-black ${piEnabled ? 'bg-emerald-400 text-emerald-950' : 'bg-slate-300 text-slate-900'}`}>
+                    {piEnabled ? 'ON' : 'OFF'}
                   </span>
                 </div>
               </div>
 
-              {/* ROW 3: Exactly 4 buttons in a single row (Inactivate All, Live, Configure, Sync) */}
-              <div className="grid grid-cols-4 gap-1.5 items-stretch">
+              {/* ROW 3: Exactly 4 buttons in a single row with clean compact heights & captions underneath */}
+              <div className="grid grid-cols-4 gap-1 items-start">
                 {/* Button 1: Inactivate All / Activate All */}
                 <div className="flex flex-col">
                   {shouldShowInactivate ? (
@@ -356,59 +339,64 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
                       type="button" 
                       disabled={busy || lockActive} 
                       onClick={() => void handleInactivateAll()} 
-                      className="w-full inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-rose-400/40 bg-rose-600 px-1 text-[11px] font-black text-white hover:bg-rose-700 disabled:opacity-50 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+                      className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-rose-400/40 bg-rose-600 px-0.5 text-[9px] font-black text-white hover:bg-rose-700 disabled:opacity-50 transition-colors cursor-pointer shadow-xs truncate"
+                      title="Inactivate All"
                     >
-                      <LockKeyhole className="h-3 w-3 shrink-0" /> Inactivate All
+                      <LockKeyhole className="h-2.5 w-2.5 shrink-0" /> <span className="truncate">Inactivate</span>
                     </button>
                   ) : (
                     <button 
                       type="button" 
                       disabled={busy || lockActive || !status?.staff.inactiveStaff} 
                       onClick={() => void handleActivateAll()} 
-                      className="w-full inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-emerald-400/40 bg-emerald-700 px-1 text-[11px] font-black text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+                      className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-emerald-400/40 bg-emerald-700 px-0.5 text-[9px] font-black text-white hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer shadow-xs truncate"
+                      title="Activate All"
                     >
-                      <UnlockKeyhole className="h-3 w-3 shrink-0" /> Activate All
+                      <UnlockKeyhole className="h-2.5 w-2.5 shrink-0" /> <span className="truncate">Activate</span>
                     </button>
                   )}
-                  <div className="text-[8px] text-slate-400 mt-0.5 text-center truncate">
+                  <div className="text-[7.5px] text-slate-400 mt-0.5 text-center leading-tight truncate">
                     {status?.staff.activeStaff || 0} active · {status?.staff.inactiveStaff || 0} inactive
                   </div>
                 </div>
 
                 {/* Button 2: Live */}
-                <div>
+                <div className="flex flex-col">
                   <span 
                     title={databaseConnected ? 'Database connection is live' : 'Database connection status'} 
-                    className={`w-full inline-flex h-9 items-center justify-center gap-1 rounded-xl border text-[11px] font-bold ${databaseConnected ? 'border-emerald-500/40 bg-emerald-950/80 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-300'}`}
+                    className={`w-full inline-flex h-8 items-center justify-center gap-1 rounded-lg border text-[9px] font-bold ${databaseConnected ? 'border-emerald-500/40 bg-emerald-950/80 text-emerald-300' : 'border-slate-700 bg-slate-900 text-slate-300'}`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${databaseConnected ? 'bg-emerald-400' : 'bg-slate-400'}`} />
-                    {databaseConnected ? 'Live' : databaseConnected === false ? 'Offline' : 'Checking'}
+                    Live
                   </span>
+                  <div className="text-[7.5px] text-transparent mt-0.5 text-center select-none">status</div>
                 </div>
 
                 {/* Button 3: Configure */}
-                <div>
+                <div className="flex flex-col">
                   <button 
                     type="button" 
                     onClick={() => runDashboardAction('hoc-admin-open-db-config')} 
-                    className="w-full inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-700 bg-slate-800/90 text-[11px] font-bold text-slate-200 hover:bg-slate-700 transition-colors cursor-pointer" 
+                    className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-slate-700 bg-slate-800/90 px-0.5 text-[9px] font-bold text-slate-200 hover:bg-slate-700 transition-colors cursor-pointer truncate" 
                     title="Configure database connection"
                   >
-                    <Settings2 className="h-3 w-3 shrink-0" /> Configure
+                    <Settings2 className="h-2.5 w-2.5 shrink-0" /> <span className="truncate">Config</span>
                   </button>
+                  <div className="text-[7.5px] text-transparent mt-0.5 text-center select-none">setup</div>
                 </div>
 
                 {/* Button 4: Sync */}
-                <div>
+                <div className="flex flex-col">
                   <button 
                     type="button" 
                     disabled={busy} 
                     onClick={() => runDashboardAction('hoc-admin-sync-database')} 
-                    className="w-full inline-flex h-9 items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white text-[11px] font-black text-slate-950 hover:bg-slate-100 disabled:opacity-50 transition-colors cursor-pointer shadow-xs" 
+                    className="w-full inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-amber-500/30 bg-amber-500 px-0.5 text-[9px] font-black text-slate-950 hover:bg-amber-400 disabled:opacity-50 transition-colors cursor-pointer shadow-xs truncate" 
                     title="Synchronize with Hostinger MySQL"
                   >
-                    <RefreshCw className="h-3 w-3 shrink-0" /> Sync
+                    <RefreshCw className="h-2.5 w-2.5 shrink-0" /> <span className="truncate">Sync</span>
                   </button>
+                  <div className="text-[7.5px] text-transparent mt-0.5 text-center select-none">mysql</div>
                 </div>
               </div>
             </div>
