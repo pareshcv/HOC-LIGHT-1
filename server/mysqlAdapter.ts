@@ -1094,6 +1094,21 @@ export async function deleteProductFromMySQL(id: string): Promise<boolean> {
   }
 }
 
+export async function deleteOrderFromMySQL(id: string): Promise<boolean> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool || !id) return false;
+  try {
+    await currentPool.execute(`DELETE FROM order_items WHERE order_id = ?`, [String(id)]);
+    await currentPool.execute(`DELETE FROM orders WHERE id = ?`, [String(id)]);
+    await markRecordAsDeleted(String(id), 'order');
+    console.log(`[Hostinger MySQL Real-Time] Deleted order ${id} from MySQL and added tombstone`);
+    return true;
+  } catch (e: any) {
+    console.error(`[Hostinger MySQL Real-Time] Failed deleting order ${id}:`, e.message);
+    return false;
+  }
+}
+
 export async function syncSingleOrderToMySQL(o: any): Promise<boolean> {
   const currentPool = await initMySQLPool();
   if (!currentPool || !o || !o.id) return false;

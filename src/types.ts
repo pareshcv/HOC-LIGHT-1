@@ -1104,8 +1104,8 @@ export interface AuditLogRecord {
   timestamp?: string;
   user: string;
   userName?: string;
-  role: 'super_admin' | 'sales_rep' | 'customer' | 'system' | 'admin' | 'accounting' | 'factory_manager' | 'store_keeper' | 'production_team';
-  action: 'LOGIN' | 'LOGOUT' | 'PASSWORD_CHANGE' | 'CUSTOMER_REGISTRATION' | 'INQUIRY_SUBMITTED' | 'ORDER_PLACED' | 'ADMIN_ACTION' | 'WON_DECISION' | 'PI_CREATED' | 'PI_VERIFIED' | 'PI_SHARED' | 'STAGE_UPDATE' | 'BILLING_COMPLETED' | 'BILLING_EDITED' | 'REQUEST_CREATED' | 'REQUEST_APPROVED' | 'REQUEST_REJECTED';
+  role: string;
+  action: string;
   details: string;
   ip: string;
   ipAddress?: string;
@@ -1115,7 +1115,7 @@ export interface AuditLogRecord {
 export interface OtpLogRecord {
   id: string;
   identifier: string; // mobile or email
-  type: 'registration' | 'forgot_password' | 'forgot_username' | 'admin_reset';
+  type: string;
   code: string;
   channel: 'sms' | 'whatsapp' | 'email';
   expiresAt: number;

@@ -34,6 +34,7 @@ import {
 import { syncDocToFirestore } from './firestoreSync';
 import { 
   deleteEnquiryFromMySQL,
+  deleteOrderFromMySQL,
   searchOrderItemSuggestions,
   saveOrderItemSuggestions
 } from './mysqlAdapter';
@@ -837,8 +838,8 @@ export function generateEnterpriseInquiryId(db: ExtendedDatabase, now = new Date
 export function logAudit(
   db: ExtendedDatabase,
   user: string,
-  role: 'super_admin' | 'sales_rep' | 'customer' | 'system' | 'admin' | 'accounting' | 'factory_manager' | 'store_keeper' | 'production_team',
-  action: 'LOGIN' | 'LOGOUT' | 'PASSWORD_CHANGE' | 'CUSTOMER_REGISTRATION' | 'INQUIRY_SUBMITTED' | 'ORDER_PLACED' | 'ADMIN_ACTION' | 'WON_DECISION' | 'PI_CREATED' | 'PI_VERIFIED' | 'PI_SHARED' | 'STAGE_UPDATE' | 'BILLING_COMPLETED' | 'BILLING_EDITED' | 'REQUEST_CREATED' | 'REQUEST_APPROVED' | 'REQUEST_REJECTED',
+  role: string,
+  action: string,
   details: string,
   ip = '127.0.0.1'
 ) {
@@ -1213,7 +1214,7 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
 export interface AuthSession {
   token: string;
   userId: string;
-  role: MemberRole | 'customer' | 'admin';
+  role: string;
   name: string;
   identifier: string;
   createdAt: number;
@@ -1299,7 +1300,7 @@ export function generateSecureToken(prefix = 'token'): string {
   return `${prefix}-${crypto.randomBytes(16).toString('hex')}-${Date.now()}`;
 }
 
-export function registerSession(token: string, userId: string, role: MemberRole | 'customer' | 'admin', name: string, identifier: string): AuthSession {
+export function registerSession(token: string, userId: string, role: string, name: string, identifier: string): AuthSession {
   const session: AuthSession = {
     token,
     userId,
@@ -1449,7 +1450,7 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
   next();
 }
 
-export function requireRoles(...roles: (MemberRole | 'customer' | 'admin' | 'ADMIN')[]) {
+export function requireRoles(...roles: string[]) {
   return (req: Request, res: Response, next: () => void) => {
     const user = (req as any).user;
     if (!user) {
@@ -5876,7 +5877,7 @@ export function createCrmRouter(
   });
 
   // Admin Delete Order
-  router.delete('/orders/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+  router.delete('/orders/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
 
@@ -5889,6 +5890,7 @@ export function createCrmRouter(
     // Keep a durable tombstone: deleting only from the in-memory snapshot lets
     // an older relational orders row win again during the next MySQL hydrate.
     db.deletedOrderIds = addDeletedRecordIds(db.deletedOrderIds, [String(deleted.id)]);
+    void deleteOrderFromMySQL(deleted.id);
     logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Order #${deleted.masterOrderId || deleted.id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
     saveDatabase(db);
     return res.json({ success: true, message: `Order #${deleted.masterOrderId || deleted.id} deleted successfully.` });
