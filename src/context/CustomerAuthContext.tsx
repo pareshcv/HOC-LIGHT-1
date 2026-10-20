@@ -287,7 +287,6 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       localStorage.removeItem('hoc_rep_user');
       localStorage.removeItem('hoc_admin_token');
       localStorage.removeItem('hoc_admin_user');
-      localStorage.removeItem('hoc_admin_custom_password');
       localStorage.removeItem('hoc_member_token');
       localStorage.removeItem('hoc_member_user');
       localStorage.removeItem('hoc_member_role');
@@ -342,7 +341,6 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       localStorage.removeItem('hoc_customer_rep');
       localStorage.removeItem('hoc_admin_token');
       localStorage.removeItem('hoc_admin_user');
-      localStorage.removeItem('hoc_admin_custom_password');
       localStorage.removeItem('hoc_member_token');
       localStorage.removeItem('hoc_member_user');
       localStorage.removeItem('hoc_member_role');
@@ -398,7 +396,6 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       localStorage.removeItem('hoc_rep_user');
       localStorage.removeItem('hoc_admin_token');
       localStorage.removeItem('hoc_admin_user');
-      localStorage.removeItem('hoc_admin_custom_password');
       localStorage.removeItem('hoc_member_token');
       localStorage.removeItem('hoc_member_user');
       localStorage.removeItem('hoc_member_role');
@@ -682,7 +679,6 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
 
     localStorage.removeItem('hoc_admin_token');
     localStorage.removeItem('hoc_admin_user');
-    localStorage.removeItem('hoc_admin_custom_password');
 
     localStorage.removeItem('hoc_member_token');
     localStorage.removeItem('hoc_member_user');

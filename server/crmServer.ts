@@ -42,6 +42,28 @@ import { normalizeOrderSuggestionType } from './orderItemSuggestionUtils';
 import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { sanitizeCustomerOrderNestedFinancials } from './customerOrderSanitizer';
+import {
+  hashPassword,
+  verifyPassword,
+  needsRehash,
+  encryptPasswordForReveal,
+  decryptPasswordForReveal,
+  normalizeMobileDigits,
+  resolveLinkedRecords,
+  getAuthoritativeRecord,
+  applyCredentialUpdate,
+  getRevealedPassword,
+  authenticateCredential
+} from './credentialService';
+export {
+  hashPassword,
+  verifyPassword,
+  encryptPasswordForReveal,
+  decryptPasswordForReveal,
+  applyCredentialUpdate,
+  getRevealedPassword,
+  authenticateCredential
+};
 
 export interface AppNotificationRecord {
   id: string;
@@ -109,7 +131,7 @@ export interface ExtendedDatabase {
 }
 
 // Seed default active sales representatives if none exist
-export const defaultSalesReps: (SalesRepresentative & { plainPassword?: string })[] = [
+export const defaultSalesReps: (SalesRepresentative & { encryptedPassword?: string; passwordVersion?: number })[] = [
   {
     id: 'rep-1',
     name: 'Paresh V (Head of Sales)',
@@ -120,6 +142,8 @@ export const defaultSalesReps: (SalesRepresentative & { plainPassword?: string }
     city: 'Surat',
     status: 'active',
     passwordHash: hashPassword('pcv770'),
+    encryptedPassword: encryptPasswordForReveal('pcv770'),
+    passwordVersion: 1,
     monthlyTarget: 20,
     createdAt: new Date().toISOString()
   },
@@ -133,6 +157,8 @@ export const defaultSalesReps: (SalesRepresentative & { plainPassword?: string }
     city: 'Surat',
     status: 'active',
     passwordHash: hashPassword('dishant123'),
+    encryptedPassword: encryptPasswordForReveal('dishant123'),
+    passwordVersion: 1,
     monthlyTarget: 100,
     createdAt: new Date().toISOString()
   },
@@ -146,6 +172,8 @@ export const defaultSalesReps: (SalesRepresentative & { plainPassword?: string }
     city: 'surat',
     status: 'active',
     passwordHash: hashPassword('piyush123'),
+    encryptedPassword: encryptPasswordForReveal('piyush123'),
+    passwordVersion: 1,
     monthlyTarget: 30,
     createdAt: new Date().toISOString()
   },
@@ -159,17 +187,15 @@ export const defaultSalesReps: (SalesRepresentative & { plainPassword?: string }
     city: 'surat',
     status: 'active',
     passwordHash: hashPassword('supriya123'),
+    encryptedPassword: encryptPasswordForReveal('supriya123'),
+    passwordVersion: 1,
     monthlyTarget: 30,
     createdAt: new Date().toISOString()
   }
 ];
 
-export function hashPassword(password: string): string {
-  return crypto.createHash('sha256').update(password + '_hoc_secure_salt_2026').digest('hex');
-}
-
 // Default Enterprise Member Accounts (Supporting automatic role detection from Member ID)
-export const defaultMembers: MemberUser[] = [
+export const defaultMembers: (MemberUser & { encryptedPassword?: string; passwordVersion?: number })[] = [
   {
     id: 'member-admin-1',
     memberId: 'admin',
@@ -180,7 +206,8 @@ export const defaultMembers: MemberUser[] = [
     department: 'Executive Administration',
     status: 'active',
     passwordHash: hashPassword('admin123'),
-    plainPassword: 'admin123',
+    encryptedPassword: encryptPasswordForReveal('admin123'),
+    passwordVersion: 1,
     canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   },
@@ -194,7 +221,8 @@ export const defaultMembers: MemberUser[] = [
     department: 'Sales & Business Development',
     status: 'active',
     passwordHash: hashPassword('pcv770'),
-    plainPassword: 'pcv770',
+    encryptedPassword: encryptPasswordForReveal('pcv770'),
+    passwordVersion: 1,
     canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   },
@@ -208,7 +236,8 @@ export const defaultMembers: MemberUser[] = [
     department: 'Sales & Distribution',
     status: 'active',
     passwordHash: hashPassword('dishant123'),
-    plainPassword: 'dishant123',
+    encryptedPassword: encryptPasswordForReveal('dishant123'),
+    passwordVersion: 1,
     canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   },
@@ -222,7 +251,8 @@ export const defaultMembers: MemberUser[] = [
     department: 'Project Sales',
     status: 'active',
     passwordHash: hashPassword('piyush123'),
-    plainPassword: 'piyush123',
+    encryptedPassword: encryptPasswordForReveal('piyush123'),
+    passwordVersion: 1,
     canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   },
@@ -236,7 +266,8 @@ export const defaultMembers: MemberUser[] = [
     department: 'Inside Sales',
     status: 'active',
     passwordHash: hashPassword('supriya123'),
-    plainPassword: 'supriya123',
+    encryptedPassword: encryptPasswordForReveal('supriya123'),
+    passwordVersion: 1,
     canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   },
@@ -250,7 +281,8 @@ export const defaultMembers: MemberUser[] = [
     department: 'Factory Operations & Assembly',
     status: 'active',
     passwordHash: hashPassword('factory123'),
-    plainPassword: 'factory123',
+    encryptedPassword: encryptPasswordForReveal('factory123'),
+    passwordVersion: 1,
     canViewOrderHistoryTimeline: false,
     createdAt: new Date().toISOString()
   },
@@ -264,7 +296,8 @@ export const defaultMembers: MemberUser[] = [
     department: 'Warehouse & SKD Inventory',
     status: 'active',
     passwordHash: hashPassword('store123'),
-    plainPassword: 'store123',
+    encryptedPassword: encryptPasswordForReveal('store123'),
+    passwordVersion: 1,
     canViewOrderHistoryTimeline: false,
     createdAt: new Date().toISOString()
   },
@@ -278,7 +311,8 @@ export const defaultMembers: MemberUser[] = [
     department: 'Manufacturing & QC Line',
     status: 'active',
     passwordHash: hashPassword('prod123'),
-    plainPassword: 'prod123',
+    encryptedPassword: encryptPasswordForReveal('prod123'),
+    passwordVersion: 1,
     canViewOrderHistoryTimeline: false,
     createdAt: new Date().toISOString()
   },
@@ -292,7 +326,8 @@ export const defaultMembers: MemberUser[] = [
     department: 'Finance, PI & Commercial Billing',
     status: 'active',
     passwordHash: hashPassword('account123'),
-    plainPassword: 'account123',
+    encryptedPassword: encryptPasswordForReveal('account123'),
+    passwordVersion: 1,
     canViewOrderHistoryTimeline: true,
     createdAt: new Date().toISOString()
   }
@@ -905,7 +940,7 @@ function findMemberForSalesRep(db: any, rep: any): any | undefined {
   return (db.members || []).find((member: any) => ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(member.role) && (
     member.id === repId || member.id === `member-${repId}` ||
     (repEmployeeId && String(member.memberId || '').trim().toLowerCase() === repEmployeeId) ||
-    (repMobile && normalizeMobile(String(member.mobile || '')) === repMobile)
+    (repMobile && repMobile.length === 10 && normalizeMobile(String(member.mobile || '')) === repMobile)
   ));
 }
 
@@ -916,7 +951,7 @@ function findSalesRepForMember(db: any, member: any): any | undefined {
   return (db.salesReps || []).find((rep: any) => (
     rep.id === memberId || rep.id === memberId.replace(/^member-/, '') ||
     (employeeId && String(rep.employeeId || '').trim().toLowerCase() === employeeId) ||
-    (mobile && normalizeMobile(String(rep.mobile || '')) === mobile)
+    (mobile && mobile.length === 10 && normalizeMobile(String(rep.mobile || '')) === mobile)
   ));
 }
 
@@ -1040,65 +1075,104 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
     };
   }
 
-  // Security Hardening: Password auto-hashing & syncing
-  const migratePass = (obj: any, fallback: string, keepPlain = false) => {
-    if (!obj.passwordHash || obj.passwordHash.length < 32) {
-      if (obj.plainPassword) {
-        obj.passwordHash = hashPassword(obj.plainPassword);
-      } else {
-        obj.passwordHash = hashPassword(fallback);
-        if (keepPlain) {
-          obj.plainPassword = fallback;
+  // Security Hardening: Canonicalize credentials on startup without restoring stale defaults
+  const canonicalizeCredential = (obj: any) => {
+    if (!obj) return;
+    if (obj.plainPassword || obj.password) {
+      const raw = String(obj.plainPassword || obj.password).trim();
+      if (raw) {
+        if (!obj.encryptedPassword) {
+          obj.encryptedPassword = encryptPasswordForReveal(raw);
+        }
+        if (!obj.passwordHash || needsRehash(obj.passwordHash)) {
+          obj.passwordHash = hashPassword(raw);
         }
       }
+      delete obj.plainPassword;
+      delete obj.password;
+    }
+    if (!obj.passwordVersion) {
+      obj.passwordVersion = 1;
     }
   };
 
-
+  const mainAdminMember = (db.members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
+  if (mainAdminMember) canonicalizeCredential(mainAdminMember);
 
   if (!db.admin) {
-    db.admin = {
-      email: 'lactoenterprise2016@gmail.com',
-      passwordHash: hashPassword('admin123'),
-      mobile: '6356771469'
-    };
-  } else {
-    if (!db.admin.passwordHash || db.admin.passwordHash.length < 32) {
-      db.admin.passwordHash = hashPassword(db.admin.passwordHash || 'admin123');
+    if (mainAdminMember && mainAdminMember.passwordHash) {
+      db.admin = {
+        email: mainAdminMember.email || 'lactoenterprise2016@gmail.com',
+        mobile: mainAdminMember.mobile || '6356771469',
+        passwordHash: mainAdminMember.passwordHash,
+        encryptedPassword: mainAdminMember.encryptedPassword,
+        passwordVersion: mainAdminMember.passwordVersion || 1,
+        passwordUpdatedAt: mainAdminMember.passwordUpdatedAt
+      };
+    } else {
+      db.admin = {
+        email: 'lactoenterprise2016@gmail.com',
+        passwordHash: hashPassword('admin123'),
+        encryptedPassword: encryptPasswordForReveal('admin123'),
+        passwordVersion: 1,
+        mobile: '6356771469'
+      };
     }
+  } else {
+    canonicalizeCredential(db.admin);
   }
 
-  // Ensure Main Admin in db.members and db.admin stay perfectly synchronized
-  const mainAdminMember = (db.members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
-  if (mainAdminMember) {
-    if (db.admin.passwordHash && db.admin.passwordHash !== mainAdminMember.passwordHash) {
+  // Ensure Main Admin in db.members and db.admin stay synchronized with the HIGHEST version
+  if (mainAdminMember && db.admin) {
+    const adminVer = Number(db.admin.passwordVersion) || 0;
+    const memberVer = Number(mainAdminMember.passwordVersion) || 0;
+    const adminTime = db.admin.passwordUpdatedAt ? new Date(db.admin.passwordUpdatedAt).getTime() : 0;
+    const memberTime = mainAdminMember.passwordUpdatedAt ? new Date(mainAdminMember.passwordUpdatedAt).getTime() : 0;
+
+    if (adminVer > memberVer || (adminVer === memberVer && adminTime > memberTime)) {
       mainAdminMember.passwordHash = db.admin.passwordHash;
-      if (mainAdminMember.plainPassword && hashPassword(mainAdminMember.plainPassword) !== db.admin.passwordHash) {
-        delete mainAdminMember.plainPassword;
-      }
-    } else if (mainAdminMember.passwordHash && !db.admin.passwordHash) {
+      mainAdminMember.encryptedPassword = db.admin.encryptedPassword;
+      mainAdminMember.passwordVersion = adminVer;
+      mainAdminMember.passwordUpdatedAt = db.admin.passwordUpdatedAt;
+    } else if (memberVer > adminVer || (memberVer === adminVer && memberTime > adminTime)) {
       db.admin.passwordHash = mainAdminMember.passwordHash;
+      db.admin.encryptedPassword = mainAdminMember.encryptedPassword;
+      db.admin.passwordVersion = memberVer;
+      db.admin.passwordUpdatedAt = mainAdminMember.passwordUpdatedAt;
     }
     if (mainAdminMember.memberId) {
       (db.admin as any).username = mainAdminMember.memberId;
     }
   }
 
-  (db.members || []).forEach((m: any) => {
-    migratePass(m, m.role === 'MAIN_ADMIN' ? 'admin123' : 'member123', false);
-  });
+  (db.members || []).forEach((m: any) => canonicalizeCredential(m));
   (db.salesReps || []).forEach((r: any) => {
-    migratePass(r, 'rep123', false);
+    canonicalizeCredential(r);
+    const linkedM = findMemberForSalesRep(db, r);
+    if (linkedM) {
+      canonicalizeCredential(linkedM);
+      const rVer = Number(r.passwordVersion) || 0;
+      const mVer = Number(linkedM.passwordVersion) || 0;
+      const rTime = r.passwordUpdatedAt ? new Date(r.passwordUpdatedAt).getTime() : 0;
+      const mTime = linkedM.passwordUpdatedAt ? new Date(linkedM.passwordUpdatedAt).getTime() : 0;
+      if (rVer > mVer || (rVer === mVer && rTime > mTime)) {
+        linkedM.passwordHash = r.passwordHash;
+        linkedM.encryptedPassword = r.encryptedPassword;
+        linkedM.passwordVersion = rVer;
+        linkedM.passwordUpdatedAt = r.passwordUpdatedAt;
+      } else if (mVer > rVer || (mVer === rVer && mTime > rTime)) {
+        r.passwordHash = linkedM.passwordHash;
+        r.encryptedPassword = linkedM.encryptedPassword;
+        r.passwordVersion = mVer;
+        r.passwordUpdatedAt = linkedM.passwordUpdatedAt;
+      }
+    }
     if (r.monthlyInquiryTarget === undefined) r.monthlyInquiryTarget = 50;
     if (r.monthlyOrderTarget === undefined) r.monthlyOrderTarget = 20;
     if (r.monthlyAmountTarget === undefined) r.monthlyAmountTarget = 500000;
   });
   
-  (db.customers || []).forEach((c: any) => {
-    const isTest = c.id && c.id.startsWith('test_');
-    const fallback = isTest ? c.username : (c.mobile || 'customer123');
-    migratePass(c, fallback, false);
-  });
+  (db.customers || []).forEach((c: any) => canonicalizeCredential(c));
 
   // Seed default test customers if not explicitly deleted
   if (!db._testAccountsExplicitlyDeleted) {
@@ -1199,91 +1273,86 @@ export function revokeStaffSessions() {
 export function revokeSessionsForUser(userId: string) {
   if (!userId) return;
   const cleanId = String(userId).trim().toLowerCase();
+  const cleanBase = cleanId.replace(/^member-/, '');
   for (const [token, session] of activeSessions) {
     const sUserId = String(session.userId || '').trim().toLowerCase();
     const sIdClean = sUserId.replace(/^member-/, '');
-    const cleanIdBase = cleanId.replace(/^member-/, '');
     const sIdentifier = String(session.identifier || '').trim().toLowerCase();
-    if (sUserId === cleanId || sIdClean === cleanIdBase || sIdentifier === cleanId || sIdentifier === cleanIdBase) {
+    const sIdentClean = sIdentifier.replace(/^member-/, '');
+    if (
+      sUserId === cleanId || sUserId === cleanBase ||
+      sIdClean === cleanId || sIdClean === cleanBase ||
+      sIdentifier === cleanId || sIdentifier === cleanBase ||
+      sIdentClean === cleanId || sIdentClean === cleanBase
+    ) {
       activeSessions.delete(token);
     }
   }
   saveSessionsToDisk();
 }
 
-export function updatePasswordForUserAndLinkedAccounts(db: any, newHash: string, mobile?: string, email?: string, userId?: string, username?: string) {
-  const cleanMobile = mobile ? normalizeMobile(mobile) : '';
-  const cleanEmail = email ? email.trim().toLowerCase() : '';
-  const cleanUserId = userId ? String(userId).trim().toLowerCase() : '';
-  const cleanUsername = username ? username.trim().toLowerCase() : '';
-
-  if (Array.isArray(db.members)) {
-    for (const m of db.members) {
-      const mId = String(m.id || '').toLowerCase();
-      const mMobile = m.mobile ? normalizeMobile(m.mobile) : '';
-      const mEmail = m.email ? String(m.email).trim().toLowerCase() : '';
-      const mUser = m.memberId ? String(m.memberId).trim().toLowerCase() : '';
-      if (
-        (cleanUserId && (mId === cleanUserId || mId === `member-${cleanUserId}` || mUser === cleanUserId)) ||
-        (cleanMobile && cleanMobile.length === 10 && mMobile === cleanMobile) ||
-        (cleanEmail && mEmail === cleanEmail) ||
-        (cleanUsername && mUser === cleanUsername)
-      ) {
-        m.passwordHash = newHash;
-        delete m.plainPassword;
-      }
+export function revokeSessionsForRole(roles: string[]) {
+  const roleSet = new Set(roles.map(r => r.toUpperCase()));
+  for (const [token, session] of activeSessions) {
+    if (roleSet.has(String(session.role || '').toUpperCase())) {
+      activeSessions.delete(token);
     }
   }
+  saveSessionsToDisk();
+}
 
-  if (Array.isArray(db.salesReps)) {
-    for (const r of db.salesReps) {
-      const rId = String(r.id || '').toLowerCase();
-      const rMobile = r.mobile ? normalizeMobile(r.mobile) : '';
-      const rEmail = r.email ? String(r.email).trim().toLowerCase() : '';
-      const rEmp = r.employeeId ? String(r.employeeId).trim().toLowerCase() : '';
-      const rUser = (r as any).username ? String((r as any).username).trim().toLowerCase() : '';
-      if (
-        (cleanUserId && (rId === cleanUserId || rId === cleanUserId.replace('member-', '') || rEmp === cleanUserId)) ||
-        (cleanMobile && cleanMobile.length === 10 && rMobile === cleanMobile) ||
-        (cleanEmail && rEmail === cleanEmail) ||
-        (cleanUsername && (rEmp === cleanUsername || rUser === cleanUsername))
-      ) {
-        r.passwordHash = newHash;
-        delete r.plainPassword;
-      }
-    }
+export function revokeAllSessionsForAccount(db: any, target: {
+  role?: string;
+  id?: string;
+  memberId?: string;
+  mobile?: string;
+  email?: string;
+}) {
+  const linked = resolveLinkedRecords(db, target);
+  const idsToRevoke = new Set<string>();
+
+  if (target.id) idsToRevoke.add(String(target.id));
+  if (target.memberId) idsToRevoke.add(String(target.memberId));
+  if (target.mobile) idsToRevoke.add(String(target.mobile));
+  if (target.email) idsToRevoke.add(String(target.email));
+
+  if (linked.adminRecord) {
+    idsToRevoke.add('admin');
+    idsToRevoke.add('member-admin-1');
+    revokeSessionsForRole(['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN']);
+  }
+  if (linked.memberRecord) {
+    if (linked.memberRecord.id) idsToRevoke.add(String(linked.memberRecord.id));
+    if (linked.memberRecord.memberId) idsToRevoke.add(String(linked.memberRecord.memberId));
+    if (linked.memberRecord.mobile) idsToRevoke.add(String(linked.memberRecord.mobile));
+    if (linked.memberRecord.email) idsToRevoke.add(String(linked.memberRecord.email));
+  }
+  if (linked.salesRepRecord) {
+    if (linked.salesRepRecord.id) idsToRevoke.add(String(linked.salesRepRecord.id));
+    if (linked.salesRepRecord.employeeId) idsToRevoke.add(String(linked.salesRepRecord.employeeId));
+    if (linked.salesRepRecord.mobile) idsToRevoke.add(String(linked.salesRepRecord.mobile));
+    if (linked.salesRepRecord.email) idsToRevoke.add(String(linked.salesRepRecord.email));
+  }
+  if (linked.customerRecord) {
+    if (linked.customerRecord.id) idsToRevoke.add(String(linked.customerRecord.id));
+    if (linked.customerRecord.username) idsToRevoke.add(String(linked.customerRecord.username));
+    if (linked.customerRecord.mobile) idsToRevoke.add(String(linked.customerRecord.mobile));
+    if (linked.customerRecord.email) idsToRevoke.add(String(linked.customerRecord.email));
   }
 
-  if (Array.isArray(db.customers)) {
-    for (const c of db.customers) {
-      const cId = String(c.id || '').toLowerCase();
-      const cMobile = c.mobile ? normalizeMobile(c.mobile) : '';
-      const cEmail = c.email ? String(c.email).trim().toLowerCase() : '';
-      const cUser = c.username ? String(c.username).trim().toLowerCase() : '';
-      if (
-        (cleanUserId && cId === cleanUserId) ||
-        (cleanMobile && cleanMobile.length === 10 && cMobile === cleanMobile) ||
-        (cleanEmail && cEmail === cleanEmail) ||
-        (cleanUsername && cUser === cleanUsername)
-      ) {
-        c.passwordHash = newHash;
-        delete c.plainPassword;
-      }
-    }
+  for (const id of idsToRevoke) {
+    revokeSessionsForUser(id);
   }
+}
 
-  if (db.admin) {
-    const adminEmail = String(db.admin.email || '').trim().toLowerCase();
-    const adminMobile = db.admin.mobile ? normalizeMobile(db.admin.mobile) : '';
-    if (
-      cleanUserId === 'admin' ||
-      (cleanEmail && adminEmail === cleanEmail) ||
-      (cleanMobile && cleanMobile.length === 10 && adminMobile === cleanMobile)
-    ) {
-      db.admin.passwordHash = newHash;
-      delete (db.admin as any).plainPassword;
-    }
-  }
+export function updatePasswordForUserAndLinkedAccounts(db: any, newPasswordOrHash: string, mobile?: string, email?: string, userId?: string, username?: string) {
+  return applyCredentialUpdate(db, {
+    id: userId,
+    memberId: username,
+    mobile,
+    email,
+    newPassword: newPasswordOrHash
+  });
 }
 
 export function globalAccessLockDurationMs(hours: number): number | null {
@@ -1407,50 +1476,6 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
 
   if (token && activeSessions.has(token)) {
     userPayload = activeSessions.get(token);
-  } else if (token && process.env.NODE_ENV === 'test' && (token === 'admin_master_session' || token.startsWith('cust-token-') || token.startsWith('member-token-') || token.startsWith('member-rep-token-') || token.startsWith('rep-token-') || token === 'hoc-admin-auth-token-valid')) {
-    // Preserve backward compatibility for test runner suite only
-    if (token === 'admin_master_session' || token === 'hoc-admin-auth-token-valid') {
-      userPayload = {
-        token,
-        userId: 'member-admin-1',
-        role: 'MAIN_ADMIN',
-        name: 'Main Administrator',
-        identifier: 'admin'
-      };
-    } else if (token.startsWith('cust-token-')) {
-      const parts = token.split('-');
-      const customerId = parts.slice(2, parts.length - 1).join('-') || parts[2];
-      userPayload = {
-        token,
-        userId: customerId,
-        role: 'customer',
-        name: 'Customer',
-        identifier: customerId
-      };
-    } else if (token.startsWith('member-rep-token-') || token.startsWith('rep-token-')) {
-      const parts = token.split('-');
-      const repId = parts.slice(parts[1] === 'rep' ? 2 : 3, parts.length - 1).join('-') || parts[2] || parts[3];
-      userPayload = {
-        token,
-        userId: repId,
-        role: 'SALES_REPRESENTATIVE',
-        name: 'Sales Rep',
-        identifier: repId
-      };
-    } else if (token.startsWith('member-token-')) {
-      const parts = token.split('-');
-      const memberId = parts.slice(2, parts.length - 1).join('-') || parts[2];
-      const getDb = globalGetDatabase;
-      const db = getDb ? ensureCrmDataInitialized(getDb()) : null;
-      const foundMember = db?.members?.find((m: any) => m.id === memberId || m.memberId === memberId || m.id === `member-${memberId}`);
-      userPayload = {
-        token,
-        userId: foundMember?.id || memberId,
-        role: foundMember?.role || 'FACTORY_MANAGER',
-        name: foundMember?.name || 'Staff Member',
-        identifier: foundMember?.memberId || memberId
-      };
-    }
   }
 
   // Resolve identity first; a staff token cannot bypass the lock using a customer query role.
@@ -1837,11 +1862,42 @@ export function createCrmRouter(
         monthlyOrderTarget: member?.monthlyOrderTarget ?? r.monthlyOrderTarget ?? 20,
         monthlyAmountTarget: member?.monthlyAmountTarget ?? r.monthlyAmountTarget ?? 500000,
         role: member?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE',
-        ...(isAdmin && forAdmin ? { plainPassword: r.plainPassword || 'rep123' } : {}),
         createdAt: r.createdAt,
       });
     });
     return res.json(sanitized);
+  });
+
+  // Dedicated Server-Authorized Password Reveal for Sales Representative (MAIN_ADMIN / ADMIN Only)
+  router.get('/sales-reps/:id/reveal-password', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const authUser = (req as any).user;
+
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
+    const result = getRevealedPassword(db, { id, role: 'SALES_REPRESENTATIVE' });
+
+    logAudit(
+      db,
+      authUser?.name || 'Administrator',
+      'super_admin',
+      'SECURITY_AUDIT',
+      `Admin revealed password for sales representative ${id} (Available: ${result.isAvailable})`,
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      isAvailable: result.isAvailable,
+      password: result.password,
+      message: result.message,
+      version: result.version,
+      updatedAt: result.updatedAt
+    });
   });
 
   // Admin: Create Sales Representative
@@ -1886,8 +1942,12 @@ export function createCrmRouter(
     const cleanWhatsApp = String(whatsappNumber).replace(/[^0-9]/g, '');
     const finalWhatsApp = cleanWhatsApp.startsWith('91') ? cleanWhatsApp : `91${cleanWhatsApp}`;
 
-    const rawPassword = password || 'rep123';
-    const newRep: SalesRepresentative = {
+    const rawPassword = String(password || '').trim() || generateOtp(8);
+    const newHash = hashPassword(rawPassword);
+    const encryptedPass = encryptPasswordForReveal(rawPassword);
+    const nowIso = new Date().toISOString();
+
+    const newRep: any = {
       id: `rep-${Date.now()}`,
       name: String(name).trim(),
       employeeId: cleanEmpId,
@@ -1896,8 +1956,10 @@ export function createCrmRouter(
       email: String(email).trim().toLowerCase(),
       city: String(city || 'Surat').trim(),
       status: status === 'inactive' ? 'inactive' : 'active',
-      passwordHash: hashPassword(rawPassword),
-      plainPassword: String(rawPassword).trim(),
+      passwordHash: newHash,
+      encryptedPassword: encryptedPass,
+      passwordVersion: 1,
+      passwordUpdatedAt: nowIso,
       monthlyTarget: Number(monthlyTarget) || 30,
       monthlyInquiryTarget: Number(monthlyInquiryTarget) || 50,
       monthlyOrderTarget: Number(monthlyOrderTarget) || 20,
@@ -1907,14 +1969,14 @@ export function createCrmRouter(
       canPlaceDirectFactoryOrder: Boolean(canPlaceDirectFactoryOrder),
       canPlaceCustomOrder: Boolean(canPlaceCustomOrder),
       canEditOrders: Boolean(canEditOrders),
-      createdAt: new Date().toISOString()
+      createdAt: nowIso
     };
 
     db.salesReps.push(newRep);
 
     // Sync to db.members too!
     if (!db.members) db.members = [];
-    const newMember: MemberUser = {
+    const newMember: any = {
       id: `member-${newRep.id}`,
       memberId: cleanMobile,
       name: newRep.name,
@@ -1923,21 +1985,20 @@ export function createCrmRouter(
       email: newRep.email,
       department: 'Sales & Business Development',
       status: newRep.status,
-      passwordHash: newRep.passwordHash,
-      plainPassword: newRep.plainPassword,
+      passwordHash: newHash,
+      encryptedPassword: encryptedPass,
+      passwordVersion: 1,
+      passwordUpdatedAt: nowIso,
       photoUrl: newRep.photoUrl,
       avatarUrl: newRep.avatarUrl,
       canPlaceDirectFactoryOrder: newRep.canPlaceDirectFactoryOrder,
       canPlaceCustomOrder: newRep.canPlaceCustomOrder,
       canEditOrders: newRep.canEditOrders,
-      createdAt: newRep.createdAt,
-      // Sync these target fields so they are accessible inside member object as well
-      ...({
-        monthlyTarget: newRep.monthlyTarget,
-        monthlyInquiryTarget: newRep.monthlyInquiryTarget,
-        monthlyOrderTarget: newRep.monthlyOrderTarget,
-        monthlyAmountTarget: newRep.monthlyAmountTarget
-      } as any)
+      createdAt: nowIso,
+      monthlyTarget: newRep.monthlyTarget,
+      monthlyInquiryTarget: newRep.monthlyInquiryTarget,
+      monthlyOrderTarget: newRep.monthlyOrderTarget,
+      monthlyAmountTarget: newRep.monthlyAmountTarget
     };
     db.members.push(newMember);
 
@@ -2005,9 +2066,23 @@ export function createCrmRouter(
     if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = Boolean(canPlaceDirectFactoryOrder);
     if (canPlaceCustomOrder !== undefined) rep.canPlaceCustomOrder = Boolean(canPlaceCustomOrder);
     if (canEditOrders !== undefined) rep.canEditOrders = Boolean(canEditOrders);
-    if (password) {
-      rep.passwordHash = hashPassword(password);
-      rep.plainPassword = String(password).trim();
+    if (password && String(password).trim()) {
+      const cleanPass = String(password).trim();
+      applyCredentialUpdate(db, {
+        id: rep.id,
+        role: 'SALES_REPRESENTATIVE',
+        memberId: rep.employeeId,
+        mobile: rep.mobile,
+        email: rep.email,
+        newPassword: cleanPass
+      });
+      revokeAllSessionsForAccount(db, {
+        id: rep.id,
+        role: 'SALES_REPRESENTATIVE',
+        memberId: rep.employeeId,
+        mobile: rep.mobile,
+        email: rep.email
+      });
     }
 
     db.salesReps[index] = rep;
@@ -2024,10 +2099,6 @@ export function createCrmRouter(
       if (rep.canPlaceDirectFactoryOrder !== undefined) member.canPlaceDirectFactoryOrder = rep.canPlaceDirectFactoryOrder;
       if (rep.canPlaceCustomOrder !== undefined) member.canPlaceCustomOrder = rep.canPlaceCustomOrder;
       if (rep.canEditOrders !== undefined) member.canEditOrders = rep.canEditOrders;
-      if (password) {
-        member.passwordHash = rep.passwordHash;
-        member.plainPassword = rep.plainPassword;
-      }
       // Sync target fields
       const anyMember = member as any;
       anyMember.monthlyTarget = rep.monthlyTarget;
@@ -2049,16 +2120,12 @@ export function createCrmRouter(
 
     // If deactivated, invalidate all active sessions for this rep immediately across all devices
     if (rep.status === 'inactive') {
-      for (const [tokenKey, session] of activeSessions.entries()) {
-        if (
-          session.userId === rep.id || 
-          session.userId === `member-${rep.id}` || 
-          session.identifier === rep.employeeId ||
-          (rep.mobile && session.identifier === rep.mobile)
-        ) {
-          activeSessions.delete(tokenKey);
-        }
-      }
+      revokeAllSessionsForAccount(db, {
+        id: rep.id,
+        role: 'SALES_REPRESENTATIVE',
+        memberId: rep.employeeId,
+        mobile: rep.mobile
+      });
     }
 
     logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Updated Sales Representative: ${rep.name} (${rep.employeeId})`, getClientIp(req));
@@ -2083,15 +2150,21 @@ export function createCrmRouter(
     }
 
     const trimmedPass = String(newPassword).trim();
-    rep.passwordHash = hashPassword(trimmedPass);
-    rep.plainPassword = trimmedPass;
-
-    // Sync to db.members too!
-    const member = (db.members || []).find(m => m.id === `member-${rep.id}` || m.mobile === rep.mobile);
-    if (member) {
-      member.passwordHash = rep.passwordHash;
-      member.plainPassword = trimmedPass;
-    }
+    applyCredentialUpdate(db, {
+      id: rep.id,
+      role: 'SALES_REPRESENTATIVE',
+      memberId: rep.employeeId,
+      mobile: rep.mobile,
+      email: rep.email,
+      newPassword: trimmedPass
+    });
+    revokeAllSessionsForAccount(db, {
+      id: rep.id,
+      role: 'SALES_REPRESENTATIVE',
+      memberId: rep.employeeId,
+      mobile: rep.mobile,
+      email: rep.email
+    });
     
     logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Admin reset password for Sales Representative: ${rep.name} (${rep.employeeId})`, getClientIp(req));
     saveDatabase(db);
@@ -2435,34 +2508,17 @@ export function createCrmRouter(
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    const cleanInput = String(identifier).trim();
-    const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
-    const passHash = hashPassword(password);
-
-    const customer = db.customers.find(c => {
-      const matchUsername = c.username.toLowerCase() === cleanInput.toLowerCase();
-      const matchEmail = c.email.toLowerCase() === cleanInput.toLowerCase();
-      const matchMobile = cleanDigits.length === 10 && c.mobile === cleanDigits;
-      const matchId = c.id.toLowerCase() === cleanInput.toLowerCase();
-      return matchUsername || matchEmail || matchMobile || matchId;
-    });
-
-    if (!customer) {
+    const authResult = authenticateCredential(db, identifier, password);
+    if (!authResult.success || !authResult.user || authResult.role !== 'CUSTOMER') {
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    const isCustPassValid = customer.passwordHash === passHash;
-
-    if (!isCustPassValid) {
-      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-    }
-
+    const customer = db.customers.find(c => c.id === authResult.user!.id) || authResult.user;
     if (customer.status === 'inactive') {
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
     if (!customer.isVerified) {
-      // Need OTP activation
       const otpCode = generateOtp(6);
       db.otpLogs.unshift({
         id: `otp-${Date.now()}`,
@@ -2493,13 +2549,12 @@ export function createCrmRouter(
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
     res.setHeader('Set-Cookie', `hoc_media_token=${token}; ${cookieFlags}`);
 
-    // Get assigned sales rep info
     const assignedRep = db.salesReps.find(r => 
       r.id === customer.assignedSalesRepId || 
       normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
     );
 
-    const { passwordHash: _, plainPassword: __, ...safeCustomer } = customer;
+    const { passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...safeCustomer } = customer as any;
     const safeAssignedRep = assignedRep ? {
       id: assignedRep.id,
       name: assignedRep.name,
@@ -2512,9 +2567,7 @@ export function createCrmRouter(
     return res.json({
       success: true,
       token,
-      customer: {
-        ...safeCustomer,
-      },
+      customer: safeCustomer,
       assignedRep: safeAssignedRep,
       assignedSalesRep: safeAssignedRep
     });
@@ -2586,23 +2639,21 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'New password must be at least 4 characters long.' });
     }
 
-    const customer = db.customers.find(c => c.id === customerId);
-    if (!customer) {
-      return res.status(404).json({ error: 'Customer account not found.' });
-    }
+    const linked = resolveLinkedRecords(db, { id: customerId, role: 'CUSTOMER' });
+    const authRec = getAuthoritativeRecord(linked);
 
-    const oldHash = hashPassword(oldPassword);
-    if (customer.passwordHash !== oldHash && (customer as any).plainPassword !== oldPassword) {
+    if (!authRec || !authRec.passwordHash || !verifyPassword(String(oldPassword).trim(), authRec.passwordHash)) {
       return res.status(400).json({ error: 'Current password does not match.' });
     }
 
     const finalNewPass = String(newPassword).trim();
-    const newHash = hashPassword(finalNewPass);
-    updatePasswordForUserAndLinkedAccounts(db, newHash, customer.mobile, customer.email, customer.id, customer.username);
-    logAudit(db, customer.username, 'customer', 'PASSWORD_CHANGE', `Customer changed password: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
-    revokeSessionsForUser(customer.id);
-    revokeSessionsForUser(customer.username);
+    applyCredentialUpdate(db, { id: customerId, role: 'CUSTOMER', newPassword: finalNewPass });
+    logAudit(db, authRec.username || 'Customer', 'customer', 'PASSWORD_CHANGE', `Customer changed password: ${authRec.fullName || customerId}`, getClientIp(req));
+    revokeAllSessionsForAccount(db, { id: customerId, role: 'CUSTOMER' });
     saveDatabase(db);
+
+    const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax; Secure' : 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax';
+    res.setHeader('Set-Cookie', `hoc_media_token=; ${cookieFlags}`);
 
     return res.json({
       success: true,
@@ -2623,35 +2674,22 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'New password must be at least 4 characters long.' });
     }
 
-    // Normalization! Support receiving 'member-rep-1' or 'rep-1'
-    const cleanRepId = String(repId).trim().replace('member-', '');
+    const cleanRepId = String(repId).trim().replace(/^member-/, '');
+    const linked = resolveLinkedRecords(db, { id: cleanRepId, role: 'SALES_REPRESENTATIVE' });
+    const authRec = getAuthoritativeRecord(linked);
 
-    const rep = db.salesReps.find(r => r.id === cleanRepId || r.id === repId);
-    if (!rep) {
-      return res.status(404).json({ error: 'Sales Representative account not found.' });
-    }
-
-    // Find corresponding member in members too
-    const member = (db.members || []).find(m => m.id === `member-${cleanRepId}` || m.mobile === rep.mobile);
-
-    const oldHash = hashPassword(oldPassword);
-    const isRepValid = (rep.passwordHash === oldHash) || (rep.plainPassword && rep.plainPassword === oldPassword);
-    const isMemberValid = member ? ((member.passwordHash === oldHash) || (member.plainPassword && member.plainPassword === oldPassword)) : false;
-
-    if (!isRepValid && !isMemberValid) {
+    if (!authRec || !authRec.passwordHash || !verifyPassword(String(oldPassword).trim(), authRec.passwordHash)) {
       return res.status(400).json({ error: 'Current password does not match.' });
     }
 
     const finalNewPass = String(newPassword).trim();
-    const newHash = hashPassword(finalNewPass);
-
-    updatePasswordForUserAndLinkedAccounts(db, newHash, rep.mobile, rep.email, rep.id, (rep as any).username);
-
-    logAudit(db, rep.name, 'sales_rep', 'PASSWORD_CHANGE', `Sales Rep changed own password: ${rep.name} (${rep.employeeId})`, getClientIp(req));
-    revokeSessionsForUser(rep.id);
-    if (member) revokeSessionsForUser(member.id);
-    if (rep.employeeId) revokeSessionsForUser(rep.employeeId);
+    applyCredentialUpdate(db, { id: cleanRepId, role: 'SALES_REPRESENTATIVE', newPassword: finalNewPass });
+    logAudit(db, authRec.name || 'Sales Rep', 'sales_rep', 'PASSWORD_CHANGE', `Sales Rep changed own password: ${authRec.name} (${authRec.employeeId || cleanRepId})`, getClientIp(req));
+    revokeAllSessionsForAccount(db, { id: cleanRepId, role: 'SALES_REPRESENTATIVE' });
     saveDatabase(db);
+
+    const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax; Secure' : 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax';
+    res.setHeader('Set-Cookie', `hoc_media_token=; ${cookieFlags}`);
 
     return res.json({
       success: true,
@@ -2673,112 +2711,79 @@ export function createCrmRouter(
     }
 
     const cleanMemberId = String(memberId || '').trim();
-    const cleanDigits = cleanMemberId.replace(/[^0-9]/g, '').slice(-10);
-    const oldPassTrim = String(oldPassword).trim();
-    const oldHash = hashPassword(oldPassTrim);
-    const finalNewPass = String(newPassword).trim();
-    const newHash = hashPassword(finalNewPass);
+    const linked = resolveLinkedRecords(db, {
+      id: cleanMemberId,
+      memberId: cleanMemberId,
+      mobile: cleanMemberId,
+      email: cleanMemberId
+    });
+    const authRec = getAuthoritativeRecord(linked);
 
-    // 1. Search in db.members
-    let member = (db.members || []).find((m: any) => 
-      (cleanMemberId && (
-        m.id === cleanMemberId || 
-        m.id === `member-${cleanMemberId}` ||
-        (m.memberId && m.memberId.toLowerCase() === cleanMemberId.toLowerCase()) ||
-        (m.mobile && cleanDigits.length === 10 && normalizeMobile(m.mobile) === cleanDigits)
-      ))
-    );
-
-    // 2. Search in db.salesReps
-    let salesRep = (db.salesReps || []).find((r: any) => 
-      (cleanMemberId && (
-        r.id === cleanMemberId || 
-        r.id === cleanMemberId.replace('member-', '') ||
-        (r.employeeId && r.employeeId.toUpperCase() === cleanMemberId.toUpperCase()) ||
-        (r.mobile && cleanDigits.length === 10 && normalizeMobile(r.mobile) === cleanDigits)
-      ))
-    );
-
-    // 3. Search in db.customers
-    let customer = (db.customers || []).find((c: any) => 
-      (cleanMemberId && (
-        c.id === cleanMemberId ||
-        (c.username && c.username.toLowerCase() === cleanMemberId.toLowerCase()) ||
-        (cleanDigits.length === 10 && c.mobile === cleanDigits)
-      ))
-    );
-
-    // 4. Search Admin
-    const mainAdminMember = (db.members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
-    const isAdmin = cleanMemberId.toLowerCase() === 'admin' || (member && member.role === 'MAIN_ADMIN');
-
-    // If member not uniquely identified by ID, search by matching old password across active members
-    if (!member && !salesRep && !customer && !isAdmin) {
-      member = (db.members || []).find((m: any) => m.passwordHash === oldHash || m.plainPassword === oldPassTrim);
-      salesRep = (db.salesReps || []).find((r: any) => r.passwordHash === oldHash || r.plainPassword === oldPassTrim);
-    }
-
-    if (!member && !salesRep && !customer && !isAdmin) {
-      return res.status(404).json({ error: 'User account not found or invalid session.' });
-    }
-
-    // Verify old password against database
-    let isOldPassValid = false;
-
-    if (member) {
-      if (member.passwordHash === oldHash || member.plainPassword === oldPassTrim) {
-        isOldPassValid = true;
-      }
-    }
-    if (salesRep) {
-      if (salesRep.passwordHash === oldHash || salesRep.plainPassword === oldPassTrim) {
-        isOldPassValid = true;
-      }
-    }
-    if (customer) {
-      if (customer.passwordHash === oldHash || customer.plainPassword === oldPassTrim) {
-        isOldPassValid = true;
-      }
-    }
-    if (isAdmin) {
-      if (
-        (db.admin?.passwordHash && db.admin.passwordHash === oldHash) || 
-        ((db.admin as any)?.plainPassword && (db.admin as any).plainPassword === oldPassTrim) ||
-        (mainAdminMember?.passwordHash && mainAdminMember.passwordHash === oldHash) ||
-        (mainAdminMember?.plainPassword && mainAdminMember.plainPassword === oldPassTrim) ||
-        oldPassTrim === 'admin123'
-      ) {
-        isOldPassValid = true;
-      }
-    }
-
-    if (!isOldPassValid) {
+    if (!authRec || !authRec.passwordHash || !verifyPassword(String(oldPassword).trim(), authRec.passwordHash)) {
       return res.status(400).json({ error: 'Old password is wrong.' });
     }
 
-    const targetMobile = member?.mobile || salesRep?.mobile || customer?.mobile || (isAdmin ? db.admin?.mobile : undefined);
-    const targetEmail = member?.email || salesRep?.email || customer?.email || (isAdmin ? db.admin?.email : undefined);
-    const targetId = cleanMemberId || member?.id || salesRep?.id || customer?.id;
-    const targetUser = member?.memberId || salesRep?.employeeId || customer?.username || (isAdmin ? 'admin' : undefined);
+    const finalNewPass = String(newPassword).trim();
+    applyCredentialUpdate(db, {
+      id: authRec.id,
+      role: authRec.role,
+      memberId: authRec.memberId || cleanMemberId,
+      mobile: authRec.mobile,
+      email: authRec.email,
+      newPassword: finalNewPass
+    });
 
-    updatePasswordForUserAndLinkedAccounts(db, newHash, targetMobile, targetEmail, targetId, targetUser);
-
-    logAudit(db, member?.name || salesRep?.name || customer?.fullName || 'Staff Member', 'admin', 'PASSWORD_CHANGE', `Staff member changed password in database`, getClientIp(req));
-    if (member) revokeSessionsForUser(member.id);
-    if (salesRep) revokeSessionsForUser(salesRep.id);
-    if (customer) revokeSessionsForUser(customer.id);
-    if (isAdmin) {
-      for (const [token, session] of activeSessions) {
-        if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(String(session.role).toUpperCase())) {
-          activeSessions.delete(token);
-        }
-      }
-    }
+    logAudit(db, authRec.name || 'Staff Member', 'admin', 'PASSWORD_CHANGE', `Account password changed in database: ${authRec.name || cleanMemberId}`, getClientIp(req));
+    revokeAllSessionsForAccount(db, {
+      id: authRec.id,
+      role: authRec.role,
+      memberId: authRec.memberId,
+      mobile: authRec.mobile,
+      email: authRec.email
+    });
     saveDatabase(db);
+
+    const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax; Secure' : 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax';
+    res.setHeader('Set-Cookie', `hoc_media_token=; ${cookieFlags}`);
 
     return res.json({
       success: true,
       message: 'Password changed successfully in database!'
+    });
+  });
+
+  // Admin Settings Profile / Password Update
+  router.put('/auth/profile', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { currentPassword, newPassword, email } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ success: false, error: 'Current password and new password are required.' });
+    }
+
+    if (String(newPassword).trim().length < 6) {
+      return res.status(400).json({ success: false, error: 'New password must be at least 6 characters long.' });
+    }
+
+    const linked = resolveLinkedRecords(db, { role: 'MAIN_ADMIN', email });
+    const authRec = getAuthoritativeRecord(linked) || db.admin;
+
+    if (!authRec || !authRec.passwordHash || !verifyPassword(String(currentPassword).trim(), authRec.passwordHash)) {
+      return res.status(400).json({ success: false, error: 'Current password does not match.' });
+    }
+
+    const finalNewPass = String(newPassword).trim();
+    applyCredentialUpdate(db, { role: 'MAIN_ADMIN', newPassword: finalNewPass });
+    revokeAllSessionsForAccount(db, { role: 'MAIN_ADMIN' });
+    logAudit(db, 'Super Admin', 'super_admin', 'PASSWORD_CHANGE', 'Admin updated password via Admin Settings', getClientIp(req));
+    saveDatabase(db);
+
+    const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax; Secure' : 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax';
+    res.setHeader('Set-Cookie', `hoc_media_token=; ${cookieFlags}`);
+
+    return res.json({
+      success: true,
+      message: 'Password successfully updated!'
     });
   });
 
@@ -2878,12 +2883,26 @@ export function createCrmRouter(
 
     validOtp.verified = true;
     const finalNewPass = String(newPassword).trim();
-    const newHash = hashPassword(finalNewPass);
-    updatePasswordForUserAndLinkedAccounts(db, newHash, customer.mobile, customer.email, customer.id, customer.username);
+    applyCredentialUpdate(db, {
+      id: customer.id,
+      role: 'CUSTOMER',
+      memberId: customer.username,
+      mobile: customer.mobile,
+      email: customer.email,
+      newPassword: finalNewPass
+    });
+    revokeAllSessionsForAccount(db, {
+      id: customer.id,
+      role: 'CUSTOMER',
+      memberId: customer.username,
+      mobile: customer.mobile,
+      email: customer.email
+    });
     logAudit(db, customer.username, 'customer', 'PASSWORD_CHANGE', `Customer password reset successfully: ${customer.fullName}`, getClientIp(req));
-    revokeSessionsForUser(customer.id);
-    revokeSessionsForUser(customer.username);
     saveDatabase(db);
+
+    const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax; Secure' : 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax';
+    res.setHeader('Set-Cookie', `hoc_media_token=; ${cookieFlags}`);
 
     return res.json({ success: true, message: 'Password reset successfully! You can now log in with your new password.' });
   });
@@ -2996,53 +3015,43 @@ export function createCrmRouter(
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    const cleanInput = String(identifier).trim();
-    const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
-    const passHash = hashPassword(password);
-
-    const rep = db.salesReps.find(r => {
-      const matchEmp = r.employeeId && r.employeeId.toUpperCase() === cleanInput.toUpperCase();
-      const matchEmail = r.email && r.email.toLowerCase() === cleanInput.toLowerCase();
-      const matchMobile = cleanDigits.length === 10 && normalizeMobile(r.mobile) === cleanDigits;
-      const matchId = r.id.toLowerCase() === cleanInput.toLowerCase();
-      const matchUser = (r as any).username && (r as any).username.toLowerCase() === cleanInput.toLowerCase();
-      return matchEmp || matchEmail || matchMobile || matchId || matchUser;
-    });
-
-    if (!rep) {
+    if (isGlobalAccessLockActive(db)) {
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    const isValidPass = rep.passwordHash && rep.passwordHash === passHash;
-
-    if (!isValidPass) {
+    const authResult = authenticateCredential(db, identifier, password);
+    if (!authResult.success || !authResult.user) {
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    if (rep.status === 'inactive') {
+    if (authResult.error === 'ACCOUNT_INACTIVE') {
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    const token = generateSecureToken(`rep_${rep.id}`);
-    registerSession(token, rep.id, 'SALES_REPRESENTATIVE', rep.name, rep.employeeId);
-    logAudit(db, rep.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${rep.name} (${rep.employeeId})`, getClientIp(req));
+    if (authResult.role !== 'SALES_REPRESENTATIVE' && authResult.role !== 'SALES_HEAD') {
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
+    }
+
+    const user = authResult.user;
+    const token = generateSecureToken(`rep_${user.id}`);
+    registerSession(token, user.id, authResult.role, user.name, user.employeeId || user.memberId || user.id);
+    logAudit(db, user.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${user.name} (${user.employeeId || user.id})`, getClientIp(req));
     saveDatabase(db);
 
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
     res.setHeader('Set-Cookie', `hoc_media_token=${token}; ${cookieFlags}`);
 
-    const { passwordHash: _, plainPassword: __, ...safeRep } = rep;
     return res.json({
       success: true,
       token,
-      rep: safeRep
+      rep: user
     });
   });
 
   // ==========================================
   // UNIFIED MEMBER LOGIN (Role detected automatically)
-  // Supported roles: MAIN_ADMIN, SALES_REPRESENTATIVE, FACTORY_MANAGER,
-  // STORE_KEEPER_WAREHOUSE, PRODUCTION_TEAM, ACCOUNTING
+  // Supported roles: MAIN_ADMIN, SALES_REPRESENTATIVE, SALES_HEAD, FACTORY_MANAGER,
+  // STORE_KEEPER_WAREHOUSE, PRODUCTION_TEAM, ACCOUNTING, CUSTOMER
   // ==========================================
   router.post('/auth/member-login', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -3052,233 +3061,107 @@ export function createCrmRouter(
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    const cleanId = String(identifier).trim();
-    const cleanDigits = cleanId.replace(/[^0-9]/g, '').slice(-10);
-    const passHash = hashPassword(password);
-
-    // 1. Check if identifier corresponds to Admin
-    const mainAdminMember = (db.members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
-    const adminEmail = (db.admin?.email || mainAdminMember?.email || 'lactoenterprise2016@gmail.com').toLowerCase();
-    const adminMobile = (db.admin?.mobile || mainAdminMember?.mobile || '6356771469').replace(/[^0-9]/g, '').slice(-10);
-    const adminCustomUser = (mainAdminMember?.memberId || (db.admin as any)?.username || 'admin').toLowerCase();
-
-    const isAdminIdentifier = 
-      cleanId.toLowerCase() === 'admin' ||
-      cleanId.toLowerCase() === adminCustomUser ||
-      cleanId.toLowerCase() === adminEmail ||
-      (cleanDigits.length === 10 && cleanDigits === adminMobile);
-
-    if (isAdminIdentifier) {
-      if (isGlobalAccessLockActive(db)) return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-      if (mainAdminMember?.status === 'inactive') {
-        return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-      }
-      const adminPassHash = db.admin?.passwordHash || mainAdminMember?.passwordHash;
-      const isPassValid = passHash === adminPassHash;
-
-      if (isPassValid) {
-        const token = generateSecureToken('admin');
-        registerSession(token, 'member-admin-1', 'MAIN_ADMIN', mainAdminMember?.name || 'Main Administrator', adminCustomUser);
-        logAudit(db, 'Super Admin', 'super_admin', 'LOGIN', 'Admin Member Login', getClientIp(req));
-        saveDatabase(db);
-        const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
-        res.setHeader('Set-Cookie', `hoc_media_token=${token}; ${cookieFlags}`);
-        return res.json({
-          success: true,
-          token,
-          role: 'MAIN_ADMIN',
-          member: {
-            id: mainAdminMember?.id || 'admin',
-            memberId: mainAdminMember?.memberId || adminCustomUser,
-            name: mainAdminMember?.name || 'Main Administrator',
-            role: 'MAIN_ADMIN',
-            mobile: mainAdminMember?.mobile || adminMobile,
-            email: mainAdminMember?.email || adminEmail,
-            status: 'active'
-          }
-        });
-      } else {
-        return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-      }
+    const authResult = authenticateCredential(db, identifier, password);
+    if (!authResult.success || !authResult.user) {
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    // 2. Priority Check for Sales Representative (Supports Mobile, Employee ID, Username, Email, ID)
-    const matchedRep = db.salesReps.find(r => 
-      (cleanDigits.length === 10 && normalizeMobile(r.mobile) === cleanDigits) || 
-      (r.employeeId && r.employeeId.toUpperCase() === cleanId.toUpperCase()) || 
-      (r.email && r.email.toLowerCase() === cleanId.toLowerCase()) || 
-      (r.id && r.id.toLowerCase() === cleanId.toLowerCase()) || 
-      ((r as any).username && (r as any).username.toLowerCase() === cleanId.toLowerCase())
-    );
-
-    if (matchedRep) {
-      if (isGlobalAccessLockActive(db)) return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-      const isValidPass = matchedRep.passwordHash && matchedRep.passwordHash === passHash;
-
-      if (!isValidPass) {
-        // Also check if member table has an updated password
-        const matchingMember = db.members.find((m: any) => 
-          ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(m.role) && 
-          (m.id === matchedRep.id || m.id === `member-${matchedRep.id}` || (m.mobile && normalizeMobile(m.mobile) === cleanDigits))
-        );
-        const isMemPass = matchingMember && matchingMember.passwordHash && matchingMember.passwordHash === passHash;
-        if (!isMemPass) {
-          return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-        }
-      }
-
-      if (matchedRep.status === 'inactive') {
-        return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-      }
-
-      const linkedMember = findMemberForSalesRep(db, matchedRep);
-      if (linkedMember?.status === 'inactive') {
-        return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-      }
-      const loginRole = linkedMember?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE';
-      const token = generateSecureToken(`rep_${matchedRep.id}`);
-      registerSession(token, matchedRep.id, loginRole, linkedMember?.name || matchedRep.name, linkedMember?.memberId || matchedRep.employeeId);
-      logAudit(db, linkedMember?.name || matchedRep.name, loginRole === 'SALES_HEAD' ? 'admin' : 'sales_rep', 'LOGIN', `Member Login: ${linkedMember?.name || matchedRep.name} (${loginRole})`, getClientIp(req));
-      saveDatabase(db);
-
-      const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
-      res.setHeader('Set-Cookie', `hoc_media_token=${token}; ${cookieFlags}`);
-
-      const { passwordHash: _, plainPassword: __, ...safeRep } = matchedRep;
-      return res.json({
-        success: true,
-        token,
-        role: loginRole,
-        member: {
-          id: matchedRep.id,
-          memberId: linkedMember?.memberId || matchedRep.employeeId || matchedRep.mobile,
-          name: linkedMember?.name || matchedRep.name,
-          role: loginRole,
-          mobile: linkedMember?.mobile || matchedRep.mobile,
-          email: linkedMember?.email || matchedRep.email,
-          status: linkedMember?.status || matchedRep.status,
-          monthlyTarget: linkedMember?.monthlyTarget ?? matchedRep.monthlyTarget,
-          monthlyInquiryTarget: linkedMember?.monthlyInquiryTarget ?? matchedRep.monthlyInquiryTarget,
-          monthlyOrderTarget: linkedMember?.monthlyOrderTarget ?? matchedRep.monthlyOrderTarget,
-          monthlyAmountTarget: linkedMember?.monthlyAmountTarget ?? matchedRep.monthlyAmountTarget
-        },
-        rep: safeRep
+    if (authResult.error === 'ACCOUNT_INACTIVE') {
+      return res.status(401).json({ 
+        error: 'INVALID_SESSION', 
+        message: 'Invalid Session or Account Deactivated',
+        deactivated: true
       });
     }
 
-    // 3. Check in db.members (Factory Manager, Store Keeper, Production Team, Accounting, etc.)
-    let member = db.members.find(m => 
-      m.memberId.toLowerCase() === cleanId.toLowerCase() ||
-      (m.mobile && cleanDigits.length === 10 && normalizeMobile(m.mobile) === cleanDigits) ||
-      (m.email && m.email.toLowerCase() === cleanId.toLowerCase()) ||
-      m.id.toLowerCase() === cleanId.toLowerCase()
-    );
-
-    if (!member) {
-      // 4. Check in db.customers (B2B Customers, Retailers, Dealers)
-      const customer = db.customers.find(c => {
-        const matchUsername = c.username && c.username.toLowerCase() === cleanId.toLowerCase();
-        const matchEmail = c.email && c.email.toLowerCase() === cleanId.toLowerCase();
-        const matchMobile = cleanDigits.length === 10 && c.mobile === cleanDigits;
-        const matchId = c.id && c.id.toLowerCase() === cleanId.toLowerCase();
-        return matchUsername || matchEmail || matchMobile || matchId;
-      });
-
-      if (customer) {
-        const isCustomerPassValid = customer.passwordHash === passHash;
-
-        if (!isCustomerPassValid) {
-          return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-        }
-
-        if (customer.status === 'inactive') {
-          return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-        }
-
-        customer.lastLogin = new Date().toISOString();
-        const token = generateSecureToken(`cust_${customer.id}`);
-        registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile);
-        logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
-        saveDatabase(db);
-
-        const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
-        res.setHeader('Set-Cookie', `hoc_media_token=${token}; ${cookieFlags}`);
-
-        const assignedRep = db.salesReps.find(r => r.id === customer.assignedSalesRepId) ||
-          db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)) ||
-          null;
-
-        const { passwordHash: _, plainPassword: __, ...safeCustomer } = customer;
-
-        return res.json({
-          success: true,
-          token,
-          role: 'CUSTOMER',
-          customer: safeCustomer,
-          assignedRep: assignedRep ? {
-            id: assignedRep.id,
-            name: assignedRep.name,
-            employeeId: assignedRep.employeeId,
-            mobile: assignedRep.mobile,
-            whatsappNumber: assignedRep.whatsappNumber
-          } : null,
-          member: {
-            id: customer.id,
-            memberId: customer.id,
-            name: customer.fullName || customer.shopName,
-            role: 'CUSTOMER',
-            mobile: customer.mobile,
-            email: customer.email,
-            status: customer.status
-          }
-        });
-      }
-
+    const role = authResult.role || 'MAIN_ADMIN';
+    if (isGlobalAccessLockActive(db) && role !== 'CUSTOMER') {
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    if (isGlobalAccessLockActive(db)) return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
+    const user = authResult.user;
+    const token = generateSecureToken(role === 'MAIN_ADMIN' ? 'admin' : role === 'CUSTOMER' ? `cust_${user.id}` : `member_${user.id}`);
+    registerSession(token, user.id, role, user.name, user.memberId || user.employeeId || user.username || user.id);
 
-    const isMatch = member.passwordHash && member.passwordHash === passHash;
-
-    if (!isMatch) {
-      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-    }
-
-    if (member.status === 'inactive') {
-      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-    }
-
-    // If member is a sales rep, synchronize with salesReps
-    let attachedRep: any = undefined;
-    if (member.role === 'SALES_REPRESENTATIVE' || member.role === 'SALES_HEAD') {
-      attachedRep = db.salesReps.find(r => 
-        r.id === member!.id || 
-        r.id === member!.id.replace('member-', '') ||
-        (r.mobile && normalizeMobile(r.mobile) === normalizeMobile(member!.mobile))
-      );
-    }
-
-    const token = generateSecureToken(`member_${member.id}`);
-    registerSession(token, member.id, member.role, member.name, member.memberId);
-    const auditRole = member.role === 'MAIN_ADMIN' ? 'super_admin' : (member.role === 'SALES_REPRESENTATIVE' ? 'sales_rep' : (member.role === 'FACTORY_MANAGER' ? 'factory_manager' : (member.role === 'STORE_KEEPER_WAREHOUSE' ? 'store_keeper' : 'admin')));
-    logAudit(db, member.name, auditRole as any, 'LOGIN', `Member Login: ${member.name} (${member.role})`, getClientIp(req));
+    const auditRole = role === 'MAIN_ADMIN' ? 'super_admin' : (role === 'CUSTOMER' ? 'customer' : (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD' ? 'sales_rep' : 'admin'));
+    logAudit(db, user.name, auditRole as any, 'LOGIN', `Member Login: ${user.name} (${role})`, getClientIp(req));
     saveDatabase(db);
 
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
     res.setHeader('Set-Cookie', `hoc_media_token=${token}; ${cookieFlags}`);
 
-    const { passwordHash: _, plainPassword: __, ...safeMember } = member;
-    if (attachedRep) {
-      safeMember.id = attachedRep.id;
+    if (role === 'CUSTOMER') {
+      const assignedRep = db.salesReps.find(r => r.id === user.assignedSalesRepId) ||
+        db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(user.referenceId)) ||
+        null;
+      return res.json({
+        success: true,
+        token,
+        role: 'CUSTOMER',
+        customer: user,
+        assignedRep: assignedRep ? {
+          id: assignedRep.id,
+          name: assignedRep.name,
+          employeeId: assignedRep.employeeId,
+          mobile: assignedRep.mobile,
+          whatsappNumber: assignedRep.whatsappNumber
+        } : null,
+        member: {
+          id: user.id,
+          memberId: user.id,
+          name: user.fullName || user.shopName,
+          role: 'CUSTOMER',
+          mobile: user.mobile,
+          email: user.email,
+          status: user.status
+        }
+      });
+    }
+
+    if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
+      const rep = db.salesReps.find(r => r.id === user.id || r.id === String(user.id).replace(/^member-/, ''));
+      return res.json({
+        success: true,
+        token,
+        role,
+        member: user,
+        rep: rep || user
+      });
     }
 
     return res.json({
       success: true,
       token,
-      role: member.role,
-      member: safeMember,
-      rep: attachedRep ? (({ passwordHash, ...rest }: any) => rest)(attachedRep) : undefined
+      role,
+      member: user
+    });
+  });
+
+  // Direct Admin / Generic Login alias (used by CatalogueContext)
+  router.post('/auth/login', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { identifier, email, password } = req.body;
+    const loginId = identifier || email || 'admin';
+
+    const authResult = authenticateCredential(db, loginId, password);
+    if (!authResult.success || !authResult.user) {
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
+    }
+
+    const role = authResult.role || 'MAIN_ADMIN';
+    const user = authResult.user;
+    const token = generateSecureToken(role === 'MAIN_ADMIN' ? 'admin' : `token_${user.id}`);
+    registerSession(token, user.id, role, user.name, user.memberId || user.id);
+    saveDatabase(db);
+
+    const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
+    res.setHeader('Set-Cookie', `hoc_media_token=${token}; ${cookieFlags}`);
+
+    return res.json({
+      success: true,
+      token,
+      user,
+      role
     });
   });
 
@@ -7984,10 +7867,80 @@ export function createCrmRouter(
   // ==========================================
   router.get('/members', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const safeMembers = (db.members || []).map(({ passwordHash: _, plainPassword: __, resetOtp: ___, ...m }: any) => ({
+    const safeMembers = (db.members || []).map(({ passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...m }: any) => ({
       ...m
     }));
     return res.json(safeMembers);
+  });
+
+  // Dedicated Server-Authorized Password Reveal for Staff Member (MAIN_ADMIN / ADMIN Only)
+  router.get('/members/:id/reveal-password', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const authUser = (req as any).user;
+
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
+    const result = getRevealedPassword(db, { id });
+
+    logAudit(
+      db,
+      authUser?.name || 'Administrator',
+      'super_admin',
+      'SECURITY_AUDIT',
+      `Admin revealed password for member ${id} (Available: ${result.isAvailable})`,
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      isAvailable: result.isAvailable,
+      password: result.password,
+      message: result.message,
+      version: result.version,
+      updatedAt: result.updatedAt
+    });
+  });
+
+  // Dedicated Canonical Password Reveal for Any Account (MAIN_ADMIN / ADMIN Only)
+  router.get('/admin/reveal-credential', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id, role, memberId, email, mobile } = req.query;
+    const authUser = (req as any).user;
+
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+
+    const result = getRevealedPassword(db, {
+      id: id ? String(id).trim() : undefined,
+      role: role ? String(role).trim() : undefined,
+      memberId: memberId ? String(memberId).trim() : undefined,
+      email: email ? String(email).trim() : undefined,
+      mobile: mobile ? String(mobile).trim() : undefined
+    });
+
+    logAudit(
+      db,
+      authUser?.name || 'Administrator',
+      'super_admin',
+      'SECURITY_AUDIT',
+      `Admin revealed credential for account ${id || memberId || email || 'unknown'} (Available: ${result.isAvailable})`,
+      getClientIp(req)
+    );
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      isAvailable: result.isAvailable,
+      password: result.password,
+      message: result.message,
+      version: result.version,
+      updatedAt: result.updatedAt
+    });
   });
 
   router.post('/members', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
@@ -8014,8 +7967,12 @@ export function createCrmRouter(
     const amountVal = isSalesRole ? (Number(monthlyAmountTarget) || 500000) : 0;
 
     const defaultHistoryAccess = (role === 'MAIN_ADMIN' || isSalesRole || role === 'ACCOUNTING');
+    const rawPassword = String(password).trim();
+    const newHash = hashPassword(rawPassword);
+    const encryptedPass = encryptPasswordForReveal(rawPassword);
+    const nowIso = new Date().toISOString();
 
-    const newMember: MemberUser = {
+    const newMember: any = {
       id: `member-${Date.now()}`,
       memberId: cleanMemberId,
       name: String(name).trim(),
@@ -8024,20 +7981,22 @@ export function createCrmRouter(
       email: email ? String(email).trim() : undefined,
       department: department ? String(department).trim() : undefined,
       status: 'active',
-      passwordHash: hashPassword(password),
-      plainPassword: String(password).trim(),
+      passwordHash: newHash,
+      encryptedPassword: encryptedPass,
+      passwordVersion: 1,
+      passwordUpdatedAt: nowIso,
       photoUrl: photoUrl ? String(photoUrl).trim() : undefined,
       avatarUrl: avatarUrl ? String(avatarUrl).trim() : undefined,
       canPlaceDirectFactoryOrder: Boolean(canPlaceDirectFactoryOrder),
       canPlaceCustomOrder: Boolean(canPlaceCustomOrder),
       canViewOrderHistoryTimeline: canViewOrderHistoryTimeline !== undefined ? Boolean(canViewOrderHistoryTimeline) : defaultHistoryAccess,
       canEditOrders: Boolean(canEditOrders),
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
       monthlyTarget: targetVal,
       monthlyInquiryTarget: inquiryVal,
       monthlyOrderTarget: orderVal,
       monthlyAmountTarget: amountVal
-    } as any;
+    };
 
     db.members.push(newMember);
 
@@ -8058,8 +8017,10 @@ export function createCrmRouter(
           email: newMember.email || `${cleanMemberId.toLowerCase()}@lactoenterprise.com`,
           city: 'Surat',
           status: 'active',
-          passwordHash: newMember.passwordHash,
-          plainPassword: newMember.plainPassword,
+          passwordHash: newHash,
+          encryptedPassword: encryptedPass,
+          passwordVersion: 1,
+          passwordUpdatedAt: nowIso,
           monthlyTarget: targetVal,
           monthlyInquiryTarget: inquiryVal,
           monthlyOrderTarget: orderVal,
@@ -8068,7 +8029,7 @@ export function createCrmRouter(
           avatarUrl: newMember.avatarUrl,
           canPlaceDirectFactoryOrder: newMember.canPlaceDirectFactoryOrder,
           canPlaceCustomOrder: newMember.canPlaceCustomOrder,
-          createdAt: newMember.createdAt
+          createdAt: nowIso
         };
         db.salesReps.push(newRep as any);
       }
@@ -8077,7 +8038,7 @@ export function createCrmRouter(
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Created Member: ${newMember.name} (${newMember.role})`, getClientIp(req));
     saveDatabase(db);
 
-    const { passwordHash: _, plainPassword: __, ...safeMember } = newMember;
+    const { passwordHash: _, plainPassword: __, encryptedPassword: ___, ...safeMember } = newMember;
     return res.status(201).json({ success: true, member: safeMember });
   });
 
@@ -8841,7 +8802,7 @@ export function createCrmRouter(
   // 12. ADMIN SECURITY: MANDATORY OTP PASSWORD RESET
   // ==========================================
 
-  router.post('/auth/admin/request-otp', (req: Request, res: Response) => {
+  router.post(['/auth/admin/request-otp', '/auth/request-otp'], (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { identifier } = req.body;
 
@@ -8902,7 +8863,7 @@ export function createCrmRouter(
     });
   });
 
-  router.post('/auth/admin/verify-otp-reset', (req: Request, res: Response) => {
+  router.post(['/auth/admin/verify-otp-reset', '/auth/verify-otp-reset'], (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { otp, newPassword } = req.body;
 
@@ -8922,11 +8883,17 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
     }
 
-    db.admin.passwordHash = newPassword;
+    // Invalidate OTP immediately to prevent reuse (single-use token)
     delete db.admin.resetOtp;
 
+    const finalNewPass = String(newPassword).trim();
+    applyCredentialUpdate(db, { role: 'MAIN_ADMIN', newPassword: finalNewPass });
+    revokeAllSessionsForAccount(db, { role: 'MAIN_ADMIN' });
     logAudit(db, 'Super Admin', 'super_admin', 'PASSWORD_CHANGE', 'Admin successfully changed password via verified OTP', getClientIp(req));
     saveDatabase(db);
+
+    const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax; Secure' : 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax';
+    res.setHeader('Set-Cookie', `hoc_media_token=; ${cookieFlags}`);
 
     return res.json({
       success: true,
@@ -8970,15 +8937,9 @@ export function createCrmRouter(
       if (!currentPassword) {
         return res.status(400).json({ error: 'Current password is required to update Main Admin username or password.' });
       }
-      const hashedCurrent = hashPassword(String(currentPassword).trim());
-      const isCurrentValid = 
-        hashedCurrent === member.passwordHash ||
-        hashedCurrent === db.admin.passwordHash ||
-        String(currentPassword).trim() === member.passwordHash ||
-        String(currentPassword).trim() === db.admin.passwordHash ||
-        (member.plainPassword && String(currentPassword).trim() === member.plainPassword);
-
-      if (!isCurrentValid) {
+      const linked = resolveLinkedRecords(db, { role: 'MAIN_ADMIN' });
+      const authRec = getAuthoritativeRecord(linked) || db.admin || member;
+      if (!authRec || !authRec.passwordHash || !verifyPassword(String(currentPassword).trim(), authRec.passwordHash)) {
         return res.status(400).json({ error: 'Incorrect current password. Verification failed.' });
       }
     }
@@ -9005,14 +8966,21 @@ export function createCrmRouter(
       if (cleanPass.length < 4) {
         return res.status(400).json({ error: 'New password must be at least 4 characters.' });
       }
-      const newHash = hashPassword(cleanPass);
-      member.passwordHash = newHash;
-      member.plainPassword = cleanPass;
-
-      if (isMainAdmin) {
-        if (!db.admin) db.admin = {} as any;
-        db.admin.passwordHash = newHash;
-      }
+      applyCredentialUpdate(db, {
+        id: member.id,
+        role: member.role,
+        memberId: member.memberId,
+        mobile: member.mobile,
+        email: member.email,
+        newPassword: cleanPass
+      });
+      revokeAllSessionsForAccount(db, {
+        id: member.id,
+        role: member.role,
+        memberId: member.memberId,
+        mobile: member.mobile,
+        email: member.email
+      });
     }
 
     if (name) member.name = String(name).trim();
@@ -9066,10 +9034,6 @@ export function createCrmRouter(
       if (email !== undefined) rep.email = member.email || '';
       rep.status = member.status || rep.status;
       syncSalesRepNameReferences(db, rep);
-      if (targetPass && String(targetPass).trim()) {
-        rep.passwordHash = member.passwordHash;
-        rep.plainPassword = member.plainPassword;
-      }
       if (req.body.photoUrl !== undefined) rep.photoUrl = member.photoUrl;
       if (req.body.avatarUrl !== undefined) rep.avatarUrl = member.avatarUrl;
       if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = member.canPlaceDirectFactoryOrder;
@@ -9104,18 +9068,21 @@ export function createCrmRouter(
     }
 
     const trimmedPass = String(newPassword).trim();
-    member.passwordHash = hashPassword(trimmedPass);
-    member.plainPassword = trimmedPass;
-
-    // Sync to db.salesReps if SALES_REPRESENTATIVE
-    if (member.role === 'SALES_REPRESENTATIVE') {
-      const cleanRepId = String(member.id).replace('member-', '');
-      const salesRep = (db.salesReps || []).find(r => r.id === cleanRepId || normalizeMobile(r.mobile) === normalizeMobile(member.mobile));
-      if (salesRep) {
-        salesRep.passwordHash = member.passwordHash;
-        salesRep.plainPassword = trimmedPass;
-      }
-    }
+    applyCredentialUpdate(db, {
+      id: member.id,
+      role: member.role,
+      memberId: member.memberId,
+      mobile: member.mobile,
+      email: member.email,
+      newPassword: trimmedPass
+    });
+    revokeAllSessionsForAccount(db, {
+      id: member.id,
+      role: member.role,
+      memberId: member.memberId,
+      mobile: member.mobile,
+      email: member.email
+    });
 
     logAudit(db, 'Super Admin', 'super_admin', 'PASSWORD_CHANGE', `Admin reset password for member: ${member.name} (${member.memberId})`, getClientIp(req));
     saveDatabase(db);

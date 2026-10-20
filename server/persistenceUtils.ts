@@ -22,7 +22,34 @@ export function cloneSnapshotForPersistence<T>(value: T): T {
  * fields for records written by older versions of the application.
  */
 export function mergeRecordWithSnapshot(snapshotRecord: any, relationalRecord: any, snapshotMissing: boolean): any {
-  return { ...(snapshotRecord || {}), ...(relationalRecord || {}) };
+  if (!snapshotRecord) return relationalRecord;
+  if (!relationalRecord) return snapshotRecord;
+
+  const merged = { ...snapshotRecord, ...relationalRecord };
+
+  // Credential Version Authority: Higher version or newer update wins
+  const snapVer = Number(snapshotRecord.passwordVersion) || 0;
+  const relVer = Number(relationalRecord.passwordVersion) || 0;
+  const snapTime = snapshotRecord.passwordUpdatedAt ? new Date(snapshotRecord.passwordUpdatedAt).getTime() : 0;
+  const relTime = relationalRecord.passwordUpdatedAt ? new Date(relationalRecord.passwordUpdatedAt).getTime() : 0;
+
+  if (snapVer > relVer || (snapVer === relVer && snapTime > relTime)) {
+    merged.passwordHash = snapshotRecord.passwordHash;
+    merged.encryptedPassword = snapshotRecord.encryptedPassword;
+    merged.passwordVersion = snapVer;
+    merged.passwordUpdatedAt = snapshotRecord.passwordUpdatedAt;
+  } else if (relVer > snapVer || (relVer === snapVer && relTime > snapTime)) {
+    merged.passwordHash = relationalRecord.passwordHash;
+    merged.encryptedPassword = relationalRecord.encryptedPassword;
+    merged.passwordVersion = relVer;
+    merged.passwordUpdatedAt = relationalRecord.passwordUpdatedAt;
+  }
+
+  // Purge obsolete plaintext credential properties
+  delete merged.plainPassword;
+  delete merged.password;
+
+  return merged;
 }
 
 /** Merge per-record SQL state over the KV snapshot and preserve SQL-only records. */

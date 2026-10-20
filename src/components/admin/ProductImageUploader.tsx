@@ -73,7 +73,7 @@ export const ProductImageUploader: React.FC<ProductImageUploaderProps> = ({
         localStorage.getItem('hoc_admin_token') || 
         localStorage.getItem('hoc_member_token') || 
         localStorage.getItem('hoc_token') || 
-        'admin_master_session';
+        '';
 
       for (const dataUrl of compressedDataUrls) {
         try {

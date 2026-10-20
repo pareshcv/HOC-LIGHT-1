@@ -32,7 +32,9 @@ import {
   Bell,
   BellRing,
   ExternalLink,
-  Wrench
+  Wrench,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 import { EnquiryReminderModal } from '../EnquiryReminderModal';
 import { sortByOldestFirst, getItemTimestamp } from '../../utils/pipelineDateUtils';
@@ -49,6 +51,46 @@ export const CrmManagementTab: React.FC = () => {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // Password Reveal state (server-authorized, masked by default)
+  const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
+  const [revealingIds, setRevealingIds] = useState<Record<string, boolean>>({});
+
+  const handleToggleRevealPassword = async (rep: SalesRepresentative) => {
+    if (revealedPasswords[rep.id]) {
+      setRevealedPasswords(prev => {
+        const next = { ...prev };
+        delete next[rep.id];
+        return next;
+      });
+      return;
+    }
+
+    setRevealingIds(prev => ({ ...prev, [rep.id]: true }));
+    try {
+      const token = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '';
+      const headers: Record<string, string> = { 'Cache-Control': 'no-store' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+        headers['x-auth-token'] = token;
+      }
+
+      const res = await fetch(`/api/sales-reps/${encodeURIComponent(rep.id)}/reveal-password`, {
+        headers,
+        cache: 'no-store'
+      });
+      const data = await res.json();
+      if (res.ok && data.isAvailable && data.password) {
+        setRevealedPasswords(prev => ({ ...prev, [rep.id]: data.password }));
+      } else {
+        setRevealedPasswords(prev => ({ ...prev, [rep.id]: 'Unavailable—reset required' }));
+      }
+    } catch {
+      setRevealedPasswords(prev => ({ ...prev, [rep.id]: 'Unavailable—reset required' }));
+    } finally {
+      setRevealingIds(prev => ({ ...prev, [rep.id]: false }));
+    }
+  };
 
   // Active Sub-tab
   const [subTab, setSubTab] = useState<'reps' | 'customers' | 'inquiries' | 'orders' | 'audit'>('reps');
@@ -493,7 +535,7 @@ export const CrmManagementTab: React.FC = () => {
       monthlyInquiryTarget: 50,
       monthlyOrderTarget: 20,
       monthlyAmountTarget: 500000,
-      password: 'rep123',
+      password: '',
       status: 'active',
       photoUrl: '',
       canPlaceDirectFactoryOrder: false,
@@ -536,10 +578,16 @@ export const CrmManagementTab: React.FC = () => {
     try {
       const url = editingRep ? `/api/sales-reps/${editingRep.id}` : '/api/sales-reps';
       const method = editingRep ? 'PUT' : 'POST';
+      const token = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+        headers['x-auth-token'] = token;
+      }
 
       const res = await fetch(url, {
         method,
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify(repForm)
       });
 
@@ -547,10 +595,17 @@ export const CrmManagementTab: React.FC = () => {
       if (!res.ok) {
         alert(data.error || 'Failed to save sales representative');
       } else {
+        if (editingRep) {
+          setRevealedPasswords(prev => {
+            const next = { ...prev };
+            delete next[editingRep.id];
+            return next;
+          });
+        }
         setIsRepModalOpen(false);
         loadAllCrmData();
       }
-    } catch (e) {
+    } catch {
       alert('Network error saving sales representative');
     }
   };
@@ -575,7 +630,7 @@ export const CrmManagementTab: React.FC = () => {
     try {
       const res = await fetch(`/api/customers/${reassignModalCustomer.id}/reassign-rep`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || 'admin_master_session'}` },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || ''}` },
         body: JSON.stringify({ newSalesRepId: targetRepId })
       });
       if (res.ok) {
@@ -940,7 +995,38 @@ export const CrmManagementTab: React.FC = () => {
                               <TrendingUp className="w-3.5 h-3.5 text-amber-500 opacity-80 group-hover:opacity-100 transition-opacity shrink-0" />
                             </button>
                             <div className="text-[11px] text-slate-400 whitespace-nowrap">{rep.email}</div>
-                            <div className="text-[10px] text-amber-600 font-bold mt-0.5 whitespace-nowrap">🔑 Pass: {rep.plainPassword || 'rep123'}</div>
+                            <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                              <span 
+                                className={`font-mono font-bold px-2 py-0.5 rounded text-[10px] border flex items-center gap-1 ${
+                                  revealedPasswords[rep.id] === 'Unavailable—reset required'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                    : revealedPasswords[rep.id]
+                                    ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                                }`}
+                                title={revealedPasswords[rep.id] ? "Current verified login password" : "Password is encrypted on server - click to reveal"}
+                              >
+                                <span>Pass:</span>
+                                <span className="tracking-wider">
+                                  {revealingIds[rep.id]
+                                    ? 'Decrypting...'
+                                    : (revealedPasswords[rep.id] || '••••••••')}
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleRevealPassword(rep)}
+                                disabled={revealingIds[rep.id]}
+                                className="p-1 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded transition-colors cursor-pointer"
+                                title={revealedPasswords[rep.id] ? "Mask password" : "Reveal verified password"}
+                              >
+                                {revealedPasswords[rep.id] ? (
+                                  <EyeOff className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Eye className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
                           </div>
                         </div>
                       </td>
@@ -2066,7 +2152,7 @@ export const CrmManagementTab: React.FC = () => {
                     </label>
                     <input
                       type="password"
-                      placeholder={editingRep ? 'Keep current' : 'e.g. rep123'}
+                      placeholder={editingRep ? 'Leave blank to keep current' : 'Enter login password (min 4 chars)'}
                       value={repForm.password}
                       onChange={(e) => setRepForm({ ...repForm, password: e.target.value })}
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"

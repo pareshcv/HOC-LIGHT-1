@@ -24,6 +24,7 @@ import {
   PersistentMySQLConfig,
   DEFAULT_HOSTINGER_CONFIG 
 } from './mysqlConfigStore';
+import { hashPassword, encryptPasswordForReveal } from './credentialService';
 
 export interface MySQLConfig {
   host?: string;
@@ -196,7 +197,13 @@ export async function testMySQLConnection(customConfig?: Partial<PersistentMySQL
 }
 
 export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
-  if (pool) return pool;
+  if (pool) {
+    if ((pool as any)._closed) {
+      pool = null;
+    } else {
+      return pool;
+    }
+  }
 
   if (!force && Date.now() - lastFailedAttempt < RETRY_COOLDOWN_MS) {
     return null;
@@ -223,6 +230,8 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         connectionLimit: 10,
         queueLimit: 0,
         connectTimeout: 4000,
+        enableKeepAlive: true,
+        keepAliveInitialDelay: 10000,
       });
 
       // Verify connection and setup comprehensive MySQL schema
@@ -829,8 +838,8 @@ export function saveToMySQL(key: string, value: any): Promise<boolean> {
   return enqueueMySQLWrite(() => saveToMySQLNow(key, stableValue));
 }
 
-async function saveToMySQLNow(key: string, value: any): Promise<boolean> {
-  const currentPool = await initMySQLPool();
+async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise<boolean> {
+  const currentPool = await initMySQLPool(isRetry);
   if (!currentPool) return false;
 
   try {
@@ -980,8 +989,25 @@ async function saveToMySQLNow(key: string, value: any): Promise<boolean> {
     }
 
     return true;
-  } catch (error) {
+  } catch (error: any) {
     console.error(`[Hostinger MySQL] Error saving key "${key}":`, error);
+    const msg = String(error?.message || error || '');
+    const code = String(error?.code || '');
+    const isConnError = 
+      msg.includes('Pool is closed') || 
+      msg.includes('closed') ||
+      code === 'PROTOCOL_CONNECTION_LOST' || 
+      code === 'ECONNRESET' ||
+      code === 'ETIMEDOUT' ||
+      code === 'EPIPE';
+
+    if (isConnError) {
+      resetMySQLPool();
+      if (!isRetry) {
+        console.log(`[Hostinger MySQL] Pool closed or connection lost. Retrying save to "${key}" with fresh connection pool...`);
+        return saveToMySQLNow(key, value, true);
+      }
+    }
     return false;
   }
 }
@@ -1609,7 +1635,13 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       // Newer existing setting values are stored in this table on every save.
       settings: mergeRelationalSettings(baseDb.settings, relationalSettings, snapshotMissing),
       reviews: baseDb.reviews || [],
-      admin: baseDb.admin || { email: 'lactoenterprise2016@gmail.com', mobile: '6356771469', passwordHash: 'admin123' }
+      admin: baseDb.admin || { 
+        email: 'lactoenterprise2016@gmail.com', 
+        mobile: '6356771469', 
+        passwordHash: hashPassword('admin123'),
+        encryptedPassword: encryptPasswordForReveal('admin123'),
+        passwordVersion: 1
+      }
     };
 
     return {

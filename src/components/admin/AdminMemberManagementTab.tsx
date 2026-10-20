@@ -83,6 +83,8 @@ export const AdminMemberManagementTab: React.FC = () => {
   const [formError, setFormError] = useState('');
   const [formSuccess, setFormSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
+  const [revealingIds, setRevealingIds] = useState<Record<string, boolean>>({});
 
   // One-time credential WhatsApp share modal
   const [credentialDispatch, setCredentialDispatch] = useState<{
@@ -96,7 +98,11 @@ export const AdminMemberManagementTab: React.FC = () => {
   const fetchMembers = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/members');
+      const token = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '';
+      const headers: Record<string, string> = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch('/api/members', { headers });
       const contentType = res.headers.get('content-type') || '';
       if (res.ok && contentType.includes('application/json')) {
         const data = await res.json();
@@ -108,6 +114,39 @@ export const AdminMemberManagementTab: React.FC = () => {
       console.error('Failed to load members:', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleToggleRevealPassword = async (member: MemberUser) => {
+    if (revealedPasswords[member.id]) {
+      setRevealedPasswords(prev => {
+        const next = { ...prev };
+        delete next[member.id];
+        return next;
+      });
+      return;
+    }
+
+    setRevealingIds(prev => ({ ...prev, [member.id]: true }));
+    try {
+      const token = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '';
+      const headers: Record<string, string> = { 'Cache-Control': 'no-store' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
+      const res = await fetch(`/api/members/${encodeURIComponent(member.id)}/reveal-password`, {
+        headers,
+        cache: 'no-store'
+      });
+      const data = await res.json();
+      if (res.ok && data.isAvailable && data.password) {
+        setRevealedPasswords(prev => ({ ...prev, [member.id]: data.password }));
+      } else {
+        setRevealedPasswords(prev => ({ ...prev, [member.id]: 'Unavailable—reset required' }));
+      }
+    } catch (e) {
+      setRevealedPasswords(prev => ({ ...prev, [member.id]: 'Unavailable—reset required' }));
+    } finally {
+      setRevealingIds(prev => ({ ...prev, [member.id]: false }));
     }
   };
 
@@ -152,8 +191,8 @@ export const AdminMemberManagementTab: React.FC = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'}`,
-          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'
+          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''}`,
+          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''
         },
         body: JSON.stringify(formData)
       });
@@ -232,8 +271,8 @@ export const AdminMemberManagementTab: React.FC = () => {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'}`,
-          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'
+          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''}`,
+          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''
         },
         body: JSON.stringify({
           memberId: formData.memberId.trim(),
@@ -283,8 +322,8 @@ export const AdminMemberManagementTab: React.FC = () => {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'}`,
-          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'
+          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''}`,
+          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''
         },
         body: JSON.stringify({ status: newStatus })
       });
@@ -299,7 +338,7 @@ export const AdminMemberManagementTab: React.FC = () => {
   };
 
   const handlePromoteToSalesHead = async (member: MemberUser) => {
-    const authToken = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || 'admin_master_session';
+    const authToken = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || '';
     try {
       const response = await fetch(`/api/members/${member.id}`, {
         method: 'PUT',
@@ -324,8 +363,8 @@ export const AdminMemberManagementTab: React.FC = () => {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'}`,
-          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'
+          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''}`,
+          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''
         },
         body: JSON.stringify({ status: targetStatus })
       });
@@ -349,8 +388,8 @@ export const AdminMemberManagementTab: React.FC = () => {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'}`,
-          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'
+          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''}`,
+          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''
         },
         body: JSON.stringify({ newPassword: newPassword.trim() })
       });
@@ -363,6 +402,11 @@ export const AdminMemberManagementTab: React.FC = () => {
         const mem = resettingMember;
         setResettingMember(null);
         setNewPassword('');
+        setRevealedPasswords(prev => {
+          const next = { ...prev };
+          delete next[mem.id];
+          return next;
+        });
 
         if (data.waShareUrl) {
           setCredentialDispatch({
@@ -388,8 +432,8 @@ export const AdminMemberManagementTab: React.FC = () => {
       const res = await fetch(`/api/members/${deletingMember.id || deletingMember.memberId}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'}`,
-          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('member_token') || 'admin_master_session'
+          'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''}`,
+          'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''
         }
       });
       const data = await res.json();
@@ -598,10 +642,41 @@ export const AdminMemberManagementTab: React.FC = () => {
                             <div className="font-bold text-slate-900 text-sm">
                               {member.name}
                             </div>
-                            <div className="font-mono text-[11px] text-amber-600 font-semibold flex items-center gap-2">
+                            <div className="font-mono text-[11px] text-amber-600 font-semibold flex items-center gap-2 flex-wrap">
                               <span>ID: {member.memberId}</span>
                               <span className="text-slate-300">•</span>
-                              <span className="text-slate-500 font-bold bg-slate-100 px-1.5 py-0.5 rounded text-[10px]" title="Current password used for login">Pass: {member.plainPassword || (member.memberId === 'admin' ? 'admin123' : 'member123')}</span>
+                              <div className="inline-flex items-center gap-1.5">
+                                <span 
+                                  className={`font-mono font-bold px-2 py-0.5 rounded text-[10px] border flex items-center gap-1 ${
+                                    revealedPasswords[member.id] === 'Unavailable—reset required'
+                                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                      : revealedPasswords[member.id]
+                                      ? 'bg-amber-50 text-amber-800 border-amber-300'
+                                      : 'bg-slate-100 text-slate-600 border-slate-200'
+                                  }`}
+                                  title={revealedPasswords[member.id] ? "Current verified login password" : "Password is encrypted on server - click to reveal"}
+                                >
+                                  <span>Pass:</span>
+                                  <span className="tracking-wider">
+                                    {revealingIds[member.id]
+                                      ? 'Decrypting...'
+                                      : (revealedPasswords[member.id] || '••••••••')}
+                                  </span>
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleRevealPassword(member)}
+                                  disabled={revealingIds[member.id]}
+                                  className="p-1 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded transition-colors"
+                                  title={revealedPasswords[member.id] ? "Mask password" : "Reveal verified password"}
+                                >
+                                  {revealedPasswords[member.id] ? (
+                                    <EyeOff className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Eye className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+                              </div>
                             </div>
                             {member.department && (
                               <div className="text-[10px] text-slate-400">

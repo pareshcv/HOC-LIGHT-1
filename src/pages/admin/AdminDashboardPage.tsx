@@ -129,7 +129,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [pullLoading, setPullLoading] = useState(false);
 
   const getAdminAuthHeaders = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('hoc_admin_token') || 'admin_master_session') : 'admin_master_session';
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '') : '';
     return {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${token}`,
@@ -231,7 +231,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   };
 
   const handleDownloadBackup = () => {
-    const token = typeof window !== 'undefined' ? (localStorage.getItem('hoc_admin_token') || 'admin_master_session') : 'admin_master_session';
+    const token = typeof window !== 'undefined' ? (localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '') : '';
     const link = document.createElement('a');
     link.href = `/api/admin/database-export?token=${encodeURIComponent(token)}`;
     link.download = `hoc_backup_${new Date().toISOString().slice(0, 10)}.json`;

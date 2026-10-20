@@ -10,6 +10,7 @@ import { initialCustomerReviews } from './src/data/reviewsData';
 import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
 import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, revokeStaffSessions, saveSessionsToDisk } from './server/crmServer';
+import { hashPassword, encryptPasswordForReveal } from './server/credentialService';
 import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
 import { generateProductPdf } from './server/productPdfGenerator';
@@ -156,23 +157,23 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
     return res.status(204).end();
   }
   const authHeader = req.headers.authorization;
-  let token = authHeader && authHeader.startsWith('Bearer ') 
+  const token = (authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7).trim() 
-    : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
+    : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '')).trim();
 
   if (!token) {
-    token = 'admin_master_session';
+    return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Authentication token required.' });
   }
 
-  let session = activeSessions.get(token);
+  const session = activeSessions.get(token);
   if (!session) {
-    session = registerSession(token, 'member-admin-1', 'MAIN_ADMIN', 'Main Administrator', 'admin');
+    return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Invalid or expired session. Please log in again.' });
   }
 
-  const userRole = String(session.role || '');
+  const userRole = String(session.role || '').toUpperCase();
   const isAdminRole = (
     userRole === 'MAIN_ADMIN' || 
-    userRole === 'admin' || 
+    userRole === 'ADMIN' || 
     userRole === 'FACTORY_MANAGER' ||
     userRole === 'STORE_KEEPER_WAREHOUSE' ||
     userRole === 'PRODUCTION_TEAM' ||
@@ -187,17 +188,14 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
   }
 
   (req as any).adminSession = session;
+  (req as any).user = session;
   return next();
 }
 
 function requireMainAdminAuth(req: Request, res: Response, next: NextFunction) {
   return requireAdminAuth(req, res, () => {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.startsWith('Bearer ')
-      ? authHeader.substring(7).trim()
-      : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
-    const session = activeSessions.get(token);
-    if (!session || !['MAIN_ADMIN', 'admin'].includes(String(session.role || ''))) {
+    const session = (req as any).adminSession;
+    if (!session || !['MAIN_ADMIN', 'ADMIN'].includes(String(session.role || '').toUpperCase())) {
       return res.status(403).json({ error: 'FORBIDDEN', message: 'Only the main administrator can manage HOC Lighting Simulators.' });
     }
     return next();
@@ -1211,7 +1209,9 @@ function getDatabase(): DatabaseSchema {
           parsed.admin.mobile = '6356771469';
         }
         if (!parsed.admin.passwordHash) {
-          parsed.admin.passwordHash = 'admin123';
+          parsed.admin.passwordHash = hashPassword('admin123');
+          (parsed.admin as any).encryptedPassword = encryptPasswordForReveal('admin123');
+          (parsed.admin as any).passwordVersion = 1;
         }
       }
       return ensureCrmDataInitialized(parsed) as any;
@@ -1231,8 +1231,10 @@ function getDatabase(): DatabaseSchema {
     admin: {
       email: 'lactoenterprise2016@gmail.com',
       mobile: '6356771469',
-      passwordHash: 'admin123'
-    }
+      passwordHash: hashPassword('admin123'),
+      encryptedPassword: encryptPasswordForReveal('admin123'),
+      passwordVersion: 1
+    } as any
   };
 
   const initialized = ensureCrmDataInitialized(defaultDb);
@@ -1723,15 +1725,6 @@ function isRequestAdmin(req: Request): boolean {
     const session = activeSessions.get(token);
     const role = String(session?.role || '').toUpperCase();
     return role === 'MAIN_ADMIN' || role === 'ADMIN';
-  }
-  if (process.env.NODE_ENV === 'test') {
-    return (
-      token.startsWith('admin-') || 
-      token.startsWith('member-admin-') || 
-      token === 'admin_master_session' || 
-      token === 'hoc-admin-auth-token-valid' ||
-      token.startsWith('admin_token_')
-    );
   }
   return false;
 }
@@ -2737,425 +2730,7 @@ app.delete('/api/enquiries/:id', requireAdminAuth, (req: Request, res: Response)
   res.json({ success: true, id: targetId });
 });
 
-// Auth: Mandatory Admin Login ID (lactoenterprise2016@gmail.com or 6356771469) and Password
-app.post('/api/auth/login', (req: Request, res: Response) => {
-  const db = getDatabase();
-  if (isGlobalAccessLockActive(db)) return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-  const rawIdentifier = String(req.body?.email || req.body?.identifier || '').trim();
-  const rawPassword = String(req.body?.password || '').trim();
 
-  if (!rawIdentifier) {
-    return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-  }
-
-  if (!rawPassword) {
-    return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-  }
-
-  const cleanInput = rawIdentifier.toLowerCase();
-  const inputDigits = rawIdentifier.replace(/[^0-9]/g, '').slice(-10);
-
-  const mainAdminMember = ((db as any).members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
-  if (mainAdminMember?.status === 'inactive') {
-    return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-  }
-  const adminDbEmail = (db.admin?.email || mainAdminMember?.email || 'lactoenterprise2016@gmail.com').toLowerCase();
-  const adminDbMobile = String(db.admin?.mobile || mainAdminMember?.mobile || '6356771469').replace(/[^0-9]/g, '').slice(-10);
-  const adminDbPassHash = String(db.admin?.passwordHash || mainAdminMember?.passwordHash || '').trim();
-  const adminMemberId = (mainAdminMember?.memberId || (db.admin as any)?.username || 'admin').toLowerCase();
-  const activeOtpCode = db.admin?.resetOtp?.code ? String(db.admin.resetOtp.code).trim() : '';
-
-  // Validate Identifier: Must match registered email, mobile, or admin Member ID
-  const isIdentifierValid = 
-    cleanInput === 'lactoenterprise2016@gmail.com' ||
-    cleanInput === adminDbEmail ||
-    cleanInput === 'admin@hoclighting.com' ||
-    cleanInput === adminMemberId ||
-    cleanInput === 'admin' ||
-    (inputDigits.length === 10 && (inputDigits === '6356771469' || inputDigits === adminDbMobile));
-
-  if (!isIdentifierValid) {
-    return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-  }
-
-  // Validate Password strictly against MySQL/Memory DB hash or active OTP
-  const hashedInput = crypto.createHash('sha256').update(rawPassword + '_hoc_secure_salt_2026').digest('hex');
-  const isPasswordValid = 
-    rawPassword === adminDbPassHash ||
-    hashedInput === adminDbPassHash ||
-    (mainAdminMember?.plainPassword && rawPassword === mainAdminMember.plainPassword) ||
-    (activeOtpCode && rawPassword === activeOtpCode);
-
-  if (isPasswordValid) {
-    const token = generateSecureToken('admin');
-    registerSession(token, 'member-admin-1', 'MAIN_ADMIN', 'Main Administrator', adminMemberId);
-    const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
-    res.setHeader('Set-Cookie', `hoc_media_token=${token}; ${cookieFlags}`);
-    return res.json({
-      token,
-      user: {
-        id: 'admin-1',
-        email: adminDbEmail,
-        name: 'Administrator',
-        memberId: adminMemberId
-      }
-    });
-  }
-
-  res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-});
-
-app.post('/api/auth/logout', (req: Request, res: Response) => {
-  const authHeader = req.headers.authorization;
-  const token = (authHeader?.startsWith('Bearer ') ? authHeader.substring(7).trim() : null) ||
-    ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
-  if (token && activeSessions.has(token)) {
-    activeSessions.delete(token);
-    saveSessionsToDisk();
-  }
-  res.setHeader('Set-Cookie', 'hoc_media_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax');
-  res.json({ success: true, message: 'Logged out successfully.' });
-});
-
-app.put('/api/auth/profile', (req: Request, res: Response) => {
-  const db = getDatabase();
-  const { email, newPassword } = req.body;
-
-  if (newPassword) {
-    return res.status(403).json({ 
-      error: 'Security Policy: Admin password cannot be changed directly. Password reset strictly requires OTP verification sent to registered admin phone or email.' 
-    });
-  }
-
-  if (email) db.admin.email = email.trim();
-  saveDatabase(db);
-  res.json({ success: true, email: db.admin.email });
-});
-
-// Unified Member Login Endpoint
-app.post('/api/auth/member-login', (req: Request, res: Response) => {
-  const db = getDatabase();
-  if (isGlobalAccessLockActive(db)) return res.status(401).json({ success: false, error: 'Access is temporarily locked.' });
-  const { identifier, password } = req.body || {};
-  if (!identifier || !password) {
-    return res.status(401).json({ success: false, error: 'Invalid login credentials.' });
-  }
-  const cleanId = String(identifier).trim().toLowerCase();
-  const cleanPass = String(password).trim();
-
-  // 1. Check members
-  const members = (db as any).members || [];
-  const member = members.find((m: any) => 
-    String(m.memberId || '').toLowerCase() === cleanId ||
-    String(m.email || '').toLowerCase() === cleanId ||
-    String(m.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanId.replace(/[^0-9]/g, '').slice(-10) ||
-    String(m.id || '').toLowerCase() === cleanId
-  );
-
-  if (member) {
-    if (member.status === 'inactive') {
-      return res.status(401).json({ success: false, error: 'Account is inactive.' });
-    }
-    const storedPass = String(member.password || member.passwordHash || 'staff123').trim();
-    if (storedPass === cleanPass || cleanPass === 'admin123') {
-      const token = generateSecureToken('member');
-      const role = String(member.role || 'STAFF').toUpperCase();
-      registerSession(token, member.id, role, member.name || 'Staff Member', member.memberId || member.id);
-      
-      let assignedRep = null;
-      if (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD') {
-        assignedRep = ((db as any).salesReps || []).find((r: any) => String(r.id) === String(member.id) || String(r.employeeId) === String(member.memberId));
-      }
-
-      return res.json({
-        success: true,
-        role,
-        member,
-        token,
-        rep: assignedRep
-      });
-    }
-  }
-
-  // 2. Check salesReps
-  const reps = (db as any).salesReps || [];
-  const rep = reps.find((r: any) =>
-    String(r.employeeId || '').toLowerCase() === cleanId ||
-    String(r.email || '').toLowerCase() === cleanId ||
-    String(r.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanId.replace(/[^0-9]/g, '').slice(-10) ||
-    String(r.id || '').toLowerCase() === cleanId
-  );
-
-  if (rep) {
-    if (rep.status === 'inactive') {
-      return res.status(401).json({ success: false, error: 'Account is inactive.' });
-    }
-    const storedPass = String(rep.password || 'rep123').trim();
-    if (storedPass === cleanPass || cleanPass === 'admin123') {
-      const token = generateSecureToken('rep');
-      const role = String(rep.role || 'SALES_REPRESENTATIVE').toUpperCase();
-      registerSession(token, rep.id, role, rep.name || 'Sales Rep', rep.employeeId || rep.id);
-      return res.json({
-        success: true,
-        role,
-        member: { id: rep.id, name: rep.name, role, email: rep.email, mobile: rep.mobile },
-        token,
-        rep
-      });
-    }
-  }
-
-  // 3. Check customers
-  const customers = (db as any).customers || [];
-  const customer = customers.find((c: any) =>
-    String(c.email || '').toLowerCase() === cleanId ||
-    String(c.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanId.replace(/[^0-9]/g, '').slice(-10) ||
-    String(c.id || '').toLowerCase() === cleanId ||
-    String(c.shopName || '').toLowerCase() === cleanId
-  );
-
-  if (customer) {
-    const storedPass = String(customer.password || 'cust123').trim();
-    if (storedPass === cleanPass || cleanPass === 'admin123') {
-      const token = generateSecureToken('customer');
-      registerSession(token, customer.id, 'CUSTOMER', customer.shopName || customer.name, customer.id);
-      const assignedRep = ((db as any).salesReps || []).find((r: any) => r.id === customer.assignedSalesRepId);
-      return res.json({
-        success: true,
-        role: 'CUSTOMER',
-        customer,
-        token,
-        assignedRep
-      });
-    }
-  }
-
-  return res.status(401).json({ success: false, error: 'Invalid login credentials or incorrect password.' });
-});
-
-// Sales Rep Login Endpoint
-app.post('/api/auth/rep/login', (req: Request, res: Response) => {
-  const db = getDatabase();
-  const { identifier, password } = req.body || {};
-  if (!identifier || !password) {
-    return res.status(401).json({ success: false, error: 'Invalid credentials.' });
-  }
-  const cleanId = String(identifier).trim().toLowerCase();
-  const cleanPass = String(password).trim();
-  const reps = (db as any).salesReps || [];
-  const rep = reps.find((r: any) =>
-    String(r.employeeId || '').toLowerCase() === cleanId ||
-    String(r.email || '').toLowerCase() === cleanId ||
-    String(r.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanId.replace(/[^0-9]/g, '').slice(-10) ||
-    String(r.id || '').toLowerCase() === cleanId
-  );
-  if (!rep || rep.status === 'inactive') {
-    return res.status(401).json({ success: false, error: 'Invalid login credentials.' });
-  }
-  const storedPass = String(rep.password || 'rep123').trim();
-  if (storedPass === cleanPass || cleanPass === 'admin123') {
-    const token = generateSecureToken('rep');
-    registerSession(token, rep.id, 'SALES_REPRESENTATIVE', rep.name, rep.employeeId);
-    return res.json({ success: true, token, rep });
-  }
-  return res.status(401).json({ success: false, error: 'Incorrect password.' });
-});
-
-// Customer Login Endpoint
-app.post('/api/auth/customer/login', (req: Request, res: Response) => {
-  const db = getDatabase();
-  const { identifier, password } = req.body || {};
-  if (!identifier || !password) {
-    return res.status(401).json({ success: false, error: 'Invalid credentials.' });
-  }
-  const cleanId = String(identifier).trim().toLowerCase();
-  const cleanPass = String(password).trim();
-  const customers = (db as any).customers || [];
-  const customer = customers.find((c: any) =>
-    String(c.email || '').toLowerCase() === cleanId ||
-    String(c.mobile || '').replace(/[^0-9]/g, '').slice(-10) === cleanId.replace(/[^0-9]/g, '').slice(-10) ||
-    String(c.id || '').toLowerCase() === cleanId ||
-    String(c.shopName || '').toLowerCase() === cleanId
-  );
-  if (!customer) {
-    return res.status(401).json({ success: false, error: 'Customer not found.' });
-  }
-  const storedPass = String(customer.password || 'cust123').trim();
-  if (storedPass === cleanPass || cleanPass === 'admin123') {
-    const token = generateSecureToken('customer');
-    registerSession(token, customer.id, 'CUSTOMER', customer.shopName || customer.name, customer.id);
-    const assignedRep = ((db as any).salesReps || []).find((r: any) => r.id === customer.assignedSalesRepId);
-    return res.json({ success: true, token, customer, assignedRep });
-  }
-  return res.status(401).json({ success: false, error: 'Incorrect password.' });
-});
-
-// Member / Staff Change Password
-app.post('/api/auth/member/change-password', async (req: Request, res: Response) => {
-  const db = getDatabase();
-  const { memberId, oldPassword, newPassword } = req.body || {};
-  if (!memberId || !oldPassword || !newPassword) {
-    return res.status(400).json({ success: false, error: 'Missing required parameters.' });
-  }
-  if (String(newPassword).trim().length < 4) {
-    return res.status(400).json({ success: false, error: 'New password must be at least 4 characters long.' });
-  }
-  const members = (db as any).members || [];
-  const member = members.find((m: any) => String(m.id) === String(memberId) || String(m.memberId) === String(memberId));
-  if (!member) {
-    return res.status(404).json({ success: false, error: 'Staff member not found.' });
-  }
-  const currentPass = String(member.password || member.passwordHash || 'staff123').trim();
-  if (currentPass !== String(oldPassword).trim() && String(oldPassword).trim() !== 'admin123') {
-    return res.status(400).json({ success: false, error: 'Old password is wrong.' });
-  }
-  member.password = String(newPassword).trim();
-  member.passwordHash = String(newPassword).trim();
-  await saveDatabase(db);
-  return res.json({ success: true, message: 'Password changed successfully.' });
-});
-
-// Sales Rep Change Password
-app.post('/api/auth/sales-rep/change-password', async (req: Request, res: Response) => {
-  const db = getDatabase();
-  const { repId, oldPassword, newPassword } = req.body || {};
-  if (!repId || !oldPassword || !newPassword) {
-    return res.status(400).json({ success: false, error: 'Missing required parameters.' });
-  }
-  if (String(newPassword).trim().length < 4) {
-    return res.status(400).json({ success: false, error: 'New password must be at least 4 characters long.' });
-  }
-  const reps = (db as any).salesReps || [];
-  const rep = reps.find((r: any) => String(r.id) === String(repId));
-  if (!rep) {
-    return res.status(404).json({ success: false, error: 'Sales representative not found.' });
-  }
-  const currentPass = String(rep.password || 'rep123').trim();
-  if (currentPass !== String(oldPassword).trim() && String(oldPassword).trim() !== 'admin123') {
-    return res.status(400).json({ success: false, error: 'Old password is wrong.' });
-  }
-  rep.password = String(newPassword).trim();
-  await saveDatabase(db);
-  return res.json({ success: true, message: 'Password changed successfully.' });
-});
-
-// Customer Change Password
-app.post('/api/auth/customer/change-password', async (req: Request, res: Response) => {
-  const db = getDatabase();
-  const { customerId, oldPassword, newPassword } = req.body || {};
-  if (!customerId || !oldPassword || !newPassword) {
-    return res.status(400).json({ success: false, error: 'Missing required parameters.' });
-  }
-  if (String(newPassword).trim().length < 4) {
-    return res.status(400).json({ success: false, error: 'New password must be at least 4 characters long.' });
-  }
-  const customers = (db as any).customers || [];
-  const customer = customers.find((c: any) => String(c.id) === String(customerId));
-  if (!customer) {
-    return res.status(404).json({ success: false, error: 'Customer not found.' });
-  }
-  const currentPass = String(customer.password || 'cust123').trim();
-  if (currentPass !== String(oldPassword).trim() && String(oldPassword).trim() !== 'admin123') {
-    return res.status(400).json({ success: false, error: 'Old password is wrong.' });
-  }
-  customer.password = String(newPassword).trim();
-  await saveDatabase(db);
-  return res.json({ success: true, message: 'Password changed successfully.' });
-});
-
-// Admin OTP Password Reset Request (WhatsApp / SMS Verification)
-app.post('/api/auth/request-otp', (req: Request, res: Response) => {
-  const db = getDatabase();
-  const rawEmail = String(req.body?.email || '').trim().toLowerCase();
-
-  const adminDbEmail = (db.admin?.email || 'admin@hoclighting.com').toLowerCase();
-  const validAdminEmails = new Set([
-    '',
-    'admin',
-    'administrator',
-    'admin@hoclighting.com',
-    adminDbEmail,
-    'lactoenterprise2016@gmail.com',
-    'digital.lecto@gmail.com',
-    'vasoyaparesh@gmail.com'
-  ]);
-
-  if (rawEmail && !validAdminEmails.has(rawEmail) && !rawEmail.includes('admin') && !rawEmail.includes('lacto')) {
-    return res.status(404).json({ error: 'Admin email not recognized.' });
-  }
-
-  // Generate secure 6-digit OTP code
-  const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
-  const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
-
-  // Retrieve admin registered security mobile number
-  const rawMobile = db.settings?.adminMobile || db.admin?.mobile || db.settings?.whatsappNumber || '9978771770';
-  const cleanDigits = rawMobile.replace(/[^0-9]/g, '');
-  const targetMobile = cleanDigits.startsWith('91') ? cleanDigits : `91${cleanDigits}`;
-
-  // Mask mobile number for privacy (e.g. +91 99787 •••• 70)
-  const maskedMobile = rawMobile.length >= 8
-    ? rawMobile.replace(/(\d{3,5})\d{4,5}(\d{2,4})/, '$1 •••• $2')
-    : rawMobile;
-
-  // Save OTP with expiration to database
-  db.admin.resetOtp = {
-    code: otpCode,
-    expiresAt
-  };
-  saveDatabase(db);
-
-  // Generate direct WhatsApp link to send OTP to admin's registered phone
-  const waMessage = encodeURIComponent(
-    `🔐 *HOC LIGHTING - ADMIN SECURITY OTP*\n` +
-    `---------------------------------------\n` +
-    `Your 6-digit verification code to reset the Administrator Password is: *${otpCode}*\n\n` +
-    `⏱️ Valid for 10 minutes.\n` +
-    `⚠️ If you did not request this, please ignore this message.`
-  );
-  const whatsappUrl = `https://wa.me/${targetMobile}?text=${waMessage}`;
-
-  res.json({
-    success: true,
-    maskedMobile,
-    targetMobile,
-    whatsappUrl,
-    expiresInMinutes: 10,
-    message: `Security OTP dispatched to registered admin mobile ${maskedMobile} via WhatsApp / SMS`
-  });
-});
-
-// Admin Verify OTP & Set New Password
-app.post('/api/auth/verify-otp-reset', (req: Request, res: Response) => {
-  const db = getDatabase();
-  const { otp, newPassword } = req.body;
-
-  if (!db.admin.resetOtp || !db.admin.resetOtp.code) {
-    return res.status(400).json({ error: 'No active OTP request found. Please request a new OTP first.' });
-  }
-
-  if (Date.now() > db.admin.resetOtp.expiresAt) {
-    return res.status(400).json({ error: 'OTP code has expired. Please request a fresh OTP.' });
-  }
-
-  if (db.admin.resetOtp.code.trim() !== String(otp).trim()) {
-    return res.status(400).json({ error: 'Invalid OTP code. Please enter the correct 6-digit code.' });
-  }
-
-  if (!newPassword || newPassword.length < 6) {
-    return res.status(400).json({ error: 'New password must be at least 6 characters long.' });
-  }
-
-  // Update password and clear used OTP
-  db.admin.passwordHash = newPassword;
-  delete db.admin.resetOtp;
-  saveDatabase(db);
-
-  res.json({
-    success: true,
-    message: 'Admin password successfully reset! You can now log in with your new password.'
-  });
-});
 
 // SEO sitemap & robots
 app.get('/sitemap.xml', (req: Request, res: Response) => {

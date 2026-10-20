@@ -724,7 +724,6 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
         localStorage.setItem('hoc_admin_token', data.token);
         localStorage.setItem('hoc_admin_user', JSON.stringify(data.user));
-        localStorage.setItem('hoc_admin_custom_password', cleanPass);
         setTimeout(() => { fetchRemoteData(); }, 50);
         return true;
       }
@@ -744,7 +743,6 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     safeLocalStorage.removeItem('hoc_enquiries');
     localStorage.removeItem('hoc_admin_token');
     localStorage.removeItem('hoc_admin_user');
-    localStorage.removeItem('hoc_admin_custom_password');
     localStorage.removeItem('hoc_customer_token');
     localStorage.removeItem('hoc_customer_user');
     localStorage.removeItem('hoc_customer_rep');
@@ -766,28 +764,31 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const updateAdminPassword = async (currentPassword: string, newPassword: string, email?: string): Promise<boolean> => {
     try {
+      const token = localStorage.getItem('hoc_admin_token') || sessionStorage.getItem('hoc_admin_token') || '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+
       const res = await fetch('/api/auth/profile', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ currentPassword, newPassword, email })
       });
       if (res.ok) {
-        localStorage.setItem('hoc_admin_custom_password', newPassword);
         return true;
       }
       return false;
     } catch (e) {
-      localStorage.setItem('hoc_admin_custom_password', newPassword);
-      return true;
+      console.error('Failed to update admin password on server:', e);
+      return false;
     }
   };
 
   const requestResetOtp = async (email = 'admin@hoclighting.com'): Promise<{ success: boolean; maskedMobile?: string; whatsappUrl?: string; error?: string }> => {
     try {
-      const res = await fetch('/api/auth/request-otp', {
+      const res = await fetch('/api/auth/admin/request-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ email, identifier: email })
       });
       const data = await res.json();
       if (res.ok && data.success) {
@@ -805,14 +806,13 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
 
   const verifyOtpAndResetPassword = async (otp: string, newPassword: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      const res = await fetch('/api/auth/verify-otp-reset', {
+      const res = await fetch('/api/auth/admin/verify-otp-reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ otp, newPassword })
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        localStorage.setItem('hoc_admin_custom_password', newPassword);
         return { success: true };
       }
       return { success: false, error: data.error || 'Invalid or expired OTP code.' };
