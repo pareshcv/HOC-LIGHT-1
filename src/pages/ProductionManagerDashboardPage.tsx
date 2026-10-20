@@ -34,8 +34,11 @@ import {
   Package,
   CheckSquare,
   AlertTriangle,
-  ExternalLink
+  ExternalLink,
+  User,
+  Key
 } from 'lucide-react';
+import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
@@ -164,6 +167,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
   // Modal 7: Inspect Order Detail
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
+  const inspectingOrderRef = useRef<OrderRecord | null>(null);
+  inspectingOrderRef.current = inspectingOrder;
+  const packingOrderRef = useRef<OrderRecord | null>(null);
+  packingOrderRef.current = packingOrder;
+  const dispatchOrderRef = useRef<OrderRecord | null>(null);
+  dispatchOrderRef.current = dispatchOrder;
 
   // Fullscreen Alert Overlay state
   const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
@@ -236,7 +245,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         }
         prevIncomingCountRef.current = incomingCount;
         hasInitializedRef.current = true;
-        setOrders(list);
+        setOrders(prev => {
+          if (JSON.stringify(prev) === JSON.stringify(list)) {
+            return prev;
+          }
+          return list;
+        });
       }
     } catch (e) {
       console.error('Error fetching production orders:', e);
@@ -248,8 +262,18 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   useEffect(() => {
     fetchOrders();
     fetchActiveAlerts();
-    const alertInterval = setInterval(fetchActiveAlerts, 10000);
-    const orderInterval = setInterval(fetchOrders, 12000);
+    const alertInterval = setInterval(() => {
+      if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) {
+        return; // Pause alert polling while viewing or inspecting order modals
+      }
+      fetchActiveAlerts();
+    }, 10000);
+    const orderInterval = setInterval(() => {
+      if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) {
+        return; // Pause auto-refresh while viewing or inspecting order modals
+      }
+      fetchOrders();
+    }, 12000);
     return () => {
       clearInterval(alertInterval);
       clearInterval(orderInterval);
@@ -338,7 +362,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     { id: 'qc_queue', label: '4. QC Inspection', icon: ShieldCheck, badge: qcQueue.length || undefined },
     { id: 'packing_dispatch', label: '5. Packing & Dispatch', icon: Truck, badge: (packingQueue.length + dispatchQueue.length) || undefined },
     { id: 'completed', label: '6. Completed / Cancelled', icon: CheckCircle2, badge: completedQueue.length },
-    { id: 'all_orders', label: '7. All Production Orders', icon: Layers, badge: productionOrders.length }
+    { id: 'all_orders', label: '7. All Production Orders', icon: Layers, badge: productionOrders.length },
+    { id: 'profile_settings', label: 'Profile Management & Password', icon: User }
   ];
 
   // Filtered orders list
@@ -673,6 +698,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           staffRole="PRODUCTION_TEAM"
           staffName={memberUser?.name || 'Gopal Verma'}
         />
+      ) : activeNavTab === 'profile_settings' ? (
+        <div className="p-2 sm:p-4 md:p-6">
+          <StaffProfileSettingsSection roleName="Production Manager" />
+        </div>
       ) : (
       <div className="space-y-3 sm:space-y-6">
         {/* 1. Colorful Metric Distribution Cards (Screenshot 2 style) */}
@@ -825,7 +854,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 const isOrderCompleted = cancelled || perfInfo.isCompleted;
 
                 return (
-                  <div key={order.id} id={`order-card-${order.id}`} className={`${cancelled ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative border-b overflow-hidden rounded-2xl`}>
+                  <div key={order.id} id={`order-card-${order.id}`} className={`${cancelled ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100 border-2 border-green-700 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-2 border-sky-700 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
                     {cancelled && <div className="absolute top-5 right-5 z-20 pointer-events-none rotate-[-12deg] border-4 border-rose-600 bg-rose-50/95 px-4 py-2 text-rose-700 rounded-xl shadow-lg font-black tracking-widest text-lg sm:text-2xl">✕ CANCELLED ORDER</div>}
                     {/* Urgency Overlapping Stamp (Only for active running orders) */}
                     {!isOrderCompleted && (
@@ -1729,41 +1758,78 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     </div>
                   ))}
 
-                  <label className="flex flex-col items-center justify-center h-28 border-2 border-dashed border-rose-300 hover:border-rose-500 rounded-xl cursor-pointer bg-rose-50/40 hover:bg-rose-50 transition-all text-center p-2">
-                    <Camera className="w-5 h-5 text-rose-500 mb-1" />
-                    <span className="text-[11px] font-bold text-rose-900">+ Add Parcel Photo</span>
-                    <span className="text-[9px] text-slate-500">Camera / Gallery</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      capture="environment"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const files = Array.from(e.target.files || []);
-                        if (files.length === 0) return;
-                        const uploaded: string[] = [];
-                        for (const file of files) {
-                          try {
-                            const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
-                            const res = await fetch('/api/upload', {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
-                            });
-                            const d = await res.json();
-                            if (d.url) uploaded.push(d.url);
-                          } catch (uploadErr) {
-                            console.error('Error uploading parcel photo:', uploadErr);
-                          }
-                        }
-                        if (uploaded.length > 0) {
-                          setParcelPhotos(prev => [...prev, ...uploaded]);
-                        }
-                        e.target.value = '';
-                      }}
-                    />
-                  </label>
+                  <div className="h-28 border-2 border-dashed border-rose-300 rounded-xl flex flex-col items-center justify-center p-2 text-center bg-rose-50/40 gap-1.5">
+                    <span className="text-[10px] font-bold text-rose-900">+ Add Parcel Photo</span>
+                    <div className="flex gap-1 w-full">
+                      <label className="flex-1 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer">
+                        <Camera className="w-3 h-3 text-amber-400" />
+                        <span>Camera</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          capture="environment"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const files = Array.from(e.target.files || []);
+                            if (files.length === 0) return;
+                            const uploaded: string[] = [];
+                            for (const file of files) {
+                              try {
+                                const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
+                                const res = await fetch('/api/upload', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
+                                });
+                                const d = await res.json();
+                                if (d.url) uploaded.push(d.url);
+                              } catch (uploadErr) {
+                                console.error('Error uploading parcel photo:', uploadErr);
+                              }
+                            }
+                            if (uploaded.length > 0) {
+                              setParcelPhotos(prev => [...prev, ...uploaded]);
+                            }
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      <label className="flex-1 py-1.5 bg-white border border-rose-300 hover:bg-rose-100 text-rose-900 rounded-lg text-[10px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
+                        <FileText className="w-3 h-3 text-rose-600" />
+                        <span>Gallery</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          className="hidden"
+                          onChange={async (e) => {
+                            const files = Array.from(e.target.files || []);
+                            if (files.length === 0) return;
+                            const uploaded: string[] = [];
+                            for (const file of files) {
+                              try {
+                                const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
+                                const res = await fetch('/api/upload', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
+                                });
+                                const d = await res.json();
+                                if (d.url) uploaded.push(d.url);
+                              } catch (uploadErr) {
+                                console.error('Error uploading parcel photo:', uploadErr);
+                              }
+                            }
+                            if (uploaded.length > 0) {
+                              setParcelPhotos(prev => [...prev, ...uploaded]);
+                            }
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -1798,33 +1864,62 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     </button>
                   </div>
                 ) : (
-                  <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-amber-300 hover:border-amber-500 rounded-xl cursor-pointer bg-amber-50/30 hover:bg-amber-50/60 transition-all">
-                    <FileText className="w-6 h-6 text-amber-600 mb-1" />
-                    <span className="text-xs font-bold text-amber-900">Upload Single Bilty / LR Receipt Photo</span>
-                    <span className="text-[10px] text-slate-500">Camera / Gallery (1 Photo Only)</span>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      capture="environment"
-                      className="hidden"
-                      onChange={async (e) => {
-                        const f = e.target.files?.[0];
-                        if (!f) return;
-                        const reader = new FileReader();
-                        reader.onload = async () => {
-                          const res = await fetch('/api/upload', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ dataUrl: reader.result, name: `bilty_${Date.now()}` })
-                          });
-                          const d = await res.json();
-                          if (d.url) setBiltyPhoto(d.url);
-                        };
-                        reader.readAsDataURL(f);
-                        e.target.value = '';
-                      }}
-                    />
-                  </label>
+                  <div className="w-full h-28 border-2 border-dashed border-amber-300 rounded-xl flex flex-col items-center justify-center p-2 text-center bg-amber-50/30 gap-1.5">
+                    <span className="text-[10px] font-bold text-amber-900">Upload Bilty / LR Photo</span>
+                    <div className="flex gap-2 w-full max-w-xs">
+                      <label className="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer">
+                        <Camera className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Camera</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            const reader = new FileReader();
+                            reader.onload = async () => {
+                              const res = await fetch('/api/upload', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ dataUrl: reader.result, name: `bilty_${Date.now()}` })
+                              });
+                              const d = await res.json();
+                              if (d.url) setBiltyPhoto(d.url);
+                            };
+                            reader.readAsDataURL(f);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      <label className="flex-1 py-2 bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 rounded-xl text-[10px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
+                        <FileText className="w-3.5 h-3.5 text-amber-600" />
+                        <span>From Gallery</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const f = e.target.files?.[0];
+                            if (!f) return;
+                            const reader = new FileReader();
+                            reader.onload = async () => {
+                              const res = await fetch('/api/upload', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ dataUrl: reader.result, name: `bilty_${Date.now()}` })
+                              });
+                              const d = await res.json();
+                              if (d.url) setBiltyPhoto(d.url);
+                            };
+                            reader.readAsDataURL(f);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    </div>
+                  </div>
                 )}
               </div>
 

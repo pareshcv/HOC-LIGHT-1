@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, Bell, Building2, CircleDollarSign, ClipboardList, LogOut, Phone, RefreshCw, Search, ShoppingBag, Target, Users } from 'lucide-react';
+import { Activity, Bell, Building2, CircleDollarSign, ClipboardList, LogOut, Phone, RefreshCw, Search, ShoppingBag, Target, Users, User, Key } from 'lucide-react';
+import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { NotificationCenter } from '../components/dashboard/NotificationCenter';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
@@ -27,7 +28,7 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
   const [data, setData] = useState<TeamData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState<'team' | 'customers' | 'inquiries' | 'orders'>('team');
+  const [activeTab, setActiveTab] = useState<'team' | 'customers' | 'inquiries' | 'orders' | 'profile'>('team');
   const [search, setSearch] = useState('');
   const [savingCustomerId, setSavingCustomerId] = useState('');
   const [notice, setNotice] = useState('');
@@ -78,11 +79,13 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
   };
 
   const summary = data?.summary;
+
   const tabs = [
     { id: 'team', label: 'Sales Team', icon: Users },
     { id: 'customers', label: 'Customers', icon: Building2 },
     { id: 'inquiries', label: 'Inquiry Pipeline', icon: ClipboardList },
-    { id: 'orders', label: 'Orders', icon: ShoppingBag }
+    { id: 'orders', label: 'Orders', icon: ShoppingBag },
+    { id: 'profile', label: 'Profile & Password', icon: User }
   ] as const;
 
   return (
@@ -167,6 +170,12 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
             {activeTab === 'inquiries' && <table className="w-full min-w-[850px] text-left text-xs"><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Inquiry','Customer','Item','Stage','Assigned Rep','Updated'].map(label => <th key={label} className="px-4 py-3 font-black">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filtered(data.inquiries,['id','shopName','customerName','name','productName','modelNumber','status','salesRepName']).map(item => <tr key={item.id}><td className="px-4 py-3 font-bold">{item.id}</td><td className="px-4 py-3">{item.shopName || item.customerName || item.name || '—'}<div className="text-slate-500">{item.customerMobile || item.phone || ''}</div></td><td className="px-4 py-3">{item.productName || item.modelNumber || item.productModel || '—'}</td><td className="px-4 py-3"><span className="rounded-full bg-blue-50 px-2 py-1 font-bold text-blue-700">{STAGE_LABELS[item.status] || item.status || 'New'}</span></td><td className="px-4 py-3">{item.salesRepName || repNames.get(item.salesRepId) || '—'}</td><td className="px-4 py-3">{item.date || item.updatedAt || item.createdAt || '—'}</td></tr>)}</tbody></table>}
 
             {activeTab === 'orders' && <table className="w-full min-w-[850px] text-left text-xs"><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Order','Customer','Items','Status','Assigned Rep','Date'].map(label => <th key={label} className="px-4 py-3 font-black">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filtered(data.orders,['id','shopName','customerName','orderStatus','salesRepName']).map(order => <tr key={order.id} className={isOrderCancelled(order) ? 'cancelled-order-row' : ''}><td className="px-4 py-3 font-bold"><span className={isOrderCancelled(order) ? 'cancelled-order-id' : ''}>{order.masterOrderId || order.id}</span></td><td className="px-4 py-3">{order.shopName || order.customerName || '—'}<div className="text-slate-500">{order.customerMobile || ''}</div></td><td className="px-4 py-3">{order.items?.length || order.productName || order.modelNumber || '—'}</td><td className="px-4 py-3">{isOrderCancelled(order) ? 'CANCELLED' : order.orderStatus || order.status || '—'}</td><td className="px-4 py-3">{order.salesRepName || repNames.get(order.salesRepId) || '—'}</td><td className="px-4 py-3">{order.date || order.createdAt || '—'}</td></tr>)}</tbody></table>}
+
+            {activeTab === 'profile' && (
+              <div className="p-4 sm:p-6">
+                <StaffProfileSettingsSection roleName="Sales Head" />
+              </div>
+            )}
           </div>}
         </section>
         <div className="flex items-center justify-end gap-2 pb-4 text-[11px] text-slate-400"><CircleDollarSign className="h-4 w-4" />Target amounts are displayed for reference; they are not recalculated from customer pricing.</div>

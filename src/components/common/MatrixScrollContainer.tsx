@@ -26,9 +26,24 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
   id
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
+  const scrollLeftRef = useRef<number>(0);
   const touchStartRef = useRef<{ x: number; y: number; time: number }>({ x: 0, y: 0, time: 0 });
   const lastTouchYRef = useRef<number>(0);
   const isVerticalSwipeRef = useRef<boolean | null>(null);
+
+  const handleScroll = () => {
+    if (containerRef.current) {
+      scrollLeftRef.current = containerRef.current.scrollLeft;
+    }
+  };
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    if (scrollLeftRef.current > 0) {
+      el.scrollLeft = scrollLeftRef.current;
+    }
+  });
 
   useEffect(() => {
     const el = containerRef.current;
@@ -120,10 +135,12 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
     };
   }, []);
 
+
   return (
     <div
       ref={containerRef}
       id={id}
+      onScroll={handleScroll}
       className={`
         overflow-x-auto
         w-full

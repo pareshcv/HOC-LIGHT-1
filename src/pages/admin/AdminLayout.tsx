@@ -22,10 +22,12 @@ import {
   Users,
   Boxes,
   Wrench,
-  Trash2,
-  Search,
   Lightbulb,
-  Bell
+  Bell,
+  User,
+  Key,
+  Search,
+  Trash2
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -74,6 +76,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'enquiries', label: 'WhatsApp Enquiries', icon: MessageSquare, badge: pendingEnquiries > 0 ? pendingEnquiries : undefined },
     { id: 'lighting_simulator', label: 'HOC Lighting Simulator', icon: Lightbulb },
     { id: 'settings', label: 'Website Settings', icon: Settings },
+    { id: 'profile_settings', label: 'Profile Management & Password', icon: User }
   ];
 
   const handleNavClick = (tabId: string) => {
@@ -85,7 +88,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     <div className="h-dvh min-h-0 overflow-hidden bg-slate-100 flex flex-col md:flex-row text-slate-900 w-full max-w-full overflow-x-hidden" id="admin-layout">
       <NotificationCenter />
       {/* Mobile Top Header */}
-      <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-[60]">
+      <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-30">
         <div className="flex items-center gap-2">
           <div className="bg-white px-2 py-1 rounded-lg flex items-center gap-1.5">
             <DynamicBrandLogo type="hoc" className="h-5 w-auto max-w-[80px]" />

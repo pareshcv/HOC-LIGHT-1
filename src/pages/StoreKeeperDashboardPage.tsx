@@ -29,10 +29,13 @@ import {
   ChevronRight,
   AlertTriangle,
   XCircle,
-  RefreshCw,
+  Plus,
+  User,
+  Key,
   ExternalLink,
-  Plus
+  RefreshCw
 } from 'lucide-react';
+import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
@@ -389,7 +392,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: allStoreOrders.filter(isStorePacking).length || undefined },
     { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: allStoreOrders.filter(isStoreDispatch).length || undefined },
     { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: allStoreOrders.filter(isStoreCompleted).length || undefined },
-    { id: 'all', label: '6. All Orders', icon: Boxes, badge: allStoreOrders.length }
+    { id: 'all', label: '6. All Orders', icon: Boxes, badge: allStoreOrders.length },
+    { id: 'profile_settings', label: 'Profile Management & Password', icon: User }
   ];
 
   // Helper to open Material Issue modal with row-wise initial splits
@@ -669,6 +673,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
           staffRole="STORE_KEEPER_WAREHOUSE"
           staffName={memberUser?.name || 'Bhavin Shah (Store In-Charge)'}
         />
+      ) : activeNavTab === 'profile_settings' ? (
+        <div className="p-2 sm:p-4 md:p-6">
+          <StaffProfileSettingsSection roleName="Storekeeper / Warehouse Manager" />
+        </div>
       ) : (
       <>
       {/* Distribution Cards (6 Unified Steps) */}
@@ -751,7 +759,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
-                  className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
+                  className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100 border-2 border-green-700 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-2 border-sky-700 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
                   {/* Urgency Overlapping Stamp (Only for active running orders) */}
                   {!isOrderCompleted && (
@@ -861,40 +869,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     </div>
                   </div>
 
-                  {/* Line 2: Quantities Summary Badges in 1 Single Row */}
-                  {(() => {
-                    const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
-                    const activeQty = activeItems.reduce((acc, it) => acc + (Number(it.quantity) || 0), 0);
-                    
-                    const toIssueQty = isDirectSkd 
-                      ? activeQty 
-                      : (order.toManufactureQty !== undefined 
-                          ? order.toManufactureQty 
-                          : (order.materialRequestedQty !== undefined 
-                              ? order.materialRequestedQty 
-                              : activeItems.reduce((acc, it) => acc + calculateItemQuantities(it, isDirectSkd).reqQty, 0)));
 
-                    const rStock = order.readyStockQty ?? 0;
-
-                    return (
-                      <div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-1 text-center font-bold">
-                        <div className="bg-amber-400/90 text-slate-950 border border-amber-500/80 px-2 py-1 rounded-xl shadow-2xs flex flex-col items-center justify-center">
-                          <span className="text-[9px] uppercase tracking-wider font-extrabold text-slate-900 block leading-tight">Request QTY</span>
-                          <strong className="text-xs font-mono font-black block mt-0.5">{toIssueQty} pcs</strong>
-                        </div>
-
-                        <div className="bg-emerald-50 text-emerald-900 border border-emerald-200 px-2 py-1 rounded-xl flex flex-col items-center justify-center">
-                          <span className="text-[9px] uppercase tracking-wider font-bold text-emerald-700 block leading-tight">Ready Stock</span>
-                          <strong className="text-xs font-mono font-black block mt-0.5">{rStock} pcs</strong>
-                        </div>
-
-                        <div className="bg-slate-100 text-slate-800 border border-slate-200 px-2 py-1 rounded-xl flex flex-col items-center justify-center">
-                          <span className="text-[9px] uppercase tracking-wider font-bold text-slate-500 block leading-tight">Ordered QTY</span>
-                          <strong className="text-xs font-mono font-black block mt-0.5">{activeQty} pcs</strong>
-                        </div>
-                      </div>
-                    );
-                  })()}
 
                   {/* Multi-Item Specifications Breakdown Matrix */}
                   <div className="mt-2">
@@ -904,25 +879,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     />
                   </div>
 
-                  {/* Customer & Location */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <div>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Client / Shop</span>
-                      <strong className="text-slate-900 font-bold text-sm block">{order.customerShopName || order.customerName || 'Trade Client'}</strong>
-                      <span className="text-slate-500 block text-xs mt-0.5">{order.customerCity || 'Surat'}</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Billing / Accounting Status</span>
-                      <span className={`inline-block text-xs font-bold mt-0.5 ${order.billingStatus === 'BILLING_COMPLETED' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                        {order.billingStatus === 'BILLING_COMPLETED' ? '✓ Invoiced' : '⏳ Billing Pending'}
-                      </span>
-                      {order.stockJournalStatus && (
-                        <span className="block text-[11px] text-slate-500 mt-0.5">
-                          Stock Journal: <strong className="text-slate-700">{order.stockJournalStatus}</strong>
-                        </span>
-                      )}
-                    </div>
-                  </div>
+
 
                   {/* Attached Packaging, Parcel & Bilty Photos Thumbnails */}
                   <OrderStagePhotosGrid 
@@ -1459,41 +1416,78 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       </div>
                     ))}
 
-                    <label className="h-28 border-2 border-dashed border-slate-300 hover:border-amber-400 rounded-xl flex flex-col items-center justify-center gap-1 bg-slate-50 text-slate-600 cursor-pointer text-center p-2">
-                      <Camera className="w-5 h-5 text-amber-500" />
-                      <span className="text-[10px] font-bold text-amber-900">+ Add Parcel Photo</span>
-                      <span className="text-[9px] text-slate-400">Multiple Photos</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        capture="environment"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const files = Array.from(e.target.files || []);
-                          if (files.length === 0) return;
-                          const uploaded: string[] = [];
-                          for (const file of files) {
-                            try {
-                              const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
-                              const res = await fetch('/api/upload', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
-                              });
-                              const d = await res.json();
-                              if (d.url) uploaded.push(d.url);
-                            } catch (uploadErr) {
-                              console.error('Error uploading parcel photo:', uploadErr);
-                            }
-                          }
-                          if (uploaded.length > 0) {
-                            setParcelPhotos(prev => [...prev, ...uploaded]);
-                          }
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
+                    <div className="h-28 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center p-2 text-center bg-slate-50 gap-1.5">
+                      <span className="text-[10px] font-bold text-slate-800">+ Add Parcel Box Photo</span>
+                      <div className="flex gap-1 w-full">
+                        <label className="flex-1 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer">
+                          <Camera className="w-3 h-3 text-amber-400" />
+                          <span>Camera</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            capture="environment"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const files = Array.from(e.target.files || []);
+                              if (files.length === 0) return;
+                              const uploaded: string[] = [];
+                              for (const file of files) {
+                                try {
+                                  const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
+                                  const res = await fetch('/api/upload', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
+                                  });
+                                  const d = await res.json();
+                                  if (d.url) uploaded.push(d.url);
+                                } catch (uploadErr) {
+                                  console.error('Error uploading parcel photo:', uploadErr);
+                                }
+                              }
+                              if (uploaded.length > 0) {
+                                setParcelPhotos(prev => [...prev, ...uploaded]);
+                              }
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                        <label className="flex-1 py-1.5 bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-900 rounded-lg text-[10px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
+                          <FileText className="w-3 h-3 text-blue-600" />
+                          <span>Gallery</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            className="hidden"
+                            onChange={async (e) => {
+                              const files = Array.from(e.target.files || []);
+                              if (files.length === 0) return;
+                              const uploaded: string[] = [];
+                              for (const file of files) {
+                                try {
+                                  const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
+                                  const res = await fetch('/api/upload', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
+                                  });
+                                  const d = await res.json();
+                                  if (d.url) uploaded.push(d.url);
+                                } catch (uploadErr) {
+                                  console.error('Error uploading parcel photo:', uploadErr);
+                                }
+                              }
+                              if (uploaded.length > 0) {
+                                setParcelPhotos(prev => [...prev, ...uploaded]);
+                              }
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -1526,33 +1520,62 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                       </button>
                     </div>
                   ) : (
-                    <label className="w-full h-28 border-2 border-dashed border-slate-300 hover:border-amber-400 rounded-xl flex flex-col items-center justify-center gap-1 bg-slate-50 text-slate-600 cursor-pointer">
-                      <FileText className="w-5 h-5 text-blue-500" />
-                      <span className="text-[10px] font-bold text-blue-900">Upload Single Bilty Photo</span>
-                      <span className="text-[9px] text-slate-400">1 LR / Bilty Slip</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        className="hidden"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (!f) return;
-                          const reader = new FileReader();
-                          reader.onload = async () => {
-                            const res = await fetch('/api/upload', {
-                              method: 'POST',
-                              headers: { 'Content-Type': 'application/json' },
-                              body: JSON.stringify({ dataUrl: reader.result, name: `bilty_${Date.now()}` })
-                            });
-                            const d = await res.json();
-                            if (d.url) setBiltyPhoto(d.url);
-                          };
-                          reader.readAsDataURL(f);
-                          e.target.value = '';
-                        }}
-                      />
-                    </label>
+                    <div className="w-full h-28 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center p-2 text-center bg-slate-50 gap-1.5">
+                      <span className="text-[10px] font-bold text-blue-900">Upload Bilty / LR Photo</span>
+                      <div className="flex gap-2 w-full max-w-xs">
+                        <label className="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer">
+                          <Camera className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Camera</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              const reader = new FileReader();
+                              reader.onload = async () => {
+                                const res = await fetch('/api/upload', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ dataUrl: reader.result, name: `bilty_${Date.now()}` })
+                                });
+                                const d = await res.json();
+                                if (d.url) setBiltyPhoto(d.url);
+                              };
+                              reader.readAsDataURL(f);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                        <label className="flex-1 py-2 bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-900 rounded-xl text-[10px] font-extrabold flex items-center justify-center gap-1 cursor-pointer">
+                          <FileText className="w-3.5 h-3.5 text-blue-600" />
+                          <span>From Gallery</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              const reader = new FileReader();
+                              reader.onload = async () => {
+                                const res = await fetch('/api/upload', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ dataUrl: reader.result, name: `bilty_${Date.now()}` })
+                                });
+                                const d = await res.json();
+                                if (d.url) setBiltyPhoto(d.url);
+                              };
+                              reader.readAsDataURL(f);
+                              e.target.value = '';
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
                   )}
                 </div>
               </div>

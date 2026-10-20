@@ -44,8 +44,11 @@ import {
   Copy,
   AlertTriangle,
   Edit3,
-  Pencil
+  Pencil,
+  Key,
+  User
 } from 'lucide-react';
+import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
@@ -454,7 +457,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     { id: 'pi_revisions', label: '5. PI Revision History', count: ordersWithRevisions.length + doneInquiryPis.length },
     { id: 'jv_history', label: '6. Stock Journal History', count: jvHistoryList.length },
     { id: 'billing_history', label: '7. Billing Detail History', count: completedBillingOrders.length },
-    { id: 'delivery_dispatch', label: '8. Delivery & Dispatch', count: dispatchOrders.length }
+    { id: 'delivery_dispatch', label: '8. Delivery & Dispatch', count: dispatchOrders.length },
+    { id: 'profile_settings', label: '9. Profile & Password', count: 0 }
   ];
 
   const navItems: NavItem[] = [
@@ -466,7 +470,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     { id: 'pi_revisions', label: 'PI Revision Chains', icon: Layers, badge: ordersWithRevisions.length || undefined },
     { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: jvHistoryList.length || undefined },
     { id: 'billing_history', label: 'Billing Detail History', icon: Receipt, badge: completedBillingOrders.length || undefined },
-    { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: dispatchOrders.length || undefined }
+    { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: dispatchOrders.length || undefined },
+    { id: 'profile_settings', label: 'Profile Management & Password', icon: User }
   ];
 
   // Action: Handle Submit Inquiry PI
@@ -1757,8 +1762,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                           </div>
 
                           <div className="flex items-center gap-4 text-xs text-slate-600 font-medium">
-                            <span>Transporter: <strong className="text-slate-900">{order.transporterName || 'Express Logistics'}</strong></span>
-                            <span>LR Number: <strong className="text-slate-900 font-mono">{order.lrNumber || 'LR-Pending'}</strong></span>
+                            <span>Transporter: <strong className="text-slate-900">{order.transporterName || '—'}</strong></span>
+                            <span>LR Number: <strong className="text-slate-900 font-mono">{order.lrNumber || '—'}</strong></span>
                             <span>Status: <strong className="text-slate-900">{order.factoryStage === 'completed' ? 'Delivered ✓' : 'In Transit'}</strong></span>
                           </div>
                         </div>
@@ -1826,6 +1831,13 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               )}
             </div>
           )}
+
+          {/* Tab 9: Profile & Password Settings */}
+          {activeNavTab === 'profile_settings' && (
+            <div className="p-2 sm:p-4 md:p-6">
+              <StaffProfileSettingsSection roleName="Accounting Department" />
+            </div>
+          )}
         </div>
       </div>
 
@@ -1833,8 +1845,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           MODAL 1: Upload Inquiry Estimate PI
           ======================================================== */}
       {selectedInquiryForPi && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
             <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-amber-400" />
@@ -1937,8 +1949,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           MODAL 2: Create Master Order PI / Immutable Revision
           ======================================================== */}
       {selectedOrderForPi && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] my-auto sm:my-0 flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-3xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col">
             <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Plus className="w-5 h-5 text-orange-400" />
@@ -2070,9 +2082,9 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
         };
 
         return (
-          <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-            <div className="bg-white w-full max-w-6xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-auto sm:my-6">
-              <div className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+            <div className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+              <div className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
                 <div className="flex items-center gap-2.5">
                   <div className="w-9 h-9 rounded-xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
                     <DollarSign className="w-5 h-5" />
@@ -2105,7 +2117,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 </button>
               </div>
 
-              <form onSubmit={handleExecuteBilling} className="p-3.5 sm:p-5 space-y-3.5 max-h-[85vh] overflow-y-auto">
+              <form onSubmit={handleExecuteBilling} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+                <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto flex-1 touch-pan-y overscroll-contain">
                 {billingSuccessMessage && (
                   <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -2413,32 +2426,63 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   )}
                 </div>
 
-                {/* Attached Proforma Invoices (Enquiry & Order PI) for Billing Verification */}
+                {/* Attached Proforma Invoices (Approved Enquiry & Order PI) for Billing Verification */}
                 {(() => {
                   const ordAny: any = selectedOrderForBilling;
-                  const hasInquiryPi = Boolean(ordAny.inquiryPiFileUrl);
-                  const hasOrderPi = Boolean(ordAny.piFileUrl);
-                  const hasRevisions = Array.isArray(ordAny.piRevisions) && ordAny.piRevisions.length > 0;
-                  if (!hasInquiryPi && !hasOrderPi && !hasRevisions) return null;
+
+                  // 1. Approved Inquiry PI (if present & approved, excluding rejected)
+                  const hasApprovedInquiryPi = Boolean(ordAny.inquiryPiFileUrl) && 
+                    ordAny.inquiryPiStatus !== 'REJECTED' && 
+                    ordAny.inquiryPiApprovedBySales !== false &&
+                    ordAny.inquiryPiApproved !== false;
+
+                  // 2. Approved Order PI (final approved version only, excluding rejected or pending revisions)
+                  let approvedOrderPi: { url: string; fileName: string; label: string } | null = null;
+                  if (ordAny.currentApprovedPi?.piFileUrl) {
+                    approvedOrderPi = {
+                      url: ordAny.currentApprovedPi.piFileUrl,
+                      fileName: ordAny.currentApprovedPi.fileName || `Approved_Order_PI_Rev_${ordAny.currentApprovedPi.revisionNumber || '1'}.pdf`,
+                      label: `Approved Order PI (Rev #${ordAny.currentApprovedPi.revisionNumber || '1'})`
+                    };
+                  } else if (Array.isArray(ordAny.piRevisions) && ordAny.piRevisions.length > 0) {
+                    const approvedRev = ordAny.piRevisions.slice().reverse().find((r: any) => (r.isCurrentApproved || r.verified || r.status === 'APPROVED') && r.status !== 'REJECTED');
+                    if (approvedRev?.piFileUrl) {
+                      approvedOrderPi = {
+                        url: approvedRev.piFileUrl,
+                        fileName: approvedRev.fileName || `Approved_Order_PI_Rev_${approvedRev.revisionNumber}.pdf`,
+                        label: `Approved Order PI (Rev #${approvedRev.revisionNumber})`
+                      };
+                    }
+                  }
+
+                  if (!approvedOrderPi && ordAny.piFileUrl && (ordAny.piStatus === 'PI_APPROVED' || ordAny.piApprovedBySales === true || ordAny.piApproved === true)) {
+                    approvedOrderPi = {
+                      url: ordAny.piFileUrl,
+                      fileName: ordAny.piFileName || 'Approved_Order_Proforma_Invoice.pdf',
+                      label: 'Approved Order PI'
+                    };
+                  }
+
+                  if (!hasApprovedInquiryPi && !approvedOrderPi) return null;
 
                   return (
                     <div className="p-3.5 bg-amber-50/80 border border-amber-300 rounded-2xl space-y-2">
                       <div className="flex items-center gap-2 text-amber-900 font-extrabold text-xs">
                         <FileText className="w-4 h-4 text-amber-600" />
-                        <span>Attached Proforma Invoices (PI - Enquiry & Order) for Billing Reference:</span>
+                        <span>Sales Representative Approved Proforma Invoices (PI):</span>
                       </div>
                       <div className="space-y-1.5">
-                        {hasInquiryPi && (
+                        {hasApprovedInquiryPi && (
                           <div className="flex items-center justify-between p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
                             <div className="flex items-center gap-2 truncate">
-                              <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded font-bold text-[10px] border border-amber-300">Enquiry PI</span>
-                              <span className="font-semibold text-slate-800 truncate">{ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI.pdf'}</span>
+                              <span className="px-2 py-0.5 bg-amber-100 text-amber-900 rounded font-bold text-[10px] border border-amber-300">Approved Inquiry PI</span>
+                              <span className="font-semibold text-slate-800 truncate">{ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI_Approved.pdf'}</span>
                             </div>
                             <button
                               type="button"
                               onClick={() => openDocumentViewer({
                                 url: ordAny.inquiryPiFileUrl,
-                                title: `Enquiry Estimate PI - Order #${ordAny.orderNumber || ordAny.id}`,
+                                title: `Approved Inquiry Estimate PI - Order #${ordAny.orderNumber || ordAny.id}`,
                                 subtitle: ordAny.inquiryPiFileName || 'Enquiry_Estimate_PI',
                                 customerName: ordAny.customerShopName || ordAny.customerName,
                                 documentType: 'PI'
@@ -2446,56 +2490,33 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
-                              <span>View Enquiry PI</span>
+                              <span>View Approved Inquiry PI</span>
                             </button>
                           </div>
                         )}
 
-                        {hasOrderPi && (
+                        {approvedOrderPi && (
                           <div className="flex items-center justify-between p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
                             <div className="flex items-center gap-2 truncate">
-                              <span className="px-2 py-0.5 bg-orange-100 text-orange-900 rounded font-bold text-[10px] border border-orange-300">Order PI</span>
-                              <span className="font-semibold text-slate-800 truncate">{ordAny.piFileName || 'Order_Proforma_Invoice.pdf'}</span>
+                              <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 rounded font-bold text-[10px] border border-emerald-300">{approvedOrderPi.label}</span>
+                              <span className="font-semibold text-slate-800 truncate">{approvedOrderPi.fileName}</span>
                             </div>
                             <button
                               type="button"
                               onClick={() => openDocumentViewer({
-                                url: ordAny.piFileUrl,
-                                title: `Order Proforma Invoice - Order #${ordAny.orderNumber || ordAny.id}`,
-                                subtitle: ordAny.piFileName || 'Order_Proforma_Invoice',
+                                url: approvedOrderPi!.url,
+                                title: `Approved Order Proforma Invoice - Order #${ordAny.orderNumber || ordAny.id}`,
+                                subtitle: approvedOrderPi!.fileName,
                                 customerName: ordAny.customerShopName || ordAny.customerName,
                                 documentType: 'PI'
                               })}
-                              className="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
+                              className="px-3 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
-                              <span>View Order PI</span>
+                              <span>View Approved Order PI</span>
                             </button>
                           </div>
                         )}
-
-                        {hasRevisions && ordAny.piRevisions.map((rev: any, rIdx: number) => (
-                          <div key={rev.id || rIdx} className="flex items-center justify-between p-2 bg-white border border-amber-200 rounded-xl text-xs shadow-2xs">
-                            <div className="flex items-center gap-2 truncate">
-                              <span className="px-2 py-0.5 bg-orange-100 text-orange-900 rounded font-bold text-[10px] border border-orange-300">PI Rev #{rev.revisionNumber}</span>
-                              <span className="font-semibold text-slate-800 truncate">Proforma Invoice Revision #{rev.revisionNumber}</span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => openDocumentViewer({
-                                url: rev.piFileUrl,
-                                title: `Proforma Invoice Rev #${rev.revisionNumber} - Order #${ordAny.orderNumber || ordAny.id}`,
-                                subtitle: `Revision #${rev.revisionNumber} by ${rev.createdBy || 'Accounts'}`,
-                                customerName: ordAny.customerShopName || ordAny.customerName,
-                                documentType: 'PI'
-                              })}
-                              className="px-3 py-1.5 bg-orange-600 hover:bg-orange-500 text-white font-bold rounded-lg text-[11px] flex items-center gap-1 shrink-0 shadow-2xs transition-colors cursor-pointer"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                              <span>View PI Rev #{rev.revisionNumber}</span>
-                            </button>
-                          </div>
-                        ))}
                       </div>
                     </div>
                   );
@@ -2524,8 +2545,9 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     </div>
                   )}
                 </div>
+              </div>
 
-                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <div className="shrink-0 p-3 sm:px-5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setSelectedOrderForBilling(null)}
@@ -2552,9 +2574,9 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           MODAL 3.5: Stock Journal (JV) Verification & Item Matrix Modal
           ======================================================== */}
       {selectedOrderForJvPosting && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-6xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-auto sm:my-6">
-            <div className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-6xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-slate-950 text-white p-3.5 sm:p-5 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 shrink-0">
                   <Boxes className="w-5 h-5" />
@@ -2591,7 +2613,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               </button>
             </div>
 
-            <form onSubmit={handleExecuteStockJv} className="p-3.5 sm:p-5 space-y-3.5 max-h-[85vh] overflow-y-auto">
+            <form onSubmit={handleExecuteStockJv} className="flex-1 flex flex-col min-h-0 overflow-hidden">
+              <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto flex-1 touch-pan-y overscroll-contain">
               {/* Order Overview Banner */}
               <div className="p-2.5 bg-cyan-50/70 border border-cyan-200/80 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="space-y-0.5">
@@ -2838,9 +2861,10 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </strong>
                 </div>
               </div>
+            </div>
 
-              {/* Modal Actions */}
-              <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            {/* Modal Actions */}
+            <div className="shrink-0 p-3 sm:px-5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setSelectedOrderForJvPosting(null)}
@@ -2866,9 +2890,9 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           MODAL 4: PI Revision History Chain Drawer
           ======================================================== */}
       {viewingRevisionOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto sm:my-0 animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Layers className="w-5 h-5 text-indigo-400" />
                 <div>
@@ -2881,7 +2905,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               </button>
             </div>
 
-            <div className="p-5 space-y-3 max-h-[70vh] overflow-y-auto">
+            <div className="p-5 space-y-3 overflow-y-auto flex-1 touch-pan-y">
               {(viewingRevisionOrder.piRevisions || []).map((rev, idx) => (
                 <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
                   <div className="flex items-center justify-between">
@@ -2951,9 +2975,9 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           MODAL 5: Stock JV Printable / Viewable Voucher
           ======================================================== */}
       {selectedJvForVoucher && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto sm:my-0 animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Printer className="w-5 h-5 text-purple-400" />
                 <div>
@@ -2966,7 +2990,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 overflow-y-auto flex-1 touch-pan-y">
               <div className="p-3 bg-purple-50 rounded-2xl border border-purple-200/80 text-xs space-y-1">
                 <div className="flex justify-between font-bold text-purple-950">
                   <span>Order Reference:</span>
@@ -3071,8 +3095,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           MODAL 6: General Order Details Inspector
           ======================================================== */}
       {inspectingOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-2xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-2xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-amber-400" />
@@ -3245,8 +3269,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           MODAL: Edit Submitted Billing Details
           ======================================================== */}
       {editingBillingOrder && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] my-auto rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-lg max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-amber-400" />

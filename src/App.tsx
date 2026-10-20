@@ -39,6 +39,7 @@ import { AdminMemberManagementTab } from './components/admin/AdminMemberManageme
 import { AdminHistoryCleanerTab } from './components/admin/AdminHistoryCleanerTab';
 import { OrderDetailHistoryPage } from './pages/OrderDetailHistoryPage';
 import { UniversalOrderSearchPage } from './pages/UniversalOrderSearchPage';
+import { StaffProfileSettingsSection } from './components/dashboard/StaffProfileSettingsSection';
 
 // Admin Pages
 import { AdminLayout } from './pages/admin/AdminLayout';
@@ -392,6 +393,7 @@ function CatalogueAppContent() {
         {adminActiveTab === 'enquiries' && <AdminEnquiriesPage />}
         {adminActiveTab === 'settings' && <AdminSettingsPage />}
         {adminActiveTab === 'lighting_simulator' && <AdminLightingSimulatorTab />}
+        {adminActiveTab === 'profile_settings' && <StaffProfileSettingsSection roleName="System Administrator" />}
       </AdminLayout>
     );
   }

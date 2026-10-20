@@ -682,7 +682,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
       {/* Global In-App Universal Gallery & Document Viewer Modal */}
       {currentDocument && (
         <div 
-          className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex flex-col justify-between animate-in fade-in duration-150 select-none overflow-hidden touch-none text-white"
+          className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-md flex flex-col justify-between animate-in fade-in duration-150 select-none overflow-hidden touch-none text-white"
           role="dialog"
           aria-modal="true"
           id="universal-gallery-viewer"

@@ -107,8 +107,8 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
-      <div className="bg-white w-full max-w-lg my-auto sm:my-0 rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 pt-12 sm:pt-4">
+      <div className="bg-white w-full max-w-lg rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 max-h-[calc(100dvh-3.5rem)] sm:max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
         <div className="bg-slate-950 text-white p-3.5 sm:p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2">
@@ -253,12 +253,12 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
               </div>
 
               {/* Action Buttons */}
-              <div className="flex gap-2 pt-2">
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
                 <button
                   type="button"
                   disabled={uploading}
                   onClick={() => cameraInputRef.current?.click()}
-                  className="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-98 transition-all"
+                  className="flex-1 py-3 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-98 transition-all"
                 >
                   <Camera className="w-4 h-4 text-amber-400" />
                   <span>Use Camera</span>
@@ -267,10 +267,10 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                   type="button"
                   disabled={uploading}
                   onClick={() => galleryInputRef.current?.click()}
-                  className="flex-1 py-2.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs active:scale-98 transition-all"
+                  className="flex-1 py-3 bg-blue-50 border-2 border-blue-200 hover:bg-blue-100 text-blue-900 text-xs font-extrabold rounded-xl flex items-center justify-center gap-2 cursor-pointer shadow-xs active:scale-98 transition-all"
                 >
-                  <ImageIcon className="w-4 h-4 text-blue-500" />
-                  <span>From Gallery (Multiple)</span>
+                  <ImageIcon className="w-4 h-4 text-blue-600" />
+                  <span>Upload from Local Gallery / Files</span>
                 </button>
               </div>
             </div>

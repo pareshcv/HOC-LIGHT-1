@@ -67,7 +67,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
   return (
     <div className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col md:flex-row font-sans">
       {/* Mobile Top Header */}
-      <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-50">
+      <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-30">
         <div className="flex items-center gap-2">
           <div className="bg-white px-2 py-1 rounded-lg flex items-center gap-1.5 shadow-2xs">
             <DynamicBrandLogo type="hoc" className="h-4 w-auto max-w-[70px]" />

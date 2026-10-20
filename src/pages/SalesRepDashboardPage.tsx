@@ -39,10 +39,7 @@ import {
   Key,
   Lock,
   Eye,
-  EyeOff,
   Bell,
-  BellRing,
-  ArrowRight,
   X,
   FileText,
   Menu,
@@ -61,6 +58,7 @@ import {
   Layers,
   SortAsc
 } from 'lucide-react';
+import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { AddCustomerModal } from '../components/admin/AddCustomerModal';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { ConvertInquiryModal } from '../components/ConvertInquiryModal';
@@ -3684,157 +3682,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
           {/* TAB 5: PROFILE & CHANGE PASSWORD */}
           {activeTab === 'profile' && (
-            <div className="max-w-2xl mx-auto space-y-6">
-              <div className="border-b border-slate-100 pb-3">
-                <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-                  <Key className="w-5 h-5 text-amber-500" />
-                  <span>Representative Account & Password Settings</span>
-                </h3>
-              </div>
-
-              {/* Rep Info Summary Card */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
-                <div className="flex items-center gap-3">
-                  <UserAvatar
-                    src={salesRepUser.photoUrl || salesRepUser.avatarUrl}
-                    name={salesRepUser.name}
-                    size="lg"
-                    status={salesRepUser.status}
-                    className="shrink-0"
-                  />
-                  <div>
-                    <h4 className="font-bold text-slate-900 text-sm">{salesRepUser.name}</h4>
-                    <p className="text-xs text-slate-500 font-mono">Employee ID: {salesRepUser.employeeId}</p>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200/80 text-xs text-slate-600">
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Territory & Headquarters</span>
-                    <span className="font-semibold text-slate-800">{salesRepUser.city}, Gujarat</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Official Reference ID (Mobile)</span>
-                    <span className="font-mono font-bold text-amber-700">+91 {salesRepUser.mobile}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Registered Email</span>
-                    <span className="font-medium text-slate-800">{salesRepUser.email}</span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Monthly Target</span>
-                    <span className="font-semibold text-slate-800">{salesRepUser.monthlyTarget ?? 30} Conversions / Month</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Change Password Form */}
-              <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs space-y-4">
-                <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-amber-500" />
-                  <span>Update Login Password</span>
-                </h4>
-
-                {repPassSuccess && (
-                  <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-start gap-2.5 animate-in fade-in">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                    <span>{repPassSuccess}</span>
-                  </div>
-                )}
-
-                {repPassError && (
-                  <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-start gap-2.5 animate-in fade-in">
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                    <span>{repPassError}</span>
-                  </div>
-                )}
-
-                <form onSubmit={handleRepChangePassword} className="space-y-4 text-xs" autoComplete="off">
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      Current Password *
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showRepOldPass ? 'text' : 'password'}
-                        required
-                        autoComplete="current-password"
-                        placeholder="Enter your current password"
-                        value={repOldPassword}
-                        onChange={(e) => setRepOldPassword(e.target.value)}
-                        className="w-full px-3 py-2.5 pr-10 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs font-medium"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowRepOldPass(p => !p)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                      >
-                        {showRepOldPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      New Password *
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showRepNewPass ? 'text' : 'password'}
-                        required
-                        autoComplete="new-password"
-                        placeholder="Minimum 4 characters"
-                        value={repNewPassword}
-                        onChange={(e) => setRepNewPassword(e.target.value)}
-                        className="w-full px-3 py-2.5 pr-10 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs font-medium"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowRepNewPass(p => !p)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                      >
-                        {showRepNewPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="font-bold text-slate-700 block mb-1">
-                      Confirm New Password *
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showRepConfirmPass ? 'text' : 'password'}
-                        required
-                        autoComplete="new-password"
-                        placeholder="Re-enter your new password"
-                        value={repConfirmPassword}
-                        onChange={(e) => setRepConfirmPassword(e.target.value)}
-                        className="w-full px-3 py-2.5 pr-10 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs font-medium"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowRepConfirmPass(p => !p)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                      >
-                        {showRepConfirmPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="pt-2">
-                    <button
-                      type="submit"
-                      disabled={repPassLoading}
-                      className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl shadow-xs transition-all cursor-pointer flex items-center justify-center gap-2 text-xs disabled:opacity-50"
-                    >
-                      <Lock className="w-4 h-4" />
-                      <span>{repPassLoading ? 'Updating Password...' : 'Save New Password'}</span>
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
+            <StaffProfileSettingsSection roleName="Sales Representative" />
           )}
 
         </div>

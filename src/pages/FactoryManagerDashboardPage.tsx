@@ -37,11 +37,14 @@ import {
   Phone,
   ExternalLink,
   AlertTriangle,
-  XCircle,
+  Send,
+  User,
+  Key,
   RefreshCw,
   Printer,
-  Send
+  XCircle
 } from 'lucide-react';
+import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
@@ -397,7 +400,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'skd_line', label: '4. SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
     { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: completedOrders.length },
     { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: orders.length },
-    { id: 'order_search', label: 'Universal Order Search', icon: Search }
+    { id: 'order_search', label: 'Universal Order Search', icon: Search },
+    { id: 'profile_settings', label: 'Profile Management & Password', icon: User }
   ];
 
   // Execute Division Routing
@@ -506,6 +510,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           staffRole="FACTORY_MANAGER"
           staffName={memberUser?.name || 'Kishore Patel (Factory Head)'}
         />
+      ) : activeNavTab === 'profile_settings' ? (
+        <div className="p-2 sm:p-4 md:p-6">
+          <StaffProfileSettingsSection roleName="Factory Head Manager" />
+        </div>
       ) : activeNavTab === 'production_line' ? (
         <ProductionManagerDashboardPage embeddedInAdmin={true} setCurrentView={setCurrentView} />
       ) : activeNavTab === 'skd_line' ? (
@@ -763,7 +771,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
-                  className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100 border-green-300 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-sky-300 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
+                  className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100 border-2 border-green-700 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-2 border-sky-700 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
                   {/* Urgent Overlapping Stamp for active running orders */}
                   {!isOrderCompleted && (
@@ -1055,18 +1063,41 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         )}
                       </div>
 
-                      {!isOrderCancelled(order) && <button
-                        type="button"
-                        onClick={() => {
-                          setRoutingOrder(order);
-                          setSelectedDivision(order.factoryDivision === 'PRODUCTION_LINE' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
-                        }}
-                        className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1.5 cursor-pointer transition-colors ml-auto"
-                        title="Transfer order to another department"
-                      >
-                        <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
-                        <span>Edit Department / Transfer</span>
-                      </button>}
+                      {(() => {
+                        const isCompletedOrDispatched = order.factoryStage === 'completed' || 
+                          order.factoryStage === 'dispatch' || 
+                          order.factoryStage === 'billing' || 
+                          order.factoryStage === 'packed' || 
+                          order.factoryStage === 'parcel_packed' || 
+                          order.orderStatus === 'completed' || 
+                          (order.orderStatus as string) === 'COMPLETED' || 
+                          isOrderCancelled(order);
+
+                        const isAcceptedAndProcessing = Boolean((order as any).productionAccepted) || 
+                          Boolean((order as any).storekeeperAccepted) || 
+                          Boolean((order as any).materialIssuedByStore) || 
+                          Boolean((order as any).materialAcceptedByFactory) || 
+                          ['material_issued', 'in_production', 'qc', 'qc_inspection', 'packing', 'packed', 'parcel_packed', 'billing', 'dispatch', 'completed', 'cancelled'].includes(order.factoryStage || '');
+
+                        const canChangeRoute = !isCompletedOrDispatched && !isAcceptedAndProcessing;
+
+                        if (!canChangeRoute) return null;
+
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setRoutingOrder(order);
+                              setSelectedDivision(order.factoryDivision === 'PRODUCTION_LINE' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
+                            }}
+                            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1.5 cursor-pointer transition-colors ml-auto"
+                            title="Transfer order to another department"
+                          >
+                            <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
+                            <span>Edit Department / Transfer</span>
+                          </button>
+                        );
+                      })()}
                     </div>
                   )}
                 </div>

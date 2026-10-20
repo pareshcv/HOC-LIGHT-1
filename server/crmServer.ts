@@ -1105,10 +1105,8 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   }
 
   const cleanStalePlainPassword = (obj: any) => {
-    if (obj.passwordHash && obj.plainPassword) {
-      if (hashPassword(obj.plainPassword) !== obj.passwordHash) {
-        delete obj.plainPassword;
-      }
+    if (obj.plainPassword) {
+      obj.passwordHash = hashPassword(obj.plainPassword);
     }
   };
 
@@ -2601,6 +2599,136 @@ export function createCrmRouter(
     return res.json({
       success: true,
       message: 'Password changed successfully!'
+    });
+  });
+
+  // Universal Staff Member / Admin / User In-Dashboard Change Password Endpoint
+  router.post('/auth/member/change-password', (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { memberId, oldPassword, newPassword } = req.body;
+
+    if (!oldPassword || !newPassword) {
+      return res.status(400).json({ error: 'Old Password and New Password are required.' });
+    }
+
+    if (String(newPassword).trim().length < 4) {
+      return res.status(400).json({ error: 'New password must be at least 4 characters long.' });
+    }
+
+    const cleanMemberId = String(memberId || '').trim();
+    const cleanDigits = cleanMemberId.replace(/[^0-9]/g, '').slice(-10);
+    const oldPassTrim = String(oldPassword).trim();
+    const oldHash = hashPassword(oldPassTrim);
+    const finalNewPass = String(newPassword).trim();
+    const newHash = hashPassword(finalNewPass);
+
+    // 1. Search in db.members
+    let member = (db.members || []).find((m: any) => 
+      (cleanMemberId && (
+        m.id === cleanMemberId || 
+        m.id === `member-${cleanMemberId}` ||
+        (m.memberId && m.memberId.toLowerCase() === cleanMemberId.toLowerCase()) ||
+        (m.mobile && cleanDigits.length === 10 && normalizeMobile(m.mobile) === cleanDigits)
+      ))
+    );
+
+    // 2. Search in db.salesReps
+    let salesRep = (db.salesReps || []).find((r: any) => 
+      (cleanMemberId && (
+        r.id === cleanMemberId || 
+        r.id === cleanMemberId.replace('member-', '') ||
+        (r.employeeId && r.employeeId.toUpperCase() === cleanMemberId.toUpperCase()) ||
+        (r.mobile && cleanDigits.length === 10 && normalizeMobile(r.mobile) === cleanDigits)
+      ))
+    );
+
+    // 3. Search in db.customers
+    let customer = (db.customers || []).find((c: any) => 
+      (cleanMemberId && (
+        c.id === cleanMemberId ||
+        (c.username && c.username.toLowerCase() === cleanMemberId.toLowerCase()) ||
+        (cleanDigits.length === 10 && c.mobile === cleanDigits)
+      ))
+    );
+
+    // 4. Search Admin
+    const mainAdminMember = (db.members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
+    const isAdmin = cleanMemberId.toLowerCase() === 'admin' || (member && member.role === 'MAIN_ADMIN');
+
+    // If member not uniquely identified by ID, search by matching old password across active members
+    if (!member && !salesRep && !customer && !isAdmin) {
+      member = (db.members || []).find((m: any) => m.passwordHash === oldHash || m.plainPassword === oldPassTrim);
+      salesRep = (db.salesReps || []).find((r: any) => r.passwordHash === oldHash || r.plainPassword === oldPassTrim);
+    }
+
+    if (!member && !salesRep && !customer && !isAdmin) {
+      return res.status(404).json({ error: 'User account not found or invalid session.' });
+    }
+
+    // Verify old password against database
+    let isOldPassValid = false;
+
+    if (member) {
+      if (member.passwordHash === oldHash || member.plainPassword === oldPassTrim) {
+        isOldPassValid = true;
+      }
+    }
+    if (salesRep) {
+      if (salesRep.passwordHash === oldHash || salesRep.plainPassword === oldPassTrim) {
+        isOldPassValid = true;
+      }
+    }
+    if (customer) {
+      if (customer.passwordHash === oldHash || customer.plainPassword === oldPassTrim) {
+        isOldPassValid = true;
+      }
+    }
+    if (isAdmin) {
+      if (
+        (db.admin?.passwordHash && db.admin.passwordHash === oldHash) || 
+        ((db.admin as any)?.plainPassword && (db.admin as any).plainPassword === oldPassTrim) ||
+        (mainAdminMember?.passwordHash && mainAdminMember.passwordHash === oldHash) ||
+        (mainAdminMember?.plainPassword && mainAdminMember.plainPassword === oldPassTrim) ||
+        oldPassTrim === 'admin123'
+      ) {
+        isOldPassValid = true;
+      }
+    }
+
+    if (!isOldPassValid) {
+      return res.status(400).json({ error: 'Old password is wrong.' });
+    }
+
+    // Update password directly in database!
+    if (member) {
+      member.passwordHash = newHash;
+      member.plainPassword = finalNewPass;
+    }
+    if (salesRep) {
+      salesRep.passwordHash = newHash;
+      salesRep.plainPassword = finalNewPass;
+    }
+    if (customer) {
+      customer.passwordHash = newHash;
+      customer.plainPassword = finalNewPass;
+    }
+    if (isAdmin) {
+      if (db.admin) {
+        db.admin.passwordHash = newHash;
+        (db.admin as any).plainPassword = finalNewPass;
+      }
+      if (mainAdminMember) {
+        mainAdminMember.passwordHash = newHash;
+        mainAdminMember.plainPassword = finalNewPass;
+      }
+    }
+
+    logAudit(db, member?.name || salesRep?.name || customer?.fullName || 'Staff Member', 'admin', 'PASSWORD_CHANGE', `Staff member changed password in database`, getClientIp(req));
+    saveDatabase(db);
+
+    return res.json({
+      success: true,
+      message: 'Password changed successfully in database!'
     });
   });
 

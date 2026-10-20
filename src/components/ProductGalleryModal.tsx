@@ -410,7 +410,7 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-lg text-white flex flex-col justify-between select-none touch-none overscroll-contain animate-in fade-in duration-200"
+      className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-lg text-white flex flex-col justify-between select-none touch-none overscroll-contain animate-in fade-in duration-200"
       id="product-gallery-modal"
     >
       {/* 1. Sleek Top Bar: Model Number + Product Full Name + Smooth Zoom Controls + Close */}

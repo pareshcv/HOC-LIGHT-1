@@ -37,6 +37,7 @@ export const NotificationCenter: React.FC = () => {
   const [busyId, setBusyId] = useState('');
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  const [showOlder, setShowOlder] = useState(false);
 
   const identity = useMemo(() => {
     if (isAdminAuthenticated) return { id: 'member-admin-1', role: 'MAIN_ADMIN' };
@@ -181,45 +182,186 @@ export const NotificationCenter: React.FC = () => {
     }
   };
 
+  const [pos, setPos] = useState<{ side: 'left' | 'right'; y: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [hasDragged, setHasDragged] = useState(false);
+  const [dragStartY, setDragStartY] = useState(0);
+  const [initialY, setInitialY] = useState(80);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !pos) {
+      setPos({ side: 'right', y: 80 });
+    }
+  }, [pos]);
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    e.stopPropagation();
+    if (!pos) return;
+    setDragging(true);
+    setHasDragged(false);
+    setDragStartY(e.clientY);
+    setInitialY(pos.y);
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {}
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!dragging || !pos) return;
+    const deltaY = e.clientY - dragStartY;
+    const newY = initialY + deltaY;
+
+    if (Math.abs(deltaY) > 3) {
+      setHasDragged(true);
+    }
+
+    // Determine side based on clientX (left half vs right half of screen)
+    const side = e.clientX < window.innerWidth / 2 ? 'left' : 'right';
+
+    // Clamp Y strictly to screen edges (upper, middle, lower)
+    const minY = 60;
+    const maxY = window.innerHeight - 80;
+    const clampedY = Math.max(minY, Math.min(newY, maxY));
+
+    setPos({ side, y: clampedY });
+  };
+
+  const handlePointerUp = (e: React.PointerEvent) => {
+    if (dragging) {
+      setDragging(false);
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch {}
+    }
+  };
+
+  const handleClick = (e: React.MouseEvent) => {
+    if (hasDragged) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+    setOpen(value => !value);
+  };
+
   if (!identity) return null;
 
   return (
     <>
-      <div className={`fixed right-4 top-20 z-[80] ${isAdminAuthenticated ? 'admin-mobile-notification' : ''}`}>
+      <div 
+        className={`fixed z-[80] touch-none select-none ${isAdminAuthenticated ? 'admin-mobile-notification' : ''}`}
+        style={{
+          ...(pos?.side === 'left' ? { left: '12px' } : { right: '12px' }),
+          top: `${pos?.y ?? 80}px`
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+      >
         <button
           type="button"
-          onClick={() => setOpen(value => !value)}
-          aria-label="Open notifications"
-          className="relative flex h-11 w-11 items-center justify-center rounded-full border border-slate-300 bg-white text-slate-800 shadow-lg hover:bg-slate-50"
+          onClick={handleClick}
+          aria-label="Open notifications (Hold and drag along edge)"
+          title="Hold and drag up/down along screen edge"
+          className="relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-slate-900 bg-white text-slate-900 shadow-2xl hover:bg-slate-50 cursor-grab active:cursor-grabbing transition-transform active:scale-105"
         >
-          <Bell className="h-5 w-5" />
+          <Bell className="h-6 w-6" />
           {unread > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[10px] font-black leading-5 text-white">{unread > 99 ? '99+' : unread}</span>}
         </button>
-        {open && (
-          <section className="absolute right-0 mt-2 max-h-[70dvh] w-[min(92vw,420px)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl" aria-label="Notification history">
-            <header className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2">
-              <div><h2 className="font-black text-slate-900">Notifications</h2><p className="text-[11px] text-slate-500">Recent order and account activity</p></div>
-              <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close notifications"><X className="h-4 w-4" /></button>
-            </header>
-            {notifications.length === 0 ? <p className="p-5 text-center text-sm text-slate-500">No notifications yet.</p> : (
-              <div className="space-y-2">
-                {notifications.map(item => (
-                  <article key={item.id} onClick={() => !item.read && void markRead(item)} className={`rounded-xl border p-3 ${item.colorVariant === 'cancellation' ? 'border-rose-300 bg-rose-50' : item.colorVariant === 'admin-edit' ? 'border-emerald-200 bg-emerald-50' : item.colorVariant === 'rep-edit' ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-slate-50'}`}>
-                    <div className="flex items-start justify-between gap-2"><strong className="text-xs text-slate-950">{item.title}</strong>{item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-blue-600" />}</div>
-                    <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">{item.message}</p>
-                    <p className="mt-2 flex items-center gap-1 text-[10px] text-slate-500"><Clock3 className="h-3 w-3" />{new Date(item.createdAt).toLocaleString()}</p>
-                  </article>
-                ))}
-              </div>
-            )}
-            {hasMore && (
-              <button type="button" onClick={() => void loadOlder()} disabled={loadingOlder} className="mt-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-60">
-                {loadingOlder ? 'Loading older notifications…' : 'Load older notifications'}
-              </button>
-            )}
-          </section>
-        )}
       </div>
+
+      {open && (() => {
+        const isToday = (dateString: string) => {
+          try {
+            const d = new Date(dateString);
+            const now = new Date();
+            return d.getFullYear() === now.getFullYear() &&
+                   d.getMonth() === now.getMonth() &&
+                   d.getDate() === now.getDate();
+          } catch {
+            return false;
+          }
+        };
+
+        const todayNotifications = notifications.filter(item => isToday(item.createdAt));
+        const olderNotifications = notifications.filter(item => !isToday(item.createdAt));
+
+        return (
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-2xs animate-fade-in" onClick={() => setOpen(false)}>
+            <section 
+              className="max-h-[85dvh] w-[min(94vw,440px)] overflow-y-auto rounded-3xl border-2 border-slate-900 bg-white p-4 sm:p-5 shadow-2xl space-y-3" 
+              aria-label="Notification history"
+              onClick={e => e.stopPropagation()}
+            >
+              <header className="mb-2 flex items-center justify-between border-b border-slate-200 pb-3">
+                <div>
+                  <h2 className="font-black text-slate-900 text-base">Today's Notifications</h2>
+                  <p className="text-xs text-slate-500">Resets daily at midnight (12:01 AM - Midnight)</p>
+                </div>
+                <button 
+                  type="button" 
+                  onClick={() => setOpen(false)} 
+                  className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 transition-colors" 
+                  aria-label="Close notifications"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </header>
+
+              {todayNotifications.length === 0 ? (
+                <div className="p-4 text-center bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
+                  <p className="text-sm font-bold text-slate-700">No notifications for today yet.</p>
+                  <p className="text-[11px] text-slate-500">Today's shade resets daily at midnight.</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {todayNotifications.map(item => (
+                    <article key={item.id} onClick={() => !item.read && void markRead(item)} className={`rounded-xl border p-3 ${item.colorVariant === 'cancellation' ? 'border-rose-300 bg-rose-50' : item.colorVariant === 'admin-edit' ? 'border-emerald-200 bg-emerald-50' : item.colorVariant === 'rep-edit' ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-slate-50'}`}>
+                      <div className="flex items-start justify-between gap-2"><strong className="text-xs text-slate-950">{item.title}</strong>{item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-blue-600" />}</div>
+                      <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">{item.message}</p>
+                      <p className="mt-2 flex items-center gap-1 text-[10px] text-slate-500"><Clock3 className="h-3 w-3" />{new Date(item.createdAt).toLocaleString()}</p>
+                    </article>
+                  ))}
+                </div>
+              )}
+
+              {/* Show Old Notifications Section */}
+              <div className="pt-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setShowOlder(v => !v)}
+                  className="w-full py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl border border-slate-300 transition-colors flex items-center justify-between"
+                >
+                  <span>{showOlder ? 'Hide Old Notifications' : `Show Old Notifications (${olderNotifications.length})`}</span>
+                  <span className="text-[10px] bg-slate-200 px-2 py-0.5 rounded-full">{showOlder ? '▲' : '▼'}</span>
+                </button>
+
+                {showOlder && (
+                  <div className="mt-3 space-y-2 pt-2 border-t border-dashed border-slate-200 max-h-[35dvh] overflow-y-auto">
+                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-1">Previous Days Notifications</p>
+                    {olderNotifications.length === 0 ? (
+                      <p className="p-3 text-center text-xs text-slate-500 bg-slate-50 rounded-xl">No older notifications found.</p>
+                    ) : (
+                      olderNotifications.map(item => (
+                        <article key={item.id} onClick={() => !item.read && void markRead(item)} className={`rounded-xl border p-3 opacity-90 ${item.colorVariant === 'cancellation' ? 'border-rose-300 bg-rose-50' : item.colorVariant === 'admin-edit' ? 'border-emerald-200 bg-emerald-50' : item.colorVariant === 'rep-edit' ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-slate-50'}`}>
+                          <div className="flex items-start justify-between gap-2"><strong className="text-xs text-slate-950">{item.title}</strong>{item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-blue-600" />}</div>
+                          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">{item.message}</p>
+                          <p className="mt-2 flex items-center gap-1 text-[10px] text-slate-500"><Clock3 className="h-3 w-3" />{new Date(item.createdAt).toLocaleString()}</p>
+                        </article>
+                      ))
+                    )}
+                    {hasMore && (
+                      <button type="button" onClick={() => void loadOlder()} disabled={loadingOlder} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-60">
+                        {loadingOlder ? 'Loading older history…' : 'Load more historical notifications'}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+        );
+      })()}
 
       {blockingPending && (
         <div className={`fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-8 ${pendingColor === 'admin-edit' ? 'bg-emerald-100' : pendingColor === 'rep-edit' ? 'bg-sky-100' : 'bg-rose-700'}`} role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
