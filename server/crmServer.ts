@@ -1054,28 +1054,7 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
     }
   };
 
-  // Intelligent self-healing of known seeds to their original plain passwords!
-  const knownPassMap: Record<string, string> = {
-    '3de9f89b72d327d8447bbb8b74c98cc516f1302b005898b8a6394f587d4badf7': 'pcv770',
-    '7b2b7fbec3be52ba723443246e5711f2b146cda282e139cc0dbd6b716fc4c76f': 'dishant123',
-    '23d4ee78e36780c102a96752df4973305a1215b2e97d4a0a4c29338b3be604a0e': 'piyush123',
-    '5071df91823907a414cb2a52df4973305a1215b2e97d4a0a4c29338b3be604a0e': 'supriya123',
-    'a665a45920422f9d417e4867efdc4fb8a04a1f3fff1fa07e998e86f7f7a27ae3': 'admin123',
-    '221f57cfcbf1660d3d0f62ff207cb15516f1302b005898b8a6394f587d4badf7': 'factory123',
-    '1e3b5678a10405cfcbf1660d3d0f62ff207cb15516f1302b005898b8a6394f587d4badf7': 'store123',
-    '9b66a4591e10405cfcbf1660d3d0f62ff207cb15516f1302b005898b8a6394f587d4badf7': 'prod123',
-    '6da9bc6e6c23072c57ef2a80e8f1af0bef25a12c97d84a9c429338b3be604a0e': 'account123'
-  };
 
-  // Ensure known seed hashes get restored to their exact corresponding plain passwords
-  const healPlainPassword = (obj: any) => {
-    if (obj.passwordHash) {
-      const hash = String(obj.passwordHash).trim().toLowerCase();
-      if (knownPassMap[hash]) {
-        obj.plainPassword = knownPassMap[hash];
-      }
-    }
-  };
 
   if (!db.admin) {
     db.admin = {
@@ -1112,12 +1091,10 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   };
 
   (db.members || []).forEach((m: any) => {
-    healPlainPassword(m);
     migratePass(m, m.role === 'MAIN_ADMIN' ? 'admin123' : 'member123', true);
     cleanStalePlainPassword(m);
   });
   (db.salesReps || []).forEach((r: any) => {
-    healPlainPassword(r);
     migratePass(r, 'rep123', true);
     cleanStalePlainPassword(r);
     if (r.monthlyInquiryTarget === undefined) r.monthlyInquiryTarget = 50;
