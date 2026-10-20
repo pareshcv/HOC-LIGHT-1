@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Check, Clock3, X } from 'lucide-react';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
@@ -38,6 +38,143 @@ export const NotificationCenter: React.FC = () => {
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [showOlder, setShowOlder] = useState(false);
+
+  // Movable Edge-Only Notification Icon State
+  const [side, setSide] = useState<'right' | 'left'>('right');
+  const [top, setTop] = useState<number>(96); // default top 96px (top-24)
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+
+  const draggingRef = useRef<{
+    startX: number;
+    startY: number;
+    startTop: number;
+    hasMoved: boolean;
+    pointerId: number | null;
+  }>({
+    startX: 0,
+    startY: 0,
+    startTop: 0,
+    hasMoved: false,
+    pointerId: null,
+  });
+
+  // Load saved position from localStorage
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('hoc_notification_icon_pos');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.side === 'left' || parsed.side === 'right') {
+          setSide(parsed.side);
+        }
+        if (typeof parsed.top === 'number' && !isNaN(parsed.top)) {
+          const maxTop = typeof window !== 'undefined' ? Math.max(60, window.innerHeight - 80) : 500;
+          setTop(Math.max(60, Math.min(parsed.top, maxTop)));
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
+  // Keep position within viewport bounds on resize
+  useEffect(() => {
+    const handleResize = () => {
+      setTop(prev => {
+        const maxTop = Math.max(60, window.innerHeight - 80);
+        return Math.max(60, Math.min(prev, maxTop));
+      });
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const btn = e.currentTarget;
+    try {
+      btn.setPointerCapture(e.pointerId);
+    } catch {
+      // Fallback
+    }
+
+    draggingRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      startTop: top,
+      hasMoved: false,
+      pointerId: e.pointerId,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = draggingRef.current;
+    if (drag.pointerId !== e.pointerId) return;
+
+    const deltaX = e.clientX - drag.startX;
+    const deltaY = e.clientY - drag.startY;
+    const dist = Math.hypot(deltaX, deltaY);
+
+    if (dist > 6 && !drag.hasMoved) {
+      drag.hasMoved = true;
+      setIsDragging(true);
+    }
+
+    if (drag.hasMoved) {
+      const minTop = 60;
+      const maxTop = Math.max(minTop, window.innerHeight - 80);
+      const newTop = Math.max(minTop, Math.min(drag.startTop + deltaY, maxTop));
+      setTop(newTop);
+
+      // Restrict strictly to left or right screen edge
+      const screenMid = window.innerWidth / 2;
+      if (e.clientX < screenMid) {
+        setSide('left');
+      } else {
+        setSide('right');
+      }
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = draggingRef.current;
+    if (drag.pointerId !== e.pointerId) return;
+
+    const btn = e.currentTarget;
+    try {
+      if (btn.hasPointerCapture(e.pointerId)) {
+        btn.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore
+    }
+
+    if (drag.hasMoved) {
+      // Finished dragging: clamp position & side, persist to localStorage
+      const minTop = 60;
+      const maxTop = Math.max(minTop, window.innerHeight - 80);
+      const finalTop = Math.max(minTop, Math.min(top, maxTop));
+      setTop(finalTop);
+
+      const finalSide = e.clientX < window.innerWidth / 2 ? 'left' : 'right';
+      setSide(finalSide);
+
+      try {
+        localStorage.setItem('hoc_notification_icon_pos', JSON.stringify({
+          side: finalSide,
+          top: finalTop,
+        }));
+      } catch {
+        // Ignore storage errors
+      }
+    } else {
+      // Tap / click: open notification shade
+      setOpen(prev => !prev);
+    }
+
+    setIsDragging(false);
+    draggingRef.current = { startX: 0, startY: 0, startTop: 0, hasMoved: false, pointerId: null };
+  };
 
   const identity = useMemo(() => {
     if (isAdminAuthenticated) return { id: 'member-admin-1', role: 'MAIN_ADMIN' };
@@ -187,17 +324,32 @@ export const NotificationCenter: React.FC = () => {
   return (
     <>
       <div 
-        className={`fixed z-[80] select-none right-3 top-24 ${isAdminAuthenticated ? 'admin-mobile-notification' : ''}`}
+        className="fixed z-[80] select-none pointer-events-none"
+        style={{
+          top: `${top}px`,
+          left: side === 'left' ? '12px' : 'auto',
+          right: side === 'right' ? '12px' : 'auto',
+          transition: isDragging
+            ? 'none'
+            : 'top 0.25s cubic-bezier(0.2, 0, 0, 1), left 0.25s cubic-bezier(0.2, 0, 0, 1), right 0.25s cubic-bezier(0.2, 0, 0, 1)',
+        }}
       >
         <button
           type="button"
-          onClick={() => setOpen(value => !value)}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
           aria-label="Open notifications"
-          title="Open notifications"
-          className="relative flex h-11 w-11 items-center justify-center rounded-full border-2 border-slate-900 bg-white text-slate-900 shadow-2xl hover:bg-slate-50 transition-transform active:scale-105"
+          title="Open notifications (Hold and drag to move along edge)"
+          className="pointer-events-auto touch-none relative flex h-12 w-12 cursor-grab active:cursor-grabbing items-center justify-center rounded-full border-2 border-slate-900 bg-white text-slate-900 shadow-2xl hover:bg-slate-50 transition-transform active:scale-105"
         >
           <Bell className="h-5 w-5" />
-          {unread > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[10px] font-black leading-5 text-white">{unread > 99 ? '99+' : unread}</span>}
+          {unread > 0 && (
+            <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[10px] font-black leading-5 text-white">
+              {unread > 99 ? '99+' : unread}
+            </span>
+          )}
         </button>
       </div>
 
