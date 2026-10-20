@@ -249,21 +249,21 @@ export const NotificationCenter: React.FC = () => {
   return (
     <>
       <div 
-        className={`fixed z-[80] touch-none select-none ${isAdminAuthenticated ? 'admin-mobile-notification' : ''}`}
+        className={`fixed z-[80] select-none ${isAdminAuthenticated ? 'admin-mobile-notification' : ''}`}
         style={{
           ...(pos?.side === 'left' ? { left: '12px' } : { right: '12px' }),
           top: `${pos?.y ?? 80}px`
         }}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
       >
         <button
           type="button"
           onClick={handleClick}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
           aria-label="Open notifications (Hold and drag along edge)"
           title="Hold and drag up/down along screen edge"
-          className="relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-slate-900 bg-white text-slate-900 shadow-2xl hover:bg-slate-50 cursor-grab active:cursor-grabbing transition-transform active:scale-105"
+          className="relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-slate-900 bg-white text-slate-900 shadow-2xl hover:bg-slate-50 cursor-grab active:cursor-grabbing transition-transform active:scale-105 touch-none"
         >
           <Bell className="h-6 w-6" />
           {unread > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[10px] font-black leading-5 text-white">{unread > 99 ? '99+' : unread}</span>}
