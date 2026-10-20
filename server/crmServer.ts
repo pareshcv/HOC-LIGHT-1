@@ -1228,6 +1228,21 @@ export function revokeStaffSessions() {
   }
 }
 
+export function revokeSessionsForUser(userId: string) {
+  if (!userId) return;
+  const cleanId = String(userId).trim().toLowerCase();
+  for (const [token, session] of activeSessions) {
+    const sUserId = String(session.userId || '').trim().toLowerCase();
+    const sIdClean = sUserId.replace(/^member-/, '');
+    const cleanIdBase = cleanId.replace(/^member-/, '');
+    const sIdentifier = String(session.identifier || '').trim().toLowerCase();
+    if (sUserId === cleanId || sIdClean === cleanIdBase || sIdentifier === cleanId || sIdentifier === cleanIdBase) {
+      activeSessions.delete(token);
+    }
+  }
+  saveSessionsToDisk();
+}
+
 export function globalAccessLockDurationMs(hours: number): number | null {
   if (!Number.isFinite(hours) || hours < 0.1 || hours > 100) return null;
   return Math.round(hours * 60 * 60 * 1000);
@@ -2543,6 +2558,8 @@ export function createCrmRouter(
     customer.passwordHash = hashPassword(finalNewPass);
     customer.plainPassword = finalNewPass;
         logAudit(db, customer.username, 'customer', 'PASSWORD_CHANGE', `Customer changed password: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
+    revokeSessionsForUser(customer.id);
+    revokeSessionsForUser(customer.username);
     saveDatabase(db);
 
     return res.json({
@@ -2595,6 +2612,9 @@ export function createCrmRouter(
     }
 
     logAudit(db, rep.name, 'sales_rep', 'PASSWORD_CHANGE', `Sales Rep changed own password: ${rep.name} (${rep.employeeId})`, getClientIp(req));
+    revokeSessionsForUser(rep.id);
+    if (member) revokeSessionsForUser(member.id);
+    if (rep.employeeId) revokeSessionsForUser(rep.employeeId);
     saveDatabase(db);
 
     return res.json({
@@ -2725,6 +2745,16 @@ export function createCrmRouter(
     }
 
     logAudit(db, member?.name || salesRep?.name || customer?.fullName || 'Staff Member', 'admin', 'PASSWORD_CHANGE', `Staff member changed password in database`, getClientIp(req));
+    if (member) revokeSessionsForUser(member.id);
+    if (salesRep) revokeSessionsForUser(salesRep.id);
+    if (customer) revokeSessionsForUser(customer.id);
+    if (isAdmin) {
+      for (const [token, session] of activeSessions) {
+        if (['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(String(session.role).toUpperCase())) {
+          activeSessions.delete(token);
+        }
+      }
+    }
     saveDatabase(db);
 
     return res.json({

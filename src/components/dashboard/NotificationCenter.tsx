@@ -182,90 +182,21 @@ export const NotificationCenter: React.FC = () => {
     }
   };
 
-  const [pos, setPos] = useState<{ side: 'left' | 'right'; y: number } | null>(null);
-  const [dragging, setDragging] = useState(false);
-  const [hasDragged, setHasDragged] = useState(false);
-  const [dragStartY, setDragStartY] = useState(0);
-  const [initialY, setInitialY] = useState(80);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && !pos) {
-      setPos({ side: 'right', y: 80 });
-    }
-  }, [pos]);
-
-  const handlePointerDown = (e: React.PointerEvent) => {
-    e.stopPropagation();
-    if (!pos) return;
-    setDragging(true);
-    setHasDragged(false);
-    setDragStartY(e.clientY);
-    setInitialY(pos.y);
-    try {
-      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    } catch {}
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!dragging || !pos) return;
-    const deltaY = e.clientY - dragStartY;
-    const newY = initialY + deltaY;
-
-    if (Math.abs(deltaY) > 3) {
-      setHasDragged(true);
-    }
-
-    // Determine side based on clientX (left half vs right half of screen)
-    const side = e.clientX < window.innerWidth / 2 ? 'left' : 'right';
-
-    // Clamp Y strictly to screen edges (upper, middle, lower)
-    const minY = 60;
-    const maxY = window.innerHeight - 80;
-    const clampedY = Math.max(minY, Math.min(newY, maxY));
-
-    setPos({ side, y: clampedY });
-  };
-
-  const handlePointerUp = (e: React.PointerEvent) => {
-    if (dragging) {
-      setDragging(false);
-      try {
-        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-      } catch {}
-    }
-  };
-
-  const handleClick = (e: React.MouseEvent) => {
-    if (hasDragged) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-    setOpen(value => !value);
-  };
-
   if (!identity) return null;
 
   return (
     <>
       <div 
-        className={`fixed z-[80] select-none ${isAdminAuthenticated ? 'admin-mobile-notification' : ''}`}
-        style={{
-          ...(pos?.side === 'left' ? { left: '12px' } : { right: '12px' }),
-          top: `${pos?.y ?? 80}px`
-        }}
+        className={`fixed z-[80] select-none right-3 top-24 ${isAdminAuthenticated ? 'admin-mobile-notification' : ''}`}
       >
         <button
           type="button"
-          onClick={handleClick}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          aria-label="Open notifications (Hold and drag along edge)"
-          title="Hold and drag up/down along screen edge"
-          className="relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-slate-900 bg-white text-slate-900 shadow-2xl hover:bg-slate-50 cursor-grab active:cursor-grabbing transition-transform active:scale-105 touch-none"
+          onClick={() => setOpen(value => !value)}
+          aria-label="Open notifications"
+          title="Open notifications"
+          className="relative flex h-11 w-11 items-center justify-center rounded-full border-2 border-slate-900 bg-white text-slate-900 shadow-2xl hover:bg-slate-50 transition-transform active:scale-105"
         >
-          <Bell className="h-6 w-6" />
+          <Bell className="h-5 w-5" />
           {unread > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[10px] font-black leading-5 text-white">{unread > 99 ? '99+' : unread}</span>}
         </button>
       </div>
