@@ -1243,6 +1243,81 @@ export function revokeSessionsForUser(userId: string) {
   saveSessionsToDisk();
 }
 
+export function updatePasswordForUserAndLinkedAccounts(db: any, newHash: string, newPlainPass: string, mobile?: string, email?: string, userId?: string, username?: string) {
+  const cleanMobile = mobile ? normalizeMobile(mobile) : '';
+  const cleanEmail = email ? email.trim().toLowerCase() : '';
+  const cleanUserId = userId ? String(userId).trim().toLowerCase() : '';
+  const cleanUsername = username ? username.trim().toLowerCase() : '';
+
+  if (Array.isArray(db.members)) {
+    for (const m of db.members) {
+      const mId = String(m.id || '').toLowerCase();
+      const mMobile = m.mobile ? normalizeMobile(m.mobile) : '';
+      const mEmail = m.email ? String(m.email).trim().toLowerCase() : '';
+      const mUser = m.memberId ? String(m.memberId).trim().toLowerCase() : '';
+      if (
+        (cleanUserId && (mId === cleanUserId || mId === `member-${cleanUserId}` || mUser === cleanUserId)) ||
+        (cleanMobile && cleanMobile.length === 10 && mMobile === cleanMobile) ||
+        (cleanEmail && mEmail === cleanEmail) ||
+        (cleanUsername && mUser === cleanUsername)
+      ) {
+        m.passwordHash = newHash;
+        m.plainPassword = newPlainPass;
+      }
+    }
+  }
+
+  if (Array.isArray(db.salesReps)) {
+    for (const r of db.salesReps) {
+      const rId = String(r.id || '').toLowerCase();
+      const rMobile = r.mobile ? normalizeMobile(r.mobile) : '';
+      const rEmail = r.email ? String(r.email).trim().toLowerCase() : '';
+      const rEmp = r.employeeId ? String(r.employeeId).trim().toLowerCase() : '';
+      const rUser = (r as any).username ? String((r as any).username).trim().toLowerCase() : '';
+      if (
+        (cleanUserId && (rId === cleanUserId || rId === cleanUserId.replace('member-', '') || rEmp === cleanUserId)) ||
+        (cleanMobile && cleanMobile.length === 10 && rMobile === cleanMobile) ||
+        (cleanEmail && rEmail === cleanEmail) ||
+        (cleanUsername && (rEmp === cleanUsername || rUser === cleanUsername))
+      ) {
+        r.passwordHash = newHash;
+        r.plainPassword = newPlainPass;
+      }
+    }
+  }
+
+  if (Array.isArray(db.customers)) {
+    for (const c of db.customers) {
+      const cId = String(c.id || '').toLowerCase();
+      const cMobile = c.mobile ? normalizeMobile(c.mobile) : '';
+      const cEmail = c.email ? String(c.email).trim().toLowerCase() : '';
+      const cUser = c.username ? String(c.username).trim().toLowerCase() : '';
+      if (
+        (cleanUserId && cId === cleanUserId) ||
+        (cleanMobile && cleanMobile.length === 10 && cMobile === cleanMobile) ||
+        (cleanEmail && cEmail === cleanEmail) ||
+        (cleanUsername && cUser === cleanUsername)
+      ) {
+        c.passwordHash = newHash;
+        c.plainPassword = newPlainPass;
+      }
+    }
+  }
+
+  if (db.admin) {
+    const adminEmail = String(db.admin.email || '').trim().toLowerCase();
+    const adminMobile = db.admin.mobile ? normalizeMobile(db.admin.mobile) : '';
+    if (
+      cleanUserId === 'admin' ||
+      (cleanEmail && adminEmail === cleanEmail) ||
+      (cleanMobile && cleanMobile.length === 10 && adminMobile === cleanMobile)
+    ) {
+      db.admin.passwordHash = newHash;
+      db.admin.plainPassword = newPlainPass;
+    }
+  }
+}
+
 export function globalAccessLockDurationMs(hours: number): number | null {
   if (!Number.isFinite(hours) || hours < 0.1 || hours > 100) return null;
   return Math.round(hours * 60 * 60 * 1000);
@@ -2408,8 +2483,7 @@ export function createCrmRouter(
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    const isCustPassValid = customer.passwordHash === passHash || 
-      ((customer as any).plainPassword && (customer as any).plainPassword === password && hashPassword((customer as any).plainPassword) === customer.passwordHash);
+    const isCustPassValid = customer.passwordHash === passHash;
 
     if (!isCustPassValid) {
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
@@ -2555,9 +2629,9 @@ export function createCrmRouter(
     }
 
     const finalNewPass = String(newPassword).trim();
-    customer.passwordHash = hashPassword(finalNewPass);
-    customer.plainPassword = finalNewPass;
-        logAudit(db, customer.username, 'customer', 'PASSWORD_CHANGE', `Customer changed password: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
+    const newHash = hashPassword(finalNewPass);
+    updatePasswordForUserAndLinkedAccounts(db, newHash, finalNewPass, customer.mobile, customer.email, customer.id, customer.username);
+    logAudit(db, customer.username, 'customer', 'PASSWORD_CHANGE', `Customer changed password: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     revokeSessionsForUser(customer.id);
     revokeSessionsForUser(customer.username);
     saveDatabase(db);
@@ -2603,13 +2677,7 @@ export function createCrmRouter(
     const finalNewPass = String(newPassword).trim();
     const newHash = hashPassword(finalNewPass);
 
-    rep.passwordHash = newHash;
-    rep.plainPassword = finalNewPass;
-
-    if (member) {
-      member.passwordHash = newHash;
-      member.plainPassword = finalNewPass;
-    }
+    updatePasswordForUserAndLinkedAccounts(db, newHash, finalNewPass, rep.mobile, rep.email, rep.id, (rep as any).username);
 
     logAudit(db, rep.name, 'sales_rep', 'PASSWORD_CHANGE', `Sales Rep changed own password: ${rep.name} (${rep.employeeId})`, getClientIp(req));
     revokeSessionsForUser(rep.id);
@@ -2720,29 +2788,12 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'Old password is wrong.' });
     }
 
-    // Update password directly in database!
-    if (member) {
-      member.passwordHash = newHash;
-      member.plainPassword = finalNewPass;
-    }
-    if (salesRep) {
-      salesRep.passwordHash = newHash;
-      salesRep.plainPassword = finalNewPass;
-    }
-    if (customer) {
-      customer.passwordHash = newHash;
-      customer.plainPassword = finalNewPass;
-    }
-    if (isAdmin) {
-      if (db.admin) {
-        db.admin.passwordHash = newHash;
-        (db.admin as any).plainPassword = finalNewPass;
-      }
-      if (mainAdminMember) {
-        mainAdminMember.passwordHash = newHash;
-        mainAdminMember.plainPassword = finalNewPass;
-      }
-    }
+    const targetMobile = member?.mobile || salesRep?.mobile || customer?.mobile || (isAdmin ? db.admin?.mobile : undefined);
+    const targetEmail = member?.email || salesRep?.email || customer?.email || (isAdmin ? db.admin?.email : undefined);
+    const targetId = cleanMemberId || member?.id || salesRep?.id || customer?.id;
+    const targetUser = member?.memberId || salesRep?.employeeId || customer?.username || (isAdmin ? 'admin' : undefined);
+
+    updatePasswordForUserAndLinkedAccounts(db, newHash, finalNewPass, targetMobile, targetEmail, targetId, targetUser);
 
     logAudit(db, member?.name || salesRep?.name || customer?.fullName || 'Staff Member', 'admin', 'PASSWORD_CHANGE', `Staff member changed password in database`, getClientIp(req));
     if (member) revokeSessionsForUser(member.id);
@@ -2859,9 +2910,11 @@ export function createCrmRouter(
 
     validOtp.verified = true;
     const finalNewPass = String(newPassword).trim();
-    customer.passwordHash = hashPassword(finalNewPass);
-    customer.plainPassword = finalNewPass;
+    const newHash = hashPassword(finalNewPass);
+    updatePasswordForUserAndLinkedAccounts(db, newHash, finalNewPass, customer.mobile, customer.email, customer.id, customer.username);
     logAudit(db, customer.username, 'customer', 'PASSWORD_CHANGE', `Customer password reset successfully: ${customer.fullName}`, getClientIp(req));
+    revokeSessionsForUser(customer.id);
+    revokeSessionsForUser(customer.username);
     saveDatabase(db);
 
     return res.json({ success: true, message: 'Password reset successfully! You can now log in with your new password.' });
@@ -2992,8 +3045,7 @@ export function createCrmRouter(
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
     }
 
-    const isValidPass = (rep.passwordHash && rep.passwordHash === passHash) || 
-      ((rep as any).plainPassword && (rep as any).plainPassword === password && hashPassword((rep as any).plainPassword) === rep.passwordHash);
+    const isValidPass = rep.passwordHash && rep.passwordHash === passHash;
 
     if (!isValidPass) {
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
@@ -3054,10 +3106,7 @@ export function createCrmRouter(
         return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
       }
       const adminPassHash = db.admin?.passwordHash || mainAdminMember?.passwordHash;
-      const isPassValid = 
-        password === adminPassHash || 
-        passHash === adminPassHash ||
-        (mainAdminMember?.plainPassword && password === mainAdminMember.plainPassword);
+      const isPassValid = passHash === adminPassHash;
 
       if (isPassValid) {
         const token = generateSecureToken('admin');
@@ -3096,19 +3145,15 @@ export function createCrmRouter(
 
     if (matchedRep) {
       if (isGlobalAccessLockActive(db)) return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
-      const isValidPass = (matchedRep.passwordHash && matchedRep.passwordHash === passHash) || 
-        ((matchedRep as any).plainPassword && (matchedRep as any).plainPassword === password && hashPassword((matchedRep as any).plainPassword) === matchedRep.passwordHash);
+      const isValidPass = matchedRep.passwordHash && matchedRep.passwordHash === passHash;
 
       if (!isValidPass) {
         // Also check if member table has an updated password
-        const matchingMember = db.members.find(m => 
+        const matchingMember = db.members.find((m: any) => 
           ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(m.role) && 
           (m.id === matchedRep.id || m.id === `member-${matchedRep.id}` || (m.mobile && normalizeMobile(m.mobile) === cleanDigits))
         );
-        const isMemPass = matchingMember && (
-          (matchingMember.passwordHash && matchingMember.passwordHash === passHash) || 
-          (matchingMember.plainPassword && matchingMember.plainPassword === password && hashPassword(matchingMember.plainPassword) === matchingMember.passwordHash)
-        );
+        const isMemPass = matchingMember && matchingMember.passwordHash && matchingMember.passwordHash === passHash;
         if (!isMemPass) {
           return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
         }
@@ -3172,8 +3217,7 @@ export function createCrmRouter(
       });
 
       if (customer) {
-        const isCustomerPassValid = customer.passwordHash === passHash ||
-          ((customer as any).plainPassword && (customer as any).plainPassword === password && hashPassword((customer as any).plainPassword) === customer.passwordHash);
+        const isCustomerPassValid = customer.passwordHash === passHash;
 
         if (!isCustomerPassValid) {
           return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
@@ -3227,8 +3271,7 @@ export function createCrmRouter(
 
     if (isGlobalAccessLockActive(db)) return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
 
-    const isMatch = (member.passwordHash && member.passwordHash === passHash) || 
-      (member.plainPassword && member.plainPassword === password && hashPassword(member.plainPassword) === member.passwordHash);
+    const isMatch = member.passwordHash && member.passwordHash === passHash;
 
     if (!isMatch) {
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
