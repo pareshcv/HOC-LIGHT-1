@@ -1084,19 +1084,11 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
     }
   }
 
-  const cleanStalePlainPassword = (obj: any) => {
-    if (obj.plainPassword) {
-      obj.passwordHash = hashPassword(obj.plainPassword);
-    }
-  };
-
   (db.members || []).forEach((m: any) => {
-    migratePass(m, m.role === 'MAIN_ADMIN' ? 'admin123' : 'member123', true);
-    cleanStalePlainPassword(m);
+    migratePass(m, m.role === 'MAIN_ADMIN' ? 'admin123' : 'member123', false);
   });
   (db.salesReps || []).forEach((r: any) => {
-    migratePass(r, 'rep123', true);
-    cleanStalePlainPassword(r);
+    migratePass(r, 'rep123', false);
     if (r.monthlyInquiryTarget === undefined) r.monthlyInquiryTarget = 50;
     if (r.monthlyOrderTarget === undefined) r.monthlyOrderTarget = 20;
     if (r.monthlyAmountTarget === undefined) r.monthlyAmountTarget = 500000;
@@ -1105,8 +1097,7 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   (db.customers || []).forEach((c: any) => {
     const isTest = c.id && c.id.startsWith('test_');
     const fallback = isTest ? c.username : (c.mobile || 'customer123');
-    migratePass(c, fallback, true);
-    cleanStalePlainPassword(c);
+    migratePass(c, fallback, false);
   });
 
   // Seed default test customers if not explicitly deleted
@@ -1220,7 +1211,7 @@ export function revokeSessionsForUser(userId: string) {
   saveSessionsToDisk();
 }
 
-export function updatePasswordForUserAndLinkedAccounts(db: any, newHash: string, newPlainPass: string, mobile?: string, email?: string, userId?: string, username?: string) {
+export function updatePasswordForUserAndLinkedAccounts(db: any, newHash: string, mobile?: string, email?: string, userId?: string, username?: string) {
   const cleanMobile = mobile ? normalizeMobile(mobile) : '';
   const cleanEmail = email ? email.trim().toLowerCase() : '';
   const cleanUserId = userId ? String(userId).trim().toLowerCase() : '';
@@ -1239,7 +1230,7 @@ export function updatePasswordForUserAndLinkedAccounts(db: any, newHash: string,
         (cleanUsername && mUser === cleanUsername)
       ) {
         m.passwordHash = newHash;
-        m.plainPassword = newPlainPass;
+        delete m.plainPassword;
       }
     }
   }
@@ -1258,7 +1249,7 @@ export function updatePasswordForUserAndLinkedAccounts(db: any, newHash: string,
         (cleanUsername && (rEmp === cleanUsername || rUser === cleanUsername))
       ) {
         r.passwordHash = newHash;
-        r.plainPassword = newPlainPass;
+        delete r.plainPassword;
       }
     }
   }
@@ -1276,7 +1267,7 @@ export function updatePasswordForUserAndLinkedAccounts(db: any, newHash: string,
         (cleanUsername && cUser === cleanUsername)
       ) {
         c.passwordHash = newHash;
-        c.plainPassword = newPlainPass;
+        delete c.plainPassword;
       }
     }
   }
@@ -1290,7 +1281,7 @@ export function updatePasswordForUserAndLinkedAccounts(db: any, newHash: string,
       (cleanMobile && cleanMobile.length === 10 && adminMobile === cleanMobile)
     ) {
       db.admin.passwordHash = newHash;
-      db.admin.plainPassword = newPlainPass;
+      delete (db.admin as any).plainPassword;
     }
   }
 }
@@ -2607,7 +2598,7 @@ export function createCrmRouter(
 
     const finalNewPass = String(newPassword).trim();
     const newHash = hashPassword(finalNewPass);
-    updatePasswordForUserAndLinkedAccounts(db, newHash, finalNewPass, customer.mobile, customer.email, customer.id, customer.username);
+    updatePasswordForUserAndLinkedAccounts(db, newHash, customer.mobile, customer.email, customer.id, customer.username);
     logAudit(db, customer.username, 'customer', 'PASSWORD_CHANGE', `Customer changed password: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     revokeSessionsForUser(customer.id);
     revokeSessionsForUser(customer.username);
@@ -2654,7 +2645,7 @@ export function createCrmRouter(
     const finalNewPass = String(newPassword).trim();
     const newHash = hashPassword(finalNewPass);
 
-    updatePasswordForUserAndLinkedAccounts(db, newHash, finalNewPass, rep.mobile, rep.email, rep.id, (rep as any).username);
+    updatePasswordForUserAndLinkedAccounts(db, newHash, rep.mobile, rep.email, rep.id, (rep as any).username);
 
     logAudit(db, rep.name, 'sales_rep', 'PASSWORD_CHANGE', `Sales Rep changed own password: ${rep.name} (${rep.employeeId})`, getClientIp(req));
     revokeSessionsForUser(rep.id);
@@ -2770,7 +2761,7 @@ export function createCrmRouter(
     const targetId = cleanMemberId || member?.id || salesRep?.id || customer?.id;
     const targetUser = member?.memberId || salesRep?.employeeId || customer?.username || (isAdmin ? 'admin' : undefined);
 
-    updatePasswordForUserAndLinkedAccounts(db, newHash, finalNewPass, targetMobile, targetEmail, targetId, targetUser);
+    updatePasswordForUserAndLinkedAccounts(db, newHash, targetMobile, targetEmail, targetId, targetUser);
 
     logAudit(db, member?.name || salesRep?.name || customer?.fullName || 'Staff Member', 'admin', 'PASSWORD_CHANGE', `Staff member changed password in database`, getClientIp(req));
     if (member) revokeSessionsForUser(member.id);
@@ -2888,7 +2879,7 @@ export function createCrmRouter(
     validOtp.verified = true;
     const finalNewPass = String(newPassword).trim();
     const newHash = hashPassword(finalNewPass);
-    updatePasswordForUserAndLinkedAccounts(db, newHash, finalNewPass, customer.mobile, customer.email, customer.id, customer.username);
+    updatePasswordForUserAndLinkedAccounts(db, newHash, customer.mobile, customer.email, customer.id, customer.username);
     logAudit(db, customer.username, 'customer', 'PASSWORD_CHANGE', `Customer password reset successfully: ${customer.fullName}`, getClientIp(req));
     revokeSessionsForUser(customer.id);
     revokeSessionsForUser(customer.username);
