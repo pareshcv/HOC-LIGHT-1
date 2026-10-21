@@ -217,106 +217,33 @@ export const CustomOrderFloatingModal: React.FC = () => {
   useBodyScrollLock(isOpen || showSlaPriorityPopup);
 
   // Helper to determine exact permission for staff / rep
-  const getInitialCustomPermission = () => {
-    const repOrMember = effectiveSalesRepUser || memberUser;
-    if (!repOrMember) return true; // Default for normal customers or general public
-    if (repOrMember.canPlaceCustomOrder !== undefined) {
-      return Boolean(repOrMember.canPlaceCustomOrder);
-    }
-    return false; // Default to false for staff/reps if not explicitly configured true
-  };
-
-  const getInitialDirectPermission = () => {
-    const repOrMember = effectiveSalesRepUser || memberUser;
-    if (!repOrMember) return false;
-    return Boolean(repOrMember.canPlaceDirectFactoryOrder);
-  };
-
-  // Dynamic permission states for sales rep and staff members
-  const [repPermissions, setRepPermissions] = useState<{ canPlaceDirectFactoryOrder?: boolean; canPlaceCustomOrder?: boolean }>({
-    canPlaceDirectFactoryOrder: getInitialDirectPermission(),
-    canPlaceCustomOrder: getInitialCustomPermission()
+  const [repPermissions, setRepPermissions] = useState<{ canPlaceDirectFactoryOrder: boolean; canPlaceCustomOrder: boolean }>({
+    canPlaceDirectFactoryOrder: true,
+    canPlaceCustomOrder: true
   });
 
   useEffect(() => {
-    const repOrMember = effectiveSalesRepUser || memberUser;
-    if (repOrMember) {
-      const initialCustom = getInitialCustomPermission();
-      const initialDirect = getInitialDirectPermission();
-      setRepPermissions({
-        canPlaceDirectFactoryOrder: initialDirect,
-        canPlaceCustomOrder: initialCustom
-      });
-
-      // Fetch live permissions from /api/members (or /api/sales-reps as fallback)
-      fetch('/api/members')
-        .then(r => r.json())
-        .then(members => {
-          if (Array.isArray(members)) {
-            const foundMember = members.find((m: any) => 
-              (repOrMember.id && (m.id === repOrMember.id || m.memberId === (repOrMember as any).memberId || m.memberId === (repOrMember as any).employeeId)) || 
-              (repOrMember.mobile && m.mobile === repOrMember.mobile)
-            );
-            if (foundMember) {
-              const liveCustom = Boolean(foundMember.canPlaceCustomOrder);
-              const liveDirect = Boolean(foundMember.canPlaceDirectFactoryOrder);
-              setRepPermissions({
-                canPlaceDirectFactoryOrder: liveDirect,
-                canPlaceCustomOrder: liveCustom
-              });
-
-              // Sync back to local storage so next page render has instant correct permissions
-              try {
-                if (effectiveSalesRepUser) {
-                  const updatedRep = { ...effectiveSalesRepUser, canPlaceCustomOrder: liveCustom, canPlaceDirectFactoryOrder: liveDirect };
-                  localStorage.setItem('hoc_rep_user', JSON.stringify(updatedRep));
-                }
-                if (memberUser) {
-                  const updatedMember = { ...memberUser, canPlaceCustomOrder: liveCustom, canPlaceDirectFactoryOrder: liveDirect };
-                  localStorage.setItem('hoc_member_user', JSON.stringify(updatedMember));
-                }
-              } catch (e) { /* ignore */ }
-
-              return;
-            }
-          }
-
-          return fetch('/api/sales-reps')
-            .then(r => r.json())
-            .then(data => {
-              if (Array.isArray(data)) {
-                const found = data.find((r: any) => 
-                  (repOrMember.id && (r.id === repOrMember.id || r.employeeId === (repOrMember as any).employeeId || r.employeeId === (repOrMember as any).memberId)) || 
-                  (repOrMember.mobile && r.mobile === repOrMember.mobile)
-                );
-                if (found) {
-                  const liveCustom = Boolean(found.canPlaceCustomOrder);
-                  const liveDirect = Boolean(found.canPlaceDirectFactoryOrder);
-                  setRepPermissions({
-                    canPlaceDirectFactoryOrder: liveDirect,
-                    canPlaceCustomOrder: liveCustom
-                  });
-
-                  try {
-                    if (effectiveSalesRepUser) {
-                      const updatedRep = { ...effectiveSalesRepUser, canPlaceCustomOrder: liveCustom, canPlaceDirectFactoryOrder: liveDirect };
-                      localStorage.setItem('hoc_rep_user', JSON.stringify(updatedRep));
-                    }
-                  } catch (e) { /* ignore */ }
-                }
-              }
-            });
-        })
-        .catch(() => {});
+    const token = localStorage.getItem('hoc_rep_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_admin_token') || '';
+    if (token) {
+      fetch('/api/members/me', {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.success) {
+          setRepPermissions({
+            canPlaceCustomOrder: data.canPlaceCustomOrder !== false,
+            canPlaceDirectFactoryOrder: data.canPlaceDirectFactoryOrder !== false
+          });
+        }
+      })
+      .catch(() => {});
     }
   }, [salesRepUser, memberUser]);
 
   const isStaffOrRep = isRepLoggedIn || isMemberAuthenticated || Boolean(memberUser);
-  const canPlaceCustomOrder = isCustomerLoggedIn || isAdminLoggedIn || (isStaffOrRep && Boolean(repPermissions.canPlaceCustomOrder));
-  const canShowDirectFactoryOrder = Boolean(
-    (isStaffOrRep && Boolean(repPermissions.canPlaceDirectFactoryOrder)) ||
-    isAdminLoggedIn
-  );
+  const canPlaceCustomOrder = isCustomerLoggedIn || isAdminLoggedIn || (isStaffOrRep && repPermissions.canPlaceCustomOrder !== false);
+  const canShowDirectFactoryOrder = isAdminLoggedIn || (isStaffOrRep && repPermissions.canPlaceDirectFactoryOrder !== false);
 
   // Listen for open-custom-order-modal event from cart or other components
   useEffect(() => {
@@ -865,11 +792,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
             id="btn-place-custom-order"
           >
             <div className="flex items-center gap-1 shrink-0">
-              <PackagePlus className="w-4 h-4 text-slate-950" />
-              {(isRepLoggedIn || isAdminLoggedIn) && <Factory className="w-3.5 h-3.5 text-slate-900" />}
+              {canPlaceCustomOrder && <PackagePlus className="w-4 h-4 text-slate-950" />}
+              {canShowDirectFactoryOrder && <Factory className="w-3.5 h-3.5 text-slate-900" />}
             </div>
             <span className="whitespace-nowrap tracking-tight font-extrabold text-xs sm:text-xs">
-              {isRepLoggedIn || isAdminLoggedIn ? 'Place Order / Factory Order' : 'Place Custom Order'}
+              {canPlaceCustomOrder && canShowDirectFactoryOrder ? 'Place Order / Factory Order' : canPlaceCustomOrder ? 'Place Custom Order' : 'Place Direct Order'}
             </span>
             <span className="w-2 h-2 rounded-full bg-emerald-700 animate-pulse shrink-0 ml-0.5" />
           </button>
@@ -1408,46 +1335,50 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 ) : (
                   /* Mode 3: Sales Rep & Admin - UNIFIED DUAL BUTTON AREA (SIDE BY SIDE ON MOBILE) */
                   <div className="space-y-2.5">
-                    <div className="grid grid-cols-2 gap-1.5 sm:gap-3">
+                    <div className={`grid ${canPlaceCustomOrder && canShowDirectFactoryOrder ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5 sm:gap-3`}>
                       {/* Option 1: Send to CRM */}
-                      <div className="min-w-0 min-h-12 sm:min-h-14 flex items-stretch rounded-2xl overflow-hidden shadow-md border border-slate-700 bg-slate-900">
-                        <label className="w-11 md:w-16 shrink-0 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
-                          <input type="checkbox" checked={sendCrmWhatsapp} onChange={(e) => setSendCrmWhatsapp(e.target.checked)} aria-label="Send WhatsApp notification with CRM inquiry" className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
-                          <WhatsAppBrandIcon className="w-4 h-4 md:w-5 md:h-5 text-emerald-700" />
-                        </label>
-                        <button
-                          type="button"
-                          disabled={loading || orderRows.every(r => !r.description.trim())}
-                          onClick={() => handleSubmitToCrm(sendCrmWhatsapp)}
-                          className="min-w-0 min-h-12 sm:min-h-14 flex-1 py-2.5 px-2 sm:px-3 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:to-slate-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
-                          title="Send to CRM"
-                        >
-                          <Send className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                          <span className="font-black text-xs !text-white whitespace-normal break-words leading-tight">Send to CRM</span>
-                        </button>
-                      </div>
+                      {canPlaceCustomOrder && (
+                        <div className="min-w-0 min-h-12 sm:min-h-14 flex items-stretch rounded-2xl overflow-hidden shadow-md border border-slate-700 bg-slate-900">
+                          <label className="w-11 md:w-16 shrink-0 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
+                            <input type="checkbox" checked={sendCrmWhatsapp} onChange={(e) => setSendCrmWhatsapp(e.target.checked)} aria-label="Send WhatsApp notification with CRM inquiry" className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
+                            <WhatsAppBrandIcon className="w-4 h-4 md:w-5 md:h-5 text-emerald-700" />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={loading || orderRows.every(r => !r.description.trim())}
+                            onClick={() => handleSubmitToCrm(sendCrmWhatsapp)}
+                            className="min-w-0 min-h-12 sm:min-h-14 flex-1 py-2.5 px-2 sm:px-3 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:to-slate-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
+                            title="Send to CRM"
+                          >
+                            <Send className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <span className="font-black text-xs !text-white whitespace-normal break-words leading-tight">Send to CRM</span>
+                          </button>
+                        </div>
+                      )}
 
                       {/* Option 2: Place Direct Order */}
-                      <div className="min-w-0 min-h-12 sm:min-h-14 flex items-stretch rounded-2xl overflow-hidden shadow-lg shadow-blue-900/30 border border-blue-500/40 bg-blue-700">
-                        <label className="w-11 md:w-16 shrink-0 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
-                          <input type="checkbox" checked={sendDirectWhatsapp} onChange={(e) => setSendDirectWhatsapp(e.target.checked)} aria-label="Send WhatsApp notification with direct factory order" className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
-                          <WhatsAppBrandIcon className="w-4 h-4 md:w-5 md:h-5 text-emerald-700" />
-                        </label>
-                        <button
-                          type="button"
-                          disabled={loading || orderRows.every(r => !r.description.trim())}
-                          onClick={() => {
-                            if (validateInputs()) {
-                              setShowSlaPriorityPopup(true);
-                            }
-                          }}
-                          className="min-w-0 min-h-12 sm:min-h-14 flex-1 py-2.5 px-2 sm:px-3 bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-700 hover:from-blue-600 hover:to-indigo-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
-                          title="Place Direct Order"
-                        >
-                          <Factory className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                          <span className="font-black text-xs !text-white whitespace-normal break-words leading-tight">Place Direct Order</span>
-                        </button>
-                      </div>
+                      {canShowDirectFactoryOrder && (
+                        <div className="min-w-0 min-h-12 sm:min-h-14 flex items-stretch rounded-2xl overflow-hidden shadow-lg shadow-blue-900/30 border border-blue-500/40 bg-blue-700">
+                          <label className="w-11 md:w-16 shrink-0 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
+                            <input type="checkbox" checked={sendDirectWhatsapp} onChange={(e) => setSendDirectWhatsapp(e.target.checked)} aria-label="Send WhatsApp notification with direct factory order" className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
+                            <WhatsAppBrandIcon className="w-4 h-4 md:w-5 md:h-5 text-emerald-700" />
+                          </label>
+                          <button
+                            type="button"
+                            disabled={loading || orderRows.every(r => !r.description.trim())}
+                            onClick={() => {
+                              if (validateInputs()) {
+                                setShowSlaPriorityPopup(true);
+                              }
+                            }}
+                            className="min-w-0 min-h-12 sm:min-h-14 flex-1 py-2.5 px-2 sm:px-3 bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-700 hover:from-blue-600 hover:to-indigo-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
+                            title="Place Direct Order"
+                          >
+                            <Factory className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                            <span className="font-black text-xs !text-white whitespace-normal break-words leading-tight">Place Direct Order</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

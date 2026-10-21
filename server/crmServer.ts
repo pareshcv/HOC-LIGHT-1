@@ -1966,6 +1966,8 @@ export function createCrmRouter(
         monthlyOrderTarget: member?.monthlyOrderTarget ?? r.monthlyOrderTarget ?? 20,
         monthlyAmountTarget: member?.monthlyAmountTarget ?? r.monthlyAmountTarget ?? 500000,
         role: member?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE',
+        canPlaceCustomOrder: member?.canPlaceCustomOrder ?? r.canPlaceCustomOrder ?? true,
+        canPlaceDirectFactoryOrder: member?.canPlaceDirectFactoryOrder ?? r.canPlaceDirectFactoryOrder ?? true,
         createdAt: r.createdAt,
       });
     });
@@ -4497,6 +4499,20 @@ export function createCrmRouter(
   // Direct Factory Order (Create Order Directly Without Prior Inquiry by Authorized Sales Rep or Admin)
   router.post('/crm/direct-factory-order', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
+    const authHeader = req.headers.authorization;
+    const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : '';
+    const authSession = token ? (activeSessions.get(token) as any) : null;
+    const authRole = String(authSession?.role || '').toUpperCase();
+    if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
+      const staffId = String(authSession?.userId || authSession?.id || '').replace(/^member-/, '');
+      const member = db.members.find(m => m.id === staffId || m.id === `member-${staffId}` || m.memberId === authSession?.memberId || m.mobile === authSession?.mobile);
+      const rep = db.salesReps.find(r => r.id === staffId || r.employeeId === authSession?.memberId || r.mobile === authSession?.mobile);
+      const canDirect = member?.canPlaceDirectFactoryOrder ?? rep?.canPlaceDirectFactoryOrder ?? true;
+      if (!canDirect) {
+        return res.status(403).json({ success: false, error: 'Unauthorized: Direct factory order placement permission is disabled for your account.' });
+      }
+    }
+
     const {
       customerId,
       customerName,
@@ -8011,6 +8027,33 @@ export function createCrmRouter(
   // ==========================================
   // MEMBERS & ROLES MANAGEMENT
   // ==========================================
+  router.get('/members/me', (req: Request, res: Response) => {
+    const authHeader = req.headers.authorization;
+    const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : '';
+    if (!token) {
+      return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Token required' });
+    }
+    const session = activeSessions.get(token) as any;
+    if (!session) {
+      return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Invalid or expired session' });
+    }
+    const db = ensureCrmDataInitialized(getDatabase());
+    const member = db.members.find(m => m.id === session.id || m.memberId === session.memberId || (session.mobile && normalizeMobileDigits(m.mobile) === normalizeMobileDigits(session.mobile)));
+    const rep = db.salesReps.find(r => r.id === session.id || (session.mobile && normalizeMobileDigits(r.mobile) === normalizeMobileDigits(session.mobile)));
+
+    const canCustom = member?.canPlaceCustomOrder ?? rep?.canPlaceCustomOrder ?? true;
+    const canDirect = member?.canPlaceDirectFactoryOrder ?? rep?.canPlaceDirectFactoryOrder ?? true;
+
+    return res.json({
+      success: true,
+      canPlaceCustomOrder: canCustom !== false,
+      canPlaceDirectFactoryOrder: canDirect !== false,
+      role: session.role,
+      id: session.id,
+      name: session.name
+    });
+  });
+
   router.get('/members', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const safeMembers = (db.members || []).map(({ passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...m }: any) => ({
