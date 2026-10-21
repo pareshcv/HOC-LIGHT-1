@@ -81,11 +81,11 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
   const summary = data?.summary;
 
   const tabs = [
-    { id: 'team', label: 'Sales Team', icon: Users },
     { id: 'inquiries', label: 'CRM Pipeline', icon: ClipboardList },
     { id: 'orders', label: 'Factory Orders', icon: ShoppingBag },
-    { id: 'customers', label: 'Retailers & Passwords', icon: Building2 },
-    { id: 'profile', label: 'Profile & Password', icon: User }
+    { id: 'profile', label: 'Profile & Password', icon: User },
+    { id: 'team', label: 'Sales Team & Overview', icon: Users },
+    { id: 'customers', label: 'Retailers & Passwords', icon: Building2 }
   ] as const;
 
   return (

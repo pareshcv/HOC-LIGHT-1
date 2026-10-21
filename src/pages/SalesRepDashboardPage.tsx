@@ -1507,17 +1507,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     .sort(sortByOldestFirst);
 
   const navItems = [
-    { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'overview', label: 'Overview & Target', icon: LayoutDashboard, badge: `${targetProgress}%` },
     { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
+    { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
+    { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
     ...(isSalesHead ? [
-      { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
-      { id: 'team', label: 'Sales Team Overview', icon: Users, badge: undefined as string | undefined },
-      { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
-    ] : [
-      { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
-      { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
-    ]),
+      { id: 'team', label: 'Sales Team & Overview', icon: Users, badge: undefined as string | undefined },
+    ] : []),
     { id: 'notifications', label: 'Notifications', icon: Bell },
     { id: 'profile', label: 'Account & Password', icon: Key },
   ];

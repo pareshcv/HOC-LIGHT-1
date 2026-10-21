@@ -3302,6 +3302,32 @@ export function createCrmRouter(
     return res.json({ success: true, message: 'Customer logged out successfully.' });
   });
 
+  // Get Authenticated Staff / Rep Permissions Profile
+  router.get('/staff/me', authenticateToken, (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const authUser = (req as any).user;
+    if (!authUser) return res.status(401).json({ error: 'Unauthorized' });
+
+    const userId = String(authUser.userId || authUser.id || '').replace(/^member-/, '');
+    const member = db.members.find(m => m.id === userId || m.id === `member-${userId}` || m.memberId === authUser.identifier || m.mobile === authUser.mobile);
+    const rep = db.salesReps.find(r => r.id === userId || r.employeeId === authUser.identifier || r.mobile === authUser.mobile);
+
+    const isAdm = String(authUser.role || '').toUpperCase() === 'MAIN_ADMIN' || String(authUser.role || '').toUpperCase() === 'ADMIN';
+    const canCustom = member?.canPlaceCustomOrder ?? rep?.canPlaceCustomOrder ?? isAdm;
+    const canDirect = member?.canPlaceDirectFactoryOrder ?? rep?.canPlaceDirectFactoryOrder ?? isAdm;
+
+    return res.json({
+      success: true,
+      id: member?.id || rep?.id || userId,
+      name: member?.name || rep?.name || authUser.name,
+      role: member?.role || rep?.role || authUser.role,
+      canPlaceCustomOrder: Boolean(canCustom),
+      canPlaceDirectFactoryOrder: Boolean(canDirect),
+      canViewOrderHistoryTimeline: Boolean(member?.canViewOrderHistoryTimeline ?? rep?.canViewOrderHistoryTimeline ?? true),
+      canEditOrders: Boolean(member?.canEditOrders ?? rep?.canEditOrders ?? false)
+    });
+  });
+
   // Session Integrity / Account Deletion Heartbeat Check
   router.get('/auth/validate-session', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -5084,6 +5110,18 @@ export function createCrmRouter(
   // Custom Factory Order & Inquiry Creation (For extra unlisted models, bulk SKD & manual/unregistered client leads)
   router.post('/crm/custom-order', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
+    const authUser = (req as any).user;
+    const authRole = String(authUser?.role || '').toUpperCase();
+    if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
+      const staffId = String(authUser?.userId || authUser?.id || '').replace(/^member-/, '');
+      const member = db.members.find(m => m.id === staffId || m.id === `member-${staffId}` || m.memberId === authUser.identifier || m.mobile === authUser.mobile);
+      const rep = db.salesReps.find(r => r.id === staffId || r.employeeId === authUser.identifier || r.mobile === authUser.mobile);
+      const canCustom = member?.canPlaceCustomOrder ?? rep?.canPlaceCustomOrder ?? false;
+      if (!canCustom) {
+        return res.status(403).json({ error: 'Unauthorized: Custom order placement permission is disabled for your account.' });
+      }
+    }
+
     const {
       customerId,
       customerName,
