@@ -34,10 +34,12 @@ import {
   ExternalLink,
   Wrench,
   Eye,
-  EyeOff
+  EyeOff,
+  Activity
 } from 'lucide-react';
 import { EnquiryReminderModal } from '../EnquiryReminderModal';
-import { sortByOldestFirst, getItemTimestamp } from '../../utils/pipelineDateUtils';
+import { sortByOldestFirst, sortByNewestFirst, getItemTimestamp } from '../../utils/pipelineDateUtils';
+import { sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
@@ -51,6 +53,46 @@ export const CrmManagementTab: React.FC = () => {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
   const [loading, setLoading] = useState(false);
+
+  // Active Sessions Monitor State
+  const [activeSessionsData, setActiveSessionsData] = useState<{
+    totalActiveSessions: number;
+    totalAccounts: number;
+    accounts: Array<{
+      userId: string;
+      role: string;
+      name: string;
+      identifier: string;
+      sessionCount: number;
+      createdAt: string;
+      ipAddresses: string[];
+      userAgents: string[];
+    }>;
+  } | null>(null);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+
+  const fetchActiveSessions = async () => {
+    setSessionsLoading(true);
+    try {
+      const token = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '';
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+        headers['x-auth-token'] = token;
+      }
+      const res = await fetch('/api/admin/active-sessions', { headers });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) {
+          setActiveSessionsData(data);
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load active sessions:', e);
+    } finally {
+      setSessionsLoading(false);
+    }
+  };
 
   // Password Reveal state (server-authorized, masked by default)
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
@@ -93,7 +135,7 @@ export const CrmManagementTab: React.FC = () => {
   };
 
   // Active Sub-tab
-  const [subTab, setSubTab] = useState<'reps' | 'customers' | 'inquiries' | 'orders' | 'audit'>('reps');
+  const [subTab, setSubTab] = useState<'reps' | 'customers' | 'inquiries' | 'orders' | 'audit' | 'sessions'>('reps');
 
   // Follow-up Alarm & Reminder Modal State
   const [reminderInquiry, setReminderInquiry] = useState<EnquiryRecord | null>(null);
@@ -218,11 +260,15 @@ export const CrmManagementTab: React.FC = () => {
 
   // Admin Item-wise Editing State
   const [modifyingOrder, setModifyingOrder] = useState<OrderRecord | null>(null);
+  const [modifyingCustomerShopName, setModifyingCustomerShopName] = useState<string>('');
+  const [showPriceFields, setShowPriceFields] = useState<boolean>(false);
   const [modifiedItems, setModifiedItems] = useState<any[]>([]);
   const [isModifyingSaving, setIsModifyingSaving] = useState(false);
 
   const handleStartEditOrderItems = (order: OrderRecord) => {
     setModifyingOrder(order);
+    setModifyingCustomerShopName(order.customerShopName || order.shopName || '');
+    setShowPriceFields(false);
     setModifiedItems(
       (order.items || []).map(i => ({
         id: i.id || `item-${Date.now()}-${Math.random()}`,
@@ -232,7 +278,8 @@ export const CrmManagementTab: React.FC = () => {
         quantity: Number(i.quantity) || 1,
         unit: i.unit || 'Pcs',
         status: i.status || 'active',
-        isRejected: Boolean(i.isRejected || i.status === 'rejected')
+        isRejected: Boolean(i.isRejected || i.status === 'rejected'),
+        quotedPrice: i.quotedPrice
       }))
     );
   };
@@ -248,7 +295,8 @@ export const CrmManagementTab: React.FC = () => {
         quantity: 50,
         unit: 'Pcs',
         status: 'active',
-        isRejected: false
+        isRejected: false,
+        quotedPrice: undefined
       }
     ]);
   };
@@ -280,6 +328,7 @@ export const CrmManagementTab: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           items: modifiedItems,
+          customerShopName: modifyingCustomerShopName,
           updatedBy: 'Admin (Master Editor)'
         })
       });
@@ -304,7 +353,8 @@ export const CrmManagementTab: React.FC = () => {
   const [orderRepFilter, setOrderRepFilter] = useState('ALL');
   const [orderCustomerFilter, setOrderCustomerFilter] = useState('ALL');
   const [orderStatusFilter, setOrderStatusFilter] = useState('ALL');
-  const [orderSortBy, setOrderSortBy] = useState<'oldest' | 'newest' | 'customer_asc' | 'rep_asc' | 'qty_desc'>('oldest');
+  const [orderSortBy, setOrderSortBy] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
+  const [selectedInquiryForMatrix, setSelectedInquiryForMatrix] = useState<EnquiryRecord | null>(null);
 
   // Extract unique customer/party list from orders
   const uniqueOrderCustomers = React.useMemo(() => {
@@ -343,7 +393,7 @@ export const CrmManagementTab: React.FC = () => {
 
   // Compute Filtered and Sorted Orders List
   const filteredOrders = React.useMemo(() => {
-    return orders.filter(ord => {
+    return sortOrdersUniversally(orders.filter(ord => {
       // 1. Search Query Filter (Order ID, Inquiry ID, Customer Shop, Customer Name, Mobile, Rep Name)
       if (orderSearchQuery.trim()) {
         const q = orderSearchQuery.toLowerCase().trim();
@@ -394,41 +444,17 @@ export const CrmManagementTab: React.FC = () => {
       }
 
       return true;
-    }).sort((a, b) => {
-      if (orderSortBy === 'oldest') {
-        return sortByOldestFirst(a, b);
-      }
-      if (orderSortBy === 'newest') {
-        return getItemTimestamp(b) - getItemTimestamp(a);
-      }
-      if (orderSortBy === 'customer_asc') {
-        const nameA = (a.customerShopName || a.shopName || '').toLowerCase();
-        const nameB = (b.customerShopName || b.shopName || '').toLowerCase();
-        return nameA.localeCompare(nameB);
-      }
-      if (orderSortBy === 'rep_asc') {
-        const repA = (a.salesRepName || '').toLowerCase();
-        const repB = (b.salesRepName || '').toLowerCase();
-        return repA.localeCompare(repB);
-      }
-      if (orderSortBy === 'qty_desc') {
-        const qtyA = a.totalOrderedQty || parseInt(String(a.totalQuantity), 10) || 0;
-        const qtyB = b.totalOrderedQty || parseInt(String(b.totalQuantity), 10) || 0;
-        return qtyB - qtyA;
-      }
-      // Default: oldest (FIFO)
-      return sortByOldestFirst(a, b);
-    });
+    }), orderSortBy);
   }, [orders, orderSearchQuery, orderRepFilter, orderCustomerFilter, orderStatusFilter, orderSortBy]);
 
-  const hasActiveOrderFilters = orderSearchQuery.trim() !== '' || orderRepFilter !== 'ALL' || orderCustomerFilter !== 'ALL' || orderStatusFilter !== 'ALL' || orderSortBy !== 'oldest';
+  const hasActiveOrderFilters = orderSearchQuery.trim() !== '' || orderRepFilter !== 'ALL' || orderCustomerFilter !== 'ALL' || orderStatusFilter !== 'ALL' || orderSortBy !== 'NEWEST_FIRST';
 
   const resetOrderFilters = () => {
     setOrderSearchQuery('');
     setOrderRepFilter('ALL');
     setOrderCustomerFilter('ALL');
     setOrderStatusFilter('ALL');
-    setOrderSortBy('newest');
+    setOrderSortBy('NEWEST_FIRST');
   };
 
   // Rep Modal States
@@ -464,6 +490,12 @@ export const CrmManagementTab: React.FC = () => {
   useEffect(() => {
     loadAllCrmData();
   }, []);
+
+  useEffect(() => {
+    if (subTab === 'sessions') {
+      fetchActiveSessions();
+    }
+  }, [subTab]);
 
   const loadAllCrmData = async () => {
     setLoading(true);
@@ -796,8 +828,8 @@ export const CrmManagementTab: React.FC = () => {
       </div>
 
 
-      {/* 5 Management Tab Buttons - Strictly in ONE ROW, 5 Columns with Wrapped Text */}
-      <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5 md:gap-3 w-full">
+      {/* 6 Management Tab Buttons */}
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2.5 md:gap-3 w-full">
         {/* 1. Sales Representatives */}
         <button
           type="button"
@@ -910,6 +942,29 @@ export const CrmManagementTab: React.FC = () => {
           </div>
           <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
             Audit Log
+          </span>
+        </button>
+
+        {/* 6. Active Sessions Monitor */}
+        <button
+          type="button"
+          onClick={() => setSubTab('sessions')}
+          className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
+            subTab === 'sessions'
+              ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
+              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-200'
+          }`}
+        >
+          <div className="flex items-center justify-between w-full">
+            <Activity className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${subTab === 'sessions' ? 'text-slate-950' : 'text-emerald-600'}`} />
+            <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
+              subTab === 'sessions' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
+            }`}>
+              Active
+            </span>
+          </div>
+          <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
+            Active Sessions
           </span>
         </button>
       </div>
@@ -1309,7 +1364,7 @@ export const CrmManagementTab: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  inquiries.slice().sort(sortByOldestFirst).map((inq) => {
+                  inquiries.slice().sort(sortByNewestFirst).map((inq) => {
                     const customerMatch = customers.find(c => (c.mobile && (c.mobile === inq.phone || c.mobile === inq.customerMobile)) || (inq.customerId && c.id === inq.customerId));
                     const shopDisplayName = inq.shopName || inq.customerShopName || customerMatch?.shopName;
 
@@ -1337,40 +1392,42 @@ export const CrmManagementTab: React.FC = () => {
                             );
                             const firstType = (inq.inquiryItems?.[0]?.itemType) || (inq.modelNumber === 'SKD' ? 'SKD' : 'Finish');
 
-                            if (isCustom) {
-                              return (
-                                <div className="min-w-0 space-y-1">
-                                <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
-                                    firstType === 'SKD' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-amber-100 text-amber-900 border border-amber-300'
-                                  }`}>
-                                    {firstType}
-                                  </span>
-                                  <span className="font-bold text-slate-800 text-xs whitespace-nowrap">
-                                    {inq.inquiryItems?.[0]?.productName || inq.productName?.replace(/^(?:Finish|SKD)\s*/i, '') || 'Custom Factory Order'}
-                                    {inq.inquiryItems && inq.inquiryItems.length > 1 && ` (+${inq.inquiryItems.length - 1} more)`}
-                                  </span>
-                                  {inq.inquiryItems?.[0]?.quotedPrice && <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">₹{inq.inquiryItems[0].quotedPrice}</span>}
-                                </div>
-                                {!!inq.inquiryItems?.some(item => item.quotedPrice) && (
-                                  <div className="mt-1 flex flex-wrap gap-1">
-                                    {inq.inquiryItems.map((item, idx) => item.quotedPrice ? (
-                                      <span key={item.id || idx} className="rounded bg-indigo-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-indigo-800">#{idx + 1} ₹{item.quotedPrice}</span>
-                                    ) : null)}
+                            return (
+                              <div className="min-w-0 space-y-1">
+                                {isCustom ? (
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
+                                      firstType === 'SKD' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-amber-100 text-amber-900 border border-amber-300'
+                                    }`}>
+                                      {firstType}
+                                    </span>
+                                    <span className="font-bold text-slate-800 text-xs whitespace-nowrap">
+                                      {inq.inquiryItems?.[0]?.productName || inq.productName?.replace(/^(?:Finish|SKD)\s*/i, '') || 'Custom Factory Order'}
+                                      {inq.inquiryItems && inq.inquiryItems.length > 1 && ` (+${inq.inquiryItems.length - 1} more)`}
+                                    </span>
+                                    {inq.inquiryItems?.[0]?.quotedPrice && <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">₹{inq.inquiryItems[0].quotedPrice}</span>}
+                                  </div>
+                                ) : (
+                                  <div>
+                                    <div className="font-bold text-slate-800 whitespace-nowrap">
+                                      Model {inq.modelNumber || inq.productModel}
+                                    </div>
+                                    {inq.productName && (
+                                      <div className="text-[11px] text-slate-500 whitespace-nowrap truncate max-w-xs">{inq.productName}</div>
+                                    )}
                                   </div>
                                 )}
+                                <div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedInquiryForMatrix(inq)}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold cursor-pointer transition-colors"
+                                    title="View full item-wise matrix for this inquiry"
+                                  >
+                                    <Eye className="w-3 h-3" />
+                                    <span>View Item Matrix ({inq.inquiryItems?.length || 1})</span>
+                                  </button>
                                 </div>
-                              );
-                            }
-
-                            return (
-                              <div className="min-w-0">
-                                <div className="font-bold text-slate-800 whitespace-nowrap">
-                                  Model {inq.modelNumber || inq.productModel}
-                                </div>
-                                {inq.productName && (
-                                  <div className="text-[11px] text-slate-500 whitespace-nowrap truncate max-w-xs">{inq.productName}</div>
-                                )}
                               </div>
                             );
                           })()}
@@ -1666,18 +1723,16 @@ export const CrmManagementTab: React.FC = () => {
               </div>
 
               {/* 5. Sort By Dropdown */}
-              <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
-                <span className="text-slate-500 hidden xl:inline">Sort:</span>
+              <div className="flex items-center gap-1 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2 py-1.5 text-[11px] font-semibold shrink-0">
+                <span className="text-amber-900 font-bold hidden xl:inline">Sort:</span>
                 <select
                   value={orderSortBy}
                   onChange={(e) => setOrderSortBy(e.target.value as any)}
-                  className="bg-transparent text-slate-900 font-bold outline-none cursor-pointer max-w-[130px] text-[11px]"
+                  className="bg-transparent text-slate-900 font-bold outline-none cursor-pointer max-w-[150px] text-[11px]"
                 >
-                  <option value="newest">Newest First</option>
-                  <option value="oldest">Oldest First</option>
-                  <option value="customer_asc">Party (A-Z)</option>
-                  <option value="rep_asc">Rep (A-Z)</option>
-                  <option value="qty_desc">Highest Qty</option>
+                  {UNIVERSAL_SORT_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
                 </select>
               </div>
 
@@ -1967,6 +2022,148 @@ export const CrmManagementTab: React.FC = () => {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* 6. ACTIVE SESSIONS MONITOR MODULE */}
+      {subTab === 'sessions' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 text-white p-4 sm:p-5 rounded-2xl shadow-md border border-slate-800">
+            <div>
+              <div className="flex items-center gap-2">
+                <Activity className="w-5 h-5 text-emerald-400 shrink-0" />
+                <h3 className="font-bold text-sm sm:text-base text-white">Active Sessions Monitor</h3>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                  READ-ONLY
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 mt-1">
+                Real-time active logged-in device sessions across all enterprise portal accounts (Customers, Sales Representatives, Sales Head, Factory Manager, Production, Storekeeper, Accounting, Admins).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={fetchActiveSessions}
+              disabled={sessionsLoading}
+              className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 shrink-0 transition-all cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${sessionsLoading ? 'animate-spin' : ''}`} />
+              <span>Refresh Sessions</span>
+            </button>
+          </div>
+
+          {/* KPI Summary Cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">Total Logged-In Accounts</span>
+              <span className="text-2xl font-black text-slate-900 mt-1 block">
+                {activeSessionsData ? activeSessionsData.totalAccounts : 0}
+              </span>
+              <span className="text-[10px] text-slate-400 mt-0.5 block">Unique users connected</span>
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">Active Device Sessions</span>
+              <span className="text-2xl font-black text-emerald-600 mt-1 block">
+                {activeSessionsData ? activeSessionsData.totalActiveSessions : 0}
+              </span>
+              <span className="text-[10px] text-emerald-600 font-medium mt-0.5 block">Live authorization tokens</span>
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs col-span-2">
+              <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">Security Compliance</span>
+              <p className="text-xs text-slate-600 mt-1 font-medium leading-relaxed">
+                Read-only active session monitor. Forced termination and credential exposure are omitted for security compliance.
+              </p>
+            </div>
+          </div>
+
+          {/* Sessions Table */}
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div className="p-4 border-b border-slate-200 flex items-center justify-between">
+              <h4 className="font-bold text-xs sm:text-sm text-slate-900 flex items-center gap-2">
+                <Users className="w-4 h-4 text-indigo-600" />
+                <span>Connected Account Sessions Directory</span>
+              </h4>
+              <span className="text-xs font-mono font-bold text-slate-500">
+                {activeSessionsData ? activeSessionsData.accounts.length : 0} Connected Accounts
+              </span>
+            </div>
+
+            <div className="overflow-x-auto scrollbar-thin">
+              <table className="w-full text-left text-xs min-w-[800px]">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase tracking-wider text-[10px]">
+                  <tr>
+                    <th className="p-3.5 min-w-[200px]">User Account</th>
+                    <th className="p-3.5 min-w-[140px]">Role / Department</th>
+                    <th className="p-3.5 min-w-[140px]">Identifier / Mobile</th>
+                    <th className="p-3.5 min-w-[110px] text-center">Active Sessions</th>
+                    <th className="p-3.5 min-w-[150px]">Connected Time</th>
+                    <th className="p-3.5 min-w-[130px]">IP Address</th>
+                    <th className="p-3.5 min-w-[200px]">User Agent</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+                  {sessionsLoading && !activeSessionsData ? (
+                    <tr>
+                      <td colSpan={7} className="p-8 text-center text-slate-400">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-slate-400" />
+                        <span>Loading active sessions directory...</span>
+                      </td>
+                    </tr>
+                  ) : !activeSessionsData || activeSessionsData.accounts.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="p-8 text-center text-slate-400">
+                        <UserCheck className="w-6 h-6 mx-auto mb-2 text-slate-300" />
+                        <span>No active sessions currently registered on server.</span>
+                      </td>
+                    </tr>
+                  ) : (
+                    activeSessionsData.accounts.map((acc, idx) => {
+                      const roleBadgeClass =
+                        acc.role === 'MAIN_ADMIN' || acc.role === 'ADMIN'
+                          ? 'bg-purple-100 text-purple-800 border-purple-200'
+                          : acc.role === 'SALES_REPRESENTATIVE' || acc.role === 'SALES_HEAD'
+                          ? 'bg-blue-100 text-blue-800 border-blue-200'
+                          : acc.role === 'CUSTOMER' || acc.role === 'customer'
+                          ? 'bg-indigo-100 text-indigo-800 border-indigo-200'
+                          : 'bg-emerald-100 text-emerald-800 border-emerald-200';
+
+                      return (
+                        <tr key={`${acc.role}-${acc.userId}-${idx}`} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="p-3.5 font-bold text-slate-900">
+                            {acc.name || acc.userId}
+                          </td>
+                          <td className="p-3.5">
+                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${roleBadgeClass}`}>
+                              {acc.role}
+                            </span>
+                          </td>
+                          <td className="p-3.5 font-mono text-slate-600">
+                            {acc.identifier || acc.userId}
+                          </td>
+                          <td className="p-3.5 text-center">
+                            <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 font-black rounded-full font-mono text-[11px]">
+                              {acc.sessionCount} {acc.sessionCount === 1 ? 'Device' : 'Devices'}
+                            </span>
+                          </td>
+                          <td className="p-3.5 text-slate-500 font-mono text-[11px]">
+                            {acc.createdAt ? new Date(acc.createdAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : '—'}
+                          </td>
+                          <td className="p-3.5 font-mono text-slate-600">
+                            {acc.ipAddresses && acc.ipAddresses.length > 0 ? acc.ipAddresses.join(', ') : '127.0.0.1'}
+                          </td>
+                          <td className="p-3.5 text-slate-500 text-[11px] truncate max-w-xs" title={acc.userAgents ? acc.userAgents.join('; ') : ''}>
+                            {acc.userAgents && acc.userAgents.length > 0 ? acc.userAgents[0] : 'Web Browser'}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -2770,6 +2967,23 @@ export const CrmManagementTab: React.FC = () => {
             </div>
 
             <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
+              {/* Editable Party / Customer Shop Name for this order */}
+              <div className="bg-amber-50/60 border border-amber-200 p-3 rounded-xl space-y-1">
+                <label className="text-[11px] font-extrabold text-amber-950 block">
+                  Party / Customer Shop Name (Correction for Order #{modifyingOrder.masterOrderId || modifyingOrder.id} only)
+                </label>
+                <input
+                  type="text"
+                  value={modifyingCustomerShopName}
+                  onChange={(e) => setModifyingCustomerShopName(e.target.value)}
+                  placeholder="e.g. Unique Electricals & Lights"
+                  className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-xs text-slate-900 focus:ring-1 focus:ring-amber-500 outline-none"
+                />
+                <p className="text-[10px] text-amber-800/80 font-medium">
+                  Saves party name corrections to this specific order without changing master customer account or other orders.
+                </p>
+              </div>
+
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs flex flex-wrap justify-between gap-2">
                 <div>
                   <span className="text-slate-500 block">Order ID</span>
@@ -2777,7 +2991,7 @@ export const CrmManagementTab: React.FC = () => {
                 </div>
                 <div>
                   <span className="text-slate-500 block">Customer / Shop</span>
-                  <strong className="text-slate-900 text-sm">{modifyingOrder.shopName || modifyingOrder.customerShopName}</strong>
+                  <strong className="text-slate-900 text-sm">{modifyingCustomerShopName || modifyingOrder.shopName || modifyingOrder.customerShopName}</strong>
                 </div>
                 <div>
                   <span className="text-slate-500 block">City</span>
@@ -2792,23 +3006,37 @@ export const CrmManagementTab: React.FC = () => {
               </div>
 
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <h4 className="font-extrabold text-xs text-slate-800 uppercase tracking-wide">Order Line Items Specifications</h4>
-                  <button
-                    type="button"
-                    onClick={handleAddModifiedItemRow}
-                    className="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <span>+ Add New Row</span>
-                  </button>
+                  
+                  <div className="flex items-center gap-3">
+                    <label className="inline-flex items-center gap-2 cursor-pointer bg-slate-100 hover:bg-slate-200/80 px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 transition-colors select-none">
+                      <input
+                        type="checkbox"
+                        checked={showPriceFields}
+                        onChange={(e) => setShowPriceFields(e.target.checked)}
+                        className="w-4 h-4 text-amber-600 rounded border-slate-300 focus:ring-amber-500 cursor-pointer"
+                      />
+                      <span>Add / Edit Price for Order Items</span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleAddModifiedItemRow}
+                      className="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <span>+ Add New Row</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="border border-slate-200 rounded-xl overflow-hidden text-xs">
-                  <div className="bg-slate-50 p-2.5 border-b border-slate-200 grid grid-cols-12 gap-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  <div className={`bg-slate-50 p-2.5 border-b border-slate-200 grid ${showPriceFields ? 'grid-cols-12' : 'grid-cols-12'} gap-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider`}>
                     <div className="col-span-1 text-center font-bold">#</div>
                     <div className="col-span-2 font-bold">Model Number</div>
-                    <div className="col-span-3 font-bold">Product Name</div>
-                    <div className="col-span-3 font-bold">Variant / Specs</div>
+                    <div className={showPriceFields ? 'col-span-2 font-bold' : 'col-span-3 font-bold'}>Product Name</div>
+                    <div className={showPriceFields ? 'col-span-2 font-bold' : 'col-span-3 font-bold'}>Variant / Specs</div>
+                    {showPriceFields && <div className="col-span-2 font-bold text-amber-700">Quoted Price (₹)</div>}
                     <div className="col-span-1.5 text-center font-bold">Quantity</div>
                     <div className="col-span-1 font-bold">Unit</div>
                     <div className="col-span-0.5 text-right font-bold">Del</div>
@@ -2831,7 +3059,7 @@ export const CrmManagementTab: React.FC = () => {
                             className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono font-bold text-xs"
                           />
                         </div>
-                        <div className="col-span-3">
+                        <div className={showPriceFields ? 'col-span-2' : 'col-span-3'}>
                           <input
                             type="text"
                             value={item.productName}
@@ -2840,7 +3068,7 @@ export const CrmManagementTab: React.FC = () => {
                             className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs"
                           />
                         </div>
-                        <div className="col-span-3">
+                        <div className={showPriceFields ? 'col-span-2' : 'col-span-3'}>
                           <input
                             type="text"
                             value={item.variant}
@@ -2849,6 +3077,23 @@ export const CrmManagementTab: React.FC = () => {
                             className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold"
                           />
                         </div>
+                        {showPriceFields && (
+                          <div className="col-span-2">
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={item.quotedPrice !== undefined && item.quotedPrice !== null ? item.quotedPrice : ''}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                const num = parseFloat(val);
+                                handleUpdateModifiedItemField(idx, 'quotedPrice', val === '' ? undefined : (!isNaN(num) && num >= 0 ? num : undefined));
+                              }}
+                              placeholder="e.g. 450"
+                              className="w-full px-2 py-1 bg-amber-50/80 border border-amber-300 rounded text-xs font-mono font-bold text-amber-900 focus:bg-white"
+                            />
+                          </div>
+                        )}
                         <div className="col-span-1.5">
                           <input
                             type="number"
@@ -2925,6 +3170,133 @@ export const CrmManagementTab: React.FC = () => {
                   </>
                 )}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Complete Inquiry Item Matrix Modal (Stage 2 Requirement 6) */}
+      {selectedInquiryForMatrix && (
+        <div
+          className="fixed inset-0 z-[100] bg-slate-950/75 backdrop-blur-md flex items-start sm:items-center justify-center p-2 sm:p-6 pt-14 sm:pt-6 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Inquiry item matrix"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) setSelectedInquiryForMatrix(null); }}
+        >
+          <div className="w-full max-w-5xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92dvh] my-auto sm:my-0 overflow-y-auto rounded-2xl bg-white p-4 sm:p-6 shadow-2xl flex flex-col space-y-4">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-base sm:text-lg font-black text-slate-900">Inquiry Item Matrix</h2>
+                  <span className="font-mono text-xs font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-md">
+                    #{selectedInquiryForMatrix.referenceId || selectedInquiryForMatrix.id}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 mt-1">
+                  Customer: <strong>{selectedInquiryForMatrix.customerShopName || selectedInquiryForMatrix.shopName || selectedInquiryForMatrix.customerName || selectedInquiryForMatrix.name}</strong> · Rep: <strong>{selectedInquiryForMatrix.salesRepName || 'Sales Rep'}</strong> · Date: {selectedInquiryForMatrix.date || selectedInquiryForMatrix.createdAt || '—'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedInquiryForMatrix(null)}
+                className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-700 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+
+            {/* Matrix Table */}
+            <div className="overflow-x-auto rounded-xl border border-slate-200 shadow-2xs">
+              <table className="w-full min-w-[700px] text-left text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-800 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
+                    <th className="py-2.5 px-3 w-10 text-center">#</th>
+                    <th className="py-2.5 px-3">Item Specification / Product</th>
+                    <th className="py-2.5 px-3">Supply Type</th>
+                    <th className="py-2.5 px-3">Variant / Specs</th>
+                    <th className="py-2.5 px-3 text-right">Quantity</th>
+                    <th className="py-2.5 px-3 text-right bg-indigo-50/70 text-indigo-950 font-black">Quoted Price</th>
+                    <th className="py-2.5 px-3 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-medium">
+                  {(() => {
+                    const items = (selectedInquiryForMatrix.inquiryItems && selectedInquiryForMatrix.inquiryItems.length > 0)
+                      ? selectedInquiryForMatrix.inquiryItems
+                      : [{
+                          id: 'item-1',
+                          modelNumber: selectedInquiryForMatrix.modelNumber || selectedInquiryForMatrix.productModel || 'Standard',
+                          productName: selectedInquiryForMatrix.productName || 'Factory Fitting',
+                          variant: selectedInquiryForMatrix.selectedVariant || (selectedInquiryForMatrix as any).variant || 'Standard',
+                          quantity: selectedInquiryForMatrix.quantity || 1,
+                          unit: (selectedInquiryForMatrix as any).unit || 'PCS',
+                          itemType: (selectedInquiryForMatrix as any).itemType || 'Finish',
+                          quotedPrice: (selectedInquiryForMatrix as any).quotedPrice,
+                          status: 'active'
+                        }];
+
+                    const totalActiveQty = items.reduce((acc, it: any) => acc + (it.status === 'rejected' || it.rejected ? 0 : (Number(it.quantity) || 0)), 0);
+
+                    return (
+                      <>
+                        {items.map((it: any, idx: number) => {
+                          const isRej = Boolean(it.status === 'rejected' || it.rejected);
+                          const specs = [it.wattage, it.shape, it.bodyColor, it.reflectorColor, it.cct, it.driverType].filter(Boolean).join(' · ');
+                          return (
+                            <tr key={it.id || idx} className={`hover:bg-slate-50 ${isRej ? 'bg-rose-50/60 line-through text-slate-400' : 'text-slate-800'}`}>
+                              <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-400">#{idx + 1}</td>
+                              <td className="py-2.5 px-3">
+                                <div className="font-bold text-slate-900">{it.productName || 'Factory Item'}</div>
+                                <div className="text-[11px] font-mono text-slate-500">Model: {it.modelNumber || 'HOC-CUSTOM'}</div>
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                                  it.supplyType === 'SKD' || it.itemType === 'SKD'
+                                    ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                                    : it.supplyType === 'Housing' || it.itemType === 'Housing'
+                                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                    : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                                }`}>
+                                  {it.supplyType || it.itemType || 'Finish'}
+                                </span>
+                              </td>
+                              <td className="py-2.5 px-3">
+                                <div className="text-xs text-slate-700">{it.variant || it.description || 'Standard'}</div>
+                                {specs && <div className="text-[10px] text-slate-500 mt-0.5">{specs}</div>}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
+                                {Number(it.quantity) || 0} {it.unit || 'PCS'}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-mono font-bold text-indigo-700 bg-indigo-50/40">
+                                {it.quotedPrice ? `₹${it.quotedPrice}` : '—'}
+                              </td>
+                              <td className="py-2.5 px-3 text-center">
+                                {isRej ? (
+                                  <span className="px-2 py-0.5 text-[9px] font-bold rounded bg-rose-100 text-rose-700">REJECTED</span>
+                                ) : (
+                                  <span className="px-2 py-0.5 text-[9px] font-bold rounded bg-emerald-100 text-emerald-700">ACTIVE</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        <tr className="bg-slate-50 font-bold border-t-2 border-slate-200">
+                          <td colSpan={4} className="py-2.5 px-3 text-right text-xs uppercase tracking-wide text-slate-600">
+                            Total Deliverable Active Quantity:
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-sm font-black text-slate-950">
+                            {totalActiveQty} Units
+                          </td>
+                          <td colSpan={2} className="py-2.5 px-3 text-xs text-slate-400 italic">
+                            (Prices are accounting reference quotes only)
+                          </td>
+                        </tr>
+                      </>
+                    );
+                  })()}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

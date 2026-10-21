@@ -57,8 +57,8 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
       const uploadedUrls: string[] = [];
 
       for (const file of files) {
-        // 1. Compress image to under 900px / 82% quality
-        const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
+        // 1. Compress image to Full HD-class resolution with adaptive clarity
+        const compressed = await compressImageFile(file);
 
         // 2. Upload to server disk storage via /api/upload
         const res = await fetch('/api/upload', {

@@ -926,6 +926,143 @@ export function appendOrderAudit(
   return auditItem;
 }
 
+export function applyOrderEditsAndAudit(
+  order: OrderRecord,
+  updates: {
+    customerShopName?: string;
+    items?: any[];
+  },
+  editorName: string,
+  editorRole: string
+) {
+  // 1. Party Name Correction - specific order only
+  if (updates.customerShopName !== undefined) {
+    const newShopName = updates.customerShopName ? String(updates.customerShopName).trim() : '';
+    const oldShopName = (order.customerShopName || order.shopName || '').trim();
+    if (newShopName && newShopName !== oldShopName) {
+      order.customerShopName = newShopName;
+      appendOrderAudit(
+        order,
+        'PARTY_NAME_UPDATED',
+        'Party Name Corrected',
+        `Party / Customer Shop Name updated from "${oldShopName || 'N/A'}" to "${newShopName}"`,
+        editorName,
+        editorRole,
+        { previousPartyName: oldShopName, newPartyName: newShopName }
+      );
+    }
+  }
+
+  // 2. Items & Quoted Reference Price Updates
+  if (Array.isArray(updates.items)) {
+    const oldItems = [...(order.items || [])];
+    const newMappedItems = updates.items.map((it: any, idx: number) => {
+      const existingItem = oldItems[idx] || oldItems.find((old: any) => old.id && old.id === it.id);
+      let finalQuotedPrice = it.quotedPrice;
+      if (finalQuotedPrice === undefined && existingItem) {
+        finalQuotedPrice = existingItem.quotedPrice;
+      } else if (finalQuotedPrice !== undefined && finalQuotedPrice !== null && finalQuotedPrice !== '') {
+        const num = Number(finalQuotedPrice);
+        finalQuotedPrice = (!isNaN(num) && isFinite(num) && num >= 0) ? num : undefined;
+      } else if (finalQuotedPrice === '' || finalQuotedPrice === null) {
+        finalQuotedPrice = undefined;
+      }
+
+      return {
+        ...it,
+        quotedPrice: finalQuotedPrice,
+        isRejected: Boolean(it.isRejected || it.status === 'rejected'),
+        status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
+      };
+    });
+
+    // Check for price changes to record in audit trail
+    newMappedItems.forEach((newItem: any, idx: number) => {
+      const existingItem = oldItems[idx] || oldItems.find((old: any) => old.id && old.id === newItem.id);
+      const oldPrice = existingItem && existingItem.quotedPrice !== undefined && existingItem.quotedPrice !== null ? Number(existingItem.quotedPrice) : undefined;
+      const newPrice = newItem.quotedPrice !== undefined && newItem.quotedPrice !== null ? Number(newItem.quotedPrice) : undefined;
+
+      if (oldPrice !== newPrice) {
+        const itemModel = newItem.modelNumber || newItem.productName || newItem.name || `Item #${idx + 1}`;
+        const prevText = oldPrice !== undefined ? `₹${oldPrice.toLocaleString('en-IN')}` : 'Not set';
+        const nextText = newPrice !== undefined ? `₹${newPrice.toLocaleString('en-IN')}` : 'Cleared';
+        appendOrderAudit(
+          order,
+          'PRICE_UPDATED',
+          'Quoted Reference Price Updated',
+          `Quoted unit price for ${itemModel} updated from ${prevText} to ${nextText}`,
+          editorName,
+          editorRole,
+          {
+            itemId: newItem.id,
+            modelNumber: itemModel,
+            previousPrice: oldPrice,
+            newPrice: newPrice
+          }
+        );
+      }
+    });
+
+    order.items = newMappedItems;
+  }
+}
+
+export function checkSalesRepOrderEditPermission(
+  req: Request,
+  db: ExtendedDatabase,
+  order: OrderRecord,
+  isPreFactory: boolean
+): { allowed: boolean; error?: string } {
+  const user = (req as any).user;
+  if (!user) return { allowed: true };
+
+  const normalizeRole = (r: unknown) => String(r || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
+  const role = normalizeRole(user.role);
+
+  if (role === 'MAIN_ADMIN' || role === 'ADMIN') {
+    return { allowed: true };
+  }
+
+  if (role === 'SALES_REPRESENTATIVE') {
+    // Check order ownership
+    const repId = String(user.userId || user.id || '').replace('member-', '');
+    const userMobile = user.mobile ? String(user.mobile).replace(/[^0-9]/g, '').slice(-10) : '';
+    const userName = (user.name || '').toLowerCase();
+
+    const orderRepId = order.salesRepId ? String(order.salesRepId).replace('member-', '') : '';
+    const orderAssignedRepId = (order as any).assignedSalesRepId ? String((order as any).assignedSalesRepId).replace('member-', '') : '';
+    const orderRepName = (order.salesRepName || '').toLowerCase();
+
+    const isOwner = !orderRepId || (
+      (repId && (orderRepId === repId || orderAssignedRepId === repId)) ||
+      (userName && orderRepName && (orderRepName.includes(userName) || userName.includes(orderRepName)))
+    );
+
+    if (!isOwner) {
+      return {
+        allowed: false,
+        error: "Unauthorized: You can only edit your own assigned orders, not other representatives' orders."
+      };
+    }
+
+    // For running orders (post factory routing/acceptance), require Admin-granted canEditOrders permission
+    if (!isPreFactory) {
+      const rep = db.salesReps?.find((r: any) => r.id === repId || (r.mobile && String(r.mobile).slice(-10) === userMobile));
+      const member = db.members?.find((m: any) => m.id === user.userId || m.memberId === user.userId);
+      const canEdit = Boolean(user.canEditOrders ?? member?.canEditOrders ?? rep?.canEditOrders ?? false);
+
+      if (!canEdit) {
+        return {
+          allowed: false,
+          error: "Permission Denied: Sales Representatives require Admin-granted 'canEditOrders' permission to edit running orders."
+        };
+      }
+    }
+  }
+
+  return { allowed: true };
+}
+
 export function normalizeMobile(phone: string): string {
   if (!phone) return '';
   return phone.replace(/[^0-9]/g, '').slice(-10);
@@ -1322,6 +1459,8 @@ export interface AuthSession {
   name: string;
   identifier: string;
   createdAt: number;
+  ipAddress?: string;
+  userAgent?: string;
 }
 
 export const activeSessions = new Map<string, AuthSession>();
@@ -1528,14 +1667,24 @@ export function generateSecureToken(prefix = 'token'): string {
   return `${prefix}-${crypto.randomBytes(16).toString('hex')}-${Date.now()}`;
 }
 
-export function registerSession(token: string, userId: string, role: string, name: string, identifier: string): AuthSession {
+export function registerSession(
+  token: string,
+  userId: string,
+  role: string,
+  name: string,
+  identifier: string,
+  ipAddress?: string,
+  userAgent?: string
+): AuthSession {
   const session: AuthSession = {
     token,
     userId,
     role,
     name,
     identifier,
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    ipAddress,
+    userAgent
   };
   activeSessions.set(token, session);
   saveSessionsToDisk();
@@ -2003,6 +2152,76 @@ export function createCrmRouter(
       message: result.message,
       version: result.version,
       updatedAt: result.updatedAt
+    });
+  });
+
+  // Admin Read-Only Active Sessions Monitor
+  router.get('/admin/active-sessions', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const sessionsList: any[] = [];
+    const accountMap = new Map<string, {
+      userId: string;
+      role: string;
+      name: string;
+      identifier: string;
+      sessionCount: number;
+      earliestCreated: number;
+      latestCreated: number;
+      ipAddresses: Set<string>;
+      userAgents: Set<string>;
+    }>();
+
+    for (const session of activeSessions.values()) {
+      const key = `${session.role}:${session.userId}`;
+      const existing = accountMap.get(key);
+      if (existing) {
+        existing.sessionCount += 1;
+        if (session.createdAt < existing.earliestCreated) existing.earliestCreated = session.createdAt;
+        if (session.createdAt > existing.latestCreated) existing.latestCreated = session.createdAt;
+        if (session.ipAddress) existing.ipAddresses.add(session.ipAddress);
+        if (session.userAgent) existing.userAgents.add(session.userAgent);
+      } else {
+        accountMap.set(key, {
+          userId: session.userId,
+          role: session.role,
+          name: session.name,
+          identifier: session.identifier,
+          sessionCount: 1,
+          earliestCreated: session.createdAt,
+          latestCreated: session.createdAt,
+          ipAddresses: new Set(session.ipAddress ? [session.ipAddress] : []),
+          userAgents: new Set(session.userAgent ? [session.userAgent] : [])
+        });
+      }
+
+      sessionsList.push({
+        userId: session.userId,
+        role: session.role,
+        name: session.name,
+        identifier: session.identifier,
+        createdAt: session.createdAt,
+        ipAddress: session.ipAddress || '127.0.0.1',
+        userAgent: session.userAgent || 'Web Browser'
+      });
+    }
+
+    const accounts = Array.from(accountMap.values()).map(acc => ({
+      userId: acc.userId,
+      role: acc.role,
+      name: acc.name,
+      identifier: acc.identifier,
+      sessionCount: acc.sessionCount,
+      createdAt: new Date(acc.earliestCreated).toISOString(),
+      ipAddresses: Array.from(acc.ipAddresses),
+      userAgents: Array.from(acc.userAgents)
+    }));
+
+    return res.json({
+      success: true,
+      totalActiveSessions: sessionsList.length,
+      totalAccounts: accounts.length,
+      accounts,
+      sessions: sessionsList
     });
   });
 
@@ -2586,7 +2805,7 @@ export function createCrmRouter(
     customer.lastLogin = new Date().toISOString();
 
     const token = generateSecureToken(`cust_${customer.id}`);
-    registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile);
+    registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer activated and logged in: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
 
@@ -2648,7 +2867,7 @@ export function createCrmRouter(
 
     customer.lastLogin = new Date().toISOString();
     const token = generateSecureToken(`cust_${customer.id}`);
-    registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile);
+    registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
 
@@ -3140,7 +3359,7 @@ export function createCrmRouter(
 
     const user = authResult.user;
     const token = generateSecureToken(`rep_${user.id}`);
-    registerSession(token, user.id, authResult.role, user.name, user.employeeId || user.memberId || user.id);
+    registerSession(token, user.id, authResult.role, user.name, user.employeeId || user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
     logAudit(db, user.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${user.name} (${user.employeeId || user.id})`, getClientIp(req));
     saveDatabase(db);
 
@@ -3187,7 +3406,7 @@ export function createCrmRouter(
 
     const user = authResult.user;
     const token = generateSecureToken(role === 'MAIN_ADMIN' ? 'admin' : role === 'CUSTOMER' ? `cust_${user.id}` : `member_${user.id}`);
-    registerSession(token, user.id, role, user.name, user.memberId || user.employeeId || user.username || user.id);
+    registerSession(token, user.id, role, user.name, user.memberId || user.employeeId || user.username || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
 
     const auditRole = role === 'MAIN_ADMIN' ? 'super_admin' : (role === 'CUSTOMER' ? 'customer' : (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD' ? 'sales_rep' : 'admin'));
     logAudit(db, user.name, auditRole as any, 'LOGIN', `Member Login: ${user.name} (${role})`, getClientIp(req));
@@ -3261,7 +3480,7 @@ export function createCrmRouter(
     const role = authResult.role || 'MAIN_ADMIN';
     const user = authResult.user;
     const token = generateSecureToken(role === 'MAIN_ADMIN' ? 'admin' : `token_${user.id}`);
-    registerSession(token, user.id, role, user.name, user.memberId || user.id);
+    registerSession(token, user.id, role, user.name, user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
     saveDatabase(db);
 
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
@@ -4289,11 +4508,16 @@ export function createCrmRouter(
           supplyType = 'Finish';
         }
       }
+      const quotedPrice = it.quotedPrice !== undefined && String(it.quotedPrice).trim() !== ''
+        ? String(it.quotedPrice).trim()
+        : (origInqItem?.quotedPrice !== undefined && String(origInqItem.quotedPrice).trim() !== '' ? String(origInqItem.quotedPrice).trim() : undefined);
+
       return {
         ...it,
         supplyType: supplyType,
         itemType: supplyType,
         unit: it.unit || origInqItem?.unit || 'PCS',
+        quotedPrice: quotedPrice,
         isRejected: Boolean(it.isRejected || it.status === 'rejected'),
         status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
       };
@@ -4305,6 +4529,7 @@ export function createCrmRouter(
         modelNumber: enquiry.modelNumber || 'HOC-STD-01',
         variant: enquiry.selectedVariant || 'Standard',
         quantity: typeof enquiry.quantity === 'number' ? enquiry.quantity : (parseInt(String(enquiry.quantity), 10) || 100),
+        quotedPrice: (enquiry as any).quotedPrice ? String((enquiry as any).quotedPrice).trim() : undefined,
         isRejected: false,
         status: 'active'
       }];
@@ -5653,8 +5878,8 @@ export function createCrmRouter(
     const db = ensureCrmDataInitialized(getDatabase());
     const order = (db.orders || []).find(o => o.id === req.params.id || o.masterOrderId === req.params.id);
     if (!order) return res.status(404).json({ error: 'Order not found.' });
-    if (order.orderStatus !== 'completed' || !order.biltyPhotoUrl) {
-      return res.status(409).json({ error: 'Confirm delivery only after parcel and bilty dispatch completion.' });
+    if (order.orderStatus !== 'completed' || (!order.biltyPhotoUrl && !order.isLocalDelivery && !order.noBiltyRequired)) {
+      return res.status(409).json({ error: 'Confirm delivery only after parcel and dispatch completion.' });
     }
     if (order.deliveryStatus === 'DELIVERED') return res.json({ success: true, order, unchanged: true });
     const user = (req as any).user;
@@ -5678,6 +5903,151 @@ export function createCrmRouter(
     saveDatabase(db);
     return res.json({ success: true, order });
   });
+
+  // Read-only Company Running Orders endpoint for Sales Representatives, Sales Head, and Staff
+  // Stock Planning Reference: Strips private customer info, passwords, phones, balances, and billing documents
+  router.get(
+    '/company-running-orders',
+    requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'ACCOUNTING'),
+    (req: Request, res: Response) => {
+      const db = ensureCrmDataInitialized(getDatabase());
+
+      // Filter active running orders:
+      // Exclude: completed, cancelled, archived
+      const activeRunningOrders = (db.orders || []).filter((o: any) => {
+        if (o.archivedAt || o.isArchived) return false;
+
+        const isCancelled =
+          String(o.orderStatus || '').toLowerCase() === 'cancelled' ||
+          String(o.status || '').toLowerCase() === 'cancelled' ||
+          String(o.cancellationStatus || '').toUpperCase() === 'APPROVED';
+        if (isCancelled) return false;
+
+        const isCompleted =
+          o.factoryStage === 'completed' ||
+          o.orderStatus === 'completed' ||
+          o.status === 'completed';
+        if (isCompleted) return false;
+
+        return true;
+      });
+
+      // Track consolidated model demand across running orders (counted once per item)
+      const modelMap = new Map<string, {
+        modelNumber: string;
+        productName: string;
+        totalRunningQty: number;
+        orderIds: Set<string>;
+        stageCounts: Record<string, number>;
+        variants: Set<string>;
+        units: Set<string>;
+      }>();
+
+      const runningOrders = activeRunningOrders.map((o: any) => {
+        const orderId = String(o.id || '');
+        const masterOrderId = String(o.masterOrderId || o.id || '');
+        const stage = String(o.factoryStage || o.orderStatus || 'new_order');
+        const salesRepName = String(o.salesRepName || o.createdByName || o.salesPerson || 'Sales Team');
+
+        const activeItems = (o.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
+        const totalRunningQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
+
+        // Map items safely without exposing customer private info
+        const sanitizedItems = (o.items || []).map((it: any, idx: number) => {
+          const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
+          const modelNum = String(it.modelNumber || 'HOC-CUSTOM').trim();
+          const prodName = String(it.productName || it.name || 'Factory Item').trim();
+          const qty = Number(it.quantity) || 0;
+          const unit = String(it.unit || 'PCS').trim();
+          const variant = String(it.variant || it.description || '').trim();
+
+          // Aggregate into modelMap if active
+          if (!isRej) {
+            const mapKey = modelNum.toUpperCase();
+            if (!modelMap.has(mapKey)) {
+              modelMap.set(mapKey, {
+                modelNumber: modelNum,
+                productName: prodName,
+                totalRunningQty: 0,
+                orderIds: new Set<string>(),
+                stageCounts: {},
+                variants: new Set<string>(),
+                units: new Set<string>()
+              });
+            }
+            const m = modelMap.get(mapKey)!;
+            m.totalRunningQty += qty;
+            m.orderIds.add(orderId);
+            m.stageCounts[stage] = (m.stageCounts[stage] || 0) + qty;
+            if (variant) m.variants.add(variant);
+            if (unit) m.units.add(unit);
+          }
+
+          return {
+            id: it.id || `item-${orderId}-${idx + 1}`,
+            seq: idx + 1,
+            modelNumber: modelNum,
+            productName: prodName,
+            variant: variant,
+            supplyType: it.supplyType || it.itemType || 'Finish',
+            quantity: qty,
+            unit: unit,
+            // Quoted reference price: ONLY when explicitly recorded
+            quotedPrice: it.quotedPrice !== undefined && String(it.quotedPrice).trim() !== '' ? String(it.quotedPrice).trim() : undefined,
+            wattage: it.wattage,
+            shape: it.shape,
+            bodyColor: it.bodyColor,
+            reflectorColor: it.reflectorColor,
+            cct: it.cct,
+            driverType: it.driverType,
+            isRejected: isRej,
+            readyStockQty: it.readyStockQty,
+            toManufactureQty: it.toManufactureQty
+          };
+        });
+
+        return {
+          id: orderId,
+          masterOrderId: masterOrderId,
+          factoryStage: stage,
+          orderStatus: o.orderStatus || 'in_progress',
+          salesRepName: salesRepName,
+          salesRepId: o.salesRepId,
+          createdAt: o.createdAt || o.date,
+          date: o.date,
+          dueDate: o.dueDate || '',
+          deliveryTimeline: o.deliveryTimeline,
+          emergencyProduction: Boolean(o.emergencyProduction),
+          totalRunningQty: totalRunningQty || Number(o.totalOrderedQty) || 0,
+          customerShopName: o.customerShopName || o.shopName || undefined,
+          customerCity: o.customerCity || o.city || undefined,
+          items: sanitizedItems
+        };
+      });
+
+      // Convert modelMap to list
+      const consolidatedModels = Array.from(modelMap.values()).map(m => ({
+        modelNumber: m.modelNumber,
+        productName: m.productName,
+        totalRunningQty: m.totalRunningQty,
+        orderCount: m.orderIds.size,
+        stageCounts: m.stageCounts,
+        variants: Array.from(m.variants),
+        unit: Array.from(m.units)[0] || 'PCS'
+      })).sort((a, b) => b.totalRunningQty - a.totalRunningQty);
+
+      const totalRunningUnits = consolidatedModels.reduce((acc, m) => acc + m.totalRunningQty, 0);
+
+      return res.json({
+        success: true,
+        totalRunningOrders: runningOrders.length,
+        totalRunningUnits,
+        distinctModelsCount: consolidatedModels.length,
+        runningOrders,
+        consolidatedModels
+      });
+    }
+  );
 
   // Get Orders
   router.get('/orders', (req: Request, res: Response) => {
@@ -5928,7 +6298,6 @@ export function createCrmRouter(
     }
 
     if (customerName !== undefined) order.customerName = customerName;
-    if (customerShopName !== undefined) order.customerShopName = customerShopName;
     if (customerMobile !== undefined) order.customerMobile = customerMobile;
     if (customerCity !== undefined) order.customerCity = customerCity;
     if (orderStatus !== undefined) order.orderStatus = orderStatus;
@@ -5938,9 +6307,10 @@ export function createCrmRouter(
     if (notes !== undefined) order.notes = notes;
 
     const previousItemSnapshot = JSON.stringify(order.items || []);
+    applyOrderEditsAndAudit(order, { customerShopName, items }, 'Main Admin', 'MAIN_ADMIN');
+
     if (Array.isArray(items) && items.length > 0) {
-      order.items = items;
-      const activeItems = items.filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
+      const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected' && !it.rejected);
       const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
       order.totalQuantity = `${totalQty} Units`;
       order.totalOrderedQty = totalQty;
@@ -6402,11 +6772,17 @@ export function createCrmRouter(
   const handleEditPreFactoryOrder = (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { items, factoryInstructions, piInstructions, notes, deliveryTimeline, emergencyProduction, updatedBy } = req.body;
+    const { items, customerShopName, factoryInstructions, piInstructions, notes, deliveryTimeline, emergencyProduction, updatedBy } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    // Permission and ownership check for Sales Representative
+    const permCheck = checkSalesRepOrderEditPermission(req, db, order, true);
+    if (!permCheck.allowed) {
+      return res.status(403).json({ error: permCheck.error || 'Permission denied.' });
     }
 
     // Security check: Only allow editing BEFORE Factory accepts/routes the order
@@ -6415,15 +6791,11 @@ export function createCrmRouter(
     }
 
     const previousItemSnapshot = JSON.stringify(order.items || []);
-    if (Array.isArray(items) && items.length > 0) {
-      order.items = items.map((it: any) => ({
-        ...it,
-        isRejected: Boolean(it.isRejected || it.status === 'rejected'),
-        status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
-      }));
+    applyOrderEditsAndAudit(order, { customerShopName, items }, updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
 
+    if (Array.isArray(items) && items.length > 0) {
       // Recalculate quantities based on active (non-rejected) items
-      const activeItems = order.items.filter((it: any) => !it.isRejected && it.status !== 'rejected');
+      const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
       const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
       order.totalQuantity = `${totalQty} Units`;
       order.totalOrderedQty = totalQty;
@@ -7146,30 +7518,42 @@ export function createCrmRouter(
   router.post('/orders/:id/dispatch-done', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, transporterName, lrNumber, notes, updatedBy } = req.body;
+    const { parcelPhotoUrl, parcelPhotoUrls, biltyPhotoUrl, transporterName, lrNumber, notes, updatedBy, isLocalDelivery, noBiltyRequired } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    const localDelivery = Boolean(isLocalDelivery || noBiltyRequired);
+
     const allParcelPhotos: string[] = Array.isArray(parcelPhotoUrls) && parcelPhotoUrls.length > 0 
       ? parcelPhotoUrls.filter(Boolean) 
       : parcelPhotoUrl ? [parcelPhotoUrl] : [];
 
-    if (allParcelPhotos.length === 0 || !biltyPhotoUrl) {
+    // At least 1 Parcel Photo is ALWAYS mandatory
+    if (allParcelPhotos.length === 0) {
       return res.status(400).json({ 
-        error: 'Mandatory Photos Missing: Both (1) At least one Parcel Box photo AND (2) Bilty / LR Transport Receipt Photo are strictly required.' 
+        error: 'Mandatory Photos Missing: At least one Parcel Box photo is strictly required.' 
+      });
+    }
+
+    // Bilty is compulsory UNLESS No Bilty Required — Local Delivery is selected
+    if (!localDelivery && !biltyPhotoUrl) {
+      return res.status(400).json({ 
+        error: 'Mandatory Photos Missing: Bilty / LR Transport Receipt Photo is strictly required unless "No Bilty Required — Local Delivery" is selected.' 
       });
     }
 
     order.parcelPhotoUrl = allParcelPhotos[0];
     order.parcelPhotoUrls = allParcelPhotos;
     order.parcelLabelPhoto = allParcelPhotos[0];
-    order.biltyPhotoUrl = biltyPhotoUrl;
-    order.biltyPhoto = biltyPhotoUrl;
-    order.transporterName = transporterName || order.transporterName || 'Express Logistics';
-    order.lrNumber = lrNumber || order.lrNumber || `LR-${Date.now().toString().slice(-6)}`;
+    order.isLocalDelivery = localDelivery;
+    order.noBiltyRequired = localDelivery;
+
+    // Genuine user-entered values only: blank remains blank, never invent or autofill fake defaults
+    order.transporterName = typeof transporterName === 'string' ? transporterName.trim() : (order.transporterName || '');
+    order.lrNumber = typeof lrNumber === 'string' ? lrNumber.trim() : (order.lrNumber || '');
     order.biltyNumber = order.lrNumber;
     order.factoryStage = 'completed';
     order.orderStatus = 'completed';
@@ -7182,35 +7566,67 @@ export function createCrmRouter(
         photoUrl: pUrl,
         uploadedBy: updatedBy || 'Dispatch Executive',
         uploadedAt: new Date().toISOString(),
-        notes: `Parcel Photo #${idx + 1}: Transporter ${order.transporterName}`
+        notes: order.transporterName 
+          ? `Parcel Photo #${idx + 1}: Transporter ${order.transporterName}` 
+          : (localDelivery ? `Parcel Photo #${idx + 1}: Local Delivery` : `Parcel Photo #${idx + 1}`)
       });
     });
 
-    order.factoryPhotos.push({
-      id: `photo-lr-${Date.now()}`,
-      stage: 'BILTY_RECEIPT',
-      photoUrl: biltyPhotoUrl,
-      uploadedBy: updatedBy || 'Dispatch Executive',
-      uploadedAt: new Date().toISOString(),
-      notes: `Bilty / LR Receipt Photo: #${order.lrNumber}`
-    });
+    if (biltyPhotoUrl && typeof biltyPhotoUrl === 'string' && biltyPhotoUrl.trim().length > 0) {
+      order.biltyPhotoUrl = biltyPhotoUrl.trim();
+      order.biltyPhoto = biltyPhotoUrl.trim();
+      order.factoryPhotos.push({
+        id: `photo-lr-${Date.now()}`,
+        stage: 'BILTY_RECEIPT',
+        photoUrl: biltyPhotoUrl.trim(),
+        uploadedBy: updatedBy || 'Dispatch Executive',
+        uploadedAt: new Date().toISOString(),
+        notes: order.lrNumber ? `Bilty / LR Receipt Photo: #${order.lrNumber}` : 'Bilty / LR Receipt Photo'
+      });
+    } else {
+      order.biltyPhotoUrl = '';
+      order.biltyPhoto = '';
+    }
+
+    const dispatchAuditTitle = localDelivery
+      ? 'Order Dispatched & Completed (Local Delivery)'
+      : (order.transporterName ? `Order Dispatched & Completed (${order.transporterName})` : 'Order Dispatched & Completed');
+
+    const dispatchAuditDesc = localDelivery
+      ? `Order dispatched via Local Delivery (No Bilty Required). ${allParcelPhotos.length} Parcel photo(s) verified. Order completed!`
+      : `Order handed to transporter${order.transporterName ? ` ${order.transporterName}` : ''}${order.lrNumber ? `. LR #${order.lrNumber}` : ''}. ${allParcelPhotos.length} Parcel photo(s)${order.biltyPhotoUrl ? ' and Bilty photo' : ''} verified. Order completed!`;
 
     appendOrderAudit(
       order,
       'DISPATCHED_COMPLETED',
-      `Order Dispatched & Completed (${order.transporterName})`,
-      `Order handed to transporter ${order.transporterName}. LR #${order.lrNumber}. ${allParcelPhotos.length} Parcel photo(s) and Bilty photo verified. Order completed!`,
+      dispatchAuditTitle,
+      dispatchAuditDesc,
       updatedBy || 'Dispatch Executive',
       'FACTORY_MANAGER',
-      { transporterName: order.transporterName, lrNumber: order.lrNumber, parcelPhotoUrl: allParcelPhotos[0], parcelPhotoUrls: allParcelPhotos, biltyPhotoUrl }
+      { 
+        isLocalDelivery: localDelivery, 
+        transporterName: order.transporterName, 
+        lrNumber: order.lrNumber, 
+        parcelPhotoUrl: allParcelPhotos[0], 
+        parcelPhotoUrls: allParcelPhotos, 
+        biltyPhotoUrl: order.biltyPhotoUrl 
+      }
     );
 
+    const logAuditDesc = localDelivery
+      ? `Order #${order.masterOrderId || order.id} dispatched via Local Delivery (No Bilty). Completed.`
+      : `Order #${order.masterOrderId || order.id} dispatched${order.transporterName ? ` via ${order.transporterName}` : ''}${order.lrNumber ? ` (LR #${order.lrNumber})` : ''}. Completed.`;
+
     logAudit(db, updatedBy || 'Dispatch Executive', 'factory_manager', 'STAGE_UPDATE', 
-      `Order #${order.masterOrderId || order.id} dispatched via ${order.transporterName} (LR #${order.lrNumber}). Completed.`, 
+      logAuditDesc, 
       getClientIp(req)
     );
     const completedNumber = order.masterOrderId || order.id;
-    const completionMessage = `Order #${completedNumber} for ${order.customerShopName || order.customerName} has completed packing and dispatch (LR ${order.lrNumber}). Parcel and bilty photos are available in the customer account.`;
+    const lrText = order.lrNumber 
+      ? ` (LR ${order.lrNumber})` 
+      : (localDelivery ? ' via Local Delivery' : (order.transporterName ? ` via ${order.transporterName}` : ''));
+    const photoText = order.biltyPhotoUrl ? 'Parcel and bilty photos' : 'Parcel photos';
+    const completionMessage = `Order #${completedNumber} for ${order.customerShopName || order.customerName} has completed packing and dispatch${lrText}. ${photoText} are available in the customer account.`;
     const completedRecipients = new Map<string, string>([['member-admin-1', 'MAIN_ADMIN']]);
     if (order.salesRepId) completedRecipients.set(String(order.salesRepId), 'SALES_REPRESENTATIVE');
     if (order.customerId) completedRecipients.set(String(order.customerId), 'CUSTOMER');
@@ -8326,7 +8742,7 @@ export function createCrmRouter(
   });
 
   // ==========================================
-  // NOTIFICATIONS SYSTEM
+  // NOTIFICATIONS SYSTEM & 72-HOUR CLEANUP
   // ==========================================
   router.get('/notifications', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -8334,6 +8750,24 @@ export function createCrmRouter(
     if (!user?.userId) return res.status(401).json({ error: 'Authentication required.' });
     const role = String(user.role || '').toUpperCase();
     const userId = String(user.userId);
+
+    // 72-Hour Notification Cleanup: Automatically remove non-acknowledgment notifications older than 72 hours
+    const CUTOFF_72H = Date.now() - (72 * 60 * 60 * 1000);
+    if (Array.isArray(db.notifications)) {
+      db.notifications = db.notifications.filter(n => {
+        if (!n.createdAt) return true;
+        const t = new Date(n.createdAt).getTime();
+        if (isNaN(t)) return true;
+        if (t >= CUTOFF_72H) return true;
+        // Preserve unacknowledged required-acknowledgment notices
+        if (n.requiresAcknowledgement) {
+          const isUnacknowledged = !Array.isArray(n.acknowledgedBy) || n.acknowledgedBy.length === 0;
+          if (isUnacknowledged) return true;
+        }
+        return false;
+      });
+    }
+
     let notifs = [...(db.notifications || [])];
     notifs = notifs.filter(n => {
       const roleAllowed = !n.recipientRole || n.recipientRole === 'ALL' || String(n.recipientRole).toUpperCase() === role;
@@ -8361,6 +8795,65 @@ export function createCrmRouter(
       read: Array.isArray(n.readBy) ? n.readBy.includes(userId) : Boolean(n.read),
       acknowledged: Array.isArray(n.acknowledgedBy) && n.acknowledgedBy.includes(userId)
     })));
+  });
+
+  // Admin Panel: Read-Only Active Sessions Monitor
+  router.get('/admin/active-sessions', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const sessionsList = Array.from(activeSessions.values());
+    const now = Date.now();
+    const MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+
+    const accountsMap = new Map<string, any>();
+
+    for (const s of sessionsList) {
+      if (!s || (now - s.createdAt) >= MAX_AGE) continue;
+      const accountKey = `${s.role}:${s.userId}`;
+
+      if (!accountsMap.has(accountKey)) {
+        let cleanMobile = '';
+        let cleanIdentifier = s.identifier || '';
+
+        if (String(s.role).toUpperCase() === 'CUSTOMER') {
+          const cust = (db.customers || []).find(c => c.id === s.userId || c.username === s.userId || c.mobile === s.userId);
+          if (cust) {
+            cleanMobile = cust.mobile || '';
+          }
+        } else {
+          const member = (db.members || []).find(m => m.id === s.userId || m.memberId === s.userId);
+          const rep = (db.salesReps || []).find(r => r.id === s.userId || r.mobile === s.userId);
+          cleanMobile = member?.mobile || rep?.mobile || '';
+          cleanIdentifier = member?.memberId || rep?.employeeId || s.identifier;
+        }
+
+        accountsMap.set(accountKey, {
+          accountKey,
+          userId: s.userId,
+          userName: s.name || 'User Account',
+          role: s.role,
+          identifier: cleanIdentifier,
+          mobile: cleanMobile,
+          activeSessionCount: 0,
+          sessions: []
+        });
+      }
+
+      const acc = accountsMap.get(accountKey);
+      acc.activeSessionCount += 1;
+      acc.sessions.push({
+        createdAt: new Date(s.createdAt).toISOString(),
+        ipAddress: s.ipAddress || getClientIp(req),
+        userAgent: s.userAgent || String(req.headers['user-agent'] || 'Web Browser')
+      });
+    }
+
+    const accounts = Array.from(accountsMap.values());
+    return res.json({
+      success: true,
+      totalAccountsLoggedIn: accounts.length,
+      totalActiveSessions: sessionsList.length,
+      accounts
+    });
   });
 
   router.post('/notifications/:id/read', (req: Request, res: Response) => {
@@ -9950,15 +10443,21 @@ export function createCrmRouter(
     });
   });
 
-  // Admin: Item-by-item Modification of running orders & triggering fullscreen blocking alerts
+  // Admin / Sales Rep / Sales Head: Item-by-item Modification of running orders & triggering fullscreen blocking alerts
   router.put('/admin/orders/:id/modify-items', requireRoles('SALES_HEAD', 'SALES_REPRESENTATIVE'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { items, updatedBy } = req.body;
+    const { items, customerShopName, updatedBy } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
       return res.status(404).json({ error: 'Order not found.' });
+    }
+
+    // Strict ownership & canEditOrders permission enforcement for Sales Representatives
+    const permCheck = checkSalesRepOrderEditPermission(req, db, order, false);
+    if (!permCheck.allowed) {
+      return res.status(403).json({ error: permCheck.error || 'Permission denied.' });
     }
 
     const isCancelledValue = (value: unknown) => ['cancelled', 'canceled', 'cancel', 'cancelled_order', 'canceled_order']
@@ -9973,16 +10472,16 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'Order is locked in packing, dispatch, or completed stage and cannot be modified.' });
     }
 
-    const previousItemSnapshot = JSON.stringify(order.items || []);
-    if (Array.isArray(items)) {
-      order.items = items.map((it: any) => ({
-        ...it,
-        isRejected: Boolean(it.isRejected || it.status === 'rejected'),
-        status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'
-      }));
+    const isRepEdit = Boolean(req.body.isSalesRep || req.body.salesRepId || ((req as any).user && (req as any).user.role === 'SALES_REPRESENTATIVE'));
+    const editorName = updatedBy || (isRepEdit ? 'Sales Representative' : 'Super Admin');
+    const editorRole = isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN';
 
+    const previousItemSnapshot = JSON.stringify(order.items || []);
+    applyOrderEditsAndAudit(order, { customerShopName, items }, editorName, editorRole);
+
+    if (Array.isArray(items)) {
       // Recalculate quantities based on active (non-rejected) items
-      const activeItems = order.items.filter((it: any) => !it.isRejected && it.status !== 'rejected');
+      const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
       const totalQty = activeItems.reduce((acc: number, it: any) => acc + (Number(it.quantity) || 0), 0);
       order.totalQuantity = `${totalQty} Units`;
       order.totalOrderedQty = totalQty;
@@ -9990,9 +10489,6 @@ export function createCrmRouter(
       order.acceptedQuantity = totalQty;
       order.toManufactureQty = Math.max(0, totalQty - (Number(order.readyStockQty) || 0));
     }
-
-    const isRepEdit = Boolean(req.body.isSalesRep || req.body.salesRepId);
-    const editorName = updatedBy || (isRepEdit ? 'Sales Representative' : 'Super Admin');
 
     if (isRepEdit) {
       order.isModifiedBySalesRep = true;

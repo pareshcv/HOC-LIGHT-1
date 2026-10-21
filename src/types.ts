@@ -889,6 +889,8 @@ export interface OrderRecord {
   biltyPhoto?: string;
   lrNumber?: string;
   transporterName?: string;
+  isLocalDelivery?: boolean;
+  noBiltyRequired?: boolean;
 
   // Governance, Admin Approvals & Audit Trail
   approvalPendingStatus?: 'NONE' | 'PENDING_PARTIAL' | 'PENDING_REJECTION' | 'PENDING_CANCELLATION';

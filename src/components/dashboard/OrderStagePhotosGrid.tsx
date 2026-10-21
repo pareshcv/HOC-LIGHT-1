@@ -144,18 +144,24 @@ export function extractAllOrderPhotos(order: any): CollectedPhotoItem[] {
     });
   }
   if (order.parcelPhotoUrl) {
-    addPhoto(order.parcelPhotoUrl, 'PARCEL', `Parcel Label Photo (${order.transporterName || 'Logistics'})`);
+    const parcelDesc = order.transporterName ? `Parcel Box Photo (${order.transporterName})` : (order.isLocalDelivery ? 'Parcel Box Photo (Local Delivery)' : 'Parcel Box Photo');
+    addPhoto(order.parcelPhotoUrl, 'PARCEL', parcelDesc);
   }
-  if (order.parcelLabelPhoto) {
-    addPhoto(order.parcelLabelPhoto, 'PARCEL', `Parcel Label Photo (${order.transporterName || 'Logistics'})`);
+  if (order.parcelLabelPhoto && order.parcelLabelPhoto !== order.parcelPhotoUrl) {
+    const parcelDesc = order.transporterName ? `Parcel Label Photo (${order.transporterName})` : (order.isLocalDelivery ? 'Parcel Label Photo (Local Delivery)' : 'Parcel Label Photo');
+    addPhoto(order.parcelLabelPhoto, 'PARCEL', parcelDesc);
   }
 
   // 4. Bilty / LR Transport Photos
+  const lrLabel = order.lrNumber || order.biltyNumber ? `Bilty LR #${order.lrNumber || order.biltyNumber}` : 'Bilty / Transport Receipt';
+  const carrierLabel = order.transporterName ? ` - ${order.transporterName}` : '';
+  const biltyDesc = `${lrLabel}${carrierLabel}`;
+
   if (order.biltyPhotoUrl) {
-    addPhoto(order.biltyPhotoUrl, 'BILTY', `Bilty LR #${order.lrNumber || order.biltyNumber || ''} - ${order.transporterName || 'Logistics'}`);
+    addPhoto(order.biltyPhotoUrl, 'BILTY', biltyDesc);
   }
-  if (order.biltyPhoto) {
-    addPhoto(order.biltyPhoto, 'BILTY', `Bilty LR #${order.lrNumber || order.biltyNumber || ''} - ${order.transporterName || 'Logistics'}`);
+  if (order.biltyPhoto && order.biltyPhoto !== order.biltyPhotoUrl) {
+    addPhoto(order.biltyPhoto, 'BILTY', biltyDesc);
   }
 
   // 5. Factory Photos array (covers all stages uploaded by staff)

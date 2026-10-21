@@ -88,6 +88,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
           supplyType: resolvedSupply,
           itemType: resolvedSupply,
           unit: it.unit || 'PCS',
+          quotedPrice: it.quotedPrice || (enquiry as any).quotedPrice,
           isRejected: Boolean(it.status === 'rejected' || it.rejected || it.isRejected || false)
         };
       });
@@ -110,6 +111,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
       itemType: detectedSupply,
       unit: 'PCS',
       quantity: defaultQty,
+      quotedPrice: (enquiry as any).quotedPrice,
       isRejected: false
     }];
   }, [enquiry]);
@@ -351,6 +353,11 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                           );
                         })}
                       </div>
+                      {item.quotedPrice && (
+                        <span className="px-2 py-0.5 bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-mono font-bold rounded">
+                          Quoted Ref: ₹{item.quotedPrice}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <button

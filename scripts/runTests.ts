@@ -54,9 +54,24 @@ const tests: Test[] = [
       const address = server.address();
       assert(address && typeof address === 'object');
       const base = 'http://127.0.0.1:' + address.port + '/api';
+      activeSessions.set('admin_master_session', {
+        token: 'admin_master_session',
+        userId: 'admin',
+        role: 'MAIN_ADMIN',
+        name: 'Master Admin',
+        createdAt: Date.now()
+      });
+      activeSessions.set('cust-token-b-customer-12345', {
+        token: 'cust-token-b-customer-12345',
+        userId: 'b-customer',
+        role: 'customer',
+        name: 'B Customer',
+        createdAt: Date.now()
+      });
       const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' };
       const post = (url: string, body: any = {}) => fetch(base + url,
         { method: 'POST', headers: adminHeaders, body: JSON.stringify(body) });
+
       try {
         const staffDirectory = await fetch(base + '/orders/assignable-members', { headers: adminHeaders });
         assert.equal(staffDirectory.status, 200);
@@ -715,7 +730,7 @@ async function runAllTests() {
       console.log(`  ✓ ${current.name}`);
     } catch (error: any) {
       failures.push(`${current.name}: ${error?.message || error}`);
-      console.error(`  ✗ ${current.name}: ${error?.message || error}`);
+      console.error(`  ✗ ${current.name}:`, error);
     }
   }
   console.log(`\nTEST RESULTS: ${passed} PASSED, ${failures.length} FAILED\n`);

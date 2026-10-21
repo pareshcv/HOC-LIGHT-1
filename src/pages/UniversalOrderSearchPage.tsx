@@ -15,8 +15,10 @@ import {
   RefreshCw,
   Eye,
   AlertTriangle,
-  Scan
+  Scan,
+  ArrowUpDown
 } from 'lucide-react';
+import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
@@ -44,6 +46,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [repFilter, setRepFilter] = useState<string>('ALL');
+  const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [copyToast, setCopyToast] = useState<string>('');
@@ -151,7 +154,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
     const q = searchQuery.trim().toLowerCase();
     const qDigits = q.replace(/\D/g, '');
 
-    return orders.filter(ord => {
+    const matches = orders.filter(ord => {
       if (!ord) return false;
 
       // Status filter
@@ -207,7 +210,9 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
 
       return false;
     });
-  }, [orders, searchQuery, statusFilter, repFilter]);
+
+    return sortOrdersUniversally(matches, orderSortOption);
+  }, [orders, searchQuery, statusFilter, repFilter, orderSortOption]);
 
   const getStatusBadge = (order: OrderRecord) => {
     const s = String(order.orderStatus || (order as any).status || '').toLowerCase();
@@ -366,8 +371,24 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               ))}
             </div>
 
-            {/* Sales Rep Filter & Results Count */}
-            <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+            {/* Universal Sort, Sales Rep Filter & Results Count */}
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto justify-between sm:justify-end">
+              {/* Universal Sort Selector */}
+              <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1 shadow-3xs">
+                <ArrowUpDown className="w-3 h-3 text-amber-700 shrink-0" />
+                <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
+                <select
+                  value={orderSortOption}
+                  onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
+                  className="bg-transparent text-slate-900 text-xs font-bold outline-none cursor-pointer focus:text-amber-700"
+                  title="Universal order sorting — Newest First by default"
+                >
+                  {UNIVERSAL_SORT_OPTIONS.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+
               {salesRepsList.length > 0 && (
                 <div className="flex items-center gap-1.5">
                   <span className="text-[11px] font-bold text-slate-400">Rep:</span>

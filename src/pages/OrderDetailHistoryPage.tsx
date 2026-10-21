@@ -1583,8 +1583,16 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                           ))}
                         </div>
 
-                        {(order.transporterName || order.lrNumber) && (
+                        {(order.transporterName || order.lrNumber || order.isLocalDelivery) && (
                           <div className="p-2 bg-emerald-50/80 border border-emerald-200 rounded-lg text-[11px] text-emerald-950 space-y-0.5">
+                            {order.isLocalDelivery && (
+                              <div className="text-emerald-800 font-bold flex items-center gap-1.5 mb-1">
+                                <span>Delivery Mode:</span>
+                                <span className="bg-emerald-200/80 text-emerald-950 px-2 py-0.5 rounded-full font-black text-[10px]">
+                                  Local Delivery (No Bilty Required)
+                                </span>
+                              </div>
+                            )}
                             {order.transporterName && (
                               <div>Transporter: <strong>{order.transporterName}</strong></div>
                             )}

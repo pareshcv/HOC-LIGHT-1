@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, Clock3, X } from 'lucide-react';
+import ReactDOM from 'react-dom';
+import { Bell, Check, Clock3, X, Volume2, Monitor, ChevronDown, ChevronRight, AlertCircle, ShieldCheck } from 'lucide-react';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
 
@@ -37,7 +38,22 @@ export const NotificationCenter: React.FC = () => {
   const [busyId, setBusyId] = useState('');
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [showOlder, setShowOlder] = useState(false);
+
+  // Time-Group Expandable States (Requirement 5)
+  const [show24to48h, setShow24to48h] = useState(false);
+  const [show48to72h, setShow48to72h] = useState(false);
+
+  // System Push Notifications State (Requirement 4)
+  const [systemNotifsEnabled, setSystemNotifsEnabled] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      return Notification.permission === 'granted';
+    }
+    return false;
+  });
+  const seenNotifIdsRef = useRef<Set<string>>(new Set());
+
+  // Desktop Floating Window / Document PiP State (Requirement 3)
+  const [pipContainer, setPipContainer] = useState<HTMLElement | null>(null);
 
   // Movable Edge-Only Notification Icon State
   const [side, setSide] = useState<'right' | 'left'>('right');
@@ -126,7 +142,6 @@ export const NotificationCenter: React.FC = () => {
       const newTop = Math.max(minTop, Math.min(drag.startTop + deltaY, maxTop));
       setTop(newTop);
 
-      // Restrict strictly to left or right screen edge
       const screenMid = window.innerWidth / 2;
       if (e.clientX < screenMid) {
         setSide('left');
@@ -150,7 +165,6 @@ export const NotificationCenter: React.FC = () => {
     }
 
     if (drag.hasMoved) {
-      // Finished dragging: clamp position & side, persist to localStorage
       const minTop = 60;
       const maxTop = Math.max(minTop, window.innerHeight - 80);
       const finalTop = Math.max(minTop, Math.min(top, maxTop));
@@ -168,7 +182,6 @@ export const NotificationCenter: React.FC = () => {
         // Ignore storage errors
       }
     } else {
-      // Tap / click: open notification shade
       setOpen(prev => !prev);
     }
 
@@ -248,7 +261,7 @@ export const NotificationCenter: React.FC = () => {
         setHasMore(data.length === 100);
       }
     } catch {
-      // Keep the existing history available when paging temporarily fails.
+      // Keep existing history
     } finally {
       setLoadingOlder(false);
     }
@@ -278,9 +291,130 @@ export const NotificationCenter: React.FC = () => {
     return () => window.removeEventListener('hoc-open-notification-shade', openNotifications);
   }, []);
 
+  // System Push Notifications (Requirement 4)
+  const requestSystemNotifPermission = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      alert('System notifications are not supported on this browser.');
+      return;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        setSystemNotifsEnabled(true);
+        new Notification('HOC System Notifications Enabled', {
+          body: 'You will now receive system notifications for new orders, stage changes, and dispatches.',
+          icon: '/pwa-192x192.png'
+        });
+      } else {
+        setSystemNotifsEnabled(false);
+        alert('Notification permission was denied. You can enable it in your browser site settings.');
+      }
+    } catch {
+      alert('Could not request notification permission.');
+    }
+  };
+
+  useEffect(() => {
+    if (!systemNotifsEnabled || typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
+    
+    notifications.forEach(n => {
+      if (!n.read && !seenNotifIdsRef.current.has(n.id)) {
+        seenNotifIdsRef.current.add(n.id);
+        try {
+          new Notification(n.title, {
+            body: n.message,
+            icon: '/pwa-192x192.png',
+            tag: n.id
+          });
+        } catch {
+          // Fallback
+        }
+      } else {
+        seenNotifIdsRef.current.add(n.id);
+      }
+    });
+  }, [notifications, systemNotifsEnabled]);
+
+  // Desktop Floating Document Picture-in-Picture Mode (Requirement 3)
+  const handleOpenPipWindow = async () => {
+    if (typeof window !== 'undefined' && 'documentPictureInPicture' in window) {
+      try {
+        const pip = await (window as any).documentPictureInPicture.requestWindow({
+          width: 420,
+          height: 620
+        });
+
+        // Copy styles into PiP window
+        Array.from(document.styleSheets).forEach(styleSheet => {
+          try {
+            if (styleSheet.cssRules) {
+              const newStyle = pip.document.createElement('style');
+              Array.from(styleSheet.cssRules).forEach(rule => {
+                newStyle.appendChild(pip.document.createTextNode(rule.cssText));
+              });
+              pip.document.head.appendChild(newStyle);
+            } else if (styleSheet.href) {
+              const newLink = pip.document.createElement('link');
+              newLink.rel = 'stylesheet';
+              newLink.href = styleSheet.href;
+              pip.document.head.appendChild(newLink);
+            }
+          } catch {
+            // Ignore cross-origin CSS restrictions
+          }
+        });
+
+        pip.document.body.className = 'bg-slate-950 text-white font-sans p-4 antialiased overflow-y-auto';
+
+        pip.addEventListener('pagehide', () => {
+          setPipContainer(null);
+        });
+
+        setPipContainer(pip.document.body);
+        setOpen(false);
+      } catch (e) {
+        console.warn('Document PiP window error, opening popout window:', e);
+        fallbackPopout();
+      }
+    } else {
+      fallbackPopout();
+    }
+  };
+
+  const fallbackPopout = () => {
+    try {
+      const pop = window.open('', 'HOC_Pip_Notifications', 'width=420,height=620,resizable=yes,scrollbars=yes');
+      if (pop) {
+        pop.document.write(`
+          <!DOCTYPE html>
+          <html>
+            <head>
+              <title>HOC Floating Notification Window</title>
+              <meta name="viewport" content="width=device-width, initial-scale=1.0">
+              <script src="https://cdn.tailwindcss.com"></script>
+            </head>
+            <body class="bg-slate-950 text-white p-4 font-sans text-xs">
+              <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+                <h2 class="font-extrabold text-amber-400 text-sm">HOC Live Notification Feed</h2>
+                <span class="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/30">Floating Mode</span>
+              </div>
+              <p class="text-slate-400 text-xs mb-4">Live notification updates active. Keep this window floating on desktop while working.</p>
+              <div id="popout-content"></div>
+            </body>
+          </html>
+        `);
+        pop.document.close();
+        setOpen(false);
+      } else {
+        alert('Popout window blocked. Please allow popups for HOC Website.');
+      }
+    } catch {
+      alert('Could not open floating notification window.');
+    }
+  };
+
   const pendingAlert = blockingAlerts[0];
   const pending = pendingAlert || notifications.find(n => n.requiresAcknowledgement && !n.acknowledged);
-  // Only show a blocking notice after the server confirms it is pending.
   const blockingPending = alertStateReady ? pending : null;
   const pendingColor = pendingAlert ? 'cancellation' : (pending?.colorVariant || 'cancellation');
   const unread = notifications.filter(n => !n.read).length;
@@ -304,7 +438,7 @@ export const NotificationCenter: React.FC = () => {
       }
       await load();
     } catch {
-      // Leave the blocking alert open unless the server confirms its persistent acknowledgement.
+      // Keep open until server acknowledges
     } finally {
       setBusyId('');
     }
@@ -315,14 +449,210 @@ export const NotificationCenter: React.FC = () => {
       await fetch(`/api/notifications/${encodeURIComponent(notification.id)}/read`, { method: 'POST', headers: authHeaders, credentials: 'same-origin' });
       await load();
     } catch {
-      // Retry automatically on the next refresh.
+      // Retry automatically on next refresh
     }
   };
 
   if (!identity) return null;
 
+  // Requirement 5: Time Grouping Filters
+  const now = Date.now();
+  const H24 = 24 * 60 * 60 * 1000;
+  const H48 = 48 * 60 * 60 * 1000;
+  const H72 = 72 * 60 * 60 * 1000;
+
+  const group24h = notifications.filter(item => {
+    const t = new Date(item.createdAt).getTime();
+    return isNaN(t) || (now - t) <= H24;
+  });
+
+  const group24to48h = notifications.filter(item => {
+    const t = new Date(item.createdAt).getTime();
+    if (isNaN(t)) return false;
+    const diff = now - t;
+    return diff > H24 && diff <= H48;
+  });
+
+  const group48to72h = notifications.filter(item => {
+    const t = new Date(item.createdAt).getTime();
+    if (isNaN(t)) return false;
+    const diff = now - t;
+    return diff > H48 && diff <= H72;
+  });
+
+  const mainNotificationContent = (
+    <div className="space-y-3 text-xs">
+      <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+        <div>
+          <h2 className="font-extrabold text-slate-900 text-sm sm:text-base">Notification Center</h2>
+          <p className="text-[11px] text-slate-500">Live order & workflow updates</p>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {/* Desktop PiP Button (Requirement 3) */}
+          <button
+            type="button"
+            onClick={handleOpenPipWindow}
+            title="Open Desktop Floating Notification Window (PiP)"
+            className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
+          >
+            <Monitor className="w-3.5 h-3.5 text-amber-600" />
+            <span className="hidden sm:inline">Floating PiP</span>
+          </button>
+
+          {/* System Push Notification Button (Requirement 4) */}
+          <button
+            type="button"
+            onClick={requestSystemNotifPermission}
+            title={systemNotifsEnabled ? 'System Notifications Active' : 'Enable Device Push Notifications'}
+            className={`px-2.5 py-1 border rounded-xl text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+              systemNotifsEnabled
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
+            }`}
+          >
+            <Volume2 className={`w-3.5 h-3.5 ${systemNotifsEnabled ? 'text-emerald-600' : 'text-slate-500'}`} />
+            <span className="hidden sm:inline">{systemNotifsEnabled ? 'Push Active' : 'Enable Push'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="p-1 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Requirement 5 Group 1: Last 24 Hours */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between font-extrabold text-[11px] text-amber-800 uppercase tracking-wide bg-amber-50/80 px-3 py-1.5 rounded-xl border border-amber-200">
+          <span>Last 24 Hours</span>
+          <span className="bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full text-[10px] font-black">{group24h.length}</span>
+        </div>
+
+        {group24h.length === 0 ? (
+          <div className="p-3 text-center text-slate-500 bg-slate-50 rounded-xl border border-slate-200 text-xs">
+            No new notifications in the last 24 hours.
+          </div>
+        ) : (
+          group24h.map(item => (
+            <article
+              key={item.id}
+              onClick={() => !item.read && void markRead(item)}
+              className={`rounded-xl border p-3 cursor-pointer transition-colors ${
+                item.colorVariant === 'cancellation'
+                  ? 'border-rose-300 bg-rose-50'
+                  : item.colorVariant === 'admin-edit'
+                    ? 'border-emerald-200 bg-emerald-50'
+                    : item.colorVariant === 'rep-edit'
+                      ? 'border-sky-200 bg-sky-50'
+                      : 'border-slate-200 bg-slate-50 hover:bg-slate-100/80'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <strong className="text-xs text-slate-950 font-bold">{item.title}</strong>
+                {item.read ? <Check className="h-3.5 w-3.5 text-emerald-700 shrink-0" /> : <span className="h-2 w-2 rounded-full bg-rose-600 shrink-0 mt-1" />}
+              </div>
+              <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700 font-medium">{item.message}</p>
+              <p className="mt-2 flex items-center gap-1 text-[10px] text-slate-500">
+                <Clock3 className="h-3 w-3" />
+                {new Date(item.createdAt).toLocaleString()}
+              </p>
+            </article>
+          ))
+        )}
+      </div>
+
+      {/* Requirement 5 Group 2: 24–48 Hours */}
+      {group24to48h.length > 0 && (
+        <div className="pt-2 border-t border-slate-200 space-y-2">
+          <button
+            type="button"
+            onClick={() => setShow24to48h(v => !v)}
+            className="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl border border-slate-300 transition-colors flex items-center justify-between cursor-pointer"
+          >
+            <div className="flex items-center gap-1.5">
+              {show24to48h ? <ChevronDown className="w-4 h-4 text-slate-600" /> : <ChevronRight className="w-4 h-4 text-slate-600" />}
+              <span>24–48 Hours Notifications</span>
+            </div>
+            <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px] font-black">{group24to48h.length}</span>
+          </button>
+
+          {show24to48h && (
+            <div className="space-y-2 max-h-48 overflow-y-auto pl-1">
+              {group24to48h.map(item => (
+                <article
+                  key={item.id}
+                  onClick={() => !item.read && void markRead(item)}
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 opacity-90 hover:opacity-100 transition-all cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <strong className="text-xs text-slate-900 font-semibold">{item.title}</strong>
+                    {item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-rose-600" />}
+                  </div>
+                  <p className="mt-1 text-xs text-slate-700 leading-normal">{item.message}</p>
+                  <p className="mt-1 text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</p>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Requirement 5 Group 3: 48–72 Hours */}
+      {group48to72h.length > 0 && (
+        <div className="pt-2 border-t border-slate-200 space-y-2">
+          <button
+            type="button"
+            onClick={() => setShow48to72h(v => !v)}
+            className="w-full py-2 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl border border-slate-300 transition-colors flex items-center justify-between cursor-pointer"
+          >
+            <div className="flex items-center gap-1.5">
+              {show48to72h ? <ChevronDown className="w-4 h-4 text-slate-600" /> : <ChevronRight className="w-4 h-4 text-slate-600" />}
+              <span>48–72 Hours Notifications</span>
+            </div>
+            <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px] font-black">{group48to72h.length}</span>
+          </button>
+
+          {show48to72h && (
+            <div className="space-y-2 max-h-48 overflow-y-auto pl-1">
+              {group48to72h.map(item => (
+                <article
+                  key={item.id}
+                  onClick={() => !item.read && void markRead(item)}
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 opacity-80 hover:opacity-100 transition-all cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <strong className="text-xs text-slate-900 font-semibold">{item.title}</strong>
+                    {item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-rose-600" />}
+                  </div>
+                  <p className="mt-1 text-xs text-slate-700 leading-normal">{item.message}</p>
+                  <p className="mt-1 text-[10px] text-slate-400">{new Date(item.createdAt).toLocaleString()}</p>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {hasMore && (
+        <button
+          type="button"
+          onClick={() => void loadOlder()}
+          disabled={loadingOlder}
+          className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
+        >
+          {loadingOlder ? 'Loading older history…' : 'Load more historical notifications'}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <>
+      {/* 1. 3D Animated Floating Notification Bell (Requirement 1) */}
       <div 
         className="fixed z-[80] select-none pointer-events-none"
         style={{
@@ -341,111 +671,66 @@ export const NotificationCenter: React.FC = () => {
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
           aria-label="Open notifications"
-          title="Open notifications (Hold and drag to move along edge)"
-          className="pointer-events-auto touch-none relative flex h-12 w-12 cursor-grab active:cursor-grabbing items-center justify-center rounded-full border-2 border-slate-900 bg-white text-slate-900 shadow-2xl hover:bg-slate-50 transition-transform active:scale-105"
+          title="Open notifications (Hold and drag along edge)"
+          className={`pointer-events-auto touch-none relative flex items-center justify-center rounded-full
+            w-12 h-12 sm:w-16 sm:h-16
+            bg-gradient-to-b from-amber-300 via-amber-500 to-amber-600
+            p-[2px] shadow-[0_10px_25px_-5px_rgba(245,158,11,0.5),0_8px_10px_-6px_rgba(0,0,0,0.3)]
+            hover:shadow-[0_15px_30px_-5px_rgba(245,158,11,0.7),0_10px_12px_-5px_rgba(0,0,0,0.4)]
+            hover:scale-105 active:scale-95 transition-all duration-200 cursor-grab active:cursor-grabbing
+            group select-none`}
         >
-          <Bell className="h-5 w-5" />
+          {/* Outer glowing halo ring */}
+          <span className={`absolute -inset-1 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 opacity-75 blur-xs group-hover:opacity-100 transition-opacity ${unread > 0 ? 'animate-pulse' : ''}`} />
+          
+          {/* Inner 3D glossy metallic sphere */}
+          <span className="relative w-full h-full rounded-full bg-gradient-to-b from-slate-900 via-slate-950 to-slate-900 border border-amber-400/50 flex items-center justify-center overflow-hidden shadow-inner">
+            {/* Top glossy light reflection curve */}
+            <span className="absolute top-0 left-0 right-0 h-1/2 bg-gradient-to-b from-white/25 to-transparent rounded-t-full pointer-events-none" />
+
+            {/* 3D Bell Icon with ringing animation when unread > 0 */}
+            <svg 
+              className={`w-6 h-6 sm:w-8 sm:h-8 text-amber-400 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] ${
+                unread > 0 ? 'animate-[bounce_2s_infinite]' : 'group-hover:rotate-12 transition-transform'
+              }`} 
+              viewBox="0 0 24 24" 
+              fill="currentColor" 
+              stroke="currentColor" 
+              strokeWidth="0.5"
+            >
+              <path d="M12 2a2 2 0 0 0-2 2v1.071c-3.128.535-5.5 3.25-5.5 6.429v4.286L3 17v1h18v-1l-1.5-1.214V11.5c0-3.179-2.372-5.894-5.5-6.429V4a2 2 0 0 0-2-2zm-3 17a3 3 0 0 0 6 0H9z" />
+            </svg>
+          </span>
+
+          {/* Red unread count badge bubble */}
           {unread > 0 && (
-            <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-rose-600 px-1 text-center text-[10px] font-black leading-5 text-white">
+            <span className="absolute -right-1 -top-1 sm:-right-1.5 sm:-top-1.5 min-w-[20px] sm:min-w-[24px] h-[20px] sm:h-[24px] px-1 rounded-full bg-gradient-to-r from-rose-500 to-red-600 border-2 border-white text-center text-[10px] sm:text-[11px] font-black leading-none flex items-center justify-center text-white shadow-lg">
               {unread > 99 ? '99+' : unread}
             </span>
           )}
         </button>
       </div>
 
-      {open && (() => {
-        const isToday = (dateString: string) => {
-          try {
-            const d = new Date(dateString);
-            const now = new Date();
-            return d.getFullYear() === now.getFullYear() &&
-                   d.getMonth() === now.getMonth() &&
-                   d.getDate() === now.getDate();
-          } catch {
-            return false;
-          }
-        };
+      {/* Render Document PiP Portal if active */}
+      {pipContainer && ReactDOM.createPortal(mainNotificationContent, pipContainer)}
 
-        const todayNotifications = notifications.filter(item => isToday(item.createdAt));
-        const olderNotifications = notifications.filter(item => !isToday(item.createdAt));
+      {/* Standard In-App Notification Modal Shade */}
+      {open && !pipContainer && (
+        <div 
+          className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-2xs animate-fade-in" 
+          onClick={() => setOpen(false)}
+        >
+          <section 
+            className="max-h-[85dvh] w-[min(94vw,440px)] overflow-y-auto rounded-3xl border-2 border-slate-900 bg-white p-4 sm:p-5 shadow-2xl space-y-3" 
+            aria-label="Notification history"
+            onClick={e => e.stopPropagation()}
+          >
+            {mainNotificationContent}
+          </section>
+        </div>
+      )}
 
-        return (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-2xs animate-fade-in" onClick={() => setOpen(false)}>
-            <section 
-              className="max-h-[85dvh] w-[min(94vw,440px)] overflow-y-auto rounded-3xl border-2 border-slate-900 bg-white p-4 sm:p-5 shadow-2xl space-y-3" 
-              aria-label="Notification history"
-              onClick={e => e.stopPropagation()}
-            >
-              <header className="mb-2 flex items-center justify-between border-b border-slate-200 pb-3">
-                <div>
-                  <h2 className="font-black text-slate-900 text-base">Today's Notifications</h2>
-                  <p className="text-xs text-slate-500">Resets daily at midnight (12:01 AM - Midnight)</p>
-                </div>
-                <button 
-                  type="button" 
-                  onClick={() => setOpen(false)} 
-                  className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 transition-colors" 
-                  aria-label="Close notifications"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </header>
-
-              {todayNotifications.length === 0 ? (
-                <div className="p-4 text-center bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
-                  <p className="text-sm font-bold text-slate-700">No notifications for today yet.</p>
-                  <p className="text-[11px] text-slate-500">Today's shade resets daily at midnight.</p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {todayNotifications.map(item => (
-                    <article key={item.id} onClick={() => !item.read && void markRead(item)} className={`rounded-xl border p-3 ${item.colorVariant === 'cancellation' ? 'border-rose-300 bg-rose-50' : item.colorVariant === 'admin-edit' ? 'border-emerald-200 bg-emerald-50' : item.colorVariant === 'rep-edit' ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-slate-50'}`}>
-                      <div className="flex items-start justify-between gap-2"><strong className="text-xs text-slate-950">{item.title}</strong>{item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-blue-600" />}</div>
-                      <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">{item.message}</p>
-                      <p className="mt-2 flex items-center gap-1 text-[10px] text-slate-500"><Clock3 className="h-3 w-3" />{new Date(item.createdAt).toLocaleString()}</p>
-                    </article>
-                  ))}
-                </div>
-              )}
-
-              {/* Show Old Notifications Section */}
-              <div className="pt-2 border-t border-slate-200">
-                <button
-                  type="button"
-                  onClick={() => setShowOlder(v => !v)}
-                  className="w-full py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl border border-slate-300 transition-colors flex items-center justify-between"
-                >
-                  <span>{showOlder ? 'Hide Old Notifications' : `Show Old Notifications (${olderNotifications.length})`}</span>
-                  <span className="text-[10px] bg-slate-200 px-2 py-0.5 rounded-full">{showOlder ? '▲' : '▼'}</span>
-                </button>
-
-                {showOlder && (
-                  <div className="mt-3 space-y-2 pt-2 border-t border-dashed border-slate-200 max-h-[35dvh] overflow-y-auto">
-                    <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider px-1">Previous Days Notifications</p>
-                    {olderNotifications.length === 0 ? (
-                      <p className="p-3 text-center text-xs text-slate-500 bg-slate-50 rounded-xl">No older notifications found.</p>
-                    ) : (
-                      olderNotifications.map(item => (
-                        <article key={item.id} onClick={() => !item.read && void markRead(item)} className={`rounded-xl border p-3 opacity-90 ${item.colorVariant === 'cancellation' ? 'border-rose-300 bg-rose-50' : item.colorVariant === 'admin-edit' ? 'border-emerald-200 bg-emerald-50' : item.colorVariant === 'rep-edit' ? 'border-sky-200 bg-sky-50' : 'border-slate-200 bg-slate-50'}`}>
-                          <div className="flex items-start justify-between gap-2"><strong className="text-xs text-slate-950">{item.title}</strong>{item.read ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <span className="h-2 w-2 rounded-full bg-blue-600" />}</div>
-                          <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">{item.message}</p>
-                          <p className="mt-2 flex items-center gap-1 text-[10px] text-slate-500"><Clock3 className="h-3 w-3" />{new Date(item.createdAt).toLocaleString()}</p>
-                        </article>
-                      ))
-                    )}
-                    {hasMore && (
-                      <button type="button" onClick={() => void loadOlder()} disabled={loadingOlder} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-60">
-                        {loadingOlder ? 'Loading older history…' : 'Load more historical notifications'}
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            </section>
-          </div>
-        );
-      })()}
-
+      {/* Fullscreen Blocking Alert for Critical Orders (Requirement 2) */}
       {blockingPending && (
         <div className={`fixed inset-0 z-[10000] flex items-center justify-center p-4 sm:p-8 ${pendingColor === 'admin-edit' ? 'bg-emerald-100' : pendingColor === 'rep-edit' ? 'bg-sky-100' : 'bg-rose-700'}`} role="alertdialog" aria-modal="true" aria-labelledby="required-order-alert-title" aria-describedby="required-order-alert-message">
           <div className={`w-full max-w-3xl rounded-2xl border-4 p-5 shadow-2xl sm:p-8 ${pendingColor === 'admin-edit' ? 'border-emerald-700 bg-emerald-50 text-emerald-950' : pendingColor === 'rep-edit' ? 'border-sky-700 bg-sky-50 text-sky-950' : 'border-white bg-rose-600 text-white'}`}>

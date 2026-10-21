@@ -7,8 +7,11 @@ import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
-  sortByOldestFirst 
+  sortByOldestFirst,
+  sortByNewestFirst
 } from '../../utils/pipelineDateUtils';
+import { UniversalOrderFilterBar } from '../../components/dashboard/UniversalOrderFilterBar';
+import { sortOrdersUniversally, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
 import { 
   Package, 
   Layers, 
@@ -71,6 +74,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [matrixOrder, setMatrixOrder] = useState<OrderRecord | null>(null);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [orderSearch, setOrderSearch] = useState('');
+  const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orderFilter, setOrderFilter] = useState<'ALL' | 'PI_PENDING' | 'IN_FACTORY' | 'DISPATCHED' | 'MODIFICATION_PENDING'>('ALL');
 
   const loadOrders = async () => {
@@ -397,8 +401,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     return () => clearInterval(interval);
   }, []);
 
-  const filteredOrders = orders
-    .filter(o => {
+  const filteredOrders = sortOrdersUniversally(
+    orders.filter(o => {
       if (!isItemInSelectedMonth(o, selectedMonth)) return false;
 
       if (orderFilter === 'PI_PENDING' && !(o.piRequired && (o.piStatus === 'PI_PENDING' || o.piStatus === 'PI_REVISION_REQUIRED'))) return false;
@@ -419,9 +423,9 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         (o.lrNumber && o.lrNumber.toLowerCase().includes(q)) ||
         (o.items && o.items.some(it => it.modelNumber?.toLowerCase().includes(q) || it.productName?.toLowerCase().includes(q)))
       );
-    })
-    .slice()
-    .sort(sortByOldestFirst);
+    }),
+    orderSortOption
+  );
 
   return (
     <div className="w-full min-w-0 space-y-4 sm:space-y-5" id="admin-dashboard-page">
@@ -1439,87 +1443,27 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           </div>
         </div>
 
-        {/* Search Bar & Filter Strip */}
-        <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={orderSearch}
-              onChange={(e) => setOrderSearch(e.target.value)}
-              placeholder="Search by Order ID (OD...), Master Order ID, Shop Name, Phone, City, Transporter LR..."
-              className="w-full pl-9 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
-            />
-          </div>
-
-          {/* Month Dropdown Selector */}
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 shadow-3xs shrink-0">
-            <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
-            >
-              {monthOptions.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </div>
-
-          {/* Segmented Filter Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 text-xs">
-            <button
-              onClick={() => setOrderFilter('ALL')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all whitespace-nowrap cursor-pointer ${
-                orderFilter === 'ALL'
-                  ? 'bg-slate-900 text-amber-400 shadow-xs'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-              }`}
-            >
-              All ({orders.length})
-            </button>
-            <button
-              onClick={() => setOrderFilter('PI_PENDING')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all whitespace-nowrap cursor-pointer ${
-                orderFilter === 'PI_PENDING'
-                  ? 'bg-blue-600 text-white shadow-xs'
-                  : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
-              }`}
-            >
-              PI Pending ({orders.filter(o => o.piRequired && (o.piStatus === 'PI_PENDING' || o.piStatus === 'PI_REVISION_REQUIRED')).length})
-            </button>
-            <button
-              onClick={() => setOrderFilter('IN_FACTORY')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all whitespace-nowrap cursor-pointer ${
-                orderFilter === 'IN_FACTORY'
-                  ? 'bg-amber-500 text-slate-950 shadow-xs'
-                  : 'bg-amber-50 text-amber-800 hover:bg-amber-100'
-              }`}
-            >
-              Factory ({orders.filter(o => o.factoryStage && o.factoryStage !== 'dispatch' && o.factoryStage !== 'completed').length})
-            </button>
-            <button
-              onClick={() => setOrderFilter('DISPATCHED')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all whitespace-nowrap cursor-pointer ${
-                orderFilter === 'DISPATCHED'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-              }`}
-            >
-              Dispatched ({orders.filter(o => o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched').length})
-            </button>
-            <button
-              onClick={() => setOrderFilter('MODIFICATION_PENDING')}
-              className={`px-3 py-1.5 rounded-xl font-bold transition-all whitespace-nowrap cursor-pointer ${
-                orderFilter === 'MODIFICATION_PENDING'
-                  ? 'bg-rose-600 text-white shadow-xs'
-                  : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-              }`}
-            >
-              Approvals ({orders.filter(o => o.approvalPendingStatus && o.approvalPendingStatus !== 'NONE').length})
-            </button>
-          </div>
-        </div>
+        {/* Universal Filter & Sorting Bar */}
+        <UniversalOrderFilterBar
+          search={orderSearch}
+          onSearchChange={setOrderSearch}
+          searchPlaceholder="Search by Order ID (OD...), Master Order ID, Shop Name, Phone, City, Transporter LR..."
+          selectedMonth={selectedMonth}
+          onMonthChange={setSelectedMonth}
+          monthOptions={monthOptions}
+          sortOption={orderSortOption}
+          onSortChange={setOrderSortOption}
+          showDueDays={false}
+          activeStatusPill={orderFilter}
+          onStatusPillChange={(id) => setOrderFilter(id as any)}
+          statusPills={[
+            { id: 'ALL', label: 'All', count: orders.length },
+            { id: 'PI_PENDING', label: 'PI Pending', count: orders.filter(o => o.piRequired && (o.piStatus === 'PI_PENDING' || o.piStatus === 'PI_REVISION_REQUIRED')).length, colorClass: 'bg-blue-50 text-blue-700 hover:bg-blue-100', activeColorClass: 'bg-blue-600 text-white shadow-xs' },
+            { id: 'IN_FACTORY', label: 'Factory', count: orders.filter(o => o.factoryStage && o.factoryStage !== 'dispatch' && o.factoryStage !== 'completed').length, colorClass: 'bg-amber-50 text-amber-800 hover:bg-amber-100', activeColorClass: 'bg-amber-500 text-slate-950 shadow-xs' },
+            { id: 'DISPATCHED', label: 'Dispatched', count: orders.filter(o => o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched').length, colorClass: 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100', activeColorClass: 'bg-emerald-600 text-white shadow-xs' },
+            { id: 'MODIFICATION_PENDING', label: 'Approvals', count: orders.filter(o => o.approvalPendingStatus && o.approvalPendingStatus !== 'NONE').length, colorClass: 'bg-rose-50 text-rose-700 hover:bg-rose-100', activeColorClass: 'bg-rose-600 text-white shadow-xs' }
+          ]}
+        />
 
         {/* Master Order High-Density Table */}
         {filteredOrders.length === 0 ? (
@@ -1686,7 +1630,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               </div>
               <button type="button" onClick={() => setMatrixOrder(null)} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700">Close</button>
             </div>
-            <OrderItemMatrixTable items={matrixOrder.items || []} factoryDivision={matrixOrder.factoryDivision} title="Order Items" showTitleHeader={false} maxHeightClass="max-h-[70dvh]" showQuotedPrice={false} />
+            <OrderItemMatrixTable items={matrixOrder.items || []} factoryDivision={matrixOrder.factoryDivision} title="Order Items" showTitleHeader={false} maxHeightClass="max-h-[70dvh]" showQuotedPrice={true} />
           </div>
         </div>
       )}

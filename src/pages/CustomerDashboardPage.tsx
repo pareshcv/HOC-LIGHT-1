@@ -5,6 +5,8 @@ import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { EnquiryRecord, OrderRecord, Product } from '../types';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { sortByNewestFirst } from '../utils/pipelineDateUtils';
+import { sortOrdersUniversally } from '../utils/orderSortingUtils';
 import { WhatsAppToggleCheckbox } from '../components/common/WhatsAppToggleCheckbox';
 import { 
   User, 
@@ -149,13 +151,28 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
         businessType: currentUser.businessType || '',
         photoUrl: currentUser.photoUrl || currentUser.shopLogoUrl || ''
       });
-      fetchUserData();
+      fetchUserData(false);
+
+      // Silent background synchronization every 8 seconds & on window focus
+      const syncInterval = setInterval(() => {
+        fetchUserData(true);
+      }, 8000);
+
+      const handleWindowFocus = () => {
+        fetchUserData(true);
+      };
+      window.addEventListener('focus', handleWindowFocus);
+
+      return () => {
+        clearInterval(syncInterval);
+        window.removeEventListener('focus', handleWindowFocus);
+      };
     }
   }, [currentUser]);
 
-  const fetchUserData = async () => {
+  const fetchUserData = async (isSilent = false) => {
     if (!currentUser) return;
-    setLoading(true);
+    if (!isSilent) setLoading(true);
     try {
       const safeJson = async (res: Response) => {
         if (!res.ok) return null;
@@ -172,16 +189,32 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       ]);
       if (inqRes) {
         const d = await safeJson(inqRes);
-        if (d) setInquiries(d);
+        if (d && Array.isArray(d)) {
+          const sortedInquiries = d.slice().sort(sortByNewestFirst);
+          setInquiries(prev => {
+            if (JSON.stringify(prev) !== JSON.stringify(sortedInquiries)) {
+              return sortedInquiries;
+            }
+            return prev;
+          });
+        }
       }
       if (ordRes) {
         const d = await safeJson(ordRes);
-        if (d) setOrders(d);
+        if (d && Array.isArray(d)) {
+          const sortedOrders = sortOrdersUniversally(d.slice(), 'NEWEST_FIRST');
+          setOrders(prev => {
+            if (JSON.stringify(prev) !== JSON.stringify(sortedOrders)) {
+              return sortedOrders;
+            }
+            return prev;
+          });
+        }
       }
     } catch (e) {
       console.error('Error fetching customer data:', e);
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   };
 
@@ -766,7 +799,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                               { title: 'Confirmed', desc: ord.piRequired ? 'PI Verified' : 'Confirmed' },
                               { title: 'Production', desc: 'In Assembly' },
                               { title: 'QC & Pack', desc: 'Inspection' },
-                              { title: 'Dispatched', desc: ord.lrNumber ? `LR #${ord.lrNumber}` : 'Handed to Courier' }
+                              { title: 'Dispatched', desc: ord.lrNumber ? `LR #${ord.lrNumber}` : (ord.isLocalDelivery ? 'Local Delivery' : (ord.transporterName ? ord.transporterName : 'Dispatched')) }
                             ];
 
                             return (

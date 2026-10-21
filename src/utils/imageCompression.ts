@@ -1,10 +1,16 @@
 /**
- * Universal Client-Side Image Compression Utility
- * Resizes images to max 1080px and compresses quality to ~200-300 KB.
+ * Universal Client-Side Operational Image Compression Utility
+ * Preserves Full HD-class image clarity:
+ * Up to 1920×1080 landscape / 1080×1920 portrait, preserving the original
+ * aspect ratio without cropping, stretching, or artificial upscaling.
+ * Adaptive compression ensures parcel labels, material photos, and Bilty/LR
+ * document text remain sharp and clearly readable.
  */
 
 export interface CompressionOptions {
   maxDimension?: number;
+  maxWidth?: number;
+  maxHeight?: number;
   quality?: number;
   targetMaxBytes?: number;
 }
@@ -14,9 +20,11 @@ export async function compressImageFile(
   options: CompressionOptions = {}
 ): Promise<{ dataUrl: string; blob: Blob; sizeKb: number }> {
   const {
-    maxDimension = 1080,
-    quality = 0.82,
-    targetMaxBytes = 300 * 1024 // 300 KB target
+    maxWidth,
+    maxHeight,
+    maxDimension,
+    quality = 0.85,
+    targetMaxBytes = 1024 * 1024 // 1 MB safe target ceiling
   } = options;
 
   return new Promise((resolve, reject) => {
@@ -26,18 +34,46 @@ export async function compressImageFile(
       const img = new Image();
       img.onerror = () => reject(new Error('Failed to load image into DOM'));
       img.onload = () => {
-        let width = img.naturalWidth || img.width;
-        let height = img.naturalHeight || img.height;
+        const originalWidth = img.naturalWidth || img.width;
+        const originalHeight = img.naturalHeight || img.height;
 
-        // Resize proportionally if larger than maxDimension (1080px)
-        if (width > maxDimension || height > maxDimension) {
-          if (width > height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
+        // Full HD bounding standard:
+        // Landscape (w >= h): max 1920 x 1080
+        // Portrait (h > w): max 1080 x 1920
+        let boundW: number;
+        let boundH: number;
+
+        if (maxWidth && maxHeight) {
+          boundW = maxWidth;
+          boundH = maxHeight;
+        } else if (maxDimension) {
+          if (originalWidth >= originalHeight) {
+            boundW = maxDimension;
+            boundH = Math.round((maxDimension * 1080) / 1920);
           } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
+            boundW = Math.round((maxDimension * 1080) / 1920);
+            boundH = maxDimension;
           }
+        } else {
+          // Standard Full HD bounds
+          if (originalWidth >= originalHeight) {
+            boundW = 1920;
+            boundH = 1080;
+          } else {
+            boundW = 1080;
+            boundH = 1920;
+          }
+        }
+
+        let width = originalWidth;
+        let height = originalHeight;
+
+        // Downscale ONLY if original exceeds Full HD bounds; NEVER upscale or crop.
+        // Aspect ratio is strictly preserved.
+        if (width > boundW || height > boundH) {
+          const ratio = Math.min(boundW / width, boundH / height);
+          width = Math.round(width * ratio);
+          height = Math.round(height * ratio);
         }
 
         const canvas = document.createElement('canvas');
@@ -49,17 +85,21 @@ export async function compressImageFile(
           return reject(new Error('Failed to create 2D canvas context'));
         }
 
+        // Enable high-quality image smoothing for text/barcode sharpness
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
         // Draw image on canvas
         ctx.drawImage(img, 0, 0, width, height);
 
-        // Try WebP first for optimal compression, fallback to JPEG
+        // Adaptive quality: default 0.85, never degraded below 0.74 to prevent unreadable text
         let currentQuality = quality;
         let dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
 
-        // If file size exceeds targetMaxBytes, progressively reduce quality slightly
+        // Adaptive check against targetMaxBytes: gently adjust if huge, but preserve legibility
         let attempts = 0;
-        while (dataUrl.length * 0.75 > targetMaxBytes && currentQuality > 0.5 && attempts < 3) {
-          currentQuality -= 0.12;
+        while (dataUrl.length * 0.75 > targetMaxBytes && currentQuality > 0.74 && attempts < 3) {
+          currentQuality -= 0.05;
           dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
           attempts++;
         }

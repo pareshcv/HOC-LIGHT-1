@@ -4,8 +4,10 @@ import { EnquiryRecord } from '../../types';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
-  sortByOldestFirst 
+  sortByOldestFirst,
+  sortByNewestFirst
 } from '../../utils/pipelineDateUtils';
+import { sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
 import { 
   MessageSquare, 
   Phone, 
@@ -18,7 +20,8 @@ import {
   CheckCircle2, 
   ExternalLink,
   Search,
-  Filter
+  Filter,
+  ArrowUpDown
 } from 'lucide-react';
 
 export const AdminEnquiriesPage: React.FC = () => {
@@ -26,6 +29,7 @@ export const AdminEnquiriesPage: React.FC = () => {
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [search, setSearch] = useState('');
+  const [sortOption, setSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -38,8 +42,8 @@ export const AdminEnquiriesPage: React.FC = () => {
     }, 3000);
   };
 
-  const filteredEnquiries = enquiries
-    .filter((e) => {
+  const filteredEnquiries = sortOrdersUniversally(
+    enquiries.filter((e) => {
       if (!isItemInSelectedMonth(e, selectedMonth)) return false;
       if (filterStatus !== 'all' && e.status !== filterStatus) return false;
       if (search.trim()) {
@@ -51,9 +55,9 @@ export const AdminEnquiriesPage: React.FC = () => {
         if (!inName && !inPhone && !inModel && !inComp) return false;
       }
       return true;
-    })
-    .slice()
-    .sort(sortByOldestFirst);
+    }),
+    sortOption
+  );
 
   const handleExportCSV = () => {
     if (enquiries.length === 0) {
@@ -141,6 +145,21 @@ export const AdminEnquiriesPage: React.FC = () => {
               className="bg-transparent text-slate-800 text-xs font-semibold outline-hidden cursor-pointer focus:text-amber-600"
             >
               {monthOptions.map(opt => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Universal Sort Selector */}
+          <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs">
+            <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+            <span className="text-[11px] font-bold text-amber-900 whitespace-nowrap">Sort:</span>
+            <select
+              value={sortOption}
+              onChange={(e) => setSortOption(e.target.value as UniversalOrderSortOption)}
+              className="bg-transparent text-slate-800 text-xs font-bold outline-hidden cursor-pointer focus:text-amber-700"
+            >
+              {UNIVERSAL_SORT_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
             </select>

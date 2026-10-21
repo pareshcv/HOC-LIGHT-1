@@ -8,8 +8,12 @@ import {
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
   sortByOldestFirst,
+  sortByNewestFirst,
   getItemTimestamp
 } from '../utils/pipelineDateUtils';
+import { UniversalOrderFilterBar } from '../components/dashboard/UniversalOrderFilterBar';
+import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
+import { UniversalOrderSortOption, sortOrdersUniversally } from '../utils/orderSortingUtils';
 import {
   DUE_DAYS_OPTIONS,
   filterOrdersByDueDays,
@@ -17,6 +21,7 @@ import {
 } from '../utils/urgencyUtils';
 import { 
   Briefcase, 
+  Boxes,
   Users, 
   MessageSquare, 
   ShoppingBag, 
@@ -353,7 +358,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const salesRepUser = overrideSalesRep || authRepUser;
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search' | 'team'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search' | 'team' | 'company_running_orders'>('overview');
+  const [factoryOrderSubTab, setFactoryOrderSubTab] = useState<'running' | 'completed'>('running');
+  const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
+  const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>([]);
@@ -434,6 +442,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   // Pre-Factory Order Editing Modal State
   const [editingOrder, setEditingOrder] = useState<OrderRecord | null>(null);
+  const [editCustomerShopName, setEditCustomerShopName] = useState<string>('');
+  const [showPriceFields, setShowPriceFields] = useState<boolean>(false);
   const [editOrderItems, setEditOrderItems] = useState<any[]>([]);
   const [editOrderInstructions, setEditOrderInstructions] = useState<string>('');
   const [isSavingOrderEdit, setIsSavingOrderEdit] = useState<boolean>(false);
@@ -457,6 +467,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       return;
     }
     setEditingOrder(ord);
+    setEditCustomerShopName(ord.customerShopName || ord.shopName || ord.customerName || '');
+    setShowPriceFields(false);
     setEditOrderItems(JSON.parse(JSON.stringify(ord.items || [])));
     setEditOrderInstructions(getCleanOrderInstructions(ord) || '');
     setOrderEditError('');
@@ -472,10 +484,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const endpoint = isRunningEdit ? `/api/admin/orders/${editingOrder.id}/modify-items` : `/api/orders/${editingOrder.id}/edit-pre-factory`;
       const payload = isRunningEdit ? {
         items: editOrderItems,
+        customerShopName: editCustomerShopName,
         updatedBy: salesRepUser?.name || 'Sales Rep',
         isSalesRep: true
       } : {
         items: editOrderItems,
+        customerShopName: editCustomerShopName,
         factoryInstructions: editOrderInstructions.trim() || undefined,
         shareInstructions: editOrderInstructions.trim() || undefined,
         notes: editOrderInstructions.trim() || undefined,
@@ -1408,16 +1422,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     );
   }
 
-  // Filtered lists for the chosen month filter, sorted default OLDEST FIRST (FIFO)
+  // Filtered lists for the chosen month filter, sorted default NEWEST FIRST
   const monthInquiries = (selectedMonth === 'ALL' 
     ? inquiries 
     : inquiries.filter(i => isItemInSelectedMonth(i, selectedMonth))
-  ).slice().sort(sortByOldestFirst);
+  ).slice().sort(sortByNewestFirst);
 
   const monthOrders = (selectedMonth === 'ALL' 
     ? orders 
     : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-  ).slice().sort(sortByOldestFirst);
+  ).slice().sort(sortByNewestFirst);
 
   const orderStatusDistributionData = useMemo(() => getOrderStatusDistribution(monthOrders), [monthOrders]);
 
@@ -1427,10 +1441,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   }, [monthOrders, dueDaysFilter]);
 
   const filteredOrders = useMemo(() => {
-    return dueFilteredOrders.filter(ord => {
+    const list = dueFilteredOrders.filter(ord => {
+      const isCancelled = isOrderCancelled(ord);
+      const isCompleted = isCancelled || ord.orderStatus === 'completed' || ord.factoryStage === 'completed';
+
+      // 1. Specific status/stage filter from pie chart or pills
       if (orderStatusFilter !== 'ALL') {
         if (orderStatusFilter === 'cancelled') {
-          if (!isOrderCancelled(ord)) return false;
+          if (!isCancelled) return false;
         } else if (orderStatusFilter === 'HOLD') {
           if (!ord.isHold && ord.orderStatus !== 'HOLD' && ord.holdStatus !== 'ON_HOLD') return false;
         } else {
@@ -1438,10 +1456,39 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           const stageMatch = ord.factoryStage === orderStatusFilter;
           if (!statusMatch && !stageMatch) return false;
         }
+      } else {
+        // 2. Sub-tab segregation: Running vs Completed
+        if (factoryOrderSubTab === 'running') {
+          if (isCompleted) return false;
+        } else if (factoryOrderSubTab === 'completed') {
+          if (!isCompleted) return false;
+        }
       }
+
+      // 3. Search query filter
+      if (orderSearchQuery.trim()) {
+        const q = orderSearchQuery.toLowerCase().trim();
+        const oid = String(ord.id || '').toLowerCase();
+        const mid = String(ord.masterOrderId || '').toLowerCase();
+        const shop = String(ord.shopName || ord.customerShopName || '').toLowerCase();
+        const cname = String(ord.customerName || '').toLowerCase();
+        const phone = String(ord.customerMobile || '').toLowerCase();
+        const city = String(ord.customerCity || '').toLowerCase();
+        const itemMatch = (ord.items || []).some((it: any) => 
+          String(it.modelNumber || '').toLowerCase().includes(q) ||
+          String(it.productName || '').toLowerCase().includes(q) ||
+          String(it.variant || '').toLowerCase().includes(q)
+        );
+        if (!oid.includes(q) && !mid.includes(q) && !shop.includes(q) && !cname.includes(q) && !phone.includes(q) && !city.includes(q) && !itemMatch) {
+          return false;
+        }
+      }
+
       return true;
     });
-  }, [dueFilteredOrders, orderStatusFilter]);
+
+    return sortOrdersUniversally(list, orderSortOption);
+  }, [dueFilteredOrders, orderStatusFilter, factoryOrderSubTab, orderSearchQuery, orderSortOption]);
 
   // Targets
   const inquiryTarget = salesRepUser.monthlyInquiryTarget ?? 50;
@@ -1504,12 +1551,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       return inq.status === inquiryStatusFilter;
     })
     .slice()
-    .sort(sortByOldestFirst);
+    .sort(sortByNewestFirst);
 
   const navItems = [
     { id: 'overview', label: 'Overview & Target', icon: LayoutDashboard, badge: `${targetProgress}%` },
     { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
     { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
+    { id: 'company_running_orders', label: 'Company Running Orders', icon: Boxes, badge: 'Stock Planning' },
     { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
     ...(isSalesHead ? [
       { id: 'team', label: 'Sales Team & Overview', icon: Users, badge: undefined as string | undefined },
@@ -3085,43 +3133,77 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           {/* TAB 3: CUSTOMER ORDERS */}
           {activeTab === 'orders' && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200 shadow-3xs">
-                <div>
-                  <h3 className="font-bold text-slate-900 text-base">Direct Customer Orders</h3>
-                  <p className="text-xs text-slate-500">
-                    Bulk order and quotation submissions received from your assigned customers.
-                  </p>
+              {/* Factory Orders Sub-Tabs: Running Orders vs Completed Orders */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-3xs">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFactoryOrderSubTab('running');
+                      setOrderStatusFilter('ALL');
+                    }}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                      factoryOrderSubTab === 'running'
+                        ? 'bg-slate-900 text-amber-400 shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    <span>Running Orders</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
+                      factoryOrderSubTab === 'running' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-200 text-slate-700'
+                    }`}>
+                      {monthOrders.filter(o => !isOrderCancelled(o) && o.orderStatus !== 'completed' && o.factoryStage !== 'completed').length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFactoryOrderSubTab('completed');
+                      setOrderStatusFilter('ALL');
+                    }}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                      factoryOrderSubTab === 'completed'
+                        ? 'bg-emerald-800 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    <span>Completed Orders</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
+                      factoryOrderSubTab === 'completed' ? 'bg-emerald-950 text-emerald-200' : 'bg-slate-200 text-slate-700'
+                    }`}>
+                      {monthOrders.filter(o => !isOrderCancelled(o) && (o.orderStatus === 'completed' || o.factoryStage === 'completed')).length}
+                    </span>
+                  </button>
                 </div>
 
-                {/* Due Days & Month Filter Dropdowns */}
-                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
-                  <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
-                    <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
-                    <select
-                      value={dueDaysFilter}
-                      onChange={(e) => handleDueDaysChange(e.target.value)}
-                      className="w-full sm:w-auto bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-2.5 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs truncate"
-                    >
-                      {DUE_DAYS_OPTIONS.map(opt => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
-                    <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Month:</span>
-                    <select
-                      value={selectedMonth}
-                      onChange={(e) => setSelectedMonth(e.target.value)}
-                      className="w-full sm:w-auto bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-2.5 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs truncate"
-                    >
-                      {monthOptions.map(opt => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
-                  </div>
+                <div className="text-xs text-slate-500 font-medium">
+                  {factoryOrderSubTab === 'running' 
+                    ? 'Active pipeline: confirmed, production, QC, packing & dispatch.' 
+                    : 'Final delivered orders with audit history, billing & photos.'}
                 </div>
               </div>
+
+              {/* Universal Mobile & Desktop Filter Bar */}
+              <UniversalOrderFilterBar
+                search={orderSearchQuery}
+                onSearchChange={setOrderSearchQuery}
+                searchPlaceholder="Search order #, customer shop, city, product model..."
+                sortOption={orderSortOption}
+                onSortChange={setOrderSortOption}
+                dueDaysFilter={dueDaysFilter}
+                onDueDaysChange={handleDueDaysChange}
+                selectedMonth={selectedMonth}
+                onMonthChange={setSelectedMonth}
+                monthOptions={monthOptions}
+                activeStatusPill={orderStatusFilter}
+                onStatusPillChange={setOrderStatusFilter}
+                statusPills={[
+                  { id: 'ALL', label: 'All', count: filteredOrders.length },
+                  { id: 'HOLD', label: 'On Hold', count: monthOrders.filter(o => o.isHold || o.orderStatus === 'HOLD' || o.holdStatus === 'ON_HOLD').length, colorClass: 'bg-amber-50 text-amber-800 border border-amber-200' },
+                  { id: 'cancelled', label: 'Cancelled', count: monthOrders.filter(isOrderCancelled).length, colorClass: 'bg-rose-50 text-rose-700 border border-rose-200' }
+                ]}
+              />
 
               {/* Recharts Pie Chart - Order Status Distribution */}
               {orderStatusDistributionData.length > 0 && (
@@ -3717,6 +3799,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           {/* TAB 5: PROFILE & CHANGE PASSWORD */}
           {activeTab === 'profile' && (
             <StaffProfileSettingsSection roleName="Sales Representative" />
+          )}
+
+          {/* TAB 6: ALL COMPANY RUNNING ORDERS (STOCK PLANNING REFERENCE) */}
+          {activeTab === 'company_running_orders' && (
+            <CompanyRunningOrdersTab isSalesHead={isSalesHead} />
+          )}
+
+          {/* TAB 7: SALES HEAD TEAM OVERVIEW */}
+          {activeTab === 'team' && isSalesHead && (
+            <SalesHeadTeamOverview setCurrentView={setCurrentView} />
           )}
 
         </div>
@@ -4518,20 +4610,50 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
               )}
 
+              {/* Party Name Correction */}
+              <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-2xl space-y-1">
+                <label className="font-extrabold text-amber-950 text-xs block">
+                  Party / Customer Shop Name (Correction for Order #{editingOrder.masterOrderId || editingOrder.id})
+                </label>
+                <input
+                  type="text"
+                  value={editCustomerShopName}
+                  onChange={(e) => setEditCustomerShopName(e.target.value)}
+                  placeholder="e.g. Paramount Lighting Works"
+                  className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-xl font-bold text-xs text-slate-900 focus:ring-1 focus:ring-amber-500 outline-none"
+                />
+                <p className="text-[10px] text-amber-800 font-medium">
+                  Modifies party name for this specific order only. Does not alter master customer account or other orders.
+                </p>
+              </div>
+
               {/* Items List */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between flex-wrap gap-2">
                   <label className="font-extrabold text-slate-900 text-xs">
                     Order Line Items ({editOrderItems.length})
                   </label>
-                  <button
-                    type="button"
-                    onClick={handleAddEditOrderItem}
-                    className="px-2.5 py-1 text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-950 rounded-lg border border-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>+ Add Item</span>
-                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-100 hover:bg-slate-200/80 px-2.5 py-1 rounded-lg border border-slate-300 text-[11px] font-bold text-slate-800 transition-colors select-none">
+                      <input
+                        type="checkbox"
+                        checked={showPriceFields}
+                        onChange={(e) => setShowPriceFields(e.target.checked)}
+                        className="w-3.5 h-3.5 text-amber-600 rounded border-slate-300 focus:ring-amber-500 cursor-pointer"
+                      />
+                      <span>Add / Edit Price for Order Items</span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleAddEditOrderItem}
+                      className="px-2.5 py-1 text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-950 rounded-lg border border-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ Add Item</span>
+                    </button>
+                  </div>
                 </div>
 
                 <div className="border border-slate-200 rounded-2xl overflow-hidden divide-y divide-slate-100 bg-slate-50/50">
@@ -4594,7 +4716,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           </div>
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className={`grid ${showPriceFields ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}>
                           <div>
                             <label className="text-[10px] font-bold text-slate-500 block mb-0.5">Quantity</label>
                             <input
@@ -4625,6 +4747,25 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                               ))}
                             </select>
                           </div>
+                          {showPriceFields && (
+                            <div>
+                              <label className="text-[10px] font-extrabold text-amber-800 block mb-0.5">Quoted Price (₹)</label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="any"
+                                value={item.quotedPrice !== undefined && item.quotedPrice !== null ? item.quotedPrice : ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  const num = parseFloat(val);
+                                  const finalPrice = val === '' ? undefined : (!isNaN(num) && num >= 0 ? num : undefined);
+                                  setEditOrderItems(prev => prev.map((it, i) => i === idx ? { ...it, quotedPrice: finalPrice } : it));
+                                }}
+                                placeholder="e.g. 350"
+                                className="w-full px-2.5 py-1.5 bg-amber-50/80 border border-amber-300 rounded-lg text-xs font-mono font-bold text-amber-900 focus:bg-white"
+                              />
+                            </div>
+                          )}
                         </div>
                       </div>
                     );

@@ -9,8 +9,10 @@ import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAc
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
-  sortByOldestFirst 
+  sortByOldestFirst,
+  sortByNewestFirst 
 } from '../utils/pipelineDateUtils';
+import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
 import { getOrderUrgencyInfo, sortOrdersByUrgency, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
 import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
@@ -33,6 +35,7 @@ import {
   ShieldCheck,
   ChevronRight,
   ArrowRight,
+  ArrowUpDown,
   Building2,
   Phone,
   ExternalLink,
@@ -75,6 +78,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
+  const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [searchQuery, setSearchQuery] = useState('');
 
   const handleDueDaysChange = (val: string) => {
@@ -357,15 +361,16 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     setSyncing(false);
   };
 
-  // Filter datasets by selectedMonth & dueDaysFilter and sort by urgency (and default oldest first)
-  const monthFilteredOrders = sortOrdersByUrgency(
+  // Filter datasets by selectedMonth & dueDaysFilter and apply universal sorting (default NEWEST FIRST)
+  const monthFilteredOrders = sortOrdersUniversally(
     filterOrdersByDueDays(
       (selectedMonth === 'ALL' 
         ? orders 
         : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
       ).slice(),
       dueDaysFilter
-    )
+    ),
+    orderSortOption
   );
 
   // Core Rule: Orders without factoryDivision or in new_order are "New Orders"
@@ -774,6 +779,22 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
               >
                 {monthOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Universal Sort Selector */}
+            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs col-span-2 sm:col-span-1">
+              <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+              <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
+              <select
+                value={orderSortOption}
+                onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
+                className="w-full sm:w-auto bg-transparent text-slate-900 text-xs font-bold outline-none cursor-pointer focus:text-amber-700 truncate"
+                title="Universal order sorting — Newest First by default"
+              >
+                {UNIVERSAL_SORT_OPTIONS.map(opt => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
               </select>

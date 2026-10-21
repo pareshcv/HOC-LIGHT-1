@@ -287,6 +287,21 @@ export function sortByOldestFirst<T extends DateItem>(a: T, b: T): number {
 }
 
 /**
+ * Universal pipeline comparator: NEWEST FIRST.
+ * Latest created orders/inquiries appear at the top by default.
+ */
+export function sortByNewestFirst<T extends DateItem>(a: T, b: T): number {
+  const timeA = getItemTimestamp(a);
+  const timeB = getItemTimestamp(b);
+  if (timeA !== timeB) {
+    return timeB - timeA; // Descending: newest timestamp first
+  }
+  // Deterministic fallback by id
+  return String(b.id || '').localeCompare(String(a.id || ''));
+}
+
+
+/**
  * Generates dynamic month dropdown options starting from the current running month.
  */
 export function generateMonthOptions(count = 12): Array<{ value: string; label: string }> {

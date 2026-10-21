@@ -34,8 +34,10 @@ import {
   Key,
   ExternalLink,
   Info,
-  RefreshCw
+  RefreshCw,
+  ArrowUpDown
 } from 'lucide-react';
+import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
@@ -134,6 +136,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
 
   const handleDueDaysChange = (val: string) => {
     setDueDaysFilter(val);
@@ -171,6 +174,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const [biltyPhoto, setBiltyPhoto] = useState<string>('');
   const [transporterName, setTransporterName] = useState<string>('');
   const [lrNumber, setLrNumber] = useState<string>('');
+  const [isLocalDelivery, setIsLocalDelivery] = useState<boolean>(false);
   const [submittingDispatch, setSubmittingDispatch] = useState<boolean>(false);
 
   // Sub-modal photo selector
@@ -364,15 +368,16 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     return isDirectSkd && o.factoryStage === 'dispatch';
   };
 
-  // Filter datasets by selectedMonth & dueDaysFilter and sort by urgency (and default oldest first)
-  const monthFilteredOrders = sortOrdersByUrgency(
+  // Filter datasets by selectedMonth & dueDaysFilter and apply universal sorting (default NEWEST FIRST)
+  const monthFilteredOrders = sortOrdersUniversally(
     filterOrdersByDueDays(
       (selectedMonth === 'ALL' 
         ? orders 
         : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
       ).slice(),
       dueDaysFilter
-    )
+    ),
+    orderSortOption
   );
 
   // Direct SKD Orders
@@ -604,11 +609,15 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     }
   };
 
-  // Direct SKD Dispatch Done Handler (Multiple Parcel Photos + Single Bilty Photo)
+  // Direct SKD Dispatch Done Handler (Multiple Parcel Photos + Optional/Compulsory Bilty Photo)
   const handleConfirmDispatch = async () => {
     if (!dispatchOrder) return;
-    if (parcelPhotos.length === 0 || !biltyPhoto) {
-      alert('Mandatory Photos Missing: Both (1) At least one Parcel Box photo AND (2) Single Bilty / LR Transport Receipt Photo are required.');
+    if (parcelPhotos.length === 0) {
+      alert('Mandatory Photos Missing: At least one Parcel Box photo is strictly required.');
+      return;
+    }
+    if (!isLocalDelivery && !biltyPhoto) {
+      alert('Mandatory Photos Missing: Bilty / LR Transport Receipt Photo is strictly required unless "No Bilty Required — Local Delivery" is selected.');
       return;
     }
     setSubmittingDispatch(true);
@@ -620,10 +629,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         body: JSON.stringify({
           parcelPhotoUrl: parcelPhotos[0],
           parcelPhotoUrls: parcelPhotos,
-          biltyPhotoUrl: biltyPhoto,
-          transporterName,
-          lrNumber,
-          notes: 'Handed to logistics transporter',
+          biltyPhotoUrl: biltyPhoto || '',
+          transporterName: transporterName.trim(),
+          lrNumber: lrNumber.trim(),
+          isLocalDelivery,
+          noBiltyRequired: isLocalDelivery,
+          notes: isLocalDelivery ? 'Local delivery dispatch' : 'Handed to logistics transporter',
           updatedBy: memberUser?.name || 'Bhavin Shah (Store In-Charge)'
         })
       });
@@ -631,13 +642,14 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to dispatch order');
 
-      alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s) and bilty photo!`);
+      alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s)${biltyPhoto ? ' and bilty photo' : ''}!`);
       setActiveStage('completed');
       setDispatchOrder(null);
       setParcelPhotos([]);
       setBiltyPhoto('');
       setTransporterName('');
       setLrNumber('');
+      setIsLocalDelivery(false);
       await fetchOrders();
     } catch (err: any) {
       alert(err.message || 'Error completing dispatch');
@@ -774,6 +786,22 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
               >
                 {monthOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* Universal Sort Selector */}
+            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs col-span-2 sm:col-span-1">
+              <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+              <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
+              <select
+                value={orderSortOption}
+                onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
+                className="w-full sm:w-auto bg-transparent text-slate-900 text-xs font-bold outline-none cursor-pointer focus:text-amber-700 truncate"
+                title="Universal order sorting — Newest First by default"
+              >
+                {UNIVERSAL_SORT_OPTIONS.map(opt => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
               </select>
@@ -1018,8 +1046,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             setDispatchOrder(order);
                             setParcelPhotos([]);
                             setBiltyPhoto('');
-                            setTransporterName(order.transporterName || '');
-                            setLrNumber(order.lrNumber || '');
+                            setTransporterName('');
+                            setLrNumber('');
+                            setIsLocalDelivery(false);
                           }}
                           className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs rounded-xl shadow-xs cursor-pointer flex items-center gap-1 active:scale-95 transition-all"
                         >
@@ -1386,7 +1415,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <Truck className="w-5 h-5 text-amber-400" />
                 <h3 className="font-bold text-sm">Dispatch & Bilty: #{dispatchOrder.masterOrderId || dispatchOrder.id}</h3>
               </div>
-              <button onClick={() => { setDispatchOrder(null); setTransporterName(''); setLrNumber(''); }} className="text-slate-400 hover:text-white p-1 cursor-pointer">
+              <button onClick={() => { setDispatchOrder(null); setTransporterName(''); setLrNumber(''); setIsLocalDelivery(false); }} className="text-slate-400 hover:text-white p-1 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -1394,10 +1423,36 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             <div className="p-3.5 sm:p-5 space-y-4 text-xs overflow-y-auto min-h-0 flex-1 touch-pan-y">
               <div className={`rounded-lg border p-3 font-semibold ${dispatchOrder.billingStatus === 'BILLING_COMPLETED' || dispatchOrder.invoiceNumber ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-300 text-amber-950'}`}>
                 {dispatchOrder.billingStatus === 'BILLING_COMPLETED' || dispatchOrder.invoiceNumber
-                  ? 'Billing completed. Dispatch photos and Bilty are still required.'
-                  : 'Billing Pending — Accounting will be notified after dispatch. Under current business rules, dispatch is still allowed with mandatory Parcel and Bilty photos.'}
+                  ? 'Billing completed. Dispatch photos are required.'
+                  : 'Billing Pending — Accounting will be notified after dispatch. Under current business rules, dispatch is still allowed with mandatory Parcel photos.'}
                 {(dispatchOrder.deliveryParts || []).length > 0 && <span className="block mt-1">Recorded invoice parts: {dispatchOrder.deliveryParts?.length}</span>}
               </div>
+
+              {/* Local Delivery Toggle Option */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-800 cursor-pointer flex items-center gap-2 select-none">
+                    <input
+                      type="checkbox"
+                      checked={isLocalDelivery}
+                      onChange={(e) => setIsLocalDelivery(e.target.checked)}
+                      className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                    />
+                    <span>No Bilty Required — Local Delivery</span>
+                  </label>
+                  <p className="text-[11px] text-slate-500 mt-0.5 ml-6">
+                    {isLocalDelivery
+                      ? 'Local delivery active: Bilty / LR photo is optional. At least 1 Parcel Box photo is strictly required.'
+                      : 'Standard delivery: Both Parcel Box photo and Bilty / LR receipt photo are compulsory.'}
+                  </p>
+                </div>
+                {isLocalDelivery && (
+                  <span className="shrink-0 text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                    Local Delivery
+                  </span>
+                )}
+              </div>
+
               {/* Transporter Details */}
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -1435,7 +1490,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         {parcelPhotos.length} Attached
                       </span>
                     </span>
-                    <span className="text-[10px] text-slate-500 font-medium">Multiple Upload Enabled</span>
+                    <span className="text-[10px] text-slate-500 font-medium">Mandatory (Multiple Allowed)</span>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1487,7 +1542,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                               const uploaded: string[] = [];
                               for (const file of files) {
                                 try {
-                                  const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
+                                  const compressed = await compressImageFile(file);
                                   const res = await fetch('/api/upload', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
@@ -1520,7 +1575,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                               const uploaded: string[] = [];
                               for (const file of files) {
                                 try {
-                                  const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
+                                  const compressed = await compressImageFile(file);
                                   const res = await fetch('/api/upload', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
@@ -1547,8 +1602,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 {/* Photo 2: Single Bilty Receipt */}
                 <div className="space-y-1.5 pt-2 border-t border-slate-100">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-slate-800">2. Bilty LR Receipt *</span>
-                    <span className="text-[10px] text-blue-700 font-bold bg-blue-50 px-1.5 py-0.5 rounded">Single Photo Only</span>
+                    <span className="text-[11px] font-bold text-slate-800">
+                      2. Bilty LR Receipt {isLocalDelivery ? '(Optional)' : '*'}
+                    </span>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${isLocalDelivery ? 'text-slate-600 bg-slate-100' : 'text-blue-700 bg-blue-50 font-black'}`}>
+                      {isLocalDelivery ? 'Optional (Local Delivery)' : 'Compulsory *'}
+                    </span>
                   </div>
 
                   {biltyPhoto ? (
@@ -1574,7 +1633,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     </div>
                   ) : (
                     <div className="w-full h-28 border-2 border-dashed border-slate-300 rounded-xl flex flex-col items-center justify-center p-2 text-center bg-slate-50 gap-1.5">
-                      <span className="text-[10px] font-bold text-blue-900">Upload Bilty / LR Photo</span>
+                      <span className="text-[10px] font-bold text-blue-900">
+                        {isLocalDelivery ? 'Upload Bilty / Local Delivery Memo (Optional)' : 'Upload Bilty / LR Photo (Compulsory)'}
+                      </span>
                       <div className="flex gap-2 w-full max-w-xs">
                         <label className="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer">
                           <Camera className="w-3.5 h-3.5 text-amber-400" />
@@ -1587,17 +1648,18 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             onChange={async (e) => {
                               const f = e.target.files?.[0];
                               if (!f) return;
-                              const reader = new FileReader();
-                              reader.onload = async () => {
+                              try {
+                                const compressed = await compressImageFile(f);
                                 const res = await fetch('/api/upload', {
                                   method: 'POST',
                                   headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify({ dataUrl: reader.result, name: `bilty_${Date.now()}` })
+                                  body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `bilty_${Date.now()}` })
                                 });
                                 const d = await res.json();
                                 if (d.url) setBiltyPhoto(d.url);
-                              };
-                              reader.readAsDataURL(f);
+                              } catch (err) {
+                                console.error('Error compressing/uploading bilty:', err);
+                              }
                               e.target.value = '';
                             }}
                           />
@@ -1612,17 +1674,18 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             onChange={async (e) => {
                               const f = e.target.files?.[0];
                               if (!f) return;
-                              const reader = new FileReader();
-                              reader.onload = async () => {
+                              try {
+                                const compressed = await compressImageFile(f);
                                 const res = await fetch('/api/upload', {
                                   method: 'POST',
                                   headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify({ dataUrl: reader.result, name: `bilty_${Date.now()}` })
+                                  body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `bilty_${Date.now()}` })
                                 });
                                 const d = await res.json();
                                 if (d.url) setBiltyPhoto(d.url);
-                              };
-                              reader.readAsDataURL(f);
+                              } catch (err) {
+                                console.error('Error compressing/uploading bilty:', err);
+                              }
                               e.target.value = '';
                             }}
                           />
@@ -1641,6 +1704,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   setDispatchOrder(null);
                   setTransporterName('');
                   setLrNumber('');
+                  setIsLocalDelivery(false);
                 }}
                 className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200 rounded-xl cursor-pointer"
               >
@@ -1649,7 +1713,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               <button
                 type="button"
                 onClick={handleConfirmDispatch}
-                disabled={parcelPhotos.length === 0 || !biltyPhoto || submittingDispatch}
+                disabled={parcelPhotos.length === 0 || (!isLocalDelivery && !biltyPhoto) || submittingDispatch}
                 className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-black rounded-xl shadow-xs cursor-pointer"
               >
                 {submittingDispatch ? 'Saving Dispatch...' : 'DONE - Mark Completed ✓'}

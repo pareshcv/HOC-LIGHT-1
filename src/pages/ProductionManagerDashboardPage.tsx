@@ -37,8 +37,10 @@ import {
   ExternalLink,
   User,
   Key,
-  Info
+  Info,
+  ArrowUpDown
 } from 'lucide-react';
+import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
@@ -73,6 +75,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
 
   const handleDueDaysChange = (val: string) => {
     setDueDaysFilter(val);
@@ -172,6 +175,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [biltyPhoto, setBiltyPhoto] = useState<string>('');
   const [transporterName, setTransporterName] = useState<string>('');
   const [lrNumber, setLrNumber] = useState<string>('');
+  const [isLocalDelivery, setIsLocalDelivery] = useState<boolean>(false);
   const [submittingDispatch, setSubmittingDispatch] = useState<boolean>(false);
 
   // Modal 7: Inspect Order Detail
@@ -313,15 +317,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     setSyncing(false);
   };
 
-  // Filter datasets by selectedMonth & dueDaysFilter and sort by urgency (and default oldest first)
-  const monthFilteredOrders = sortOrdersByUrgency(
+  // Filter datasets by selectedMonth & dueDaysFilter and apply universal sorting (default NEWEST FIRST)
+  const monthFilteredOrders = sortOrdersUniversally(
     filterOrdersByDueDays(
       (selectedMonth === 'ALL' 
         ? orders 
         : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
       ).slice(),
       dueDaysFilter
-    )
+    ),
+    orderSortOption
   );
 
   // CORE RULE: Production Manager receives ONLY Production Line orders from Factory Manager
@@ -654,11 +659,15 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }
   };
 
-  // Action 6: Dispatch Photos (Multiple Parcel Photos + Single Bilty Photo)
+  // Action 6: Dispatch Photos (Multiple Parcel Photos + Optional/Compulsory Bilty Photo)
   const handleConfirmDispatch = async () => {
     if (!dispatchOrder) return;
-    if (parcelPhotos.length === 0 || !biltyPhoto) {
-      alert('Mandatory Photos Missing: Both (1) At least one Parcel Box photo AND (2) Single Bilty / LR Transport Receipt Photo are strictly required.');
+    if (parcelPhotos.length === 0) {
+      alert('Mandatory Photos Missing: At least one Parcel Box photo is strictly required.');
+      return;
+    }
+    if (!isLocalDelivery && !biltyPhoto) {
+      alert('Mandatory Photos Missing: Bilty / LR Transport Receipt Photo is strictly required unless "No Bilty Required — Local Delivery" is selected.');
       return;
     }
 
@@ -670,10 +679,12 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         body: JSON.stringify({
           parcelPhotoUrl: parcelPhotos[0],
           parcelPhotoUrls: parcelPhotos,
-          biltyPhotoUrl: biltyPhoto,
-          transporterName,
-          lrNumber,
-          notes: 'Production parcel dispatched to logistics transporter',
+          biltyPhotoUrl: biltyPhoto || '',
+          transporterName: transporterName.trim(),
+          lrNumber: lrNumber.trim(),
+          isLocalDelivery,
+          noBiltyRequired: isLocalDelivery,
+          notes: isLocalDelivery ? 'Local delivery dispatch' : 'Production parcel dispatched to logistics transporter',
           updatedBy: memberUser?.name || 'Gopal Verma (Production Supervisor)'
         })
       });
@@ -681,13 +692,14 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to dispatch order');
 
-      alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s) and bilty photo!`);
+      alert(`Order #${dispatchOrder.masterOrderId || dispatchOrder.id} dispatched with ${parcelPhotos.length} parcel photo(s)${biltyPhoto ? ' and bilty photo' : ''}!`);
       setActiveStage('completed');
       setDispatchOrder(null);
       setParcelPhotos([]);
       setBiltyPhoto('');
       setTransporterName('');
       setLrNumber('');
+      setIsLocalDelivery(false);
       await fetchOrders();
     } catch (err: any) {
       alert(err.message || 'Error confirming dispatch');
@@ -843,6 +855,22 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                     className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
                   >
                     {monthOptions.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Universal Sort Selector */}
+                <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs col-span-2 sm:col-span-1">
+                  <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                  <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
+                  <select
+                    value={orderSortOption}
+                    onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
+                    className="w-full sm:w-auto bg-transparent text-slate-900 text-xs font-bold outline-none cursor-pointer focus:text-amber-700 truncate"
+                    title="Universal order sorting — Newest First by default"
+                  >
+                    {UNIVERSAL_SORT_OPTIONS.map(opt => (
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
                     ))}
                   </select>
@@ -1133,8 +1161,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               setDispatchOrder(order);
                               setParcelPhotos([]);
                               setBiltyPhoto('');
-                              setTransporterName(order.transporterName || '');
-                              setLrNumber(order.lrNumber || '');
+                              setTransporterName('');
+                              setLrNumber('');
+                              setIsLocalDelivery(false);
                             }}
                             className="px-3.5 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                           >
@@ -1732,7 +1761,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 </div>
               </div>
               <button
-                onClick={() => { setDispatchOrder(null); setTransporterName(''); setLrNumber(''); }}
+                onClick={() => { setDispatchOrder(null); setTransporterName(''); setLrNumber(''); setIsLocalDelivery(false); }}
                 className="p-1 rounded-lg text-slate-400 hover:text-white cursor-pointer"
               >
                 <X className="w-5 h-5" />
@@ -1741,7 +1770,32 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
             <div className="p-5 space-y-4 overflow-y-auto min-h-0 flex-1 touch-pan-y text-xs">
               <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-900">
-                <strong>Mandatory Delivery Verification:</strong> Upload <strong>Multiple Parcel Photos</strong> showing all packed boxes/labels AND <strong>1 Single Transporter Bilty / LR receipt photo</strong>.
+                <strong>Delivery Verification:</strong> Upload <strong>Multiple Parcel Photos</strong> showing all packed boxes/labels. If standard transport, also upload <strong>1 Transporter Bilty / LR receipt photo</strong>.
+              </div>
+
+              {/* Local Delivery Toggle Option */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between gap-3">
+                <div>
+                  <label className="text-xs font-bold text-slate-800 cursor-pointer flex items-center gap-2 select-none">
+                    <input
+                      type="checkbox"
+                      checked={isLocalDelivery}
+                      onChange={(e) => setIsLocalDelivery(e.target.checked)}
+                      className="w-4 h-4 rounded text-rose-600 focus:ring-rose-500 cursor-pointer"
+                    />
+                    <span>No Bilty Required — Local Delivery</span>
+                  </label>
+                  <p className="text-[11px] text-slate-500 mt-0.5 ml-6">
+                    {isLocalDelivery
+                      ? 'Local delivery active: Bilty / LR photo is optional. At least 1 Parcel Box photo is strictly required.'
+                      : 'Standard delivery: Both Parcel Box photo and Bilty / LR receipt photo are compulsory.'}
+                  </p>
+                </div>
+                {isLocalDelivery && (
+                  <span className="shrink-0 text-[10px] font-black bg-rose-100 text-rose-800 px-2 py-0.5 rounded-full uppercase tracking-wider">
+                    Local Delivery
+                  </span>
+                )}
               </div>
 
               {/* Photo Section 1: Multiple Parcel Box Photos */}
@@ -1753,7 +1807,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       {parcelPhotos.length} Attached
                     </span>
                   </label>
-                  <span className="text-[10px] text-slate-500 font-semibold">Multiple Photos Allowed</span>
+                  <span className="text-[10px] text-slate-500 font-semibold">Mandatory (Multiple Allowed)</span>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -1805,7 +1859,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             const uploaded: string[] = [];
                             for (const file of files) {
                               try {
-                                const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
+                                const compressed = await compressImageFile(file);
                                 const res = await fetch('/api/upload', {
                                   method: 'POST',
                                   headers: { 'Content-Type': 'application/json' },
@@ -1838,7 +1892,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             const uploaded: string[] = [];
                             for (const file of files) {
                               try {
-                                const compressed = await compressImageFile(file, { maxDimension: 900, quality: 0.82 });
+                                const compressed = await compressImageFile(file);
                                 const res = await fetch('/api/upload', {
                                   method: 'POST',
                                   headers: { 'Content-Type': 'application/json' },
@@ -1866,8 +1920,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-800 flex items-center gap-1">
-                    <span>2. Transporter Bilty / LR Receipt Photo *</span>
-                    <span className="text-[10px] text-amber-700 font-black bg-amber-100 px-1.5 py-0.5 rounded">Single Photo</span>
+                    <span>2. Transporter Bilty / LR Receipt Photo {isLocalDelivery ? '(Optional)' : '*'}</span>
+                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${isLocalDelivery ? 'text-slate-600 bg-slate-100' : 'text-amber-700 bg-amber-100 font-black'}`}>
+                      {isLocalDelivery ? 'Optional (Local Delivery)' : 'Single Photo Compulsory *'}
+                    </span>
                   </label>
                 </div>
 
@@ -1894,7 +1950,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   </div>
                 ) : (
                   <div className="w-full h-28 border-2 border-dashed border-amber-300 rounded-xl flex flex-col items-center justify-center p-2 text-center bg-amber-50/30 gap-1.5">
-                    <span className="text-[10px] font-bold text-amber-900">Upload Bilty / LR Photo</span>
+                    <span className="text-[10px] font-bold text-amber-900">
+                      {isLocalDelivery ? 'Upload Bilty / Local Delivery Memo (Optional)' : 'Upload Bilty / LR Photo (Compulsory)'}
+                    </span>
                     <div className="flex gap-2 w-full max-w-xs">
                       <label className="flex-1 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-[10px] font-bold flex items-center justify-center gap-1 cursor-pointer">
                         <Camera className="w-3.5 h-3.5 text-amber-400" />
@@ -1907,17 +1965,18 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           onChange={async (e) => {
                             const f = e.target.files?.[0];
                             if (!f) return;
-                            const reader = new FileReader();
-                            reader.onload = async () => {
+                            try {
+                              const compressed = await compressImageFile(f);
                               const res = await fetch('/api/upload', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ dataUrl: reader.result, name: `bilty_${Date.now()}` })
+                                body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `bilty_${Date.now()}` })
                               });
                               const d = await res.json();
                               if (d.url) setBiltyPhoto(d.url);
-                            };
-                            reader.readAsDataURL(f);
+                            } catch (err) {
+                              console.error('Error compressing/uploading bilty:', err);
+                            }
                             e.target.value = '';
                           }}
                         />
@@ -1932,17 +1991,18 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           onChange={async (e) => {
                             const f = e.target.files?.[0];
                             if (!f) return;
-                            const reader = new FileReader();
-                            reader.onload = async () => {
+                            try {
+                              const compressed = await compressImageFile(f);
                               const res = await fetch('/api/upload', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ dataUrl: reader.result, name: `bilty_${Date.now()}` })
+                                body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `bilty_${Date.now()}` })
                               });
                               const d = await res.json();
                               if (d.url) setBiltyPhoto(d.url);
-                            };
-                            reader.readAsDataURL(f);
+                            } catch (err) {
+                              console.error('Error compressing/uploading bilty:', err);
+                            }
                             e.target.value = '';
                           }}
                         />
@@ -1986,6 +2046,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   setDispatchOrder(null);
                   setTransporterName('');
                   setLrNumber('');
+                  setIsLocalDelivery(false);
                 }}
                 className="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl cursor-pointer"
               >
@@ -1994,7 +2055,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               <button
                 type="button"
                 onClick={handleConfirmDispatch}
-                disabled={submittingDispatch || parcelPhotos.length === 0 || !biltyPhoto}
+                disabled={submittingDispatch || parcelPhotos.length === 0 || (!isLocalDelivery && !biltyPhoto)}
                 className="px-5 py-2.5 text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white rounded-xl shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
               >
                 {submittingDispatch ? 'Confirming Dispatch...' : 'Confirm Dispatch & Mark Completed'}

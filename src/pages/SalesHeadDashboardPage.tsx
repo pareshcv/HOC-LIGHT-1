@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, Bell, Building2, CircleDollarSign, ClipboardList, LogOut, Phone, RefreshCw, Search, ShoppingBag, Target, Users, User, Key } from 'lucide-react';
+import { Activity, Bell, Building2, CircleDollarSign, ClipboardList, LogOut, Phone, RefreshCw, Search, ShoppingBag, Target, Users, User, Key, Boxes } from 'lucide-react';
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { NotificationCenter } from '../components/dashboard/NotificationCenter';
+import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { isOrderCancelled } from '../utils/universalOrderItemUtils';
@@ -28,7 +29,7 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
   const [data, setData] = useState<TeamData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState<'team' | 'customers' | 'inquiries' | 'orders' | 'profile'>('team');
+  const [activeTab, setActiveTab] = useState<'team' | 'customers' | 'inquiries' | 'orders' | 'profile' | 'company_running_orders'>('team');
   const [search, setSearch] = useState('');
   const [savingCustomerId, setSavingCustomerId] = useState('');
   const [notice, setNotice] = useState('');
@@ -83,6 +84,7 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
   const tabs = [
     { id: 'inquiries', label: 'CRM Pipeline', icon: ClipboardList },
     { id: 'orders', label: 'Factory Orders', icon: ShoppingBag },
+    { id: 'company_running_orders', label: 'Company Running Orders', icon: Boxes },
     { id: 'profile', label: 'Profile & Password', icon: User },
     { id: 'team', label: 'Sales Team & Overview', icon: Users },
     { id: 'customers', label: 'Retailers & Passwords', icon: Building2 }
@@ -170,6 +172,12 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
             {activeTab === 'inquiries' && <table className="w-full min-w-[850px] text-left text-xs"><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Inquiry','Customer','Item','Stage','Assigned Rep','Updated'].map(label => <th key={label} className="px-4 py-3 font-black">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filtered(data.inquiries,['id','shopName','customerName','name','productName','modelNumber','status','salesRepName']).map(item => <tr key={item.id}><td className="px-4 py-3 font-bold">{item.id}</td><td className="px-4 py-3">{item.shopName || item.customerName || item.name || '—'}<div className="text-slate-500">{item.customerMobile || item.phone || ''}</div></td><td className="px-4 py-3">{item.productName || item.modelNumber || item.productModel || '—'}</td><td className="px-4 py-3"><span className="rounded-full bg-blue-50 px-2 py-1 font-bold text-blue-700">{STAGE_LABELS[item.status] || item.status || 'New'}</span></td><td className="px-4 py-3">{item.salesRepName || repNames.get(item.salesRepId) || '—'}</td><td className="px-4 py-3">{item.date || item.updatedAt || item.createdAt || '—'}</td></tr>)}</tbody></table>}
 
             {activeTab === 'orders' && <table className="w-full min-w-[850px] text-left text-xs"><thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Order','Customer','Items','Status','Assigned Rep','Date'].map(label => <th key={label} className="px-4 py-3 font-black">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{filtered(data.orders,['id','shopName','customerName','orderStatus','salesRepName']).map(order => <tr key={order.id} className={isOrderCancelled(order) ? 'cancelled-order-row' : ''}><td className="px-4 py-3 font-bold"><span className={isOrderCancelled(order) ? 'cancelled-order-id' : ''}>{order.masterOrderId || order.id}</span></td><td className="px-4 py-3">{order.shopName || order.customerName || '—'}<div className="text-slate-500">{order.customerMobile || ''}</div></td><td className="px-4 py-3">{order.items?.length || order.productName || order.modelNumber || '—'}</td><td className="px-4 py-3">{isOrderCancelled(order) ? 'CANCELLED' : order.orderStatus || order.status || '—'}</td><td className="px-4 py-3">{order.salesRepName || repNames.get(order.salesRepId) || '—'}</td><td className="px-4 py-3">{order.date || order.createdAt || '—'}</td></tr>)}</tbody></table>}
+
+            {activeTab === 'company_running_orders' && (
+              <div className="p-4 sm:p-6">
+                <CompanyRunningOrdersTab isSalesHead={true} />
+              </div>
+            )}
 
             {activeTab === 'profile' && (
               <div className="p-4 sm:p-6">

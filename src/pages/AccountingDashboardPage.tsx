@@ -6,7 +6,8 @@ import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAc
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
-  sortByOldestFirst 
+  sortByOldestFirst,
+  sortByNewestFirst 
 } from '../utils/pipelineDateUtils';
 import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
 import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
@@ -46,8 +47,10 @@ import {
   Edit3,
   Pencil,
   Key,
-  User
+  User,
+  ArrowUpDown
 } from 'lucide-react';
+import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
@@ -81,6 +84,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [searchQuery, setSearchQuery] = useState('');
+  const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [syncing, setSyncing] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
 
@@ -330,16 +334,19 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     }
   };
 
-  // Filter datasets by selectedMonth and sort default OLDEST FIRST (FIFO)
-  const monthFilteredOrders = (selectedMonth === 'ALL' 
-    ? orders 
-    : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-  ).slice().sort(sortByOldestFirst);
+  // Filter datasets by selectedMonth and sort default NEWEST FIRST (with Universal Sorting support)
+  const monthFilteredOrders = sortOrdersUniversally(
+    (selectedMonth === 'ALL' 
+      ? orders 
+      : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
+    ).slice(),
+    orderSortOption
+  );
 
   const monthFilteredInquiryPis = (selectedMonth === 'ALL' 
     ? inquiryPis 
     : inquiryPis.filter(i => isItemInSelectedMonth(i, selectedMonth))
-  ).slice().sort(sortByOldestFirst);
+  ).slice().sort(sortByNewestFirst);
 
   // Dataset calculations (Converted/Won inquiries move to Order PI and are excluded from Inquiry PI Pending)
   const pendingInquiryPis = monthFilteredInquiryPis.filter(i => 
@@ -988,6 +995,22 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   className="bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
                 >
                   {monthOptions.map(opt => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Universal Sort Selector */}
+              <div className="flex items-center gap-1.5 min-w-0 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
+                <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
+                <select
+                  value={orderSortOption}
+                  onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
+                  className="bg-transparent text-slate-900 text-xs font-bold outline-none cursor-pointer focus:text-amber-700"
+                  title="Universal order sorting — Newest First by default"
+                >
+                  {UNIVERSAL_SORT_OPTIONS.map(opt => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </select>

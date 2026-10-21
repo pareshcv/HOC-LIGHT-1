@@ -49,10 +49,15 @@ export function verifyPassword(password: string, storedHash: string | undefined 
   }
 
   // 2. Legacy hash verification (for zero-downtime credential upgrading)
-  // Check salted sha256
-  const legacySalted = crypto.createHash('sha256').update(password + '_hoc_secure_salt_2026').digest('hex');
-  if (crypto.timingSafeEqual(Buffer.from(legacySalted, 'hex'), Buffer.from(cleanStored.padEnd(64, '0').slice(0, 64), 'hex')) && legacySalted === cleanStored) {
-    return true;
+  try {
+    const legacySalted = crypto.createHash('sha256').update(password + '_hoc_secure_salt_2026').digest('hex');
+    const b1 = Buffer.from(legacySalted, 'hex');
+    const b2 = Buffer.from(cleanStored.padEnd(64, '0').slice(0, 64), 'hex');
+    if (b1.length === b2.length && crypto.timingSafeEqual(b1, b2) && legacySalted === cleanStored) {
+      return true;
+    }
+  } catch {
+    // Ignore invalid hex
   }
 
   // Check raw sha256 (64 hex characters)
