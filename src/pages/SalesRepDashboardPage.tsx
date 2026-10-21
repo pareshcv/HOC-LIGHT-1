@@ -10,6 +10,11 @@ import {
   sortByOldestFirst,
   getItemTimestamp
 } from '../utils/pipelineDateUtils';
+import {
+  DUE_DAYS_OPTIONS,
+  filterOrdersByDueDays,
+  sortOrdersByUrgency
+} from '../utils/urgencyUtils';
 import { 
   Briefcase, 
   Users, 
@@ -356,8 +361,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [loading, setLoading] = useState(false);
   // Month-Year Filter state (defaults dynamically to current running month, auto-updating on rollover)
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
+  const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>('ALL');
+
+  const handleDueDaysChange = (val: string) => {
+    setDueDaysFilter(val);
+    if (val !== 'ALL') {
+      setSelectedMonth('ALL');
+    }
+  };
   const [inquiryStatusFilter, setInquiryStatusFilter] = useState<EnquiryStatus | 'all'>('pending');
   const [isAddCustomerModalOpen, setIsAddCustomerModalOpen] = useState(false);
 
@@ -1408,8 +1421,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const orderStatusDistributionData = useMemo(() => getOrderStatusDistribution(monthOrders), [monthOrders]);
 
+  const dueFilteredOrders = useMemo(() => {
+    const matched = filterOrdersByDueDays(monthOrders, dueDaysFilter);
+    return dueDaysFilter !== 'ALL' ? sortOrdersByUrgency(matched) : matched;
+  }, [monthOrders, dueDaysFilter]);
+
   const filteredOrders = useMemo(() => {
-    return monthOrders.filter(ord => {
+    return dueFilteredOrders.filter(ord => {
       if (orderStatusFilter !== 'ALL') {
         if (orderStatusFilter === 'cancelled') {
           if (!isOrderCancelled(ord)) return false;
@@ -1423,7 +1441,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       }
       return true;
     });
-  }, [monthOrders, orderStatusFilter]);
+  }, [dueFilteredOrders, orderStatusFilter]);
 
   // Targets
   const inquiryTarget = salesRepUser.monthlyInquiryTarget ?? 50;
@@ -1491,9 +1509,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const navItems = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'overview', label: 'Overview & Target', icon: LayoutDashboard, badge: `${targetProgress}%` },
-    { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
-    { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
-    { id: 'orders', label: 'Customer Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
+    { id: 'inquiries', label: '1. CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
+    { id: 'orders', label: '2. Factory Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
+    { id: 'customers', label: '3. Retailers & Passwords', icon: Users, badge: totalCustomers },
     { id: 'notifications', label: 'Notifications', icon: Bell },
     ...(isSalesHead ? [{ id: 'team', label: 'Sales Team Overview', icon: Users, badge: undefined as string | undefined }] : []),
     { id: 'profile', label: 'Account & Password', icon: Key },
@@ -3074,18 +3092,33 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   </p>
                 </div>
 
-                {/* Month Dropdown Filter */}
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
-                  <select
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(e.target.value)}
-                    className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs"
-                  >
-                    {monthOptions.map(opt => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
+                {/* Due Days & Month Filter Dropdowns */}
+                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+                  <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
+                    <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
+                    <select
+                      value={dueDaysFilter}
+                      onChange={(e) => handleDueDaysChange(e.target.value)}
+                      className="w-full sm:w-auto bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-2.5 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs truncate"
+                    >
+                      {DUE_DAYS_OPTIONS.map(opt => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
+                    <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Month:</span>
+                    <select
+                      value={selectedMonth}
+                      onChange={(e) => setSelectedMonth(e.target.value)}
+                      className="w-full sm:w-auto bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-2.5 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs truncate"
+                    >
+                      {monthOptions.map(opt => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
 

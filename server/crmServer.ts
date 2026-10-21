@@ -988,6 +988,49 @@ function syncSalesRepNameReferences(db: any, rep: any): void {
   }
 }
 
+function syncSalesRepFullReferences(db: any, rep: any, oldMobile?: string): void {
+  if (!rep) return;
+  const cleanMobile = normalizeMobile(String(rep.mobile || ''));
+  if (!cleanMobile || cleanMobile.length !== 10) return;
+
+  const cleanWhatsApp = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile}`;
+  rep.mobile = cleanMobile;
+  rep.employeeId = cleanMobile;
+  rep.whatsappNumber = cleanWhatsApp;
+
+  const linkedMember = findMemberForSalesRep(db, rep);
+  if (linkedMember) {
+    linkedMember.mobile = cleanMobile;
+    linkedMember.memberId = cleanMobile;
+  }
+
+  const oldCleanMobile = oldMobile ? normalizeMobile(String(oldMobile)) : '';
+
+  // Synchronize ALL customers assigned to this Sales Representative
+  for (const customer of db.customers || []) {
+    const isAssignedByRepId =
+      customer.assignedSalesRepId === rep.id ||
+      customer.assignedSalesRepId === `member-${rep.id}` ||
+      (linkedMember && (customer.assignedSalesRepId === linkedMember.id || customer.assignedSalesRepId === linkedMember.memberId));
+
+    const isAssignedByOldMobile =
+      oldCleanMobile && oldCleanMobile.length === 10 && (
+        normalizeMobile(String(customer.referenceId || '')) === oldCleanMobile ||
+        normalizeMobile(String(customer.assignedSalesRepMobile || '')) === oldCleanMobile
+      );
+
+    if (isAssignedByRepId || isAssignedByOldMobile) {
+      customer.assignedSalesRepId = rep.id;
+      customer.assignedSalesRepName = rep.name;
+      customer.assignedSalesRepMobile = cleanMobile;
+      customer.assignedSalesRepWhatsApp = cleanWhatsApp;
+      customer.referenceId = cleanMobile;
+    }
+  }
+
+  syncSalesRepNameReferences(db, rep);
+}
+
 export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   if (!db.customers) db.customers = [];
   if (!Array.isArray(db.deletedCustomerIds)) db.deletedCustomerIds = [];
@@ -1142,15 +1185,34 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
     }
     if (mainAdminMember.memberId) {
       (db.admin as any).username = mainAdminMember.memberId;
+      (db.admin as any).memberId = mainAdminMember.memberId;
     }
   }
 
-  (db.members || []).forEach((m: any) => canonicalizeCredential(m));
+  (db.members || []).forEach((m: any) => {
+    canonicalizeCredential(m);
+    if (m.role !== 'MAIN_ADMIN') {
+      const mobDigits = normalizeMobileDigits(m.mobile);
+      if (mobDigits.length === 10) {
+        m.memberId = mobDigits;
+        m.mobile = mobDigits;
+      }
+    }
+  });
   (db.salesReps || []).forEach((r: any) => {
     canonicalizeCredential(r);
+    const mobDigits = normalizeMobileDigits(r.mobile);
+    if (mobDigits.length === 10) {
+      r.employeeId = mobDigits;
+      r.mobile = mobDigits;
+    }
     const linkedM = findMemberForSalesRep(db, r);
     if (linkedM) {
       canonicalizeCredential(linkedM);
+      if (mobDigits.length === 10) {
+        linkedM.memberId = mobDigits;
+        linkedM.mobile = mobDigits;
+      }
       const rVer = Number(r.passwordVersion) || 0;
       const mVer = Number(linkedM.passwordVersion) || 0;
       const rTime = r.passwordUpdatedAt ? new Date(r.passwordUpdatedAt).getTime() : 0;
@@ -2039,17 +2101,22 @@ export function createCrmRouter(
       canEditOrders
     } = req.body;
 
+    let oldMobile = rep.mobile;
     if (mobile) {
       const cleanMobile = normalizeMobile(mobile);
+      if (cleanMobile.length !== 10) {
+        return res.status(400).json({ error: 'Sales Representative mobile must be a valid 10-digit number.' });
+      }
       const duplicate = db.salesReps.find(r => r.id !== id && normalizeMobile(r.mobile) === cleanMobile);
       if (duplicate) {
         return res.status(400).json({ error: 'Mobile number is already used by another Sales Representative.' });
       }
       rep.mobile = cleanMobile;
+      rep.employeeId = cleanMobile;
+      revokeAllSessionsForAccount(db, { id: rep.id, role: 'SALES_REPRESENTATIVE', mobile: cleanMobile });
     }
 
     if (name) rep.name = String(name).trim();
-    if (employeeId) rep.employeeId = String(employeeId).trim().toUpperCase();
     if (whatsappNumber) {
       const clean = String(whatsappNumber).replace(/[^0-9]/g, '');
       rep.whatsappNumber = clean.startsWith('91') ? clean : `91${clean}`;
@@ -2091,7 +2158,10 @@ export function createCrmRouter(
     const member = linkedMember;
     if (member) {
       if (name) member.name = rep.name;
-      if (mobile) member.mobile = rep.mobile;
+      if (mobile) {
+        member.mobile = rep.mobile;
+        member.memberId = rep.mobile;
+      }
       if (email) member.email = rep.email;
       if (status) member.status = rep.status;
       if (rep.photoUrl !== undefined) member.photoUrl = rep.photoUrl;
@@ -2107,16 +2177,8 @@ export function createCrmRouter(
       anyMember.monthlyAmountTarget = rep.monthlyAmountTarget;
     }
 
-    // Also update assigned rep details in customers linked to this rep
-    db.customers.forEach(c => {
-      if (c.assignedSalesRepId === rep.id) {
-        c.assignedSalesRepName = rep.name;
-        c.assignedSalesRepMobile = rep.mobile;
-        c.assignedSalesRepWhatsApp = rep.whatsappNumber;
-        c.referenceId = rep.mobile;
-      }
-    });
-    syncSalesRepNameReferences(db, rep);
+    // Comprehensive auto-sync across all assigned customers, orders, and references
+    syncSalesRepFullReferences(db, rep, oldMobile);
 
     // If deactivated, invalidate all active sessions for this rep immediately across all devices
     if (rep.status === 'inactive') {
@@ -3141,7 +3203,11 @@ export function createCrmRouter(
   router.post('/auth/login', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { identifier, email, password } = req.body;
-    const loginId = identifier || email || 'admin';
+    const loginId = String(identifier || email || '').trim();
+
+    if (!loginId || !password) {
+      return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
+    }
 
     const authResult = authenticateCredential(db, loginId, password);
     if (!authResult.success || !authResult.user) {
@@ -7955,9 +8021,16 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'Member ID, Name, Role, and Password are required.' });
     }
 
-    const cleanMemberId = String(memberId).trim();
-    if (db.members.some(m => m.memberId.toLowerCase() === cleanMemberId.toLowerCase())) {
-      return res.status(400).json({ error: 'A member with this Member ID already exists.' });
+    const cleanMobile = normalizeMobileDigits(mobile);
+    if (role !== 'MAIN_ADMIN' && cleanMobile.length !== 10) {
+      return res.status(400).json({ error: 'A valid 10-digit registered mobile number is required for staff account creation.' });
+    }
+
+    const cleanMemberId = String(memberId || '').trim();
+    const effectiveMemberId = role === 'MAIN_ADMIN' ? (cleanMemberId || 'admin') : cleanMobile;
+
+    if (db.members.some(m => m.memberId.toLowerCase() === effectiveMemberId.toLowerCase() || (m.role !== 'MAIN_ADMIN' && normalizeMobileDigits(m.mobile) === cleanMobile))) {
+      return res.status(400).json({ error: 'A member with this registered Mobile / Login ID already exists.' });
     }
 
     const isSalesRole = role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD';
@@ -7974,10 +8047,10 @@ export function createCrmRouter(
 
     const newMember: any = {
       id: `member-${Date.now()}`,
-      memberId: cleanMemberId,
+      memberId: effectiveMemberId,
       name: String(name).trim(),
       role: role as MemberRole,
-      mobile: String(mobile || '').replace(/[^0-9]/g, ''),
+      mobile: role === 'MAIN_ADMIN' ? String(mobile || '').replace(/[^0-9]/g, '') : cleanMobile,
       email: email ? String(email).trim() : undefined,
       department: department ? String(department).trim() : undefined,
       status: 'active',
@@ -8003,7 +8076,6 @@ export function createCrmRouter(
     // Sales Representatives and Sales Heads share the sales identity/profile record.
     if (isSalesRole) {
       if (!db.salesReps) db.salesReps = [];
-      const cleanMobile = String(mobile || '').replace(/[^0-9]/g, '');
       const existingRep = db.salesReps.find(r => normalizeMobile(r.mobile) === cleanMobile || r.id === newMember.id.replace('member-', ''));
       if (!existingRep) {
         const cleanWhatsApp = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile}`;
@@ -8011,10 +8083,10 @@ export function createCrmRouter(
           id: newMember.id.replace('member-', ''),
           role,
           name: newMember.name,
-          employeeId: cleanMemberId.toUpperCase(),
+          employeeId: cleanMobile,
           mobile: cleanMobile,
           whatsappNumber: cleanWhatsApp,
-          email: newMember.email || `${cleanMemberId.toLowerCase()}@lactoenterprise.com`,
+          email: newMember.email || `${cleanMobile}@lactoenterprise.com`,
           city: 'Surat',
           status: 'active',
           passwordHash: newHash,
@@ -8949,13 +9021,16 @@ export function createCrmRouter(
       const cleanMemberId = String(memberId).trim();
       if (cleanMemberId.toLowerCase() !== member.memberId.toLowerCase()) {
         const duplicate = (db.members || []).some(m => m.id !== member.id && m.memberId.toLowerCase() === cleanMemberId.toLowerCase());
-        if (duplicate) {
-          return res.status(400).json({ error: 'A member with this Member ID / Username already exists.' });
+        const mobileConflict = (db.members || []).some(m => m.id !== member.id && normalizeMobileDigits(m.mobile) === normalizeMobileDigits(cleanMemberId));
+        if (duplicate || mobileConflict) {
+          return res.status(400).json({ error: 'A member with this Member ID / Login ID already exists.' });
         }
         member.memberId = cleanMemberId;
         if (isMainAdmin) {
           if (!db.admin) db.admin = {} as any;
           (db.admin as any).username = cleanMemberId;
+          (db.admin as any).memberId = cleanMemberId;
+          revokeAllSessionsForAccount(db, { role: 'MAIN_ADMIN' });
         }
       }
     }
@@ -8985,8 +9060,12 @@ export function createCrmRouter(
 
     if (name) member.name = String(name).trim();
     if (role) member.role = role as MemberRole;
+    const oldMemberMobile = member.mobile;
     if (mobile) {
       const cleanMobile = String(mobile).replace(/[^0-9]/g, '').slice(-10);
+      if (!isMainAdmin && cleanMobile.length !== 10) {
+        return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+      }
       const dup = (db.members || []).some(m => m.id !== member.id && m.mobile.slice(-10) === cleanMobile);
       if (dup) {
         return res.status(400).json({ error: 'Another member is already registered with this mobile number.' });
@@ -8995,6 +9074,13 @@ export function createCrmRouter(
       if (isMainAdmin) {
         if (!db.admin) db.admin = {} as any;
         db.admin.mobile = cleanMobile;
+      } else {
+        member.memberId = cleanMobile;
+        revokeAllSessionsForAccount(db, {
+          id: member.id,
+          role: member.role,
+          mobile: cleanMobile
+        });
       }
     }
     if (email !== undefined) {
@@ -9033,7 +9119,7 @@ export function createCrmRouter(
       if (mobile) rep.mobile = normalizeMobile(String(member.mobile || ''));
       if (email !== undefined) rep.email = member.email || '';
       rep.status = member.status || rep.status;
-      syncSalesRepNameReferences(db, rep);
+      syncSalesRepFullReferences(db, rep, oldMemberMobile);
       if (req.body.photoUrl !== undefined) rep.photoUrl = member.photoUrl;
       if (req.body.avatarUrl !== undefined) rep.avatarUrl = member.avatarUrl;
       if (canPlaceDirectFactoryOrder !== undefined) rep.canPlaceDirectFactoryOrder = member.canPlaceDirectFactoryOrder;

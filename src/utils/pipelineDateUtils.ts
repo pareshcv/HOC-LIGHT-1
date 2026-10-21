@@ -296,18 +296,17 @@ export function generateMonthOptions(count = 12): Array<{ value: string; label: 
   for (let i = 0; i < count; i++) {
     const d = new Date(currentDate.getFullYear(), currentDate.getMonth() - i, 1);
     const value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const monthName = d.toLocaleString('default', { month: 'long', year: 'numeric' });
-    const isCurrent = i === 0;
+    const monthName = d.toLocaleString('default', { month: 'short', year: 'numeric' });
     options.push({
       value,
-      label: isCurrent ? `${monthName} (Current Month)` : monthName
+      label: monthName
     });
   }
 
   // Add ALL option at the end
   options.push({
     value: 'ALL',
-    label: 'All Months (Show Previous)'
+    label: 'All Months'
   });
 
   return options;

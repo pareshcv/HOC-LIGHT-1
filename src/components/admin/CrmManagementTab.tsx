@@ -570,8 +570,9 @@ export const CrmManagementTab: React.FC = () => {
 
   const handleSaveRep = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!repForm.name || !repForm.mobile) {
-      alert('Representative Name and Mobile (Reference ID) are required.');
+    const cleanMobile = repForm.mobile.replace(/[^0-9]/g, '').slice(-10);
+    if (!repForm.name || cleanMobile.length !== 10) {
+      alert('Representative Name and a valid 10-digit Mobile Number are required.');
       return;
     }
 
@@ -585,10 +586,17 @@ export const CrmManagementTab: React.FC = () => {
         headers['x-auth-token'] = token;
       }
 
+      const payload = {
+        ...repForm,
+        mobile: cleanMobile,
+        employeeId: cleanMobile,
+        whatsappNumber: cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile}`
+      };
+
       const res = await fetch(url, {
         method,
         headers,
-        body: JSON.stringify(repForm)
+        body: JSON.stringify(payload)
       });
 
       const data = await res.json();
@@ -2021,16 +2029,19 @@ export const CrmManagementTab: React.FC = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
-                      Employee ID *
+                      Employee ID / Login ID *
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder="e.g. HOC-SR-104"
-                      value={repForm.employeeId}
-                      onChange={(e) => setRepForm({ ...repForm, employeeId: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 text-xs text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
+                      readOnly
+                      placeholder="Auto-synced with mobile number"
+                      value={repForm.employeeId || repForm.mobile}
+                      className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 text-xs text-slate-600 font-mono font-bold cursor-not-allowed rounded-xl"
                     />
+                    <p className="text-[10px] text-slate-500 mt-1">
+                      Employee ID = Registered 10-digit mobile number (auto-synced).
+                    </p>
                   </div>
 
                   <div>
@@ -2043,7 +2054,10 @@ export const CrmManagementTab: React.FC = () => {
                       maxLength={10}
                       placeholder="e.g. 9727477761"
                       value={repForm.mobile}
-                      onChange={(e) => setRepForm({ ...repForm, mobile: e.target.value.replace(/[^0-9]/g, '') })}
+                      onChange={(e) => {
+                        const raw = e.target.value.replace(/[^0-9]/g, '').slice(0, 10);
+                        setRepForm({ ...repForm, mobile: raw, employeeId: raw });
+                      }}
                       className="w-full px-3.5 py-2.5 bg-amber-50/40 border border-amber-200 rounded-xl text-xs text-amber-900 font-mono font-bold focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all"
                     />
                   </div>

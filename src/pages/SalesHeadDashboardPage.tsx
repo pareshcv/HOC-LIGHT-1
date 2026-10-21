@@ -82,9 +82,9 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
 
   const tabs = [
     { id: 'team', label: 'Sales Team', icon: Users },
-    { id: 'customers', label: 'Customers', icon: Building2 },
-    { id: 'inquiries', label: 'Inquiry Pipeline', icon: ClipboardList },
-    { id: 'orders', label: 'Orders', icon: ShoppingBag },
+    { id: 'inquiries', label: '1. CRM Pipeline', icon: ClipboardList },
+    { id: 'orders', label: '2. Factory Orders', icon: ShoppingBag },
+    { id: 'customers', label: '3. Retailers & Passwords', icon: Building2 },
     { id: 'profile', label: 'Profile & Password', icon: User }
   ] as const;
 

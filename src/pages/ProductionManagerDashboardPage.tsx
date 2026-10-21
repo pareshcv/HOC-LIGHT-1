@@ -36,7 +36,8 @@ import {
   AlertTriangle,
   ExternalLink,
   User,
-  Key
+  Key,
+  Info
 } from 'lucide-react';
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
@@ -48,7 +49,7 @@ import { compressImageFile } from '../utils/imageCompression';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
-import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
+import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -70,7 +71,15 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
+  const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const handleDueDaysChange = (val: string) => {
+    setDueDaysFilter(val);
+    if (val !== 'ALL') {
+      setSelectedMonth('ALL');
+    }
+  };
   const [syncing, setSyncing] = useState(false);
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
@@ -183,9 +192,21 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }
   }, [activeAlerts.length]);
 
+  const getAuthHeaders = () => {
+    if (typeof window === 'undefined') return {};
+    const token = localStorage.getItem('hoc_member_token') ||
+                  localStorage.getItem('hoc_admin_token') ||
+                  localStorage.getItem('hoc_rep_token') ||
+                  sessionStorage.getItem('hoc_member_token') || '';
+    return token ? { 'Authorization': `Bearer ${token}` } : {};
+  };
+
   const fetchActiveAlerts = async () => {
     try {
-      const res = await fetch('/api/admin/alerts?role=PRODUCTION_TEAM');
+      const res = await fetch('/api/admin/alerts?role=PRODUCTION_TEAM', {
+        headers: getAuthHeaders(),
+        credentials: 'same-origin'
+      });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -201,7 +222,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     try {
       const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        credentials: 'same-origin',
         body: JSON.stringify({ role: 'PRODUCTION_TEAM' })
       });
       if (res.ok) {
@@ -230,10 +252,15 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
   }, [orders]);
 
-  const fetchOrders = async () => {
+  const fetchOrders = async (isBackground = false) => {
     try {
-      setLoading(true);
-      const res = await fetch('/api/orders');
+      if (!isBackground && orders.length === 0) {
+        setLoading(true);
+      }
+      const res = await fetch('/api/orders', {
+        headers: getAuthHeaders(),
+        credentials: 'same-origin'
+      });
       if (res.ok) {
         const data: OrderRecord[] = await res.json();
         const list = data || [];
@@ -253,14 +280,14 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         });
       }
     } catch (e) {
-      console.error('Error fetching production orders:', e);
+      console.warn('Error fetching production orders:', e);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchOrders();
+    fetchOrders(false);
     fetchActiveAlerts();
     const alertInterval = setInterval(() => {
       if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) {
@@ -272,7 +299,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) {
         return; // Pause auto-refresh while viewing or inspecting order modals
       }
-      fetchOrders();
+      fetchOrders(true);
     }, 12000);
     return () => {
       clearInterval(alertInterval);
@@ -282,16 +309,19 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
   const handleSyncData = async () => {
     setSyncing(true);
-    await fetchOrders();
+    await fetchOrders(true);
     setSyncing(false);
   };
 
-  // Filter datasets by selectedMonth and sort by urgency (and default oldest first)
+  // Filter datasets by selectedMonth & dueDaysFilter and sort by urgency (and default oldest first)
   const monthFilteredOrders = sortOrdersByUrgency(
-    (selectedMonth === 'ALL' 
-      ? orders 
-      : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-    ).slice()
+    filterOrdersByDueDays(
+      (selectedMonth === 'ALL' 
+        ? orders 
+        : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
+      ).slice(),
+      dueDaysFilter
+    )
   );
 
   // CORE RULE: Production Manager receives ONLY Production Line orders from Factory Manager
@@ -790,18 +820,33 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 )}
               </div>
 
-              {/* Month Dropdown Filter */}
-              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-3xs shrink-0">
-                <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
-                >
-                  {monthOptions.map(opt => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
+              {/* Due Days & Month Filter Dropdowns */}
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+                <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
+                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
+                  <select
+                    value={dueDaysFilter}
+                    onChange={(e) => handleDueDaysChange(e.target.value)}
+                    className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
+                  >
+                    {DUE_DAYS_OPTIONS.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
+                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Month:</span>
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
+                  >
+                    {monthOptions.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -824,7 +869,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           </div>
 
           {/* Orders List */}
-          {loading ? (
+          {loading && orders.length === 0 ? (
             <div className="p-12 text-center text-slate-400 text-sm font-medium">
               <div className="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
               Loading production line pipeline...
@@ -959,41 +1004,35 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2">
-                          {/* Stage Badge */}
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider ${
-                            order.factoryStage === 'in_production' ? 'bg-blue-100 text-blue-700 border border-blue-200' :
-                            order.factoryStage === 'qc_inspection' ? 'bg-indigo-100 text-indigo-700 border border-indigo-200' :
-                            order.factoryStage === 'material_issued' ? 'bg-cyan-100 text-cyan-700 border border-cyan-200' :
-                            order.factoryStage === 'material_requested' ? 'bg-orange-100 text-orange-700 border border-orange-200' :
-                            order.factoryStage === 'packing' ? 'bg-pink-100 text-pink-700 border border-pink-200' :
-                            order.factoryStage === 'dispatch' ? 'bg-rose-100 text-rose-700 border border-rose-200' :
-                            order.factoryStage === 'completed' ? 'bg-emerald-100 text-emerald-700 border border-emerald-200' :
-                            'bg-slate-100 text-slate-700 border border-slate-200'
-                          }`}>
-                            {cancelled ? 'CANCELLED — NO FURTHER PROCESSING' :
-                             order.factoryStage === 'order_confirmed' ? '1. Accepted / New' :
-                             order.factoryStage === 'material_requested' ? '2. Material Requested' :
-                             order.factoryStage === 'material_issued' ? '3. Material Issued' :
-                             order.factoryStage === 'in_production' ? '4. In Production' :
-                             order.factoryStage === 'qc_inspection' ? '5. QC Inspection' :
-                             order.factoryStage === 'packing' ? '6. Packing' :
-                             order.factoryStage === 'dispatch' ? '7. Delivery / Dispatch' :
-                             order.factoryStage === 'completed' ? '8. Completed ✓' : order.factoryStage || 'Pending'}
-                          </span>
-                          {/* Billing Status Badge */}
-                          {!cancelled && order.billingStatus === 'BILLING_PENDING' && (
+                        {/* Billing Status Badge */}
+                        {!cancelled && order.billingStatus === 'BILLING_PENDING' && (
+                          <div className="mb-1">
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
                               Billing Pending in Accounting
                             </span>
-                          )}
-                        </div>
+                          </div>
+                        )}
 
                         {/* Multi-Item Specifications Breakdown Matrix Table */}
                         <div className="mt-2">
                           <OrderItemMatrixTable
                             items={order.items || []}
                             isSkdOrder={order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD'}
+                            hideMatrixTitle={true}
+                            headerAction={
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setInspectingOrder(order);
+                                }}
+                                className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
+                                title="View complete specifications and order details"
+                              >
+                                <Info className="w-3.5 h-3.5 shrink-0" />
+                                <span>View Order</span>
+                              </button>
+                            }
                           />
                         </div>
 
@@ -1103,16 +1142,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             <span>Dispatch Parcel & Upload Bilty</span>
                           </button>
                         )}
-
-                        {/* Inspect Details Button */}
-                        <button
-                          onClick={() => setInspectingOrder(order)}
-                          className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-95"
-                          title="View complete specifications and order line items"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>View Full Order Details</span>
-                        </button>
                       </div>
                     </div>
                   </div>

@@ -11,7 +11,7 @@ import {
   isItemInSelectedMonth, 
   sortByOldestFirst 
 } from '../utils/pipelineDateUtils';
-import { getOrderUrgencyInfo, sortOrdersByUrgency, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
+import { getOrderUrgencyInfo, sortOrdersByUrgency, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
 import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { 
@@ -74,7 +74,15 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
+  const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const handleDueDaysChange = (val: string) => {
+    setDueDaysFilter(val);
+    if (val !== 'ALL') {
+      setSelectedMonth('ALL');
+    }
+  };
   const [syncing, setSyncing] = useState(false);
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
@@ -240,9 +248,21 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     }
   }, [activeAlerts.length]);
 
+  const getAuthHeaders = () => {
+    if (typeof window === 'undefined') return {};
+    const token = localStorage.getItem('hoc_member_token') ||
+                  localStorage.getItem('hoc_admin_token') ||
+                  localStorage.getItem('hoc_rep_token') ||
+                  sessionStorage.getItem('hoc_member_token') || '';
+    return token ? { 'Authorization': `Bearer ${token}` } : {};
+  };
+
   const fetchActiveAlerts = async () => {
     try {
-      const res = await fetch('/api/admin/alerts?role=FACTORY_MANAGER');
+      const res = await fetch('/api/admin/alerts?role=FACTORY_MANAGER', {
+        headers: getAuthHeaders(),
+        credentials: 'same-origin'
+      });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -258,7 +278,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     try {
       const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        credentials: 'same-origin',
         body: JSON.stringify({ role: 'FACTORY_MANAGER' })
       });
       if (res.ok) {
@@ -287,10 +308,15 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
   }, [orders]);
 
-  const fetchOrders = async () => {
+  const fetchOrders = async (isBackground = false) => {
     try {
-      setLoading(true);
-      const res = await fetch('/api/orders');
+      if (!isBackground && orders.length === 0) {
+        setLoading(true);
+      }
+      const res = await fetch('/api/orders', {
+        headers: getAuthHeaders(),
+        credentials: 'same-origin'
+      });
       if (res.ok) {
         const data: OrderRecord[] = await res.json();
         const list = data || [];
@@ -302,10 +328,13 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         }
         prevNewOrderCountRef.current = newCount;
         hasInitializedOrdersRef.current = true;
-        setOrders(list);
+        setOrders(prev => {
+          if (JSON.stringify(prev) === JSON.stringify(list)) return prev;
+          return list;
+        });
       }
     } catch (e) {
-      console.error('Error fetching factory orders:', e);
+      console.warn('Error fetching factory orders:', e);
     } finally {
       setLoading(false);
     }
@@ -315,7 +344,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     fetchOrders();
     fetchActiveAlerts();
     const alertInterval = setInterval(fetchActiveAlerts, 10000);
-    const orderInterval = setInterval(fetchOrders, 12000);
+    const orderInterval = setInterval(() => fetchOrders(true), 12000);
     return () => {
       clearInterval(alertInterval);
       clearInterval(orderInterval);
@@ -324,16 +353,19 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
   const handleSyncData = async () => {
     setSyncing(true);
-    await fetchOrders();
+    await fetchOrders(true);
     setSyncing(false);
   };
 
-  // Filter datasets by selectedMonth and sort by urgency (and default oldest first)
+  // Filter datasets by selectedMonth & dueDaysFilter and sort by urgency (and default oldest first)
   const monthFilteredOrders = sortOrdersByUrgency(
-    (selectedMonth === 'ALL' 
-      ? orders 
-      : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-    ).slice()
+    filterOrdersByDueDays(
+      (selectedMonth === 'ALL' 
+        ? orders 
+        : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
+      ).slice(),
+      dueDaysFilter
+    )
   );
 
   // Core Rule: Orders without factoryDivision or in new_order are "New Orders"
@@ -719,18 +751,33 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
             </button>
           )}
 
-          {/* Month Dropdown Selector */}
-          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-3xs">
-            <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
-            >
-              {monthOptions.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+          {/* Due Days & Month Filter Dropdowns */}
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
+              <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
+              <select
+                value={dueDaysFilter}
+                onChange={(e) => handleDueDaysChange(e.target.value)}
+                className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
+              >
+                {DUE_DAYS_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
+              <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Month:</span>
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
+              >
+                {monthOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Top Bar: Print Packing Slip Button */}
@@ -787,7 +834,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
                   {/* Option B: informational badges never block old stages. */}
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
-                    {order.orderEntrySource && <span className="px-2 py-1 bg-slate-100 text-slate-700 rounded-md">Via: {order.orderEntrySource.replace(/_/g, ' ')}</span>}
                     {order.piRequired && order.piStatus !== 'PI_APPROVED' && <span className="px-2 py-1 bg-amber-50 text-amber-900 border border-amber-300 rounded-md">PI {order.piStatus || 'PENDING'} — Check</span>}
                     {order.piReviewRecommendedAt && <span className="px-2 py-1 bg-orange-50 text-orange-900 border border-orange-300 rounded-md">Review existing PI</span>}
                     {order.responsibleMemberName && <span className="px-2 py-1 bg-blue-50 text-blue-900 rounded-md">Responsible: {order.responsibleMemberName}</span>}
@@ -847,20 +893,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                             </span>
                           );
                         })()}
-                        {order.factoryDivision && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setDirectPrintOrder(order);
-                            }}
-                            className="px-2 py-0.5 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-[10px] rounded-md flex items-center gap-1 cursor-pointer shadow-3xs"
-                            title="Print packing slip"
-                          >
-                            <Printer className="w-3 h-3 text-amber-400" />
-                            <span>Print Packing Slip</span>
-                          </button>
-                        )}
                       </div>
                       <div className="text-right font-mono text-[10px] text-slate-500 shrink-0 leading-tight">
                         <span className="font-bold text-slate-700 block">{order.date}</span>
@@ -906,20 +938,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                         <span className="text-xs font-black font-mono text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md shrink-0">
                           Timeline: {order.deliveryTimeline !== undefined ? order.deliveryTimeline : 4} Days ({uInfo.label})
                         </span>
-                      )}
-                      {order.factoryDivision && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDirectPrintOrder(order);
-                          }}
-                          className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-xs rounded-lg flex items-center gap-1.5 cursor-pointer shadow-3xs ml-auto transition-all"
-                          title="Print packing slip"
-                        >
-                          <Printer className="w-3.5 h-3.5 text-amber-400" />
-                          <span>Print Packing Slip</span>
-                        </button>
                       )}
                     </div>
                   </div>
@@ -1029,77 +1047,44 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                     );
                   })()}
 
-                  {/* If Order IS Diverted/Routed: Show Floor Badge Tag, Running Stage, Status, and Edit Department button */}
-                  {order.factoryDivision && (
-                    <div className="pt-2 border-t border-slate-100 flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {/* Floor Badge Tag */}
-                        {order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION' ? (
-                          <span className="text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 bg-indigo-100 text-indigo-900 border border-indigo-200">
-                            <Factory className="w-3.5 h-3.5 text-indigo-600" />
-                            <span>Production Line Order</span>
-                          </span>
-                        ) : (
-                          <span className="text-xs font-bold px-2.5 py-1 rounded-lg flex items-center gap-1.5 bg-amber-100 text-amber-900 border border-amber-300">
-                            <Boxes className="w-3.5 h-3.5 text-amber-700" />
-                            <span>Raw Material Order</span>
-                          </span>
-                        )}
+                  {/* Edit Department / Transfer button */}
+                  {order.factoryDivision && (() => {
+                    const isCompletedOrDispatched = order.factoryStage === 'completed' || 
+                      order.factoryStage === 'dispatch' || 
+                      order.factoryStage === 'billing' || 
+                      order.factoryStage === 'packed' || 
+                      order.factoryStage === 'parcel_packed' || 
+                      order.orderStatus === 'completed' || 
+                      (order.orderStatus as string) === 'COMPLETED' || 
+                      isOrderCancelled(order);
 
-                        {/* Running Stage Tag */}
-                        {isOrderCancelled(order) ? (
-                          <span className="text-xs font-black uppercase px-2 py-1 rounded-md bg-rose-100 text-rose-800 border border-rose-300">CANCELLED — PROCESSING STOPPED</span>
-                        ) : order.factoryStage && (
-                          <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 font-mono">
-                            Stage: <strong className="text-slate-900">{order.factoryStage.replace(/_/g, ' ').toUpperCase()}</strong>
-                          </span>
-                        )}
+                    const isAcceptedAndProcessing = Boolean((order as any).productionAccepted) || 
+                      Boolean((order as any).storekeeperAccepted) || 
+                      Boolean((order as any).materialIssuedByStore) || 
+                      Boolean((order as any).materialAcceptedByFactory) || 
+                      ['material_issued', 'in_production', 'qc', 'qc_inspection', 'packing', 'packed', 'parcel_packed', 'billing', 'dispatch', 'completed', 'cancelled'].includes(order.factoryStage || '');
 
-                        {/* Status Tag */}
-                        {order.orderStatus && (
-                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-md tracking-wider ${isOrderCancelled(order) ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}`}>
-                            {isOrderCancelled(order) ? 'CANCELLED' : getOrderStatusPresentation(order).label}
-                          </span>
-                        )}
+                    const canChangeRoute = !isCompletedOrDispatched && !isAcceptedAndProcessing;
+
+                    if (!canChangeRoute) return null;
+
+                    return (
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRoutingOrder(order);
+                            setSelectedDivision(order.factoryDivision === 'PRODUCTION_LINE' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
+                          }}
+                          className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1.5 cursor-pointer transition-colors ml-auto"
+                          title="Transfer order to another department"
+                        >
+                          <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
+                          <span>Edit Department / Transfer</span>
+                        </button>
                       </div>
-
-                      {(() => {
-                        const isCompletedOrDispatched = order.factoryStage === 'completed' || 
-                          order.factoryStage === 'dispatch' || 
-                          order.factoryStage === 'billing' || 
-                          order.factoryStage === 'packed' || 
-                          order.factoryStage === 'parcel_packed' || 
-                          order.orderStatus === 'completed' || 
-                          (order.orderStatus as string) === 'COMPLETED' || 
-                          isOrderCancelled(order);
-
-                        const isAcceptedAndProcessing = Boolean((order as any).productionAccepted) || 
-                          Boolean((order as any).storekeeperAccepted) || 
-                          Boolean((order as any).materialIssuedByStore) || 
-                          Boolean((order as any).materialAcceptedByFactory) || 
-                          ['material_issued', 'in_production', 'qc', 'qc_inspection', 'packing', 'packed', 'parcel_packed', 'billing', 'dispatch', 'completed', 'cancelled'].includes(order.factoryStage || '');
-
-                        const canChangeRoute = !isCompletedOrDispatched && !isAcceptedAndProcessing;
-
-                        if (!canChangeRoute) return null;
-
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRoutingOrder(order);
-                              setSelectedDivision(order.factoryDivision === 'PRODUCTION_LINE' ? 'RAW_MATERIAL' : 'PRODUCTION_LINE');
-                            }}
-                            className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1.5 cursor-pointer transition-colors ml-auto"
-                            title="Transfer order to another department"
-                          >
-                            <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
-                            <span>Edit Department / Transfer</span>
-                          </button>
-                        );
-                      })()}
-                    </div>
-                  )}
+                    );
+                  })()}
                 </div>
               );
             })}

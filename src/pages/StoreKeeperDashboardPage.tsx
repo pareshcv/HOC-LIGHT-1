@@ -33,6 +33,7 @@ import {
   User,
   Key,
   ExternalLink,
+  Info,
   RefreshCw
 } from 'lucide-react';
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
@@ -46,7 +47,7 @@ import { compressImageFile } from '../utils/imageCompression';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { calculateItemQuantities } from '../utils/orderQuantityUtils';
-import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
+import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -131,7 +132,15 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     }
   };
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
+  const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+
+  const handleDueDaysChange = (val: string) => {
+    setDueDaysFilter(val);
+    if (val !== 'ALL') {
+      setSelectedMonth('ALL');
+    }
+  };
   const [syncing, setSyncing] = useState(false);
 
   // Active stage filter (default to 'new' requests)
@@ -190,9 +199,21 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     }
   }, [activeAlerts.length]);
 
+  const getAuthHeaders = () => {
+    if (typeof window === 'undefined') return {};
+    const token = localStorage.getItem('hoc_member_token') ||
+                  localStorage.getItem('hoc_admin_token') ||
+                  localStorage.getItem('hoc_rep_token') ||
+                  sessionStorage.getItem('hoc_member_token') || '';
+    return token ? { 'Authorization': `Bearer ${token}` } : {};
+  };
+
   const fetchActiveAlerts = async () => {
     try {
-      const res = await fetch('/api/admin/alerts?role=STORE_KEEPER_WAREHOUSE');
+      const res = await fetch('/api/admin/alerts?role=STORE_KEEPER_WAREHOUSE', {
+        headers: getAuthHeaders(),
+        credentials: 'same-origin'
+      });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -200,7 +221,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         }
       }
     } catch (e) {
-      console.warn('Error fetching alerts:', e);
+      console.warn('Error fetching store keeper alerts:', e);
     }
   };
 
@@ -208,7 +229,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     try {
       const res = await fetch(`/api/admin/alerts/${alertId}/acknowledge`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        credentials: 'same-origin',
         body: JSON.stringify({ role: 'STORE_KEEPER_WAREHOUSE' })
       });
       if (res.ok) {
@@ -237,10 +259,15 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
   }, [orders]);
 
-  const fetchOrders = async () => {
+  const fetchOrders = async (isBackground = false) => {
     try {
-      setLoading(true);
-      const res = await fetch('/api/orders');
+      if (!isBackground && orders.length === 0) {
+        setLoading(true);
+      }
+      const res = await fetch('/api/orders', {
+        headers: getAuthHeaders(),
+        credentials: 'same-origin'
+      });
       if (res.ok) {
         const data: OrderRecord[] = await res.json();
         const list = data || [];
@@ -252,20 +279,23 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         }
         prevIncomingCountRef.current = incomingCount;
         hasInitializedRef.current = true;
-        setOrders(list);
+        setOrders(prev => {
+          if (JSON.stringify(prev) === JSON.stringify(list)) return prev;
+          return list;
+        });
       }
     } catch (e) {
-      console.error('Error fetching store keeper orders:', e);
+      console.warn('Error fetching store keeper orders:', e);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchOrders();
+    fetchOrders(false);
     fetchActiveAlerts();
     const alertInterval = setInterval(fetchActiveAlerts, 10000);
-    const orderInterval = setInterval(fetchOrders, 12000);
+    const orderInterval = setInterval(() => fetchOrders(true), 12000);
     return () => {
       clearInterval(alertInterval);
       clearInterval(orderInterval);
@@ -274,7 +304,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
   const handleSyncData = async () => {
     setSyncing(true);
-    await fetchOrders();
+    await fetchOrders(true);
     setSyncing(false);
   };
 
@@ -334,12 +364,15 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     return isDirectSkd && o.factoryStage === 'dispatch';
   };
 
-  // Filter datasets by selectedMonth and sort by urgency (and default oldest first)
+  // Filter datasets by selectedMonth & dueDaysFilter and sort by urgency (and default oldest first)
   const monthFilteredOrders = sortOrdersByUrgency(
-    (selectedMonth === 'ALL' 
-      ? orders 
-      : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-    ).slice()
+    filterOrdersByDueDays(
+      (selectedMonth === 'ALL' 
+        ? orders 
+        : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
+      ).slice(),
+      dueDaysFilter
+    )
   );
 
   // Direct SKD Orders
@@ -718,18 +751,33 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             />
           </div>
 
-          {/* Month Dropdown Filter */}
-          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-3xs shrink-0">
-            <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
-            >
-              {monthOptions.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+          {/* Due Days & Month Filter Dropdowns */}
+          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
+              <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
+              <select
+                value={dueDaysFilter}
+                onChange={(e) => handleDueDaysChange(e.target.value)}
+                className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
+              >
+                {DUE_DAYS_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
+              <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Month:</span>
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
+              >
+                {monthOptions.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -876,10 +924,23 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     <OrderItemMatrixTable
                       items={order.items || []}
                       isSkdOrder={isDirectSkd}
+                      hideMatrixTitle={true}
+                      headerAction={
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setInspectingOrder(order);
+                          }}
+                          className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95 shrink-0"
+                          title="View complete specifications and order details"
+                        >
+                          <Info className="w-3.5 h-3.5 shrink-0" />
+                          <span>View Order</span>
+                        </button>
+                      }
                     />
                   </div>
-
-
 
                   {/* Attached Packaging, Parcel & Bilty Photos Thumbnails */}
                   <OrderStagePhotosGrid 
@@ -890,15 +951,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   />
 
                   {/* Interactive Store Keeper Actions Bottom Row */}
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 flex-wrap">
-                    <button
-                      onClick={() => setInspectingOrder(order)}
-                      className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs active:scale-95"
-                      title="View complete specifications and order line items"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      <span>View Full Order Details</span>
-                    </button>
+                  <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 flex-wrap">
 
                     <div className="flex items-center gap-2">
                       {/* Action 1: Material Issue Button */}

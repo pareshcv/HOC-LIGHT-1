@@ -218,3 +218,44 @@ export function getMobileCircleDaysBadge(order: OrderRecord): MobileCircleBadgeI
   }
 }
 
+export const DUE_DAYS_OPTIONS = [
+  { value: 'ALL', label: 'All Due Days' },
+  { value: 'OVERDUE', label: 'Overdue' },
+  { value: 'TODAY', label: '0 Days — Today' },
+  { value: 'DAY_1', label: '1 Day — Tomorrow' },
+  { value: 'DAY_2', label: '2 Days' },
+  { value: 'DAY_3', label: '3 Days' },
+  { value: 'DAY_4', label: '4 Days' },
+  { value: 'DAY_5_PLUS', label: '5+ Days' },
+  { value: 'EMERGENCY', label: 'Emergency Priority' }
+];
+
+export function filterOrdersByDueDays(orders: OrderRecord[], dueDaysFilter: string): OrderRecord[] {
+  if (!Array.isArray(orders)) return [];
+  if (!dueDaysFilter || dueDaysFilter === 'ALL') return orders;
+
+  return orders.filter(order => {
+    const info = getOrderUrgencyInfo(order);
+    switch (dueDaysFilter) {
+      case 'OVERDUE':
+        return info.remainingDays < 0;
+      case 'TODAY':
+        return info.remainingDays === 0;
+      case 'DAY_1':
+        return info.remainingDays === 1;
+      case 'DAY_2':
+        return info.remainingDays === 2;
+      case 'DAY_3':
+        return info.remainingDays === 3;
+      case 'DAY_4':
+        return info.remainingDays === 4;
+      case 'DAY_5_PLUS':
+        return info.remainingDays >= 5;
+      case 'EMERGENCY':
+        return info.isEmergency;
+      default:
+        return true;
+    }
+  });
+}
+

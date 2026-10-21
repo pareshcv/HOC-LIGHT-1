@@ -180,13 +180,30 @@ export const AdminMemberManagementTab: React.FC = () => {
   const handleCreateMember = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
-    if (!formData.memberId.trim() || !formData.name.trim() || !formData.password.trim()) {
-      setFormError('Member ID, Full Name, and Initial Password are required.');
+
+    const isMainAdmin = formData.role === 'MAIN_ADMIN';
+    const cleanMobile = formData.mobile.replace(/[^0-9]/g, '').slice(-10);
+
+    if (!isMainAdmin && cleanMobile.length !== 10) {
+      setFormError('A valid 10-digit mobile number is required for staff account creation.');
+      return;
+    }
+
+    const effectiveMemberId = isMainAdmin ? formData.memberId.trim() : cleanMobile;
+
+    if (!effectiveMemberId || !formData.name.trim() || !formData.password.trim()) {
+      setFormError('Member ID / Mobile, Full Name, and Initial Password are required.');
       return;
     }
 
     setSubmitting(true);
     try {
+      const payload = {
+        ...formData,
+        memberId: effectiveMemberId,
+        mobile: cleanMobile || formData.mobile
+      };
+
       const res = await fetch('/api/members', {
         method: 'POST',
         headers: {
@@ -194,7 +211,7 @@ export const AdminMemberManagementTab: React.FC = () => {
           'Authorization': `Bearer ${localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''}`,
           'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''
         },
-        body: JSON.stringify(formData)
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       setSubmitting(false);
@@ -206,15 +223,14 @@ export const AdminMemberManagementTab: React.FC = () => {
         fetchMembers();
 
         // Create clean WhatsApp share link for admin
-        const cleanMobile = formData.mobile.replace(/[^0-9]/g, '');
-        const targetNumber = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
+        const targetNumber = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile}`;
         const roleLabel = ROLE_INFO[formData.role]?.label || formData.role;
-        const msg = `*Lacto Enterprise • HOC Lighting*\n*Staff Member Access*\n\n👤 *Name:* ${formData.name}\n🆔 *Member ID:* ${formData.memberId}\n🔑 *Password:* ${formData.password}\n🏢 *Role:* ${roleLabel}\n\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
+        const msg = `*Lacto Enterprise • HOC Lighting*\n*Staff Member Access*\n\n👤 *Name:* ${formData.name}\n🆔 *Member ID / Login ID:* ${effectiveMemberId}\n🔑 *Password:* ${formData.password}\n🏢 *Role:* ${roleLabel}\n\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
         const waShareUrl = `https://wa.me/${targetNumber}?text=${encodeURIComponent(msg)}`;
 
         setCredentialDispatch({
           name: formData.name,
-          memberId: formData.memberId,
+          memberId: effectiveMemberId,
           password: formData.password,
           role: roleLabel,
           waShareUrl
@@ -231,8 +247,11 @@ export const AdminMemberManagementTab: React.FC = () => {
     setEditCurrentPassword('');
     setEditNewPassword('');
     const defaultHistoryAccess = (member.role === 'MAIN_ADMIN' || member.role === 'SALES_REPRESENTATIVE' || member.role === 'SALES_HEAD' || member.role === 'ACCOUNTING');
+    const isMainAdmin = member.role === 'MAIN_ADMIN' || member.memberId === 'admin';
+    const mobDigits = (member.mobile || '').replace(/[^0-9]/g, '').slice(-10);
+
     setFormData({
-      memberId: member.memberId,
+      memberId: isMainAdmin ? member.memberId : (mobDigits || member.memberId),
       name: member.name,
       role: member.role,
       mobile: member.mobile || '',
@@ -258,7 +277,15 @@ export const AdminMemberManagementTab: React.FC = () => {
     setFormError('');
 
     const isMainAdmin = editingMember.role === 'MAIN_ADMIN' || editingMember.memberId === 'admin';
-    const isChangingCredentials = Boolean(editNewPassword) || (formData.memberId.trim() !== editingMember.memberId);
+    const cleanMobile = formData.mobile.replace(/[^0-9]/g, '').slice(-10);
+
+    if (!isMainAdmin && cleanMobile.length !== 10) {
+      setFormError('Please enter a valid 10-digit mobile number for staff.');
+      return;
+    }
+
+    const effectiveMemberId = isMainAdmin ? formData.memberId.trim() : cleanMobile;
+    const isChangingCredentials = Boolean(editNewPassword) || (effectiveMemberId !== editingMember.memberId);
 
     if (isMainAdmin && isChangingCredentials && !editCurrentPassword.trim()) {
       setFormError('Current password is required to update Main Admin credentials.');
@@ -275,10 +302,10 @@ export const AdminMemberManagementTab: React.FC = () => {
           'x-auth-token': localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || localStorage.getItem('member_token') || ''
         },
         body: JSON.stringify({
-          memberId: formData.memberId.trim(),
+          memberId: effectiveMemberId,
           name: formData.name.trim(),
           role: formData.role,
-          mobile: formData.mobile,
+          mobile: cleanMobile || formData.mobile,
           email: formData.email,
           department: formData.department,
           photoUrl: formData.photoUrl || undefined,
@@ -827,11 +854,25 @@ export const AdminMemberManagementTab: React.FC = () => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. factory_mgr / 9909922050"
+                      readOnly={formData.role !== 'MAIN_ADMIN'}
+                      placeholder={formData.role === 'MAIN_ADMIN' ? "e.g. admin" : "Auto-assigned from 10-digit mobile"}
                       value={formData.memberId}
-                      onChange={(e) => setFormData({ ...formData, memberId: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 font-mono text-xs"
+                      onChange={(e) => {
+                        if (formData.role === 'MAIN_ADMIN') {
+                          setFormData({ ...formData, memberId: e.target.value });
+                        }
+                      }}
+                      className={`w-full px-3 py-2 border rounded-xl outline-none font-mono text-xs ${
+                        formData.role === 'MAIN_ADMIN'
+                          ? 'bg-slate-50 border-slate-300 focus:border-amber-500 text-slate-900 font-bold'
+                          : 'bg-slate-100 border-slate-200 text-slate-600 font-bold cursor-not-allowed'
+                      }`}
                     />
+                    {formData.role !== 'MAIN_ADMIN' && (
+                      <p className="text-[10px] text-slate-500 mt-1">
+                        Member ID is automatically set to the 10-digit registered mobile number.
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -840,7 +881,15 @@ export const AdminMemberManagementTab: React.FC = () => {
                     </label>
                     <select
                       value={formData.role}
-                      onChange={(e) => setFormData({ ...formData, role: e.target.value as MemberRole })}
+                      onChange={(e) => {
+                        const newRole = e.target.value as MemberRole;
+                        const cleanDigits = formData.mobile.replace(/[^0-9]/g, '').slice(0, 10);
+                        setFormData({
+                          ...formData,
+                          role: newRole,
+                          memberId: newRole === 'MAIN_ADMIN' ? (formData.memberId || 'admin') : cleanDigits
+                        });
+                      }}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs font-semibold cursor-pointer"
                     >
                       {(Object.keys(ROLE_INFO) as MemberRole[]).map(r => (
@@ -995,7 +1044,15 @@ export const AdminMemberManagementTab: React.FC = () => {
                       required
                       placeholder="e.g. 9876543210"
                       value={formData.mobile}
-                      onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
+                      onChange={(e) => {
+                        const rawVal = e.target.value;
+                        const cleanDigits = rawVal.replace(/[^0-9]/g, '').slice(0, 10);
+                        setFormData(prev => ({
+                          ...prev,
+                          mobile: rawVal,
+                          memberId: prev.role === 'MAIN_ADMIN' ? prev.memberId : cleanDigits
+                        }));
+                      }}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 font-mono text-xs"
                     />
                   </div>
@@ -1121,11 +1178,25 @@ export const AdminMemberManagementTab: React.FC = () => {
                     <input
                       type="text"
                       required
+                      readOnly={editingMember?.role !== 'MAIN_ADMIN' && editingMember?.memberId !== 'admin'}
                       value={formData.memberId}
-                      onChange={(e) => setFormData({ ...formData, memberId: e.target.value })}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 font-mono text-xs font-bold text-slate-900"
-                      placeholder="e.g. admin or SR-101"
+                      onChange={(e) => {
+                        if (editingMember?.role === 'MAIN_ADMIN' || editingMember?.memberId === 'admin') {
+                          setFormData({ ...formData, memberId: e.target.value });
+                        }
+                      }}
+                      className={`w-full px-3 py-2 border rounded-xl outline-none font-mono text-xs font-bold ${
+                        (editingMember?.role === 'MAIN_ADMIN' || editingMember?.memberId === 'admin')
+                          ? 'bg-slate-50 border-slate-300 focus:border-blue-500 text-slate-900'
+                          : 'bg-slate-100 border-slate-200 text-slate-600 cursor-not-allowed'
+                      }`}
+                      placeholder="e.g. admin or 9876543210"
                     />
+                    {(editingMember?.role !== 'MAIN_ADMIN' && editingMember?.memberId !== 'admin') && (
+                      <p className="text-[10px] text-slate-500 mt-1">
+                        Member ID is automatically synced with 10-digit mobile number.
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -1166,7 +1237,16 @@ export const AdminMemberManagementTab: React.FC = () => {
                       type="tel"
                       required
                       value={formData.mobile}
-                      onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
+                      onChange={(e) => {
+                        const rawVal = e.target.value;
+                        const cleanDigits = rawVal.replace(/[^0-9]/g, '').slice(0, 10);
+                        const isMainAdmin = editingMember?.role === 'MAIN_ADMIN' || editingMember?.memberId === 'admin';
+                        setFormData(prev => ({
+                          ...prev,
+                          mobile: rawVal,
+                          memberId: isMainAdmin ? prev.memberId : cleanDigits
+                        }));
+                      }}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 font-mono text-xs"
                     />
                   </div>

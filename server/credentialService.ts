@@ -460,17 +460,15 @@ export function authenticateCredential(
     m.id === 'admin' ||
     m.id === 'member-admin-1'
   );
-  const adminEmail = String(db.admin?.email || mainAdminMember?.email || 'lactoenterprise2016@gmail.com').trim().toLowerCase();
-  const adminMobileDigits = normalizeMobileDigits(db.admin?.mobile || mainAdminMember?.mobile || '6356771469');
-  const adminCustomUser = String(mainAdminMember?.memberId || (db.admin as any)?.username || 'admin').trim().toLowerCase();
+  const savedAdminMemberId = String(
+    mainAdminMember?.memberId || (db.admin as any)?.memberId || (db.admin as any)?.username || 'admin'
+  ).trim();
 
-  const isAdminIdentifier =
-    cleanIdLower === 'admin' ||
-    cleanIdLower === adminCustomUser ||
-    cleanIdLower === adminEmail ||
-    (cleanDigits.length === 10 && cleanDigits === adminMobileDigits);
+  // Rule 1: Main Admin must log in ONLY using current saved Member ID.
+  // Immediately reject hardcoded "admin" (if saved ID is changed), admin mobile, email, internal IDs, and previous aliases.
+  const isAdminLoginAttempt = (cleanIdLower === savedAdminMemberId.toLowerCase());
 
-  if (isAdminIdentifier) {
+  if (isAdminLoginAttempt) {
     const linked = resolveLinkedRecords(db, { role: 'MAIN_ADMIN' });
     const authRec = getAuthoritativeRecord(linked) || db.admin || mainAdminMember;
 
@@ -489,7 +487,7 @@ export function authenticateCredential(
 
     const safeAdmin: AuthenticatedUser = {
       id: mainAdminMember?.id || 'admin',
-      memberId: mainAdminMember?.memberId || 'admin',
+      memberId: savedAdminMemberId,
       name: mainAdminMember?.name || 'Main Administrator',
       role: 'MAIN_ADMIN',
       mobile: mainAdminMember?.mobile || db.admin?.mobile || '6356771469',
@@ -506,105 +504,110 @@ export function authenticateCredential(
     };
   }
 
-  // 2. Identity Resolution: Non-Admin Accounts
-  // First search db.salesReps
-  let matchedRep: any = null;
-  if (Array.isArray(db.salesReps)) {
-    matchedRep = db.salesReps.find((r: any) => {
-      if (r.employeeId && String(r.employeeId).trim().toUpperCase() === cleanId.toUpperCase()) return true;
-      if (r.id && (String(r.id).trim().toLowerCase() === cleanIdLower || String(r.id).trim().toLowerCase() === cleanIdLower.replace(/^member-/, ''))) return true;
-      if (r.email && String(r.email).trim().toLowerCase() === cleanIdLower) return true;
-      if (cleanDigits.length === 10 && normalizeMobileDigits(r.mobile) === cleanDigits) return true;
-      return false;
-    });
+  // Rule 2: All Other Staff Login
+  // Staff (non-admin) MUST log in ONLY with their registered 10-digit mobile number!
+  // Reject Employee ID, custom Member ID, email, internal database ID, old mobile number, and any alternative login credentials.
+  if (cleanDigits.length === 10) {
+    let matchedMember = (db.members || []).find((m: any) =>
+      m.role !== 'MAIN_ADMIN' &&
+      normalizeMobileDigits(m.mobile) === cleanDigits
+    );
+
+    let matchedRep = (db.salesReps || []).find((r: any) =>
+      normalizeMobileDigits(r.mobile) === cleanDigits
+    );
+
+    if (matchedMember || matchedRep) {
+      const matchedStaff = matchedMember || matchedRep;
+
+      const linked = resolveLinkedRecords(db, {
+        role: matchedStaff.role,
+        id: matchedStaff.id,
+        memberId: matchedStaff.memberId || matchedStaff.employeeId,
+        mobile: matchedStaff.mobile,
+        email: matchedStaff.email
+      });
+
+      const authRec = getAuthoritativeRecord(linked) || matchedStaff;
+
+      if (!authRec || !authRec.passwordHash || !verifyPassword(cleanPass, authRec.passwordHash)) {
+        return { success: false, error: INVALID_LOGIN_MESSAGE };
+      }
+
+      const isInactive =
+        linked.memberRecord?.status === 'inactive' ||
+        linked.salesRepRecord?.status === 'inactive' ||
+        matchedStaff.status === 'inactive';
+
+      if (isInactive) {
+        return { success: false, error: 'ACCOUNT_INACTIVE' };
+      }
+
+      const effectiveRole =
+        linked.memberRecord?.role ||
+        (linked.salesRepRecord ? 'SALES_REPRESENTATIVE' : 'STAFF');
+
+      const rehashNeeded = needsRehash(authRec.passwordHash);
+      if (rehashNeeded) {
+        applyCredentialUpdate(db, {
+          role: effectiveRole,
+          id: matchedStaff.id,
+          memberId: cleanDigits,
+          mobile: cleanDigits,
+          newPassword: cleanPass
+        });
+      }
+
+      const primaryRecord = linked.memberRecord || linked.salesRepRecord || matchedStaff;
+      const { passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...safeUser } = primaryRecord;
+
+      safeUser.memberId = cleanDigits;
+      safeUser.mobile = cleanDigits;
+
+      if (linked.salesRepRecord && (effectiveRole === 'SALES_REPRESENTATIVE' || effectiveRole === 'SALES_HEAD')) {
+        safeUser.id = linked.salesRepRecord.id;
+        safeUser.employeeId = cleanDigits;
+      }
+
+      return {
+        success: true,
+        role: effectiveRole,
+        user: safeUser,
+        targetRecord: authRec,
+        needsRehash: rehashNeeded
+      };
+    }
   }
 
-  // Next search db.members
-  let matchedMember: any = null;
-  if (Array.isArray(db.members)) {
-    matchedMember = db.members.find((m: any) => {
-      if (m.memberId && String(m.memberId).trim().toLowerCase() === cleanIdLower) return true;
-      if (m.id && (String(m.id).trim().toLowerCase() === cleanIdLower || String(m.id).trim().toLowerCase() === `member-${cleanIdLower}`)) return true;
-      if (m.email && String(m.email).trim().toLowerCase() === cleanIdLower) return true;
-      if (cleanDigits.length === 10 && normalizeMobileDigits(m.mobile) === cleanDigits) return true;
-      return false;
-    });
-  }
-
-  // Next search db.customers
-  let matchedCustomer: any = null;
-  if (!matchedRep && !matchedMember && Array.isArray(db.customers)) {
-    matchedCustomer = db.customers.find((c: any) => {
-      if (c.username && String(c.username).trim().toLowerCase() === cleanIdLower) return true;
-      if (c.id && String(c.id).trim().toLowerCase() === cleanIdLower) return true;
-      if (c.email && String(c.email).trim().toLowerCase() === cleanIdLower) return true;
-      if (cleanDigits.length === 10 && normalizeMobileDigits(c.mobile) === cleanDigits) return true;
-      return false;
-    });
-  }
-
-  const matched = matchedMember || matchedRep || matchedCustomer;
-  if (!matched) {
-    return { success: false, error: INVALID_LOGIN_MESSAGE };
-  }
-
-  // Resolve all linked records for this matched identity
-  const linked = resolveLinkedRecords(db, {
-    role: matched.role,
-    id: matched.id,
-    memberId: matched.memberId || matched.employeeId || matched.username,
-    mobile: matched.mobile,
-    email: matched.email
+  // Customer Login (Preserved separately):
+  // Customers can log in using registered username, email, or 10-digit mobile
+  let matchedCustomer = (db.customers || []).find((c: any) => {
+    if (c.username && String(c.username).trim().toLowerCase() === cleanIdLower) return true;
+    if (c.id && String(c.id).trim().toLowerCase() === cleanIdLower) return true;
+    if (c.email && String(c.email).trim().toLowerCase() === cleanIdLower) return true;
+    if (cleanDigits.length === 10 && normalizeMobileDigits(c.mobile) === cleanDigits) return true;
+    return false;
   });
 
-  const authRec = getAuthoritativeRecord(linked) || matched;
+  if (matchedCustomer) {
+    if (!matchedCustomer.passwordHash || !verifyPassword(cleanPass, matchedCustomer.passwordHash)) {
+      return { success: false, error: INVALID_LOGIN_MESSAGE };
+    }
 
-  // Single authoritative hash check!
-  if (!authRec.passwordHash || !verifyPassword(cleanPass, authRec.passwordHash)) {
-    return { success: false, error: INVALID_LOGIN_MESSAGE };
+    if (matchedCustomer.status === 'inactive') {
+      return { success: false, error: 'ACCOUNT_INACTIVE' };
+    }
+
+    const { passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...safeUser } = matchedCustomer;
+
+    return {
+      success: true,
+      role: 'CUSTOMER',
+      user: safeUser,
+      targetRecord: matchedCustomer,
+      needsRehash: needsRehash(matchedCustomer.passwordHash)
+    };
   }
 
-  // Inactive check
-  const isInactive =
-    linked.memberRecord?.status === 'inactive' ||
-    linked.salesRepRecord?.status === 'inactive' ||
-    linked.customerRecord?.status === 'inactive' ||
-    matched.status === 'inactive';
-
-  if (isInactive) {
-    return { success: false, error: 'ACCOUNT_INACTIVE' };
-  }
-
-  const effectiveRole =
-    linked.memberRecord?.role ||
-    (linked.salesRepRecord ? 'SALES_REPRESENTATIVE' : 'CUSTOMER');
-
-  const rehashNeeded = needsRehash(authRec.passwordHash);
-  if (rehashNeeded) {
-    applyCredentialUpdate(db, {
-      role: effectiveRole,
-      id: matched.id,
-      memberId: matched.memberId || matched.employeeId || matched.username,
-      mobile: matched.mobile,
-      email: matched.email,
-      newPassword: cleanPass
-    });
-  }
-
-  const primaryRecord = linked.memberRecord || linked.salesRepRecord || linked.customerRecord || matched;
-  const { passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...safeUser } = primaryRecord;
-
-  // Ensure sales rep ID matches when logging in
-  if (linked.salesRepRecord && (effectiveRole === 'SALES_REPRESENTATIVE' || effectiveRole === 'SALES_HEAD')) {
-    safeUser.id = linked.salesRepRecord.id;
-    safeUser.employeeId = linked.salesRepRecord.employeeId || safeUser.memberId;
-  }
-
-  return {
-    success: true,
-    role: effectiveRole,
-    user: safeUser,
-    targetRecord: authRec,
-    needsRehash: rehashNeeded
-  };
+  return { success: false, error: INVALID_LOGIN_MESSAGE };
 }
