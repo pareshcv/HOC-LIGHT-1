@@ -1428,12 +1428,51 @@ export function isGlobalAccessLockActive(db: any, now = Date.now()): boolean {
 }
 
 function getSessionFilePath(): string {
-  const dbDir = process.env.HOC_DATA_DIR
-    ? path.resolve(process.env.HOC_DATA_DIR)
-    : process.env.DATA_DIR
-    ? path.resolve(process.env.DATA_DIR)
-    : path.join(process.cwd(), 'data');
-  return path.join(dbDir, 'sessions.json');
+  if (process.env.HOC_DATA_DIR) {
+    const dir = path.resolve(process.env.HOC_DATA_DIR);
+    return path.join(dir, 'sessions.json');
+  }
+  if (process.env.DATA_DIR) {
+    const dir = path.resolve(process.env.DATA_DIR);
+    return path.join(dir, 'sessions.json');
+  }
+
+  const cwd = process.cwd();
+  const candidateDirs: string[] = [];
+
+  if (cwd.includes('hbuilds') || cwd.includes('versions') || cwd.includes('.next') || cwd.includes('dist')) {
+    let curr = cwd;
+    for (let i = 0; i < 6; i++) {
+      curr = path.dirname(curr);
+      candidateDirs.push(path.join(curr, 'data'));
+      candidateDirs.push(path.join(curr, 'persistent_data'));
+      candidateDirs.push(path.join(curr, 'sessions'));
+    }
+  }
+
+  candidateDirs.push(
+    path.join(process.cwd(), 'data'),
+    path.resolve('/var/hoc_data'),
+    path.resolve('/home/hoc_data'),
+    path.resolve('/data'),
+    path.resolve('/tmp/hoc_data')
+  );
+
+  for (const dir of candidateDirs) {
+    try {
+      if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      const testFile = path.join(dir, '.session_write_test');
+      fs.writeFileSync(testFile, 'ok');
+      fs.unlinkSync(testFile);
+      return path.join(dir, 'sessions.json');
+    } catch (e) {
+      // Continue to next candidate directory
+    }
+  }
+
+  return path.join(process.cwd(), 'data', 'sessions.json');
 }
 
 export function saveSessionsToDisk() {
@@ -1536,6 +1575,9 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
 
   let userPayload: any = null;
 
+  if (token && !activeSessions.has(token)) {
+    loadPersistedSessions();
+  }
   if (token && activeSessions.has(token)) {
     userPayload = activeSessions.get(token);
   }
