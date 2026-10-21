@@ -1509,11 +1509,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const navItems = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'overview', label: 'Overview & Target', icon: LayoutDashboard, badge: `${targetProgress}%` },
-    { id: 'inquiries', label: '1. CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
-    { id: 'orders', label: '2. Factory Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
-    { id: 'customers', label: '3. Retailers & Passwords', icon: Users, badge: totalCustomers },
+    { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
+    ...(isSalesHead ? [
+      { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
+      { id: 'team', label: 'Sales Team Overview', icon: Users, badge: undefined as string | undefined },
+      { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
+    ] : [
+      { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
+      { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
+    ]),
     { id: 'notifications', label: 'Notifications', icon: Bell },
-    ...(isSalesHead ? [{ id: 'team', label: 'Sales Team Overview', icon: Users, badge: undefined as string | undefined }] : []),
     { id: 'profile', label: 'Account & Password', icon: Key },
   ];
 
