@@ -140,9 +140,7 @@ export function resolveLinkedRecords(db: any, target: {
     roleUpper === 'MAIN_ADMIN' ||
     cleanId === 'admin' ||
     cleanId === 'member-admin-1' ||
-    cleanMemberId === 'admin' ||
-    (cleanEmail && cleanEmail === String(db.admin?.email || '').trim().toLowerCase()) ||
-    (cleanMobile && cleanMobile.length === 10 && cleanMobile === normalizeMobileDigits(db.admin?.mobile))
+    cleanMemberId === 'admin'
   );
 
   if (isMainAdmin) {
@@ -291,22 +289,39 @@ export function applyCredentialUpdate(db: any, target: {
   email?: string;
   newPassword: string;
 }): { success: boolean; version: number; updatedAt: string } {
+  const roleUpper = String(target.role || '').toUpperCase();
+  const isMainAdminTarget = (
+    roleUpper === 'MAIN_ADMIN' ||
+    target.id === 'admin' ||
+    target.id === 'member-admin-1' ||
+    target.memberId === 'admin'
+  );
+
   const linked = resolveLinkedRecords(db, target);
   const newHash = hashPassword(target.newPassword);
   const encryptedPassword = encryptPasswordForReveal(target.newPassword);
   const now = new Date().toISOString();
 
-  let maxVersion = 0;
-  const records = [linked.adminRecord, linked.memberRecord, linked.salesRepRecord, linked.customerRecord].filter(Boolean);
-
-  if (records.length === 0) {
-    // If target is admin but admin record was empty
-    if (String(target.role || '').toUpperCase() === 'MAIN_ADMIN' || target.id === 'admin') {
+  let records: any[] = [];
+  if (isMainAdminTarget) {
+    records = [linked.adminRecord, linked.memberRecord].filter(Boolean);
+    if (records.length === 0) {
       if (!db.admin) db.admin = {};
       records.push(db.admin);
     }
+  } else {
+    // STRICT ISOLATION: Exclude adminRecord and any record with MAIN_ADMIN role or admin ID
+    records = [linked.memberRecord, linked.salesRepRecord, linked.customerRecord].filter(Boolean);
+    records = records.filter(r =>
+      r !== db.admin &&
+      String(r?.role || '').toUpperCase() !== 'MAIN_ADMIN' &&
+      r?.id !== 'admin' &&
+      r?.id !== 'member-admin-1' &&
+      String(r?.memberId || '').trim().toLowerCase() !== 'admin'
+    );
   }
 
+  let maxVersion = 0;
   for (const rec of records) {
     const nextVer = (Number(rec.passwordVersion) || 0) + 1;
     if (nextVer > maxVersion) maxVersion = nextVer;
