@@ -83,7 +83,7 @@ import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
-import { getOrderStatusDistribution, getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
+import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { SalesHeadTeamOverview } from './SalesHeadTeamOverview';
 
 export interface SalesRepDashboardPageProps {
@@ -359,7 +359,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search' | 'team' | 'company_running_orders'>('overview');
-  const [factoryOrderSubTab, setFactoryOrderSubTab] = useState<'running' | 'completed'>('running');
+  const [factoryOrderSubTab, setFactoryOrderSubTab] = useState<'running' | 'completed' | 'cancelled_rejected'>('running');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -1442,11 +1442,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const filteredOrders = useMemo(() => {
     const list = dueFilteredOrders.filter(ord => {
-      const isCancelled = isOrderCancelled(ord);
-      const isCompleted = isCancelled || ord.orderStatus === 'completed' || ord.factoryStage === 'completed';
-
       // 1. Specific status/stage filter from pie chart or pills
       if (orderStatusFilter !== 'ALL') {
+        const isCancelled = isOrderCancelled(ord);
         if (orderStatusFilter === 'cancelled') {
           if (!isCancelled) return false;
         } else if (orderStatusFilter === 'HOLD') {
@@ -1457,12 +1455,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           if (!statusMatch && !stageMatch) return false;
         }
       } else {
-        // 2. Sub-tab segregation: Running vs Completed
-        if (factoryOrderSubTab === 'running') {
-          if (isCompleted) return false;
-        } else if (factoryOrderSubTab === 'completed') {
-          if (!isCompleted) return false;
-        }
+        // 2. Three Independent Factory Order Tabs classification
+        const tab = classifyFactoryOrderTab(ord);
+        if (tab !== factoryOrderSubTab) return false;
       }
 
       // 3. Search query filter
@@ -3133,16 +3128,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           {/* TAB 3: CUSTOMER ORDERS */}
           {activeTab === 'orders' && (
             <div className="space-y-4">
-              {/* Factory Orders Sub-Tabs: Running Orders vs Completed Orders */}
+              {/* Three Independent Factory Order Tabs: Running, Completed, Cancelled/Rejected */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3 sm:p-4 rounded-2xl border border-slate-200/90 shadow-3xs">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setFactoryOrderSubTab('running');
                       setOrderStatusFilter('ALL');
                     }}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
                       factoryOrderSubTab === 'running'
                         ? 'bg-slate-900 text-amber-400 shadow-sm'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -3152,7 +3147,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
                       factoryOrderSubTab === 'running' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-200 text-slate-700'
                     }`}>
-                      {monthOrders.filter(o => !isOrderCancelled(o) && o.orderStatus !== 'completed' && o.factoryStage !== 'completed').length}
+                      {monthOrders.filter(o => classifyFactoryOrderTab(o) === 'running').length}
                     </span>
                   </button>
 
@@ -3162,7 +3157,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       setFactoryOrderSubTab('completed');
                       setOrderStatusFilter('ALL');
                     }}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
                       factoryOrderSubTab === 'completed'
                         ? 'bg-emerald-800 text-white shadow-sm'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -3172,7 +3167,27 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
                       factoryOrderSubTab === 'completed' ? 'bg-emerald-950 text-emerald-200' : 'bg-slate-200 text-slate-700'
                     }`}>
-                      {monthOrders.filter(o => !isOrderCancelled(o) && (o.orderStatus === 'completed' || o.factoryStage === 'completed')).length}
+                      {monthOrders.filter(o => classifyFactoryOrderTab(o) === 'completed').length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFactoryOrderSubTab('cancelled_rejected');
+                      setOrderStatusFilter('ALL');
+                    }}
+                    className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer ${
+                      factoryOrderSubTab === 'cancelled_rejected'
+                        ? 'bg-rose-800 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    <span>Cancelled / Rejected</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
+                      factoryOrderSubTab === 'cancelled_rejected' ? 'bg-rose-950 text-rose-200' : 'bg-slate-200 text-slate-700'
+                    }`}>
+                      {monthOrders.filter(o => classifyFactoryOrderTab(o) === 'cancelled_rejected').length}
                     </span>
                   </button>
                 </div>
@@ -3180,7 +3195,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <div className="text-xs text-slate-500 font-medium">
                   {factoryOrderSubTab === 'running' 
                     ? 'Active pipeline: confirmed, production, QC, packing & dispatch.' 
-                    : 'Final delivered orders with audit history, billing & photos.'}
+                    : factoryOrderSubTab === 'completed'
+                    ? 'Genuinely completed factory orders with billing & history.'
+                    : 'Terminal cancelled and rejected orders.'}
                 </div>
               </div>
 

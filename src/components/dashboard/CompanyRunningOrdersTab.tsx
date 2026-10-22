@@ -364,8 +364,17 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
                       <td className="py-2.5 px-3 text-slate-800 font-semibold">
                         {m.productName}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-600 text-[11px] max-w-xs truncate">
-                        {m.variants && m.variants.length > 0 ? m.variants.join(', ') : 'Standard'}
+                      <td className="py-2.5 px-3">
+                        <div className="flex flex-wrap items-center gap-1 max-w-xs">
+                          {m.wattage && <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-bold text-[10px] border border-blue-200">{m.wattage}</span>}
+                          {m.cct && <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 font-bold text-[10px] border border-amber-200">{m.cct}</span>}
+                          {m.bodyColor && <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[10px] border border-slate-200">{m.bodyColor}</span>}
+                          {m.supplyType && <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 font-semibold text-[10px] border border-purple-200">{m.supplyType}</span>}
+                          {m.variant && <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-semibold text-[10px] border border-emerald-200">{m.variant}</span>}
+                          {!m.wattage && !m.cct && !m.bodyColor && !m.supplyType && !m.variant && (
+                            <span className="text-slate-400 text-[11px]">Standard</span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-2.5 px-3 text-center">
                         <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-bold font-mono">

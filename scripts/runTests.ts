@@ -716,6 +716,357 @@ const tests: Test[] = [
         await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
       }
     }
+  },
+  {
+    name: 'Security Correction Stage 1: unauthenticated endpoint rejection, role normalization, pre-factory edit authorization, dispatch protection, and wipe restriction',
+    run: async () => {
+      const db: any = {
+        products: [], categories: [], settings: {},
+        customers: [
+          { id: 'c1', username: 'c1', fullName: 'Customer One', shopName: 'Shop One', mobile: '9111111111', status: 'active', assignedSalesRepId: 'rep-1' },
+          { id: 'c2', username: 'c2', fullName: 'Customer Two', shopName: 'Shop Two', mobile: '9222222222', status: 'active', assignedSalesRepId: 'rep-2' }
+        ],
+        salesReps: [
+          { id: 'rep-1', name: 'Rep One', mobile: '9000000001', employeeId: 'SR-1', status: 'active' },
+          { id: 'rep-2', name: 'Rep Two', mobile: '9000000002', employeeId: 'SR-2', status: 'active' }
+        ],
+        members: [
+          { id: 'member-rep-1', memberId: '9000000001', name: 'Rep One', role: 'SALES_REPRESENTATIVE', mobile: '9000000001', status: 'active' },
+          { id: 'member-rep-2', memberId: '9000000002', name: 'Rep Two', role: 'SALES_REPRESENTATIVE', mobile: '9000000002', status: 'active' },
+          { id: 'member-factory-1', memberId: 'factory-1', name: 'Factory Head', role: 'FACTORY_MANAGER', mobile: '9000000003', status: 'active' }
+        ],
+        orders: [
+          { id: 'order-1', masterOrderId: 'ORD-1', customerId: 'c1', salesRepId: 'rep-1', customerName: 'Customer One', customerShopName: 'Shop One', factoryStage: 'new_order', items: [{ id: 'i1', productName: 'Fixture', modelNumber: 'M1', quantity: 10 }] },
+          { id: 'order-2', masterOrderId: 'ORD-2', customerId: 'c2', salesRepId: 'rep-2', customerName: 'Customer Two', customerShopName: 'Shop Two', factoryStage: 'new_order', items: [{ id: 'i2', productName: 'Fixture', modelNumber: 'M2', quantity: 20 }] }
+        ],
+        enquiries: [
+          { id: 'enq-1', customerId: 'c1', salesRepId: 'rep-1', customerName: 'Customer One', customerShopName: 'Shop One', status: 'pending' },
+          { id: 'enq-2', customerId: 'c2', salesRepId: 'rep-2', customerName: 'Customer Two', customerShopName: 'Shop Two', status: 'pending' }
+        ],
+        notifications: [], auditLogs: [], orderRequests: [], materialRequests: [], stockGeneral: [], stockJvRecords: []
+      };
+
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, () => {}));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address() as any;
+      const base = `http://127.0.0.1:${address.port}/api`;
+
+      // Set up test sessions
+      activeSessions.set('token-rep-1', {
+        token: 'token-rep-1', userId: 'rep-1', role: 'SALES_REPRESENTATIVE', name: 'Rep One', identifier: '9000000001', createdAt: Date.now()
+      });
+      activeSessions.set('token-rep-2', {
+        token: 'token-rep-2', userId: 'rep-2', role: 'SALES_REPRESENTATIVE', name: 'Rep Two', identifier: '9000000002', createdAt: Date.now()
+      });
+      activeSessions.set('token-cust-1', {
+        token: 'token-cust-1', userId: 'c1', role: 'CUSTOMER', name: 'Customer One', identifier: 'c1', createdAt: Date.now()
+      });
+      activeSessions.set('token-factory', {
+        token: 'token-factory', userId: 'member-factory-1', role: 'FACTORY_MANAGER', name: 'Factory Head', identifier: 'factory-1', createdAt: Date.now()
+      });
+
+      try {
+        // 1. GET /orders without token returns 401
+        const unauthOrders = await fetch(base + '/orders');
+        assert.equal(unauthOrders.status, 401, 'Unauthenticated GET /orders must be rejected with 401');
+
+        // 2. GET /crm/enquiries with SALES_REPRESENTATIVE role (case normalized) filters to rep-1 enquiries
+        const rep1Enquiries = await fetch(base + '/crm/enquiries', {
+          headers: { Authorization: 'Bearer token-rep-1' }
+        });
+        assert.equal(rep1Enquiries.status, 200);
+        const enqData = await rep1Enquiries.json() as any[];
+        assert.equal(enqData.length, 1);
+        assert.equal(enqData[0].id, 'enq-1');
+
+        // 3. Customer 1 getting enquiries sees only enq-1
+        const cust1Enquiries = await fetch(base + '/crm/enquiries', {
+          headers: { Authorization: 'Bearer token-cust-1' }
+        });
+        assert.equal(cust1Enquiries.status, 200);
+        const custEnqData = await cust1Enquiries.json() as any[];
+        assert.equal(custEnqData.length, 1);
+        assert.equal(custEnqData[0].id, 'enq-1');
+
+        // 4. Pre-factory edit unauthenticated request returns 403 or 401
+        const unauthEdit = await fetch(base + '/orders/order-1/edit-pre-factory', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ customerShopName: 'Hacked Shop' })
+        });
+        assert(unauthEdit.status === 401 || unauthEdit.status === 403, 'Unauthenticated pre-factory order edit must be rejected');
+
+        // 5. Cross-rep edit attempt on pre-factory order (Rep 2 editing Rep 1 order) returns 403
+        const crossEdit = await fetch(base + '/orders/order-1/edit-pre-factory', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-rep-2' },
+          body: JSON.stringify({ customerShopName: 'Rep 2 Hacked' })
+        });
+        assert.equal(crossEdit.status, 403, 'Cross-representative pre-factory order edit must return 403');
+
+        // 6. Authorized Rep 1 editing own pre-factory order succeeds
+        const ownEdit = await fetch(base + '/orders/order-1/edit-pre-factory', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-rep-1' },
+          body: JSON.stringify({ customerShopName: 'Shop One Corrected' })
+        });
+        assert.equal(ownEdit.status, 200, 'Owner pre-factory edit succeeds');
+        assert.equal(db.orders[0].customerShopName, 'Shop One Corrected');
+
+        // 7. Dispatch-done without authorization (Customer or Rep) returns 403
+        const repDispatch = await fetch(base + '/orders/order-1/dispatch-done', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-rep-1' },
+          body: JSON.stringify({ parcelPhotoUrl: 'https://example.test/parcel.jpg', biltyPhotoUrl: 'https://example.test/bilty.jpg' })
+        });
+        assert.equal(repDispatch.status, 403, 'Sales Representative cannot perform factory dispatch');
+
+        // 8. Dispatch-done with Factory Manager succeeds
+        const factoryDispatch = await fetch(base + '/orders/order-1/dispatch-done', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-factory' },
+          body: JSON.stringify({ parcelPhotoUrl: 'https://example.test/parcel.jpg', biltyPhotoUrl: 'https://example.test/bilty.jpg' })
+        });
+        assert.equal(factoryDispatch.status, 200, 'Factory Manager dispatch succeeds');
+
+        // 9. Wipe data / clear-all-orders-enquiries rejected for non-admin
+        const nonAdminWipe = await fetch(base + '/crm/clear-all-orders-enquiries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-rep-1' }
+        });
+        assert.equal(nonAdminWipe.status, 403, 'Non-admin data wipe must be forbidden');
+
+        // 10. Cross-rep dashboard viewing rejected with 403
+        const crossDash = await fetch(base + '/rep/rep-2/dashboard', {
+          headers: { Authorization: 'Bearer token-rep-1' }
+        });
+        assert.equal(crossDash.status, 403, 'Cross-representative dashboard view must be forbidden');
+
+      } finally {
+        activeSessions.delete('token-rep-1');
+        activeSessions.delete('token-rep-2');
+        activeSessions.delete('token-cust-1');
+        activeSessions.delete('token-factory');
+        await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
+      }
+    }
+  },
+  {
+    name: 'Correction Stage 2: Item ID price matching, local delivery dispatch & company running orders spec grouping',
+    run: async () => {
+      const { applyOrderEditsAndAudit } = await import('../server/crmServer');
+
+      // 1. Verify item ID matching in applyOrderEditsAndAudit
+      const testOrder: any = {
+        id: 'ord-stg2',
+        masterOrderId: 'ord-stg2',
+        items: [
+          { id: 'item-101', modelNumber: 'HOC-A', description: 'Item 1', quotedPrice: 1500 },
+          { id: 'item-102', modelNumber: 'HOC-B', description: 'Item 2', quotedPrice: 2500 }
+        ],
+        orderAuditTrail: []
+      };
+
+      // Reorder items in update array (item-102 comes first)
+      applyOrderEditsAndAudit(
+        testOrder,
+        {
+          items: [
+            { id: 'item-102', modelNumber: 'HOC-B', description: 'Item 2' },
+            { id: 'item-101', modelNumber: 'HOC-A', description: 'Item 1' }
+          ]
+        },
+        'Admin Tester',
+        'MAIN_ADMIN'
+      );
+
+      assert.equal(testOrder.items[0].quotedPrice, 2500, 'item-102 must retain its own quotedPrice when reordered');
+      assert.equal(testOrder.items[1].quotedPrice, 1500, 'item-101 must retain its own quotedPrice when reordered');
+
+      // 2. Local Delivery dispatch & Factory stage completion
+      const db: any = {
+        products: [], categories: [], settings: {}, customers: [], members: [
+          { id: 'fact-mem', name: 'Factory User', role: 'FACTORY_MANAGER', status: 'active' },
+          { id: 'admin-mem', name: 'Admin', role: 'MAIN_ADMIN', status: 'active' }
+        ],
+        salesReps: [], orders: [
+          {
+            id: 'ord-local-1', masterOrderId: 'ord-local-1', customerId: 'cust-1',
+            customerName: 'Local Shop', customerShopName: 'Local Shop',
+            salesRepId: 'rep-1', factoryStage: 'packing', orderStatus: 'in_progress',
+            items: [
+              { id: 'item-l1', modelNumber: 'HOC-PRO-10', quantity: 10, wattage: '10W', cct: '3000K', bodyColor: 'White', supplyType: 'Finish' },
+              { id: 'item-l2', modelNumber: 'HOC-PRO-10', quantity: 5, wattage: '20W', cct: '6000K', bodyColor: 'Black', supplyType: 'Finish' }
+            ],
+            factoryPhotos: [], orderAuditTrail: []
+          }
+        ],
+        notifications: [], auditLogs: [], enquiries: [], orderRequests: [], approvalRequests: []
+      };
+
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, () => {}));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const base = 'http://127.0.0.1:' + address.port + '/api';
+
+      activeSessions.set('tok-fact-stg2', {
+        token: 'tok-fact-stg2', userId: 'fact-mem', role: 'FACTORY_MANAGER', name: 'Factory User', createdAt: Date.now()
+      });
+
+      try {
+        // Dispatch local delivery with parcel photo and no bilty
+        const dispatchRes = await fetch(base + '/orders/ord-local-1/dispatch-done', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok-fact-stg2' },
+          body: JSON.stringify({
+            parcelPhotoUrl: 'https://example.test/parcel-local.jpg',
+            isLocalDelivery: true,
+            transporterName: '',
+            lrNumber: ''
+          })
+        });
+        assert.equal(dispatchRes.status, 200, 'Local delivery dispatch without bilty must succeed');
+        const updatedOrder = db.orders[0];
+        assert.equal(updatedOrder.isLocalDelivery, true);
+        assert.equal(updatedOrder.transporterName, '', 'Transporter name must remain empty string when omitted');
+        assert.equal(updatedOrder.lrNumber, '', 'LR number must remain empty string when omitted');
+
+        // Verify company running orders specification grouping
+        // Reset order status to active running state
+        updatedOrder.factoryStage = 'in_production';
+        updatedOrder.orderStatus = 'in_progress';
+
+        activeSessions.set('tok-admin-stg2', {
+          token: 'tok-admin-stg2', userId: 'admin-mem', role: 'MAIN_ADMIN', name: 'Admin', createdAt: Date.now()
+        });
+
+        const runningRes = await fetch(base + '/company-running-orders', {
+          headers: { Authorization: 'Bearer tok-admin-stg2' }
+        });
+        assert.equal(runningRes.status, 200);
+        const runningData = await runningRes.json() as any;
+        assert.equal(runningData.consolidatedModels.length, 2, 'Different specification variants (10W White vs 20W Black) must be separated into 2 distinct entries');
+        const spec10w = runningData.consolidatedModels.find((m: any) => m.wattage === '10W');
+        const spec20w = runningData.consolidatedModels.find((m: any) => m.wattage === '20W');
+        assert(spec10w && spec10w.totalRunningQty === 10);
+        assert(spec20w && spec20w.totalRunningQty === 5);
+
+      } finally {
+        activeSessions.delete('tok-fact-stg2');
+        activeSessions.delete('tok-admin-stg2');
+        await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
+      }
+    }
+  },
+  {
+    name: 'Correction Stage 3: Universal sorting & Three Independent Factory Order classification',
+    run: async () => {
+      const { classifyFactoryOrderTab } = await import('../src/utils/crmOrderStatusUtils');
+      const { sortOrdersUniversally } = await import('../src/utils/orderSortingUtils');
+
+      // 1. Test classifyFactoryOrderTab
+      const runningOrd = { id: 'o1', factoryStage: 'in_production', orderStatus: 'in_progress', items: [{ quantity: 5 }] };
+      const completedOrd = { id: 'o2', factoryStage: 'completed', orderStatus: 'completed', items: [{ quantity: 5 }] };
+      const cancelledOrd = { id: 'o3', orderStatus: 'cancelled', items: [{ quantity: 5 }] };
+      const partialRejectedOrd = {
+        id: 'o4',
+        factoryStage: 'in_production',
+        items: [
+          { id: 'i1', quantity: 2, isRejected: true },
+          { id: 'i2', quantity: 3, isRejected: false }
+        ]
+      };
+
+      assert.equal(classifyFactoryOrderTab(runningOrd), 'running');
+      assert.equal(classifyFactoryOrderTab(completedOrd), 'completed');
+      assert.equal(classifyFactoryOrderTab(cancelledOrd), 'cancelled_rejected');
+      assert.equal(classifyFactoryOrderTab(partialRejectedOrd), 'running', 'Partial item rejection must remain in running orders');
+
+      // 2. Test universal sorting
+      const oA = { id: 'a', createdAt: '2026-01-01T10:00:00Z', customerShopName: 'Zebra Shop', items: [{ quantity: 10 }] };
+      const oB = { id: 'b', createdAt: '2026-01-02T10:00:00Z', customerShopName: 'Apple Shop', items: [{ quantity: 20 }] };
+      
+      const newestSorted = sortOrdersUniversally([oA, oB], 'NEWEST_FIRST');
+      assert.equal(newestSorted[0].id, 'b', 'Newest first should place oB first');
+
+      const partySorted = sortOrdersUniversally([oA, oB], 'PARTY_ASC');
+      assert.equal(partySorted[0].id, 'b', 'Party A-Z should place Apple Shop first');
+    }
+  },
+  {
+    name: 'Correction Stage 4: Push VAPID, Active Sessions MAIN_ADMIN security & notification pagination',
+    run: async () => {
+      const db: any = {
+        products: [], categories: [], settings: {}, customers: [], members: [
+          { id: 'admin-1', name: 'Main Admin', role: 'MAIN_ADMIN', status: 'active' },
+          { id: 'staff-1', name: 'Staff', role: 'PRODUCTION_TEAM', status: 'active' }
+        ],
+        salesReps: [], orders: [], notifications: [
+          { id: 'n1', title: 'Notif 1', message: 'Test 1', recipientRole: 'ALL', createdAt: new Date(Date.now() - 10000).toISOString(), readBy: [], acknowledgedBy: [] },
+          { id: 'n2', title: 'Notif 2', message: 'Test 2', recipientRole: 'ALL', createdAt: new Date(Date.now() - 5000).toISOString(), readBy: [], acknowledgedBy: [] }
+        ],
+        pushSubscriptions: []
+      };
+
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, () => {}));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const base = 'http://127.0.0.1:' + address.port + '/api';
+
+      activeSessions.set('tok-main-admin', {
+        token: 'tok-main-admin', userId: 'admin-1', role: 'MAIN_ADMIN', name: 'Main Admin', createdAt: Date.now()
+      });
+      activeSessions.set('tok-staff', {
+        token: 'tok-staff', userId: 'staff-1', role: 'PRODUCTION_TEAM', name: 'Staff', createdAt: Date.now()
+      });
+
+      try {
+        // 1. VAPID Public Key
+        const vapidRes = await fetch(base + '/push/vapid-public-key');
+        assert.equal(vapidRes.status, 200);
+        const vapidData = await vapidRes.json() as any;
+        assert(vapidData.publicKey);
+
+        // 2. Notification pagination with offset
+        const notifRes = await fetch(base + '/notifications?limit=1&offset=0', {
+          headers: { Authorization: 'Bearer tok-staff' }
+        });
+        assert.equal(notifRes.status, 200);
+        const notifList = await notifRes.json() as any[];
+        assert.equal(notifList.length, 1);
+        assert.equal(notifList[0].id, 'n2', 'Newest first sorting should place n2 first');
+
+        // 3. Active sessions MAIN_ADMIN access control
+        const staffSessionsRes = await fetch(base + '/admin/active-sessions', {
+          headers: { Authorization: 'Bearer tok-staff' }
+        });
+        assert.equal(staffSessionsRes.status, 403, 'Non-MAIN_ADMIN must be forbidden from active sessions monitor');
+
+        const adminSessionsRes = await fetch(base + '/admin/active-sessions', {
+          headers: { Authorization: 'Bearer tok-main-admin' }
+        });
+        assert.equal(adminSessionsRes.status, 200);
+        const adminSessionsData = await adminSessionsRes.json() as any;
+        assert(adminSessionsData.success);
+        assert(adminSessionsData.totalActiveSessions >= 2);
+
+      } finally {
+        activeSessions.delete('tok-main-admin');
+        activeSessions.delete('tok-staff');
+        await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
+      }
+    }
   }
 ];
 

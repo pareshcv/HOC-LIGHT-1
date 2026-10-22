@@ -292,6 +292,17 @@ export const NotificationCenter: React.FC = () => {
   }, []);
 
   // System Push Notifications (Requirement 4)
+  const urlBase64ToUint8Array = (base64String: string) => {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  };
+
   const requestSystemNotifPermission = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       alert('System notifications are not supported on this browser.');
@@ -301,9 +312,30 @@ export const NotificationCenter: React.FC = () => {
       const perm = await Notification.requestPermission();
       if (perm === 'granted') {
         setSystemNotifsEnabled(true);
+        if ('serviceWorker' in navigator) {
+          try {
+            const reg = await navigator.serviceWorker.ready;
+            const res = await fetch('/api/push/vapid-public-key', { headers: authHeaders });
+            const data = await res.json();
+            if (data?.publicKey) {
+              const convertedKey = urlBase64ToUint8Array(data.publicKey);
+              const sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: convertedKey
+              });
+              await fetch('/api/push/subscribe', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', ...authHeaders },
+                body: JSON.stringify({ subscription: sub })
+              });
+            }
+          } catch (e) {
+            console.warn('Web push subscription registration warning:', e);
+          }
+        }
         new Notification('HOC System Notifications Enabled', {
           body: 'You will now receive system notifications for new orders, stage changes, and dispatches.',
-          icon: '/pwa-192x192.png'
+          icon: '/icons/icon-192.png'
         });
       } else {
         setSystemNotifsEnabled(false);
@@ -323,7 +355,7 @@ export const NotificationCenter: React.FC = () => {
         try {
           new Notification(n.title, {
             body: n.message,
-            icon: '/pwa-192x192.png',
+            icon: '/icons/icon-192.png',
             tag: n.id
           });
         } catch {
@@ -385,21 +417,28 @@ export const NotificationCenter: React.FC = () => {
     try {
       const pop = window.open('', 'HOC_Pip_Notifications', 'width=420,height=620,resizable=yes,scrollbars=yes');
       if (pop) {
+        const notifsHtml = notifications.map(n => `
+          <div style="background:#1e293b; border:1px solid #334155; padding:10px; border-radius:8px; margin-bottom:8px;">
+            <div style="font-weight:bold; color:#f59e0b; font-size:12px;">${n.title}</div>
+            <div style="color:#e2e8f0; font-size:11px; margin-top:4px;">${n.message}</div>
+            <div style="color:#94a3b8; font-size:9px; margin-top:6px;">${new Date(n.createdAt).toLocaleString()}</div>
+          </div>
+        `).join('') || '<div style="color:#94a3b8; text-align:center; padding:20px;">No notifications.</div>';
+
         pop.document.write(`
           <!DOCTYPE html>
           <html>
             <head>
               <title>HOC Floating Notification Window</title>
               <meta name="viewport" content="width=device-width, initial-scale=1.0">
-              <script src="https://cdn.tailwindcss.com"></script>
             </head>
-            <body class="bg-slate-950 text-white p-4 font-sans text-xs">
-              <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
-                <h2 class="font-extrabold text-amber-400 text-sm">HOC Live Notification Feed</h2>
-                <span class="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/30">Floating Mode</span>
+            <body style="background:#0f172a; color:#f8fafc; padding:16px; font-family:system-ui,sans-serif; font-size:12px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; padding-bottom:12px; margin-bottom:12px; border-bottom:1px solid #334155;">
+                <h2 style="font-weight:800; color:#fbbf24; font-size:14px; margin:0;">HOC Live Notification Feed</h2>
+                <span style="font-size:10px; background:rgba(245,158,11,0.2); color:#fcd34d; padding:2px 8px; border-radius:9999px; border:1px solid rgba(245,158,11,0.3);">Floating Mode</span>
               </div>
-              <p class="text-slate-400 text-xs mb-4">Live notification updates active. Keep this window floating on desktop while working.</p>
-              <div id="popout-content"></div>
+              <p style="color:#94a3b8; font-size:11px; margin-bottom:12px;">Live synchronized notification feed active.</p>
+              <div id="popout-content">${notifsHtml}</div>
             </body>
           </html>
         `);

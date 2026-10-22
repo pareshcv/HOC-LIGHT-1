@@ -516,7 +516,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     );
   }
 
-  displayedOrders = sortOrdersByUrgency(displayedOrders);
+  displayedOrders = sortOrdersUniversally(displayedOrders, orderSortOption);
 
   return (
     <OperationalDashboardLayout

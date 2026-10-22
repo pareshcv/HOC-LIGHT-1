@@ -163,3 +163,25 @@ export function getOrderStatusDistribution(orders: OrderRecord[]): OrderStatusDi
 
 /** @deprecated Use getOrderStatusPresentation from all order views. */
 export const getCrmOrderStatusPresentation = getOrderStatusPresentation;
+
+export type FactoryOrderTabType = 'running' | 'completed' | 'cancelled_rejected';
+
+export function classifyFactoryOrderTab(ord: OrderRecord | any): FactoryOrderTabType {
+  if (!ord) return 'running';
+  const cancelled = isOrderCancelled(ord);
+  const statusStr = String(ord.orderStatus || ord.status || '').toLowerCase();
+  const fullyRejected = Boolean(
+    statusStr === 'rejected' ||
+    ord.rejectionStatus === 'APPROVED' ||
+    (Array.isArray(ord.items) && ord.items.length > 0 && ord.items.every((it: any) => it.isRejected || it.status === 'rejected' || it.rejected))
+  );
+  if (cancelled || fullyRejected) {
+    return 'cancelled_rejected';
+  }
+  const completed = Boolean(ord.factoryStage === 'completed' || statusStr === 'completed');
+  if (completed) {
+    return 'completed';
+  }
+  return 'running';
+}
+
