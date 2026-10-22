@@ -36,3 +36,15 @@ Branch: `hoc-improvements-2026-10-22`. Base: `4058047b573dcfbfc3ca081ae282ef7156
 - [x] Protected feature branch created from audited commit.
 - [x] Follow-up status mutation now checks authenticated record ownership (admins retain override); verify Sales Head team policy before extending access.
 - [ ] Remaining code fixes and full tests are pending. No build or runtime test has been executed yet.
+
+
+
+## Work Mode follow-up — 2026-10-22 (current status)
+
+- Implementation commit: `0dd6c7074fa9f1fb69a3cfa633bfb5e331dd62d9` on `hoc-improvements-2026-10-22`.
+- Draft PR: https://github.com/pareshcv/HOC-LIGHT-1/pull/59 . Do not merge or deploy.
+- TypeScript, full frontend/backend build, lighting simulator suite and 33 isolated regression groups pass. Node 22 push/PR CI for the implementation commit succeeded.
+- Shared Accounting/Enquiry matrices, stock fact preservation, financial history/PI provenance, CRM owner/team scopes, Customer 360, follow-up history/alerts, monthly targets and Gujarati multipage PDF are implemented. Missing team assignments fail closed; no actual teams were guessed.
+- Complete evidence and all 40 item statuses: `docs/HOC_WORK_MODE_IMPLEMENTATION_REPORT_2026-10-22.md`.
+- NOT MERGE READY: browser/device acceptance, staging MySQL/restart/full workflow, actual push/photo recovery and exhaustive role/document audit remain unverified. Structured approved PI item-rate entry and Admin team-assignment UI remain pending; current approved rates are document-based and assignment has an Admin-only API.
+- Earlier unchecked progress entries describe the historical starting point; this follow-up and the implementation report describe the current verified state. No production data or main branch changes were made.
