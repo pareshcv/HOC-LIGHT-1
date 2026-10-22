@@ -9,7 +9,7 @@ import { PDFDocument } from 'pdf-lib';
 import { activeSessions, applyOrderEditsAndAudit, createCrmRouter } from '../server/crmServer';
 import { canAccessSalesRecord, sessionDisplayName } from '../server/crmScope';
 import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/utils/followupUtils';
-import { getApprovedPi } from '../src/utils/accountingProvenance';
+import { getApprovedPi, getApprovedPiLinePrice } from '../src/utils/accountingProvenance';
 import { parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
@@ -24,6 +24,9 @@ export const developmentTests = [
     const enquiry = renderToStaticMarkup(React.createElement(EnquiryItemTable, { items }));
     const custom = renderToStaticMarkup(React.createElement(EnquiryItemTable, { items: [{ isCustom: true, description: 'Custom linear panel 12W', variant: '12W', quantity: 1 }] }));
     assert.equal((custom.match(/linear panel 12W/g) || []).length, 1);
+    const approved = { verified: true, isCurrentApproved: true, revisionNumber: 1, linePrices: [{ itemId: 'zero', specification: 'Finish LED', unitPrice: 0, quantity: 1, amount: 0 }] };
+    const priced = renderToStaticMarkup(React.createElement(OrderItemMatrixTable, { items, showApprovedPrices: true, approvedPi: approved }));
+    assert(priced.includes('Approved PI Rate')); assert(priced.includes('₹0 / 1'));
     assert(enquiry.includes('₹0')); assert(enquiry.includes('0PCS')); assert.equal((enquiry.match(/<tr/g) || []).length, 2);
   }},
   { name: 'development: date validation, IST boundaries, closed/invalid follow-up filtering', run: () => {
@@ -121,8 +124,21 @@ export const developmentTests = [
       assert.equal(db.stockJvRecords[0].approvedPiReference.id, 'pi-v1');
       const savedJv = JSON.stringify(db.stockJvRecords[0]);
       assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-OTHER' })).status, 409); assert.equal(JSON.stringify(db.stockJvRecords[0]), savedJv);
+      assert.equal((await request('a', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [] })).status, 403);
+      assert.equal((await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [{ itemId: 'unknown', quantity: 2, unitPrice: 90 }] })).status, 400);
+      assert.equal((await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [{ itemId: 'dev-item', quantity: 2, unitPrice: -1 }] })).status, 400);
+      const draftResponse = await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [{ itemId: 'dev-item', quantity: 2, unitPrice: 90, amount: 999 }] }); assert.equal(draftResponse.status, 200);
+      const draft: any = await draftResponse.json(); assert.equal(draft.revision.linePrices[0].amount, 180);
+      assert.equal(getApprovedPi(db.orders[0]).id, 'pi-v1'); assert.equal(getApprovedPiLinePrice(draft.revision, db.orders[0].items[0]), undefined);
+      assert.equal((await request('b', '/orders/dev-order-a/pi/verify', 'POST', {})).status, 403);
+      assert.equal((await request('accounting', '/orders/dev-order-a/pi/verify', 'POST', {})).status, 403);
+      assert.equal((await request('a', '/orders/dev-order-a/pi-decision', 'POST', { decision: 'APPROVE' })).status, 200);
+      assert.equal(getApprovedPiLinePrice(getApprovedPi(db.orders[0]), db.orders[0].items[0]).unitPrice, 90);
+      assert.equal(getApprovedPiLinePrice(getApprovedPi(db.orders[0]), { ...db.orders[0].items[0], modelNumber: 'CHANGED' }), undefined);
+      assert.equal(db.stockJvRecords[0].approvedPiReference.id, 'pi-v1');
+      for (const path of ['/orders', '/orders/dev-order-a']) { const response = await request('factory', path); assert.equal(response.status, 200); const body = JSON.stringify(await response.json()); assert(!body.includes('linePrices')); assert(!body.includes('quotedPrice')); }
       assert.equal((await request('accounting', '/orders/dev-order-a/billing', 'POST', { invoiceNumber: 'DEV-INV', invoiceAmount: 198 })).status, 200);
-      assert.equal(db.orders[0].billingHistory[0].approvedPiReference.id, 'pi-v1');
+      assert.equal(db.orders[0].billingHistory[0].approvedPiReference.id, draft.revision.id);
       assert.equal((await request('a', '/reports/pdf?type=summary&token=ignored')).status, 400);
       assert.equal((await request('a', '/reports/pdf?type=summary')).status, 200);
       const headBefore: any = await (await request('head', '/sales-head/dashboard')).json(); assert.equal(headBefore.orders.length, 0); assert.equal(headBefore.customers.length, 0);

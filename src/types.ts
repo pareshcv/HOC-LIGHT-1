@@ -943,7 +943,7 @@ export interface OrderAuditTrailItem {
 }
 
 export interface StockJvRecord {
-  approvedPiReference?: { id: string; revisionNumber: number; piFileUrl: string; verifiedAt?: string } | null;
+  approvedPiReference?: { id: string; revisionNumber: number; piFileUrl: string; verifiedAt?: string; linePrices?: PiLinePrice[] } | null;
   id: string;
   jvNumber: string;
   orderId: string;
@@ -1052,7 +1052,16 @@ export interface MemberUser {
   lastLogin?: string;
 }
 
+export interface PiLinePrice {
+  itemId: string;
+  specification: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+}
+
 export interface PIRevision {
+  linePrices?: PiLinePrice[];
   id: string;
   revisionNumber: number;
   piFileUrl: string;

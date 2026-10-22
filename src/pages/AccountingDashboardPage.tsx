@@ -1,3 +1,4 @@
+import { PiLinePriceEditor, PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import { getApprovedPi } from '../utils/accountingProvenance';
 import { AccountingCommercialReference } from '../components/dashboard/AccountingCommercialReference';
 import React, { useState, useEffect, useRef } from 'react';
@@ -157,6 +158,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
 
   // Tab 2: Order PI Creation State
   const [selectedOrderForPi, setSelectedOrderForPi] = useState<OrderRecord | null>(null);
+  const [piLinePrices, setPiLinePrices] = useState<Record<string, { quantity: string; unitPrice: string }>>({});
   const [piFileUrl, setPiFileUrl] = useState('');
   const [piFileName, setPiFileName] = useState('');
   const [accountingMessage, setAccountingMessage] = useState('');
@@ -729,6 +731,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           piFileUrl: piFileUrl.trim(),
+          linePrices: Object.entries(piLinePrices).filter(([, value]) => value.quantity !== '' || value.unitPrice !== '').map(([itemId, value]) => ({ itemId, ...value })),
           accountingMessage: accountingMessage.trim(),
           changeReason: piChangeReason.trim() || undefined,
           createdBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
@@ -1168,6 +1171,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
 
                             <button
                               onClick={() => {
+                                setPiLinePrices({});
                                 setSelectedOrderForPi(order);
                                 setPiFileUrl('');
                                 setPiFileName('');
@@ -1527,7 +1531,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setSelectedOrderForPi(order);
+                                    setPiLinePrices({});
+                                setSelectedOrderForPi(order);
                                     setPiFileUrl('');
                                     setPiFileName('');
                                     setAccountingMessage(order.piInstructions || '');
@@ -1930,6 +1935,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                           )}
 
                           <OrderItemMatrixTable
+                            showApprovedPrices approvedPi={getApprovedPi(order)}
                             items={order.items || []}
                             isSkdOrder={(order as any).supplyMode === 'skd' || order.factoryDivision === 'RAW_MATERIAL'}
                             factoryDivision={order.factoryDivision}
@@ -2101,6 +2107,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               />
 
               <form onSubmit={handleCreatePiRevision} className="space-y-4 pt-2 border-t border-slate-100">
+                <PiLinePriceEditor items={selectedOrderForPi.items || []} values={piLinePrices} onChange={setPiLinePrices} />
                 {piSuccessMessage && (
                   <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold">
                     {piSuccessMessage}
@@ -2282,7 +2289,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
 
                   {/* Production Items Matrix View with Unified Scroll-Fix */}
-                  <OrderItemMatrixTable items={billingItems} isSkdOrder={isSkd} factoryDivision={selectedOrderForBilling.factoryDivision} showQuotedPrice showTitleHeader={false} />
+                  <OrderItemMatrixTable showApprovedPrices approvedPi={getApprovedPi(selectedOrderForBilling)} items={billingItems} isSkdOrder={isSkd} factoryDivision={selectedOrderForBilling.factoryDivision} showQuotedPrice showTitleHeader={false} />
                   <AccountingCommercialReference order={selectedOrderForBilling} />
 
                 </div>
@@ -2642,6 +2649,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 </div>
 
                 <OrderItemMatrixTable
+                  showApprovedPrices approvedPi={getApprovedPi(selectedOrderForJvPosting)}
                   items={jvVerifiedItems.map(item => ({ ...(item.rawItem || item), isRejected: item.isRejected }))}
                   factoryDivision={selectedOrderForJvPosting.factoryDivision}
                   showQuotedPrice showTitleHeader={false}
@@ -2983,6 +2991,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   const isSkdModal = inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderType === 'SKD';
                   return (
                     <OrderItemMatrixTable
+                      showApprovedPrices approvedPi={getApprovedPi(inspectingOrder)}
                       items={inspectingOrder.items || []}
                       isSkdOrder={isSkdModal}
                       title="Products Ordered & Detailed Quantity Matrix"

@@ -48,6 +48,8 @@ import { UserAvatar } from '../common/UserAvatar';
 
 export const CrmManagementTab: React.FC = () => {
   const [stats, setStats] = useState<CrmStats | null>(null);
+  const [salesHeads, setSalesHeads] = useState<any[]>([]);
+  const [teamAssignmentMessage, setTeamAssignmentMessage] = useState('');
   const [salesReps, setSalesReps] = useState<SalesRepresentative[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>([]);
@@ -541,13 +543,14 @@ export const CrmManagementTab: React.FC = () => {
         return null;
       };
 
-      const [statsRes, repsRes, custRes, inqRes, ordRes, auditRes] = await Promise.all([
+      const [statsRes, repsRes, custRes, inqRes, ordRes, auditRes, membersRes] = await Promise.all([
         fetch('/api/crm/stats').catch(() => null),
         fetch('/api/sales-reps?all=true').catch(() => null),
         fetch('/api/customers').catch(() => null),
         fetch('/api/crm/enquiries').catch(() => null),
         fetch('/api/orders').catch(() => null),
-        fetch('/api/crm/audit-logs').catch(() => null)
+        fetch('/api/crm/audit-logs').catch(() => null),
+        fetch('/api/members').catch(() => null)
       ]);
 
       if (statsRes) {
@@ -570,6 +573,7 @@ export const CrmManagementTab: React.FC = () => {
         const data = await safeJson(ordRes);
         if (data) setOrders(data);
       }
+      if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
       if (auditRes) {
         const data = await safeJson(auditRes);
         if (data) setAuditLogs(data);
@@ -675,6 +679,15 @@ export const CrmManagementTab: React.FC = () => {
     } catch {
       alert('Network error saving sales representative');
     }
+  };
+
+  const handleAssignSalesHead = async (repId: string, salesHeadId: string) => {
+    try {
+      const response = await fetch('/api/crm/team-assignment', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repId, salesHeadId }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Team assignment failed.');
+      setTeamAssignmentMessage('Team assignment saved.'); void loadAllCrmData();
+    } catch (error: any) { setTeamAssignmentMessage(error.message); }
   };
 
   const handleDeleteRep = async (id: string) => {
@@ -1011,6 +1024,12 @@ export const CrmManagementTab: React.FC = () => {
               <span>Create New Representative</span>
             </button>
           </div>
+
+          <details className="rounded-xl border border-slate-200 bg-white p-3 text-xs"><summary className="cursor-pointer font-bold">Sales Head team assignments</summary>
+            <p className="my-2 text-slate-500">Assign representatives to an active Sales Head. Unassigned representatives are visible only within their own scope and to administrators.</p>
+            {teamAssignmentMessage && <p role="status" className="mb-2 font-semibold">{teamAssignmentMessage}</p>}
+            <div className="grid gap-2 sm:grid-cols-2">{salesReps.map(rep => <label key={rep.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 p-2"><span>{rep.name}</span><select aria-label={`Sales Head for ${rep.name}`} value={rep.salesHeadId || ''} onChange={e => void handleAssignSalesHead(rep.id, e.target.value)} className="max-w-48 rounded border border-slate-300 p-1"><option value="">Unassigned</option>{salesHeads.map(head => <option key={head.id} value={head.id}>{head.name}</option>)}</select></label>)}</div>
+          </details>
 
           <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
             <table className="w-full text-left text-xs min-w-[1320px]">

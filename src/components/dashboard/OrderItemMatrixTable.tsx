@@ -1,3 +1,4 @@
+import { getApprovedPiLinePrice } from '../../utils/accountingProvenance';
 import React from 'react';
 import { calculateItemQuantities } from '../../utils/orderQuantityUtils';
 import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
@@ -15,6 +16,8 @@ export interface OrderItemMatrixTableProps {
   hideMatrixTitle?: boolean;
   showTitleText?: boolean;
   showQuotedPrice?: boolean;
+  showApprovedPrices?: boolean;
+  approvedPi?: any;
   selection?: { checked: boolean[]; onToggle: (index: number) => void; onToggleAll: (checked: boolean) => void };
   quantityResolver?: (item: any, index: number) => ReturnType<typeof calculateItemQuantities>;
 }
@@ -31,6 +34,8 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
   hideMatrixTitle = false,
   showTitleText = true,
   showQuotedPrice = false,
+  showApprovedPrices = false,
+  approvedPi,
   selection,
   quantityResolver
 }) => {
@@ -114,6 +119,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                 <th className="py-2 md:py-3.5 px-2 md:px-3 text-slate-950 font-black">Line / Type</th>
                 <th className="py-2 md:py-3.5 px-2 md:px-3 text-right text-slate-950 font-black">Order Quantity</th>
                 {showQuotedPrice && <th className="py-2 md:py-3.5 px-2 md:px-3 text-right text-indigo-950 font-black bg-indigo-100/70">Quoted Price</th>}
+                {showApprovedPrices && <><th className="px-3 text-right bg-indigo-100">Approved PI Rate{approvedPi ? ` · Rev ${approvedPi.revisionNumber}` : ''}</th><th className="px-3 text-right bg-indigo-100">Approved PI Amount / Qty</th></>}
                 <th className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-100/90">Ready Stock</th>
                 <th className="py-2 md:py-3.5 px-2 md:px-3 text-right text-blue-950 font-black bg-blue-100/90">Actual Produce Quantity</th>
                 <th className="py-2 md:py-3.5 px-2 md:px-3 text-right text-emerald-950 font-black bg-emerald-200/90 border-x border-emerald-300">Total Bill Quantity</th>
@@ -122,7 +128,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
             <tbody className="divide-y divide-slate-100 font-medium">
               {processedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={(showQuotedPrice ? 8 : 7) + (selection ? 1 : 0)} className="py-4 md:py-6 text-center text-slate-400 italic text-xs md:text-base">
+                  <td colSpan={(showQuotedPrice ? 8 : 7) + (selection ? 1 : 0) + (showApprovedPrices ? 2 : 0)} className="py-4 md:py-6 text-center text-slate-400 italic text-xs md:text-base">
                     No order items available.
                   </td>
                 </tr>
@@ -177,6 +183,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                           {it.quotedPrice !== undefined && it.quotedPrice !== null && it.quotedPrice !== '' && Number.isFinite(Number(it.quotedPrice)) ? `₹${it.quotedPrice}` : '—'}
                         </td>
                       )}
+                      {showApprovedPrices && (() => { const price = getApprovedPiLinePrice(approvedPi, it); return <><td className="px-3 text-right bg-indigo-50">{price ? `₹${price.unitPrice}` : 'Not recorded / changed item'}</td><td className="px-3 text-right bg-indigo-50">{price ? `₹${price.amount} / ${price.quantity}` : '—'}</td></>; })()}
                       <td className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-emerald-900 bg-emerald-50/40">
                         {isRej ? '0 pcs' : `${readyQty} pcs`}
                       </td>
@@ -207,6 +214,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                   {totalOrd} pcs
                 </td>
                 {showQuotedPrice && <td className="py-2.5 md:py-4 px-2 md:px-3 text-right text-[9px] md:text-xs font-semibold text-indigo-800 bg-indigo-50/50">Reference only</td>}
+                {showApprovedPrices && <td colSpan={2} className="px-3 text-right text-xs">Verified PI snapshot; excludes unrecorded charges</td>}
                 <td className="py-2.5 md:py-4 px-2 md:px-3 text-right font-mono text-xs md:text-base text-emerald-950 font-black bg-emerald-100/60">
                   {totalReady} pcs
                 </td>

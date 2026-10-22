@@ -1,5 +1,5 @@
-HOC LIGHT isolated verification — 2026-10-22
-Local Node v24.19.0; Node 22 checked independently in GitHub Actions.
+HOC LIGHT final isolated verification — 2026-10-22
+Local Node v24.19.0; target Node 22 CI.
 No production deployment or database connection.
 
 
@@ -25,7 +25,7 @@ HOC Lighting isolated regression suite
   ✓ development: mobile model exclusion, stable item facts and strict approved PI selection
   ✓ development: missing team mapping fails closed and shop name resolves without changing identity
   ✓ development: Gujarati full PDF exports every record across multiple pages
-[SessionStorage] Rehydrated 28 active session(s).
+[SessionStorage] Rehydrated 37 active session(s).
   ✓ development: API role/ownership negatives, reschedule audit, financial references and notification isolation
   ✓ Option B preserves historical stages while supporting optional staff, archive and delivery metadata
   ✓ customer order financial sanitizer redacts nested values without mutating source
@@ -78,24 +78,22 @@ npm warn Unknown env config "http-proxy". This will stop working in the next maj
 
 vite v6.4.5 building for production...
 transforming...
-✓ 2541 modules transformed.
+✓ 2542 modules transformed.
 rendering chunks...
 dist/index.html                     2.86 kB
-dist/assets/index-CBya2IZt.css    202.73 kB
-dist/assets/index-CEbAEEWT.js   3,479.45 kB
+dist/assets/index-DApnTzEE.css    202.82 kB
+dist/assets/index-B7lXYrrt.js   3,485.52 kB
 
 (!) Some chunks are larger than 500 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 10.73s
+✓ built in 9.68s
 
-  dist/server.cjs  876.9kb
+  dist/server.cjs  887.5kb
 
-⚡ Done in 84ms
+⚡ Done in 76ms
 
 
-Browser testing: NOT RUN. Chromium and chromium-headless-shell downloads failed with invalid/truncated ZIP archive errors.
-Gujarati PDF: 120 synthetic rows / 4 pages; first page rendered and inspected.
-
-PDF text extraction: 120 call record IDs; call-119 present.
+Browser testing NOT RUN: Chromium/headless-shell downloads returned invalid/truncated ZIP files.
+Gujarati PDF: 120 records / 4 pages; extracted 120 record IDs including call-119; first page visually inspected.

@@ -12,7 +12,7 @@ Development branch: `hoc-improvements-2026-10-22` · Draft PR: https://github.co
 - Starting development commit: `30b14cdb71500329abe0667fd78edc7772103b23`.
 - Main at start: `4058047b573dcfbfc3ca081ae282ef7156c25215`.
 - Implementation commit: `0dd6c7074fa9f1fb69a3cfa633bfb5e331dd62d9`.
-- આ report સાથે enquiry detail deduplicationનો follow-up અને regression assertion પણ સામેલ છે. તેનો SHA આ fileની GitHub history અને PR commitsમાં મળશે; self-referential SHA reportમાં બનાવટી લખ્યો નથી.
+- આ report સાથે enquiry detail deduplication, Calls/Visits date inputs, explicit PI pricing and Admin team UI follow-ups પણ સામેલ છે. તેનો SHA આ fileની GitHub history અને PR commitsમાં મળશે; self-referential SHA reportમાં બનાવટી લખ્યો નથી.
 - Mainમાં merge, Hostinger deployment, production credentialsનો ઉપયોગ, production database writes અથવા destructive schema migration કર્યા નથી.
 - Private repositoryનું સીધું clone authenticated ન હતું. Connected GitHub toolsથી pinned source મેળવ્યો અને Git objects/expected-head leaseથી development branch update કર્યો. Original tree આધારિત update હોવાથી untouched photos, assets અને files remote પર જળવાયાં છે.
 
@@ -24,6 +24,7 @@ Development branch: `hoc-improvements-2026-10-22` · Draft PR: https://github.co
 - Actual factory roles `FACTORY_MANAGER`, `PRODUCTION_TEAM`, `STORE_KEEPER_WAREHOUSE`ને searchમાં મંજૂરી મળે છે. Anonymous/customer access અટકે છે.
 - Sales registers, search, analytics, targets, reports અને Customer 360 માટે server-side owner/team scope. Rep/member mirrored IDs ઓળખાય છે; display-name similarityથી ownership આપાતી નથી.
 - Prospect conversion અને opportunity mutation પર ownership checks; duplicate prospect conversion અટકે છે.
+- Admin CRMના Sales Representatives tabમાં team-assignment screen ઉમેરેલી છે.
 - `salesHeadId` optional assignment ઉમેર્યું. માત્ર Admin `/crm/team-assignment`થી verified active Sales Headને rep assign કરી શકે છે. Existing assignments મનસ્વી રીતે બનાવ્યાં નથી; unassigned headને અન્ય repsનાં records મળતા નથી.
 - Existing Sales Head overview અને per-rep dashboard accessમાં પણ આ scope લાગુ કર્યું.
 - Operational search responsesમાંથી financial fields redact થાય છે. Accounting JV/billing endpoints અને JV history accounting roles સુધી મર્યાદિત છે.
@@ -43,7 +44,8 @@ Development branch: `hoc-improvements-2026-10-22` · Draft PR: https://github.co
 - New JV અને invoice historyમાં actual approved revision reference snapshot થાય છે. Historical missing PI references `not recorded` રહે છે.
 - Posted JV ફરી post કરતાં 409 મળે છે; અગાઉની posted rows delete કરતી logic દૂર કરી. Checked item totals સાથે client JV totalનું validation થાય છે.
 - Billing correctionsમાં old invoice snapshot અને new history જળવાય છે. Invalid/infinite amounts reject થાય છે.
-- Approved PIના item-wise final rates હાલ uploaded documentમાં છે. **Structured approved rate/amount captureનો સંપૂર્ણ workflow હજી implement થયો નથી.** Quoted ratesને approved rates તરીકે બતાવ્યા નથી.
+- Accounting PI uploadમાં optional explicit line quantity/rate capture, stable item-ID/specification snapshot અને server-calculated line amount છે. Rep approval screen recorded values બતાવે છે; verification પછી જ shared Accounting matrix approved rate/amount બતાવે છે. Draft/unknown/mismatched-spec prices approved તરીકે દેખાતા નથી. Old document-only PI rates automatically backfill કર્યા નથી.
+- Legacy PI verification endpoint પર પણ role/ownership guard ઉમેર્યો; Accounting પોતે sales verification કરી શકતું નથી. Operational list/detail APIs new structured financial fields redact કરે છે.
 
 ### Enquiries, identity and CRM
 
@@ -96,7 +98,7 @@ Vite reports a large-chunk warning. Build exits successfully, but performance op
 |---|---|---|
 | FIX-01 Stock JV duplicated labels | PARTIAL | Shared matrix, checkbox preservation, totals and ledger history tested in isolation; actual screenshot/device comparison pending |
 | FIX-02 Billing duplicated labels | PARTIAL | Shared matrix and billing fields retained; full interactive invoice/PDF-upload flow pending |
-| FIX-03 Accounting prices and PI provenance | PARTIAL | Quoted rate, verified PI/document, invoice amount and new posting references available; structured approved item prices and historical reconciliation remain pending |
+| FIX-03 Accounting prices and PI provenance | PARTIAL | Explicit PI rate capture/verification, quoted/approved/invoiced values and posting snapshots implemented; actual legacy reconciliation and end-to-end browser acceptance pending |
 | FIX-04 Model/edit propagation/history/deep link | PARTIAL | Mobile regex, stable facts and SPA push route fixed; legacy `213` record and all-role live synchronization/photo/history regression not independently verified |
 | FIX-05 Admin Enquiry table | PARTIAL | Shared rows, prices, sticky dual scroll and duplicate suppression implemented; browser layout/actions verification pending |
 | FIX-06 Shop Name First | PARTIAL | Active sessions use Customer Master; enquiry/360 displays shop first; all dashboards/reports historical identities not exhaustively verified |
@@ -152,11 +154,11 @@ PASS below means the stated isolated behavior passed. PARTIAL means implemented/
 
 1. **Browser acceptance:** run real desktop (1366×768) and Android/mobile (~390×844) checks for the six screenshot fixes, form actions, sticky/dual scroll, return navigation, refresh, invalid-session logout and deep links. Browser installation failed in this environment; static rendering is not an equivalent substitute.
 2. **Non-production workflow/persistence:** use a staging/sanitized database; record stock/JV/PI/invoice/history counts before and after edits, restart and redeploy. Run one finished, one SKD, one partial/rejected and one already-posted/invoiced order from entry to dispatch. Assert no ledger/history reset and verify uploaded files persist. No production data should be used for destructive experiments.
-3. **Financial scope completion:** define and implement explicit Accounting entry + representative verification of structured PI item rates if item-wise approved prices must be shown directly in matrices. Existing documents do not contain an authoritative structured price contract. Historical JV/invoice references must be reconciled from evidence rather than guessed. Existing guard prevents replacing a posted JV; any future correction workflow must preserve original entries.
-4. **Real team setup:** establish Sales Head assignments from the actual business team. Admin-only API: `PUT /api/crm/team-assignment` with `{ "repId": "<existing rep>", "salesHeadId": "<active head member id>" }`. Empty head clears assignment. A full Admin assignment UI remains pending. Missing assignment deliberately grants no cross-rep access.
+3. **Financial acceptance and historical reconciliation:** explicit Accounting entry and representative verification of PI line prices are implemented, with API/SSR assertions. Verify actual uploaded documents against entered rates in staging, including taxes/freight/rounding and changed specifications. Old PI records without item IDs or structured prices remain document-only. Historical JV/invoice references must be reconciled from evidence rather than guessed. Existing guard prevents replacing a posted JV; any future correction workflow must preserve original entries.
+4. **Real team setup:** establish Sales Head assignments from the actual business team. Admin-only API: `PUT /api/crm/team-assignment` with `{ "repId": "<existing rep>", "salesHeadId": "<active head member id>" }`. Empty head clears assignment. An Admin assignment UI is available under CRM → Sales Representatives → Sales Head team assignments; its browser acceptance is pending. Missing assignment deliberately grants no cross-rep access.
 5. **Complete security sign-off:** review every legacy API, document URL and upload/photo permission against actual roles. This change fixes the identified paths; it does not claim a comprehensive penetration/security certification.
 6. **Android/photo verification:** use a real device and representative historical upload samples. No actual push delivery or recovery test was performed here.
-7. **CI:** Implementation commit `0dd6c707` passed Node 22 push and PR runs: https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833062503 and https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833072335 . The enquiry deduplication/report follow-up also passed Node 22 PR CI run 39833610775. The final small Calls/Visits date-input follow-up requires its latest-head CI result.
+7. **CI:** Implementation commit `0dd6c707` passed Node 22 push and PR runs: https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833062503 and https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833072335 . The enquiry deduplication/report follow-up also passed Node 22 PR CI run 39833610775. The Calls/Visits date-input follow-up is followed by explicit PI pricing/team UI completion; inspect latest-head CI for the final feature commit.
 
 ## 7. Release decision
 

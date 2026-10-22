@@ -272,7 +272,9 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
   const handleUpdateTarget = async (id: string, current: number | null) => {
     try {
-      const monthlyTarget = Number(targetDrafts[id] ?? current);
+      const rawTarget = targetDrafts[id] ?? current;
+      if (rawTarget === null || rawTarget === undefined || rawTarget === '') throw new Error('Enter a target before saving.');
+      const monthlyTarget = Number(rawTarget);
       if (!Number.isFinite(monthlyTarget) || monthlyTarget < 0) throw new Error('Enter a valid target.');
       const token = localStorage.getItem('hoc_member_token') || '';
       const response = await fetch('/api/crm/targets', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ repId: id, month: analyticsMonth, monthlyTarget }) });

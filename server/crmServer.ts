@@ -1,3 +1,4 @@
+import { formatUniversalItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from './crmReportPdf';
 import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
 import { indianDateKey, isValidFollowupDate } from '../src/utils/followupUtils';
@@ -2218,6 +2219,7 @@ export function createCrmRouter(
       const member = findMemberForSalesRep(db, r);
       return ({
         id: r.id,
+        salesHeadId: r.salesHeadId,
         name: member?.name || r.name,
         employeeId: member?.memberId || r.employeeId,
         mobile: member?.mobile || r.mobile,
@@ -6317,6 +6319,8 @@ export function createCrmRouter(
       filtered = filtered.filter(o => !o.archivedAt);
     }
 
+    if (authRole === 'SALES_HEAD') filtered = filtered.filter(o => canAccessSalesRecord(db, authUser, o, ['salesRepId']));
+
     if (salesRepId) {
       const rep = db.salesReps.find(r => r.id === salesRepId);
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
@@ -6354,7 +6358,7 @@ export function createCrmRouter(
       });
       return res.json(sanitized);
     }
-    return res.json(filtered);
+    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole) ? filtered.map(sanitizeCustomerOrderNestedFinancials) : filtered);
   });
 
   router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
@@ -6543,6 +6547,8 @@ export function createCrmRouter(
         : safeOrder);
     }
 
+    if (authRole === 'SALES_HEAD' && !canAccessSalesRecord(db, authUser, order, ['salesRepId'])) return res.status(404).json({ error: 'Order not found.' });
+
     if (authRole === 'SALES_REPRESENTATIVE') {
       const rep = db.salesReps.find((r: any) => r.id === authUser.userId || (authUser.identifier && (r.id === authUser.identifier || r.employeeId === authUser.identifier || r.mobile === authUser.identifier)));
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
@@ -6556,7 +6562,7 @@ export function createCrmRouter(
       }
     }
 
-    return res.json(order);
+    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole) ? sanitizeCustomerOrderNestedFinancials(order) : order);
   });
 
   // Update Order Status
@@ -6722,7 +6728,7 @@ export function createCrmRouter(
   // ==========================================
   // ENTERPRISE WORKFLOW: ACCOUNTING PI CREATION & REVISIONS
   // ==========================================
-  router.post('/orders/:id/pi', (req: Request, res: Response) => {
+  router.post('/orders/:id/pi', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { piFileUrl, accountingMessage, changeReason, createdBy } = req.body;
@@ -6736,14 +6742,30 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
+    const linePrices: any[] = [];
+    if (req.body.linePrices !== undefined) {
+      if (!Array.isArray(req.body.linePrices)) return res.status(400).json({ error: 'PI line prices must be an array.' });
+      const seen = new Set<string>();
+      for (const entry of req.body.linePrices) {
+        const item = order.items?.find(i => i.id && String(i.id) === String(entry?.itemId));
+        if (!item || item.isRejected || item.rejected || item.status === 'rejected' || seen.has(String(item.id))) return res.status(400).json({ error: 'Each PI line must identify one valid active order item.' });
+        if (entry.unitPrice === '' || entry.quantity === '' || entry.unitPrice === null || entry.quantity === null || !Number.isFinite(Number(entry.unitPrice)) || !Number.isFinite(Number(entry.quantity)) || Number(entry.unitPrice) < 0 || Number(entry.quantity) <= 0) return res.status(400).json({ error: 'Enter an explicit non-negative PI unit rate and positive PI quantity.' });
+        const amount = Math.round(Number(entry.unitPrice) * Number(entry.quantity) * 100) / 100;
+        if (!Number.isFinite(amount)) return res.status(400).json({ error: 'Invalid PI line amount.' });
+        seen.add(String(item.id));
+        linePrices.push({ itemId: String(item.id), specification: formatUniversalItemLine(item, { includeQuantity: false }), quantity: Number(entry.quantity), unitPrice: Number(entry.unitPrice), amount });
+      }
+    }
+
     if (!order.piRevisions) order.piRevisions = [];
 
     const newRevision: PIRevision = {
+      linePrices,
       id: `pi-rev-${Date.now()}-${order.piRevisions.length + 1}`,
       revisionNumber: order.piRevisions.length + 1,
       piFileUrl,
       accountingMessage: String(accountingMessage || '').trim(),
-      createdBy: createdBy || 'Accounting Department',
+      createdBy: (req as any).user?.name || 'Accounting Department',
       createdAt: new Date().toISOString(),
       verified: false,
       isCurrentApproved: false,
@@ -6806,7 +6828,7 @@ export function createCrmRouter(
     if (!actingUser || !['SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'].includes(actingRole)) {
       return res.status(403).json({ error: 'Only the assigned Sales Representative or an administrator can approve this PI.' });
     }
-    if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actingRole) && order.salesRepId && String(order.salesRepId) !== String(actingUser.userId)) {
+    if (!canAccessSalesRecord(db, actingUser, order, ['salesRepId'])) {
       return res.status(403).json({ error: 'This order is assigned to a different Sales Representative.' });
     }
 
@@ -6895,7 +6917,7 @@ export function createCrmRouter(
   });
 
   // Sales Representative PI Verification (Backward compatible)
-  router.post('/orders/:id/pi/verify', (req: Request, res: Response) => {
+  router.post('/orders/:id/pi/verify', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { verifiedBy } = req.body;
@@ -6905,9 +6927,10 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Order or PI record not found.' });
     }
 
+    if (!canAccessSalesRecord(db, (req as any).user, order, ['salesRepId'])) return res.status(403).json({ error: 'Order is outside your sales scope.' });
     const latestRev = order.piRevisions[order.piRevisions.length - 1];
     latestRev.verified = true;
-    latestRev.verifiedBy = verifiedBy || order.salesRepName || 'Sales Representative';
+    latestRev.verifiedBy = (req as any).user?.name || order.salesRepName || 'Sales Representative';
     latestRev.verifiedAt = new Date().toISOString();
     latestRev.isCurrentApproved = true;
     // Legacy verification route cannot grant customer access; the explicit
