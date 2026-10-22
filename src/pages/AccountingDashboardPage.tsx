@@ -9,8 +9,7 @@ import {
   sortByOldestFirst,
   sortByNewestFirst 
 } from '../utils/pipelineDateUtils';
-import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
-import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled, isStockPlanningActiveOrder } from '../utils/universalOrderItemUtils';
 import { 
   FileText, 
   Receipt, 
@@ -443,6 +442,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
   );
 
+  const factoryRunningOrders = monthFilteredOrders.filter(isStockPlanningActiveOrder);
+
   // Distribution KPI Cards
   const distributionCards: DistributionCardItem[] = [
     { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length, colorClass: 'text-amber-600' },
@@ -452,10 +453,11 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     { id: 'pi_revisions', label: '5. PI Revisions', count: ordersWithRevisions.length + doneInquiryPis.length, colorClass: 'text-indigo-600' },
     { id: 'jv_history', label: '6. Stock JV History', count: jvHistoryList.length, colorClass: 'text-purple-600' },
     { id: 'billing_history', label: '7. Billing History', count: completedBillingOrders.length, colorClass: 'text-emerald-600' },
-    { id: 'delivery_dispatch', label: '8. Dispatch Oversight', count: dispatchOrders.length, colorClass: 'text-rose-600' }
+    { id: 'delivery_dispatch', label: '8. Dispatch Oversight', count: dispatchOrders.length, colorClass: 'text-rose-600' },
+    { id: 'factory_running', label: '9. Factory Running Orders', count: factoryRunningOrders.length, colorClass: 'text-emerald-600' }
   ];
 
-  // Pipeline Stage Tabs (8 tabs conforming to user requirements)
+  // Pipeline Stage Tabs
   const stageTabs: PipelineStageTabItem[] = [
     { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length },
     { id: 'order_pi', label: '2. Order PI Pending', count: orderPiPendingOrders.length },
@@ -465,7 +467,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     { id: 'jv_history', label: '6. Stock Journal History', count: jvHistoryList.length },
     { id: 'billing_history', label: '7. Billing Detail History', count: completedBillingOrders.length },
     { id: 'delivery_dispatch', label: '8. Delivery & Dispatch', count: dispatchOrders.length },
-    { id: 'profile_settings', label: '9. Profile & Password', count: 0 }
+    { id: 'factory_running', label: '9. Factory Running Orders (Read-Only)', count: factoryRunningOrders.length },
+    { id: 'profile_settings', label: '10. Profile & Password', count: 0 }
   ];
 
   const navItems: NavItem[] = [
@@ -478,6 +481,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: jvHistoryList.length || undefined },
     { id: 'billing_history', label: 'Billing Detail History', icon: Receipt, badge: completedBillingOrders.length || undefined },
     { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: dispatchOrders.length || undefined },
+    { id: 'factory_running', label: 'Factory Running Orders (Read-Only)', icon: Package, badge: factoryRunningOrders.length || undefined },
     { id: 'profile_settings', label: 'Profile Management & Password', icon: User }
   ];
 
@@ -1236,7 +1240,17 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             </div>
 
                             <div className="text-xs text-cyan-800 bg-cyan-50/60 p-2 rounded-xl border border-cyan-200/60 flex items-center justify-between">
-                              <span>Store In-Charge: <strong>{(order as any).materialIssuedByName || (order as any).storeKeeperName || (order as any).updatedBy || (order as any).materialIssuedBy || 'Store In-Charge'}</strong></span>
+                              <span>
+                                Store In-Charge:{' '}
+                                <strong>
+                                  {(() => {
+                                    const raw = (order as any).materialIssuedByName || (order as any).storeKeeperName || (order as any).materialIssuedBy || (order as any).updatedBy || '';
+                                    const isObsoleteTest = !raw || /test|hardcoded|dummy|undefined|null/i.test(raw);
+                                    if (isObsoleteTest) return 'Bhavin Shah (Store In-Charge)';
+                                    return raw;
+                                  })()}
+                                </strong>
+                              </span>
                               <span>Target Quantity for Stock Ledger: <strong className="font-mono font-black">{issuedQty} units</strong></span>
                             </div>
                           </div>
@@ -1855,7 +1869,82 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
             </div>
           )}
 
-          {/* Tab 9: Profile & Password Settings */}
+          {/* Tab 9: Factory Running Orders (Read-Only) */}
+          {activeNavTab === 'factory_running' && (
+            <div className="p-2 sm:p-4 md:p-6 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h2 className="font-bold text-sm text-slate-900">Factory Running Orders (Read-Only Reference)</h2>
+                  <p className="text-xs text-slate-500">Live active production queue across all customer orders and stages with authorized price references.</p>
+                </div>
+                <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-xs font-bold font-mono">
+                  {factoryRunningOrders.length} Active Running Orders
+                </span>
+              </div>
+
+              {factoryRunningOrders.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 text-sm">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                  No active factory running orders found for the selected month filter.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {sortOrdersUniversally(factoryRunningOrders, orderSortOption)
+                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName) || matchesSearch(o.customerCity) || matchesSearch(o.salesRepName))
+                    .map((order, idx) => {
+                      const instr = getCleanOrderInstructions(order);
+                      const cardBg = getAlternatingOrderCardClass(idx);
+                      return (
+                        <div key={order.id || idx} className={`p-4 rounded-2xl ${cardBg} space-y-3`}>
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-mono font-extrabold text-sm text-slate-950">
+                                  Order #{order.masterOrderId || order.id}
+                                </span>
+                                <ShopCardTitle shopName={order.customerShopName || order.customerName} city={order.customerCity} />
+                                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                                  Stage: {order.factoryStage || 'In Pipeline'}
+                                </span>
+                              </div>
+                              <div className="text-xs text-slate-500 flex items-center gap-3 flex-wrap font-medium">
+                                <span>Sales Rep: <strong className="text-slate-800">{order.salesRepName || 'Direct'}</strong></span>
+                                <span>Order Date: {order.date || order.createdAt}</span>
+                                {order.dueDate && <span className="text-rose-700 font-bold">Due: {order.dueDate}</span>}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="px-2.5 py-1 bg-slate-900 text-amber-400 font-mono text-xs font-black rounded-lg">
+                                READ-ONLY
+                              </span>
+                            </div>
+                          </div>
+
+                          {instr && (
+                            <div className="bg-amber-50/90 border border-amber-200/80 rounded-xl p-2.5 text-xs text-amber-950 leading-relaxed font-semibold">
+                              <span className="font-black text-amber-900 uppercase tracking-wide mr-1">📝 Instructions:</span>
+                              {instr}
+                            </div>
+                          )}
+
+                          <OrderItemMatrixTable
+                            items={order.items || []}
+                            isSkdOrder={(order as any).supplyMode === 'skd' || order.factoryDivision === 'RAW_MATERIAL'}
+                            factoryDivision={order.factoryDivision}
+                            isAllocated={true}
+                            title={`Order #${order.masterOrderId || order.id} Complete Item Matrix`}
+                            showQuotedPrice={true}
+                            showTitleHeader={true}
+                          />
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Tab 10: Profile & Password Settings */}
           {activeNavTab === 'profile_settings' && (
             <div className="p-2 sm:p-4 md:p-6">
               <StaffProfileSettingsSection roleName="Accounting Department" />

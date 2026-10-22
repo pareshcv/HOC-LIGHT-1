@@ -40,7 +40,7 @@ import {
 import { EnquiryReminderModal } from '../EnquiryReminderModal';
 import { sortByOldestFirst, sortByNewestFirst, getItemTimestamp } from '../../utils/pipelineDateUtils';
 import { sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
-import { getOrderStatusDistribution, getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
+import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../../utils/crmOrderStatusUtils';
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
@@ -134,8 +134,24 @@ export const CrmManagementTab: React.FC = () => {
     }
   };
 
-  // Active Sub-tab
-  const [subTab, setSubTab] = useState<'reps' | 'customers' | 'inquiries' | 'orders' | 'audit' | 'sessions'>('reps');
+  // Active Sub-tab with sessionStorage persistence for exact return navigation
+  const [subTab, setSubTab] = useState<'reps' | 'customers' | 'inquiries' | 'orders' | 'audit' | 'sessions'>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = sessionStorage.getItem('hoc_crm_subtab');
+        if (saved && ['reps', 'customers', 'inquiries', 'orders', 'audit', 'sessions'].includes(saved)) {
+          return saved as any;
+        }
+      } catch {}
+    }
+    return 'reps';
+  });
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem('hoc_crm_subtab', subTab);
+    } catch {}
+  }, [subTab]);
 
   // Follow-up Alarm & Reminder Modal State
   const [reminderInquiry, setReminderInquiry] = useState<EnquiryRecord | null>(null);
@@ -348,13 +364,19 @@ export const CrmManagementTab: React.FC = () => {
     }
   };
 
-  // Order Filters, Sorting & Search State
+  // Order Filters, Sorting, Tabs & Search State
+  const [factoryOrderTab, setFactoryOrderTab] = useState<'running' | 'completed' | 'cancelled_rejected'>('running');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [orderRepFilter, setOrderRepFilter] = useState('ALL');
   const [orderCustomerFilter, setOrderCustomerFilter] = useState('ALL');
   const [orderStatusFilter, setOrderStatusFilter] = useState('ALL');
   const [orderSortBy, setOrderSortBy] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [selectedInquiryForMatrix, setSelectedInquiryForMatrix] = useState<EnquiryRecord | null>(null);
+
+  // Compute tab counts
+  const runningOrders = React.useMemo(() => orders.filter(o => classifyFactoryOrderTab(o) === 'running'), [orders]);
+  const completedOrders = React.useMemo(() => orders.filter(o => classifyFactoryOrderTab(o) === 'completed'), [orders]);
+  const cancelledOrders = React.useMemo(() => orders.filter(o => classifyFactoryOrderTab(o) === 'cancelled_rejected'), [orders]);
 
   // Extract unique customer/party list from orders
   const uniqueOrderCustomers = React.useMemo(() => {
@@ -389,11 +411,15 @@ export const CrmManagementTab: React.FC = () => {
     return Array.from(repMap.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [orders]);
 
-  const orderStatusDistributionData = React.useMemo(() => getOrderStatusDistribution(orders), [orders]);
+  // Pie Chart: Show ONLY Running Orders status distribution
+  const orderStatusDistributionData = React.useMemo(() => getOrderStatusDistribution(runningOrders), [runningOrders]);
 
   // Compute Filtered and Sorted Orders List
   const filteredOrders = React.useMemo(() => {
     return sortOrdersUniversally(orders.filter(ord => {
+      // 0. Filter by Customer Orders 3 Tabs (Running / Completed / Cancelled)
+      if (classifyFactoryOrderTab(ord) !== factoryOrderTab) return false;
+
       // 1. Search Query Filter (Order ID, Inquiry ID, Customer Shop, Customer Name, Mobile, Rep Name)
       if (orderSearchQuery.trim()) {
         const q = orderSearchQuery.toLowerCase().trim();
@@ -445,7 +471,7 @@ export const CrmManagementTab: React.FC = () => {
 
       return true;
     }), orderSortBy);
-  }, [orders, orderSearchQuery, orderRepFilter, orderCustomerFilter, orderStatusFilter, orderSortBy]);
+  }, [orders, factoryOrderTab, orderSearchQuery, orderRepFilter, orderCustomerFilter, orderStatusFilter, orderSortBy]);
 
   const hasActiveOrderFilters = orderSearchQuery.trim() !== '' || orderRepFilter !== 'ALL' || orderCustomerFilter !== 'ALL' || orderStatusFilter !== 'ALL' || orderSortBy !== 'NEWEST_FIRST';
 
@@ -1366,16 +1392,27 @@ export const CrmManagementTab: React.FC = () => {
                 ) : (
                   inquiries.slice().sort(sortByNewestFirst).map((inq) => {
                     const customerMatch = customers.find(c => (c.mobile && (c.mobile === inq.phone || c.mobile === inq.customerMobile)) || (inq.customerId && c.id === inq.customerId));
-                    const shopDisplayName = inq.shopName || inq.customerShopName || customerMatch?.shopName;
+                    const shopDisplayName = inq.customerShopName || inq.shopName || customerMatch?.shopName || inq.companyName;
+                    const contactName = inq.customerName || inq.visitorName || customerMatch?.fullName;
+                    const showContact = contactName && contactName.trim().toLowerCase() !== (shopDisplayName || '').trim().toLowerCase();
+                    const creatorName = inq.createdByName;
 
                     return (
                       <tr key={inq.id} className="hover:bg-slate-50/60 transition-colors">
                         <td className="p-3.5 min-w-[320px]">
                           <div className="min-w-0">
-                            {shopDisplayName ? (
-                              <div className="font-bold text-slate-900 text-sm whitespace-nowrap">{shopDisplayName}</div>
-                            ) : (
-                              <div className="text-xs font-semibold text-slate-700 whitespace-nowrap">{inq.name || inq.phone || inq.customerMobile || 'Customer Shop'}</div>
+                            <div className="font-bold text-slate-900 text-sm whitespace-nowrap">
+                              {shopDisplayName || contactName || 'B2B Client'}
+                            </div>
+                            {showContact && (
+                              <div className="text-[11px] text-slate-500 whitespace-nowrap">
+                                Contact: {contactName}
+                              </div>
+                            )}
+                            {creatorName && (
+                              <div className="text-[10px] text-amber-800 font-semibold whitespace-nowrap">
+                                Created by: {creatorName}
+                              </div>
                             )}
                           </div>
                         </td>
@@ -1518,8 +1555,62 @@ export const CrmManagementTab: React.FC = () => {
       {/* 4. ORDERS MODULE */}
       {subTab === 'orders' && (
         <div className="space-y-3">
-          {/* Recharts Pie Chart - Order Status Distribution */}
-          {orderStatusDistributionData.length > 0 && (
+          {/* Admin Customer Orders 3 Tabs (Running / Completed / Cancelled) */}
+          <div className="flex items-center gap-1.5 p-1 bg-slate-200/70 rounded-2xl border border-slate-300/80 overflow-x-auto scrollbar-thin">
+            <button
+              type="button"
+              onClick={() => { setFactoryOrderTab('running'); setOrderStatusFilter('ALL'); }}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+                factoryOrderTab === 'running'
+                  ? 'bg-slate-900 text-amber-400 font-black shadow-sm'
+                  : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'
+              }`}
+            >
+              <span>Running Orders</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                factoryOrderTab === 'running' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-700'
+              }`}>
+                {runningOrders.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setFactoryOrderTab('completed'); setOrderStatusFilter('ALL'); }}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+                factoryOrderTab === 'completed'
+                  ? 'bg-slate-900 text-emerald-400 font-black shadow-sm'
+                  : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'
+              }`}
+            >
+              <span>Completed Orders</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                factoryOrderTab === 'completed' ? 'bg-emerald-400/20 text-emerald-300' : 'bg-slate-100 text-slate-700'
+              }`}>
+                {completedOrders.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => { setFactoryOrderTab('cancelled_rejected'); setOrderStatusFilter('ALL'); }}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+                factoryOrderTab === 'cancelled_rejected'
+                  ? 'bg-slate-900 text-rose-400 font-black shadow-sm'
+                  : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200/80'
+              }`}
+            >
+              <span>Cancelled / Rejected</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                factoryOrderTab === 'cancelled_rejected' ? 'bg-rose-400/20 text-rose-300' : 'bg-slate-100 text-slate-700'
+              }`}>
+                {cancelledOrders.length}
+              </span>
+            </button>
+          </div>
+
+          {/* Recharts Pie Chart - Order Status Distribution (Shown for Running Orders) */}
+          {factoryOrderTab === 'running' && orderStatusDistributionData.length > 0 && (
             <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="font-black text-sm sm:text-base text-slate-900 flex items-center gap-2">
@@ -2816,7 +2907,10 @@ export const CrmManagementTab: React.FC = () => {
                       {displayedInquiries.map((inq) => {
                         const inqStage = STAGES.find(s => s.id === (inq.status || 'pending'));
                         const inqMobile = inq.customerMobile || inq.customerPhone || inq.visitorPhone || inq.phone || (inq as any).mobile;
-                        const inqShop = inq.customerShopName || inq.shopName || inq.companyName || inq.customerName || inq.visitorName || inq.name || 'Unnamed Client';
+                        const inqShop = inq.customerShopName || inq.shopName || inq.companyName || 'Trade Buyer Shop';
+                        const inqContact = inq.customerName || inq.visitorName || inq.name;
+                        const showContact = inqContact && inqContact.trim().toLowerCase() !== inqShop.trim().toLowerCase();
+                        const inqCreator = inq.createdByName;
                         const inqCity = inq.city || rep.city;
                         const rawModel = inq.modelNumber || inq.productModel || inq.productName || 'Standard Inquiry';
                         const quoted = (inq as any).quotedAmount || (inq as any).quotePrice;
@@ -2832,6 +2926,16 @@ export const CrmManagementTab: React.FC = () => {
                                 <span className="font-extrabold text-xs sm:text-sm text-slate-900">
                                   {inqShop}
                                 </span>
+                                {showContact && (
+                                  <span className="text-[10px] font-semibold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">
+                                    Contact: {inqContact}
+                                  </span>
+                                )}
+                                {inqCreator && (
+                                  <span className="text-[10px] font-bold text-amber-900 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
+                                    Creator: {inqCreator}
+                                  </span>
+                                )}
                                 <span className="text-[10px] font-semibold bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded flex items-center gap-0.5">
                                   <MapPin className="w-2.5 h-2.5 text-slate-400" />
                                   {inqCity}

@@ -200,11 +200,16 @@ export const AdminEnquiriesPage: React.FC = () => {
               <div className="space-y-1.5 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-bold text-slate-900">
-                    {enq.customerName || 'Anonymous Visitor'}
+                    {enq.customerShopName || enq.shopName || enq.companyName || enq.customerName || enq.createdByName || 'B2B Client'}
                   </span>
-                  {enq.companyName && (
+                  {enq.customerName && (enq.customerShopName || enq.shopName || enq.companyName) && enq.customerName.toLowerCase() !== (enq.customerShopName || enq.shopName || enq.companyName)?.toLowerCase() && (
                     <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold">
-                      {enq.companyName}
+                      Contact: {enq.customerName}
+                    </span>
+                  )}
+                  {enq.createdByName && (
+                    <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-bold">
+                      Created by: {enq.createdByName}
                     </span>
                   )}
                   {enq.city && (
@@ -220,17 +225,22 @@ export const AdminEnquiriesPage: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="text-xs font-medium text-slate-700 flex flex-wrap items-center gap-2 break-words">
-                  <span className="font-extrabold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded break-all">
-                    Model: {enq.modelNumber}
-                  </span>
-                  <span className="break-words">{enq.productName}</span>
-                </div>
+                {/* Only display summary text if structured item matrix is not available */}
+                {(!enq.inquiryItems || enq.inquiryItems.length === 0) && (
+                  <>
+                    <div className="text-xs font-medium text-slate-700 flex flex-wrap items-center gap-2 break-words">
+                      <span className="font-extrabold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded break-all">
+                        Model: {enq.modelNumber}
+                      </span>
+                      <span className="break-words">{enq.productName}</span>
+                    </div>
 
-                {enq.selectedVariant && (
-                  <div className="text-[11px] text-slate-500 italic break-words">
-                    Selected Variant: {enq.selectedVariant}
-                  </div>
+                    {enq.selectedVariant && (
+                      <div className="text-[11px] text-slate-500 italic break-words">
+                        Selected Variant: {enq.selectedVariant}
+                      </div>
+                    )}
+                  </>
                 )}
 
                 {enq.inquiryItems && enq.inquiryItems.length > 0 ? (

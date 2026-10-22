@@ -713,12 +713,17 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
 
       const res = await fetch(`/api/auth/validate-session${queryStr}`);
       if (res.status === 401) {
-        silentLogout();
-        return false;
+        const data = await res.json().catch(() => null);
+        if (data && (data.error === 'INVALID_SESSION' || data.valid === false || data.reason === 'invalid_session' || data.reason === 'account_deactivated')) {
+          silentLogout();
+          return false;
+        }
+        // Temporary server downtime / lock — do not clear authenticated state
+        return true;
       }
       if (res.ok) {
         const data = await res.json();
-        if (data && data.valid === false) {
+        if (data && data.valid === false && data.reason !== 'global_access_lock') {
           silentLogout();
           return false;
         }

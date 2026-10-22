@@ -303,6 +303,33 @@ export const NotificationCenter: React.FC = () => {
     return outputArray;
   };
 
+  // Android-compatible notification display helper
+  const triggerDeviceNotification = async (title: string, options: NotificationOptions) => {
+    if (typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
+    if ('serviceWorker' in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        if (reg && reg.showNotification) {
+          await reg.showNotification(title, {
+            icon: '/icons/icon-192.png',
+            badge: '/favicon-32x32.png',
+            vibrate: [200, 100, 200],
+            requireInteraction: true,
+            ...options
+          } as any);
+          return;
+        }
+      } catch (e) {
+        console.warn('SW showNotification notice:', e);
+      }
+    }
+    try {
+      new Notification(title, options);
+    } catch (err) {
+      console.warn('Notification constructor fallback notice:', err);
+    }
+  };
+
   const requestSystemNotifPermission = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) {
       alert('System notifications are not supported on this browser.');
@@ -343,14 +370,10 @@ export const NotificationCenter: React.FC = () => {
             console.warn('Web push subscription registration notice:', e);
           }
         }
-        try {
-          new Notification('HOC System Notifications Enabled', {
-            body: 'You will now receive system notifications for new orders, stage changes, and dispatches.',
-            icon: '/icons/icon-192.png'
-          });
-        } catch {
-          // Fallback if Notification constructor fails
-        }
+        await triggerDeviceNotification('HOC System Notifications Enabled', {
+          body: 'You will now receive system notifications for new orders, stage changes, and dispatches.',
+          icon: '/icons/icon-192.png'
+        });
       } else {
         setSystemNotifsEnabled(false);
         alert('Notification permission was denied or restricted. You can enable notifications in your browser settings.');
@@ -361,26 +384,54 @@ export const NotificationCenter: React.FC = () => {
     }
   };
 
+  const sendTestNotification = async () => {
+    try {
+      await fetch('/api/push/test-notification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders }
+      });
+      await triggerDeviceNotification('HOC Test Notification', {
+        body: 'Push and in-app system notification test succeeded!',
+        icon: '/icons/icon-192.png'
+      });
+    } catch (err) {
+      console.warn('Test notification send error:', err);
+    }
+  };
+
   useEffect(() => {
     if (!systemNotifsEnabled || typeof window === 'undefined' || !('Notification' in window) || Notification.permission !== 'granted') return;
     
     notifications.forEach(n => {
       if (!n.read && !seenNotifIdsRef.current.has(n.id)) {
         seenNotifIdsRef.current.add(n.id);
-        try {
-          new Notification(n.title, {
-            body: n.message,
-            icon: '/icons/icon-192.png',
-            tag: n.id
-          });
-        } catch {
-          // Fallback
-        }
+        triggerDeviceNotification(n.title, {
+          body: n.message,
+          icon: '/icons/icon-192.png',
+          tag: n.id
+        });
       } else {
         seenNotifIdsRef.current.add(n.id);
       }
     });
   }, [notifications, systemNotifsEnabled]);
+
+  // Deep Link Service Worker Notification Message Handler
+  useEffect(() => {
+    const handleSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'HOC_NOTIFICATION_CLICK') {
+        const metadata = event.data.metadata || {};
+        if (metadata.masterOrderId) {
+          window.location.hash = `#order-history-${metadata.masterOrderId}`;
+          window.dispatchEvent(new CustomEvent('hoc-open-order-history', { detail: { orderId: metadata.masterOrderId } }));
+        }
+      }
+    };
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleSwMessage);
+      return () => navigator.serviceWorker.removeEventListener('message', handleSwMessage);
+    }
+  }, []);
 
   // Desktop Floating Document Picture-in-Picture Mode (Requirement 3)
   const handleOpenPipWindow = async () => {
@@ -509,37 +560,39 @@ export const NotificationCenter: React.FC = () => {
 
   if (!identity) return null;
 
-  // Requirement 5: Time Grouping Filters
-  const now = Date.now();
-  const H24 = 24 * 60 * 60 * 1000;
-  const H48 = 48 * 60 * 60 * 1000;
-  const H72 = 72 * 60 * 60 * 1000;
+  if (!identity) return null;
 
-  const group24h = notifications.filter(item => {
-    const t = new Date(item.createdAt).getTime();
-    return isNaN(t) || (now - t) <= H24;
-  });
+  // Requirement 5: Asia/Kolkata Calendar Days Grouping (Today, Yesterday, Previous Day)
+  const getIstCalendarDateString = (d: Date | string | number = new Date()): string => {
+    try {
+      const dateObj = new Date(d);
+      if (isNaN(dateObj.getTime())) return '';
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(dateObj);
+    } catch {
+      return '';
+    }
+  };
 
-  const group24to48h = notifications.filter(item => {
-    const t = new Date(item.createdAt).getTime();
-    if (isNaN(t)) return false;
-    const diff = now - t;
-    return diff > H24 && diff <= H48;
-  });
+  const nowObj = new Date();
+  const todayIstStr = getIstCalendarDateString(nowObj);
+  const yesterdayIstStr = getIstCalendarDateString(nowObj.getTime() - 24 * 60 * 60 * 1000);
+  const prevDayIstStr = getIstCalendarDateString(nowObj.getTime() - 2 * 24 * 60 * 60 * 1000);
 
-  const group48to72h = notifications.filter(item => {
-    const t = new Date(item.createdAt).getTime();
-    if (isNaN(t)) return false;
-    const diff = now - t;
-    return diff > H48 && diff <= H72;
-  });
+  const groupToday = notifications.filter(item => getIstCalendarDateString(item.createdAt) === todayIstStr);
+  const groupYesterday = notifications.filter(item => getIstCalendarDateString(item.createdAt) === yesterdayIstStr);
+  const groupPrevDay = notifications.filter(item => getIstCalendarDateString(item.createdAt) === prevDayIstStr);
 
   const mainNotificationContent = (
     <div className="space-y-3 text-xs">
       <div className="flex items-center justify-between pb-2 border-b border-slate-200">
         <div>
           <h2 className="font-extrabold text-slate-900 text-sm sm:text-base">Notification Center</h2>
-          <p className="text-[11px] text-slate-500">Live order & workflow updates</p>
+          <p className="text-[11px] text-slate-500">Live order & workflow updates (Asia/Kolkata)</p>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -579,19 +632,19 @@ export const NotificationCenter: React.FC = () => {
         </div>
       </div>
 
-      {/* Requirement 5 Group 1: Last 24 Hours */}
+      {/* Requirement 5 Group 1: Today */}
       <div className="space-y-2">
         <div className="flex items-center justify-between font-extrabold text-[11px] text-amber-800 uppercase tracking-wide bg-amber-50/80 px-3 py-1.5 rounded-xl border border-amber-200">
-          <span>Last 24 Hours</span>
-          <span className="bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full text-[10px] font-black">{group24h.length}</span>
+          <span>Today ({todayIstStr})</span>
+          <span className="bg-amber-500 text-slate-950 px-2 py-0.5 rounded-full text-[10px] font-black">{groupToday.length}</span>
         </div>
 
-        {group24h.length === 0 ? (
+        {groupToday.length === 0 ? (
           <div className="p-3 text-center text-slate-500 bg-slate-50 rounded-xl border border-slate-200 text-xs">
-            No new notifications in the last 24 hours.
+            No new notifications today.
           </div>
         ) : (
-          group24h.map(item => (
+          groupToday.map(item => (
             <article
               key={item.id}
               onClick={() => !item.read && void markRead(item)}
@@ -619,8 +672,8 @@ export const NotificationCenter: React.FC = () => {
         )}
       </div>
 
-      {/* Requirement 5 Group 2: 24–48 Hours */}
-      {group24to48h.length > 0 && (
+      {/* Requirement 5 Group 2: Yesterday */}
+      {groupYesterday.length > 0 && (
         <div className="pt-2 border-t border-slate-200 space-y-2">
           <button
             type="button"
@@ -629,14 +682,14 @@ export const NotificationCenter: React.FC = () => {
           >
             <div className="flex items-center gap-1.5">
               {show24to48h ? <ChevronDown className="w-4 h-4 text-slate-600" /> : <ChevronRight className="w-4 h-4 text-slate-600" />}
-              <span>24–48 Hours Notifications</span>
+              <span>Yesterday ({yesterdayIstStr})</span>
             </div>
-            <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px] font-black">{group24to48h.length}</span>
+            <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px] font-black">{groupYesterday.length}</span>
           </button>
 
           {show24to48h && (
             <div className="space-y-2 max-h-48 overflow-y-auto pl-1">
-              {group24to48h.map(item => (
+              {groupYesterday.map(item => (
                 <article
                   key={item.id}
                   onClick={() => !item.read && void markRead(item)}
@@ -655,8 +708,8 @@ export const NotificationCenter: React.FC = () => {
         </div>
       )}
 
-      {/* Requirement 5 Group 3: 48–72 Hours */}
-      {group48to72h.length > 0 && (
+      {/* Requirement 5 Group 3: Previous Day */}
+      {groupPrevDay.length > 0 && (
         <div className="pt-2 border-t border-slate-200 space-y-2">
           <button
             type="button"
@@ -665,14 +718,14 @@ export const NotificationCenter: React.FC = () => {
           >
             <div className="flex items-center gap-1.5">
               {show48to72h ? <ChevronDown className="w-4 h-4 text-slate-600" /> : <ChevronRight className="w-4 h-4 text-slate-600" />}
-              <span>48–72 Hours Notifications</span>
+              <span>Previous Day ({prevDayIstStr})</span>
             </div>
-            <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px] font-black">{group48to72h.length}</span>
+            <span className="bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full text-[10px] font-black">{groupPrevDay.length}</span>
           </button>
 
           {show48to72h && (
             <div className="space-y-2 max-h-48 overflow-y-auto pl-1">
-              {group48to72h.map(item => (
+              {groupPrevDay.map(item => (
                 <article
                   key={item.id}
                   onClick={() => !item.read && void markRead(item)}

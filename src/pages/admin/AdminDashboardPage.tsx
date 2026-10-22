@@ -1663,11 +1663,11 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-900 truncate">
-                        {enq.customerName || 'Anonymous Visitor'}
+                        {enq.customerShopName || enq.shopName || enq.companyName || enq.customerName || enq.createdByName || 'B2B Client'}
                       </span>
-                      {enq.companyName && (
+                      {enq.customerName && (enq.customerShopName || enq.shopName || enq.companyName) && enq.customerName.toLowerCase() !== (enq.customerShopName || enq.shopName || enq.companyName)?.toLowerCase() && (
                         <span className="text-[10px] text-slate-500 truncate">
-                          ({enq.companyName})
+                          ({enq.customerName})
                         </span>
                       )}
                     </div>

@@ -453,16 +453,16 @@ export const CustomOrderFloatingModal: React.FC = () => {
     if (!isCartMode && (isRepLoggedIn || isAdminLoggedIn)) {
       if (clientType === 'unregistered') {
         const cleanDigits = unregisteredMobile.replace(/[^0-9]/g, '').slice(-10);
-        if (!unregisteredShop.trim()) {
-          setErrorMessage('Please enter Shop or Business Name.');
-          return false;
-        }
         if (!unregisteredName.trim()) {
           setErrorMessage('Please enter Contact Person Name.');
           return false;
         }
         if (cleanDigits.length !== 10) {
           setErrorMessage('Please enter a valid 10-digit mobile number.');
+          return false;
+        }
+        if (!unregisteredCity.trim()) {
+          setErrorMessage('Please enter City / Area.');
           return false;
         }
       } else {
@@ -996,13 +996,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-2 gap-y-1.5 text-xs">
                         <div>
                           <label className="block font-bold text-slate-700 mb-1">
-                            Shop / Business Name <span className="text-red-500">*</span>
+                            Shop / Business Name <span className="text-slate-400 font-normal text-[11px]">(Optional)</span>
                           </label>
                           <input
                             type="text"
                             value={unregisteredShop}
                             onChange={(e) => setUnregisteredShop(e.target.value)}
-                            placeholder=""
+                            placeholder="Optional business name"
                             className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-amber-500"
                           />
                         </div>

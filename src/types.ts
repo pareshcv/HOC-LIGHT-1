@@ -551,6 +551,9 @@ export interface EnquiryRecord {
   source: string; // 'whatsapp_button' | 'quote_form' | 'contact_page' | 'order_request'
   device?: string; // 'mobile' | 'desktop' | 'tablet'
   visitorName?: string;
+  createdByName?: string;
+  createdByRole?: string;
+  createdById?: string;
   customerName?: string;
   name?: string;
   customerShopName?: string;

@@ -10,6 +10,7 @@ import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
 import { isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
+import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { 
   ArrowLeft, 
@@ -80,6 +81,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const [submittingAdminDecision, setSubmittingAdminDecision] = useState(false);
   const [copied, setCopied] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isReplacePhotosModalOpen, setIsReplacePhotosModalOpen] = useState(false);
 
 
   const isMainAdmin = memberRole === 'MAIN_ADMIN' || isAdminAuthenticated || Boolean(localStorage.getItem('hoc_admin_token'));
@@ -1516,11 +1518,24 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                         <Truck className="w-3.5 h-3.5 text-emerald-600" />
                         Parcel Label & Transport Bilty
                       </span>
-                      {allDispatchPhotos.length > 0 && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
-                          {allDispatchPhotos.length} Photo{allDispatchPhotos.length > 1 ? 's' : ''}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {allDispatchPhotos.length > 0 && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
+                            {allDispatchPhotos.length} Photo{allDispatchPhotos.length > 1 ? 's' : ''}
+                          </span>
+                        )}
+                        {(isMainAdmin || memberRole === 'FACTORY_MANAGER' || memberRole === 'STORE_KEEPER_WAREHOUSE') && (
+                          <button
+                            type="button"
+                            onClick={() => setIsReplacePhotosModalOpen(true)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[10px] rounded-lg shadow-2xs cursor-pointer transition-colors"
+                            title="Replace Bilty or Parcel Photos for this Completed Order"
+                          >
+                            <Camera className="w-3 h-3" />
+                            <span>Replace Photos</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {allDispatchPhotos.length > 0 ? (
@@ -2031,6 +2046,16 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           <span>{toastMessage}</span>
         </div>
       )}
+
+      {/* Replace Dispatch Photos Modal */}
+      <ReplaceDispatchPhotosModal
+        isOpen={isReplacePhotosModalOpen}
+        onClose={() => setIsReplacePhotosModalOpen(false)}
+        order={order}
+        currentUserRole={memberRole || 'FACTORY_MANAGER'}
+        currentUserName={memberUser?.name || 'Factory Head'}
+        onPhotosReplaced={(updated) => setOrder(updated)}
+      />
 
     </div>
   );

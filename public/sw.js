@@ -98,12 +98,23 @@ self.addEventListener('push', (event) => {
       data.body = event.data.text();
     }
   }
+
+  const notifId = data.metadata?.orderId || data.metadata?.masterOrderId || data.metadata?.enquiryId || `hoc-notif-${Date.now()}`;
   const options = {
     body: data.body || 'New notification update',
     icon: '/icons/icon-192.png',
     badge: '/favicon-32x32.png',
-    data: { url: data.url || '/' }
+    tag: notifId,
+    renotify: true,
+    vibrate: [200, 100, 200],
+    requireInteraction: true,
+    data: {
+      url: data.url || '/',
+      metadata: data.metadata || {},
+      id: data.id || notifId
+    }
   };
+
   event.waitUntil(
     self.registration.showNotification(data.title || 'HOC Lighting', options)
   );
@@ -111,15 +122,33 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = event.notification.data?.url || '/';
+  const notifData = event.notification.data || {};
+  const targetUrl = notifData.url || '/';
+
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      let matchedClient = null;
       for (const client of windowClients) {
-        if (client.url.includes(self.location.origin) && 'focus' in client) {
-          client.navigate(targetUrl);
-          return client.focus();
+        if (client.url.includes(self.location.origin)) {
+          matchedClient = client;
+          break;
         }
       }
+
+      if (matchedClient) {
+        matchedClient.navigate(targetUrl);
+        if ('focus' in matchedClient) matchedClient.focus();
+        if ('postMessage' in matchedClient) {
+          matchedClient.postMessage({
+            type: 'HOC_NOTIFICATION_CLICK',
+            url: targetUrl,
+            metadata: notifData.metadata || {},
+            id: notifData.id
+          });
+        }
+        return matchedClient;
+      }
+
       if (clients.openWindow) {
         return clients.openWindow(targetUrl);
       }

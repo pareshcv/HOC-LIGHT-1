@@ -3,6 +3,8 @@ import { Store, Building2, MapPin } from 'lucide-react';
 
 export interface ShopCardTitleProps {
   shopName?: string;
+  contactPerson?: string;
+  createdByName?: string;
   shopLogoUrl?: string;
   city?: string;
   className?: string;
@@ -11,12 +13,15 @@ export interface ShopCardTitleProps {
 
 export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
   shopName,
+  contactPerson,
+  createdByName,
   shopLogoUrl,
   city,
   className = '',
   doubleSize = false
 }) => {
   const displayName = shopName?.trim() || 'Trade Buyer Shop';
+  const showContact = contactPerson?.trim() && contactPerson.trim().toLowerCase() !== displayName.toLowerCase();
 
   const logoClasses = doubleSize 
     ? 'w-13 h-13 sm:w-16 sm:h-16 rounded-2xl'
@@ -50,12 +55,17 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
         </div>
       )}
 
-      {/* Shop Name Title & City */}
+      {/* Shop Name Title, Contact Person & City */}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
           <h3 className={titleClasses}>
             {displayName}
           </h3>
+          {showContact && (
+            <span className="text-xs font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md shrink-0">
+              Contact: {contactPerson}
+            </span>
+          )}
           {city && (
             <span className={`inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 border border-slate-200 shrink-0 ${
               doubleSize ? 'text-xs sm:text-sm px-2.5 py-1 rounded-full' : 'text-[10px] sm:text-xs px-2 py-0.5 rounded-full'
@@ -65,6 +75,11 @@ export const ShopCardTitle: React.FC<ShopCardTitleProps> = ({
             </span>
           )}
         </div>
+        {createdByName && (
+          <div className="text-[10px] text-slate-500 font-medium mt-0.5 flex items-center gap-1">
+            <span>Created by:</span> <strong className="text-slate-700 font-semibold">{createdByName}</strong>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -121,29 +121,40 @@ export function getOrderStatusPresentation(order: OrderRecord): OrderStatusPrese
   };
 }
 
-/** Keep terminal cancelled orders out of active pipeline slices in CRM charts. */
+/** Running orders pipeline status distribution with distinct non-repeating colors */
 export function getOrderStatusDistribution(orders: OrderRecord[]): OrderStatusDistributionItem[] {
   const stageMap: Record<string, { label: string; count: number; color: string }> = {
     new_order: { label: 'New Order', count: 0, color: '#3b82f6' },
     order_confirmed: { label: 'Confirmed', count: 0, color: '#6366f1' },
     material_skd: { label: 'Material SKD', count: 0, color: '#0ea5e9' },
-    material_requested: { label: 'Material Requested', count: 0, color: '#a855f7' },
+    material_requested: { label: 'Material Requested', count: 0, color: '#f59e0b' },
     material_issued: { label: 'Material Issued', count: 0, color: '#06b6d4' },
-    in_production: { label: 'In Production', count: 0, color: '#a855f7' },
+    in_production: { label: 'In Production', count: 0, color: '#8b5cf6' },
     qc: { label: 'QC Inspection', count: 0, color: '#ec4899' },
     packing: { label: 'Packing', count: 0, color: '#10b981' },
+    billing_pending: { label: 'Billing Pending', count: 0, color: '#d97706' },
     dispatch: { label: 'Dispatch', count: 0, color: '#14b8a6' },
-    completed: { label: 'Completed', count: 0, color: '#22c55e' },
-    cancelled: { label: 'Cancelled', count: 0, color: '#ef4444' },
     HOLD: { label: 'On Hold', count: 0, color: '#f43f5e' }
   };
 
   orders.forEach(order => {
-    const stage = order.factoryStage || order.orderStatus || 'new_order';
-    if (isOrderCancelled(order)) {
-      stageMap.cancelled.count += 1;
-    } else if (order.isHold || order.orderStatus === 'HOLD' || order.holdStatus === 'ON_HOLD') {
+    // Exclude terminal completed, cancelled, or rejected orders
+    if (classifyFactoryOrderTab(order) !== 'running') return;
+
+    if (order.isHold || order.orderStatus === 'HOLD' || order.holdStatus === 'ON_HOLD') {
       stageMap.HOLD.count += 1;
+      return;
+    }
+
+    const stage = order.factoryStage || order.orderStatus || 'new_order';
+    if (stage === 'qc' || stage === 'qc_inspection') {
+      stageMap.qc.count += 1;
+    } else if (stage === 'packing' || stage === 'packed' || stage === 'parcel_packed') {
+      stageMap.packing.count += 1;
+    } else if (stage === 'dispatch' || stage === 'dispatched') {
+      stageMap.dispatch.count += 1;
+    } else if (stage === 'billing' || order.billingStatus === 'BILLING_PENDING') {
+      stageMap.billing_pending.count += 1;
     } else if (stageMap[stage]) {
       stageMap[stage].count += 1;
     } else {

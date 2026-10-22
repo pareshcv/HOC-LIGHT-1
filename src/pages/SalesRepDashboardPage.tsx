@@ -85,6 +85,7 @@ import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversa
 import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { SalesHeadTeamOverview } from './SalesHeadTeamOverview';
+import { SalesCrmMasterHub } from '../components/crm/SalesCrmMasterHub';
 
 export interface SalesRepDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -358,7 +359,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const salesRepUser = overrideSalesRep || authRepUser;
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search' | 'team' | 'company_running_orders'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search' | 'team' | 'company_running_orders' | 'crm'>('overview');
   const [factoryOrderSubTab, setFactoryOrderSubTab] = useState<'running' | 'completed' | 'cancelled_rejected'>('running');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
@@ -1550,6 +1551,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const navItems = [
     { id: 'overview', label: 'Overview & Target', icon: LayoutDashboard, badge: `${targetProgress}%` },
+    { id: 'crm', label: 'Sales CRM Master', icon: Phone, badge: 'New' },
     { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
     { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
     { id: 'company_running_orders', label: 'Company Running Orders', icon: Boxes, badge: 'Stock Planning' },
@@ -1777,6 +1779,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         <div className="mb-4 flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs">
           <h2 className="text-lg sm:text-xl font-black text-slate-900">
               {activeTab === 'overview' && 'Performance & Target Dashboard'}
+            {activeTab === 'crm' && 'Sales Activity CRM Master'}
             {activeTab === 'order_search' && 'Universal Order Search'}
             {activeTab === 'inquiries' && 'CRM Pipeline & WhatsApp Inquiries'}
             {activeTab === 'customers' && 'Registered Retailers & Passwords'}
@@ -1785,6 +1788,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             {activeTab === 'profile' && 'My Account & Password Settings'}
           </h2>
         </div>
+
+        {/* TAB: SALES CRM MASTER */}
+        {activeTab === 'crm' && (
+          <SalesCrmMasterHub currentUser={salesRepUser} isSalesHead={isSalesHead} />
+        )}
 
         {/* TAB: UNIVERSAL ORDER SEARCH */}
         {activeTab === 'order_search' && (
@@ -2267,7 +2275,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                         {/* Primary Card Title: Shop Logo + Big Shop Name */}
                         <div className="pb-2 border-b border-slate-300">
                           <ShopCardTitle
-                            shopName={inq.shopName || inq.customerShopName || inq.name}
+                            shopName={inq.customerShopName || inq.shopName || inq.companyName || inq.customerName || 'Trade Buyer Shop'}
+                            contactPerson={inq.customerName || inq.visitorName}
+                            createdByName={inq.createdByName}
                             shopLogoUrl={(inq as any).shopLogoUrl || (inq as any).customerPhotoUrl}
                             city={inq.city}
                           />

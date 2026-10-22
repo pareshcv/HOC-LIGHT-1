@@ -255,6 +255,11 @@ function CatalogueAppContent() {
 
   // Update URL hash when state changes
   const navigateTo = (view: string, slug?: string) => {
+    if ((view === 'order-detail' || view === 'order-search') && currentView !== 'order-detail' && currentView !== 'order-search') {
+      try {
+        sessionStorage.setItem('hoc_prev_return_view', currentView);
+      } catch {}
+    }
     setCurrentView(view);
     if (view === 'order-detail' && slug) {
       setActiveOrderId(slug);
@@ -563,6 +568,12 @@ function CatalogueAppContent() {
       <OrderDetailHistoryPage
         orderId={activeOrderId}
         onBack={() => {
+          const prevView = typeof window !== 'undefined' ? sessionStorage.getItem('hoc_prev_return_view') : null;
+          if (prevView && prevView !== 'order-detail' && prevView !== 'order-search') {
+            sessionStorage.removeItem('hoc_prev_return_view');
+            navigateTo(prevView);
+            return;
+          }
           if (memberRole === 'FACTORY_MANAGER') {
             navigateTo('factory-manager');
           } else if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
@@ -634,6 +645,12 @@ function CatalogueAppContent() {
       <UniversalOrderSearchPage
         setCurrentView={navigateTo}
         onBack={() => {
+          const prevView = typeof window !== 'undefined' ? sessionStorage.getItem('hoc_prev_return_view') : null;
+          if (prevView && prevView !== 'order-detail' && prevView !== 'order-search') {
+            sessionStorage.removeItem('hoc_prev_return_view');
+            navigateTo(prevView);
+            return;
+          }
           if (memberRole === 'FACTORY_MANAGER') {
             navigateTo('factory-manager');
           } else if (memberRole === 'STORE_KEEPER_WAREHOUSE') {

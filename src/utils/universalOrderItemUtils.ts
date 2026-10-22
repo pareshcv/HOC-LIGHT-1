@@ -107,11 +107,12 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
   // Determine supply type with robust contextual detection
   let rawSupply = item.supplyType || item.supply_type || item.supplyPrefix || 
     (item.supplyMode === 'skd' ? 'SKD' : item.supplyMode === 'housing' ? 'Housing' : (item.supplyMode === 'finished' || item.supplyMode === 'finish' ? 'Finish' : undefined)) ||
-    item.itemType;
+    (item.itemType?.toLowerCase() === 'housing' ? 'Housing' : item.itemType?.toLowerCase() === 'skd' ? 'SKD' : undefined) ||
+    (item.orderType?.toLowerCase() === 'housing' ? 'Housing' : undefined);
 
   if (!rawSupply) {
-    if (item.modelNumber === 'Housing') rawSupply = 'Housing';
-    else if (item.modelNumber === 'SKD') rawSupply = 'SKD';
+    if (item.modelNumber === 'Housing' || item.modelNumber?.toLowerCase().includes('housing')) rawSupply = 'Housing';
+    else if (item.modelNumber === 'SKD' || item.modelNumber?.toLowerCase().includes('skd')) rawSupply = 'SKD';
     else if (item.modelNumber === 'Finish') rawSupply = 'Finish';
     else {
       // Check contextual strings across variant, description, productName, name, selectedVariant
@@ -152,12 +153,13 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
 
   if (isCustom) {
     let customName = (item.customName || item.productName || item.name || item.description || item.variant || '').trim();
-    // Strip leading supply prefixes and custom model noise
+    // Strip leading supply prefixes, custom model noise, and trailing supply suffixes
     customName = customName
       .replace(/^(?:Finish|SKD|Housing|Complete)\s*[·•|-]?\s*/i, '')
       .replace(/^Model\s+custom-[\w-]+\s*[·•|-]?\s*/i, '')
       .replace(/^CUSTOM-FACTORY-ORDER\s*[·•|-]?\s*/i, '')
       .replace(/^HOC-DIRECT\s*[·•|-]?\s*/i, '')
+      .replace(/\s*[·•|-]?\s*(?:Finish|SKD|Housing|Complete)$/i, '')
       .trim();
     if (!customName) customName = 'Custom Luminaire Specification';
 
@@ -173,7 +175,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
 
   // Standard Catalog item
   const rawModel = (item.modelNumber || item.model || item.productModel || '').trim();
-  const cleanModel = rawModel.replace(/^Model\s+/i, '').trim() || (item.name || 'HOC-ITEM');
+  const cleanModel = rawModel.replace(/^Model\s+/i, '').replace(/^(?:Finish|SKD|Housing)\s+/i, '').trim() || (item.name || 'HOC-ITEM');
 
   const wattage = cleanAttr(item.wattage || item.selectedWattage);
   const shape = cleanAttr(item.shape || item.selectedShape);
@@ -270,14 +272,20 @@ export function formatUniversalItemLine(
   }
 
   // Supply Type is mandatory: Finish, SKD, or Housing
-  parts.push(u.supplyType || 'Finish');
+  const supply = u.supplyType || 'Finish';
+  parts.push(supply);
 
   if (u.isCustom) {
     // Format B: [Supply Type] [Custom Name / Technical Spec] [Quantity][Unit]
-    parts.push(u.customName || 'Custom Luminaire Specification');
+    let spec = (u.customName || 'Custom Luminaire Specification').trim();
+    spec = spec.replace(new RegExp(`^(?:${supply}|Finish|SKD|Housing|Complete|Custom)\\s*[·•|-]?\\s*`, 'i'), '').trim();
+    if (!spec) spec = 'Custom Luminaire Specification';
+    parts.push(spec);
   } else {
     // Format A: [Supply Type] [Model] [Watts] [Shape] [Body] [Reflector] [CCT] [Driver] [Quantity][Unit]
-    parts.push(u.modelNumber);
+    let cleanModel = (u.modelNumber || '').trim();
+    cleanModel = cleanModel.replace(new RegExp(`^(?:${supply}|Finish|SKD|Housing)\\s*`, 'i'), '').trim();
+    if (cleanModel) parts.push(cleanModel);
     if (u.wattage) parts.push(u.wattage);
     if (u.shape) parts.push(u.shape);
     if (u.bodyColor) parts.push(u.bodyColor);
@@ -296,6 +304,38 @@ export function formatUniversalItemLine(
     .filter(p => p !== undefined && p !== null && String(p).trim() !== '')
     .map(p => String(p).trim())
     .join(' ');
+}
+
+/**
+ * Shared filter helper for Stock Planning across Sales Rep, Sales Head, and Accounting.
+ * Returns true if an order is active in production/fulfillment.
+ * Excludes cancelled, rejected, and fully billed + dispatched + delivered / completed orders.
+ * Preserves partially pending orders.
+ */
+export function isStockPlanningActiveOrder(order: any): boolean {
+  if (!order) return false;
+  
+  if (isOrderCancelled(order)) return false;
+
+  const statusStr = String(order.status || order.orderStatus || '').toLowerCase();
+  if (statusStr === 'rejected' || order.isRejected === true) return false;
+
+  const factoryStage = String(order.factoryStage || order.stage || '').toLowerCase();
+  const billingStatus = String(order.billingStatus || '').toUpperCase();
+  const dispatchStatus = String(order.dispatchStatus || order.deliveryStatus || '').toUpperCase();
+
+  const isFactoryDone = ['completed', 'dispatched', 'delivered'].includes(factoryStage);
+  const isBillingDone = ['BILLING_COMPLETED', 'BILLED', 'PAID_FULL'].includes(billingStatus) || order.isBilled === true;
+  const isDispatchDone = ['DISPATCHED', 'DELIVERED', 'COMPLETED'].includes(dispatchStatus) || order.isDispatched === true;
+
+  // Exclude if fully completed factory AND fully billed
+  if (isFactoryDone && isBillingDone) return false;
+  // Exclude if fully billed AND fully dispatched
+  if (isBillingDone && isDispatchDone) return false;
+  // Exclude explicitly marked completed/fulfilled orders
+  if (order.isFullyFulfilled === true || order.isCompletedAndBilled === true) return false;
+
+  return true;
 }
 
 /** True for approved cancellation records, including older rows with stale stages. */
