@@ -244,10 +244,10 @@ export const AdminEnquiriesPage: React.FC = () => {
                 )}
 
                 {enq.inquiryItems && enq.inquiryItems.length > 0 ? (
-                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 mt-1 space-y-1 text-xs max-h-40 overflow-y-auto touch-pan-y overscroll-contain">
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 mt-1 space-y-1 text-xs max-h-48 overflow-auto overscroll-contain">
                     <span className="font-bold text-slate-700 block text-[11px] sticky top-0 bg-slate-50 py-0.5">Requested Items ({enq.inquiryItems.length}):</span>
                     {enq.inquiryItems.map((it: any, i: number) => (
-                      <div key={i} className={`flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1 py-1 border-b border-slate-200/50 last:border-0 ${it.status === 'rejected' ? 'line-through text-slate-400' : 'text-slate-800'}`}>
+                      <div key={i} className={`flex flex-row min-w-max justify-between items-start gap-3 py-1 border-b border-slate-200/50 last:border-0 ${it.status === 'rejected' ? 'line-through text-slate-400' : 'text-slate-800'}`}>
                         <div className="min-w-0 flex-1 break-words">
                           <span className="font-bold">{i + 1}. {it.modelNumber || it.name || 'Custom'}</span>
                           {it.variant && <span className="text-slate-500 text-[11px] block sm:inline sm:ml-1">({it.variant})</span>}
