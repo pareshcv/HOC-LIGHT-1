@@ -11603,6 +11603,14 @@ export function createCrmRouter(
     if (!fup) {
       return res.status(404).json({ error: 'Follow-up not found.' });
     }
+    // Never authorize a mutation from a client-supplied user ID.
+    const actor = (req as any).user || {};
+    const actorRole = String(actor.role || '').toUpperCase();
+    const actorId = String(actor.userId || actor.id || '');
+    const isAdmin = actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN';
+    if (!isAdmin && (!actorId || String(fup.userId || '') !== actorId)) {
+      return res.status(403).json({ error: 'Not authorized to update this follow-up.' });
+    }
     const { status, rescheduleDate } = req.body;
     if (status) fup.status = status;
     if (rescheduleDate) fup.dueDate = rescheduleDate;
