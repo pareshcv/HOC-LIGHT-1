@@ -1211,9 +1211,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                     >
                       <td className="p-3 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
                       <td className={`p-3 font-mono font-bold ${isRej ? 'text-slate-400' : 'text-amber-800'} break-words`}>
-                        {String(it.modelNumber || '').toUpperCase() === 'HOC-DIRECT' || (it.isCustom && String(it.modelNumber || '').toUpperCase() === 'CUSTOM')
-                          ? String(it.productName || it.description || (it as any).customName || 'Custom Item').trim().split(/\s+/)[0]
-                          : it.modelNumber}
+                        {(() => {
+                          const model = String(it.modelNumber || '').trim();
+                          const phoneLike = /^(?:\\+?91[-\\s]?)?[6-9]\\d{9}$/.test(model.replace(/[()\\s-]/g, ''));
+                          const sentinel = /^(HOC-DIRECT|CUSTOM|FINISH|SKD|HOUSING)$/i.test(model);
+                          return (it.isCustom || sentinel || phoneLike)
+                            ? String((it as any).customName || it.productName || it.description || 'Custom Item').trim()
+                            : model || '—';
+                        })()}
                       </td>
                       <td className="p-3 font-medium break-words whitespace-normal leading-snug">
                         <span className="block text-slate-900">{it.productName}</span>
