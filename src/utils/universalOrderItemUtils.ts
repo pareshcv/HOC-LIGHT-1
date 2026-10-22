@@ -173,9 +173,13 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
     };
   }
 
-  // Standard Catalog item
-  const rawModel = (item.modelNumber || item.model || item.productModel || '').trim();
-  const cleanModel = rawModel.replace(/^Model\s+/i, '').replace(/^(?:Finish|SKD|Housing)\s+/i, '').trim() || (item.name || 'HOC-ITEM');
+  // Standard Catalog item. Treat a customer mobile or supply sentinel as invalid
+  // display metadata, without modifying the original persisted record.
+  const rawModel = String(item.modelNumber || item.model || item.productModel || '').trim();
+  const sanitizedModel = rawModel.replace(/^Model\s+/i, '').replace(/^(?:Finish|SKD|Housing)\s+/i, '').trim();
+  const isInvalidModel = /^(?:Finish|SKD|Housing|Custom)$/i.test(sanitizedModel) ||
+    /^\\+?91?[6-9]\\d{9}$/.test(sanitizedModel.replace(/[\\s()-]/g, ''));
+  const cleanModel = !isInvalidModel && sanitizedModel ? sanitizedModel : 'HOC-ITEM';
 
   const wattage = cleanAttr(item.wattage || item.selectedWattage);
   const shape = cleanAttr(item.shape || item.selectedShape);
