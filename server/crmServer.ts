@@ -11266,14 +11266,24 @@ export function createCrmRouter(
   // ==========================================
   // 13. UNIVERSAL ORDER SEARCH (ALL STAFF ROLES)
   // ==========================================
-  router.get('/orders/universal-search', (req: Request, res: Response) => {
+  router.get('/orders/universal-search', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING', 'FACTORY_HEAD', 'PRODUCTION_MANAGER', 'STOREKEEPER'), (req: Request, res: Response) => {
     try {
       const db = ensureCrmDataInitialized(getDatabase());
+      const actor = (req as any).user || {};
+      const actorRole = String(actor.role || '').toUpperCase();
+      const actorId = String(actor.userId || actor.id || '');
+      if (actorRole === 'SALES_REPRESENTATIVE' && !actorId) {
+        return res.status(403).json({ error: 'Missing sales representative identity.' });
+      }
       const query = String(req.query.q || '').trim().toLowerCase();
       const statusFilter = String(req.query.status || 'ALL').toUpperCase();
       const repFilter = String(req.query.rep || 'ALL');
 
       let allOrders = db.orders || [];
+      // A representative must not bypass order ownership using search terms or rep filters.
+      if (actorRole === 'SALES_REPRESENTATIVE') {
+        allOrders = allOrders.filter((ord: any) => String(ord.salesRepId || '') === actorId);
+      }
 
       if (query) {
         allOrders = allOrders.filter((ord: any) => {
