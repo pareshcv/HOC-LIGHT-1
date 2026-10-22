@@ -41,6 +41,15 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [prospects, setProspects] = useState<any[]>([]);
   const [opportunities, setOpportunities] = useState<any[]>([]);
   const [followups, setFollowups] = useState<any[]>([]);
+  const [followupView, setFollowupView] = useState<'all' | 'overdue' | 'today' | 'upcoming'>('all');
+  const localToday = new Date().toLocaleDateString('en-CA');
+  const filteredFollowups = followups.filter(f => {
+    if (followupView === 'all') return true;
+    if (String(f.status || '').toLowerCase() === 'completed') return false;
+    const due = String(f.dueDate || '').slice(0, 10);
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(due)) return false;
+    return followupView === 'overdue' ? due < localToday : followupView === 'today' ? due === localToday : due > localToday;
+  });
   const [inactiveCustomers, setInactiveCustomers] = useState<Customer[]>([]);
   const [inactiveDays, setInactiveDays] = useState(60);
   const [analytics, setAnalytics] = useState<any>(null);
@@ -450,8 +459,11 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <h3 className="text-sm font-black text-slate-900">Follow-up Center</h3>
             <button onClick={() => setShowFollowupModal(true)} className="inline-flex items-center gap-1 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white"><Calendar className="h-3.5 w-3.5" /> Schedule Follow-up</button>
           </div>
+          <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter follow-ups by due date">
+            {(['all', 'overdue', 'today', 'upcoming'] as const).map(view => <button key={view} type="button" onClick={() => setFollowupView(view)} aria-pressed={followupView === view} className={`rounded-lg px-3 py-1.5 text-xs font-bold border ${followupView === view ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>{view.charAt(0).toUpperCase() + view.slice(1)} ({followups.filter(f => { if (view === 'all') return true; if (String(f.status || '').toLowerCase() === 'completed') return false; const due = String(f.dueDate || '').slice(0, 10); return view === 'overdue' ? due < localToday : view === 'today' ? due === localToday : due > localToday; }).length})</button>)}
+          </div>
           <div className="space-y-3">
-            {followups.length === 0 ? <div className="p-6 text-center text-slate-400">No follow-ups scheduled.</div> : followups.map(f => <div key={f.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            {filteredFollowups.length === 0 ? <div className="p-6 text-center text-slate-400">No follow-ups in this category.</div> : filteredFollowups.map(f => <div key={f.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-slate-900">{f.shopName}</span>
