@@ -65,7 +65,7 @@ export function calculateItemQuantities(it: OrderItemQuantitySource, isSkd: bool
         ? Number(it.producedQuantity)
         : reqQty));
 
-  const deliverableQty = isSkd ? (issuedQty || reqQty) : (readyQty + (issuedQty || reqQty));
+  const deliverableQty = isSkd ? issuedQty : (readyQty + issuedQty);
 
   return {
     ordQty,
@@ -110,3 +110,4 @@ export function calculateOrderDeliverableQty(order: OrderRecordQuantitySource): 
 export function calculateOrderAcceptedQty(order: OrderRecordQuantitySource): number {
   return calculateOrderDeliverableQty(order);
 }
+

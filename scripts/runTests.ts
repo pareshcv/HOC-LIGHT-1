@@ -1,3 +1,4 @@
+import { developmentTests } from './developmentRegression';
 process.env.NODE_ENV = 'test';
 import fs from 'fs';
 import path from 'path';
@@ -19,6 +20,7 @@ import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSa
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  ...developmentTests,
   {
     name: 'Option B preserves historical stages while supporting optional staff, archive and delivery metadata',
     run: async () => {
@@ -550,16 +552,16 @@ const tests: Test[] = [
     }
   },
   {
-    name: 'cancelled orders have their own CRM chart slice, not an active stage',
+    name: 'CRM running-only pie excludes cancelled orders and stale cancelled stages',
     run: () => {
       const data = getOrderStatusDistribution([
         { orderStatus: 'cancelled', factoryStage: 'material_requested' } as any,
         { orderStatus: 'pending', factoryStage: 'material_requested' } as any
       ]);
       assert.deepEqual(data.map(item => [item.statusKey, item.value]), [
-        ['material_requested', 1], ['cancelled', 1]
+        ['material_requested', 1]
       ]);
-      assert.equal(data.find(item => item.statusKey === 'cancelled')?.color, '#ef4444');
+      assert.equal(data.find(item => item.statusKey === 'cancelled'), undefined);
     }
   },
   {
@@ -1095,3 +1097,4 @@ void runAllTests().catch(error => {
   console.error('Fatal test runner error:', error);
   process.exitCode = 1;
 });
+

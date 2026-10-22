@@ -1,0 +1,147 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { OrderItemMatrixTable } from '../src/components/dashboard/OrderItemMatrixTable';
+import { EnquiryItemTable } from '../src/components/dashboard/EnquiryItemTable';
+import { calculateItemQuantities } from '../src/utils/orderQuantityUtils';
+import assert from 'node:assert/strict';
+import express from 'express';
+import { PDFDocument } from 'pdf-lib';
+import { activeSessions, applyOrderEditsAndAudit, createCrmRouter } from '../server/crmServer';
+import { canAccessSalesRecord, sessionDisplayName } from '../server/crmScope';
+import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/utils/followupUtils';
+import { getApprovedPi } from '../src/utils/accountingProvenance';
+import { parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
+import { createCrmReportPdf } from '../server/crmReportPdf';
+
+export const developmentTests = [
+  { name: 'development: monetary zero, explicit zero issuance, rejected rows and shared table selections', run: () => {
+    assert.equal(calculateItemQuantities({ quantity: 10, readyStockQty: 2, issuedQuantity: 0 }).deliverableQty, 2);
+    assert.equal(calculateItemQuantities({ quantity: 10, issuedQuantity: 0 }, true).deliverableQty, 0);
+    assert.equal(calculateItemQuantities({ quantity: 10, isRejected: true, issuedQuantity: 9 }).deliverableQty, 0);
+    const items = [{ id: 'zero', modelNumber: 'LED', quantity: 0, quotedPrice: 0, unitPrice: 0, totalPrice: 0 }];
+    const html = renderToStaticMarkup(React.createElement(OrderItemMatrixTable, { items, showQuotedPrice: true, selection: { checked: [true], onToggle: () => {}, onToggleAll: () => {} } }));
+    assert(html.includes('₹0')); assert(html.includes('0PCS')); assert(html.includes('Verify item 1')); assert(html.includes('checked=""'));
+    const enquiry = renderToStaticMarkup(React.createElement(EnquiryItemTable, { items }));
+    assert(enquiry.includes('₹0')); assert(enquiry.includes('0PCS')); assert.equal((enquiry.match(/<tr/g) || []).length, 2);
+  }},
+  { name: 'development: date validation, IST boundaries, closed/invalid follow-up filtering', run: () => {
+    assert(isValidFollowupDate('2028-02-29'));
+    for (const value of ['2026-02-29', '2026-04-31', '', 'tomorrow', '2026-10-22T99:00:00Z']) assert(!isValidFollowupDate(value));
+    assert.equal(indianDateKey('2026-10-22T20:00:00Z'), '2026-10-23');
+    assert(matchesFollowupView({ status: 'Pending', dueDate: '2026-10-22T20:00:00Z' }, 'today', '2026-10-23'));
+    for (const status of ['Completed', 'DONE', 'Cancelled']) assert(!matchesFollowupView({ status, dueDate: '2026-10-01' }, 'overdue', '2026-10-23'));
+    assert(!matchesFollowupView({ dueDate: '' }, 'overdue', '2026-10-23'));
+  }},
+  { name: 'development: mobile model exclusion, stable item facts and strict approved PI selection', run: () => {
+    for (const phone of ['9876543210', '+91 98765 43210', '91 (98765) 43210']) assert.equal(parseToUniversalItem({ modelNumber: phone }).modelNumber, 'HOC-ITEM');
+    assert.equal(parseToUniversalItem({ modelNumber: 'HOC-213' }).modelNumber, 'HOC-213');
+    const pi = { id: 'approved-1', revisionNumber: 1, verified: true, isCurrentApproved: true, piFileUrl: '/approved.pdf' };
+    const order: any = { id: 'o', items: [{ id: 'i', modelNumber: 'LED', quantity: 8, issuedQuantity: 4, readyStockQty: 2 }], currentApprovedPi: pi, piRevisions: [pi, { id: 'draft', revisionNumber: 2 }] };
+    assert.equal(getApprovedPi(order).id, pi.id);
+    assert.equal(getApprovedPi({ piRevisions: [{ verified: false, isCurrentApproved: true }] }), undefined);
+    applyOrderEditsAndAudit(order, { items: [{ id: 'i', modelNumber: 'LED-NEW', quantity: 8, issuedQuantity: 0 }] }, 'Editor', 'MAIN_ADMIN');
+    assert.equal(order.items[0].issuedQuantity, 4);
+    assert.equal(order.items[0].readyStockQty, 2);
+    assert.equal(order.items[0].id, 'i');
+    assert.equal(order.currentApprovedPi, pi);
+  }},
+  { name: 'development: missing team mapping fails closed and shop name resolves without changing identity', run: () => {
+    const db = { members: [], salesReps: [], customers: [{ id: 'CUST-1', fullName: 'Person', shopName: 'HOC Dealer' }] };
+    assert(!canAccessSalesRecord(db, { userId: 'head-1', role: 'SALES_HEAD' }, { userId: 'rep-other' }));
+    assert(!canAccessSalesRecord(db, { role: 'SALES_REPRESENTATIVE' }, { userId: '' }));
+    assert.equal(sessionDisplayName(db, { role: 'customer', userId: 'CUST-1', name: 'CUST-1' }), 'HOC Dealer');
+  }},
+  { name: 'development: Gujarati full PDF exports every record across multiple pages', run: async () => {
+    const rows = Array.from({ length: 120 }, (_, i) => ({ id: `call-${i}`, shopName: 'ગુજરાત લાઇટ હાઉસ', notes: `Record ${i} - Test notes for pagination` }));
+    const bytes = await createCrmReportPdf(['Total Calls: 120'], { Calls: rows }, true);
+    const pdf = await PDFDocument.load(bytes);
+    assert(pdf.getPageCount() >= 3);
+    // Save an isolated fixture for render inspection; this never contains customer data.
+    const fs = await import('node:fs'); fs.writeFileSync('/tmp/hoc-gujarati-report-test.pdf', bytes);
+  }},
+  { name: 'development: API role/ownership negatives, reschedule audit, financial references and notification isolation', run: async () => {
+    const pi = { id: 'pi-v1', revisionNumber: 1, verified: true, isCurrentApproved: true, piFileUrl: '/approved.pdf' };
+    const db: any = {
+      products: [], categories: [], settings: {}, members: [
+        { id: 'member-dev-a', memberId: 'employee-dev-a', name: 'Rep A', role: 'SALES_REPRESENTATIVE', status: 'active' },
+        { id: 'dev-head', memberId: 'employee-dev-head', name: 'Head', role: 'SALES_HEAD', status: 'active' }
+      ], salesReps: [{ id: 'dev-a', name: 'Rep A', employeeId: 'employee-dev-a', status: 'active', monthlyTarget: 0 }],
+      customers: [{ id: 'dev-customer', shopName: 'Dealer A', fullName: 'Person A', assignedSalesRepId: 'dev-a', createdAt: '2020-01-01', passwordHash: 'secret', plainPassword: 'secret' }],
+      orders: [
+        { id: 'dev-order-a', salesRepId: 'dev-a', customerId: 'dev-customer', createdAt: '2026-10-01', orderStatus: 'pending', factoryDivision: 'PRODUCTION_LINE', items: [{ id: 'dev-item', modelNumber: 'LED', quantity: 2, quotedPrice: 99, issuedQuantity: 2 }], currentApprovedPi: pi, piRevisions: [pi, { id: 'draft', revisionNumber: 2 }], stockJournalStatus: 'PENDING' },
+        { id: 'dev-order-b', salesRepId: 'dev-b', createdAt: '2026-10-01', items: [], invoiceAmount: 123, orderAuditTrail: [{ metadata: { invoiceAmount: 123 } }] }
+      ],
+      crmCalls: [{ id: 'call-a', userId: 'dev-a' }, { id: 'call-b', userId: 'dev-b' }],
+      crmVisits: [{ id: 'visit-a', userId: 'dev-a' }, { id: 'visit-b', userId: 'dev-b' }],
+      crmProspects: [{ id: 'prospect-b', userId: 'dev-b', shopName: 'Other' }],
+      crmOpportunities: [{ id: 'opp-b', userId: 'dev-b', stage: 'New' }],
+      crmFollowUps: [{ id: 'follow-a', userId: 'dev-a', dueDate: '2026-10-20', status: 'Pending' }, { id: 'follow-b', userId: 'dev-b', dueDate: '2026-10-20', status: 'Pending' }],
+      notifications: [{ id: 'notif-b', recipientId: 'dev-b', recipientRole: 'SALES_REPRESENTATIVE', masterOrderId: 'dev-order-a', readBy: [] }],
+      enquiries: [], auditLogs: [], stockJvRecords: [], orderRequests: [], approvalRequests: []
+    };
+    let saves = 0;
+    const app = express(); app.use(express.json()); app.use('/api', createCrmRouter(() => db, () => { saves++; }));
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise<void>(resolve => server.once('listening', resolve));
+    const address: any = server.address();
+    const sessions: any = { a: ['member-dev-a', 'SALES_REPRESENTATIVE'], b: ['dev-b', 'SALES_REPRESENTATIVE'], head: ['dev-head', 'SALES_HEAD'], admin: ['admin', 'MAIN_ADMIN'], factory: ['dev-factory', 'FACTORY_MANAGER'], accounting: ['dev-accounting', 'ACCOUNTING'], customer: ['dev-customer', 'customer'] };
+    const tokens: string[] = [];
+    for (const [key, [userId, role]] of Object.entries(sessions) as any) {
+      const token = `development-${key}-test-session-token`; tokens.push(token);
+      activeSessions.set(token, { token, userId, role, name: key, createdAt: Date.now() });
+    }
+    const request = (role: string, url: string, method = 'GET', body?: any) => fetch(`http://127.0.0.1:${address.port}/api${url}`, { method, headers: { 'Content-Type': 'application/json', ...(role ? { Authorization: `Bearer development-${role}-test-session-token` } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    try {
+      for (const role of ['', 'customer']) assert([401, 403].includes((await request(role, '/orders/universal-search')).status));
+      const found: any = await (await request('a', '/orders/universal-search')).json();
+      assert.deepEqual(found.orders.map((o: any) => o.id), ['dev-order-a']);
+      assert.equal((await (await request('a', '/orders/universal-search?rep=dev-b')).json() as any).totalMatches, 0);
+      assert.equal((await (await request('head', '/orders/universal-search')).json() as any).totalMatches, 0);
+      const operational = await request('factory', '/orders/universal-search'); assert.equal(operational.status, 200);
+      const redacted = JSON.stringify(await operational.json()); assert(!redacted.includes('quotedPrice')); assert(!redacted.includes('invoiceAmount'));
+      for (const [url, method, body] of [ ['/crm/opportunities/opp-b', 'PUT', { stage: 'Closed' }], ['/crm/prospects/prospect-b/convert', 'POST', {}], ['/crm/followups/follow-b/status', 'PUT', { status: 'Completed' }] ] as any) assert.equal((await request('a', url, method, body)).status, 403);
+      assert.equal(db.crmOpportunities[0].stage, 'New');
+      const before = saves;
+      assert.equal((await request('a', '/crm/followups/follow-a/status', 'PUT', { rescheduleDate: '2026-02-30' })).status, 400); assert.equal(saves, before);
+      assert.equal((await request('a', '/crm/followups/follow-a/status', 'PUT', { status: 'Rescheduled', rescheduleDate: '2026-10-25' })).status, 200);
+      assert.equal(db.crmFollowUps[0].history.length, 1); assert.equal(db.crmFollowUps[0].history[0].previousDueDate, '2026-10-20');
+      assert.equal((await request('a', '/crm/followups', 'POST', { shopName: 'Shop', dueDate: 'not-a-date' })).status, 400);
+      for (const [url, key] of [['/crm/calls', 'calls'], ['/crm/visits', 'visits'], ['/crm/followups', 'followups']]) {
+        const result: any = await (await request('a', url)).json(); assert.equal(result[key].length, 1);
+      }
+      const inactive: any = await (await request('a', '/crm/inactive-customers?days=1')).json(); assert(!JSON.stringify(inactive).includes('secret'));
+      await request('a', '/notifications/mark-read-by-context', 'POST', { orderId: 'dev-order-a', userId: 'dev-b', userRole: 'SALES_REPRESENTATIVE' }); assert.deepEqual(db.notifications[0].readBy, []);
+      assert.equal((await request('a', '/accounting/stock-jv-history')).status, 403);
+      assert.equal((await request('a', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-DEV' })).status, 403);
+      assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-INVALID', totalQuantity: 999 })).status, 400);
+      assert.equal(db.stockJvRecords.length, 0);
+      const posted = await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-DEV', totalQuantity: 2 }); assert.equal(posted.status, 200);
+      assert.equal(db.stockJvRecords[0].approvedPiReference.id, 'pi-v1');
+      const savedJv = JSON.stringify(db.stockJvRecords[0]);
+      assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-OTHER' })).status, 409); assert.equal(JSON.stringify(db.stockJvRecords[0]), savedJv);
+      assert.equal((await request('accounting', '/orders/dev-order-a/billing', 'POST', { invoiceNumber: 'DEV-INV', invoiceAmount: 198 })).status, 200);
+      assert.equal(db.orders[0].billingHistory[0].approvedPiReference.id, 'pi-v1');
+      assert.equal((await request('a', '/reports/pdf?type=summary&token=ignored')).status, 400);
+      assert.equal((await request('a', '/reports/pdf?type=summary')).status, 200);
+      const headBefore: any = await (await request('head', '/sales-head/dashboard')).json(); assert.equal(headBefore.orders.length, 0); assert.equal(headBefore.customers.length, 0);
+      assert.equal((await request('head', '/crm/team-assignment', 'PUT', { repId: 'dev-a', salesHeadId: 'dev-head' })).status, 403);
+      assert.equal((await request('admin', '/crm/team-assignment', 'PUT', { repId: 'dev-a', salesHeadId: 'dev-head' })).status, 200);
+      assert.equal((await (await request('head', '/orders/universal-search')).json() as any).totalMatches, 1);
+      const headAfter: any = await (await request('head', '/sales-head/dashboard')).json(); assert.equal(headAfter.orders.length, 1); assert.equal(headAfter.customers.length, 1);
+      const analytics: any = await (await request('a', '/crm/analytics?month=2026-10')).json(); assert.equal(analytics.monthly.orders, 1); assert.equal(analytics.targets[0].monthlyTarget, 0);
+      assert.equal((await request('a', '/crm/analytics?month=garbage')).status, 400);
+      assert.equal((await request('a', '/crm/targets', 'PUT', { repId: 'dev-a', monthlyTarget: 50, month: '2026-10' })).status, 403);
+      assert.equal((await request('head', '/crm/targets', 'PUT', { repId: 'dev-a', monthlyTarget: 50, month: '2026-10' })).status, 200);
+      assert.equal(db.crmTargets[0].monthlyTarget, 50); assert.equal(db.crmTargets[0].previousTarget, 0);
+      assert.equal((await (await request('a', '/crm/analytics?month=2026-10')).json() as any).targets[0].monthlyTarget, 50);
+      assert.equal((await request('a', '/crm/calls', 'POST', { customerId: 'dev-customer', shopName: 'Dealer A', purpose: 'Follow-up', nextFollowUpDate: '2026-10-29' })).status, 200);
+      const c360: any = await (await request('a', '/crm/customer-360')).json(); assert.equal(c360.customers[0].calls.length, 1); assert.equal(c360.customers[0].followups.length, 1); assert(!JSON.stringify(c360).includes('secret'));
+      activeSessions.set('development-expired-test-session-token', { token: 'development-expired-test-session-token', userId: 'dev-a', role: 'SALES_REPRESENTATIVE', name: 'Expired', createdAt: Date.now() - 31 * 86400000 }); tokens.push('development-expired-test-session-token');
+      assert.equal((await request('expired', '/orders/universal-search')).status, 401);
+      const names: any = await (await request('admin', '/admin/active-sessions')).json(); assert(JSON.stringify(names).includes('Dealer A'));
+    } finally {
+      tokens.forEach(token => activeSessions.delete(token));
+      await new Promise<void>((resolve, reject) => server.close(e => e ? reject(e) : resolve()));
+    }
+  }}
+];

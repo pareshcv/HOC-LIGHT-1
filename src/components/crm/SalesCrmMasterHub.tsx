@@ -1,3 +1,4 @@
+import { indianDateKey, isClosedFollowup, matchesFollowupView } from '../../utils/followupUtils';
 import React, { useState, useEffect } from 'react';
 import { 
   Phone, 
@@ -30,7 +31,7 @@ export interface SalesCrmMasterHubProps {
 }
 
 export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUser, isSalesHead = false }) => {
-  const [activeSubTab, setActiveSubTab] = useState<'calls' | 'visits' | 'prospects' | 'opportunities' | 'followups' | 'inactive' | 'analytics'>('calls');
+  const [activeSubTab, setActiveSubTab] = useState<'calls' | 'visits' | 'prospects' | 'opportunities' | 'followups' | 'inactive' | 'analytics' | 'customer360'>('calls');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -42,16 +43,14 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [opportunities, setOpportunities] = useState<any[]>([]);
   const [followups, setFollowups] = useState<any[]>([]);
   const [followupView, setFollowupView] = useState<'all' | 'overdue' | 'today' | 'upcoming'>('all');
-  const localToday = new Date().toLocaleDateString('en-CA');
-  const filteredFollowups = followups.filter(f => {
-    if (followupView === 'all') return true;
-    if (String(f.status || '').toLowerCase() === 'completed') return false;
-    const due = String(f.dueDate || '').slice(0, 10);
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(due)) return false;
-    return followupView === 'overdue' ? due < localToday : followupView === 'today' ? due === localToday : due > localToday;
-  });
+  const localToday = indianDateKey();
+  const filteredFollowups = followups.filter(f => matchesFollowupView(f, followupView, localToday));
   const [inactiveCustomers, setInactiveCustomers] = useState<Customer[]>([]);
   const [inactiveDays, setInactiveDays] = useState(60);
+  const [customer360, setCustomer360] = useState<any[]>([]);
+  const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({});
+  const [targetDrafts, setTargetDrafts] = useState<Record<string, string>>({});
+  const [analyticsMonth, setAnalyticsMonth] = useState(indianDateKey().slice(0, 7));
   const [analytics, setAnalytics] = useState<any>(null);
 
   // Modals & form state
@@ -62,11 +61,11 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [showFollowupModal, setShowFollowupModal] = useState(false);
 
   // Form inputs
-  const [callForm, setCallForm] = useState({ shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Connected - Interested', notes: '', productInterest: '', nextFollowUpDate: '' });
-  const [visitForm, setVisitForm] = useState({ shopName: '', contactPerson: '', area: '', purpose: 'Shop Visit', response: 'Positive', notes: '', photoUrl: '', productInterest: '', followUpDate: '' });
+  const [callForm, setCallForm] = useState({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Connected - Interested', notes: '', productInterest: '', nextFollowUpDate: '' });
+  const [visitForm, setVisitForm] = useState({ customerId: '', shopName: '', contactPerson: '', area: '', purpose: 'Shop Visit', response: 'Positive', notes: '', photoUrl: '', productInterest: '', followUpDate: '' });
   const [prospectForm, setProspectForm] = useState({ fullName: '', shopName: '', mobile: '', area: '', city: 'Surat', businessType: 'Retailer', notes: '', priority: 'Warm' });
-  const [oppForm, setOppForm] = useState({ shopName: '', stage: 'New', priority: 'Warm', estimatedValue: 50000, lostReason: '' });
-  const [followupForm, setFollowupForm] = useState({ title: '', shopName: '', dueDate: new Date().toISOString().split('T')[0], type: 'call', description: '' });
+  const [oppForm, setOppForm] = useState({ customerId: '', shopName: '', stage: 'New', priority: 'Warm', estimatedValue: 50000, lostReason: '' });
+  const [followupForm, setFollowupForm] = useState({ customerId: '', title: '', shopName: '', dueDate: indianDateKey(), type: 'call', description: '' });
 
   const loadCrmData = async () => {
     setLoading(true);
@@ -82,7 +81,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
         fetch('/api/crm/opportunities', { headers }),
         fetch('/api/crm/followups', { headers }),
         fetch(`/api/crm/inactive-customers?days=${inactiveDays}`, { headers }),
-        fetch('/api/crm/analytics', { headers })
+        fetch(`/api/crm/analytics?month=${analyticsMonth}`, { headers })
       ]);
 
       const [cData, vData, pData, oData, fData, iData, aData] = await Promise.all([
@@ -96,6 +95,10 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       if (fRes.ok) setFollowups(fData.followups || []);
       if (iRes.ok) setInactiveCustomers(iData.customers || []);
       if (aRes.ok) setAnalytics(aData);
+      const customerRes = await fetch('/api/crm/customer-360', { headers });
+      if (customerRes.ok) setCustomer360((await customerRes.json()).customers || []);
+      const failed = [cRes, vRes, pRes, oRes, fRes, iRes, aRes].find(response => !response.ok);
+      if (failed) throw new Error(`CRM data request failed (${failed.status}).`);
 
     } catch (err: any) {
       setError(err?.message || 'Failed to load CRM data.');
@@ -106,7 +109,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
   useEffect(() => {
     void loadCrmData();
-  }, [inactiveDays]);
+  }, [inactiveDays, analyticsMonth]);
 
   const handleCreateCall = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,7 +124,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       if (!res.ok) throw new Error(data.error || 'Failed to log call.');
       setSuccessMsg('Call logged successfully.');
       setShowCallModal(false);
-      setCallForm({ shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Connected - Interested', notes: '', productInterest: '', nextFollowUpDate: '' });
+      setCallForm({ customerId: '', shopName: '', contactPerson: '', purpose: 'New Inquiry', outcome: 'Connected - Interested', notes: '', productInterest: '', nextFollowUpDate: '' });
       void loadCrmData();
     } catch (err: any) {
       setError(err?.message || 'Failed to log call.');
@@ -141,7 +144,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       if (!res.ok) throw new Error(data.error || 'Failed to log shop visit.');
       setSuccessMsg('Shop visit logged successfully.');
       setShowVisitModal(false);
-      setVisitForm({ shopName: '', contactPerson: '', area: '', purpose: 'Shop Visit', response: 'Positive', notes: '', photoUrl: '', productInterest: '', followUpDate: '' });
+      setVisitForm({ customerId: '', shopName: '', contactPerson: '', area: '', purpose: 'Shop Visit', response: 'Positive', notes: '', photoUrl: '', productInterest: '', followUpDate: '' });
       void loadCrmData();
     } catch (err: any) {
       setError(err?.message || 'Failed to log shop visit.');
@@ -197,7 +200,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       if (!res.ok) throw new Error(data.error || 'Failed to create opportunity.');
       setSuccessMsg('Opportunity created successfully.');
       setShowOppModal(false);
-      setOppForm({ shopName: '', stage: 'New', priority: 'Warm', estimatedValue: 50000, lostReason: '' });
+      setOppForm({ customerId: '', shopName: '', stage: 'New', priority: 'Warm', estimatedValue: 50000, lostReason: '' });
       void loadCrmData();
     } catch (err: any) {
       setError(err?.message || 'Failed to create opportunity.');
@@ -233,7 +236,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       if (!res.ok) throw new Error(data.error || 'Failed to create follow-up.');
       setSuccessMsg('Follow-up scheduled successfully.');
       setShowFollowupModal(false);
-      setFollowupForm({ title: '', shopName: '', dueDate: new Date().toISOString().split('T')[0], type: 'call', description: '' });
+      setFollowupForm({ customerId: '', title: '', shopName: '', dueDate: indianDateKey(), type: 'call', description: '' });
       void loadCrmData();
     } catch (err: any) {
       setError(err?.message || 'Failed to create follow-up.');
@@ -256,9 +259,40 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     }
   };
 
-  const handleDownloadPdf = (type: 'summary' | 'detailed') => {
-    const token = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_customer_token') || '';
-    window.open(`/api/reports/pdf?type=${type}&token=${encodeURIComponent(token)}`, '_blank');
+  const handleReschedule = async (id: string) => {
+    const rescheduleDate = rescheduleDates[id];
+    if (!rescheduleDate) { setError('Choose a new follow-up date.'); return; }
+    try {
+      const token = localStorage.getItem('hoc_member_token') || '';
+      const response = await fetch(`/api/crm/followups/${id}/status`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ status: 'Rescheduled', rescheduleDate }) });
+      if (!response.ok) throw new Error((await response.json()).error || 'Reschedule failed.');
+      void loadCrmData();
+    } catch (error: any) { setError(error.message); }
+  };
+
+  const handleUpdateTarget = async (id: string, current: number | null) => {
+    try {
+      const monthlyTarget = Number(targetDrafts[id] ?? current);
+      if (!Number.isFinite(monthlyTarget) || monthlyTarget < 0) throw new Error('Enter a valid target.');
+      const token = localStorage.getItem('hoc_member_token') || '';
+      const response = await fetch('/api/crm/targets', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ repId: id, month: analyticsMonth, monthlyTarget }) });
+      if (!response.ok) throw new Error((await response.json()).error || 'Target update failed.');
+      setSuccessMsg('Monthly target saved.'); void loadCrmData();
+    } catch (error: any) { setError(error.message); }
+  };
+
+  const handleDownloadPdf = async (type: 'summary' | 'detailed') => {
+    try {
+      const token = localStorage.getItem('hoc_member_token') || '';
+      const response = await fetch(`/api/reports/pdf?type=${type}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error('Unable to download CRM report.');
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `HOC_Sales_CRM_${type}.pdf`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error: any) { setError(error.message || 'Report download failed.'); }
   };
 
   return (
@@ -294,6 +328,15 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs font-semibold text-rose-800">{error}</div>}
       {successMsg && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-xs font-semibold text-emerald-800">{successMsg}</div>}
 
+      {followups.some(f => matchesFollowupView(f, 'overdue', localToday) || matchesFollowupView(f, 'today', localToday)) && <button type="button" onClick={() => { setActiveSubTab('followups'); setFollowupView('overdue'); }} className="w-full rounded-xl border border-amber-300 bg-amber-50 p-3 text-left text-sm font-semibold text-amber-900">
+        Follow-up alert: {followups.filter(f => matchesFollowupView(f, 'overdue', localToday)).length} overdue · {followups.filter(f => matchesFollowupView(f, 'today', localToday)).length} due today
+      </button>}
+      {activeSubTab === 'customer360' && <div className="space-y-3">{customer360.length === 0 ? <p className="p-4 text-slate-500">No customers in your assigned scope.</p> : customer360.map(entry => <details key={entry.customer.id} className="rounded-xl border border-slate-200 bg-white p-4">
+        <summary className="cursor-pointer font-bold">{entry.customer.shopName || entry.customer.fullName} · {entry.customer.mobile}</summary>
+        <p className="mt-2 text-xs text-slate-500">Activity is linked using Customer ID. Unlinked historical activity remains in its register.</p>
+        {['orders', 'enquiries', 'calls', 'visits', 'opportunities', 'followups'].map(kind => <div key={kind} className="mt-3"><h4 className="text-sm font-bold capitalize">{kind} ({entry[kind].length})</h4>{entry[kind].map((row: any) => <div key={row.id} className="border-b border-slate-100 py-1 text-xs">{row.title || row.purpose || row.stage || row.orderStatus || row.status || kind} · {row.timestamp || row.createdAt || row.date} {kind === 'orders' && <a className="text-blue-700 underline" href={`#order-detail/${encodeURIComponent(row.masterOrderId || row.id)}`}>#{row.masterOrderId || row.id}</a>}</div>)}</div>)}
+      </details>)}</div>}
+
       {/* Sub-tab navigation */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {[
@@ -303,7 +346,8 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
           { id: 'opportunities', label: `Opportunity Pipeline (${opportunities.length})`, icon: TrendingUp },
           { id: 'followups', label: `Follow-up Center (${followups.filter(f => f.status === 'Pending').length})`, icon: Calendar },
           { id: 'inactive', label: `Inactive Recovery (${inactiveCustomers.length})`, icon: AlertTriangle },
-          { id: 'analytics', label: 'Analytics & Targets', icon: Target }
+          { id: 'analytics', label: 'Analytics & Targets', icon: Target },
+          { id: 'customer360', label: 'Customer 360', icon: Store }
         ].map(tab => <button key={tab.id} onClick={() => setActiveSubTab(tab.id as any)} className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition ${activeSubTab === tab.id ? 'bg-slate-900 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}>
           <tab.icon className="h-4 w-4" />{tab.label}
         </button>)}
@@ -460,7 +504,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
             <button onClick={() => setShowFollowupModal(true)} className="inline-flex items-center gap-1 rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white"><Calendar className="h-3.5 w-3.5" /> Schedule Follow-up</button>
           </div>
           <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter follow-ups by due date">
-            {(['all', 'overdue', 'today', 'upcoming'] as const).map(view => <button key={view} type="button" onClick={() => setFollowupView(view)} aria-pressed={followupView === view} className={`rounded-lg px-3 py-1.5 text-xs font-bold border ${followupView === view ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>{view.charAt(0).toUpperCase() + view.slice(1)} ({followups.filter(f => { if (view === 'all') return true; if (String(f.status || '').toLowerCase() === 'completed') return false; const due = String(f.dueDate || '').slice(0, 10); return view === 'overdue' ? due < localToday : view === 'today' ? due === localToday : due > localToday; }).length})</button>)}
+            {(['all', 'overdue', 'today', 'upcoming'] as const).map(view => <button key={view} type="button" onClick={() => setFollowupView(view)} aria-pressed={followupView === view} className={`rounded-lg px-3 py-1.5 text-xs font-bold border ${followupView === view ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200'}`}>{view.charAt(0).toUpperCase() + view.slice(1)} ({followups.filter(f => matchesFollowupView(f, view, localToday)).length})</button>)}
           </div>
           <div className="space-y-3">
             {filteredFollowups.length === 0 ? <div className="p-6 text-center text-slate-400">No follow-ups in this category.</div> : filteredFollowups.map(f => <div key={f.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -468,12 +512,14 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-slate-900">{f.shopName}</span>
                   <span className="rounded bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">{f.type}</span>
-                  <span className={`rounded px-2 py-0.5 text-[10px] font-bold ${f.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{f.status}</span>
+                  <span className={`rounded px-2 py-0.5 text-[10px] font-bold ${isClosedFollowup(f.status) ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{f.status}</span>
                 </div>
                 <div className="mt-1 text-xs text-slate-600">{f.title} — {f.description}</div>
                 <div className="mt-1 text-[11px] font-semibold text-slate-400">Due Date: {f.dueDate}</div>
               </div>
-              {f.status !== 'Completed' && <button onClick={() => void handleCompleteFollowup(f.id)} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500">
+              {!isClosedFollowup(f.status) && <div className="flex flex-wrap items-center gap-2"><input type="date" aria-label={`Reschedule ${f.shopName}`} value={rescheduleDates[f.id] || ''} onChange={e => setRescheduleDates(prev => ({ ...prev, [f.id]: e.target.value }))} className="rounded border border-slate-300 p-2 text-xs" /><button type="button" onClick={() => void handleReschedule(f.id)} className="rounded bg-blue-100 px-3 py-2 text-xs font-bold text-blue-900">Reschedule</button></div>}
+              {f.history?.length > 0 && <details className="text-xs text-slate-500"><summary>Change history ({f.history.length})</summary>{f.history.map((entry: any, index: number) => <div key={index}>{entry.previousDueDate} → {entry.dueDate} · {entry.status} · {entry.actorName || entry.actorId} · {entry.timestamp}</div>)}</details>}
+              {!isClosedFollowup(f.status) && <button onClick={() => void handleCompleteFollowup(f.id)} className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500">
                 <Check className="h-4 w-4" /> Complete
               </button>}
             </div>)}
@@ -530,6 +576,9 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       {/* Sub-tab 7: Analytics & Targets */}
       {activeSubTab === 'analytics' && (
         <div className="space-y-4">
+          <label className="flex items-center gap-2 text-sm font-bold">Analytics month (IST)<input type="month" value={analyticsMonth} onChange={e => setAnalyticsMonth(e.target.value)} className="rounded border border-slate-300 p-2" /></label>
+          <div className="rounded-xl border border-slate-200 bg-white p-4 text-sm">This month: {analytics?.monthly?.calls ?? 0} calls · {analytics?.monthly?.visits ?? 0} visits · {analytics?.monthly?.orders ?? 0} orders · ₹{analytics?.monthly?.bookedRevenue ?? 0}
+          <div className="mt-2">{analytics?.targets?.map((target: any) => <div key={target.id}>{target.name} · Monthly target: {target.monthlyTarget ?? 'Not recorded'} {(isSalesHead || ['MAIN_ADMIN', 'ADMIN'].includes(currentUser?.role)) && <span className="ml-2 inline-flex gap-2"><input type="number" min="0" aria-label={`Target for ${target.name}`} value={targetDrafts[target.id] ?? target.monthlyTarget ?? ''} onChange={e => setTargetDrafts(prev => ({ ...prev, [target.id]: e.target.value }))} className="w-24 rounded border border-slate-300 p-1" /><button type="button" onClick={() => void handleUpdateTarget(target.id, target.monthlyTarget)} className="rounded bg-blue-100 px-2 text-blue-900">Save target</button></span>}</div>)}</div></div>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {[
               { label: 'Total Calls', value: analytics?.totalCalls ?? 0, color: 'text-blue-700', bg: 'bg-blue-50' },
@@ -553,6 +602,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-black text-slate-900">Log New Call</h3>
             <form onSubmit={handleCreateCall} className="mt-4 space-y-4">
+              <label className="block text-xs font-bold">Link Customer (optional)<select value={callForm.customerId} onChange={e => { const customer = customer360.find(entry => entry.customer.id === e.target.value)?.customer; setCallForm({ ...callForm, customerId: e.target.value, ...(customer ? { shopName: customer.shopName || customer.fullName } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">Unlinked activity</option>{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</select></label>
               <div><label className="text-xs font-bold text-slate-700">Shop / Customer Name *</label><input required value={callForm.shopName} onChange={e => setCallForm({ ...callForm, shopName: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" placeholder="Enter shop name" /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="text-xs font-bold text-slate-700">Contact Person</label><input value={callForm.contactPerson} onChange={e => setCallForm({ ...callForm, contactPerson: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
@@ -577,6 +627,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-black text-slate-900">Log Shop Visit</h3>
             <form onSubmit={handleCreateVisit} className="mt-4 space-y-4">
+              <label className="block text-xs font-bold">Link Customer (optional)<select value={visitForm.customerId} onChange={e => { const customer = customer360.find(entry => entry.customer.id === e.target.value)?.customer; setVisitForm({ ...visitForm, customerId: e.target.value, ...(customer ? { shopName: customer.shopName || customer.fullName } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">Unlinked activity</option>{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</select></label>
               <div><label className="text-xs font-bold text-slate-700">Shop Name *</label><input required value={visitForm.shopName} onChange={e => setVisitForm({ ...visitForm, shopName: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="text-xs font-bold text-slate-700">Area / Location *</label><input required value={visitForm.area} onChange={e => setVisitForm({ ...visitForm, area: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
@@ -619,6 +670,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-black text-slate-900">Create Opportunity</h3>
             <form onSubmit={handleCreateOpportunity} className="mt-4 space-y-4">
+              <label className="block text-xs font-bold">Link Customer (optional)<select value={oppForm.customerId} onChange={e => { const customer = customer360.find(entry => entry.customer.id === e.target.value)?.customer; setOppForm({ ...oppForm, customerId: e.target.value, ...(customer ? { shopName: customer.shopName || customer.fullName } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">Unlinked activity</option>{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</select></label>
               <div><label className="text-xs font-bold text-slate-700">Shop Name *</label><input required value={oppForm.shopName} onChange={e => setOppForm({ ...oppForm, shopName: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="text-xs font-bold text-slate-700">Stage</label><select value={oppForm.stage} onChange={e => setOppForm({ ...oppForm, stage: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"><option>New</option><option>Contacted</option><option>Interested</option><option>Follow-up</option><option>Enquiry/Order</option></select></div>
@@ -638,6 +690,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-black text-slate-900">Schedule Follow-up</h3>
             <form onSubmit={handleCreateFollowup} className="mt-4 space-y-4">
+              <label className="block text-xs font-bold">Link Customer (optional)<select value={followupForm.customerId} onChange={e => { const customer = customer360.find(entry => entry.customer.id === e.target.value)?.customer; setFollowupForm({ ...followupForm, customerId: e.target.value, ...(customer ? { shopName: customer.shopName || customer.fullName } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">Unlinked activity</option>{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</select></label>
               <div><label className="text-xs font-bold text-slate-700">Shop Name *</label><input required value={followupForm.shopName} onChange={e => setFollowupForm({ ...followupForm, shopName: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><label className="text-xs font-bold text-slate-700">Title / Purpose *</label><input required value={followupForm.title} onChange={e => setFollowupForm({ ...followupForm, title: e.target.value })} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs" /></div>
@@ -655,3 +708,4 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
     </div>
   );
 };
+

@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/workflow-option-b-2026-10-19]
+    branches: [feature/workflow-option-b-2026-10-19, hoc-improvements-2026-10-22]
 
 permissions:
   contents: read
@@ -15,14 +15,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
       - name: Install dependencies without postinstall deploy build
-        run: bun install --frozen-lockfile --ignore-scripts
+        run: npm ci --ignore-scripts
       - name: TypeScript check
-        run: bun run lint
+        run: npm run lint
       - name: Regression tests
-        run: bun run test
+        run: npm run test
       - name: Lighting simulator checks
-        run: bun run test:lighting-simulator
+        run: npm run test:lighting-simulator
       - name: Bundle app
-        run: bun run build
+        run: npm run build
+

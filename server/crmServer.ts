@@ -1,3 +1,7 @@
+import { createCrmReportPdf } from './crmReportPdf';
+import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
+import { indianDateKey, isValidFollowupDate } from '../src/utils/followupUtils';
+import { getApprovedPi, approvedPiReference } from '../src/utils/accountingProvenance';
 import { Router, Request, Response } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -970,12 +974,12 @@ export function applyOrderEditsAndAudit(
     const newMappedItems = updates.items.map((it: any, idx: number) => {
       // Find existing item by immutable item ID FIRST, then by model & spec match, then fallback to index
       const existingItem = (it.id && oldItems.find((old: any) => old.id && String(old.id) === String(it.id))) ||
-        oldItems.find((old: any) => 
+        (!it.id && oldItems.find((old: any) =>
           old.modelNumber && it.modelNumber &&
           String(old.modelNumber).trim().toUpperCase() === String(it.modelNumber).trim().toUpperCase() &&
           (old.description || '') === (it.description || '') &&
           (old.wattage || '') === (it.wattage || '')
-        ) ||
+        )) ||
         (oldItems[idx] && (!oldItems[idx].id || !it.id) ? oldItems[idx] : undefined);
 
       const stableId = it.id || (existingItem && existingItem.id) || `item_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -990,8 +994,15 @@ export function applyOrderEditsAndAudit(
         finalQuotedPrice = undefined;
       }
 
+      // Retain stock/QC facts when a form posts only editable specification fields.
+      const operational: Record<string, any> = {};
+      for (const key of ['readyStockQty', 'issuedQuantity', 'actualIssuedQty', 'producedQuantity', 'qcPassedQuantity', 'actualQuantity', 'materialRequestedQty', 'toManufactureQty']) {
+        if (existingItem && existingItem[key] !== undefined) operational[key] = existingItem[key];
+      }
       return {
+        ...existingItem,
         ...it,
+        ...operational,
         id: stableId,
         quotedPrice: finalQuotedPrice,
         isRejected: Boolean(it.isRejected || it.status === 'rejected'),
@@ -1770,6 +1781,8 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
     ? authHeader.substring(7) 
     : (req.headers['x-auth-token'] as string || req.query.token as string);
 
+  if (req.path === '/reports/pdf' && req.query.token) return res.status(400).json({ error: 'Use the Authorization header for report downloads.' });
+
   const credentialLoginRoute = req.method === 'POST' && [
     '/auth/member-login',
     '/auth/customer/login',
@@ -1794,6 +1807,11 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
   }
   if (token && activeSessions.has(token)) {
     userPayload = activeSessions.get(token);
+  }
+
+  if (userPayload && (!Number.isFinite(userPayload.createdAt) || Date.now() - userPayload.createdAt >= 30 * 86400000)) {
+    activeSessions.delete(token);
+    return res.status(401).json({ error: 'INVALID_SESSION', message: 'Session expired. Please sign in again.' });
   }
 
   // Resolve identity first; a staff token cannot bypass the lock using a customer query role.
@@ -1919,7 +1937,7 @@ export function createCrmRouter(
           await webpush.sendNotification(sub.subscription, JSON.stringify({
             title: title || 'HOC Lighting Notification',
             body: message || 'New update available',
-            url: options.masterOrderId ? `/orders/${options.masterOrderId}` : '/'
+            url: options.masterOrderId ? `/#order-detail/${encodeURIComponent(String(options.masterOrderId))}` : '/'
           }));
         } catch (err: any) {
           if (err?.statusCode === 404 || err?.statusCode === 410) {
@@ -2158,7 +2176,7 @@ export function createCrmRouter(
       });
     }
 
-    const rep = db.salesReps.find(r => 
+    const rep = db.salesReps.find(r =>
       r.status === 'active' && normalizeMobile(r.mobile) === cleanRef
     );
 
@@ -2281,7 +2299,7 @@ export function createCrmRouter(
         accountMap.set(key, {
           userId: session.userId,
           role: session.role,
-          name: session.name,
+          name: sessionDisplayName(db, session),
           identifier: session.identifier,
           sessionCount: 1,
           earliestCreated: session.createdAt,
@@ -2294,7 +2312,7 @@ export function createCrmRouter(
       sessionsList.push({
         userId: session.userId,
         role: session.role,
-        name: session.name,
+        name: sessionDisplayName(db, session),
         identifier: session.identifier,
         createdAt: session.createdAt,
         ipAddress: session.ipAddress || '127.0.0.1',
@@ -2710,7 +2728,7 @@ export function createCrmRouter(
     const cleanId = String(identifier).trim();
     const cleanDigits = cleanId.replace(/[^0-9]/g, '').slice(-10);
 
-    const activeOtp = db.otpLogs.find(o => 
+    const activeOtp = db.otpLogs.find(o =>
       !o.verified && 
       Date.now() <= o.expiresAt && 
       (o.identifier === cleanId || (cleanDigits && o.identifier.includes(cleanDigits))) &&
@@ -2875,7 +2893,7 @@ export function createCrmRouter(
     const cleanInputCode = String(otp).trim();
     const cleanDigits = String(identifier).replace(/[^0-9]/g, '').slice(-10);
 
-    const customer = db.customers.find(c => 
+    const customer = db.customers.find(c =>
       c.mobile === cleanDigits || c.email.toLowerCase() === String(identifier).toLowerCase().trim()
     );
 
@@ -2883,7 +2901,7 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Customer account not found.' });
     }
 
-    const validOtp = db.otpLogs.find(o => 
+    const validOtp = db.otpLogs.find(o =>
       !o.verified && 
       Date.now() <= o.expiresAt && 
       (o.identifier === customer.mobile || o.identifier === customer.email) &&
@@ -2971,7 +2989,7 @@ export function createCrmRouter(
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
     res.setHeader('Set-Cookie', `hoc_media_token=${token}; ${cookieFlags}`);
 
-    const assignedRep = db.salesReps.find(r => 
+    const assignedRep = db.salesReps.find(r =>
       r.id === customer.assignedSalesRepId || 
       normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
     );
@@ -3224,7 +3242,7 @@ export function createCrmRouter(
     const cleanInput = String(identifier).trim();
     const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
 
-    const customer = db.customers.find(c => 
+    const customer = db.customers.find(c =>
       c.email.toLowerCase() === cleanInput.toLowerCase() ||
       (cleanDigits.length === 10 && c.mobile === cleanDigits) ||
       c.username.toLowerCase() === cleanInput.toLowerCase()
@@ -3283,7 +3301,7 @@ export function createCrmRouter(
     const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
     const cleanOtp = String(otp).trim();
 
-    const customer = db.customers.find(c => 
+    const customer = db.customers.find(c =>
       c.mobile === cleanDigits || c.email.toLowerCase() === cleanInput.toLowerCase()
     );
 
@@ -3291,7 +3309,7 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Customer account not found.' });
     }
 
-    const validOtp = db.otpLogs.find(o => 
+    const validOtp = db.otpLogs.find(o =>
       !o.verified && 
       Date.now() <= o.expiresAt && 
       (o.identifier === customer.mobile || o.identifier === customer.email) &&
@@ -3340,7 +3358,7 @@ export function createCrmRouter(
     const cleanInput = String(identifier).trim();
     const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
 
-    const customer = db.customers.find(c => 
+    const customer = db.customers.find(c =>
       c.email.toLowerCase() === cleanInput.toLowerCase() ||
       (cleanDigits.length === 10 && c.mobile === cleanDigits)
     );
@@ -3393,7 +3411,7 @@ export function createCrmRouter(
     const cleanDigits = cleanInput.replace(/[^0-9]/g, '').slice(-10);
     const cleanOtp = String(otp).trim();
 
-    const customer = db.customers.find(c => 
+    const customer = db.customers.find(c =>
       c.mobile === cleanDigits || c.email.toLowerCase() === cleanInput.toLowerCase()
     );
 
@@ -3401,7 +3419,7 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Customer account not found.' });
     }
 
-    const validOtp = db.otpLogs.find(o => 
+    const validOtp = db.otpLogs.find(o =>
       !o.verified && 
       Date.now() <= o.expiresAt && 
       (o.identifier === customer.mobile || o.identifier === customer.email) &&
@@ -3664,7 +3682,7 @@ export function createCrmRouter(
       if (!customer || customer.status === 'inactive') {
         return res.json({ valid: false, reason: 'customer_deleted_or_inactive' });
       }
-      const assignedRep = db.salesReps.find(r => 
+      const assignedRep = db.salesReps.find(r =>
         r.id === customer.assignedSalesRepId || 
         normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
       );
@@ -3695,7 +3713,7 @@ export function createCrmRouter(
 
     if (role === 'sales_rep') {
       const cleanDigits = normalizeMobile(id);
-      const rep = db.salesReps.find(r => 
+      const rep = db.salesReps.find(r =>
         r.id === id || 
         r.id === id.replace('member-', '') ||
         (r.employeeId && r.employeeId.toUpperCase() === id.toUpperCase()) || 
@@ -3730,7 +3748,7 @@ export function createCrmRouter(
       }
 
       // Fallback check in db.members for SALES_REPRESENTATIVE
-      const member = db.members.find(m => 
+      const member = db.members.find(m =>
         (m.id === id || m.id === `member-${id}` || m.memberId === id || (cleanDigits.length === 10 && normalizeMobile(m.mobile) === cleanDigits)) && 
         m.role === 'SALES_REPRESENTATIVE' && 
         m.status !== 'inactive'
@@ -3751,7 +3769,7 @@ export function createCrmRouter(
 
     // Member roles
     const cleanDigits = normalizeMobile(id);
-    const member = db.members.find(m => 
+    const member = db.members.find(m =>
       m.id === id || 
       m.memberId === id || 
       m.id === `member-${id}` || 
@@ -3826,8 +3844,8 @@ export function createCrmRouter(
       return res.status(403).json({ error: 'Sales Head access is required.' });
     }
 
-    const customers = (db.customers || []).map(({ passwordHash: _hash, plainPassword: _plain, ...customer }: any) => customer);
-    const reps = (db.salesReps || []).map((rep: any) => {
+    const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId'])).map(({ passwordHash: _hash, plainPassword: _plain, ...customer }: any) => customer);
+    const reps = (db.salesReps || []).filter((rep: any) => canAccessSalesRecord(db, actor, { userId: rep.id })).map((rep: any) => {
       const member = findMemberForSalesRep(db, rep);
       const repId = String(rep.id);
       const repMobile = normalizeMobile(String(member?.mobile || rep.mobile || ''));
@@ -3876,13 +3894,15 @@ export function createCrmRouter(
       };
     });
 
+    const scopedEnquiries = (db.enquiries || []).filter(e => canAccessSalesRecord(db, actor, e, ['salesRepId']));
+    const scopedOrders = (db.orders || []).filter(o => canAccessSalesRecord(db, actor, o, ['salesRepId']));
     return res.json({
       summary: {
         salesRepresentatives: reps.filter((rep: any) => rep.role === 'SALES_REPRESENTATIVE').length,
         totalCustomers: customers.length,
-        totalInquiries: (db.enquiries || []).length,
-        totalOrders: (db.orders || []).length,
-        activeFollowUps: (db.enquiries || []).filter((item: any) => ['pending', 'contacted', 'pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(item.status)).length
+        totalInquiries: scopedEnquiries.length,
+        totalOrders: scopedOrders.length,
+        activeFollowUps: scopedEnquiries.filter((item: any) => ['pending', 'contacted', 'pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(item.status)).length
       },
       salesReps: reps,
       ownSalesRepId: (db.salesReps || []).find((rep: any) => {
@@ -3890,8 +3910,8 @@ export function createCrmRouter(
         return String(rep.id) === actorRepId || Boolean(actorMember && member?.id === actorMember.id);
       })?.id || actorRepId,
       customers,
-      inquiries: db.enquiries || [],
-      orders: db.orders || []
+      inquiries: scopedEnquiries,
+      orders: scopedOrders
     });
   });
 
@@ -3910,6 +3930,7 @@ export function createCrmRouter(
       return res.status(403).json({ error: 'Access restricted to Sales Representatives.' });
     }
 
+    if (role === 'SALES_HEAD' && !canAccessSalesRecord(db, authUser, { userId: id })) return res.status(403).json({ error: 'Representative is outside your team.' });
     if (role === 'SALES_REPRESENTATIVE') {
       const repId = String(authUser.userId || authUser.id || '').replace(/^member-/, '');
       const cleanParamId = String(id).replace(/^member-/, '');
@@ -3930,14 +3951,14 @@ export function createCrmRouter(
         ...c
       }));
     // Filter ONLY assigned inquiries
-    const assignedInquiries = (db.enquiries || []).filter(e => 
+    const assignedInquiries = (db.enquiries || []).filter(e =>
       e.salesRepId === id || 
       (e.referenceId && normalizeMobile(e.referenceId) === normalizeMobile(rep.mobile)) ||
       assignedCustomers.some(c => c.id === e.customerId)
     );
 
     // Filter ONLY assigned orders
-    const assignedOrders = (db.orders || []).filter(o => 
+    const assignedOrders = (db.orders || []).filter(o =>
       o.salesRepId === id || 
       (o.referenceId && normalizeMobile(o.referenceId) === normalizeMobile(rep.mobile)) ||
       assignedCustomers.some(c => c.id === o.customerId)
@@ -4187,7 +4208,7 @@ export function createCrmRouter(
       if (customer.status === 'inactive') {
         return res.status(403).json({ error: 'Your customer account is currently inactive. Please contact administration.' });
       }
-      assignedRep = db.salesReps.find(r => 
+      assignedRep = db.salesReps.find(r =>
         r.id === customer!.assignedSalesRepId ||
         normalizeMobile(r.mobile) === normalizeMobile(customer!.referenceId)
       );
@@ -4372,7 +4393,7 @@ export function createCrmRouter(
       const rep = db.salesReps.find(r => r.id === repId || (user.identifier && (r.employeeId === user.identifier || r.mobile === user.identifier)));
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
       const cleanRepId = rep?.id || repId;
-      filtered = filtered.filter(e => 
+      filtered = filtered.filter(e =>
         e.salesRepId === cleanRepId || 
         (repMobile && e.referenceId && normalizeMobile(e.referenceId) === repMobile) ||
         (db.customers || []).some((c: any) => c.id === e.customerId && (c.assignedSalesRepId === cleanRepId || (repMobile && normalizeMobile(c.referenceId) === repMobile)))
@@ -4383,7 +4404,7 @@ export function createCrmRouter(
     if (salesRepId) {
       const rep = db.salesReps.find(r => r.id === salesRepId);
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
-      filtered = filtered.filter(e => 
+      filtered = filtered.filter(e =>
         e.salesRepId === salesRepId || 
         (repMobile && e.referenceId && normalizeMobile(e.referenceId) === repMobile)
       );
@@ -5412,22 +5433,22 @@ export function createCrmRouter(
     const cleanId = String(id || '').trim().toLowerCase();
 
     if (ruleType === 'model_cct') {
-      db.comprehensiveLogic.modelCctRules = db.comprehensiveLogic.modelCctRules.filter(r => 
+      db.comprehensiveLogic.modelCctRules = db.comprehensiveLogic.modelCctRules.filter(r =>
         String(r.id || '').trim().toLowerCase() !== cleanId && 
         String(r.modelNumber || '').trim().toLowerCase() !== cleanId
       );
     } else if (ruleType === 'model_driver') {
-      db.comprehensiveLogic.modelDriverRules = db.comprehensiveLogic.modelDriverRules.filter(r => 
+      db.comprehensiveLogic.modelDriverRules = db.comprehensiveLogic.modelDriverRules.filter(r =>
         String(r.id || '').trim().toLowerCase() !== cleanId && 
         String(r.modelNumber || '').trim().toLowerCase() !== cleanId
       );
     } else if (ruleType === 'wattage_cct') {
-      db.comprehensiveLogic.wattageCctRules = db.comprehensiveLogic.wattageCctRules.filter(r => 
+      db.comprehensiveLogic.wattageCctRules = db.comprehensiveLogic.wattageCctRules.filter(r =>
         String(r.id || '').trim().toLowerCase() !== cleanId && 
         String(r.wattage || '').trim().toLowerCase() !== cleanId
       );
     } else if (ruleType === 'cct_driver') {
-      db.comprehensiveLogic.cctDriverRules = db.comprehensiveLogic.cctDriverRules.filter(r => 
+      db.comprehensiveLogic.cctDriverRules = db.comprehensiveLogic.cctDriverRules.filter(r =>
         String(r.id || '').trim().toLowerCase() !== cleanId && 
         String(r.cct || '').trim().toLowerCase() !== cleanId
       );
@@ -5806,7 +5827,7 @@ export function createCrmRouter(
       return res.status(403).json({ error: 'Your customer account is currently inactive. Please contact administration.' });
     }
 
-    const assignedRep = db.salesReps.find(r => 
+    const assignedRep = db.salesReps.find(r =>
       r.id === customer.assignedSalesRepId || 
       normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
     ) || defaultSalesReps[0];
@@ -5894,7 +5915,7 @@ export function createCrmRouter(
     // Instant real-time sync of order to Hostinger MySQL
 
     // Format WhatsApp summary
-    const itemDetails = items.map((it, idx) => 
+    const itemDetails = items.map((it, idx) =>
       `${idx + 1}. *Model:* ${it.modelNumber} (${it.productName}) | *Qty:* ${it.quantity}${it.variant ? ` | *Spec:* ${it.variant}` : ''}`
     ).join('\n');
 
@@ -6299,7 +6320,7 @@ export function createCrmRouter(
     if (salesRepId) {
       const rep = db.salesReps.find(r => r.id === salesRepId);
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
-      filtered = filtered.filter(o => 
+      filtered = filtered.filter(o =>
         o.salesRepId === salesRepId || 
         (repMobile && o.referenceId && normalizeMobile(o.referenceId) === repMobile)
       );
@@ -6364,7 +6385,7 @@ export function createCrmRouter(
         return sum + q;
       }, 0);
 
-      const approvedPi = o.currentApprovedPi || (o.piRevisions && o.piRevisions[o.piRevisions.length - 1]);
+      const approvedPi = getApprovedPi(o);
       const biltyPhoto = (o.factoryPhotos || []).find((p: any) => p.stage === 'BILTY');
 
       return {
@@ -6403,6 +6424,90 @@ export function createCrmRouter(
   });
 
 
+
+  // Static search must precede the /orders/:id route.
+  router.get('/orders/universal-search', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'), (req: Request, res: Response) => {
+    try {
+      const db = ensureCrmDataInitialized(getDatabase());
+      const actor = (req as any).user || {};
+      const actorRole = String(actor.role || '').toUpperCase();
+      const actorId = String(actor.userId || actor.id || '');
+      if (actorRole === 'SALES_REPRESENTATIVE' && !actorId) {
+        return res.status(403).json({ error: 'Missing sales representative identity.' });
+      }
+      const query = String(req.query.q || '').trim().toLowerCase();
+      const statusFilter = String(req.query.status || 'ALL').toUpperCase();
+      const repFilter = String(req.query.rep || 'ALL');
+
+      let allOrders = db.orders || [];
+      // A representative must not bypass order ownership using search terms or rep filters.
+      if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole)) {
+        allOrders = allOrders.filter((ord: any) => canAccessSalesRecord(db, actor, ord, ['salesRepId', 'assignedSalesRepId']));
+      }
+
+      if (query) {
+        allOrders = allOrders.filter((ord: any) => {
+          if (!ord) return false;
+          // 1. Order ID & Master Order ID
+          const orderId = String(ord.id || '').toLowerCase();
+          const masterId = String(ord.masterOrderId || '').toLowerCase();
+          if (orderId.includes(query) || masterId.includes(query)) return true;
+
+          // 2. Customer Shop Name & Customer Name
+          const shopName = String(ord.shopName || ord.customerShopName || '').toLowerCase();
+          const customerName = String(ord.customerName || '').toLowerCase();
+          if (shopName.includes(query) || customerName.includes(query)) return true;
+
+          // 3. Customer Mobile Number
+          const mobile = String(ord.customerMobile || ord.mobile || '').replace(/\D/g, '');
+          const queryDigits = query.replace(/\D/g, '');
+          if (queryDigits && mobile.includes(queryDigits)) return true;
+
+          // 4. Sales Rep Name / ID
+          const repName = String(ord.salesRepName || '').toLowerCase();
+          const repId = String(ord.salesRepId || '').toLowerCase();
+          if (repName.includes(query) || repId.includes(query)) return true;
+
+          // 5. City / Location
+          const city = String(ord.customerCity || ord.city || '').toLowerCase();
+          if (city.includes(query)) return true;
+
+          // 6. Items / Product Models
+          if (Array.isArray(ord.items)) {
+            const itemMatch = ord.items.some((it: any) => {
+              const model = String(it.modelNumber || '').toLowerCase();
+              const desc = String(it.productName || it.description || '').toLowerCase();
+              const type = String(it.itemType || '').toLowerCase();
+              return model.includes(query) || desc.includes(query) || type.includes(query);
+            });
+            if (itemMatch) return true;
+          }
+
+          return false;
+        });
+      }
+
+      if (statusFilter && statusFilter !== 'ALL') {
+        allOrders = allOrders.filter((ord: any) => {
+          const s = String(ord.orderStatus || ord.status || '').toUpperCase();
+          if (statusFilter === 'HOLD') return s === 'HOLD' || ord.holdStatus === 'ON_HOLD';
+          return s === statusFilter;
+        });
+      }
+
+      if (repFilter && repFilter !== 'ALL') {
+        allOrders = allOrders.filter((ord: any) => ord.salesRepId === repFilter || ord.salesRepName === repFilter);
+      }
+
+      return res.json({
+        totalMatches: allOrders.length,
+        orders: ['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole) ? allOrders : allOrders.map(sanitizeCustomerOrderNestedFinancials)
+      });
+    } catch (error: any) {
+      console.error('[API Error] /orders/universal-search failed:', error);
+      return res.status(500).json({ error: 'Universal order search failed', details: error.message });
+    }
+  });
 
   // Get Single Order with Full Audit Trail & Details
   router.get('/orders/:id', (req: Request, res: Response) => {
@@ -7174,7 +7279,7 @@ export function createCrmRouter(
           targetItem = order.items[idx];
         }
         if (!targetItem && split.modelNumber) {
-          targetItem = order.items.find((it: any) => 
+          targetItem = order.items.find((it: any) =>
             it.modelNumber === split.modelNumber && 
             (it.productName === split.productName || it.variant === split.variant)
           );
@@ -8297,7 +8402,7 @@ export function createCrmRouter(
   });
 
   // Accounting Stock Journal (JV) Posting & History Generation
-  router.post('/accounting/stock-jv/:id/post', (req: Request, res: Response) => {
+  router.post('/accounting/stock-jv/:id/post', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { updatedBy, jvNumber, notes, items, totalQuantity } = req.body;
@@ -8309,6 +8414,9 @@ export function createCrmRouter(
     if (isTerminalCancelledOrder(order)) {
       return res.status(409).json({ error: 'Cancelled orders cannot post stock journals.' });
     }
+
+    const posted = (db.stockJvRecords || []).find(r => (r.orderId === order.id || r.masterOrderId === (order.masterOrderId || order.id)) && r.postedBy !== 'Store Keeper Pending');
+    if (posted || order.stockJournalStatus === 'POSTED') return res.status(409).json({ error: 'Stock JV is already posted. Historical ledger rows are retained.' });
 
     const jvRef = jvNumber || `JV-${Date.now().toString().slice(-6)}`;
     const now = new Date();
@@ -8350,11 +8458,11 @@ export function createCrmRouter(
           };
         });
 
-    const verifiedQty = totalQuantity !== undefined && Number(totalQuantity) >= 0
-      ? Number(totalQuantity)
-      : resolvedItems.filter(i => i.checked && !i.isRejected).reduce((acc, it) => acc + (Number(it.issuedQuantity || it.quantity) || 0), 0) || order.materialIssuedQty || 0;
-
-    const checkedCount = resolvedItems.filter(i => i.checked).length;
+    const checkedItems = resolvedItems.filter(i => i.checked && !i.isRejected);
+    if (!checkedItems.length || resolvedItems.some(i => !Number.isFinite(i.issuedQuantity) || i.issuedQuantity < 0)) return res.status(400).json({ error: 'Valid checked items and non-negative issued quantities are required.' });
+    const verifiedQty = checkedItems.reduce((sum, item) => sum + item.issuedQuantity, 0);
+    if (totalQuantity !== undefined && (!Number.isFinite(Number(totalQuantity)) || Math.abs(Number(totalQuantity) - verifiedQty) > 0.000001)) return res.status(400).json({ error: 'JV total must equal the checked item quantities.' });
+    const checkedCount = checkedItems.length;
 
     const jvRecord: StockJvRecord = {
       id: `jv-${Date.now()}`,
@@ -8366,7 +8474,8 @@ export function createCrmRouter(
       date: dateStr,
       timestamp: now.toISOString(),
       formattedDate: `${dateStr} ${timeStr}`,
-      postedBy: updatedBy || 'Mehul Mehta (Accounts Manager)',
+      approvedPiReference: approvedPiReference(order),
+      postedBy: (req as any).user?.name || 'Accounting Department',
       issuedBy: order.materialIssuedPhoto ? 'Store Keeper' : 'Store In-Charge',
       notes: notes || 'Raw material stock consumption verified & posted to ledger',
       items: resolvedItems,
@@ -8375,12 +8484,9 @@ export function createCrmRouter(
     };
 
     if (!db.stockJvRecords) db.stockJvRecords = [];
-    // Remove any previous unposted/draft or duplicate record for this order
-    db.stockJvRecords = db.stockJvRecords.filter(r => r.orderId !== order.id && r.masterOrderId !== (order.masterOrderId || order.id));
+    // Posted ledger rows are history. Never delete them when recording a new journal.
     db.stockJvRecords.unshift(jvRecord);
-
     if (!order.stockJvRecords) order.stockJvRecords = [];
-    order.stockJvRecords = order.stockJvRecords.filter(r => r.orderId !== order.id && r.masterOrderId !== (order.masterOrderId || order.id));
     order.stockJvRecords.unshift(jvRecord);
 
     order.stockJournalStatus = 'POSTED';
@@ -8410,7 +8516,7 @@ export function createCrmRouter(
   });
 
   // Accounting Stock Journal (JV) History
-  router.get('/accounting/stock-jv-history', (req: Request, res: Response) => {
+  router.get('/accounting/stock-jv-history', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     // F14: a signed-in customer must not view staff financial/audit queues.
     // Staff response shape and customer-owned /orders projections stay unchanged.
     if (String((req as any).user?.role || '').toUpperCase() === 'CUSTOMER') {
@@ -8425,7 +8531,7 @@ export function createCrmRouter(
   // ==========================================
   // BILLING WORKFLOW & SPLIT DELIVERY
   // ==========================================
-  router.post('/orders/:id/billing', (req: Request, res: Response) => {
+  router.post('/orders/:id/billing', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { invoiceNumber, invoiceAmount, invoicePdfUrl, isSplitDelivery, deliveryPart, updatedBy } = req.body;
@@ -8441,7 +8547,7 @@ export function createCrmRouter(
     }
 
     const cleanAmount = Number(invoiceAmount);
-    if (isNaN(cleanAmount) || cleanAmount <= 0) {
+    if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) {
       return res.status(400).json({ error: 'Invoice Number and Invoice Amount are required before completing billing.' });
     }
 
@@ -8462,6 +8568,11 @@ export function createCrmRouter(
       order.deliveryParts.push(newPart);
     }
 
+    if (!Array.isArray(order.billingHistory)) {
+      order.billingHistory = [];
+      if (order.invoiceNumber) order.billingHistory.push({ invoiceNumber: order.invoiceNumber, invoiceAmount: order.invoiceAmount, invoicePdfUrl: order.invoicePdfUrl, approvedPiReference: null, recordedAt: order.invoiceDate || '', actorId: undefined });
+    }
+    order.billingHistory.push({ invoiceNumber: invoiceNumber.trim(), invoiceAmount: cleanAmount, invoicePdfUrl, approvedPiReference: approvedPiReference(order), recordedAt: new Date().toISOString(), actorId: (req as any).user?.userId });
     order.invoiceNumber = invoiceNumber.trim();
     order.invoiceAmount = cleanAmount;
     order.finalInvoiceAmount = cleanAmount;
@@ -8494,7 +8605,7 @@ export function createCrmRouter(
     });
   });
 
-  router.put('/orders/:id/billing', (req: Request, res: Response) => {
+  router.put('/orders/:id/billing', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { invoiceNumber, invoiceAmount, invoicePdfUrl, invoiceDate, billingNotes, updatedBy } = req.body;
@@ -8509,13 +8620,18 @@ export function createCrmRouter(
     }
 
     const cleanAmount = Number(invoiceAmount);
-    if (isNaN(cleanAmount) || cleanAmount <= 0) {
+    if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) {
       return res.status(400).json({ error: 'A valid invoice amount is required.' });
     }
 
     const oldInvoiceNumber = order.invoiceNumber;
     const oldAmount = order.invoiceAmount || order.billedAmount || order.totalAmount;
 
+    if (!Array.isArray(order.billingHistory)) {
+      order.billingHistory = [];
+      if (order.invoiceNumber) order.billingHistory.push({ invoiceNumber: order.invoiceNumber, invoiceAmount: order.invoiceAmount, invoicePdfUrl: order.invoicePdfUrl, approvedPiReference: null, recordedAt: order.invoiceDate || '', actorId: undefined });
+    }
+    order.billingHistory.push({ invoiceNumber: invoiceNumber.trim(), invoiceAmount: cleanAmount, invoicePdfUrl, approvedPiReference: approvedPiReference(order), recordedAt: new Date().toISOString(), actorId: (req as any).user?.userId });
     order.invoiceNumber = invoiceNumber.trim();
     order.invoiceAmount = cleanAmount;
     order.finalInvoiceAmount = cleanAmount;
@@ -8979,7 +9095,7 @@ export function createCrmRouter(
     member.status = newStatus;
 
     // Synchronize to db.salesReps if this member is or is linked to a sales representative
-    const matchingRep = (db.salesReps || []).find(r => 
+    const matchingRep = (db.salesReps || []).find(r =>
       r.id === member.id || 
       r.id === member.id.replace('member-', '') || 
       (r.mobile && normalizeMobile(r.mobile) === normalizeMobile(member.mobile)) ||
@@ -9018,7 +9134,7 @@ export function createCrmRouter(
       if (m.role !== 'MAIN_ADMIN' && m.memberId !== 'admin') {
         m.status = targetStatus;
         if (m.role === 'SALES_REPRESENTATIVE') {
-          const matchingRep = (db.salesReps || []).find((r: any) => 
+          const matchingRep = (db.salesReps || []).find((r: any) =>
             r.id === m.id || 
             r.id === m.id.replace('member-', '') || 
             (r.mobile && normalizeMobile(r.mobile) === normalizeMobile(m.mobile))
@@ -9169,8 +9285,8 @@ export function createCrmRouter(
   // Batch Mark Notifications as Read by Context / Section
   router.post('/notifications/mark-read-by-context', (req: Request, res: Response) => {
     const user = (req as any).user;
-    const userId = user?.userId || user?.id || req.body.userId;
-    const userRole = user?.role || req.body.userRole;
+    const userId = user?.userId || user?.id;
+    const userRole = user?.role;
 
     if (!userId) {
       return res.status(400).json({ error: 'User identity required' });
@@ -9182,7 +9298,7 @@ export function createCrmRouter(
     let markedCount = 0;
 
     db.notifications.forEach((notif: any) => {
-      const isTarget = (!notif.recipientId || String(notif.recipientId) === String(userId)) ||
+      const isTarget = (!notif.recipientId || String(notif.recipientId) === String(userId)) &&
                        (!notif.recipientRole || notif.recipientRole === 'ALL' || String(notif.recipientRole).toUpperCase() === String(userRole).toUpperCase());
       if (!isTarget) return;
 
@@ -9531,7 +9647,7 @@ export function createCrmRouter(
 
     if (search) {
       const q = String(search).toLowerCase().trim();
-      list = list.filter(c => 
+      list = list.filter(c =>
         c.fullName.toLowerCase().includes(q) ||
         c.shopName.toLowerCase().includes(q) ||
         c.mobile.includes(q) ||
@@ -9856,15 +9972,15 @@ export function createCrmRouter(
 
     const repPerformance: RepPerformanceStats[] = db.salesReps.map(rep => {
       const repMobile = normalizeMobile(rep.mobile);
-      const repCusts = db.customers.filter(c => 
+      const repCusts = db.customers.filter(c =>
         c.assignedSalesRepId === rep.id || normalizeMobile(c.referenceId) === repMobile
       );
-      const repEnqs = (db.enquiries || []).filter(e => 
+      const repEnqs = (db.enquiries || []).filter(e =>
         e.salesRepId === rep.id || 
         (e.referenceId && normalizeMobile(e.referenceId) === repMobile) ||
         repCusts.some(c => c.id === e.customerId)
       );
-      const repOrds = (db.orders || []).filter(o => 
+      const repOrds = (db.orders || []).filter(o =>
         o.salesRepId === rep.id || 
         (o.referenceId && normalizeMobile(o.referenceId) === repMobile) ||
         repCusts.some(c => c.id === o.customerId)
@@ -11266,88 +11382,7 @@ export function createCrmRouter(
   // ==========================================
   // 13. UNIVERSAL ORDER SEARCH (ALL STAFF ROLES)
   // ==========================================
-  router.get('/orders/universal-search', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING', 'FACTORY_HEAD', 'PRODUCTION_MANAGER', 'STOREKEEPER'), (req: Request, res: Response) => {
-    try {
-      const db = ensureCrmDataInitialized(getDatabase());
-      const actor = (req as any).user || {};
-      const actorRole = String(actor.role || '').toUpperCase();
-      const actorId = String(actor.userId || actor.id || '');
-      if (actorRole === 'SALES_REPRESENTATIVE' && !actorId) {
-        return res.status(403).json({ error: 'Missing sales representative identity.' });
-      }
-      const query = String(req.query.q || '').trim().toLowerCase();
-      const statusFilter = String(req.query.status || 'ALL').toUpperCase();
-      const repFilter = String(req.query.rep || 'ALL');
 
-      let allOrders = db.orders || [];
-      // A representative must not bypass order ownership using search terms or rep filters.
-      if (actorRole === 'SALES_REPRESENTATIVE') {
-        allOrders = allOrders.filter((ord: any) => String(ord.salesRepId || '') === actorId);
-      }
-
-      if (query) {
-        allOrders = allOrders.filter((ord: any) => {
-          if (!ord) return false;
-          // 1. Order ID & Master Order ID
-          const orderId = String(ord.id || '').toLowerCase();
-          const masterId = String(ord.masterOrderId || '').toLowerCase();
-          if (orderId.includes(query) || masterId.includes(query)) return true;
-
-          // 2. Customer Shop Name & Customer Name
-          const shopName = String(ord.shopName || ord.customerShopName || '').toLowerCase();
-          const customerName = String(ord.customerName || '').toLowerCase();
-          if (shopName.includes(query) || customerName.includes(query)) return true;
-
-          // 3. Customer Mobile Number
-          const mobile = String(ord.customerMobile || ord.mobile || '').replace(/\D/g, '');
-          const queryDigits = query.replace(/\D/g, '');
-          if (queryDigits && mobile.includes(queryDigits)) return true;
-
-          // 4. Sales Rep Name / ID
-          const repName = String(ord.salesRepName || '').toLowerCase();
-          const repId = String(ord.salesRepId || '').toLowerCase();
-          if (repName.includes(query) || repId.includes(query)) return true;
-
-          // 5. City / Location
-          const city = String(ord.customerCity || ord.city || '').toLowerCase();
-          if (city.includes(query)) return true;
-
-          // 6. Items / Product Models
-          if (Array.isArray(ord.items)) {
-            const itemMatch = ord.items.some((it: any) => {
-              const model = String(it.modelNumber || '').toLowerCase();
-              const desc = String(it.productName || it.description || '').toLowerCase();
-              const type = String(it.itemType || '').toLowerCase();
-              return model.includes(query) || desc.includes(query) || type.includes(query);
-            });
-            if (itemMatch) return true;
-          }
-
-          return false;
-        });
-      }
-
-      if (statusFilter && statusFilter !== 'ALL') {
-        allOrders = allOrders.filter((ord: any) => {
-          const s = String(ord.orderStatus || ord.status || '').toUpperCase();
-          if (statusFilter === 'HOLD') return s === 'HOLD' || ord.holdStatus === 'ON_HOLD';
-          return s === statusFilter;
-        });
-      }
-
-      if (repFilter && repFilter !== 'ALL') {
-        allOrders = allOrders.filter((ord: any) => ord.salesRepId === repFilter || ord.salesRepName === repFilter);
-      }
-
-      return res.json({
-        totalMatches: allOrders.length,
-        orders: allOrders
-      });
-    } catch (error: any) {
-      console.error('[API Error] /orders/universal-search failed:', error);
-      return res.status(500).json({ error: 'Universal order search failed', details: error.message });
-    }
-  });
 
 
 
@@ -11355,16 +11390,54 @@ export function createCrmRouter(
   // COMPLETE SALES CRM MASTER ENDPOINTS
   // ==========================================
 
+  // Sales links must be authorized before writing register records.
+  router.use(['/crm/calls', '/crm/visits', '/crm/prospects', '/crm/opportunities', '/crm/followups'], (req: Request, res: Response, next: () => void) => {
+    if (req.method === 'GET') return next();
+    const actor = (req as any).user;
+    if (!actor?.userId) return res.status(401).json({ error: 'Authenticated staff identity required.' });
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (req.body?.customerId) {
+      const customer = db.customers.find(c => c.id === req.body.customerId);
+      if (!customer || !canAccessSalesRecord(db, actor, customer, ['assignedSalesRepId'])) return res.status(403).json({ error: 'Customer is outside your sales scope.' });
+    }
+    if (req.body?.linkedOrderId) {
+      const order = db.orders.find(o => o.id === req.body.linkedOrderId || o.masterOrderId === req.body.linkedOrderId);
+      if (!order || !canAccessSalesRecord(db, actor, order, ['salesRepId'])) return res.status(403).json({ error: 'Order is outside your sales scope.' });
+    }
+    for (const key of ['nextFollowUpDate', 'followUpDate']) if (req.body?.[key] && !isValidFollowupDate(req.body[key])) return res.status(400).json({ error: 'Invalid follow-up date.' });
+    return next();
+  });
+
+  router.get('/crm/customer-360', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const actor = (req as any).user;
+    const customers = db.customers.filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId']));
+    return res.json({ customers: customers.map(c => {
+      const owned = (rows: any[], keys: string[]) => rows.filter(r => r.customerId === c.id && canAccessSalesRecord(db, actor, r, keys));
+      return { customer: publicCustomer(c), orders: owned(db.orders || [], ['salesRepId']), enquiries: owned(db.enquiries || [], ['salesRepId']), calls: owned(db.crmCalls || [], ['userId']), visits: owned(db.crmVisits || [], ['userId']), opportunities: owned(db.crmOpportunities || [], ['userId']), followups: owned(db.crmFollowUps || [], ['userId']) };
+    }) });
+  });
+
+  // Only administrators may establish team membership; no implicit global team.
+  router.put('/crm/team-assignment', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { repId, salesHeadId } = req.body || {};
+    const rep = db.salesReps.find(r => r.id === repId);
+    const head = db.members.find(m => m.id === salesHeadId && m.role === 'SALES_HEAD' && m.status !== 'inactive');
+    if (!rep || (salesHeadId && !head)) return res.status(400).json({ error: 'Valid representative and active Sales Head required.' });
+    rep.salesHeadId = salesHeadId || undefined;
+    logAudit(db, (req as any).user?.name || 'Admin', 'MAIN_ADMIN', 'ADMIN_ACTION', `Sales team assignment updated for ${rep.id}: ${salesHeadId || 'unassigned'}`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, rep: publicCustomer(rep) });
+  });
+
   // Calling Register
   router.get('/crm/calls', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     const calls = db.crmCalls || [];
-    if (role === 'SALES_REPRESENTATIVE') {
-      return res.json({ calls: calls.filter((c: any) => c.userId === user.userId || c.userId === user.id) });
-    }
-    return res.json({ calls });
+    return res.json({ calls: calls.filter((c: any) => canAccessSalesRecord(db, user, c)) });
   });
 
   router.post('/crm/calls', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
@@ -11392,6 +11465,11 @@ export function createCrmRouter(
       linkedOrderId: linkedOrderId || ''
     };
     db.crmCalls.unshift(newCall);
+    if (nextFollowUpDate) db.crmFollowUps.unshift({
+      id: `fup-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, title: 'Call follow-up',
+      customerId: customerId || '', shopName, dueDate: nextFollowUpDate, status: 'Pending', type: 'call',
+      sourceActivityId: newCall.id, userId: newCall.userId, userName: newCall.userName, createdAt: new Date().toISOString()
+    });
     saveDatabase(db);
     return res.json({ success: true, call: newCall });
   });
@@ -11402,10 +11480,7 @@ export function createCrmRouter(
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     const visits = db.crmVisits || [];
-    if (role === 'SALES_REPRESENTATIVE') {
-      return res.json({ visits: visits.filter((v: any) => v.userId === user.userId || v.userId === user.id) });
-    }
-    return res.json({ visits });
+    return res.json({ visits: visits.filter((v: any) => canAccessSalesRecord(db, user, v)) });
   });
 
   router.post('/crm/visits', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
@@ -11434,6 +11509,11 @@ export function createCrmRouter(
       timestamp: new Date().toISOString()
     };
     db.crmVisits.unshift(newVisit);
+    if (followUpDate) db.crmFollowUps.unshift({
+      id: `fup-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, title: 'Visit follow-up',
+      customerId: customerId || '', shopName, dueDate: followUpDate, status: 'Pending', type: 'visit',
+      sourceActivityId: newVisit.id, userId: newVisit.userId, userName: newVisit.userName, createdAt: new Date().toISOString()
+    });
     saveDatabase(db);
     return res.json({ success: true, visit: newVisit });
   });
@@ -11444,9 +11524,7 @@ export function createCrmRouter(
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let prospects = db.crmProspects || [];
-    if (role === 'SALES_REPRESENTATIVE') {
-      prospects = prospects.filter((p: any) => p.userId === user.userId || p.userId === user.id || p.assignedSalesRepId === user.userId);
-    }
+    prospects = prospects.filter((p: any) => canAccessSalesRecord(db, user, p));
     return res.json({ prospects });
   });
 
@@ -11484,6 +11562,8 @@ export function createCrmRouter(
     if (!prospect) {
       return res.status(404).json({ error: 'Prospect not found.' });
     }
+    if (!canAccessSalesRecord(db, (req as any).user, prospect)) return res.status(403).json({ error: 'Record is outside your sales scope.' });
+    if (prospect.convertedCustomerId) return res.status(409).json({ error: 'Prospect is already converted.', customerId: prospect.convertedCustomerId });
     const customerId = `cust-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
     const newCustomer: Customer = {
       id: customerId,
@@ -11512,7 +11592,7 @@ export function createCrmRouter(
     prospect.stage = 'Converted';
     prospect.convertedCustomerId = customerId;
     saveDatabase(db);
-    return res.json({ success: true, customer: newCustomer });
+    return res.json({ success: true, customer: publicCustomer(newCustomer) });
   });
 
   // Opportunity Pipeline
@@ -11521,9 +11601,7 @@ export function createCrmRouter(
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let opps = db.crmOpportunities || [];
-    if (role === 'SALES_REPRESENTATIVE') {
-      opps = opps.filter((o: any) => o.userId === user.userId || o.userId === user.id);
-    }
+    opps = opps.filter((o: any) => canAccessSalesRecord(db, user, o));
     return res.json({ opportunities: opps });
   });
 
@@ -11559,6 +11637,7 @@ export function createCrmRouter(
     if (!opp) {
       return res.status(404).json({ error: 'Opportunity not found.' });
     }
+    if (!canAccessSalesRecord(db, (req as any).user, opp)) return res.status(403).json({ error: 'Record is outside your sales scope.' });
     const { stage, priority, estimatedValue, lostReason } = req.body;
     if (stage) opp.stage = stage;
     if (priority) opp.priority = priority;
@@ -11575,9 +11654,7 @@ export function createCrmRouter(
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let followups = db.crmFollowUps || [];
-    if (role === 'SALES_REPRESENTATIVE') {
-      followups = followups.filter((f: any) => f.userId === user.userId || f.userId === user.id);
-    }
+    followups = followups.filter((f: any) => canAccessSalesRecord(db, user, f));
     return res.json({ followups });
   });
 
@@ -11588,6 +11665,7 @@ export function createCrmRouter(
     if (!shopName || !dueDate) {
       return res.status(400).json({ error: 'Shop name and due date are required.' });
     }
+    if (!isValidFollowupDate(dueDate)) return res.status(400).json({ error: 'Invalid due date.' });
     const newFollowup = {
       id: `fup-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
       title: title || 'Follow-up',
@@ -11618,7 +11696,7 @@ export function createCrmRouter(
     const actorRole = String(actor.role || '').toUpperCase();
     const actorId = String(actor.userId || actor.id || '');
     const isAdmin = actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN';
-    if (!isAdmin && (!actorId || String(fup.userId || '') !== actorId)) {
+    if (!canAccessSalesRecord(db, actor, fup)) {
       return res.status(403).json({ error: 'Not authorized to update this follow-up.' });
     }
     const { status, rescheduleDate } = req.body || {};
@@ -11626,11 +11704,20 @@ export function createCrmRouter(
     if (status !== undefined && (typeof status !== 'string' || !['PENDING', 'COMPLETED', 'CANCELLED', 'RESCHEDULED', 'DONE'].includes(status.trim().toUpperCase()))) {
       return res.status(400).json({ error: 'Invalid follow-up status.' });
     }
-    if (rescheduleDate !== undefined && (typeof rescheduleDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$/.test(rescheduleDate) || Number.isNaN(Date.parse(rescheduleDate)))) {
+    if (rescheduleDate !== undefined && !isValidFollowupDate(rescheduleDate)) {
       return res.status(400).json({ error: 'Invalid reschedule date.' });
     }
-    if (status !== undefined) fup.status = status.trim();
+    if (status === undefined && rescheduleDate === undefined) return res.status(400).json({ error: 'Status or reschedule date is required.' });
+    if (String(status || '').toUpperCase() === 'RESCHEDULED' && !rescheduleDate) return res.status(400).json({ error: 'Reschedule date is required.' });
+    const previousStatus = fup.status;
+    const previousDueDate = fup.dueDate;
+    const statuses: Record<string, string> = { PENDING: 'Pending', COMPLETED: 'Completed', DONE: 'Completed', CANCELLED: 'Cancelled', RESCHEDULED: 'Rescheduled' };
+    if (status !== undefined) fup.status = statuses[status.trim().toUpperCase()];
     if (rescheduleDate !== undefined) fup.dueDate = rescheduleDate;
+    if (previousStatus !== fup.status || previousDueDate !== fup.dueDate) {
+      if (!Array.isArray(fup.history)) fup.history = [];
+      fup.history.push({ previousStatus, status: fup.status, previousDueDate, dueDate: fup.dueDate, actorId, actorName: actor.name, timestamp: new Date().toISOString() });
+    }
     saveDatabase(db);
     return res.json({ success: true, followup: fup });
   });
@@ -11640,11 +11727,12 @@ export function createCrmRouter(
     const db = ensureCrmDataInitialized(getDatabase());
     const days = parseInt(String(req.query.days || '60'), 10) || 60;
     const cutoffTime = Date.now() - (days * 24 * 60 * 60 * 1000);
-    const customers = db.customers || [];
+    const actor = (req as any).user;
+    const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId']));
     const orders = db.orders || [];
 
     const inactive = customers.filter((cust: any) => {
-      const custOrders = orders.filter((o: any) => o.customerId === cust.id || o.customerShopName === cust.shopName);
+      const custOrders = orders.filter((o: any) => o.customerId === cust.id);
       if (custOrders.length === 0) {
         const createdTime = cust.createdAt ? new Date(cust.createdAt).getTime() : 0;
         return createdTime < cutoffTime;
@@ -11653,7 +11741,7 @@ export function createCrmRouter(
       return lastOrderTime < cutoffTime;
     });
 
-    return res.json({ days, count: inactive.length, customers: inactive });
+    return res.json({ days, count: inactive.length, customers: inactive.map(publicCustomer) });
   });
 
   // Analytics & Targets
@@ -11662,27 +11750,40 @@ export function createCrmRouter(
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     const isRep = role === 'SALES_REPRESENTATIVE';
-    const targetUserId = isRep ? (user.userId || user.id) : (req.query.repId || 'all');
+    const targetUserId = String(req.query.repId || 'all');
 
-    const calls = (db.crmCalls || []).filter((c: any) => targetUserId === 'all' || c.userId === targetUserId);
-    const visits = (db.crmVisits || []).filter((v: any) => targetUserId === 'all' || v.userId === targetUserId);
-    const opps = (db.crmOpportunities || []).filter((o: any) => targetUserId === 'all' || o.userId === targetUserId);
-    const orders = (db.orders || []).filter((o: any) => targetUserId === 'all' || o.salesRepId === targetUserId);
+    const calls = (db.crmCalls || []).filter((c: any) => canAccessSalesRecord(db, user, c, ['userId']) && (targetUserId === 'all' || c.userId === targetUserId));
+    const visits = (db.crmVisits || []).filter((v: any) => canAccessSalesRecord(db, user, v, ['userId']) && (targetUserId === 'all' || v.userId === targetUserId));
+    const opps = (db.crmOpportunities || []).filter((o: any) => canAccessSalesRecord(db, user, o, ['userId']) && (targetUserId === 'all' || o.userId === targetUserId));
+    const orders = (db.orders || []).filter((o: any) => canAccessSalesRecord(db, user, o, ['salesRepId']) && (targetUserId === 'all' || o.salesRepId === targetUserId));
 
+    const month = String(req.query.month || indianDateKey().slice(0, 7));
+    if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: 'Use YYYY-MM for analytics month.' });
+    const inMonth = (row: any) => indianDateKey(row.timestamp || row.createdAt || row.date || '').startsWith(month);
+    const monthlyCalls = calls.filter(inMonth);
+    const monthlyVisits = visits.filter(inMonth);
+    const monthlyOrders = orders.filter(inMonth);
+    const monthlyTargets = (db.salesReps || []).filter(r => canAccessSalesRecord(db, user, { userId: r.id })).map(r => {
+      const record = [...(db.crmTargets || [])].reverse().find(t => t.repId === r.id && t.month === month);
+      return { id: r.id, name: r.name, monthlyTarget: record?.monthlyTarget ?? (month === indianDateKey().slice(0, 7) ? r.monthlyTarget ?? 30 : null) };
+    });
     return res.json({
+      month,
+      monthly: { calls: monthlyCalls.length, visits: monthlyVisits.length, orders: monthlyOrders.length, bookedRevenue: monthlyOrders.reduce((sum: number, o: any) => sum + Number(o.totalAmount || o.grandTotal || 0), 0) },
+      targets: monthlyTargets,
       totalCalls: calls.length,
-      connectedCalls: calls.filter((c: any) => c.outcome?.includes('Connected')).length,
+      connectedCalls: calls.filter((c: any) => String(c.outcome || '').startsWith('Connected')).length,
       totalVisits: visits.length,
       productiveVisits: visits.filter((v: any) => ['Positive', 'Order Placed', 'Sample Given'].includes(v.response)).length,
       totalOpportunities: opps.length,
-      wonOpportunities: opps.filter((o: any) => o.stage === 'Enquiry/Order' || o.stage === 'Closed').length,
+      wonOpportunities: opps.filter((o: any) => o.stage === 'Enquiry/Order' || o.stage === 'Won').length,
       bookedRevenue: orders.reduce((sum: number, o: any) => sum + Number(o.totalAmount || o.grandTotal || 0), 0)
     });
   });
 
   router.get('/crm/targets', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    return res.json({ targets: db.salesReps.map(r => ({ id: r.id, name: r.name, monthlyTarget: r.monthlyTarget || 30 })) });
+    return res.json({ targets: db.salesReps.filter(r => canAccessSalesRecord(db, (req as any).user, { userId: r.id })).map(r => ({ id: r.id, name: r.name, monthlyTarget: r.monthlyTarget ?? 30 })) });
   });
 
   router.put('/crm/targets', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD'), (req: Request, res: Response) => {
@@ -11692,9 +11793,15 @@ export function createCrmRouter(
     if (!rep) {
       return res.status(404).json({ error: 'Sales Representative not found.' });
     }
-    rep.monthlyTarget = Number(monthlyTarget) || 30;
+    if (!canAccessSalesRecord(db, (req as any).user, { userId: rep.id })) return res.status(403).json({ error: 'Target is outside your sales scope.' });
+    if (!Number.isFinite(Number(monthlyTarget)) || Number(monthlyTarget) < 0) return res.status(400).json({ error: 'Invalid monthly target.' });
+    const month = String(req.body.month || indianDateKey().slice(0, 7));
+    if (!/^\d{4}-(?:0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: 'Use YYYY-MM for target month.' });
+    if (!db.crmTargets) db.crmTargets = [];
+    db.crmTargets.push({ id: `target-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`, repId: rep.id, month, monthlyTarget: Number(monthlyTarget), previousTarget: rep.monthlyTarget, actorId: (req as any).user.userId, updatedAt: new Date().toISOString() });
+    if (month === indianDateKey().slice(0, 7)) rep.monthlyTarget = Number(monthlyTarget);
     saveDatabase(db);
-    return res.json({ success: true, rep });
+    return res.json({ success: true, rep: publicCustomer(rep) });
   });
 
   // PDF Report Export
@@ -11706,28 +11813,13 @@ export function createCrmRouter(
       const user = (req as any).user || {};
       const role = String(user.role || '').toUpperCase();
       const isRep = role === 'SALES_REPRESENTATIVE';
-      const targetRepId = isRep ? (user.userId || user.id) : (repId || 'all');
+      const targetRepId = repId || 'all';
 
-      const pdfDoc = await PDFDocument.create();
-      const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
-      const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-      const page = pdfDoc.addPage([595.28, 841.89]);
-      const { width, height } = page.getSize();
-
-      page.drawRectangle({ x: 0, y: height - 80, width, height: 80, color: rgb(0.06, 0.09, 0.16) });
-      page.drawRectangle({ x: 0, y: height - 83, width, height: 3, color: rgb(0.96, 0.62, 0.04) });
-      page.drawText('HOC LIGHT - SALES ACTIVITY CRM REPORT', { x: 40, y: height - 35, size: 16, font: boldFont, color: rgb(0.96, 0.62, 0.04) });
-      page.drawText(`Generated on: ${new Date().toLocaleString()} | Type: ${reportType.toUpperCase()} | Scope: ${targetRepId}`, { x: 40, y: height - 55, size: 9, font, color: rgb(0.85, 0.88, 0.94) });
-
-      let currentY = height - 120;
-      page.drawText('Executive Summary & Performance Metrics', { x: 40, y: currentY, size: 14, font: boldFont, color: rgb(0.06, 0.09, 0.16) });
-      currentY -= 25;
-
-      const calls = (db.crmCalls || []).filter((c: any) => targetRepId === 'all' || c.userId === targetRepId);
-      const visits = (db.crmVisits || []).filter((v: any) => targetRepId === 'all' || v.userId === targetRepId);
-      const opportunities = (db.crmOpportunities || []).filter((o: any) => targetRepId === 'all' || o.userId === targetRepId);
-      const enquiries = (db.enquiries || []).filter((e: any) => targetRepId === 'all' || e.salesRepId === targetRepId);
-      const orders = (db.orders || []).filter((o: any) => targetRepId === 'all' || o.salesRepId === targetRepId);
+      const calls = (db.crmCalls || []).filter((c: any) => canAccessSalesRecord(db, user, c, ['userId']) && (targetRepId === 'all' || c.userId === targetRepId));
+      const visits = (db.crmVisits || []).filter((v: any) => canAccessSalesRecord(db, user, v, ['userId']) && (targetRepId === 'all' || v.userId === targetRepId));
+      const opportunities = (db.crmOpportunities || []).filter((o: any) => canAccessSalesRecord(db, user, o, ['userId']) && (targetRepId === 'all' || o.userId === targetRepId));
+      const enquiries = (db.enquiries || []).filter((e: any) => canAccessSalesRecord(db, user, e, ['salesRepId']) && (targetRepId === 'all' || e.salesRepId === targetRepId));
+      const orders = (db.orders || []).filter((o: any) => canAccessSalesRecord(db, user, o, ['salesRepId']) && (targetRepId === 'all' || o.salesRepId === targetRepId));
 
       const summaryLines = [
         `Total Calls Logged: ${calls.length}`,
@@ -11738,29 +11830,14 @@ export function createCrmRouter(
         `Total Order Value Booked: Rs. ${orders.reduce((sum, o) => sum + Number((o as any).totalAmount || (o as any).grandTotal || (o as any).amount || 0), 0).toLocaleString()}`
       ];
 
-      for (const line of summaryLines) {
-        page.drawText(line, { x: 50, y: currentY, size: 11, font, color: rgb(0.2, 0.2, 0.2) });
-        currentY -= 20;
-      }
-
-      if (reportType === 'detailed') {
-        currentY -= 10;
-        page.drawText('Recent Activity Logs & Pipeline Details', { x: 40, y: currentY, size: 13, font: boldFont, color: rgb(0.06, 0.09, 0.16) });
-        currentY -= 20;
-
-        for (const call of calls.slice(0, 10)) {
-          if (currentY < 60) break;
-          page.drawText(`[CALL] ${call.shopName || 'Shop'} · ${call.purpose} · ${call.outcome} (${new Date(call.timestamp).toLocaleDateString()})`, { x: 50, y: currentY, size: 9, font, color: rgb(0.3, 0.3, 0.3) });
-          currentY -= 15;
-        }
-        for (const visit of visits.slice(0, 10)) {
-          if (currentY < 60) break;
-          page.drawText(`[VISIT] ${visit.shopName || 'Shop'} (${visit.area}) · Response: ${visit.response} (${new Date(visit.timestamp).toLocaleDateString()})`, { x: 50, y: currentY, size: 9, font, color: rgb(0.3, 0.3, 0.3) });
-          currentY -= 15;
-        }
-      }
-
-      const pdfBytes = await pdfDoc.save();
+      if (!['summary', 'detailed', 'full'].includes(reportType)) return res.status(400).json({ error: 'Unknown report type.' });
+      const scoped = (rows: any[]) => rows.filter(row => canAccessSalesRecord(db, user, row) && (targetRepId === 'all' || row.userId === targetRepId)).map(publicCustomer);
+      const pdfBytes = await createCrmReportPdf(summaryLines, {
+        Calls: calls.map(publicCustomer), Visits: visits.map(publicCustomer),
+        Prospects: scoped(db.crmProspects || []), Opportunities: opportunities.map(publicCustomer),
+        'Follow-ups': scoped(db.crmFollowUps || []),
+        Enquiries: enquiries.map(publicCustomer), Orders: orders.map(publicCustomer)
+      }, reportType !== 'summary');
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename=HOC_Sales_CRM_Report_${reportType}.pdf`);
       return res.send(Buffer.from(pdfBytes));
@@ -11772,3 +11849,4 @@ export function createCrmRouter(
 
   return router;
 }
+

@@ -1,3 +1,5 @@
+import { getApprovedPi } from '../utils/accountingProvenance';
+import { AccountingCommercialReference } from '../components/dashboard/AccountingCommercialReference';
 import React, { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
@@ -540,7 +542,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     if (orderItems.length > 0) {
       const verified = orderItems.map((it, idx) => {
         const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
-        const ordQty = Number(it.quantity) || 1;
+        const ordQty = Number(it.quantity) || 0;
 
         // If rejected, issued quantity MUST be 0, unchecked, and flagged as isRejected
         if (isRej) {
@@ -597,7 +599,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
       setJvVerifiedItems(verified);
     } else {
       const isRej = Boolean((order as any).isRejected || (order as any).status === 'rejected');
-      const totalQty = isRej ? 0 : (order.materialIssuedQty || order.toManufactureQty || order.acceptedQuantity || parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 100);
+      const totalQty = isRej ? 0 : (order.materialIssuedQty || order.toManufactureQty || order.acceptedQuantity || parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 0);
       setJvVerifiedItems([
         {
           id: `order-${order.id}-item-1`,
@@ -1119,7 +1121,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
                       const totalQty = activeItems.length > 0 
                         ? activeItems.reduce((a, b) => a + (Number(b.quantity) || 0), 0) 
-                        : (order.totalOrderedQty || 100);
+                        : (order.totalOrderedQty || 0);
 
                       return (
                         <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
@@ -1218,7 +1220,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             ? order.toManufactureQty
                             : (activeItems.length > 0
                                 ? activeItems.reduce((sum, it) => sum + (it.issuedQuantity !== undefined ? it.issuedQuantity : (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0))), 0)
-                                : (order.totalOrderedQty || 100)));
+                                : (order.totalOrderedQty || 0)));
 
                       return (
                         <div key={order.id} id={`order-card-${order.id}`} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -2280,135 +2282,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
 
                   {/* Production Items Matrix View with Unified Scroll-Fix */}
-                  <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs bg-white">
-                    <MatrixScrollContainer minWidth="min-w-[620px]" maxHeightClass="max-h-72 sm:max-h-80">
-                      <table className="w-full text-left border-collapse text-xs min-w-[620px]">
-                        <thead className="sticky top-0 z-10 bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 shadow-2xs">
-                          <tr>
-                            <th className="py-1 px-1.5 w-8 text-slate-950 font-black text-center">#</th>
-                            <th className="py-1 px-2 text-slate-950 font-black whitespace-nowrap min-w-[180px]">Item Specification / Product Name</th>
-                            <th className="py-1 px-1.5 w-24 text-slate-950 font-black whitespace-nowrap">Line / Type</th>
-                            <th className="py-1 px-1.5 w-24 text-right text-slate-950 font-black whitespace-nowrap">Order Quantity</th>
-                            <th className="py-1 px-1.5 w-24 text-right text-emerald-950 font-black bg-emerald-100/90 whitespace-nowrap">Ready Stock</th>
-                            <th className="py-1 px-2 w-28 text-right text-blue-950 font-black bg-blue-100/90 whitespace-nowrap">Actual Produce Quantity</th>
-                            <th className="py-1 px-2 w-28 text-right bg-emerald-200/90 text-emerald-950 font-black whitespace-nowrap">Total Bill Quantity</th>
-                            <th className="py-1 px-1.5 w-16 text-center text-slate-950 font-black whitespace-nowrap">Unit</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 bg-white font-medium">
-                          {billingItems.map((it: any, idx: number) => {
-                            const { readyQty, prodQty, totalBillQty, ordQty, isRej } = getItemQuantities(it);
-                            const modelStr = (it.modelNumber || '').trim();
-                            const nameStr = (it.productName || it.name || '').trim();
-                            const varStr = (it.variant || '').trim();
-                            const showModel = Boolean(modelStr && modelStr !== nameStr && !nameStr.includes(modelStr));
-                            const isSkdItem = (it.itemType === 'SKD' || selectedOrderForBilling.orderType === 'SKD' || (modelStr && modelStr.toLowerCase().includes('skd')));
-                            const finishSkdBadge = isSkdItem ? 'SKD' : 'Finish';
-                            const showVariant = Boolean(varStr && varStr !== nameStr && varStr !== modelStr && !nameStr.includes(varStr));
-
-                            return (
-                              <tr 
-                                key={it.id || idx} 
-                                className={`transition-colors whitespace-nowrap ${
-                                  isRej ? 'bg-rose-50/70 text-slate-400 line-through decoration-rose-500 opacity-75' : 'hover:bg-blue-50/30 text-slate-900'
-                                }`}
-                              >
-                                <td className="py-1 px-1.5 text-center text-slate-500 font-mono font-bold text-xs">
-                                  #{idx + 1}
-                                </td>
-                                <td className="py-1 px-2">
-                                  <div className="flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
-                                    <span className={`font-mono font-black px-1.5 py-0.2 rounded text-[10px] uppercase shrink-0 ${
-                                      isRej 
-                                        ? 'text-slate-400 line-through bg-slate-100' 
-                                        : isSkdItem
-                                        ? 'text-blue-900 bg-blue-100 border border-blue-300 font-black' 
-                                        : 'text-red-900 bg-red-100 border border-red-300 font-black'
-                                    }`}>
-                                      {finishSkdBadge}
-                                    </span>
-                                    <span className={`font-bold text-xs shrink-0 ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
-                                      {nameStr || 'Item'}
-                                    </span>
-                                    {showModel && (
-                                      <span className={`text-[11px] font-mono font-semibold shrink-0 ${isRej ? 'text-slate-400 line-through' : 'text-slate-600'}`}>
-                                        [{modelStr}]
-                                      </span>
-                                    )}
-                                    {showVariant && (
-                                      <span className={`text-[11px] shrink-0 ${isRej ? 'text-slate-400 line-through' : 'text-slate-500'}`}>
-                                        ({varStr})
-                                      </span>
-                                    )}
-                                  </div>
-                                </td>
-                                <td className="py-1 px-1.5">
-                                  <span className={`inline-block px-1.5 py-0.2 text-[10px] font-bold rounded-md ${
-                                    it.itemType === 'SKD' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
-                                  }`}>
-                                    {it.itemType || selectedOrderForBilling.orderType || 'Finish'}
-                                  </span>
-                                </td>
-                                {/* 1. Order Quantity */}
-                                <td className="py-1 px-1.5 text-right font-mono text-slate-700 font-bold text-xs">
-                                  {isRej ? <span className="line-through text-slate-400">{ordQty} pcs</span> : `${ordQty} pcs`}
-                                </td>
-                                {/* 2. Ready Stock */}
-                                <td className="py-1 px-1.5 text-right font-mono text-emerald-800 font-bold bg-emerald-50/40 text-xs">
-                                  {isRej ? '0 pcs' : `${readyQty} pcs`}
-                                </td>
-                                {/* 3. Actual Produce Quantity */}
-                                <td className="py-1 px-2 text-right font-mono text-blue-900 font-bold bg-blue-50/40 text-xs">
-                                  {isRej ? (
-                                    <span className="no-underline px-1 py-0.5 bg-rose-100 text-rose-700 rounded text-[9px] font-black">
-                                      REJECTED
-                                    </span>
-                                  ) : `${prodQty} pcs`}
-                                </td>
-                                {/* 4. Total Bill Quantity */}
-                                <td className="py-1 px-2 text-right font-mono font-black text-emerald-950 bg-emerald-100/60 text-xs">
-                                  {isRej ? '0 pcs' : (
-                                    <span className="px-1.5 py-0.2 bg-emerald-200/90 rounded-md border border-emerald-300">
-                                      {totalBillQty} pcs
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="py-1 px-1.5 text-center text-slate-500 font-medium text-xs">
-                                  {it.unit || 'pcs'}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                        <tfoot className="bg-slate-200/95 font-bold border-t-2 border-slate-300 text-xs sticky bottom-0 z-10 shadow-2xs whitespace-nowrap">
-                          <tr>
-                            <td colSpan={3} className="py-2 px-2 text-slate-950 font-black text-left uppercase">
-                              Total Sum Compilation:
-                            </td>
-                            <td className="py-2 px-1.5 text-right font-mono text-slate-950 font-black bg-slate-100">
-                              {billingItems.reduce((acc: number, it: any) => acc + (it.isRejected || it.status === 'rejected' || it.rejected ? 0 : (Number(it.quantity) || 0)), 0)} pcs
-                            </td>
-                            <td className="py-2 px-1.5 text-right font-mono text-emerald-900 font-black bg-emerald-100/50">
-                              {billingItems.reduce((acc: number, it: any) => acc + (it.isRejected || it.status === 'rejected' || it.rejected ? 0 : (isSkd ? 0 : (Number(it.readyStockQty) || 0))), 0)} pcs
-                            </td>
-                            <td className="py-2 px-2 text-right font-mono text-blue-950 font-black bg-blue-100/50">
-                              {billingItems.reduce((acc: number, it: any) => {
-                                return acc + getItemQuantities(it).prodQty;
-                              }, 0)} pcs
-                            </td>
-                            <td className="py-2 px-2 text-right font-mono bg-emerald-200/90 text-emerald-950 font-black text-xs">
-                              {billingItems.reduce((acc: number, it: any) => {
-                                return acc + getItemQuantities(it).totalBillQty;
-                              }, 0)} pcs
-                            </td>
-                            <td className="py-2 px-1.5 text-center text-slate-600 font-medium bg-slate-100">
-                              pcs
-                            </td>
-                          </tr>
-                        </tfoot>
-                      </table>
-                    </MatrixScrollContainer>
-                  </div>
+                  <OrderItemMatrixTable items={billingItems} isSkdOrder={isSkd} factoryDivision={selectedOrderForBilling.factoryDivision} showQuotedPrice showTitleHeader={false} />
+                  <AccountingCommercialReference order={selectedOrderForBilling} />
 
                 </div>
 
@@ -2544,36 +2419,15 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
 
                   // 1. Approved Inquiry PI (if present & approved, excluding rejected)
                   const hasApprovedInquiryPi = Boolean(ordAny.inquiryPiFileUrl) && 
-                    ordAny.inquiryPiStatus !== 'REJECTED' && 
-                    ordAny.inquiryPiApprovedBySales !== false &&
-                    ordAny.inquiryPiApproved !== false;
+                    (ordAny.inquiryPiStatus === 'APPROVED' || ordAny.inquiryPiApprovedBySales === true || ordAny.inquiryPiApproved === true);
 
                   // 2. Approved Order PI (final approved version only, excluding rejected or pending revisions)
-                  let approvedOrderPi: { url: string; fileName: string; label: string } | null = null;
-                  if (ordAny.currentApprovedPi?.piFileUrl) {
-                    approvedOrderPi = {
-                      url: ordAny.currentApprovedPi.piFileUrl,
-                      fileName: ordAny.currentApprovedPi.fileName || `Approved_Order_PI_Rev_${ordAny.currentApprovedPi.revisionNumber || '1'}.pdf`,
-                      label: `Approved Order PI (Rev #${ordAny.currentApprovedPi.revisionNumber || '1'})`
-                    };
-                  } else if (Array.isArray(ordAny.piRevisions) && ordAny.piRevisions.length > 0) {
-                    const approvedRev = ordAny.piRevisions.slice().reverse().find((r: any) => (r.isCurrentApproved || r.verified || r.status === 'APPROVED') && r.status !== 'REJECTED');
-                    if (approvedRev?.piFileUrl) {
-                      approvedOrderPi = {
-                        url: approvedRev.piFileUrl,
-                        fileName: approvedRev.fileName || `Approved_Order_PI_Rev_${approvedRev.revisionNumber}.pdf`,
-                        label: `Approved Order PI (Rev #${approvedRev.revisionNumber})`
-                      };
-                    }
-                  }
-
-                  if (!approvedOrderPi && ordAny.piFileUrl && (ordAny.piStatus === 'PI_APPROVED' || ordAny.piApprovedBySales === true || ordAny.piApproved === true)) {
-                    approvedOrderPi = {
-                      url: ordAny.piFileUrl,
-                      fileName: ordAny.piFileName || 'Approved_Order_Proforma_Invoice.pdf',
-                      label: 'Approved Order PI'
-                    };
-                  }
+                  const approvedRevision = getApprovedPi(ordAny);
+                  const approvedOrderPi = approvedRevision?.piFileUrl ? {
+                    url: approvedRevision.piFileUrl,
+                    fileName: `Approved_Order_PI_Rev_${approvedRevision.revisionNumber}.pdf`,
+                    label: `Approved Order PI (Rev #${approvedRevision.revisionNumber})`
+                  } : null;
 
                   if (!hasApprovedInquiryPi && !approvedOrderPi) return null;
 
@@ -2741,7 +2595,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 <div className="text-right">
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Issued Quantity</span>
                   <span className="text-sm font-mono font-black text-cyan-900 bg-white px-2.5 py-0.5 rounded-lg border border-cyan-200">
-                    {selectedOrderForJvPosting.materialIssuedQty || selectedOrderForJvPosting.totalOrderedQty || 100} units
+                    {selectedOrderForJvPosting.materialIssuedQty ?? selectedOrderForJvPosting.totalOrderedQty ?? 0} units
                   </span>
                 </div>
               </div>
@@ -2787,143 +2641,18 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-                  <MatrixScrollContainer minWidth="min-w-[620px]" maxHeightClass="max-h-72 sm:max-h-80">
-                    <table className="w-full text-left border-collapse text-xs min-w-[620px]">
-                      <thead className="sticky top-0 z-10 bg-slate-200/95 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 shadow-2xs">
-                        <tr>
-                          <th className="py-1 px-1.5 w-8 text-center">
-                            <input
-                              type="checkbox"
-                              checked={jvVerifiedItems.length > 0 && jvVerifiedItems.filter(i => !i.isRejected).length > 0 && jvVerifiedItems.filter(i => !i.isRejected).every(i => i.checked)}
-                              onChange={(e) => handleToggleAllJvItems(e.target.checked)}
-                              className="w-3.5 h-3.5 text-cyan-600 rounded cursor-pointer"
-                              title="Toggle all valid items"
-                            />
-                          </th>
-                          <th className="py-1 px-1.5 w-10 text-slate-950 font-black">#</th>
-                          <th className="py-1 px-2 text-slate-950 font-black whitespace-nowrap">Product Description & SKU</th>
-                          <th className="py-1 px-1.5 w-28 text-slate-950 font-black whitespace-nowrap">Type / Division</th>
-                          <th className="py-1 px-1.5 w-24 text-right text-slate-950 font-black whitespace-nowrap">Ordered Qty</th>
-                          <th className="py-1 px-2 w-32 text-right text-cyan-950 font-black bg-cyan-100/90 border-x border-cyan-200 whitespace-nowrap">
-                            Actual Issued Qty
-                          </th>
-                          <th className="py-1 px-1.5 w-16 text-center text-slate-950 font-black whitespace-nowrap">Unit</th>
-                          <th className="py-1 px-2 w-28 text-center text-slate-950 font-black whitespace-nowrap">JV Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 bg-white font-medium">
-                        {jvVerifiedItems.map((item, idx) => {
-                          const isRej = Boolean(item.isRejected);
-                          const it = item.rawItem || item;
-                          
-                          const modelStr = (it.modelNumber || '').trim();
-                          const nameStr = (it.productName || it.name || '').trim();
-                          const varStr = (it.variant || '').trim();
-                          const showModel = Boolean(modelStr && modelStr !== nameStr && !nameStr.includes(modelStr));
-                          
-                          const isDirectSkd = selectedOrderForJvPosting?.orderSource === 'DIRECT_SKD' || selectedOrderForJvPosting?.factoryDivision === 'RAW_MATERIAL';
-                          const isSkdItem = isDirectSkd || it.itemType === 'SKD' || (it as any).supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
-                          const finishSkdBadge = isSkdItem ? 'SKD' : 'Finish';
-                          const showVariant = Boolean(varStr && varStr !== nameStr && varStr !== modelStr && !nameStr.includes(varStr));
-
-                          return (
-                            <tr
-                              key={item.id || idx}
-                              onClick={() => {
-                                if (!isRej) handleToggleJvItem(idx);
-                              }}
-                              className={`transition-colors whitespace-nowrap ${
-                                isRej 
-                                  ? 'bg-rose-50/70 text-slate-400 line-through decoration-rose-500 opacity-70 cursor-not-allowed'
-                                  : (item.checked ? 'bg-cyan-50/20 hover:bg-cyan-50/40 cursor-pointer' : 'bg-slate-50/50 hover:bg-slate-100/60 opacity-80 cursor-pointer')
-                              }`}
-                            >
-                              <td className="py-1 px-1.5 text-center" onClick={(e) => e.stopPropagation()}>
-                                <input
-                                  type="checkbox"
-                                  disabled={isRej}
-                                  checked={!isRej && item.checked}
-                                  onChange={() => handleToggleJvItem(idx)}
-                                  className={`w-3.5 h-3.5 rounded ${isRej ? 'opacity-40 cursor-not-allowed' : 'text-cyan-600 cursor-pointer'}`}
-                                />
-                              </td>
-                              <td className="py-1 px-1.5 text-slate-500 font-mono font-bold text-xs">
-                                #{idx + 1}
-                              </td>
-                              <td className="py-1 px-2">
-                                <div className="flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
-                                  <span className={`font-mono font-black px-1.5 py-0.2 rounded text-[10px] uppercase shrink-0 ${
-                                    isRej 
-                                      ? 'text-slate-400 line-through bg-slate-100' 
-                                      : finishSkdBadge === 'SKD' || isDirectSkd
-                                      ? 'text-blue-900 bg-blue-100 border border-blue-300 font-black' 
-                                      : 'text-red-900 bg-red-100 border border-red-300 font-black'
-                                  }`}>
-                                    {finishSkdBadge}
-                                  </span>
-                                  <span className={`font-bold text-xs shrink-0 ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
-                                    {nameStr || 'Item'}
-                                  </span>
-                                  {showModel && (
-                                    <span className={`text-[11px] font-mono font-semibold shrink-0 ${isRej ? 'text-slate-400 line-through' : 'text-slate-600'}`}>
-                                      [{modelStr}]
-                                    </span>
-                                  )}
-                                  {showVariant && (
-                                    <span className={`text-[11px] shrink-0 ${isRej ? 'text-slate-400 line-through' : 'text-slate-500'}`}>
-                                      ({varStr})
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-                              <td className="py-1 px-1.5">
-                                <span className={`inline-block px-1.5 py-0.2 text-[10px] font-bold rounded-md ${
-                                  item.itemType === 'SKD' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
-                                }`}>
-                                  {item.itemType || 'Finish'}
-                                </span>
-                              </td>
-                              <td className="py-1 px-1.5 text-right font-mono text-slate-600 text-xs">
-                                {isRej ? <span className="line-through text-slate-400">{item.orderedQuantity}</span> : item.orderedQuantity}
-                              </td>
-                              <td className="py-1 px-2 text-right bg-cyan-50/40 font-mono font-bold text-cyan-900 text-xs">
-                                {isRej ? (
-                                  <span className="no-underline px-1.5 py-0.2 bg-rose-100 text-rose-700 rounded-md border border-rose-200 font-black text-[10px]">
-                                    0 pcs (REJECTED)
-                                  </span>
-                                ) : (
-                                  <span className="px-1.5 py-0.2 bg-cyan-100/90 rounded-md border border-cyan-200">
-                                    {item.actualIssuedQty}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-1 px-1.5 text-center text-slate-500 font-medium text-xs">
-                                {item.unit || 'pcs'}
-                              </td>
-                              <td className="py-1 px-2 text-center">
-                                {isRej ? (
-                                  <span className="no-underline inline-block px-1.5 py-0.2 bg-rose-100 text-rose-800 rounded-full text-[10px] font-black uppercase tracking-wider border border-rose-200">
-                                    REJECTED
-                                  </span>
-                                ) : item.checked ? (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 bg-emerald-100 text-emerald-800 rounded-full text-[10px] font-bold">
-                                    <Check className="w-3 h-3" />
-                                    Verified
-                                  </span>
-                                ) : (
-                                  <span className="inline-block px-1.5 py-0.2 bg-slate-100 text-slate-500 rounded-full text-[10px] font-medium">
-                                    Pending Check
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </MatrixScrollContainer>
-                </div>
+                <OrderItemMatrixTable
+                  items={jvVerifiedItems.map(item => ({ ...(item.rawItem || item), isRejected: item.isRejected }))}
+                  factoryDivision={selectedOrderForJvPosting.factoryDivision}
+                  showQuotedPrice showTitleHeader={false}
+                  selection={{ checked: jvVerifiedItems.map(item => item.checked), onToggle: handleToggleJvItem, onToggleAll: handleToggleAllJvItems }}
+                  quantityResolver={(_, index) => {
+                    const item = jvVerifiedItems[index];
+                    const issued = item.isRejected ? 0 : Number(item.actualIssuedQty) || 0;
+                    return { ordQty: Number(item.orderedQuantity) || 0, readyQty: 0, reqQty: issued, toManufactureQty: issued, issuedQty: issued, deliverableQty: issued, isRej: Boolean(item.isRejected) };
+                  }}
+                />
+                <AccountingCommercialReference order={selectedOrderForJvPosting} />
               </div>
 
               {/* Form controls: JV Number & Notes */}
@@ -3584,3 +3313,4 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     </OperationalDashboardLayout>
   );
 };
+

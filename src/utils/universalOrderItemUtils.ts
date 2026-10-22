@@ -148,7 +148,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
   );
 
   const rawQty = item.quantity !== undefined ? item.quantity : (item.orderedQuantity || item.orderQuantity || 1);
-  const quantity = Math.max(1, Number(rawQty) || 1);
+  const quantity = Number.isFinite(Number(rawQty)) ? Math.max(0, Number(rawQty)) : 1;
   const unit = normalizeShortUnit(item.unit || item.customUnit);
 
   if (isCustom) {
@@ -178,7 +178,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
   const rawModel = String(item.modelNumber || item.model || item.productModel || '').trim();
   const sanitizedModel = rawModel.replace(/^Model\s+/i, '').replace(/^(?:Finish|SKD|Housing)\s+/i, '').trim();
   const isInvalidModel = /^(?:Finish|SKD|Housing|Custom)$/i.test(sanitizedModel) ||
-    /^\\+?91?[6-9]\\d{9}$/.test(sanitizedModel.replace(/[\\s()-]/g, ''));
+    /^(?:\+?91)?[6-9]\d{9}$/.test(sanitizedModel.replace(/[\s()-]/g, ''));
   const cleanModel = !isInvalidModel && sanitizedModel ? sanitizedModel : 'HOC-ITEM';
 
   const wattage = cleanAttr(item.wattage || item.selectedWattage);
@@ -265,6 +265,7 @@ export function formatUniversalItemLine(
     index?: number;
     includeIndex?: boolean;
     includeQuantity?: boolean;
+    includeSupplyType?: boolean;
   }
 ): string {
   const u = parseToUniversalItem(item);
@@ -277,7 +278,7 @@ export function formatUniversalItemLine(
 
   // Supply Type is mandatory: Finish, SKD, or Housing
   const supply = u.supplyType || 'Finish';
-  parts.push(supply);
+  if (options?.includeSupplyType !== false) parts.push(supply);
 
   if (u.isCustom) {
     // Format B: [Supply Type] [Custom Name / Technical Spec] [Quantity][Unit]
@@ -531,3 +532,4 @@ export function getCleanOrderInstructions(orderOrEnquiry?: any): string | undefi
 
   return undefined;
 }
+
