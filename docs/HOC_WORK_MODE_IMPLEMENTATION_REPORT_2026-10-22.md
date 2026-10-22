@@ -12,6 +12,8 @@ Development branch: `hoc-improvements-2026-10-22` · Draft PR: https://github.co
 - Starting development commit: `30b14cdb71500329abe0667fd78edc7772103b23`.
 - Main at start: `4058047b573dcfbfc3ca081ae282ef7156c25215`.
 - Implementation commit: `0dd6c7074fa9f1fb69a3cfa633bfb5e331dd62d9`.
+- Follow-ups: `975308eb` enquiry deduplication/report; `c2363778` call/visit date fields; `18ba4de4` explicit PI pricing, Admin team UI and price/role regression coverage.
+- Final identity regression ensures a Sales Head session displays that Head’s real name rather than the first member in their team.
 - આ report સાથે enquiry detail deduplication, Calls/Visits date inputs, explicit PI pricing and Admin team UI follow-ups પણ સામેલ છે. તેનો SHA આ fileની GitHub history અને PR commitsમાં મળશે; self-referential SHA reportમાં બનાવટી લખ્યો નથી.
 - Mainમાં merge, Hostinger deployment, production credentialsનો ઉપયોગ, production database writes અથવા destructive schema migration કર્યા નથી.
 - Private repositoryનું સીધું clone authenticated ન હતું. Connected GitHub toolsથી pinned source મેળવ્યો અને Git objects/expected-head leaseથી development branch update કર્યો. Original tree આધારિત update હોવાથી untouched photos, assets અને files remote પર જળવાયાં છે.
@@ -158,7 +160,7 @@ PASS below means the stated isolated behavior passed. PARTIAL means implemented/
 4. **Real team setup:** establish Sales Head assignments from the actual business team. Admin-only API: `PUT /api/crm/team-assignment` with `{ "repId": "<existing rep>", "salesHeadId": "<active head member id>" }`. Empty head clears assignment. An Admin assignment UI is available under CRM → Sales Representatives → Sales Head team assignments; its browser acceptance is pending. Missing assignment deliberately grants no cross-rep access.
 5. **Complete security sign-off:** review every legacy API, document URL and upload/photo permission against actual roles. This change fixes the identified paths; it does not claim a comprehensive penetration/security certification.
 6. **Android/photo verification:** use a real device and representative historical upload samples. No actual push delivery or recovery test was performed here.
-7. **CI:** Implementation commit `0dd6c707` passed Node 22 push and PR runs: https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833062503 and https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833072335 . The enquiry deduplication/report follow-up also passed Node 22 PR CI run 39833610775. The Calls/Visits date-input follow-up is followed by explicit PI pricing/team UI completion; inspect latest-head CI for the final feature commit.
+7. **CI:** Implementation commit `0dd6c707` passed Node 22 push and PR runs: https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833062503 and https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833072335 . The enquiry deduplication/report follow-up also passed Node 22 PR CI run 39833610775. The Calls/Visits date-input follow-up is followed by explicit PI pricing/team UI completion; PI/team completion passed Node 22 validation in run 39835107671; inspect latest-head checks for the final session-name regression follow-up.
 
 ## 7. Release decision
 

@@ -42,7 +42,7 @@ export function sessionDisplayName(db: any, session: any): string {
     const c = (db.customers || []).find((c: any) => c.id === session.userId || c.username === session.userId);
     return c?.shopName || c?.fullName || session.name || 'Customer';
   }
-  const ids = salesScopeIds(db, session);
+  const ids = salesScopeIds(db, { ...session, role: '' });
   const staff = (db.members || []).find((m: any) => ids.has(String(m.id))) || (db.salesReps || []).find((r: any) => ids.has(String(r.id)));
   return staff?.name || session.name || 'Staff';
 }

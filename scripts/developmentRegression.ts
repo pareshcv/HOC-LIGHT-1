@@ -55,6 +55,8 @@ export const developmentTests = [
     assert(!canAccessSalesRecord(db, { userId: 'head-1', role: 'SALES_HEAD' }, { userId: 'rep-other' }));
     assert(!canAccessSalesRecord(db, { role: 'SALES_REPRESENTATIVE' }, { userId: '' }));
     assert.equal(sessionDisplayName(db, { role: 'customer', userId: 'CUST-1', name: 'CUST-1' }), 'HOC Dealer');
+    const staffDb = { members: [{ id: 'member-rep-x', name: 'Rep X' }, { id: 'head-x', memberId: 'head-x', name: 'Head X' }], salesReps: [{ id: 'rep-x', salesHeadId: 'head-x' }] };
+    assert.equal(sessionDisplayName(staffDb, { role: 'SALES_HEAD', userId: 'head-x' }), 'Head X');
   }},
   { name: 'development: Gujarati full PDF exports every record across multiple pages', run: async () => {
     const rows = Array.from({ length: 120 }, (_, i) => ({ id: `call-${i}`, shopName: 'ગુજરાત લાઇટ હાઉસ', notes: `Record ${i} - Test notes for pagination` }));

@@ -25,7 +25,7 @@ HOC Lighting isolated regression suite
   ✓ development: mobile model exclusion, stable item facts and strict approved PI selection
   ✓ development: missing team mapping fails closed and shop name resolves without changing identity
   ✓ development: Gujarati full PDF exports every record across multiple pages
-[SessionStorage] Rehydrated 37 active session(s).
+[SessionStorage] Rehydrated 40 active session(s).
   ✓ development: API role/ownership negatives, reschedule audit, financial references and notification isolation
   ✓ Option B preserves historical stages while supporting optional staff, archive and delivery metadata
   ✓ customer order financial sanitizer redacts nested values without mutating source
@@ -88,12 +88,12 @@ dist/assets/index-B7lXYrrt.js   3,485.52 kB
 - Using dynamic import() to code-split the application
 - Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 9.68s
+✓ built in 14.87s
 
   dist/server.cjs  887.5kb
 
-⚡ Done in 76ms
+⚡ Done in 100ms
 
 
 Browser testing NOT RUN: Chromium/headless-shell downloads returned invalid/truncated ZIP files.
-Gujarati PDF: 120 records / 4 pages; extracted 120 record IDs including call-119; first page visually inspected.
+Gujarati PDF: 120 records / 4 pages; extracted all 120 record IDs including call-119; first page visually inspected.
