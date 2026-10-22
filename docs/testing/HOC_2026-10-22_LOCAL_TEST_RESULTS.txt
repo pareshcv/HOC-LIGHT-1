@@ -97,3 +97,5 @@ dist/assets/index-CEbAEEWT.js   3,479.45 kB
 
 Browser testing: NOT RUN. Chromium and chromium-headless-shell downloads failed with invalid/truncated ZIP archive errors.
 Gujarati PDF: 120 synthetic rows / 4 pages; first page rendered and inspected.
+
+PDF text extraction: 120 call record IDs; call-119 present.

@@ -77,7 +77,7 @@ Local runtime: Node `v24.19.0`; production target/CI: Node 22. Final command out
 | Full frontend/backend build | PASS | Vite production build + bundled `dist/server.cjs` |
 | GitHub Node 22 CI | PASS | Implementation commit push run 39833062503 and PR run 39833072335 both succeeded |
 | Source whitespace | PASS | `git diff --check` |
-| Gujarati PDF generation | PASS | 120 synthetic records; 4 pages; first page rendered and visually inspected |
+| Gujarati PDF generation | PASS | 120 synthetic records; 4 pages; all 120 record IDs extracted, final record 119 present, first page rendered and visually inspected |
 | Monetary/shared table rendering | PASS | React static markup assertions: zero price, zero quantity, rejected lines, selected checkbox and enquiry rows |
 | Browser desktop/mobile visual flow | NOT TESTED | Chromium and headless-shell downloads returned invalid/truncated archives; neither browser launched |
 | Actual Android push | NOT TESTED | No device subscription/delivery test performed |
@@ -156,7 +156,7 @@ PASS below means the stated isolated behavior passed. PARTIAL means implemented/
 4. **Real team setup:** establish Sales Head assignments from the actual business team. Admin-only API: `PUT /api/crm/team-assignment` with `{ "repId": "<existing rep>", "salesHeadId": "<active head member id>" }`. Empty head clears assignment. A full Admin assignment UI remains pending. Missing assignment deliberately grants no cross-rep access.
 5. **Complete security sign-off:** review every legacy API, document URL and upload/photo permission against actual roles. This change fixes the identified paths; it does not claim a comprehensive penetration/security certification.
 6. **Android/photo verification:** use a real device and representative historical upload samples. No actual push delivery or recovery test was performed here.
-7. **CI:** Implementation commit `0dd6c707` passed Node 22 push and PR runs: https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833062503 and https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833072335 . The enquiry deduplication/report follow-up requires its own latest-head CI result.
+7. **CI:** Implementation commit `0dd6c707` passed Node 22 push and PR runs: https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833062503 and https://github.com/pareshcv/HOC-LIGHT-1/actions/runs/39833072335 . The enquiry deduplication/report follow-up also passed Node 22 PR CI run 39833610775. The final small Calls/Visits date-input follow-up requires its latest-head CI result.
 
 ## 7. Release decision
 
