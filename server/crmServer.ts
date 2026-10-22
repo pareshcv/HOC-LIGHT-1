@@ -11611,9 +11611,16 @@ export function createCrmRouter(
     if (!isAdmin && (!actorId || String(fup.userId || '') !== actorId)) {
       return res.status(403).json({ error: 'Not authorized to update this follow-up.' });
     }
-    const { status, rescheduleDate } = req.body;
-    if (status) fup.status = status;
-    if (rescheduleDate) fup.dueDate = rescheduleDate;
+    const { status, rescheduleDate } = req.body || {};
+    // Reject malformed values instead of persisting arbitrary status/date data.
+    if (status !== undefined && (typeof status !== 'string' || !['PENDING', 'COMPLETED', 'CANCELLED', 'RESCHEDULED', 'DONE'].includes(status.trim().toUpperCase()))) {
+      return res.status(400).json({ error: 'Invalid follow-up status.' });
+    }
+    if (rescheduleDate !== undefined && (typeof rescheduleDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}(?:T.*)?$/.test(rescheduleDate) || Number.isNaN(Date.parse(rescheduleDate)))) {
+      return res.status(400).json({ error: 'Invalid reschedule date.' });
+    }
+    if (status !== undefined) fup.status = status.trim();
+    if (rescheduleDate !== undefined) fup.dueDate = rescheduleDate;
     saveDatabase(db);
     return res.json({ success: true, followup: fup });
   });
