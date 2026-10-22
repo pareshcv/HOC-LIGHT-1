@@ -1893,8 +1893,8 @@ export const CrmManagementTab: React.FC = () => {
                               </button>
                             </div>
                           ) : isOrderLocked(ord) ? (
-                            <div className="flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
-                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase" title="Locked / Completed order">
+                            <div className="flex flex-nowrap items-center justify-end gap-1 overflow-x-auto text-[11px] whitespace-nowrap">
+                              <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase shrink-0" title="Locked / Completed order">
                                 Completed/Locked
                               </span>
                               <a
@@ -1903,7 +1903,7 @@ export const CrmManagementTab: React.FC = () => {
                                   e.preventDefault();
                                   window.location.hash = `order-detail/${ord.id}`;
                                 }}
-                                className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
                                 title="View Details & Timeline"
                               >
                                 <Edit className="w-3 h-3" />
@@ -1912,18 +1912,18 @@ export const CrmManagementTab: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteOrder(ord.id)}
-                                className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors"
+                                className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors shrink-0"
                                 title="Admin: Delete Completed/Locked Order"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             </div>
                           ) : (
-                            <div className="flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
+                            <div className="flex flex-nowrap items-center justify-end gap-1 overflow-x-auto text-[11px] whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={() => handleStartEditOrderItems(ord)}
-                                className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+                                className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs shrink-0"
                                 title="Admin: Modify individual item models and quantities"
                               >
                                 <Wrench className="w-3 h-3" />
@@ -1935,7 +1935,7 @@ export const CrmManagementTab: React.FC = () => {
                                   e.preventDefault();
                                   window.location.hash = `order-detail/${ord.id}`;
                                 }}
-                                className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
                                 title="Edit / View Details & Timeline"
                               >
                                 <Edit className="w-3 h-3" />
@@ -1944,7 +1944,7 @@ export const CrmManagementTab: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteOrder(ord.id)}
-                                className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors"
+                                className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors shrink-0"
                                 title="Delete Order"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />

@@ -220,31 +220,44 @@ export const AdminEnquiriesPage: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="text-xs font-medium text-slate-700 flex items-center gap-2">
-                  <span className="font-extrabold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">
+                <div className="text-xs font-medium text-slate-700 flex flex-wrap items-center gap-2 break-words">
+                  <span className="font-extrabold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded break-all">
                     Model: {enq.modelNumber}
                   </span>
-                  <span className="truncate">{enq.productName}</span>
+                  <span className="break-words">{enq.productName}</span>
                 </div>
 
                 {enq.selectedVariant && (
-                  <div className="text-[11px] text-slate-500 italic">
+                  <div className="text-[11px] text-slate-500 italic break-words">
                     Selected Variant: {enq.selectedVariant}
                   </div>
                 )}
 
                 {enq.inquiryItems && enq.inquiryItems.length > 0 ? (
-                  <div className="bg-slate-50 p-2 rounded-xl border border-slate-100 mt-1 space-y-1 text-xs">
-                    <span className="font-bold text-slate-700 block text-[11px]">Requested Items:</span>
+                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 mt-1 space-y-1 text-xs max-h-40 overflow-y-auto touch-pan-y overscroll-contain">
+                    <span className="font-bold text-slate-700 block text-[11px] sticky top-0 bg-slate-50 py-0.5">Requested Items ({enq.inquiryItems.length}):</span>
                     {enq.inquiryItems.map((it: any, i: number) => (
-                      <div key={i} className={`flex justify-between items-center ${it.status === 'rejected' ? 'line-through text-slate-400' : 'text-slate-800'}`}>
-                        <span>{i + 1}. <strong>{it.modelNumber}</strong> {it.variant ? `(${it.variant})` : ''}</span>
-                        <span className="font-bold font-mono">Qty: {it.quantity}</span>
+                      <div key={i} className={`flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1 py-1 border-b border-slate-200/50 last:border-0 ${it.status === 'rejected' ? 'line-through text-slate-400' : 'text-slate-800'}`}>
+                        <div className="min-w-0 flex-1 break-words">
+                          <span className="font-bold">{i + 1}. {it.modelNumber || it.name || 'Custom'}</span>
+                          {it.variant && <span className="text-slate-500 text-[11px] block sm:inline sm:ml-1">({it.variant})</span>}
+                          {it.specifications && <span className="text-slate-400 text-[10px] block break-words">{it.specifications}</span>}
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0 text-xs font-mono">
+                          {it.unitPrice !== undefined && (
+                            <span className="text-slate-600">₹{it.unitPrice} × {it.quantity || 1}</span>
+                          )}
+                          {it.totalPrice !== undefined ? (
+                            <span className="font-bold text-emerald-700">₹{it.totalPrice}</span>
+                          ) : (
+                            <span className="font-bold text-slate-700">Qty: {it.quantity || 1}</span>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
                 ) : enq.message && (
-                  <div className="text-xs text-slate-600 bg-slate-50 p-2 rounded-xl border border-slate-100 mt-1 leading-relaxed">
+                  <div className="text-xs text-slate-600 bg-slate-50 p-2 rounded-xl border border-slate-100 mt-1 leading-relaxed break-words">
                     "{enq.message.replace(/Please share commercial B2B quotation and availability\.?/gi, '').replace(/Thank you!?/gi, '').trim()}"
                   </div>
                 )}

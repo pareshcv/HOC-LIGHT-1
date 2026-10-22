@@ -2129,9 +2129,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           </div>
         )}
 
-        {activeTab === 'team' && isSalesHead && (
-          <SalesHeadTeamOverview setCurrentView={setCurrentView} />
-        )}
+
 
         <div className="bg-white rounded-2xl shadow-2xs border border-slate-200 p-1.5 sm:p-5 mt-4 sm:mt-6">
 

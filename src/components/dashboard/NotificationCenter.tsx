@@ -309,40 +309,55 @@ export const NotificationCenter: React.FC = () => {
       return;
     }
     try {
-      const perm = await Notification.requestPermission();
+      let perm = Notification.permission;
+      if (perm !== 'granted') {
+        try {
+          perm = await Notification.requestPermission();
+        } catch (reqErr) {
+          console.warn('Notification.requestPermission error:', reqErr);
+        }
+      }
+
       if (perm === 'granted') {
         setSystemNotifsEnabled(true);
         if ('serviceWorker' in navigator) {
           try {
             const reg = await navigator.serviceWorker.ready;
             const res = await fetch('/api/push/vapid-public-key', { headers: authHeaders });
-            const data = await res.json();
-            if (data?.publicKey) {
-              const convertedKey = urlBase64ToUint8Array(data.publicKey);
-              const sub = await reg.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: convertedKey
-              });
-              await fetch('/api/push/subscribe', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', ...authHeaders },
-                body: JSON.stringify({ subscription: sub })
-              });
+            if (res.ok) {
+              const data = await res.json();
+              if (data?.publicKey) {
+                const convertedKey = urlBase64ToUint8Array(data.publicKey);
+                const sub = await reg.pushManager.subscribe({
+                  userVisibleOnly: true,
+                  applicationServerKey: convertedKey
+                });
+                await fetch('/api/push/subscribe', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json', ...authHeaders },
+                  body: JSON.stringify({ subscription: sub })
+                });
+              }
             }
           } catch (e) {
-            console.warn('Web push subscription registration warning:', e);
+            console.warn('Web push subscription registration notice:', e);
           }
         }
-        new Notification('HOC System Notifications Enabled', {
-          body: 'You will now receive system notifications for new orders, stage changes, and dispatches.',
-          icon: '/icons/icon-192.png'
-        });
+        try {
+          new Notification('HOC System Notifications Enabled', {
+            body: 'You will now receive system notifications for new orders, stage changes, and dispatches.',
+            icon: '/icons/icon-192.png'
+          });
+        } catch {
+          // Fallback if Notification constructor fails
+        }
       } else {
         setSystemNotifsEnabled(false);
-        alert('Notification permission was denied. You can enable it in your browser site settings.');
+        alert('Notification permission was denied or restricted. You can enable notifications in your browser settings.');
       }
-    } catch {
-      alert('Could not request notification permission.');
+    } catch (err: any) {
+      console.warn('Notification permission request exception:', err);
+      alert('Notification permission could not be completed in this browser context. In-app notifications are fully active.');
     }
   };
 

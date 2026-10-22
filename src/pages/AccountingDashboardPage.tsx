@@ -1236,7 +1236,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             </div>
 
                             <div className="text-xs text-cyan-800 bg-cyan-50/60 p-2 rounded-xl border border-cyan-200/60 flex items-center justify-between">
-                              <span>Store In-Charge: <strong>Bhavin Shah</strong></span>
+                              <span>Store In-Charge: <strong>{(order as any).materialIssuedByName || (order as any).storeKeeperName || (order as any).updatedBy || (order as any).materialIssuedBy || 'Store In-Charge'}</strong></span>
                               <span>Target Quantity for Stock Ledger: <strong className="font-mono font-black">{issuedQty} units</strong></span>
                             </div>
                           </div>
@@ -2646,7 +2646,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     <span className="font-normal text-slate-800">{selectedOrderForJvPosting.customerShopName || selectedOrderForJvPosting.customerName} ({selectedOrderForJvPosting.city || 'Surat'})</span>
                   </div>
                   <div className="text-slate-600">
-                    Storekeeper: <strong className="text-cyan-900">{selectedOrderForJvPosting.materialIssuedPhoto ? 'Store Keeper' : 'Bhavin Shah (Store In-Charge)'}</strong> • Status: <strong className="text-cyan-900">{selectedOrderForJvPosting.materialStatus || 'FULL_ISSUED'}</strong>
+                    Storekeeper: <strong className="text-cyan-900">{(selectedOrderForJvPosting as any).materialIssuedByName || (selectedOrderForJvPosting as any).storeKeeperName || (selectedOrderForJvPosting as any).updatedBy || (selectedOrderForJvPosting as any).materialIssuedBy || 'Store In-Charge'}</strong> • Status: <strong className="text-cyan-900">{selectedOrderForJvPosting.materialStatus || 'FULL_ISSUED'}</strong>
                   </div>
                 </div>
                 <div className="text-right">
