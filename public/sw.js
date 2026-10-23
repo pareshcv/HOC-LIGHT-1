@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hoc-light-pwa-v6';
+const CACHE_NAME = 'hoc-light-pwa-v7';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -64,11 +64,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first strategy for navigation and dynamic assets, falling back to cache
+  // Fetch the current deployment HTML on every navigation; only use the cached
+  // shell when offline so new JS and auth fixes reach existing PWA installs.
+  const navigationRequest = event.request.mode === 'navigate';
   event.respondWith(
-    fetch(event.request)
+    fetch(navigationRequest ? new Request(event.request, { cache: 'no-cache' }) : event.request)
       .then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
+        if (!navigationRequest && response && response.status === 200 && response.type === 'basic') {
           const responseToCache = response.clone();
           caches.open(CACHE_NAME).then((cache) => {
             cache.put(event.request, responseToCache);

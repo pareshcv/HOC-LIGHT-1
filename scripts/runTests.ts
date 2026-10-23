@@ -2,9 +2,10 @@ import { developmentTests } from './developmentRegression';
 process.env.NODE_ENV = 'test';
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import assert from 'assert/strict';
 import express from 'express';
-import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive } from '../server/crmServer';
+import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive, loadPersistedSessions } from '../server/crmServer';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
@@ -17,6 +18,8 @@ import { formatUniversalItemLine, getAlternatingOrderCardClass, isOrderCancelled
 import { getOrderStatusDistribution, getOrderStatusPresentation } from '../src/utils/crmOrderStatusUtils';
 import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostingerPersistentUploadsDir } from '../server/uploadStorageUtils';
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
+import { FileSessionRepository, MySQLSessionRepository, SessionStoreUnavailable } from '../server/sessionStore';
+import { classifySessionResponse } from '../src/security/secureFetchInterceptor';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
@@ -331,14 +334,14 @@ const tests: Test[] = [
   },
   {
     name: 'emergency logout revokes staff and admin sessions but preserves customers',
-    run: () => {
+    run: async () => {
       const savedSessions = new Map(activeSessions);
       try {
         activeSessions.clear();
         for (const role of ['customer', 'MAIN_ADMIN', 'SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE', 'ACCOUNTING']) {
           activeSessions.set(role, { token: role, userId: role, role: role as any, name: role, identifier: role, createdAt: Date.now() });
         }
-        revokeStaffSessions();
+        await revokeStaffSessions();
         assert.deepEqual([...activeSessions.keys()], ['customer']);
       } finally {
         activeSessions.clear();
@@ -536,6 +539,10 @@ const tests: Test[] = [
       const address = server.address();
       assert(address && typeof address === 'object');
       const endpoint = `http://127.0.0.1:${address.port}/api/orders/order-cancel-1`;
+      const previousAdmin = activeSessions.get('admin_master_session');
+      const previousRep = activeSessions.get('member-token-sales-1-test');
+      activeSessions.set('admin_master_session', { token: 'admin_master_session', userId: 'admin', role: 'MAIN_ADMIN', name: 'Admin', createdAt: Date.now() });
+      activeSessions.set('member-token-sales-1-test', { token: 'member-token-sales-1-test', userId: 'sales-1', role: 'SALES_REPRESENTATIVE', name: 'Sales', createdAt: Date.now() });
       try {
         const repDelete = await fetch(endpoint, { method: 'DELETE', headers: { 'x-auth-token': 'member-token-sales-1-test' } });
         assert.equal(repDelete.status, 409);
@@ -1072,6 +1079,107 @@ const tests: Test[] = [
   }
 ];
 
+tests.push({
+  name: 'legacy session migration reads only an existing explicit file and does not create a version-local file',
+  run: () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hoc-legacy-session-'));
+    const previous = process.env.HOC_DATA_DIR;
+    try {
+      process.env.HOC_DATA_DIR = root;
+      assert.deepEqual(loadPersistedSessions(), []);
+      assert.deepEqual(fs.readdirSync(root), [], 'reading an absent legacy file must not create a deployment-local sessions file');
+      const legacy: any = { token: 'legacy-explicit-token-123456789', userId: 'legacy-user', role: 'CUSTOMER', name: 'Legacy User', createdAt: Date.now() };
+      fs.writeFileSync(path.join(root, 'sessions.json'), JSON.stringify([legacy]));
+      assert.deepEqual(loadPersistedSessions(), [legacy]);
+    } finally {
+      if (previous === undefined) delete process.env.HOC_DATA_DIR; else process.env.HOC_DATA_DIR = previous;
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
+tests.push({
+  name: 'browser distinguishes invalid sessions from outages and leaves login errors alone',
+  run: () => {
+    const response = (status: number, flag?: string) => ({ status, headers: { get: (name: string) => name.toLowerCase() === 'x-session-store-unavailable' ? flag || null : null }, clone: () => ({ json: async () => ({}) }) });
+    assert.equal(classifySessionResponse(response(401), 'https://hoclight.in/api/orders'), 'invalid');
+    assert.equal(classifySessionResponse(response(401), 'https://hoclight.in/api/auth/member-login'), null);
+    assert.equal(classifySessionResponse(response(503, '1'), 'https://hoclight.in/api/auth/validate-session'), 'unavailable');
+    assert.equal(classifySessionResponse(response(503), 'https://hoclight.in/api/orders'), null);
+    assert.equal(classifySessionResponse(response(401), 'https://other.example/api/orders'), null);
+  }
+});
+
+tests.push({
+  name: 'durable sessions migrate once, survive restart and inactivity, and retain logout revocation',
+  run: async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hoc-session-test-'));
+    const repository = new FileSessionRepository(root);
+    const legacy = { token: 'legacy-random-token-1234567890', userId: 'old-user', role: 'CUSTOMER', name: 'Old', createdAt: Date.now() - 10 * 86400000 };
+    try {
+      await repository.initialize([legacy as any]);
+      assert.equal((await repository.find(legacy.token))?.expiresAt, null);
+      const current = { ...legacy, token: 'new-random-token-1234567890123', userId: 'new-user', createdAt: Date.now(), lastSeenAt: Date.now() };
+      await repository.insert(current as any);
+      await repository.touch(current.token, Date.now() + 45 * 86400000);
+      assert.equal((await new FileSessionRepository(root).find(current.token))?.userId, 'new-user');
+      await repository.revoke(current.token);
+      await new FileSessionRepository(root).initialize([current as any]);
+      assert.equal(await new FileSessionRepository(root).find(current.token), null, 'one-time migration cannot resurrect a revoked session');
+      assert.equal((await repository.find(legacy.token))?.userId, 'old-user', 'legacy login remains available across restarts');
+      assert.throws(() => new FileSessionRepository('relative-directory'), /absolute persistent directory/);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  }
+});
+
+tests.push({
+  name: 'MySQL session repository hashes bearer tokens and never reimports revoked legacy sessions',
+  run: async () => {
+    const state: any = { rows: new Map<string, any>(), migrated: false };
+    const pool: any = {
+      query: async (sql: string) => {
+        if (sql.startsWith('CREATE TABLE')) return [{ affectedRows: 0 }];
+        if (sql.startsWith('INSERT IGNORE INTO hoc_auth_session_migrations')) { state.migrated ??= false; return [{ affectedRows: 1 }]; }
+        if (sql.startsWith('SELECT completed')) return [[{ completed: Number(state.migrated) }]];
+        if (sql.startsWith('UPDATE hoc_auth_session_migrations')) { state.migrated = true; return [{ affectedRows: 1 }]; }
+        if (sql.startsWith('SELECT token_hash')) return [[...state.rows.entries()].filter(([, row]) => !row.revoked).map(([hash, row]) => ({ token_hash: hash, session_json: row.json, last_seen_at: row.lastSeenAt }))];
+        if (sql.startsWith('SELECT session_json')) return [[...state.rows.values()].filter(row => !row.revoked).map(row => ({ session_json: row.json, last_seen_at: row.lastSeenAt }))];
+        return [{ affectedRows: 1 }];
+      },
+      execute: async (sql: string, values: any[]) => {
+        if (sql.startsWith('SELECT session_json')) { const row = state.rows.get(values[0]); return [[...(row && !row.revoked ? [{ session_json: row.json, last_seen_at: row.lastSeenAt }] : [])]]; }
+        if (sql.startsWith('INSERT INTO hoc_auth_sessions') || sql.startsWith('INSERT IGNORE INTO hoc_auth_sessions')) { state.rows.set(values[0], { json: values[1], lastSeenAt: values[2], revoked: false }); return [{ affectedRows: 1 }]; }
+        if (sql.startsWith('UPDATE hoc_auth_sessions SET revoked')) { const row = state.rows.get(values[0]); if (row) row.revoked = true; return [{ affectedRows: row ? 1 : 0 }]; }
+        if (sql.startsWith('UPDATE hoc_auth_sessions SET last_seen')) return [{ affectedRows: 1 }];
+        return [{ affectedRows: 0 }];
+      },
+      getConnection: async () => ({
+        beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release: () => {},
+        query: async (sql: string, values?: any[]) => pool.query(sql, values),
+        execute: async (sql: string, values: any[]) => pool.execute(sql, values)
+      })
+    };
+    const repo = new MySQLSessionRepository(async () => pool);
+    const legacy: any = { token: 'legacy-mysql-bearer-token-123456', userId: 'legacy', role: 'CUSTOMER', name: 'Legacy', createdAt: Date.now() - 7 * 86400000 };
+    await repo.initialize([legacy]);
+    const hash = [...state.rows.keys()][0];
+    assert.notEqual(hash, legacy.token);
+    assert(!state.rows.get(hash).json.includes(legacy.token), 'raw bearer token never appears in MySQL JSON');
+    assert.equal((await repo.find(legacy.token))?.token, legacy.token);
+    await repo.revoke(legacy.token);
+    await repo.initialize([legacy]);
+    assert.equal(await repo.find(legacy.token), null, 'completed migration does not revive an explicit logout');
+  }
+});
+
+tests.push({
+  name: 'configured MySQL session storage fails closed during an outage without a local fallback',
+  run: async () => {
+    const store = new MySQLSessionRepository(async () => null as any);
+    await assert.rejects(() => store.initialize([]), SessionStoreUnavailable);
+  }
+});
+
 async function runAllTests() {
   console.log('\nHOC Lighting isolated regression suite\n');
   let passed = 0;
@@ -1097,4 +1205,5 @@ void runAllTests().catch(error => {
   console.error('Fatal test runner error:', error);
   process.exitCode = 1;
 });
+
 

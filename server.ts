@@ -1,3 +1,4 @@
+import { sessionRepository } from './server/sessionStore';
 import express, { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -9,7 +10,7 @@ import { initialProducts, initialCategories, initialSettings } from './src/data/
 import { initialCustomerReviews } from './src/data/reviewsData';
 import { Product, Category, WebsiteSettings, EnquiryRecord, CustomerReview } from './src/types';
 import { ensureDefaultBrochureExists } from './server/brochureGenerator';
-import { createCrmRouter, ensureCrmDataInitialized, activeSessions, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, revokeStaffSessions, saveSessionsToDisk } from './server/crmServer';
+import { createCrmRouter, authenticateToken, ensureCrmDataInitialized, registerSession, generateSecureToken, isGlobalAccessLockActive, globalAccessLockDurationMs, revokeStaffSessions } from './server/crmServer';
 import { hashPassword, encryptPasswordForReveal } from './server/credentialService';
 import { INVALID_LOGIN_MESSAGE } from './src/utils/authMessages';
 import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomIconSource } from './server/pwaIconGenerator';
@@ -127,6 +128,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 // configured MySQL store is unavailable or has not finished hydration.
 app.use('/api', (req: Request, res: Response, next: NextFunction) => {
   if (isMySQLConfigured() && !mysqlStartupReady && req.path !== '/admin/hostinger-db-status') {
+    res.setHeader('X-Session-Store-Unavailable', '1');
     return res.status(503).json({
       success: false,
       error: 'DATABASE_NOT_READY',
@@ -151,6 +153,9 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
+// Every API guard receives the same verified durable session before routing.
+app.use('/api', authenticateToken);
+
 // Admin Authorization Guard Middleware for Catalog & System Settings (Server Session Verified)
 function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
   if (isGlobalAccessLockActive(getDatabase()) && req.path !== '/api/settings') {
@@ -165,7 +170,7 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction) {
     return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Authentication token required.' });
   }
 
-  const session = activeSessions.get(token);
+  const session = (req as any).user;
   if (!session) {
     return res.status(401).json({ error: 'UNAUTHORIZED', message: 'Invalid or expired session. Please log in again.' });
   }
@@ -891,7 +896,7 @@ function parseCookie(req: Request, name: string): string | null {
 }
 
 // F14 / PR 58: Local media gate for private order/billing files vs public catalogue assets
-function checkMediaAuthorization(req: Request, res: Response, next: NextFunction) {
+async function checkMediaAuthorization(req: Request, res: Response, next: NextFunction) {
   const filePath = req.path || '';
   const filename = path.basename(filePath);
   const lower = filename.toLowerCase();
@@ -938,7 +943,13 @@ function checkMediaAuthorization(req: Request, res: Response, next: NextFunction
     (req.query.token as string) ||
     parseCookie(req, 'hoc_media_token');
 
-  const session = token ? activeSessions.get(token) : null;
+  if (token) {
+    req.headers.authorization = `Bearer ${token}`;
+    let verified = false;
+    await authenticateToken(req, res, () => { verified = true; });
+    if (!verified) return;
+  }
+  const session = (req as any).user;
   if (!session) {
     return res.status(401).json({ error: 'UNAUTHORIZED_MEDIA', message: 'Authentication required to view private order documents.' });
   }
@@ -1721,8 +1732,8 @@ function isRequestAdmin(req: Request): boolean {
     : ((req.headers['x-auth-token'] as string) || (req.query.token as string) || '').trim();
 
   if (!token) return false;
-  if (activeSessions.has(token)) {
-    const session = activeSessions.get(token);
+  if ((req as any).user) {
+    const session = (req as any).user;
     const role = String(session?.role || '').toUpperCase();
     return role === 'MAIN_ADMIN' || role === 'ADMIN';
   }
@@ -2328,8 +2339,7 @@ app.post('/api/admin/quick-controls/inactivate-all', requireMainAdminAuth, async
   }
 
   scheduleFirestoreSync(db);
-  revokeStaffSessions();
-  saveSessionsToDisk();
+  await revokeStaffSessions();
   return res.json({ success: true, loginLockUntil: until });
 });
 
@@ -2834,18 +2844,21 @@ async function start() {
     console.error('[Database Startup] API endpoints will return 503 until persistent MySQL is available.');
   }
 
+  try { await sessionRepository(); } catch { console.warn('[SessionStorage] Unavailable at startup; requests will retry without discarding browser tokens.'); }
+
   const distPath = path.join(process.cwd(), 'dist');
   const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
 
   if (hasDist || process.env.NODE_ENV === 'production') {
     console.log('[Server] Serving production static bundle from dist/');
-    app.use(express.static(distPath));
+    app.use(express.static(distPath, { setHeaders: (res, filePath) => { if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate'); } }));
     app.get('*', (req: Request, res: Response, next: NextFunction) => {
       if (req.originalUrl.startsWith('/api/')) {
         return next();
       }
       const indexPath = path.join(distPath, 'index.html');
       if (fs.existsSync(indexPath)) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
         res.sendFile(indexPath);
       } else {
         // Fallback: serve root index.html if dist/index.html is not created
@@ -2887,6 +2900,7 @@ async function start() {
         if (req.originalUrl.startsWith('/api/')) return next();
         const indexPath = path.join(distPath, 'index.html');
         if (fs.existsSync(indexPath)) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
           res.sendFile(indexPath);
         } else {
           res.status(500).send('Production build index.html missing');
@@ -2934,5 +2948,6 @@ async function start() {
 }
 
 start();
+
 
 

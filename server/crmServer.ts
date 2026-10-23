@@ -1,3 +1,6 @@
+import { activeSessions, AuthSession, configureLegacySessions, persistSession, findSession, listSessions, revokeSession, revokeMatchingSessions, SessionStoreUnavailable } from './sessionStore';
+export { activeSessions } from './sessionStore';
+export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
@@ -1511,57 +1514,23 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
 // ==========================================
 // SESSION REGISTRY & SERVER-SIDE AUTHENTICATION
 // ==========================================
-export interface AuthSession {
-  token: string;
-  userId: string;
-  role: string;
-  name: string;
-  identifier: string;
-  createdAt: number;
-  ipAddress?: string;
-  userAgent?: string;
+export async function revokeStaffSessions() {
+  await revokeMatchingSessions(session => String(session.role).toUpperCase() !== 'CUSTOMER');
 }
 
-export const activeSessions = new Map<string, AuthSession>();
-
-export function revokeStaffSessions() {
-  for (const [token, session] of activeSessions) {
-    if (String(session.role).toUpperCase() !== 'CUSTOMER') activeSessions.delete(token);
-  }
-}
-
-export function revokeSessionsForUser(userId: string) {
+export async function revokeSessionsForUser(userId: string) {
   if (!userId) return;
-  const cleanId = String(userId).trim().toLowerCase();
-  const cleanBase = cleanId.replace(/^member-/, '');
-  for (const [token, session] of activeSessions) {
-    const sUserId = String(session.userId || '').trim().toLowerCase();
-    const sIdClean = sUserId.replace(/^member-/, '');
-    const sIdentifier = String(session.identifier || '').trim().toLowerCase();
-    const sIdentClean = sIdentifier.replace(/^member-/, '');
-    if (
-      sUserId === cleanId || sUserId === cleanBase ||
-      sIdClean === cleanId || sIdClean === cleanBase ||
-      sIdentifier === cleanId || sIdentifier === cleanBase ||
-      sIdentClean === cleanId || sIdentClean === cleanBase
-    ) {
-      activeSessions.delete(token);
-    }
-  }
-  saveSessionsToDisk();
+  const normalize = (id: unknown) => String(id || '').trim().toLowerCase().replace(/^member-/, '');
+  const cleanId = normalize(userId);
+  await revokeMatchingSessions(session => normalize(session.userId) === cleanId || normalize(session.identifier) === cleanId);
 }
 
-export function revokeSessionsForRole(roles: string[]) {
+export async function revokeSessionsForRole(roles: string[]) {
   const roleSet = new Set(roles.map(r => r.toUpperCase()));
-  for (const [token, session] of activeSessions) {
-    if (roleSet.has(String(session.role || '').toUpperCase())) {
-      activeSessions.delete(token);
-    }
-  }
-  saveSessionsToDisk();
+  await revokeMatchingSessions(session => roleSet.has(String(session.role || '').toUpperCase()));
 }
 
-export function revokeAllSessionsForAccount(db: any, target: {
+export async function revokeAllSessionsForAccount(db: any, target: {
   role?: string;
   id?: string;
   memberId?: string;
@@ -1579,7 +1548,7 @@ export function revokeAllSessionsForAccount(db: any, target: {
   if (linked.adminRecord) {
     idsToRevoke.add('admin');
     idsToRevoke.add('member-admin-1');
-    revokeSessionsForRole(['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN']);
+    await revokeSessionsForRole(['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN']);
   }
   if (linked.memberRecord) {
     if (linked.memberRecord.id) idsToRevoke.add(String(linked.memberRecord.id));
@@ -1601,7 +1570,7 @@ export function revokeAllSessionsForAccount(db: any, target: {
   }
 
   for (const id of idsToRevoke) {
-    revokeSessionsForUser(id);
+    await revokeSessionsForUser(id);
   }
 }
 
@@ -1625,134 +1594,54 @@ export function isGlobalAccessLockActive(db: any, now = Date.now()): boolean {
   return Number.isFinite(until) && until > now;
 }
 
-function getSessionFilePath(): string {
-  if (process.env.HOC_DATA_DIR) {
-    const dir = path.resolve(process.env.HOC_DATA_DIR);
-    return path.join(dir, 'sessions.json');
-  }
-  if (process.env.DATA_DIR) {
-    const dir = path.resolve(process.env.DATA_DIR);
-    return path.join(dir, 'sessions.json');
+function getLegacySessionFilePath(): string | null {
+  const explicitDir = process.env.HOC_DATA_DIR || process.env.DATA_DIR;
+  if (explicitDir) {
+    const file = path.join(path.resolve(explicitDir), 'sessions.json');
+    return fs.existsSync(file) ? file : null;
   }
 
   const cwd = process.cwd();
-  const candidateDirs: string[] = [];
-
-  if (cwd.includes('hbuilds') || cwd.includes('versions') || cwd.includes('.next') || cwd.includes('dist')) {
-    let curr = cwd;
-    for (let i = 0; i < 6; i++) {
-      curr = path.dirname(curr);
-      candidateDirs.push(path.join(curr, 'data'));
-      candidateDirs.push(path.join(curr, 'persistent_data'));
-      candidateDirs.push(path.join(curr, 'sessions'));
-    }
+  const candidates = new Set<string>();
+  let current = cwd;
+  for (let i = 0; i < 7; i++) {
+    for (const folder of ['data', 'persistent_data', 'sessions']) candidates.add(path.join(current, folder, 'sessions.json'));
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
   }
+  for (const folder of ['/var/hoc_data', '/home/hoc_data', '/data', '/tmp/hoc_data']) candidates.add(path.join(folder, 'sessions.json'));
 
-  candidateDirs.push(
-    path.join(process.cwd(), 'data'),
-    path.resolve('/var/hoc_data'),
-    path.resolve('/home/hoc_data'),
-    path.resolve('/data'),
-    path.resolve('/tmp/hoc_data')
-  );
-
-  for (const dir of candidateDirs) {
-    try {
-      if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-      }
-      const testFile = path.join(dir, '.session_write_test');
-      fs.writeFileSync(testFile, 'ok');
-      fs.unlinkSync(testFile);
-      return path.join(dir, 'sessions.json');
-    } catch (e) {
-      // Continue to next candidate directory
-    }
-  }
-
-  return path.join(process.cwd(), 'data', 'sessions.json');
+  const existing = Array.from(candidates).filter(file => {
+    try { return fs.statSync(file).isFile(); } catch { return false; }
+  });
+  existing.sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+  return existing[0] || null;
 }
 
 export let globalGetDatabase: (() => any) | null = null;
 
-export function saveSessionsToDisk() {
-  try {
-    const list = Array.from(activeSessions.values()).filter(s => {
-      return (Date.now() - s.createdAt) < 30 * 24 * 60 * 60 * 1000;
-    });
+// Compatibility export for callers; MySQL is written explicitly and awaited.
+export function saveSessionsToDisk() {}
 
-    // Save to disk file
-    const sessionFile = getSessionFilePath();
-    const dir = path.dirname(sessionFile);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(sessionFile, JSON.stringify(list, null, 2), 'utf-8');
-
-    // Also persist inside main DB store (synced to MySQL/KV store) so deployments never lose sessions
-    const getDb = globalGetDatabase;
-    if (getDb) {
-      const db = getDb();
-      if (db) {
-        db.activeSessionsList = list;
-      }
-    }
-  } catch (e) {
-    console.warn('[SessionStorage] Notice persisting sessions:', e);
+export function loadPersistedSessions(): AuthSession[] {
+  // A surviving session file is newer than the legacy snapshot. Do not union
+  // the snapshot into it: that can revive tokens removed by explicit logout.
+  const sessionFile = getLegacySessionFilePath();
+  if (sessionFile) {
+    const list = JSON.parse(fs.readFileSync(sessionFile, 'utf8'));
+    if (!Array.isArray(list)) throw new Error('Invalid legacy session file');
+    return list;
   }
+  return [];
 }
-
-export function loadPersistedSessions() {
-  try {
-    const now = Date.now();
-    const MAX_AGE = 30 * 24 * 60 * 60 * 1000; // 30 days
-    let loaded = 0;
-
-    const processSession = (s: any) => {
-      if (!s || !s.token || !s.role) return;
-      const isPredictableToken = 
-        s.token === 'admin_master_session' || 
-        s.token === 'hoc-admin-auth-token-valid' ||
-        (typeof s.token === 'string' && s.token.length < 20);
-
-      if ((now - s.createdAt) < MAX_AGE && !isPredictableToken) {
-        if (!activeSessions.has(s.token)) {
-          activeSessions.set(s.token, s);
-          loaded++;
-        }
-      }
-    };
-
-    // 1. Load from sessions.json disk file
-    const sessionFile = getSessionFilePath();
-    if (fs.existsSync(sessionFile)) {
-      const data = fs.readFileSync(sessionFile, 'utf-8');
-      const list = JSON.parse(data);
-      if (Array.isArray(list)) {
-        list.forEach(processSession);
-      }
-    }
-
-    // 2. Load from persistent DB store (synced to MySQL / KV Store)
-    const getDb = globalGetDatabase;
-    if (getDb) {
-      const db = getDb();
-      if (db && Array.isArray(db.activeSessionsList)) {
-        db.activeSessionsList.forEach(processSession);
-      }
-    }
-
-    if (loaded > 0) {
-      console.log(`[SessionStorage] Rehydrated ${loaded} active session(s).`);
-    }
-  } catch (e) {
-    console.warn('[SessionStorage] Notice loading persisted sessions:', e);
-  }
-}
+configureLegacySessions(loadPersistedSessions);
 
 export function generateSecureToken(prefix = 'token'): string {
   return `${prefix}-${crypto.randomBytes(16).toString('hex')}-${Date.now()}`;
 }
 
-export function registerSession(
+export async function registerSession(
   token: string,
   userId: string,
   role: string,
@@ -1760,7 +1649,7 @@ export function registerSession(
   identifier: string,
   ipAddress?: string,
   userAgent?: string
-): AuthSession {
+): Promise<AuthSession> {
   const session: AuthSession = {
     token,
     userId,
@@ -1768,12 +1657,12 @@ export function registerSession(
     name,
     identifier,
     createdAt: Date.now(),
+    lastSeenAt: Date.now(),
+    expiresAt: null,
     ipAddress,
     userAgent
   };
-  activeSessions.set(token, session);
-  saveSessionsToDisk();
-  return session;
+  return persistSession(session);
 }
 
 export function sanitizeUser<T extends Record<string, any>>(user: T): any {
@@ -1782,11 +1671,12 @@ export function sanitizeUser<T extends Record<string, any>>(user: T): any {
   return safe;
 }
 
-export function authenticateToken(req: Request, res: Response, next: () => void) {
+export async function authenticateToken(req: Request, res: Response, next: () => void) {
+  try {
   const authHeader = req.headers.authorization;
   const token = authHeader && authHeader.startsWith('Bearer ') 
     ? authHeader.substring(7) 
-    : (req.headers['x-auth-token'] as string || req.query.token as string);
+    : ((req.headers['x-auth-token'] as string || req.query.token as string) || (req.baseUrl?.includes('uploads') ? String(req.headers.cookie || '').match(/(?:^|;\s*)hoc_media_token=([^;]+)/)?.[1] : undefined));
 
   if (req.path === '/reports/pdf' && req.query.token) return res.status(400).json({ error: 'Use the Authorization header for report downloads.' });
 
@@ -1796,6 +1686,7 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
     '/auth/rep/login'
   ].includes(req.path);
   const isCustomerVerificationRoute = req.method === 'POST' && req.path === '/auth/customer/verify-account';
+  const isLogoutRoute = req.method === 'POST' && req.path.endsWith('/logout');
   const requiresLockCheck = credentialLoginRoute || isCustomerVerificationRoute || req.path === '/auth/validate-session' || Boolean(token);
   const getDb = globalGetDatabase;
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
@@ -1807,29 +1698,20 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
     return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
   }
 
-  let userPayload: any = null;
-
-  if (token && !activeSessions.has(token)) {
-    loadPersistedSessions();
-  }
-  if (token && activeSessions.has(token)) {
-    userPayload = activeSessions.get(token);
-  }
-
-  if (userPayload && (!Number.isFinite(userPayload.createdAt) || Date.now() - userPayload.createdAt >= 30 * 86400000)) {
-    activeSessions.delete(token);
-    return res.status(401).json({ error: 'INVALID_SESSION', message: 'Session expired. Please sign in again.' });
-  }
-
+  let userPayload: any = token && (req as any).user?.token === token ? (req as any).user : token ? await findSession(token) : null;
   // Resolve identity first; a staff token cannot bypass the lock using a customer query role.
   const sessionIsCustomer = String(userPayload?.role || '').toUpperCase() === 'CUSTOMER';
   const customerHeartbeat = req.path === '/auth/validate-session' && !token &&
     String(req.query.role || '').toUpperCase() === 'CUSTOMER';
-  if (loginLocked && !customerEntryRoute && !sessionIsCustomer && !customerHeartbeat) {
+  if (loginLocked && !customerEntryRoute && !sessionIsCustomer && !customerHeartbeat && !isLogoutRoute) {
     if (req.path === '/auth/validate-session') {
       return res.json({ valid: false, reason: 'global_access_lock' });
     }
     if (token) return res.status(204).end();
+  }
+
+  if (token && !userPayload && !credentialLoginRoute && !isCustomerVerificationRoute && !req.path.endsWith('/logout')) {
+    return res.status(401).json({ error: 'INVALID_SESSION', valid: false, reason: 'invalid_session' });
   }
 
   if (userPayload) {
@@ -1857,8 +1739,8 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
         const isRepInactive = salesRep && salesRep.status === 'inactive';
         const isCustInactive = customer && customer.status === 'inactive';
 
-        if (sessionIsCustomer ? isCustInactive : (isMemberInactive || isRepInactive)) {
-          if (token) activeSessions.delete(token);
+        if (sessionIsCustomer ? (!customer || isCustInactive) : ((!member && !salesRep) || isMemberInactive || isRepInactive)) {
+          if (token) await revokeSession(token);
           return res.status(401).json({ 
             error: 'INVALID_SESSION', 
             message: 'Invalid Session or Account Deactivated',
@@ -1869,11 +1751,16 @@ export function authenticateToken(req: Request, res: Response, next: () => void)
     }
 
     (req as any).user = userPayload;
+    res.setHeader('X-Session-Valid', '1');
     return next();
   }
 
   (req as any).user = null;
   next();
+  } catch {
+    res.setHeader('X-Session-Store-Unavailable', '1');
+    return res.status(503).json({ error: 'SESSION_STORE_UNAVAILABLE', retryable: true, message: 'Reconnecting to sign-in storage. Please retry.' });
+  }
 }
 
 export function requireRoles(...roles: string[]) {
@@ -1899,12 +1786,18 @@ export function createCrmRouter(
   saveDatabase: (db: ExtendedDatabase) => void
 ): Router {
   globalGetDatabase = getDatabase;
-  loadPersistedSessions();
   // Do not initialize and save application defaults while the server is being
   // constructed. Hostinger's MySQL snapshot must be loaded before any boot-time
   // write is allowed, otherwise defaults can replace the persisted snapshot.
 
   const router = Router();
+  const wrapRoute = (handler: any) => (req: Request, res: Response, next: any) => {
+    try { Promise.resolve(handler(req, res, next)).catch(next); } catch (error) { next(error); }
+  };
+  for (const method of ['get', 'post', 'put', 'patch', 'delete'] as const) {
+    const original = (router[method] as any).bind(router);
+    (router as any)[method] = (route: string, ...handlers: any[]) => original(route, ...handlers.map(wrapRoute));
+  }
   router.use(authenticateToken);
   router.use((req: Request, _res: Response, next: () => void) => {
     const identity = resolveOrderAuditIdentity(getDatabase(), (req as any).user);
@@ -2285,7 +2178,7 @@ export function createCrmRouter(
   });
 
   // Admin Read-Only Active Sessions Monitor
-  router.get('/admin/active-sessions', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.get('/admin/active-sessions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const sessionsList: any[] = [];
     const accountMap = new Map<string, {
@@ -2300,7 +2193,7 @@ export function createCrmRouter(
       userAgents: Set<string>;
     }>();
 
-    for (const session of activeSessions.values()) {
+    for (const session of await listSessions()) {
       const key = `${session.role}:${session.userId}`;
       const existing = accountMap.get(key);
       if (existing) {
@@ -2464,7 +2357,7 @@ export function createCrmRouter(
   });
 
   // Admin: Update Sales Representative
-  router.put('/sales-reps/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.put('/sales-reps/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const index = db.salesReps.findIndex(r => r.id === id);
@@ -2505,7 +2398,7 @@ export function createCrmRouter(
       }
       rep.mobile = cleanMobile;
       rep.employeeId = cleanMobile;
-      revokeAllSessionsForAccount(db, { id: rep.id, role: 'SALES_REPRESENTATIVE', mobile: cleanMobile });
+      await revokeAllSessionsForAccount(db, { id: rep.id, role: 'SALES_REPRESENTATIVE', mobile: cleanMobile });
     }
 
     if (name) rep.name = String(name).trim();
@@ -2535,7 +2428,7 @@ export function createCrmRouter(
         email: rep.email,
         newPassword: cleanPass
       });
-      revokeAllSessionsForAccount(db, {
+      await revokeAllSessionsForAccount(db, {
         id: rep.id,
         role: 'SALES_REPRESENTATIVE',
         memberId: rep.employeeId,
@@ -2574,7 +2467,7 @@ export function createCrmRouter(
 
     // If deactivated, invalidate all active sessions for this rep immediately across all devices
     if (rep.status === 'inactive') {
-      revokeAllSessionsForAccount(db, {
+      await revokeAllSessionsForAccount(db, {
         id: rep.id,
         role: 'SALES_REPRESENTATIVE',
         memberId: rep.employeeId,
@@ -2589,7 +2482,7 @@ export function createCrmRouter(
   });
 
   // Admin: Reset / Update Sales Rep Password
-  router.put('/sales-reps/:id/password', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.put('/sales-reps/:id/password', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { newPassword } = req.body;
@@ -2612,7 +2505,7 @@ export function createCrmRouter(
       email: rep.email,
       newPassword: trimmedPass
     });
-    revokeAllSessionsForAccount(db, {
+    await revokeAllSessionsForAccount(db, {
       id: rep.id,
       role: 'SALES_REPRESENTATIVE',
       memberId: rep.employeeId,
@@ -2627,7 +2520,7 @@ export function createCrmRouter(
   });
 
   // Admin: Delete Sales Representative
-  router.delete('/sales-reps/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.delete('/sales-reps/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const target = db.salesReps.find(r => r.id === id);
@@ -2643,11 +2536,7 @@ export function createCrmRouter(
     if (assignedCustomers.length > 0) {
       target.status = 'inactive';
       if (linkedMember) linkedMember.status = 'inactive';
-      for (const [tokenKey, session] of activeSessions.entries()) {
-        if (session.userId === id || session.userId === linkedMember?.id || session.identifier === target.mobile) {
-          activeSessions.delete(tokenKey);
-        }
-      }
+      await revokeMatchingSessions(session => Boolean(session.userId === id || session.userId === linkedMember?.id || session.identifier === target.mobile));
       logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deactivated Sales Representative: ${target.name} (${assignedCustomers.length} customers assigned)`, getClientIp(req));
       saveDatabase(db);
       return res.json({ 
@@ -2662,11 +2551,7 @@ export function createCrmRouter(
       db.members = db.members.filter((member: any) => member.id !== linkedMember.id);
       db.deletedMemberIds = addDeletedRecordIds(db.deletedMemberIds, [linkedMember.id]);
     }
-    for (const [tokenKey, session] of activeSessions.entries()) {
-      if (session.userId === id || session.userId === linkedMember?.id || session.identifier === target.mobile) {
-        activeSessions.delete(tokenKey);
-      }
-    }
+    await revokeMatchingSessions(session => Boolean(session.userId === id || session.userId === linkedMember?.id || session.identifier === target.mobile));
     logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Sales Representative: ${target.name}`, getClientIp(req));
     saveDatabase(db);
 
@@ -2896,7 +2781,7 @@ export function createCrmRouter(
   });
 
   // Verify OTP and Activate Customer Account
-  router.post('/auth/customer/verify-account', (req: Request, res: Response) => {
+  router.post('/auth/customer/verify-account', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { identifier, otp } = req.body;
 
@@ -2934,7 +2819,7 @@ export function createCrmRouter(
     customer.lastLogin = new Date().toISOString();
 
     const token = generateSecureToken(`cust_${customer.id}`);
-    registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer activated and logged in: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
 
@@ -2954,7 +2839,7 @@ export function createCrmRouter(
   // 4. CUSTOMER LOGIN (Username, Email, or Mobile)
   // ==========================================
 
-  router.post('/auth/customer/login', (req: Request, res: Response) => {
+  router.post('/auth/customer/login', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { identifier, password } = req.body;
 
@@ -2996,7 +2881,7 @@ export function createCrmRouter(
 
     customer.lastLogin = new Date().toISOString();
     const token = generateSecureToken(`cust_${customer.id}`);
-    registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
 
@@ -3081,7 +2966,7 @@ export function createCrmRouter(
   });
 
   // Customer In-Dashboard Change Password (Old Password -> New Password -> Confirm)
-  router.post('/auth/customer/change-password', (req: Request, res: Response) => {
+  router.post('/auth/customer/change-password', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { customerId, oldPassword, newPassword } = req.body;
 
@@ -3103,7 +2988,7 @@ export function createCrmRouter(
     const finalNewPass = String(newPassword).trim();
     applyCredentialUpdate(db, { id: customerId, role: 'CUSTOMER', newPassword: finalNewPass });
     logAudit(db, authRec.username || 'Customer', 'customer', 'PASSWORD_CHANGE', `Customer changed password: ${authRec.fullName || customerId}`, getClientIp(req));
-    revokeAllSessionsForAccount(db, { id: customerId, role: 'CUSTOMER' });
+    await revokeAllSessionsForAccount(db, { id: customerId, role: 'CUSTOMER' });
     saveDatabase(db);
 
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax; Secure' : 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax';
@@ -3116,7 +3001,7 @@ export function createCrmRouter(
   });
 
   // Sales Representative In-Dashboard Change Password (Old Password -> New Password -> Confirm)
-  router.post('/auth/sales-rep/change-password', (req: Request, res: Response) => {
+  router.post('/auth/sales-rep/change-password', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { repId, oldPassword, newPassword } = req.body;
 
@@ -3139,7 +3024,7 @@ export function createCrmRouter(
     const finalNewPass = String(newPassword).trim();
     applyCredentialUpdate(db, { id: cleanRepId, role: 'SALES_REPRESENTATIVE', newPassword: finalNewPass });
     logAudit(db, authRec.name || 'Sales Rep', 'sales_rep', 'PASSWORD_CHANGE', `Sales Rep changed own password: ${authRec.name} (${authRec.employeeId || cleanRepId})`, getClientIp(req));
-    revokeAllSessionsForAccount(db, { id: cleanRepId, role: 'SALES_REPRESENTATIVE' });
+    await revokeAllSessionsForAccount(db, { id: cleanRepId, role: 'SALES_REPRESENTATIVE' });
     saveDatabase(db);
 
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax; Secure' : 'Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax';
@@ -3152,7 +3037,7 @@ export function createCrmRouter(
   });
 
   // Universal Staff Member / Admin / User In-Dashboard Change Password Endpoint
-  router.post('/auth/member/change-password', (req: Request, res: Response) => {
+  router.post('/auth/member/change-password', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { memberId, oldPassword, newPassword } = req.body;
 
@@ -3188,7 +3073,7 @@ export function createCrmRouter(
     });
 
     logAudit(db, authRec.name || 'Staff Member', 'admin', 'PASSWORD_CHANGE', `Account password changed in database: ${authRec.name || cleanMemberId}`, getClientIp(req));
-    revokeAllSessionsForAccount(db, {
+    await revokeAllSessionsForAccount(db, {
       id: authRec.id,
       role: authRec.role,
       memberId: authRec.memberId,
@@ -3207,7 +3092,7 @@ export function createCrmRouter(
   });
 
   // Admin Settings Profile / Password Update
-  router.put('/auth/profile', (req: Request, res: Response) => {
+  router.put('/auth/profile', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { currentPassword, newPassword, email } = req.body;
 
@@ -3228,7 +3113,7 @@ export function createCrmRouter(
 
     const finalNewPass = String(newPassword).trim();
     applyCredentialUpdate(db, { role: 'MAIN_ADMIN', newPassword: finalNewPass });
-    revokeAllSessionsForAccount(db, { role: 'MAIN_ADMIN' });
+    await revokeAllSessionsForAccount(db, { role: 'MAIN_ADMIN' });
     logAudit(db, 'Super Admin', 'super_admin', 'PASSWORD_CHANGE', 'Admin updated password via Admin Settings', getClientIp(req));
     saveDatabase(db);
 
@@ -3299,7 +3184,7 @@ export function createCrmRouter(
     });
   });
 
-  router.post('/auth/customer/forgot-password-reset', (req: Request, res: Response) => {
+  router.post('/auth/customer/forgot-password-reset', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { identifier, otp, newPassword } = req.body;
 
@@ -3345,7 +3230,7 @@ export function createCrmRouter(
       email: customer.email,
       newPassword: finalNewPass
     });
-    revokeAllSessionsForAccount(db, {
+    await revokeAllSessionsForAccount(db, {
       id: customer.id,
       role: 'CUSTOMER',
       memberId: customer.username,
@@ -3461,7 +3346,7 @@ export function createCrmRouter(
   // 6. SALES REPRESENTATIVE LOGIN & DASHBOARD
   // ==========================================
 
-  router.post('/auth/rep/login', (req: Request, res: Response) => {
+  router.post('/auth/rep/login', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { identifier, password } = req.body;
 
@@ -3488,7 +3373,7 @@ export function createCrmRouter(
 
     const user = authResult.user;
     const token = generateSecureToken(`rep_${user.id}`);
-    registerSession(token, user.id, authResult.role, user.name, user.employeeId || user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, user.id, authResult.role, user.name, user.employeeId || user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
     logAudit(db, user.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${user.name} (${user.employeeId || user.id})`, getClientIp(req));
     saveDatabase(db);
 
@@ -3507,7 +3392,7 @@ export function createCrmRouter(
   // Supported roles: MAIN_ADMIN, SALES_REPRESENTATIVE, SALES_HEAD, FACTORY_MANAGER,
   // STORE_KEEPER_WAREHOUSE, PRODUCTION_TEAM, ACCOUNTING, CUSTOMER
   // ==========================================
-  router.post('/auth/member-login', (req: Request, res: Response) => {
+  router.post('/auth/member-login', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { identifier, password } = req.body;
 
@@ -3535,7 +3420,7 @@ export function createCrmRouter(
 
     const user = authResult.user;
     const token = generateSecureToken(role === 'MAIN_ADMIN' ? 'admin' : role === 'CUSTOMER' ? `cust_${user.id}` : `member_${user.id}`);
-    registerSession(token, user.id, role, user.name, user.memberId || user.employeeId || user.username || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, user.id, role, user.name, user.memberId || user.employeeId || user.username || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
 
     const auditRole = role === 'MAIN_ADMIN' ? 'super_admin' : (role === 'CUSTOMER' ? 'customer' : (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD' ? 'sales_rep' : 'admin'));
     logAudit(db, user.name, auditRole as any, 'LOGIN', `Member Login: ${user.name} (${role})`, getClientIp(req));
@@ -3592,7 +3477,7 @@ export function createCrmRouter(
   });
 
   // Direct Admin / Generic Login alias (used by CatalogueContext)
-  router.post('/auth/login', (req: Request, res: Response) => {
+  router.post('/auth/login', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { identifier, email, password } = req.body;
     const loginId = String(identifier || email || '').trim();
@@ -3609,7 +3494,7 @@ export function createCrmRouter(
     const role = authResult.role || 'MAIN_ADMIN';
     const user = authResult.user;
     const token = generateSecureToken(role === 'MAIN_ADMIN' ? 'admin' : `token_${user.id}`);
-    registerSession(token, user.id, role, user.name, user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, user.id, role, user.name, user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
     saveDatabase(db);
 
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
@@ -3624,30 +3509,24 @@ export function createCrmRouter(
   });
 
   // Revoke session and clear media cookie on logout
-  router.post('/auth/logout', (req: Request, res: Response) => {
+  router.post('/auth/logout', async (req: Request, res: Response) => {
     const authHeader = req.headers.authorization;
     const token = (authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7) : null) ||
       (req.headers['x-auth-token'] as string) ||
       (req.query.token as string);
 
-    if (token && activeSessions.has(token)) {
-      activeSessions.delete(token);
-      saveSessionsToDisk();
-    }
+    if (token) await revokeSession(token);
     res.setHeader('Set-Cookie', 'hoc_media_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax');
     return res.json({ success: true, message: 'Logged out successfully.' });
   });
 
-  router.post('/auth/customer/logout', (req: Request, res: Response) => {
+  router.post('/auth/customer/logout', async (req: Request, res: Response) => {
     const authHeader = req.headers.authorization;
     const token = (authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7) : null) ||
       (req.headers['x-auth-token'] as string) ||
       (req.query.token as string);
 
-    if (token && activeSessions.has(token)) {
-      activeSessions.delete(token);
-      saveSessionsToDisk();
-    }
+    if (token) await revokeSession(token);
     res.setHeader('Set-Cookie', 'hoc_media_token=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax');
     return res.json({ success: true, message: 'Customer logged out successfully.' });
   });
@@ -3679,9 +3558,22 @@ export function createCrmRouter(
   });
 
   // Session Integrity / Account Deletion Heartbeat Check
-  router.get('/auth/validate-session', (req: Request, res: Response) => {
+  router.get('/auth/validate-session', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const { role, id } = req.query;
+    const session = (req as any).user as AuthSession | null;
+    if (!session) return res.status(401).json({ valid: false, error: 'INVALID_SESSION', reason: 'invalid_session' });
+    const id = session.userId;
+    const normalizedRole = String(session.role).toUpperCase();
+    if (normalizedRole === 'MAIN_ADMIN' || normalizedRole === 'ADMIN') {
+      const adminMember = (db.members || []).find(m => m.role === 'MAIN_ADMIN' || m.id === 'admin' || m.id === 'member-admin-1');
+      if ((db.admin as any)?.status === 'inactive' || adminMember?.status === 'inactive') {
+        await revokeSession(session.token);
+        return res.json({ valid: false, reason: 'member_deactivated' });
+      }
+      return res.json({ valid: true, admin: { id, name: session.name, role: session.role } });
+    }
+    const role = normalizedRole === 'CUSTOMER' ? 'customer' :
+      ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(normalizedRole) ? 'sales_rep' : 'member';
     const sessionRole = (req as any).user?.role || role;
     if (isGlobalAccessLockActive(db) && String(sessionRole || '').toUpperCase() !== 'CUSTOMER') {
       return res.json({ valid: false, reason: 'global_access_lock' });
@@ -4886,7 +4778,7 @@ export function createCrmRouter(
     const db = ensureCrmDataInitialized(getDatabase());
     const authHeader = req.headers.authorization;
     const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.substring(7).trim() : '';
-    const authSession = token ? (activeSessions.get(token) as any) : null;
+    const authSession = (req as any).user as any;
     const authRole = String(authSession?.role || '').toUpperCase();
     if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
       const staffId = String(authSession?.userId || authSession?.id || '').replace(/^member-/, '');
@@ -8880,7 +8772,7 @@ export function createCrmRouter(
     if (!token) {
       return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Token required' });
     }
-    const session = activeSessions.get(token) as any;
+    const session = (req as any).user as any;
     if (!session) {
       return res.status(401).json({ success: false, error: 'UNAUTHORIZED', message: 'Invalid or expired session' });
     }
@@ -9084,7 +8976,7 @@ export function createCrmRouter(
     return res.status(201).json({ success: true, member: safeMember });
   });
 
-  router.put('/members/:id/status', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+  router.put('/members/:id/status', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { status } = req.body;
@@ -9116,15 +9008,11 @@ export function createCrmRouter(
 
     // If deactivated, invalidate all active sessions immediately for this user across all devices
     if (newStatus === 'inactive') {
-      for (const [tokenKey, session] of activeSessions.entries()) {
-        if (
+      await revokeMatchingSessions(session => Boolean(
           session.userId === member.id || 
           session.userId === member.memberId ||
           (matchingRep && (session.userId === matchingRep.id || session.userId === `member-${matchingRep.id}`))
-        ) {
-          activeSessions.delete(tokenKey);
-        }
-      }
+        ));
     }
 
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Member ${member.name} status updated to ${member.status}`, getClientIp(req));
@@ -9133,7 +9021,7 @@ export function createCrmRouter(
     return res.json({ success: true, member });
   });
 
-  router.put('/members/bulk-status', (req: Request, res: Response) => {
+  router.put('/members/bulk-status', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { status } = req.body;
     const targetStatus = status === 'inactive' ? 'inactive' : 'active';
@@ -9159,11 +9047,7 @@ export function createCrmRouter(
 
     if (targetStatus === 'inactive') {
       // Clear all active sessions except admin
-      for (const [tokenKey, session] of activeSessions.entries()) {
-        if (session.role !== 'MAIN_ADMIN' && session.role !== 'admin' && session.userId !== 'admin' && session.userId !== 'member-admin-1') {
-          activeSessions.delete(tokenKey);
-        }
-      }
+      await revokeMatchingSessions(session => Boolean(session.role !== 'MAIN_ADMIN' && session.role !== 'admin' && session.userId !== 'admin' && session.userId !== 'member-admin-1'));
     }
 
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `All staff members bulk status updated to ${targetStatus}`, getClientIp(req));
@@ -9335,15 +9219,15 @@ export function createCrmRouter(
   });
 
   // Admin Panel: Read-Only Active Sessions Monitor (Strictly MAIN_ADMIN only)
-  router.get('/admin/active-sessions', (req: Request, res: Response) => {
+  router.get('/admin/active-sessions', async (req: Request, res: Response) => {
     const authUser = (req as any).user;
     if (!authUser || String(authUser.role || '').toUpperCase() !== 'MAIN_ADMIN') {
       return res.status(403).json({ error: 'Access denied. Main Administrator privilege required.' });
     }
     const db = ensureCrmDataInitialized(getDatabase());
-    const sessionsList = Array.from(activeSessions.values());
+    const sessionsList = await listSessions();
     const now = Date.now();
-    const MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+    const MAX_AGE = Number.POSITIVE_INFINITY;
 
     const accountsMap = new Map<string, any>();
 
@@ -9383,7 +9267,7 @@ export function createCrmRouter(
 
       const acc = accountsMap.get(accountKey);
       acc.activeSessionCount += 1;
-      const isValid = (now - s.createdAt) < (30 * 24 * 60 * 60 * 1000);
+      const isValid = (now - s.createdAt) < Number.POSITIVE_INFINITY;
       const isRecentlyActive = (now - ((s as any).lastSeenAt || s.createdAt)) < (15 * 60 * 1000);
       if (isValid) acc.validSessionsCount += 1;
       if (isRecentlyActive) acc.recentlyActiveCount += 1;
@@ -9398,7 +9282,7 @@ export function createCrmRouter(
     }
 
     const accounts = Array.from(accountsMap.values());
-    const totalValidSessions = sessionsList.filter(s => (now - s.createdAt) < (30 * 24 * 60 * 60 * 1000)).length;
+    const totalValidSessions = sessionsList.filter(s => (now - s.createdAt) < Number.POSITIVE_INFINITY).length;
     const totalRecentlyActive = sessionsList.filter(s => (now - ((s as any).lastSeenAt || s.createdAt)) < (15 * 60 * 1000)).length;
 
     return res.json({
@@ -9807,7 +9691,7 @@ export function createCrmRouter(
   });
 
   // Toggle Customer Active/Inactive Status (By Sales Rep or Admin)
-  router.put('/customers/:id/status', (req: Request, res: Response) => {
+  router.put('/customers/:id/status', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { status, editorName, editorRole } = req.body;
@@ -9820,11 +9704,7 @@ export function createCrmRouter(
     customer.status = status === 'inactive' ? 'inactive' : 'active';
 
     if (customer.status === 'inactive') {
-      for (const [tokenKey, session] of activeSessions.entries()) {
-        if (session.userId === customer.id || session.identifier === customer.mobile) {
-          activeSessions.delete(tokenKey);
-        }
-      }
+      await revokeMatchingSessions(session => Boolean(session.userId === customer.id || session.identifier === customer.mobile));
     }
 
     const actor = editorName || 'Admin';
@@ -9873,7 +9753,7 @@ export function createCrmRouter(
   });
 
   // Admin: Delete Single Customer Account
-  router.delete('/customers/:id', (req: Request, res: Response) => {
+  router.delete('/customers/:id', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const target = db.customers.find(c => c.id === id);
@@ -9884,9 +9764,7 @@ export function createCrmRouter(
 
     db.customers = db.customers.filter(c => c.id !== id);
     db.deletedCustomerIds = addDeletedCustomerIds(db.deletedCustomerIds, [id]);
-    for (const [tokenKey, session] of activeSessions.entries()) {
-      if (session.userId === id || session.identifier === target.mobile) activeSessions.delete(tokenKey);
-    }
+    await revokeMatchingSessions(session => Boolean(session.userId === id || session.identifier === target.mobile));
     logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deleted customer: ${target.fullName} (${target.shopName}) [ID: ${target.id}]`, getClientIp(req));
     saveDatabase(db);
 
@@ -10106,7 +9984,7 @@ export function createCrmRouter(
     });
   });
 
-  router.post(['/auth/admin/verify-otp-reset', '/auth/verify-otp-reset'], (req: Request, res: Response) => {
+  router.post(['/auth/admin/verify-otp-reset', '/auth/verify-otp-reset'], async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { otp, newPassword } = req.body;
 
@@ -10131,7 +10009,7 @@ export function createCrmRouter(
 
     const finalNewPass = String(newPassword).trim();
     applyCredentialUpdate(db, { role: 'MAIN_ADMIN', newPassword: finalNewPass });
-    revokeAllSessionsForAccount(db, { role: 'MAIN_ADMIN' });
+    await revokeAllSessionsForAccount(db, { role: 'MAIN_ADMIN' });
     logAudit(db, 'Super Admin', 'super_admin', 'PASSWORD_CHANGE', 'Admin successfully changed password via verified OTP', getClientIp(req));
     saveDatabase(db);
 
@@ -10150,7 +10028,7 @@ export function createCrmRouter(
   // ==========================================
   
   // Update Member Details
-  router.put('/members/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+  router.put('/members/:id', requireRoles('MAIN_ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { 
@@ -10201,7 +10079,7 @@ export function createCrmRouter(
           if (!db.admin) db.admin = {} as any;
           (db.admin as any).username = cleanMemberId;
           (db.admin as any).memberId = cleanMemberId;
-          revokeAllSessionsForAccount(db, { role: 'MAIN_ADMIN' });
+          await revokeAllSessionsForAccount(db, { role: 'MAIN_ADMIN' });
         }
       }
     }
@@ -10220,7 +10098,7 @@ export function createCrmRouter(
         email: member.email,
         newPassword: cleanPass
       });
-      revokeAllSessionsForAccount(db, {
+      await revokeAllSessionsForAccount(db, {
         id: member.id,
         role: member.role,
         memberId: member.memberId,
@@ -10247,7 +10125,7 @@ export function createCrmRouter(
         db.admin.mobile = cleanMobile;
       } else {
         member.memberId = cleanMobile;
-        revokeAllSessionsForAccount(db, {
+        await revokeAllSessionsForAccount(db, {
           id: member.id,
           role: member.role,
           mobile: cleanMobile
@@ -10310,7 +10188,7 @@ export function createCrmRouter(
   });
 
   // Admin Reset Member Password with Direct WhatsApp Credential Link
-  router.post('/members/:id/reset-password', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+  router.post('/members/:id/reset-password', requireRoles('MAIN_ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { newPassword } = req.body;
@@ -10333,7 +10211,7 @@ export function createCrmRouter(
       email: member.email,
       newPassword: trimmedPass
     });
-    revokeAllSessionsForAccount(db, {
+    await revokeAllSessionsForAccount(db, {
       id: member.id,
       role: member.role,
       memberId: member.memberId,
@@ -10359,7 +10237,7 @@ export function createCrmRouter(
   });
 
   // Delete Member Endpoint
-  router.delete('/members/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
+  router.delete('/members/:id', requireRoles('MAIN_ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
 
@@ -10381,11 +10259,7 @@ export function createCrmRouter(
       db.deletedSalesRepIds = addDeletedRecordIds(db.deletedSalesRepIds, [linkedRep.id]);
     }
 
-    for (const [tokenKey, session] of activeSessions.entries()) {
-      if (session.userId === deletedMember.id || session.userId === deletedMember.memberId || (linkedRep && session.userId === linkedRep.id)) {
-        activeSessions.delete(tokenKey);
-      }
-    }
+    await revokeMatchingSessions(session => Boolean(session.userId === deletedMember.id || session.userId === deletedMember.memberId || (linkedRep && session.userId === linkedRep.id)));
 
     logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Deleted member: ${deletedMember.name} (${deletedMember.memberId})`, getClientIp(req));
     saveDatabase(db);
@@ -11856,6 +11730,15 @@ export function createCrmRouter(
     }
   });
 
+  router.use((error: any, _req: Request, res: Response, next: any) => {
+    if (res.headersSent) return next(error);
+    if (error instanceof SessionStoreUnavailable) {
+      res.setHeader('X-Session-Store-Unavailable', '1');
+    return res.status(503).json({ error: 'SESSION_STORE_UNAVAILABLE', retryable: true, message: 'Reconnecting to sign-in storage. Please retry.' });
+    }
+    return next(error);
+  });
   return router;
 }
+
 
