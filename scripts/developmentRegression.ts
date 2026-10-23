@@ -14,7 +14,7 @@ import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/
 import { getApprovedPi, getApprovedPiLinePrice } from '../src/utils/accountingProvenance';
 import { stockJvItems, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { getRecordedStorekeeperName } from '../src/utils/storekeeperName';
-import { formatOrderItemLine, formatUniversalItemLine, isPhoneLikeModel, isStockPlanningActiveOrder, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
+import { formatOrderItemLine, formatUniversalItemLine, getCleanOrderInstructionEntries, isPhoneLikeModel, isStockPlanningActiveOrder, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
 import { appendInstructionHistory, getOrderInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
@@ -370,6 +370,17 @@ export const developmentTests = [
       tokens.forEach(token => activeSessions.delete(token));
       await new Promise<void>((resolve, reject) => server.close(e => e ? reject(e) : resolve()));
     }
+  }},
+  { name: 'Factory and Production departments receive both order and Factory Head instructions', run: () => {
+    const entries = getCleanOrderInstructionEntries({
+      factoryInstructions: 'Keep original order instruction.',
+      shareInstructions: 'Keep original order instruction.',
+      factoryRoutingNotes: 'Check for ready stock.'
+    });
+    assert.deepEqual(entries, [
+      { label: 'Order Creation Instructions', text: 'Keep original order instruction.' },
+      { label: 'Factory Head Routing Instructions', text: 'Check for ready stock.' }
+    ], 'both distinct instructions should be displayed, while duplicate legacy aliases are collapsed');
   }},
   { name: 'order instructions are shown once even when propagated across stages or legacy fields', run: () => {
     const order: any = { id: 'instruction-dedupe-test', createdAt: '2026-10-23T10:00:00.000Z' };
