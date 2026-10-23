@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { OrderItemMatrixTable } from '../src/components/dashboard/OrderItemMatrixTable';
 import { EnquiryItemTable } from '../src/components/dashboard/EnquiryItemTable';
-import { calculateItemQuantities } from '../src/utils/orderQuantityUtils';
+import { calculateItemQuantities, calculateOrderDeliverableQty } from '../src/utils/orderQuantityUtils';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { PDFDocument } from 'pdf-lib';
@@ -15,6 +15,30 @@ import { isPhoneLikeModel, parseToUniversalItem } from '../src/utils/universalOr
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
 export const developmentTests = [
+  { name: 'ready-stock quantities: one finished piece plus five issued pieces bill six, JV posts only five', run: () => {
+    const order = { id: 'ready-stock-example', readyStockQty: 1, materialIssuedQty: 5, factoryDivision: 'PRODUCTION_LINE', items: [
+      { id: 'finished', quantity: 1, readyStockQty: 1, issuedQuantity: 0, producedQuantity: 99, quotedPrice: 290 },
+      { id: 'manufactured', quantity: 5, readyStockQty: 0, issuedQuantity: 5, quotedPrice: 100 }
+    ] };
+    const before = JSON.stringify(order);
+    const [finished, manufactured] = order.items.map(item => calculateItemQuantities(item));
+    assert.equal(finished.readyQty, 1); assert.equal(finished.issuedQty, 0); assert.equal(finished.deliverableQty, 1);
+    assert.equal(manufactured.readyQty, 0); assert.equal(manufactured.issuedQty, 5); assert.equal(manufactured.deliverableQty, 5);
+    assert.equal(calculateOrderDeliverableQty(order), 6);
+    const ledger = verifiedStockJvItems(order);
+    assert.equal(ledger.reduce((sum, row) => sum + (row.checked ? row.issuedQuantity : 0), 0), 5);
+    assert.equal(ledger[0].checked, false);
+    assert.equal(JSON.stringify(order), before);
+    const unissued = { quantity: 10, readyStockQty: 2, toManufactureQty: 8, materialRequestedQty: 8 };
+    assert.equal(calculateItemQuantities(unissued).issuedQty, 0);
+    assert.equal(calculateItemQuantities(unissued).deliverableQty, 2);
+    assert.equal(stockJvItems({ id: 'unissued', items: [unissued] })[0].actualIssuedQty, 0);
+    assert.throws(() => verifiedStockJvItems({ id: 'unissued', items: [unissued] }));
+    assert.equal(calculateItemQuantities({ quantity: 5, producedQuantity: 0, toManufactureQty: 5 }).issuedQty, 0);
+    assert.equal(calculateOrderDeliverableQty({ readyStockQty: 1, toManufactureQty: 5 }), 1);
+    assert.equal(calculateOrderDeliverableQty({ readyStockQty: 1, materialIssuedQty: 5 }), 6);
+    assert.equal(calculateOrderDeliverableQty({ readyStockQty: 5, materialIssuedQty: 5, items: [{ quantity: 5, isRejected: true }] }), 0);
+  }},
   { name: 'accounting fixes: canonical issued facts, legacy rows, rejected selections and forged JV inputs', run: () => {
     const order: any = { id: 'stock-test', items: [
       { id: 'issued', modelNumber: 'LED', quantity: 10, readyStockQty: 8, actualIssuedQty: 2, quotedPrice: 75 },

@@ -29,7 +29,8 @@ export interface OrderRecordQuantitySource {
 
 /**
  * Calculates item-level quantities consistently:
- * Deliverable Quantity = Ready Stock + Actual Issued Material / Produced Quantity
+ * Deliverable Quantity = Ready Finished Stock + Actual Issued Material.
+ * Requested/planned quantities are never evidence of actual material issuance.
  */
 export function calculateItemQuantities(it: OrderItemQuantitySource, isSkd: boolean = false) {
   const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
@@ -56,14 +57,9 @@ export function calculateItemQuantities(it: OrderItemQuantitySource, isSkd: bool
       ? Number(it.materialRequestedQty)
       : Math.max(0, ordQty - readyQty));
   
-  // Actual issued or produced material quantity
-  const issuedQty = (it.issuedQuantity !== undefined)
-    ? Number(it.issuedQuantity)
-    : ((it.actualIssuedQty !== undefined)
-      ? Number(it.actualIssuedQty)
-      : ((it.producedQuantity !== undefined && Number(it.producedQuantity) > 0)
-        ? Number(it.producedQuantity)
-        : reqQty));
+  // Persisted actual facts only. Explicit zero must override older production data.
+  const actual = Number(it.issuedQuantity ?? it.actualIssuedQty ?? it.producedQuantity ?? 0);
+  const issuedQty = Number.isFinite(actual) ? Math.max(0, actual) : 0;
 
   const deliverableQty = isSkd ? issuedQty : (readyQty + issuedQty);
 
@@ -87,19 +83,14 @@ export function calculateOrderDeliverableQty(order: OrderRecordQuantitySource): 
   const isSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD';
   const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
 
-  if (activeItems.length > 0) {
+  if (order.items && order.items.length > 0) {
     return activeItems.reduce((acc, it) => acc + calculateItemQuantities(it, isSkd).deliverableQty, 0);
   }
 
   // Fallback if order has no itemized array:
   const ready = isSkd ? 0 : (Number(order.readyStockQty) || 0);
-  const issued = order.materialIssuedQty !== undefined
-    ? Number(order.materialIssuedQty)
-    : (order.producedQty !== undefined
-      ? Number(order.producedQty)
-      : (order.toManufactureQty !== undefined
-        ? Number(order.toManufactureQty)
-        : Math.max(0, (Number(order.totalOrderedQty) || 0) - ready)));
+  const actual = Number(order.materialIssuedQty ?? order.producedQty ?? 0);
+  const issued = Number.isFinite(actual) ? Math.max(0, actual) : 0;
 
   return isSkd ? issued : (ready + issued);
 }

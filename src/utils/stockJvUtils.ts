@@ -5,19 +5,17 @@ export function stockJvItems(order: any) {
     modelNumber: order.modelNumber || order.orderType || 'Assembly',
     productName: order.customerProductTitle || order.shopName || `${order.orderType || 'SKD'} Component Assembly Kit`,
     description: order.materialNotes || '', unit: 'units',
-    quantity: order.materialIssuedQty ?? order.toManufactureQty ?? order.acceptedQuantity ?? (Number.parseFloat(String(order.totalQuantity)) || 0),
-    issuedQuantity: order.materialIssuedQty ?? order.toManufactureQty ?? order.acceptedQuantity ?? (Number.parseFloat(String(order.totalQuantity)) || 0),
+    quantity: order.totalOrderedQty ?? (Number.parseFloat(String(order.totalQuantity)) || (Number(order.readyStockQty) || 0) + (Number(order.materialIssuedQty ?? order.producedQty) || 0)),
+    readyStockQty: order.readyStockQty,
+    issuedQuantity: order.materialIssuedQty ?? order.producedQty ?? 0,
     isRejected: order.isRejected || order.status === 'rejected'
   }];
-  const isSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD';
   return source.map((item: any, index: number) => {
     const rejected = Boolean(item.isRejected || item.rejected || item.status === 'rejected');
     const ordered = Number(item.quantity) || 0;
-    const issued = rejected ? 0 : Number(item.issuedQuantity ?? item.actualIssuedQty ?? (
-      isSkd ? ordered : item.toManufactureQty ?? item.materialRequestedQty ?? (
-        item.readyStockQty !== undefined ? Math.max(0, ordered - Number(item.readyStockQty)) :
-        source.length === 1 ? order.materialIssuedQty ?? order.toManufactureQty ?? ordered : ordered
-      )
+    // Do not turn a material request, order quantity or billing total into issued stock.
+    const issued = rejected ? 0 : Number(item.issuedQuantity ?? item.actualIssuedQty ?? item.producedQuantity ?? (
+      source.length === 1 ? order.materialIssuedQty ?? order.producedQty ?? 0 : 0
     ));
     return {
       id: String(item.id || `item-${index}`), modelNumber: item.modelNumber || 'Item',

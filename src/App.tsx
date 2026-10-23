@@ -383,7 +383,7 @@ function CatalogueAppContent() {
         )}
         {adminActiveTab === 'members' && <AdminMemberManagementTab />}
         {adminActiveTab === 'order_requests' && <AdminOrderRequestsTab />}
-        {['accounting_hub', 'accounting_running'].includes(adminActiveTab) && <AccountingDashboardPage key={adminActiveTab} setCurrentView={navigateTo} embeddedInAdmin={true} initialNavTab={adminActiveTab === 'accounting_running' ? 'factory_running' : 'order_pi'} />}
+        {adminActiveTab === 'accounting_hub' && <AccountingDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
         {adminActiveTab === 'factory_production_pipeline' && <FactoryManagerDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
         {adminActiveTab === 'production_manager_pipeline' && <ProductionManagerDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
         {adminActiveTab === 'store_keeper_pipeline' && <StoreKeeperDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
