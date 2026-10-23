@@ -160,12 +160,17 @@ const tests: Test[] = [
         }],
         items: [{ productName: 'Light', quantity: 8, price: 100, configurations: [{ costPrice: 90, cct: '3K' }] }],
         stockJvRecords: [{ jvNumber: 'JV-1', totalAmount: 1250 }],
+        instructionHistory: [{ id: 'history-1', stage: 'QC', stageLabel: 'Quality Control', instruction: 'Hold for temperature check.', createdBy: 'Production Manager', createdRole: 'PRODUCTION_TEAM', createdAt: '2026-10-23T10:00:00.000Z' }],
         customerShopName: 'Test shop'
       };
       const cleaned: any = sanitizeCustomerOrderNestedFinancials(order);
       assert.equal(order.stockJvRecords.length, 1, 'original data must remain untouched');
       assert.equal(order.orderAuditTrail[0].metadata.invoiceAmount, 1250);
       assert.equal(cleaned.stockJvRecords, undefined);
+      assert.equal(cleaned.instructionHistory, undefined, 'customer sanitizer should hide internal instructions');
+      const operational: any = sanitizeCustomerOrderNestedFinancials(order, { includeInstructionHistory: true });
+      assert.equal(operational.instructionHistory?.[0]?.instruction, 'Hold for temperature check.',
+        'staff sanitizer option should preserve the instruction ledger');
       assert.equal(cleaned.orderAuditTrail[0].metadata.invoiceAmount, undefined);
       assert.equal(cleaned.orderAuditTrail[0].metadata.nested.quotedPrice, undefined);
       assert.equal(cleaned.orderAuditTrail[0].metadata.nested.note.includes('400'), false);
