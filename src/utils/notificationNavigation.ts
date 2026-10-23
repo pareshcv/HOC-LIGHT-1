@@ -50,7 +50,7 @@ export function getNotificationCategory(target: NotificationTarget): Notificatio
   if (role === 'CUSTOMER' || role.startsWith('SALES_REP')) return hasEnquiry ? 'inquiries' : 'orders';
   if (role === 'PRODUCTION_TEAM') {
     if (/qc|quality/.test(stage) || /qc|quality/.test(title)) return 'production_qc';
-    if (/material|stock check|ready stock/.test(title) || type === 'factory') return 'production_material';
+    if (/material\s*(request|issue|issued)|stock check|ready stock/.test(title) || ['material_requested', 'material_issued'].includes(stage)) return 'production_material';
     return 'production_orders';
   }
   if (role === 'STORE_KEEPER_WAREHOUSE') {
@@ -58,7 +58,7 @@ export function getNotificationCategory(target: NotificationTarget): Notificatio
     return 'store_orders';
   }
   if (role === 'FACTORY_MANAGER') {
-    if (/dispatch|delivery/.test(title) || stage === 'dispatch' || stage === 'completed') return 'dispatch';
+    if (/dispatch|delivery/.test(title) || ['dispatch', 'completed'].includes(stage)) return 'dispatch';
     if (division.includes('production')) return 'production_orders';
     if (division.includes('raw') || division.includes('skd')) return 'factory_running';
     if (type === 'factory') return 'factory_running';

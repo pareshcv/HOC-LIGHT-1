@@ -1855,9 +1855,9 @@ export function createCrmRouter(
             else if (/stock\s*(journal|jv)|journal pending/.test(titleText)) category = 'stock_jv';
             else if (kind === 'billing' || /billing/.test(titleText)) category = 'billing';
           } else if (roleKey === 'CUSTOMER' || roleKey.startsWith('SALES_REP')) category = options.enquiryId ? 'inquiries' : 'orders';
-          else if (roleKey === 'PRODUCTION_TEAM') category = /qc|quality/.test(String(options.targetStage || '').toLowerCase()) ? 'production_qc' : (/material|stock check|ready stock/.test(titleText) || kind === 'factory' ? 'production_material' : 'production_orders');
+          else if (roleKey === 'PRODUCTION_TEAM') category = (/qc|quality/.test(String(options.targetStage || '').toLowerCase()) || /qc|quality/.test(titleText)) ? 'production_qc' : (/material\s*(request|issue|issued)|stock check|ready stock/.test(titleText) || ['material_requested', 'material_issued'].includes(String(options.targetStage || '').toLowerCase()) ? 'production_material' : 'production_orders');
           else if (roleKey === 'STORE_KEEPER_WAREHOUSE') category = /issued|issue/.test(titleText) ? 'store_issued' : 'store_orders';
-          else if (roleKey === 'FACTORY_MANAGER') category = /dispatch|delivery/.test(titleText) ? 'dispatch' : (kind === 'factory' ? 'factory_running' : 'factory_orders');
+          else if (roleKey === 'FACTORY_MANAGER') category = /dispatch|delivery/.test(titleText) || ['dispatch', 'completed'].includes(String(options.targetStage || '').toLowerCase()) ? 'dispatch' : String(options.targetDivision || '').toLowerCase().includes('production') ? 'production_orders' : (kind === 'factory' ? 'factory_running' : 'factory_orders');
           const query = new URLSearchParams({ category });
           if (options.masterOrderId) query.set('orderId', String(options.masterOrderId));
           if (options.enquiryId) query.set('enquiryId', String(options.enquiryId));
@@ -9284,8 +9284,8 @@ export function createCrmRouter(
         case 'inquiries': return hasEnquiry && (type === 'order' || type === 'pi');
         case 'orders': return hasOrder && (type === 'order' || type === 'modification' || type === 'cancellation');
         case 'production_qc': return role === 'PRODUCTION_TEAM' && (/qc|quality/.test(String(notif.targetStage || '').toLowerCase()) || /qc|quality/.test(title));
-        case 'production_material': return role === 'PRODUCTION_TEAM' && (type === 'factory' || /material|stock check|ready stock/.test(title));
-        case 'production_orders': return role === 'PRODUCTION_TEAM' && !/qc|quality/.test(title) && type === 'order';
+        case 'production_material': return role === 'PRODUCTION_TEAM' && (/material\s*(request|issue|issued)|stock check|ready stock/.test(title) || ['material_requested', 'material_issued'].includes(String(notif.targetStage || '').toLowerCase()));
+        case 'production_orders': return (role === 'PRODUCTION_TEAM' && !/qc|quality/.test(title) && !/material\s*(request|issue|issued)|stock check|ready stock/.test(title) && (type === 'order' || type === 'factory')) || (role === 'FACTORY_MANAGER' && String(notif.targetDivision || '').toLowerCase().includes('production'));
         case 'store_issued': return role === 'STORE_KEEPER_WAREHOUSE' && (/issued|issue/.test(title) || String(notif.targetStage || '').toLowerCase() === 'material_issued');
         case 'store_orders': return role === 'STORE_KEEPER_WAREHOUSE' && (type === 'order' || type === 'factory') && !/issued|issue/.test(title);
         case 'factory_orders': return role === 'FACTORY_MANAGER' && type === 'order' && !/dispatch|delivery/.test(title);
