@@ -61,6 +61,7 @@ import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGr
 import { PrintOrderSelectorModal } from '../components/dashboard/PrintOrderSelectorModal';
 import { ThermalPrintModal } from '../components/dashboard/ThermalPrintModal';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
+import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 
 export interface FactoryManagerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -74,6 +75,15 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const { memberUser, logout } = useCustomerAuth();
 
   const [activeNavTab, setActiveNavTab] = useState<string>('new_orders');
+  useNotificationCategoryRead('FACTORY_MANAGER', getNotificationCategoryForTab('FACTORY_MANAGER', activeNavTab));
+  useNotificationTargetListener(['factory-manager'], target => {
+    const category = getNotificationCategory({ ...target, role: 'FACTORY_MANAGER' });
+    const tab = category === 'production_orders' ? 'production_line' : category === 'factory_running' ? 'running_orders' : category === 'dispatch' ? 'completed' : 'new_orders';
+    setActiveNavTab(tab);
+    const identifier = target.masterOrderId || target.orderId;
+    if (identifier) setSearchQuery(String(identifier));
+    highlightNotificationTarget(target);
+  });
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
@@ -839,6 +849,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
+                  data-order-id={order.masterOrderId || order.id}
                   className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100 border-2 border-green-700 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-2 border-sky-700 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-3 hover:border-amber-400 hover:shadow-xs transition-all space-y-2 relative overflow-hidden`}
                 >
                   {/* Urgent Overlapping Stamp for active running orders */}
@@ -1711,3 +1722,4 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     </OperationalDashboardLayout>
   );
 };
+

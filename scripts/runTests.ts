@@ -20,6 +20,7 @@ import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostin
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
 import { FileSessionRepository, MySQLSessionRepository, SessionStoreUnavailable } from '../server/sessionStore';
 import { classifySessionResponse } from '../src/security/secureFetchInterceptor';
+import { getNotificationCategory } from '../src/utils/notificationNavigation';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
@@ -224,10 +225,26 @@ const tests: Test[] = [
           customerShopName: 'Stock Test', items: [{ id: 'stock-item', productName: 'Light', modelNumber: 'LED', quantity: 6 }],
           totalOrderedQty: 6, orderAuditTrail: []
         } as any);
-        const stockCheck = await post('/orders/order-stock/production-stock-check', { readyStockQty: 0, manufacturingQty: 6, updatedBy: 'Production' });
+        const stockCheck = await post('/orders/order-stock/production-stock-check', { readyStockQty: 0, manufacturingQty: 6, notes: 'Use the revised cool-white driver and keep the housing batch separate.', updatedBy: 'Production' });
         assert.equal(stockCheck.status, 200);
+        const stockOrder: any = db.orders.find((o: any) => o.id === 'order-stock');
+        assert.equal(stockOrder.productionRequisitionNotes, 'Use the revised cool-white driver and keep the housing batch separate.');
+        const stockRequest: any = db.materialRequests.find((r: any) => r.masterOrderId === 'order-stock');
+        assert.equal(stockRequest.productionRequisitionNotes, stockOrder.productionRequisitionNotes, 'Store Keeper requisition must retain Production instructions');
         assert(db.notifications.some((n: any) => n.recipientId === 'store-work' && n.masterOrderId === 'order-stock'),
           'production stock check must notify Store');
+        const materialIssue = await post('/orders/order-stock/store-issue-material', {
+          issueType: 'FULL', issuedQuantity: 6, photoUrl: 'https://example.test/issued.jpg', updatedBy: 'Store'
+        });
+        assert.equal(materialIssue.status, 200);
+        assert.equal(db.stockGeneral.find((r: any) => r.masterOrderId === 'order-stock')?.productionRequisitionNotes,
+          stockOrder.productionRequisitionNotes, 'Stock General entry must carry the original Production requisition');
+        const stockPosted = await post('/accounting/stock-jv/order-stock/post', {
+          jvNumber: 'JV-STOCK-NOTES', items: [{ id: 'stock-item', checked: true }], totalQuantity: 6
+        }, 'admin_master_session');
+        assert.equal(stockPosted.status, 200);
+        assert.equal(db.stockJvRecords[0].productionRequisitionNotes, stockOrder.productionRequisitionNotes,
+          'posted Stock Journal must retain the Production requisition');
 
         db.orders.push({
           id: 'order-skd', masterOrderId: 'order-skd', orderStatus: 'pending',
@@ -250,11 +267,14 @@ const tests: Test[] = [
           items: [{ id: 'reported-item', productName: 'Lamp', modelNumber: 'LED', quantity: 3, issuedQuantity: 3 }],
           orderAuditTrail: []
         } as any);
-        const productionDone = await post('/orders/order-reported/production-complete', { producedQuantity: 2, updatedBy: 'Production' });
+        const productionDone = await post('/orders/order-reported/production-complete', { producedQuantity: 2, notes: 'Burn-in passed; hold two units for temperature recheck.', updatedBy: 'Production' });
         assert.equal(productionDone.status, 200);
         const reported = db.orders.find((o: any) => o.id === 'order-reported');
         assert.equal(reported.producedQty, 3, 'legacy deliverable math must still use issued quantity');
         assert.equal(reported.productionReportedQty, 2, 'separately preserve actual quantity submitted by production');
+        assert.equal(reported.assemblyNotes, 'Burn-in passed; hold two units for temperature recheck.');
+        assert.equal(reported.factoryStage, 'qc_inspection');
+        assert.equal(reported.billingStatus, 'BILLING_PENDING');
 
         db.orders.push({
           id: 'order-edit', masterOrderId: 'order-edit', orderStatus: 'pending',
@@ -1078,6 +1098,49 @@ const tests: Test[] = [
     }
   }
 ];
+
+tests.push({
+  name: 'notification deep links resolve dashboard queues and visiting a queue clears only that user category',
+  run: async () => {
+    assert.equal(getNotificationCategory({ role: 'ACCOUNTING', type: 'pi', enquiryId: 'inq-1' }), 'inquiry_pi');
+    assert.equal(getNotificationCategory({ role: 'ACCOUNTING', type: 'pi', masterOrderId: 'ord-1' }), 'order_pi');
+    assert.equal(getNotificationCategory({ role: 'ACCOUNTING', type: 'billing', title: 'Stock journal pending', masterOrderId: 'ord-1' }), 'stock_jv');
+    assert.equal(getNotificationCategory({ role: 'PRODUCTION_TEAM', type: 'factory', title: 'New production material request' }), 'production_material');
+
+    const db: any = {
+      products: [], categories: [], settings: {}, customers: [],
+      members: [{ id: 'acct-user', name: 'Accounts', role: 'ACCOUNTING', status: 'active' }],
+      salesReps: [], orders: [], enquiries: [], auditLogs: [], pushSubscriptions: [],
+      notifications: [
+        { id: 'inquiry-pi', recipientId: 'acct-user', recipientRole: 'ACCOUNTING', type: 'pi', title: 'Inquiry PI pending', enquiryId: 'inq-1', readBy: [] },
+        { id: 'order-pi', recipientId: 'acct-user', recipientRole: 'ACCOUNTING', type: 'pi', title: 'Order PI pending', masterOrderId: 'ord-1', readBy: [] },
+        { id: 'stock-jv', recipientId: 'acct-user', recipientRole: 'ACCOUNTING', type: 'billing', title: 'Stock journal pending', masterOrderId: 'ord-2', readBy: [] },
+        { id: 'billing', recipientId: 'acct-user', recipientRole: 'ACCOUNTING', type: 'billing', title: 'Direct SKD billing pending', masterOrderId: 'ord-3', readBy: [] }
+      ]
+    };
+    const app = express(); app.use(express.json()); app.use('/api', createCrmRouter(() => db, () => {}));
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise<void>(resolve => server.once('listening', resolve));
+    const address = server.address(); assert(address && typeof address === 'object');
+    activeSessions.set('notification-category-accounting-token', { token: 'notification-category-accounting-token', userId: 'acct-user', role: 'ACCOUNTING', name: 'Accounts', createdAt: Date.now() });
+    try {
+      const response = await fetch(`http://127.0.0.1:${address.port}/api/notifications/mark-read-by-category`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer notification-category-accounting-token' },
+        body: JSON.stringify({ category: 'inquiry_pi' })
+      });
+      assert.equal(response.status, 200);
+      assert.equal((await response.json() as any).markedCount, 1);
+      assert.deepEqual(db.notifications.map((item: any) => item.readBy.length), [1, 0, 0, 0]);
+      assert.equal((await fetch(`http://127.0.0.1:${address.port}/api/notifications/mark-read-by-category`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer notification-category-accounting-token' },
+        body: JSON.stringify({ category: 'not-a-queue' })
+      })).status, 400);
+    } finally {
+      activeSessions.delete('notification-category-accounting-token');
+      await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
+    }
+  }
+});
 
 tests.push({
   name: 'legacy session migration reads only an existing explicit file and does not create a version-local file',

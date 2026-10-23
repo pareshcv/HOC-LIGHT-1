@@ -54,6 +54,7 @@ import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
+import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 
 export interface ItemIssueRow {
   id: string;
@@ -81,6 +82,16 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeNavTab, setActiveNavTab] = useState<string>('new_requests');
+  useNotificationCategoryRead('STORE_KEEPER_WAREHOUSE', getNotificationCategoryForTab('STORE_KEEPER_WAREHOUSE', activeNavTab));
+  useNotificationTargetListener(['store-keeper'], target => {
+    const category = getNotificationCategory({ ...target, role: 'STORE_KEEPER_WAREHOUSE' });
+    const tab = category === 'store_issued' ? 'issued' : 'new';
+    setActiveNavTab(tab);
+    setActiveStage(tab);
+    const identifier = target.masterOrderId || target.orderId;
+    if (identifier) setSearchQuery(String(identifier));
+    highlightNotificationTarget(target);
+  });
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [copyToast, setCopyToast] = useState<string>('');
@@ -835,6 +846,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <div
                   key={order.id}
                   id={`order-card-${order.id}`}
+                  data-order-id={order.masterOrderId || order.id}
                   className={`${isOrderCancelled(order) ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100 border-2 border-green-700 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-2 border-sky-700 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} rounded-xl sm:rounded-2xl p-2 sm:p-4 hover:border-amber-400 hover:shadow-xs transition-all space-y-2.5 sm:space-y-3 relative overflow-hidden`}
                 >
                   {/* Urgency Overlapping Stamp (Only for active running orders) */}
@@ -970,6 +982,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     />
                   </div>
 
+                  {!isDirectSkd && order.productionRequisitionNotes && (
+                    <div className="mt-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 shadow-2xs">
+                      <strong className="block text-[10px] uppercase tracking-wide">Production line requisition — review before issuing</strong>
+                      <p className="mt-1 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                    </div>
+                  )}
+
                   {/* Attached Packaging, Parcel & Bilty Photos Thumbnails */}
                   <OrderStagePhotosGrid 
                     order={order} 
@@ -1099,6 +1118,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
               return (
                 <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto min-h-0 flex-1 text-xs touch-pan-y">
+                  {!isDirectSkd && issuingOrder.productionRequisitionNotes && (
+                    <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-amber-950">
+                      <strong className="block text-[10px] uppercase tracking-wide">Production line request instructions</strong>
+                      <p className="mt-1 whitespace-pre-wrap break-words">{issuingOrder.productionRequisitionNotes}</p>
+                    </div>
+                  )}
                   {/* Single Line Header Banner */}
                   <div className="p-2.5 bg-amber-50 rounded-xl border border-amber-300 flex items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-amber-950">
@@ -2124,3 +2149,4 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     </OperationalDashboardLayout>
   );
 };
+

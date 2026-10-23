@@ -56,6 +56,7 @@ import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
+import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 
 export interface ProductionManagerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -70,6 +71,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeNavTab, setActiveNavTab] = useState<string>('new_orders');
+  useNotificationCategoryRead('PRODUCTION_TEAM', getNotificationCategoryForTab('PRODUCTION_TEAM', activeNavTab));
+  useNotificationTargetListener(['production-manager'], target => {
+    const category = getNotificationCategory({ ...target, role: 'PRODUCTION_TEAM' });
+    const tab = category === 'production_material' ? 'ready_stock' : category === 'production_qc' ? 'qc_queue' : 'new_orders';
+    setActiveNavTab(tab);
+    setActiveStage('all');
+    const identifier = target.masterOrderId || target.orderId;
+    if (identifier) setSearchQuery(String(identifier));
+    highlightNotificationTarget(target);
+  });
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
@@ -927,7 +938,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 const isOrderCompleted = cancelled || perfInfo.isCompleted;
 
                 return (
-                  <div key={order.id} id={`order-card-${order.id}`} className={`${cancelled ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100 border-2 border-green-700 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-2 border-sky-700 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
+                  <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className={`${cancelled ? getAlternatingOrderCardClass(orderIndex, true) : order.isModifiedBySalesRep ? 'bg-green-100 border-2 border-green-700 shadow-md ring-1 ring-green-300' : order.isModifiedByAdmin ? 'bg-sky-100 border-2 border-sky-700 shadow-md ring-1 ring-sky-300' : getAlternatingOrderCardClass(orderIndex)} p-2 sm:p-4 md:p-6 transition-colors relative overflow-hidden rounded-2xl`}>
                     {cancelled && <div className="absolute top-5 right-5 z-20 pointer-events-none rotate-[-12deg] border-4 border-rose-600 bg-rose-50/95 px-4 py-2 text-rose-700 rounded-xl shadow-lg font-black tracking-widest text-lg sm:text-2xl">✕ CANCELLED ORDER</div>}
                     {/* Urgency Overlapping Stamp (Only for active running orders) */}
                     {!isOrderCompleted && (
@@ -1038,6 +1049,19 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500 text-slate-950">
                               Billing Pending in Accounting
                             </span>
+                          </div>
+                        )}
+
+                        {order.productionRequisitionNotes && (
+                          <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                            <strong className="block text-[10px] uppercase tracking-wide">Production material requisition</strong>
+                            <p className="mt-0.5 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                          </div>
+                        )}
+                        {order.factoryStage === 'qc_inspection' && order.assemblyNotes && (
+                          <div className="mt-2 rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
+                            <strong className="block text-[10px] uppercase tracking-wide">Assembly notes for QC</strong>
+                            <p className="mt-0.5 whitespace-pre-wrap break-words">{order.assemblyNotes}</p>
                           </div>
                         )}
 
@@ -2391,3 +2415,4 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     </OperationalDashboardLayout>
   );
 };
+

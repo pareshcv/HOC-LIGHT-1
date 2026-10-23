@@ -9,6 +9,7 @@ import {
   sortByNewestFirst
 } from '../../utils/pipelineDateUtils';
 import { sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
+import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { 
   MessageSquare, 
   Phone, 
@@ -33,6 +34,13 @@ export const AdminEnquiriesPage: React.FC = () => {
   const [sortOption, setSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  useNotificationTargetListener(['admin'], target => {
+    if (!target.enquiryId) return;
+    setFilterStatus('all');
+    setSelectedMonth('ALL');
+    setSearch(String(target.enquiryId));
+    highlightNotificationTarget(target);
+  });
 
   const handleDeleteEnquiry = async (id: string) => {
     await deleteEnquiry(id);
@@ -195,6 +203,8 @@ export const AdminEnquiriesPage: React.FC = () => {
           {filteredEnquiries.map((enq) => (
             <div
               key={enq.id}
+              id={`enquiry-card-${enq.id}`}
+              data-enquiry-id={enq.id}
               aria-label={`WhatsApp enquiry ${enq.id}`}
               className="w-full min-w-0 max-w-full bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs hover:border-amber-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
             >
@@ -309,4 +319,5 @@ export const AdminEnquiriesPage: React.FC = () => {
     </div>
   );
 };
+
 

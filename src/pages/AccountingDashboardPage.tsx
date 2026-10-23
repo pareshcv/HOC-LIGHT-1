@@ -66,6 +66,7 @@ import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox';
+import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 
 export interface AccountingDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -82,6 +83,15 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeNavTab, setActiveNavTab] = useState<string>(initialNavTab);
+  useNotificationCategoryRead('ACCOUNTING', getNotificationCategoryForTab('ACCOUNTING', activeNavTab));
+  useNotificationTargetListener(['accounting-dashboard'], target => {
+    const category = getNotificationCategory({ ...target, role: 'ACCOUNTING' });
+    const targetTab = category === 'inquiry_pi' ? 'inquiry_pi' : category === 'stock_jv' ? 'stock_jv' : category === 'billing' ? 'billing' : 'order_pi';
+    setActiveNavTab(targetTab);
+    const identifier = target.masterOrderId || target.orderId || target.enquiryId;
+    if (identifier) setSearchQuery(String(identifier));
+    highlightNotificationTarget(target);
+  });
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [inquiryPis, setInquiryPis] = useState<EnquiryRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -954,11 +964,11 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               ) : (
                 <div className="divide-y divide-slate-100">
                   {pendingInquiryPis
-                    .filter(i => matchesSearch(i.customerName) || matchesSearch(i.customerShopName) || matchesSearch(i.companyName) || matchesSearch(i.city))
+                    .filter(i => matchesSearch(i.id) || matchesSearch(i.customerName) || matchesSearch(i.customerShopName) || matchesSearch(i.companyName) || matchesSearch(i.city))
                     .map((inq) => {
                       const isRejected = inq.inquiryPiStatus === 'REJECTED';
                       return (
-                        <div key={inq.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-xs font-bold text-slate-900">{inq.customerShopName || inq.customerName || inq.companyName}</span>
@@ -1035,7 +1045,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         : (order.totalOrderedQty || 0);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-2 flex-1">
                             {/* Primary Card Title: Shop Logo + Big Shop Name */}
                             <div className="pb-1.5 border-b border-slate-100">
@@ -1127,7 +1137,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                       const issuedQty = stockJvItems(order).reduce((sum, item) => sum + (item.isRejected ? 0 : item.actualIssuedQty), 0);
 
                       return (
-                        <article key={order.id} id={`order-card-${order.id}`} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-black bg-white p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-black bg-white p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-1.5 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1159,6 +1169,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               </span>
                               <span>Target Quantity for Stock Ledger: <strong className="font-mono font-black">{issuedQty} units</strong></span>
                             </div>
+                            {order.productionRequisitionNotes && (
+                              <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                                <strong className="block text-[10px] uppercase tracking-wide">Production requisition for Stock General</strong>
+                                <p className="mt-0.5 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                              </div>
+                            )}
                           </div>
 
                           <button
@@ -1204,7 +1220,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                       const deliverableQty = calculateOrderDeliverableQty(order);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1228,6 +1244,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               <div>Produced: <strong className="text-purple-700">{order.producedQty || 0}</strong></div>
                               <div>Deliverable: <strong className="text-amber-900 font-bold">{deliverableQty} units</strong></div>
                             </div>
+                            {order.assemblyNotes && (
+                              <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
+                                <strong className="block text-[10px] uppercase tracking-wide">Production assembly notes</strong>
+                                <p className="mt-0.5 whitespace-pre-wrap break-words">{order.assemblyNotes}</p>
+                              </div>
+                            )}
                           </div>
 
                           <button
@@ -1501,6 +1523,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             <span className="text-[11px] text-slate-500">{jv.customerShopName} ({jv.customerCity || 'Surat'})</span>
                           </div>
                           <p className="text-xs text-slate-600">{jv.notes || 'Raw materials issued to production assembly'}</p>
+                          {jv.productionRequisitionNotes && (
+                            <div className="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950">
+                              <strong className="block text-[10px] uppercase tracking-wide">Production requisition</strong>
+                              <span className="whitespace-pre-wrap break-words">{jv.productionRequisitionNotes}</span>
+                            </div>
+                          )}
                           <div className="flex items-center gap-3 text-[11px] text-slate-400 font-mono">
                             <span>Posted: {jv.formattedDate || jv.date}</span>
                             <span>By: {jv.postedBy}</span>
@@ -2171,6 +2199,13 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
                 </div>
 
+                {selectedOrderForBilling.assemblyNotes && (
+                  <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
+                    <strong className="block text-[10px] uppercase tracking-wide">Production assembly instructions</strong>
+                    <p className="mt-0.5 whitespace-pre-wrap break-words">{selectedOrderForBilling.assemblyNotes}</p>
+                  </div>
+                )}
+
                 {/* Production Items Matrix View */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -2761,6 +2796,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     <span>Notes: {selectedJvForVoucher.notes}</span>
                   </div>
                 )}
+                {selectedJvForVoucher.productionRequisitionNotes && (
+                  <div className="pt-1 border-t border-purple-200/60 text-purple-950 font-medium">
+                    <span className="block text-[10px] uppercase font-bold tracking-wide">Production requisition</span>
+                    <span className="whitespace-pre-wrap break-words">{selectedJvForVoucher.productionRequisitionNotes}</span>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -3219,4 +3260,5 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     </OperationalDashboardLayout>
   );
 };
+
 

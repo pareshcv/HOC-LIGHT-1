@@ -1840,10 +1840,37 @@ export function createCrmRouter(
       });
       matchingSubs.forEach(async (sub: any) => {
         try {
+          const dashboardRoutes: Record<string, string> = {
+            CUSTOMER: 'customer-dashboard', SALES_REPRESENTATIVE: 'rep-dashboard', SALES_REP: 'rep-dashboard',
+            SALES_HEAD: 'sales-head-dashboard', ACCOUNTING: 'accounting-dashboard', PRODUCTION_TEAM: 'production-manager',
+            STORE_KEEPER_WAREHOUSE: 'store-keeper', FACTORY_MANAGER: 'factory-manager', MAIN_ADMIN: 'admin', ADMIN: 'admin', SUPER_ADMIN: 'admin'
+          };
+          const roleKey = String(recipientRole || '').toUpperCase();
+          const titleText = String(title || '').toLowerCase();
+          const kind = String(options.type || 'order').toLowerCase();
+          let category = 'other';
+          if (roleKey === 'ACCOUNTING') {
+            if (kind === 'pi' && options.enquiryId) category = 'inquiry_pi';
+            else if (kind === 'pi' && options.masterOrderId) category = 'order_pi';
+            else if (/stock\s*(journal|jv)|journal pending/.test(titleText)) category = 'stock_jv';
+            else if (kind === 'billing' || /billing/.test(titleText)) category = 'billing';
+          } else if (roleKey === 'CUSTOMER' || roleKey.startsWith('SALES_REP')) category = options.enquiryId ? 'inquiries' : 'orders';
+          else if (roleKey === 'PRODUCTION_TEAM') category = (/qc|quality/.test(String(options.targetStage || '').toLowerCase()) || /qc|quality/.test(titleText)) ? 'production_qc' : (/material\s*(request|issue|issued)|stock check|ready stock/.test(titleText) || ['material_requested', 'material_issued'].includes(String(options.targetStage || '').toLowerCase()) ? 'production_material' : 'production_orders');
+          else if (roleKey === 'STORE_KEEPER_WAREHOUSE') category = /issued|issue/.test(titleText) ? 'store_issued' : 'store_orders';
+          else if (roleKey === 'FACTORY_MANAGER') category = /dispatch|delivery/.test(titleText) || ['dispatch', 'completed'].includes(String(options.targetStage || '').toLowerCase()) ? 'dispatch' : String(options.targetDivision || '').toLowerCase().includes('production') ? 'production_orders' : (kind === 'factory' ? 'factory_running' : 'factory_orders');
+          const query = new URLSearchParams({ category });
+          if (options.masterOrderId) query.set('orderId', String(options.masterOrderId));
+          if (options.enquiryId) query.set('enquiryId', String(options.enquiryId));
+          if (options.targetDepartment) query.set('targetDepartment', String(options.targetDepartment));
+          if (options.targetStage) query.set('targetStage', String(options.targetStage));
+          if (options.targetDivision) query.set('targetDivision', String(options.targetDivision));
+          const metadata = { ...options, id: db.notifications[0]?.id, title, message, type: kind, role: roleKey };
           await webpush.sendNotification(sub.subscription, JSON.stringify({
             title: title || 'HOC Lighting Notification',
             body: message || 'New update available',
-            url: options.masterOrderId ? `/#order-detail/${encodeURIComponent(String(options.masterOrderId))}` : '/'
+            url: `/#notification/${dashboardRoutes[roleKey] || 'admin'}?${query.toString()}`,
+            metadata,
+            id: metadata.id
           }));
         } catch (err: any) {
           if (err?.statusCode === 404 || err?.statusCode === 410) {
@@ -7253,6 +7280,7 @@ export function createCrmRouter(
     order.toManufactureQty = mQty;
     order.materialRequestedQty = mQty;
     order.totalDeliverableQty = delivQty;
+    order.productionRequisitionNotes = mQty > 0 ? String(notes || '').trim() : '';
 
     if (mQty === 0) {
       // 0 to manufacture -> 100% ready stock available!
@@ -7290,6 +7318,7 @@ export function createCrmRouter(
         existingReq.requestedQuantity = mQty;
         existingReq.balanceQuantity = mQty;
         existingReq.requiredMaterial = itemsDescription;
+        existingReq.productionRequisitionNotes = order.productionRequisitionNotes;
         existingReq.status = 'PENDING';
       } else {
         db.materialRequests.unshift({
@@ -7305,6 +7334,7 @@ export function createCrmRouter(
           status: 'PENDING',
           requesterId: 'production_team',
           requesterName: updatedBy || 'Production Team',
+          productionRequisitionNotes: order.productionRequisitionNotes,
           requestedAt: new Date().toISOString()
         } as any);
       }
@@ -7446,6 +7476,7 @@ export function createCrmRouter(
         mReq.status = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'ISSUED';
         mReq.issuedBy = updatedBy || 'Store Keeper';
         mReq.issuedAt = new Date().toISOString();
+        mReq.productionRequisitionNotes = order.productionRequisitionNotes || mReq.productionRequisitionNotes;
       }
     }
 
@@ -7470,6 +7501,7 @@ export function createCrmRouter(
       if (existingSg) {
         existingSg.quantity = actualIssued;
         existingSg.status = 'PENDING';
+        existingSg.productionRequisitionNotes = order.productionRequisitionNotes || '';
       } else {
         db.stockGeneral.unshift({
           id: `sg-${Date.now()}`,
@@ -7478,6 +7510,7 @@ export function createCrmRouter(
           materialType: 'RAW_MATERIAL',
           quantity: actualIssued,
           status: 'PENDING',
+          productionRequisitionNotes: order.productionRequisitionNotes || '',
           date: new Date().toLocaleDateString('en-GB'),
           createdAt: new Date().toISOString()
         } as any);
@@ -7620,6 +7653,8 @@ export function createCrmRouter(
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
+
+    order.assemblyNotes = String(notes || '').trim();
 
     const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
     const maxActive = activeItems.length > 0 
@@ -8379,6 +8414,7 @@ export function createCrmRouter(
       postedBy: (req as any).user?.name || 'Accounting Department',
       issuedBy: order.materialIssuedPhoto ? 'Store Keeper' : 'Store In-Charge',
       notes: notes || 'Raw material stock consumption verified & posted to ledger',
+      productionRequisitionNotes: String(order.productionRequisitionNotes || '').trim(),
       items: resolvedItems,
       totalQuantity: verifiedQty,
       checkedCount
@@ -9216,6 +9252,60 @@ export function createCrmRouter(
     }
 
     return res.json({ success: true, markedCount });
+  });
+
+  router.post('/notifications/mark-read-by-category', (req: Request, res: Response) => {
+    const user = (req as any).user;
+    const userId = String(user?.userId || user?.id || '');
+    const role = String(user?.role || '').toUpperCase();
+    const category = String(req.body?.category || '');
+    const allowedCategories = new Set([
+      'orders', 'inquiries', 'inquiry_pi', 'order_pi', 'stock_jv', 'billing', 'factory_orders',
+      'production_orders', 'production_material', 'production_qc', 'store_orders', 'store_issued',
+      'factory_running', 'dispatch'
+    ]);
+    if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+    if (!allowedCategories.has(category)) return res.status(400).json({ error: 'Invalid notification category.' });
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.notifications)) db.notifications = [];
+    const matchesCategory = (notif: any): boolean => {
+      const nRole = String(notif.recipientRole || '').toUpperCase();
+      if (notif.recipientId && String(notif.recipientId) !== userId) return false;
+      if (nRole && nRole !== 'ALL' && nRole !== role) return false;
+      const type = String(notif.type || '').toLowerCase();
+      const title = String(notif.title || '').toLowerCase();
+      const hasOrder = Boolean(notif.masterOrderId || notif.orderId);
+      const hasEnquiry = Boolean(notif.enquiryId);
+      switch (category) {
+        case 'inquiry_pi': return role === 'ACCOUNTING' && type === 'pi' && hasEnquiry;
+        case 'order_pi': return role === 'ACCOUNTING' && type === 'pi' && hasOrder;
+        case 'stock_jv': return role === 'ACCOUNTING' && type === 'billing' && /stock\s*(journal|jv)|journal pending/.test(title);
+        case 'billing': return role === 'ACCOUNTING' && type === 'billing' && !/stock\s*(journal|jv)|journal pending/.test(title);
+        case 'inquiries': return hasEnquiry && (type === 'order' || type === 'pi');
+        case 'orders': return hasOrder && (type === 'order' || type === 'modification' || type === 'cancellation');
+        case 'production_qc': return role === 'PRODUCTION_TEAM' && (/qc|quality/.test(String(notif.targetStage || '').toLowerCase()) || /qc|quality/.test(title));
+        case 'production_material': return role === 'PRODUCTION_TEAM' && (/material\s*(request|issue|issued)|stock check|ready stock/.test(title) || ['material_requested', 'material_issued'].includes(String(notif.targetStage || '').toLowerCase()));
+        case 'production_orders': return (role === 'PRODUCTION_TEAM' && !/qc|quality/.test(title) && !/material\s*(request|issue|issued)|stock check|ready stock/.test(title) && (type === 'order' || type === 'factory')) || (role === 'FACTORY_MANAGER' && String(notif.targetDivision || '').toLowerCase().includes('production'));
+        case 'store_issued': return role === 'STORE_KEEPER_WAREHOUSE' && (/issued|issue/.test(title) || String(notif.targetStage || '').toLowerCase() === 'material_issued');
+        case 'store_orders': return role === 'STORE_KEEPER_WAREHOUSE' && (type === 'order' || type === 'factory') && !/issued|issue/.test(title);
+        case 'factory_orders': return role === 'FACTORY_MANAGER' && type === 'order' && !/dispatch|delivery/.test(title);
+        case 'factory_running': return role === 'FACTORY_MANAGER' && type === 'factory';
+        case 'dispatch': return role === 'FACTORY_MANAGER' && /dispatch|delivery/.test(title);
+        default: return false;
+      }
+    };
+    let markedCount = 0;
+    for (const notif of db.notifications) {
+      if (!matchesCategory(notif)) continue;
+      if (!Array.isArray(notif.readBy)) notif.readBy = [];
+      if (!notif.readBy.includes(userId)) {
+        notif.readBy.push(userId);
+        notif.read = true;
+        markedCount++;
+      }
+    }
+    if (markedCount) saveDatabase(db);
+    return res.json({ success: true, markedCount, category });
   });
 
   // Admin Panel: Read-Only Active Sessions Monitor (Strictly MAIN_ADMIN only)

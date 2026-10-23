@@ -45,6 +45,7 @@ import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { NotificationCenter } from '../components/dashboard/NotificationCenter';
+import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 
 export interface CustomerDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -56,6 +57,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeTab, setActiveTab] = useState<'profile' | 'inquiries' | 'orders' | 'new_order' | 'password'>('inquiries');
+  useNotificationCategoryRead('CUSTOMER', getNotificationCategoryForTab('CUSTOMER', activeTab));
+  useNotificationTargetListener(['customer-dashboard'], target => {
+    const category = getNotificationCategory({ ...target, role: 'CUSTOMER' });
+    setActiveTab(category === 'inquiries' ? 'inquiries' : 'orders');
+    highlightNotificationTarget(target);
+  });
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -561,7 +568,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               ) : (
                 <div className="divide-y divide-slate-100">
                   {inquiries.map((inq, inquiryIndex) => (
-                    <div key={inq.id} className={`py-4 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${getAlternatingOrderCardClass(inquiryIndex)}`}>
+                    <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} className={`py-4 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${getAlternatingOrderCardClass(inquiryIndex)}`}>
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-sm text-slate-900">
@@ -697,7 +704,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                     const biltyPhoto = ord.factoryPhotos?.find(p => p.stage === 'BILTY');
 
                     return (
-                      <div key={ord.id} className={`p-4 rounded-2xl border shadow-2xs space-y-3 relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
+                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`p-4 rounded-2xl border shadow-2xs space-y-3 relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
                         {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -1466,3 +1473,4 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
     </div>
   );
 };
+

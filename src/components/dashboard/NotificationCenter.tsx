@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom';
 import { Bell, Check, Clock3, X, Volume2, Monitor, ChevronDown, ChevronRight, AlertCircle, ShieldCheck } from 'lucide-react';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
+import { buildNotificationUrl, getNotificationCategory, openNotificationTarget } from '../../utils/notificationNavigation';
 
 interface DashboardNotification {
   id: string;
@@ -211,7 +212,9 @@ export const NotificationCenter: React.FC = () => {
       ? readToken('hoc_customer_token')
       : roleName === 'SALES_REPRESENTATIVE' || roleName === 'SALES_REP'
         ? readToken('hoc_rep_token') || readToken('hoc_member_token')
-        : readToken('hoc_member_token') || readToken('hoc_rep_token') || readToken('hoc_customer_token');
+        : ['MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(roleName)
+          ? readToken('hoc_admin_token') || readToken('hoc_member_token')
+          : readToken('hoc_member_token') || readToken('hoc_rep_token') || readToken('hoc_customer_token');
     return token ? { Authorization: `Bearer ${token}` } : {};
   }, [identity?.role]);
 
@@ -286,6 +289,22 @@ export const NotificationCenter: React.FC = () => {
   }, [identity, load]);
 
   useEffect(() => {
+    const refreshReadState = (event: Event) => {
+      const category = (event as CustomEvent<{ category?: string }>).detail?.category;
+      if (category) {
+        setNotifications(previous => previous.map(notification =>
+          getNotificationCategory({ ...notification, role: identity?.role }) === category
+            ? { ...notification, read: true }
+            : notification
+        ));
+      }
+      void load();
+    };
+    window.addEventListener('hoc-notifications-read', refreshReadState);
+    return () => window.removeEventListener('hoc-notifications-read', refreshReadState);
+  }, [identity?.role, load]);
+
+  useEffect(() => {
     const openNotifications = () => setOpen(true);
     window.addEventListener('hoc-open-notification-shade', openNotifications);
     return () => window.removeEventListener('hoc-open-notification-shade', openNotifications);
@@ -324,7 +343,12 @@ export const NotificationCenter: React.FC = () => {
       }
     }
     try {
-      new Notification(title, options);
+      const notification = new Notification(title, options);
+      notification.onclick = () => {
+        const data = (options as NotificationOptions & { data?: { url?: string; metadata?: Record<string, any> } }).data;
+        window.focus();
+        if (data?.metadata) openNotificationTarget({ ...data.metadata, role: identity?.role });
+      };
     } catch (err) {
       console.warn('Notification constructor fallback notice:', err);
     }
@@ -408,7 +432,12 @@ export const NotificationCenter: React.FC = () => {
         triggerDeviceNotification(n.title, {
           body: n.message,
           icon: '/icons/icon-192.png',
-          tag: n.id
+          tag: n.id,
+          data: {
+            url: buildNotificationUrl({ ...n, role: identity?.role }),
+            metadata: { ...n, role: identity?.role },
+            id: n.id
+          }
         });
       } else {
         seenNotifIdsRef.current.add(n.id);
@@ -421,17 +450,14 @@ export const NotificationCenter: React.FC = () => {
     const handleSwMessage = (event: MessageEvent) => {
       if (event.data?.type === 'HOC_NOTIFICATION_CLICK') {
         const metadata = event.data.metadata || {};
-        if (metadata.masterOrderId) {
-          window.location.hash = `#order-history-${metadata.masterOrderId}`;
-          window.dispatchEvent(new CustomEvent('hoc-open-order-history', { detail: { orderId: metadata.masterOrderId } }));
-        }
+        openNotificationTarget({ ...metadata, role: metadata.role || identity?.role });
       }
     };
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.addEventListener('message', handleSwMessage);
       return () => navigator.serviceWorker.removeEventListener('message', handleSwMessage);
     }
-  }, []);
+  }, [identity?.role]);
 
   // Desktop Floating Document Picture-in-Picture Mode (Requirement 3)
   const handleOpenPipWindow = async () => {
@@ -483,11 +509,12 @@ export const NotificationCenter: React.FC = () => {
     try {
       const pop = window.open('', 'HOC_Pip_Notifications', 'width=420,height=620,resizable=yes,scrollbars=yes');
       if (pop) {
+        const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character] || character));
         const notifsHtml = notifications.map(n => `
-          <div style="background:#1e293b; border:1px solid #334155; padding:10px; border-radius:8px; margin-bottom:8px;">
-            <div style="font-weight:bold; color:#f59e0b; font-size:12px;">${n.title}</div>
-            <div style="color:#e2e8f0; font-size:11px; margin-top:4px;">${n.message}</div>
-            <div style="color:#94a3b8; font-size:9px; margin-top:6px;">${new Date(n.createdAt).toLocaleString()}</div>
+          <div data-payload="${encodeURIComponent(JSON.stringify({ ...n, role: identity?.role }))}" onclick="window.opener && window.opener.postMessage({type:'HOC_NOTIFICATION_POPUP_CLICK',metadata:JSON.parse(decodeURIComponent(this.dataset.payload))}, '*')" style="background:#1e293b; border:1px solid #334155; padding:10px; border-radius:8px; margin-bottom:8px; cursor:pointer">
+            <div style="font-weight:bold; color:#f59e0b; font-size:12px;">${escapeHtml(n.title)}</div>
+            <div style="color:#e2e8f0; font-size:11px; margin-top:4px;">${escapeHtml(n.message)}</div>
+            <div style="color:#94a3b8; font-size:9px; margin-top:6px;">${escapeHtml(new Date(n.createdAt).toLocaleString())}</div>
           </div>
         `).join('') || '<div style="color:#94a3b8; text-align:center; padding:20px;">No notifications.</div>';
 
@@ -557,6 +584,25 @@ export const NotificationCenter: React.FC = () => {
       // Retry automatically on next refresh
     }
   };
+
+  const openNotification = (notification: DashboardNotification) => {
+    if (!notification.read) void markRead(notification);
+    const target = { ...notification, role: identity?.role };
+    openNotificationTarget(target);
+    setOpen(false);
+  };
+
+  useEffect(() => {
+    const onPopupMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'HOC_NOTIFICATION_POPUP_CLICK' && event.data.metadata) {
+        const notification = notifications.find(item => item.id === event.data.metadata.id);
+        if (notification && !notification.read) void markRead(notification);
+        openNotificationTarget({ ...event.data.metadata, role: identity?.role });
+      }
+    };
+    window.addEventListener('message', onPopupMessage);
+    return () => window.removeEventListener('message', onPopupMessage);
+  }, [identity?.role, notifications]);
 
   if (!identity) return null;
 
@@ -647,7 +693,7 @@ export const NotificationCenter: React.FC = () => {
           groupToday.map(item => (
             <article
               key={item.id}
-              onClick={() => !item.read && void markRead(item)}
+              onClick={() => openNotification(item)}
               className={`rounded-xl border p-3 cursor-pointer transition-colors ${
                 item.colorVariant === 'cancellation'
                   ? 'border-rose-300 bg-rose-50'
@@ -692,7 +738,7 @@ export const NotificationCenter: React.FC = () => {
               {groupYesterday.map(item => (
                 <article
                   key={item.id}
-                  onClick={() => !item.read && void markRead(item)}
+                  onClick={() => openNotification(item)}
                   className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 opacity-90 hover:opacity-100 transition-all cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -728,7 +774,7 @@ export const NotificationCenter: React.FC = () => {
               {groupPrevDay.map(item => (
                 <article
                   key={item.id}
-                  onClick={() => !item.read && void markRead(item)}
+                  onClick={() => openNotification(item)}
                   className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 opacity-80 hover:opacity-100 transition-all cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-2">
@@ -859,3 +905,4 @@ export const NotificationCenter: React.FC = () => {
     </>
   );
 };
+
