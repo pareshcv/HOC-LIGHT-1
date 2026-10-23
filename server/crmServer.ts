@@ -8485,14 +8485,13 @@ export function createCrmRouter(
     const actualItemIssue = (order.items || []).reduce((sum: number, item: any) =>
       sum + Math.max(0, Number(item.actualIssuedQty) || 0, Number(item.issuedQuantity) || 0), 0
     );
-    const issueAudit = (order.orderAuditTrail || order.auditLog || order.auditTrail || []).some((entry: any) => {
+    const issueAudit = (order.orderAuditTrail || (order as any).auditLog || (order as any).auditTrail || []).some((entry: any) => {
       const data = entry.metadata || entry.data || {};
       const kind = String(entry.stage || entry.eventType || entry.action || entry.type || '').toUpperCase();
       const recordedQty = Math.max(0, Number(data.actualIssued) || 0, Number(data.issuedQuantity) || 0, Number(data.quantity) || 0);
       return ['STORE_MATERIAL_ISSUED', 'MATERIAL_FORWARDED'].includes(kind) && recordedQty > 0;
     });
-    const existingIssuePhotos = Boolean(order.materialIssuePhotoUrl || order.storeIssuePhotoUrl ||
-      (Array.isArray(order.materialIssuePhotos) && order.materialIssuePhotos.length));
+    const existingIssuePhotos = Boolean(order.materialIssuedPhoto || order.materialPhotoUrls?.length || order.materialIssuedPhotos?.length);
 
     // Legacy 100%-ready records may falsely put ready units in materialIssuedQty.
     // Only allow termination when the actual item and issue audit evidence is zero.
