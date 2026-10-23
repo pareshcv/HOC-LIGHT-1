@@ -530,13 +530,18 @@ export function parseUniversalItemLine(line: string): Partial<UniversalOrderItem
  * Safely extracts genuine order/factory instructions, excluding raw auto-generated order-line lists.
  * Auto-generated lists typically start with `#1` or `#1 [` or match raw order line lists.
  */
-export function getCleanOrderInstructions(orderOrEnquiry?: any): string | undefined {
-  if (!orderOrEnquiry) return undefined;
+export interface CleanOrderInstructionEntry {
+  label: string;
+  text: string;
+}
 
-  const rawText = orderOrEnquiry.orderInstructions ||
-                  orderOrEnquiry.factoryInstructions ||
-                  orderOrEnquiry.shareInstructions ||
-                  orderOrEnquiry.notes;
+/**
+ * Returns the order-creation instructions and any later Factory Head routing
+ * note as separate, de-duplicated entries. Raw generated item lists are not
+ * instructions and are excluded.
+ */
+export function getCleanOrderInstructionEntries(orderOrEnquiry?: any): CleanOrderInstructionEntry[] {
+  if (!orderOrEnquiry) return [];
 
   const isRawOrderLineList = (text: string) => {
     const trimmed = text.trim();
@@ -547,26 +552,35 @@ export function getCleanOrderInstructions(orderOrEnquiry?: any): string | undefi
     return false;
   };
 
-  if (rawText && typeof rawText === 'string' && rawText.trim()) {
-    const trimmed = rawText.trim();
-    if (!isRawOrderLineList(trimmed)) {
-      return trimmed;
-    }
+  const candidates: CleanOrderInstructionEntry[] = [
+    { label: 'Order Creation Instructions', text: orderOrEnquiry.orderInstructions },
+    { label: 'Order Creation Instructions', text: orderOrEnquiry.factoryInstructions },
+    { label: 'Order Creation Instructions', text: orderOrEnquiry.shareInstructions },
+    { label: 'Order Creation Instructions', text: orderOrEnquiry.notes },
+    { label: 'Factory Head Routing Instructions', text: orderOrEnquiry.factoryRoutingNotes }
+  ];
+  const message = orderOrEnquiry.message;
+  if (typeof message === 'string') {
+    const match = message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
+    if (match?.[1]) candidates.push({ label: 'Order Creation Instructions', text: match[1] });
   }
 
-  // If rawText was a line list or empty, attempt to extract explicit instructions from message
-  const msg = orderOrEnquiry.message;
-  if (msg && typeof msg === 'string') {
-    const match = msg.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
-    if (match && match[1] && match[1].trim()) {
-      const extracted = match[1].trim();
-      if (!isRawOrderLineList(extracted)) {
-        return extracted;
-      }
-    }
-  }
+  const seen = new Set<string>();
+  return candidates.flatMap(({ label, text }) => {
+    if (typeof text !== 'string' || !text.trim()) return [];
+    const cleaned = text.trim();
+    if (isRawOrderLineList(cleaned)) return [];
+    const key = cleaned.replace(/\s+/g, ' ').toLocaleLowerCase();
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [{ label, text: cleaned }];
+  });
+}
 
-  return undefined;
+/** Backward-compatible plain-text reader; includes distinct routing notes. */
+export function getCleanOrderInstructions(orderOrEnquiry?: any): string | undefined {
+  const entries = getCleanOrderInstructionEntries(orderOrEnquiry);
+  return entries.length ? entries.map(entry => entry.text).join('\n') : undefined;
 }
 
 

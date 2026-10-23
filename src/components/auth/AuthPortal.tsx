@@ -330,7 +330,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                       enterKeyHint="next"
                       value={loginIdentifier}
                       onChange={(e) => setLoginIdentifier(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all shadow-xs"
+                      className="bg-white text-slate-900 placeholder:text-slate-400 w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all shadow-xs"
                       id="universal-login-identifier"
                     />
                   </div>
@@ -365,7 +365,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                       placeholder="Enter password"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
-                      className="w-full pl-9 pr-9 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all shadow-xs"
+                      className="bg-white text-slate-900 placeholder:text-slate-400 w-full pl-9 pr-9 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all shadow-xs"
                       id="universal-login-password"
                     />
                     <button
@@ -452,7 +452,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                       placeholder="Enter registered mobile or email"
                       value={forgotIdentifier}
                       onChange={(e) => setForgotIdentifier(e.target.value)}
-                      className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
+                      className="bg-white text-slate-900 placeholder:text-slate-400 w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
                     />
                   </div>
                   <button
@@ -483,7 +483,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                       placeholder="••••••"
                       value={forgotOtpCode}
                       onChange={(e) => setForgotOtpCode(e.target.value.replace(/[^0-9]/g, ''))}
-                      className="w-full px-3 py-2 text-base font-mono tracking-widest text-center border-2 border-slate-300 rounded-xl outline-none focus:border-amber-500"
+                      className="bg-white text-slate-900 placeholder:text-slate-400 w-full px-3 py-2 text-base font-mono tracking-widest text-center border-2 border-slate-300 rounded-xl outline-none focus:border-amber-500"
                     />
                   </div>
 
@@ -497,7 +497,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
                       placeholder="••••••••"
                       value={forgotNewPassword}
                       onChange={(e) => setForgotNewPassword(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
+                      className="bg-white text-slate-900 placeholder:text-slate-400 w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
                     />
                   </div>
 

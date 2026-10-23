@@ -25,6 +25,7 @@ export interface OrderRecordQuantitySource {
   orderSource?: string;
   factoryDivision?: string;
   orderType?: string;
+  materialStatus?: string;
 }
 
 /**
@@ -71,6 +72,31 @@ export function calculateItemQuantities(it: OrderItemQuantitySource, isSkd: bool
     issuedQty,
     deliverableQty,
     isRej: false
+  };
+}
+
+/**
+ * Pipeline cards show the planned manufacturing requirement until the Store Keeper
+ * records an issue. Once material is issued, they show the actual issued amount.
+ * This presentation helper does not change accounting's actual-facts calculation.
+ */
+export function hasRecordedMaterialIssue(order: Pick<OrderRecordQuantitySource, 'materialStatus' | 'materialIssuedQty'>): boolean {
+  const status = String(order.materialStatus || '').toUpperCase();
+  return ['PARTIAL_ISSUED', 'PARTIALLY_ISSUED', 'ISSUED', 'FULL_ISSUED'].includes(status)
+    || Number(order.materialIssuedQty) > 0;
+}
+
+export function calculatePipelineItemQuantities(
+  item: OrderItemQuantitySource,
+  isSkd: boolean = false,
+  hasMaterialIssue: boolean = false
+) {
+  const quantities = calculateItemQuantities(item, isSkd);
+  const produceQty = quantities.isRej ? 0 : (hasMaterialIssue ? quantities.issuedQty : quantities.reqQty);
+  return {
+    ...quantities,
+    issuedQty: produceQty,
+    deliverableQty: quantities.isRej ? 0 : (isSkd ? produceQty : quantities.readyQty + produceQty)
   };
 }
 
