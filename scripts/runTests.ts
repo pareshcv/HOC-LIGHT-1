@@ -229,15 +229,19 @@ const tests: Test[] = [
         assert.equal(stockCheck.status, 200);
         const stockOrder: any = db.orders.find((o: any) => o.id === 'order-stock');
         assert.equal(stockOrder.productionRequisitionNotes, 'Use the revised cool-white driver and keep the housing batch separate.');
+        assert(stockOrder.instructionHistory?.some((entry: any) => entry.stage === 'PRODUCTION_STOCK_CHECK' && entry.instruction === stockOrder.productionRequisitionNotes && entry.createdBy === 'Production'),
+          'production requisition must be recorded with stage and actor in central instruction history');
         const stockRequest: any = db.materialRequests.find((r: any) => r.masterOrderId === 'order-stock');
         assert.equal(stockRequest.productionRequisitionNotes, stockOrder.productionRequisitionNotes, 'Store Keeper requisition must retain Production instructions');
         assert(db.notifications.some((n: any) => n.recipientId === 'store-work' && n.masterOrderId === 'order-stock'),
           'production stock check must notify Store');
         const materialIssue = await post('/orders/order-stock/store-issue-material', {
-          issueType: 'FULL', issuedQuantity: 6, photoUrl: 'https://example.test/issued.jpg', updatedBy: 'Store'
+          issueType: 'FULL', issuedQuantity: 6, photoUrl: 'https://example.test/issued.jpg', notes: 'Issue the revised driver batch only.', updatedBy: 'Store'
         });
         assert.equal(materialIssue.status, 200);
         assert.equal(stockOrder.materialIssuedByName, 'Store', 'Stock Journal must retain the Store Keeper name');
+        assert(stockOrder.instructionHistory?.some((entry: any) => entry.stage === 'STORE_MATERIAL_ISSUE' && entry.instruction === 'Issue the revised driver batch only.'),
+          'Store Keeper instruction must be captured in the central history');
         assert.equal(db.stockGeneral.find((r: any) => r.masterOrderId === 'order-stock')?.productionRequisitionNotes,
           stockOrder.productionRequisitionNotes, 'Stock General entry must carry the original Production requisition');
         const stockPosted = await post('/accounting/stock-jv/order-stock/post', {
@@ -320,6 +324,8 @@ const tests: Test[] = [
         assert.equal(reported.producedQty, 3, 'legacy deliverable math must still use issued quantity');
         assert.equal(reported.productionReportedQty, 2, 'separately preserve actual quantity submitted by production');
         assert.equal(reported.assemblyNotes, 'Burn-in passed; hold two units for temperature recheck.');
+        assert(reported.instructionHistory?.some((entry: any) => entry.stage === 'PRODUCTION_TO_QC' && entry.instruction === reported.assemblyNotes),
+          'Production to QC instruction must be recorded in central history');
         assert.equal(reported.factoryStage, 'qc_inspection');
         assert.equal(reported.billingStatus, 'BILLING_PENDING');
 

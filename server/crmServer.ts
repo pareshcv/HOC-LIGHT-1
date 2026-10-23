@@ -4,6 +4,7 @@ export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
+import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from './crmReportPdf';
 import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
@@ -903,6 +904,29 @@ export function logAudit(
   if (db.auditLogs.length > 1500) {
     db.auditLogs = db.auditLogs.slice(0, 1500);
   }
+}
+
+export function appendWorkflowInstruction(
+  target: any,
+  instruction: unknown,
+  stage: string,
+  stageLabel: string,
+  actorName: string,
+  actorRole: string,
+  sourceType: 'ENQUIRY' | 'ORDER' = 'ORDER',
+  sourceId?: string
+) {
+  const identity = orderAuditContext.getStore();
+  return appendInstructionHistory(target, {
+    sourceType,
+    sourceId: sourceId || target.masterOrderId || target.id,
+    stage,
+    stageLabel,
+    instruction: String(instruction || ''),
+    createdBy: identity?.actorName || actorName || 'System',
+    createdRole: identity?.actorRole || actorRole || 'SYSTEM',
+    createdAt: new Date().toISOString()
+  });
 }
 
 export function appendOrderAudit(
@@ -4219,6 +4243,8 @@ export function createCrmRouter(
       salesRepWhatsApp: assignedRep.whatsappNumber,
       referenceId: assignedRep.mobile
     };
+    appendWorkflowInstruction(newEnquiry, resolvedInstructions, 'INQUIRY', 'Inquiry / delivery instructions', newEnquiry.createdByName || assignedRep.name, newEnquiry.createdByRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
+    appendWorkflowInstruction(newEnquiry, newEnquiry.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', newEnquiry.createdByName || assignedRep.name, newEnquiry.createdByRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
 
     if (!db.enquiries) db.enquiries = [];
     db.enquiries.unshift(newEnquiry);
@@ -4507,7 +4533,8 @@ export function createCrmRouter(
       });
 
       logAudit(db, repName, 'sales_rep', 'STAGE_UPDATE', `Sales Rep rejected Inquiry PI #${id}: ${cleanReason}. Returned to Accounting.`, getClientIp(req));
-      saveDatabase(db);
+      appendWorkflowInstruction(enquiry, reason, 'INQUIRY_PI_DECISION', 'Inquiry PI decision', repName || 'Sales Representative', 'SALES_REPRESENTATIVE', 'ENQUIRY', enquiry.id);
+    saveDatabase(db);
 
       return res.json({ success: true, enquiry, message: 'Inquiry PI rejected and sent back to Accounting.' });
     }
@@ -4733,6 +4760,9 @@ export function createCrmRouter(
     );
 
     if (!db.orders) db.orders = [];
+    newOrder.instructionHistory = (enquiry.instructionHistory || []).map(entry => ({ ...entry, sourceId: enquiry.id, sourceType: 'ENQUIRY' as const }));
+    appendWorkflowInstruction(newOrder, piInstructions || enquiry.inquiryPiInstructions, 'ORDER_PI', 'Order PI instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
+    appendWorkflowInstruction(newOrder, newOrder.factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
     db.orders.unshift(newOrder);
 
     // Update enquiry record and save linked order ID
@@ -4914,6 +4944,8 @@ export function createCrmRouter(
       holdHistory: []
     };
 
+    appendWorkflowInstruction(newOrder, newOrder.piInstructions, 'ORDER_PI', 'Order PI instructions', createdBy || rep.name, createdRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
+    appendWorkflowInstruction(newOrder, factoryInstructions || shareInstructions || notes, 'FACTORY_ROUTING', 'Factory / delivery instructions', createdBy || rep.name, createdRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
     appendOrderAudit(
       newOrder,
       'ORDER_PLACED',
@@ -5050,6 +5082,7 @@ export function createCrmRouter(
     enquiry.inquiryPiFileName = fileName || 'Proforma_Invoice_Estimate.pdf';
     enquiry.inquiryPiDate = getIndianDateTime().dateStr;
     enquiry.inquiryPiNotes = notes || enquiry.inquiryPiNotes;
+    appendWorkflowInstruction(enquiry, notes, 'INQUIRY_PI', 'Inquiry PI instructions / terms', accountantName, 'ACCOUNTING', 'ENQUIRY', enquiry.id);
 
     // Notify assigned sales representative with WhatsApp sharing option
     if (enquiry.salesRepId) {
@@ -5553,6 +5586,8 @@ export function createCrmRouter(
       salesRepWhatsApp: assignedRep.whatsappNumber,
       referenceId: assignedRep.mobile
     };
+    appendWorkflowInstruction(newEnquiry, shareInstructions, 'INQUIRY', 'Custom inquiry / delivery instructions', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
+    appendWorkflowInstruction(newEnquiry, newEnquiry.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
 
     if (!db.enquiries) db.enquiries = [];
     db.enquiries.unshift(newEnquiry);
@@ -5636,6 +5671,9 @@ export function createCrmRouter(
         holdHistory: []
       };
       if (!db.orders) db.orders = [];
+      placedCustomOrder.instructionHistory = (newEnquiry.instructionHistory || []).map(entry => ({ ...entry, sourceId: newEnquiry.id, sourceType: 'ENQUIRY' as const }));
+      appendWorkflowInstruction(placedCustomOrder, shareInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', creatorName || finalCustomerName, creatorRole || 'CUSTOMER');
+      appendWorkflowInstruction(placedCustomOrder, req.body.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', creatorName || finalCustomerName, creatorRole || 'CUSTOMER');
       appendOrderAudit(placedCustomOrder, 'ORDER_PLACED', 'Custom Factory Order Placed', `Custom factory order created for ${finalShopName}.`, creatorName || finalCustomerName, creatorRole || 'CUSTOMER');
       db.orders.unshift(placedCustomOrder);
     }
@@ -5808,6 +5846,7 @@ export function createCrmRouter(
       holdHistory: []
     };
 
+    appendWorkflowInstruction(newOrder, finalInstructions, 'ORDER_CREATION', 'Order / delivery instructions', customer.fullName, 'CUSTOMER');
     appendOrderAudit(
       newOrder,
       'ORDER_PLACED',
@@ -6695,6 +6734,8 @@ export function createCrmRouter(
     };
 
     order.piRevisions.push(newRevision);
+    appendWorkflowInstruction(order, accountingMessage, 'ORDER_PI', 'Order PI instructions', newRevision.createdBy, 'ACCOUNTING');
+    appendWorkflowInstruction(order, changeReason, 'ORDER_PI_REVISION', 'Order PI revision reason', newRevision.createdBy, 'ACCOUNTING');
     order.piStatus = 'PI_VERIFICATION_PENDING';
     order.piRejectionReason = undefined;
 
@@ -6823,7 +6864,8 @@ export function createCrmRouter(
         { reason: cleanReason }
       );
       logAudit(db, repName, 'sales_rep', 'STAGE_UPDATE', `Sales Rep rejected PI for Order #${order.masterOrderId || order.id}: ${cleanReason}`, getClientIp(req));
-      saveDatabase(db);
+      appendWorkflowInstruction(order, reason, 'ORDER_PI_DECISION', 'Order PI decision', actorName || 'Sales Representative', 'SALES_REPRESENTATIVE');
+    saveDatabase(db);
 
       return res.json({
         success: true,
@@ -7004,6 +7046,7 @@ export function createCrmRouter(
       { stage, notes }
     );
     logAudit(db, updatedBy || 'Factory Manager', 'factory_manager', 'STAGE_UPDATE', `Order #${order.id} factory stage updated to: ${stage}`, getClientIp(req));
+    appendWorkflowInstruction(order, notes, 'FACTORY_STAGE', 'Factory stage', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
 
     return res.json({
@@ -7076,6 +7119,9 @@ export function createCrmRouter(
 
     recommendPiReviewAfterChange(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
     logAudit(db, updatedBy || 'Sales Rep', 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
+    appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+    appendWorkflowInstruction(order, piInstructions, 'ORDER_PI', 'Order PI instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+    appendWorkflowInstruction(order, notes, 'ORDER_EDIT', 'Order edit instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
     saveDatabase(db);
 
     return res.json({ success: true, order });
@@ -7180,6 +7226,7 @@ export function createCrmRouter(
     for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && (m.role === routedRole || (hasZeroToMake && m.role === 'PRODUCTION_TEAM')))) {
       addUserNotification(db, member.id, member.role, 'New factory order assigned', routedMessage, { masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
     }
+    appendWorkflowInstruction(order, notes, 'FACTORY_ROUTING', 'Factory routing', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
 
     return res.json({
@@ -7408,6 +7455,8 @@ export function createCrmRouter(
           { type: 'factory', masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
       }
     }
+    appendWorkflowInstruction(order, notes, 'PRODUCTION_STOCK_CHECK', 'Production stock check / material request', updatedBy || 'System', 'PRODUCTION_TEAM');
+    appendWorkflowInstruction(order, finishedStockChangeNotes, 'FINISHED_STOCK_CHANGE', 'Finished stock change', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
 
     return res.json({
@@ -7620,6 +7669,7 @@ export function createCrmRouter(
       `Store Keeper issued ${actualIssued} units for Order #${order.masterOrderId || order.id}`, 
       getClientIp(req)
     );
+    appendWorkflowInstruction(order, notes, 'STORE_MATERIAL_ISSUE', 'Store material issue', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
 
     return res.json({
@@ -7684,6 +7734,7 @@ export function createCrmRouter(
       'PRODUCTION_TEAM'
     );
 
+    appendWorkflowInstruction(order, notes, 'MATERIAL_ACCEPTANCE', 'Material acceptance', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
       success: true,
@@ -7764,6 +7815,7 @@ export function createCrmRouter(
       addUserNotification(db, String(member.id), member.role, 'Billing and QC pending', `Order #${completedProductionOrderId} for ${customerLabel} completed production and entered QC. Billing is pending.`, { type: 'billing', masterOrderId: completedProductionOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
     }
 
+    appendWorkflowInstruction(order, notes, 'PRODUCTION_TO_QC', 'Production to QC', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
       success: true,
@@ -7824,6 +7876,7 @@ export function createCrmRouter(
       { photoUrl: allPackingPhotos[0], photoUrls: allPackingPhotos }
     );
 
+    appendWorkflowInstruction(order, notes, 'PACKING', 'Packing', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
       success: true,
@@ -7973,6 +8026,7 @@ export function createCrmRouter(
     }
     // F18: independent delivery confirmation overlay; completed remains completed.
     if (!order.deliveryStatus) order.deliveryStatus = 'NOT_CONFIRMED';
+    appendWorkflowInstruction(order, notes, 'DISPATCH', 'Dispatch / delivery', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
 
     return res.json({
@@ -8189,6 +8243,7 @@ export function createCrmRouter(
       `Factory ${order.factoryAcceptanceStatus} Order #${order.masterOrderId || order.id} (Qty: ${accQty}/${totalQty}), routed to ${order.factoryDivision}`, 
       getClientIp(req)
     );
+    appendWorkflowInstruction(order, notes, 'FACTORY_ACCEPTANCE', 'Factory acceptance', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
 
     return res.json({
@@ -8358,6 +8413,7 @@ export function createCrmRouter(
       );
     }
 
+    appendWorkflowInstruction(order, notes, 'PRODUCTION_ACTION', 'Production action', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
       success: true,
@@ -8409,6 +8465,8 @@ export function createCrmRouter(
       `QC Inspection completed for Order #${order.masterOrderId || order.id}: ${order.qcStatus}`, 
       getClientIp(req)
     );
+    appendWorkflowInstruction(order, notes, 'QC', 'Quality control', updatedBy || 'System', 'FACTORY_MANAGER');
+    appendWorkflowInstruction(order, mismatchReason, 'QC_MISMATCH', 'Quality control mismatch', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
     return res.json({
       success: true,
@@ -8498,6 +8556,7 @@ export function createCrmRouter(
       `Stock Journal JV posted for Order #${order.masterOrderId || order.id} (JV #${jvRef})`, 
       getClientIp(req)
     );
+    appendWorkflowInstruction(order, notes, 'STOCK_JOURNAL', 'Stock journal', updatedBy || 'System', 'ACCOUNTING');
     saveDatabase(db);
     return res.json({
       success: true,
@@ -8786,6 +8845,7 @@ export function createCrmRouter(
     );
 
     logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_EDITED', `Updated billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Amount: ₹${cleanAmount.toLocaleString()}`, getClientIp(req));
+    appendWorkflowInstruction(order, billingNotes, 'BILLING', 'Billing', updatedBy || 'System', 'ACCOUNTING');
     saveDatabase(db);
 
     return res.json({

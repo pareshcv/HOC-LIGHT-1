@@ -1,4 +1,5 @@
 import { getApprovedPi } from '../utils/accountingProvenance';
+import { getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -270,6 +271,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [billingSubmitting, setBillingSubmitting] = useState(false);
   const [billingSuccessMessage, setBillingSuccessMessage] = useState('');
   const [billingErrorMessage, setBillingErrorMessage] = useState('');
+  const [showAllBillingInstructions, setShowAllBillingInstructions] = useState(false);
 
   // Tab 5: PI Revision Chain Drawer
   const [viewingRevisionOrder, setViewingRevisionOrder] = useState<OrderRecord | null>(null);
@@ -2353,6 +2355,34 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     <p className="mt-0.5 whitespace-pre-wrap break-words">{selectedOrderForBilling.assemblyNotes}</p>
                   </div>
                 )}
+
+                <div className="rounded-xl border border-slate-300 bg-slate-50 p-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowAllBillingInstructions(value => !value)}
+                    className="flex w-full items-center justify-between gap-3 text-left text-sm font-bold text-slate-800"
+                    aria-expanded={showAllBillingInstructions}
+                  >
+                    <span>Show All Instructions</span>
+                    <span className="rounded-full bg-white px-2 py-0.5 text-xs">{getOrderInstructionHistory(selectedOrderForBilling).length}</span>
+                  </button>
+                  {showAllBillingInstructions && (
+                    <div className="mt-3 max-h-72 space-y-2 overflow-y-auto pr-1">
+                      {getOrderInstructionHistory(selectedOrderForBilling).length === 0 ? (
+                        <p className="text-xs text-slate-500">No instructions recorded for this order.</p>
+                      ) : getOrderInstructionHistory(selectedOrderForBilling).map(entry => (
+                        <article key={entry.id} className="rounded-lg border border-slate-200 bg-white p-2.5">
+                          <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+                            <strong className="text-xs text-slate-800">{entry.stageLabel || entry.stage}</strong>
+                            <time className="text-[10px] text-slate-500">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : 'Time not recorded'}</time>
+                          </div>
+                          <p className="mt-1 whitespace-pre-wrap break-words text-xs text-slate-700">{entry.instruction}</p>
+                          <p className="mt-1 text-[10px] font-semibold text-slate-500">{entry.createdBy || 'Unknown'}{entry.createdRole ? ` · ${entry.createdRole}` : ''}</p>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 {/* Production Items Matrix View */}
                 <div className="space-y-3">

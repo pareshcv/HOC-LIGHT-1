@@ -538,6 +538,18 @@ export type EnquiryStatus =
   | 'converted'         // Converted to Order
   | 'rejected';         // Rejected / Lost
 
+export interface InstructionHistoryEntry {
+  id: string;
+  sourceId?: string;
+  sourceType?: 'ENQUIRY' | 'ORDER';
+  stage: string;
+  stageLabel: string;
+  instruction: string;
+  createdBy: string;
+  createdRole: string;
+  createdAt: string;
+}
+
 export interface EnquiryRecord {
   id: string;
   productId?: string;
@@ -587,6 +599,7 @@ export interface EnquiryRecord {
   inquiryPiRejectedAt?: string;
   inquiryPiRejectedBy?: string;
   orderInstructions?: string;
+  instructionHistory?: InstructionHistoryEntry[];
   inquiryItems?: (OrderItem | InquiryItemRow)[];
   
   // Routing & Assignment Fields
@@ -791,6 +804,7 @@ export interface OrderRecord {
   shareInstructions?: string;
   piInstructions?: string;
   factoryInstructions?: string;
+  instructionHistory?: InstructionHistoryEntry[];
   productionRequisitionNotes?: string;
   finishedStockChangeRequest?: FinishedStockChangeRequest;
   assemblyNotes?: string;
