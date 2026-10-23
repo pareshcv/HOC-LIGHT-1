@@ -504,7 +504,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         isSalesRep: true
       } : {
         items: editOrderItems,
-        customerShopName: editCustomerShopName,
+        customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
         factoryInstructions: editOrderInstructions.trim() || undefined,
         shareInstructions: editOrderInstructions.trim() || undefined,
         notes: editOrderInstructions.trim() || undefined,
