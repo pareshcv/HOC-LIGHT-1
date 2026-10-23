@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { OrderItemMatrixTable } from '../src/components/dashboard/OrderItemMatrixTable';
 import { EnquiryItemTable } from '../src/components/dashboard/EnquiryItemTable';
-import { calculateItemQuantities, calculateOrderDeliverableQty } from '../src/utils/orderQuantityUtils';
+import { calculateItemQuantities, calculateOrderDeliverableQty, calculatePipelineItemQuantities } from '../src/utils/orderQuantityUtils';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { PDFDocument } from 'pdf-lib';
@@ -116,6 +116,22 @@ export const developmentTests = [
     assert.equal(calculateOrderDeliverableQty({ readyStockQty: 1, toManufactureQty: 5 }), 1);
     assert.equal(calculateOrderDeliverableQty({ readyStockQty: 1, materialIssuedQty: 5 }), 6);
     assert.equal(calculateOrderDeliverableQty({ readyStockQty: 5, materialIssuedQty: 5, items: [{ quantity: 5, isRejected: true }] }), 0);
+  }},
+  { name: 'production and storekeeper pipeline show planned make qty until issue, then actual issued qty', run: () => {
+    const pendingItem = { quantity: 100, readyStockQty: 25, toManufactureQty: 75, issuedQuantity: 0 };
+    const pending = calculatePipelineItemQuantities(pendingItem, false, false);
+    assert.equal(pending.issuedQty, 75);
+    assert.equal(pending.deliverableQty, 100);
+    // Accounting and ledger calculations still treat the stored zero as no actual issue.
+    assert.equal(calculateItemQuantities(pendingItem).issuedQty, 0);
+    assert.equal(calculateItemQuantities(pendingItem).deliverableQty, 25);
+
+    const full = calculatePipelineItemQuantities({ ...pendingItem, issuedQuantity: 75 }, false, true);
+    assert.equal(full.issuedQty, 75);
+    assert.equal(full.deliverableQty, 100);
+    const partial = calculatePipelineItemQuantities({ ...pendingItem, issuedQuantity: 70 }, false, true);
+    assert.equal(partial.issuedQty, 70);
+    assert.equal(partial.deliverableQty, 95);
   }},
   { name: 'accounting fixes: canonical issued facts, legacy rows, rejected selections and forged JV inputs', run: () => {
     const order: any = { id: 'stock-test', items: [
