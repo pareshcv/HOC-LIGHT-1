@@ -1,34 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-export function getStaffAuthHeaders(): Record<string, string> {
-  if (typeof window === 'undefined') return {};
-  const token = localStorage.getItem('hoc_member_token') ||
-    localStorage.getItem('hoc_admin_token') ||
-    localStorage.getItem('hoc_rep_token') ||
-    sessionStorage.getItem('hoc_member_token') ||
-    sessionStorage.getItem('hoc_admin_token') ||
-    sessionStorage.getItem('hoc_rep_token') || '';
-  return token ? { Authorization: `Bearer ${token}` } : {};
-}
-
-export function isPrivateMediaUrl(url: string): boolean {
-  if (!url || typeof url !== 'string') return false;
-  let path = url;
-  try { path = new URL(url, window.location.origin).pathname; } catch { /* keep relative path */ }
-  const filename = path.split('/').pop()?.toLowerCase() || '';
-  return filename.includes('invoice') || filename.includes('stock_jv') ||
-    filename.includes('jv_') || filename.includes('pi_') || filename.includes('bilty') ||
-    filename.startsWith('order_') || filename.includes('internal');
-}
-
-/** Load protected order media with the signed-in staff token for browser image elements. */
-export async function loadAuthenticatedMedia(url: string): Promise<{ src: string; revoke?: () => void }> {
-  if (!isPrivateMediaUrl(url)) return { src: url };
-  const response = await fetch(url, { headers: getStaffAuthHeaders(), credentials: 'same-origin' });
-  if (!response.ok) throw new Error(`Could not load private media (HTTP ${response.status}).`);
-  const objectUrl = URL.createObjectURL(await response.blob());
-  return { src: objectUrl, revoke: () => URL.revokeObjectURL(objectUrl) };
-}
+import { loadAuthenticatedMedia } from '../../utils/privateMedia';
 
 interface AuthenticatedMediaImageProps {
   url: string;
