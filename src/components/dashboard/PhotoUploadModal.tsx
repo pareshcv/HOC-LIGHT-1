@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Camera, Image as ImageIcon, Upload, X, Check, AlertCircle, Trash2, Plus, Eye } from 'lucide-react';
 import { compressImageFile } from '../../utils/imageCompression';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
+import { getStaffAuthHeaders } from '../../utils/privateMedia';
 
 export interface PhotoUploadModalProps {
   isOpen: boolean;
@@ -63,7 +64,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
         // 2. Upload to server disk storage via /api/upload
         const res = await fetch('/api/upload', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...getStaffAuthHeaders() },
           body: JSON.stringify({
             dataUrl: compressed.dataUrl,
             name: `doc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`
@@ -71,7 +72,7 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
         });
 
         const data = await res.json();
-        if (!res.ok || !data.url) {
+        if (!res.ok || typeof data.url !== 'string' || !data.url.trim()) {
           throw new Error(data.error || 'Failed to upload photo to server');
         }
 
