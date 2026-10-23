@@ -7,7 +7,7 @@ import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
-import { getCleanOrderInstructions, formatOrderItemLine } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine } from '../utils/universalOrderItemUtils';
 import { getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
@@ -1151,25 +1151,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </div>
           </div>
         </div>
-
-        {/* SPECIAL PRODUCTION, PACKAGING & DISPATCH INSTRUCTIONS */}
-        {(() => {
-          const cleanInst = getCleanOrderInstructions(order);
-          if (!cleanInst) return null;
-          return (
-            <div className="bg-amber-50 border border-amber-200 p-4 sm:p-5 rounded-2xl flex items-start gap-3 shadow-xs">
-              <FileText className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <h3 className="font-extrabold text-sm text-amber-900 uppercase tracking-wide">
-                  Customer & Sales Rep Special Instructions
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-800 mt-1 whitespace-pre-line leading-relaxed font-medium">
-                  {cleanInst}
-                </p>
-              </div>
-            </div>
-          );
-        })()}
 
         {/* ORDER ITEMS & MODELS TABLE */}
         <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs">
