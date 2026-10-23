@@ -5,7 +5,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
-import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
+import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
@@ -1089,6 +1089,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           <OrderItemMatrixTable
                             items={order.items || []}
                             isSkdOrder={order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD'}
+                            quantityResolver={(item) => calculatePipelineItemQuantities(item, order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD', hasRecordedMaterialIssue(order))}
                             hideMatrixTitle={true}
                             headerAction={
                               <button
