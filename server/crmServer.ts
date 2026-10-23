@@ -8483,12 +8483,12 @@ export function createCrmRouter(
     const readyQty = Number(order.readyStockQty) || 0;
     const manufactureQty = Number(order.toManufactureQty);
     const actualItemIssue = (order.items || []).reduce((sum: number, item: any) =>
-      sum + Math.max(0, Number(item.actualIssuedQty ?? item.issuedQuantity) || 0), 0
+      sum + Math.max(0, Number(item.actualIssuedQty) || 0, Number(item.issuedQuantity) || 0), 0
     );
     const issueAudit = (order.orderAuditTrail || order.auditLog || order.auditTrail || []).some((entry: any) => {
       const data = entry.metadata || entry.data || {};
-      const kind = String(entry.eventType || entry.action || entry.type || '').toUpperCase();
-      const recordedQty = Number(data.actualIssued ?? data.issuedQuantity ?? data.quantity) || 0;
+      const kind = String(entry.stage || entry.eventType || entry.action || entry.type || '').toUpperCase();
+      const recordedQty = Math.max(0, Number(data.actualIssued) || 0, Number(data.issuedQuantity) || 0, Number(data.quantity) || 0);
       return ['STORE_MATERIAL_ISSUED', 'MATERIAL_FORWARDED'].includes(kind) && recordedQty > 0;
     });
     const existingIssuePhotos = Boolean(order.materialIssuePhotoUrl || order.storeIssuePhotoUrl ||
