@@ -3,7 +3,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
-import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { 
@@ -1444,9 +1444,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
                                   const modelStr = (it.modelNumber || '').trim();
                                   const nameStr = (it.productName || it.name || '').trim();
-                                  const varStr = (it.variant || '').trim();
                                   const isGenericModel = !modelStr || modelStr === 'Finish' || modelStr === 'SKD' || modelStr === nameStr;
-                                  const showVariant = Boolean(varStr && varStr !== nameStr && varStr !== modelStr && !nameStr.includes(varStr));
 
                                   return (
                                     <tr 
@@ -1460,8 +1458,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                                         {!isGenericModel ? modelStr : '-'}
                                       </td>
                                       <td className="p-2.5 break-words whitespace-normal">
-                                        <div className={`font-bold text-slate-900 ${isRej ? 'line-through text-slate-400' : ''}`}>{nameStr || modelStr || 'Item'}</div>
-                                        {showVariant && <div className={`text-[11px] mt-0.5 ${isRej ? 'line-through text-slate-400' : 'text-slate-500'}`}>{varStr}</div>}
+                                        <div className={`font-bold text-slate-900 ${isRej ? 'line-through text-slate-400' : ''}`}>{formatOrderItemLine(it, { includeSupplyType: false })}</div>
                                         {it.notes && <div className="text-[10px] text-slate-400 italic mt-0.5">Note: {it.notes}</div>}
                                       </td>
                                       <td className="p-2.5 text-right font-bold font-mono">

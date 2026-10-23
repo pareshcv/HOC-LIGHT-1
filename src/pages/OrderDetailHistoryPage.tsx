@@ -7,7 +7,7 @@ import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
-import { getCleanOrderInstructions, formatUniversalItemLine } from '../utils/universalOrderItemUtils';
+import { getCleanOrderInstructions, formatOrderItemLine } from '../utils/universalOrderItemUtils';
 import { isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
@@ -1189,7 +1189,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <thead>
                 <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
                   <th className="p-3 w-10 text-center font-semibold">#</th>
-                  <th className="p-3 min-w-[150px] font-semibold">Configuration / CCT</th>
+                  <th className="p-3 pr-12 min-w-[440px] font-semibold">Configuration / CCT</th>
                   <th className="p-3 min-w-[90px] font-semibold text-right">Ordered Qty</th>
                   <th className="p-3 min-w-[120px] font-semibold text-right text-emerald-700">Total Finished Qty / Ready Stock</th>
                   <th className="p-3 min-w-[120px] font-semibold text-right text-blue-700">Material Issued by Storekeeper</th>
@@ -1209,8 +1209,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       }`}
                     >
                       <td className="p-3 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
-                      <td className="p-3 text-slate-700 break-words whitespace-normal">
-                        {it.variant || formatUniversalItemLine(it, { includeQuantity: false })}
+                      <td className="p-3 pr-12 min-w-[440px] text-slate-700 whitespace-nowrap">
+                        <span data-order-specification>{formatOrderItemLine(it)}</span>
                         {it.notes && <span className="text-[10px] text-slate-500 block mt-0.5 italic">Note: {it.notes}</span>}
                       </td>
                       <td className={`p-3 font-mono font-bold text-right ${isRej ? 'text-slate-400' : 'text-slate-900'}`}>

@@ -17,7 +17,7 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { UniversalOrderSortOption, UNIVERSAL_SORT_OPTIONS, sortOrdersUniversally } from '../../utils/orderSortingUtils';
-import { formatUniversalItemLine } from '../../utils/universalOrderItemUtils';
+import { formatOrderItemLine } from '../../utils/universalOrderItemUtils';
 
 export interface CompanyRunningOrdersTabProps {
   embedded?: boolean;
@@ -490,12 +490,11 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
                           <tbody className="divide-y divide-slate-100">
                             {(ord.items || []).map((it: any, iIdx: number) => {
                               const isRej = Boolean(it.isRejected);
-                              const specs = [it.wattage, it.shape, it.bodyColor, it.reflectorColor, it.cct, it.driverType].filter(Boolean).join(' · ');
                               return (
                                 <tr key={it.id || iIdx} className={isRej ? 'line-through text-slate-400 bg-rose-50/40' : 'text-slate-800'}>
                                   <td className="py-2 px-2 text-center font-mono text-slate-400">#{iIdx + 1}</td>
                                   <td className="py-2 px-2">
-                                    <div className="font-bold text-slate-900">{it.productName}</div>
+                                    <div className="font-bold text-slate-900">{formatOrderItemLine(it, { includeSupplyType: false })}</div>
                                     <div className="text-[10px] font-mono text-slate-500">Model: {it.modelNumber}</div>
                                   </td>
                                   <td className="py-2 px-2">
@@ -506,8 +505,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
                                     </span>
                                   </td>
                                   <td className="py-2 px-2 text-[11px] text-slate-600">
-                                    <div>{it.variant || 'Standard'}</div>
-                                    {specs && <div className="text-[10px] text-slate-400">{specs}</div>}
+                                    <div>{formatOrderItemLine(it, { includeSupplyType: false })}</div>
                                   </td>
                                   <td className="py-2 px-2 text-right font-mono font-bold text-slate-900">
                                     {it.quantity} {it.unit || 'PCS'}

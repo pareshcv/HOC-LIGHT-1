@@ -10,12 +10,14 @@ const server=http.createServer((req,res)=>{const file=path.join(root,decodeURICo
 await new Promise(resolve=>server.listen(4173,'127.0.0.1',resolve));
 const browser=await chromium.launch({executablePath:process.env.HOC_CHROMIUM_PATH,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
 const user={id:'test-accounts',name:'Test Accounts',memberId:'9999999999',mobile:'9999999999',role:'ACCOUNTING',status:'active'};
-const items=[{id:'ready',modelNumber:'TEST-LED',productName:'Test LED',quantity:1,readyStockQty:1,issuedQuantity:0,quotedPrice:99},{id:'made',modelNumber:'MADE-LED',quantity:5,readyStockQty:0,issuedQuantity:5,quotedPrice:75}];
+const editedLine='213 12w bk G.bk 3k';
+const longLine='Finish 213 12W BK G.BK 4K Extra long custom reflector and driver specification for a single unbroken order line';
+const items=[{id:'ready',modelNumber:'TEST-LED',productName:'Test LED',quantity:1,readyStockQty:1,issuedQuantity:0,quotedPrice:99},{id:'made',modelNumber:'',variant:editedLine,wattage:'12W',cct:'4K',quantity:5,readyStockQty:0,issuedQuantity:5,quotedPrice:75}];
 const order={id:'test-jv',masterOrderId:'TEST-JV',customerShopName:'Test Shop',customerName:'Test Person',factoryDivision:'PRODUCTION_LINE',orderStatus:'processing',factoryStage:'qc_inspection',stockJournalStatus:'PENDING',materialStatus:'FULL_ISSUED',materialIssuedQty:5,createdAt:new Date().toISOString(),items};
 const history=Array.from({length:24},(_,i)=>({...order,id:'history-'+i,masterOrderId:'HISTORY-'+i,customerShopName:'Test History Shop '+i,stockJournalStatus:'POSTED',factoryStage:'completed',orderStatus:'completed',invoiceNumber:'INV-'+i,invoiceAmount:1000+i,billingStatus:'BILLING_COMPLETED',invoiceDate:new Date().toISOString()}));
 const pi={...order,id:'test-pi',masterOrderId:'TEST-PI',stockJournalStatus:'NOT_APPLICABLE',factoryStage:'new_order',piRequired:true,piStatus:'PI_PENDING'};
 const orders=[order,pi,...history];
-const historyOrder={...order,id:'history-audit',masterOrderId:'HISTORY-AUDIT',customerMobile:'9999999999',date:'22/10/2026',time:'08:00 pm',items:[{id:'h1',modelNumber:'HOC-DIRECT',productName:'214 12W WH 3in1',variant:'Finish 214 12W WH 3in1',quantity:1,readyStockQty:1,issuedQuantity:0},{id:'h2',modelNumber:'HOC-DIRECT',productName:'205 3W BK 3K',variant:'Finish 205 3W BK 3K',quantity:5,issuedQuantity:5}],orderAuditTrail:[{id:'event-1',stage:'MATERIAL_ISSUED',title:'Material Issued',description:'Material issuance recorded.',timestamp:'2026-10-22T20:30:10Z',formattedDate:'Label must not hide time',actorName:'Full Staff Member Name For Audit',actorRole:'PRODUCTION_TEAM',actorDepartment:'Production Line'},{id:'event-legacy',stage:'LEGACY',title:'Legacy Record',description:'Historical record with missing timestamp.',timestamp:'',formattedDate:'Billing Completed',actorName:'Historical Staff',actorRole:'ACCOUNTING'}]};
+const historyOrder={...order,id:'history-audit',masterOrderId:'HISTORY-AUDIT',customerMobile:'9999999999',date:'22/10/2026',time:'08:00 pm',items:[{id:'h1',modelNumber:'HOC-DIRECT',productName:'214 12W WH 3in1',variant:'Finish 214 12W WH 3in1',quantity:1,readyStockQty:1,issuedQuantity:0},{id:'h2',modelNumber:'HOC-DIRECT',productName:'205 3W BK 3K',variant:longLine,quantity:5,issuedQuantity:5},{...items[1],id:'h3'}],orderAuditTrail:[{id:'event-1',stage:'MATERIAL_ISSUED',title:'Material Issued',description:'Material issuance recorded.',timestamp:'2026-10-22T20:30:10Z',formattedDate:'Label must not hide time',actorName:'Full Staff Member Name For Audit',actorRole:'PRODUCTION_TEAM',actorDepartment:'Production Line'},{id:'event-legacy',stage:'LEGACY',title:'Legacy Record',description:'Historical record with missing timestamp.',timestamp:'',formattedDate:'Billing Completed',actorName:'Historical Staff',actorRole:'ACCOUNTING'}]};
 
 const enquiries=Array.from({length:4},(_,i)=>({id:'enquiry-'+i,customerShopName:'Test Wholesale Shop '+i,customerName:'Test Customer',customerPhone:'9999999999',city:'Surat',status:'converted',createdAt:new Date().toISOString(),source:'Custom Order (B2B Member)',inquiryItems:Array.from({length:24},(_,j)=>({id:`enquiry-${i}-item-${j}`,modelNumber:'CHIP-'+j,description:'Long technical specification '.repeat(5),quantity:j+1,unitPrice:100,totalPrice:100*(j+1)}))}));
 
@@ -42,6 +44,7 @@ try{
  console.log('PASS JV pending entry has a separate black outline and fits mobile width');
  await page.getByRole('button',{name:'Post Stock Journal (JV)',exact:true}).click();
  assert.equal(await page.getByText('Approved PI Rate',{exact:false}).count(),0);assert.equal(await page.getByText('No verified current approval recorded',{exact:false}).count(),0);assert.equal(await page.getByText('₹99',{exact:true}).count(),1);
+ assert.equal(await page.getByText(editedLine,{exact:true}).count(),1);
  const jvRows=page.locator('form table tbody tr');
  assert.equal(await jvRows.nth(0).locator('td').nth(6).innerText(),'1 pcs');
  assert.equal(await jvRows.nth(0).locator('td').nth(7).innerText(),'0 pcs');
@@ -51,7 +54,7 @@ try{
  console.log('PASS screenshot quantities in JV: finished row 1+0=1; issued row 0+5=5; bill total 6');
  await page.screenshot({path:'/tmp/hoc-fixed-jv-mobile.png'});
  const jvMatrix=page.locator('form .overflow-auto').first();await swipe(page,jvMatrix,-200,0);assert((await jvMatrix.evaluate(el=>el.scrollLeft))>0);
- await page.getByRole('button',{name:'Cancel',exact:true}).click();await page.getByRole('button',{name:/4\. Billing Pending/}).click();await page.getByRole('button',{name:'View Matrix & Add Invoice',exact:true}).click();assert.equal(await page.getByText('Approved PI Rate',{exact:false}).count(),0);assert.equal(await page.getByText('₹99',{exact:true}).count(),1);assert.equal(await page.locator('form table tbody tr').first().locator('td').nth(5).innerText(),'1 pcs');assert.equal(await page.locator('form table tbody tr').first().locator('td').nth(6).innerText(),'0 pcs');assert.equal(await page.locator('form table tbody tr').first().locator('td').nth(7).innerText(),'1 pcs');assert.equal(await page.locator('form table tfoot td').last().innerText(),'6 pcs');console.log('PASS same quantities in Billing: ready 1, issued 5, deliverable 6');await page.screenshot({path:'/tmp/hoc-fixed-billing-mobile.png'});await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();await page.getByRole('button',{name:/4\. Billing Pending/}).click();await page.getByRole('button',{name:'View Matrix & Add Invoice',exact:true}).click();assert.equal(await page.getByText(editedLine,{exact:true}).count(),1);assert.equal(await page.getByText('Approved PI Rate',{exact:false}).count(),0);assert.equal(await page.getByText('₹99',{exact:true}).count(),1);assert.equal(await page.locator('form table tbody tr').first().locator('td').nth(5).innerText(),'1 pcs');assert.equal(await page.locator('form table tbody tr').first().locator('td').nth(6).innerText(),'0 pcs');assert.equal(await page.locator('form table tbody tr').first().locator('td').nth(7).innerText(),'1 pcs');assert.equal(await page.locator('form table tfoot td').last().innerText(),'6 pcs');console.log('PASS same quantities in Billing: ready 1, issued 5, deliverable 6');await page.screenshot({path:'/tmp/hoc-fixed-billing-mobile.png'});await page.getByRole('button',{name:'Cancel',exact:true}).click();
  await page.getByRole('button',{name:/7\. Billing Detail History/}).click();const table=page.locator('table').first();await table.scrollIntoViewIfNeeded();const track=table.locator('xpath=../..');await swipe(page,track,-220,0);assert((await track.evaluate(el=>el.scrollLeft))>0);const before=await page.evaluate(()=>window.scrollY);await swipe(page,track,0,-200);const after=await page.evaluate(()=>window.scrollY);assert(after>before,`History swipe must move page: ${before} -> ${after}`);await page.screenshot({path:'/tmp/hoc-fixed-history-mobile.png'});
  console.log('PASS mobile: JV/Billing retain quoted prices, omit PI columns/notices; table horizontal swipe and vertical page scroll',before,'->',after);
  await page.getByRole('button',{name:/2\. Order PI Pending/}).click();await page.getByRole('button',{name:/Create.*PI|Upload.*PI|Generate.*PI/}).first().click();assert.equal(await page.getByText('PI Unit Rate (₹)',{exact:true}).count(),0);console.log('PASS document-only PI editor has no manual line rates');await context.close();
@@ -70,6 +73,12 @@ try{
  await swipe(ap,ax,0,-200);const ey=await scrollPane.evaluate(el=>el.scrollTop);assert(ey>sy,`Admin parent scrolling ${sy} -> ${ey}`);
  console.log('PASS embedded Admin billing history horizontal swipe and vertical parent scroll',sy,'->',ey);
 
+
+ await ap.getByRole('button',{name:'Toggle Navigation Menu',exact:true}).click();await ap.locator('#admin-nav-production_manager_pipeline').click();
+ await ap.getByRole('button',{name:'All Orders',exact:false}).first().click();
+ await ap.getByText(editedLine,{exact:true}).first().waitFor();
+ assert(await ap.getByText(editedLine,{exact:true}).count()>0);
+ console.log('PASS Production matrices render the exact same edited line as JV and Billing');
  await ap.getByRole('button',{name:'Toggle Navigation Menu',exact:true}).click();await ap.locator('#admin-nav-enquiries').click();
  await ap.locator('[aria-label="WhatsApp enquiry enquiry-0"]').waitFor();
  for(const width of [360,390,768,1440]) {
@@ -97,6 +106,14 @@ try{
  assert.equal(await ap.getByRole('columnheader',{name:'Model No',exact:true}).count(),0);
  assert.equal(await ap.getByRole('columnheader',{name:'Product Description',exact:true}).count(),0);
  assert.equal(await ap.getByText('Finish 214 12W WH 3in1',{exact:true}).count(),1);
+ assert.equal(await ap.getByText('Finish '+editedLine,{exact:true}).count(),1);
+ const longSpec=ap.locator('[data-order-specification]').filter({hasText:longLine});
+ assert.equal(await longSpec.count(),1);
+ assert(await longSpec.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return r.getClientRects().length===1 && getComputedStyle(el.parentElement).whiteSpace==='nowrap';}));
+ const specScroller=longSpec.locator('xpath=ancestor::div[contains(@class,"overflow-x-auto")][1]');
+ assert(await specScroller.evaluate(el=>el.scrollWidth>el.clientWidth));
+ console.log('PASS History configuration remains one complete row, including extra-long lines; edited line matches every dashboard');
+
  assert(await ap.getByText('Full Staff Member Name For Audit',{exact:true}).count()>0);
  assert(await ap.getByText('Production Line',{exact:true}).count()>0);
  assert(await ap.getByText('23/10/2026 02:00:10 am IST',{exact:true}).count()>0);
@@ -104,6 +121,7 @@ try{
  const historyTextIST=await ap.getByText('23/10/2026 02:00:10 am IST',{exact:true}).first().innerText();
  const cdp=await admin.newCDPSession(ap);await cdp.send('Emulation.setTimezoneOverride',{timezoneId:'America/Los_Angeles'});await ap.reload();
  await ap.getByRole('columnheader',{name:'Configuration / CCT',exact:true}).waitFor();assert.equal(await ap.getByText('23/10/2026 02:00:10 am IST',{exact:true}).first().innerText(),historyTextIST);
+ await ap.getByRole('columnheader',{name:'Configuration / CCT',exact:true}).scrollIntoViewIfNeeded();
  await ap.screenshot({path:'/tmp/hoc-history-audit-mobile.png'});
  console.log('PASS Order History: duplicate columns removed, full staff/department shown, IST date/time stable across device timezone, legacy unknown timestamp explicit');
  await admin.close();

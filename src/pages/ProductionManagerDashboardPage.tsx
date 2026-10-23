@@ -3,7 +3,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
-import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { 
@@ -1245,9 +1245,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         return (
                           <tr key={item.id || idx} className={`transition-colors ${isRej ? 'bg-rose-50/70 text-slate-400 line-through decoration-rose-500 decoration-2 opacity-75' : 'hover:bg-slate-50/70'}`}>
                             <td className="p-2.5">
-                              <span className={`font-mono font-bold block ${isRej ? 'text-slate-400 line-through' : 'text-amber-800'}`}>{item.modelNumber}</span>
-                              <span className={`text-[11px] truncate block max-w-[150px] ${isRej ? 'text-slate-400 line-through' : 'text-slate-600'}`}>{item.productName}</span>
-                              {item.variant && <span className={`text-[10px] block truncate max-w-[150px] ${isRej ? 'text-slate-400 line-through' : 'text-slate-400'}`}>{item.variant}</span>}
+                              <span className={`font-mono font-bold block ${isRej ? 'text-slate-400 line-through' : 'text-amber-800'}`}>{formatOrderItemLine(item, { includeSupplyType: false })}</span>
                             </td>
                             <td className="p-2.5 text-center font-mono font-bold">
                               {isRej ? (
@@ -2163,12 +2161,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               const isRej = q.isRej;
 
                               const modelStr = (it.modelNumber || '').trim();
-                              const nameStr = (it.productName || it.name || '').trim();
-                              const varStr = (it.variant || '').trim();
 
                               const isSkdItem = isDirectSkd || it.itemType === 'SKD' || (it as any).supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
                               const finishSkdBadge = isSkdItem ? 'SKD' : 'Finish';
-                              const showVariant = Boolean(varStr && varStr !== nameStr && varStr !== modelStr && !nameStr.includes(varStr));
 
                               return (
                                 <tr
@@ -2197,8 +2192,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                     </div>
                                   </td>
                                   <td className="p-2.5 break-words whitespace-normal">
-                                    <span className={`font-bold block ${isRej ? 'line-through text-slate-400' : 'text-slate-900'}`}>{nameStr || modelStr || 'Item'}</span>
-                                    {showVariant && <span className={`text-[11px] block mt-0.5 ${isRej ? 'line-through text-slate-400' : 'text-slate-500'}`}>{varStr}</span>}
+                                    <span className={`font-bold block ${isRej ? 'line-through text-slate-400' : 'text-slate-900'}`}>{formatOrderItemLine(it, { includeSupplyType: false })}</span>
                                     {it.notes && <span className="text-[10px] block text-slate-400 italic mt-0.5">Note: {it.notes}</span>}
                                   </td>
                                   <td className="p-2.5 text-right font-bold font-mono">

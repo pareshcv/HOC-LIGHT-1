@@ -13,10 +13,36 @@ import { canAccessSalesRecord, sessionDisplayName } from '../server/crmScope';
 import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/utils/followupUtils';
 import { getApprovedPi, getApprovedPiLinePrice } from '../src/utils/accountingProvenance';
 import { stockJvItems, verifiedStockJvItems } from '../src/utils/stockJvUtils';
-import { isPhoneLikeModel, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
+import { formatOrderItemLine, formatUniversalItemLine, isPhoneLikeModel, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
 export const developmentTests = [
+  { name: 'order specification: legacy free-text and authorized edits stay identical at every stage without rewriting ledger facts', run: () => {
+    const exact = '213 12w bk G.bk 3k';
+    const legacy = { id: 'edited', modelNumber: '', variant: exact, wattage: '12W', cct: '4K', quantity: 4, issuedQuantity: 4, readyStockQty: 0 };
+    assert.equal(formatOrderItemLine(legacy, { includeSupplyType: false }), exact);
+    assert.equal(formatOrderItemLine({ ...legacy, modelNumber: 'HOC-DIRECT', productName: 'Old name' }, { includeSupplyType: false }), exact);
+    for (const stage of ['new_order', 'stock_check', 'in_production', 'qc_inspection', 'packing', 'dispatch', 'completed', 'delivered']) {
+      const pi = { id: 'approved', linePrices: [{ itemId: 'edited', specification: formatUniversalItemLine(legacy, { includeQuantity: false }), amount: 99 }] };
+      const jv = { items: [{ ...legacy, quantity: 4 }], totalQuantity: 4 };
+      const order: any = { id: stage, factoryStage: stage, items: [legacy], currentApprovedPi: pi, stockJv: jv, invoiceAmount: 99 };
+      const financial = JSON.stringify({ pi, jv });
+      applyOrderEditsAndAudit(order, { items: [{ id: 'edited', variant: exact + ' custom long specification', quantity: 4, issuedQuantity: 999 }] }, 'Sales Editor', 'SALES_HEAD');
+      const item = order.items[0];
+      assert.equal(formatOrderItemLine(item, { includeSupplyType: false }), exact + ' custom long specification');
+      assert.equal(item.id, 'edited'); assert.equal(item.issuedQuantity, 4); assert.equal(item.readyStockQty, 0);
+      assert.equal(order.invoiceAmount, 99); assert.equal(JSON.stringify({ pi: order.currentApprovedPi, jv: order.stockJv }), financial);
+      const html = renderToStaticMarkup(React.createElement(OrderItemMatrixTable, { items: order.items }));
+      assert(html.includes(exact + ' custom long specification')); assert(!html.includes('HOC-ITEM'));
+      applyOrderEditsAndAudit(order, { items: [{ id: 'edited', quantity: 5, orderLine: 'Forged override' }] }, 'Sales Editor', 'SALES_HEAD');
+      assert.equal(order.items[0].orderLine, exact + ' custom long specification');
+      applyOrderEditsAndAudit(order, { items: [{ id: 'edited', modelNumber: '214 18W WH 4K' }] }, 'Sales Editor', 'SALES_HEAD');
+      assert.equal(formatOrderItemLine(order.items[0], { includeSupplyType: false }), '214 18W WH 4K');
+    }
+    assert.equal(formatOrderItemLine({ modelNumber: '101', variant: 'Standard', wattage: '12W', quantity: 1 }, { includeSupplyType: false }), '101 12W');
+    assert.equal(formatOrderItemLine({ modelNumber: '101', variant: 'Finish 101 12W', quantity: 1 }), 'Finish 101 12W');
+  }},
+
   { name: 'order audit: IST midnight boundaries and missing legacy data are honest', run: () => {
     const stamp = auditDateTime(new Date('2026-10-22T20:30:10Z'));
     assert.equal(stamp.date, '23/10/2026'); assert.equal(stamp.timeZone, 'Asia/Kolkata');
@@ -271,6 +297,19 @@ export const developmentTests = [
         assert(event.actorId); assert(event.actorName); assert(event.actorDepartment);
         assert(event.date); assert(event.time); assert.equal(event.timeZone, 'Asia/Kolkata');
         assert.equal(event.formattedDate, formatAuditTimestamp(event.timestamp));
+      }
+      const ledgerBeforeEdit = JSON.stringify(db.stockJvRecords);
+      const approvalBeforeEdit = JSON.stringify(db.orders[0].piRevisions);
+      assert.equal((await request('factory', '/admin/orders/dev-order-a/modify-items', 'PUT', { items: [{ id: 'dev-item', variant: 'Forged operational edit' }] })).status, 403);
+      assert.equal((await request('admin', '/admin/orders/dev-order-a/modify-items', 'PUT', { items: [{ id: 'dev-item', variant: '213 12w bk G.bk 3k', quantity: 2 }] })).status, 200);
+      assert.equal(db.orders[0].items[0].orderLine, '213 12w bk G.bk 3k');
+      assert.equal(JSON.stringify(db.stockJvRecords), ledgerBeforeEdit);
+      assert.equal(JSON.stringify(db.orders[0].piRevisions), approvalBeforeEdit);
+      for (const role of ['factory', 'accounting', 'a', 'head']) {
+        const response = await request(role, '/orders/dev-order-a'); assert.equal(response.status, 200);
+        const updated: any = await response.json();
+        assert.equal(formatOrderItemLine(updated.items[0], { includeSupplyType: false }), '213 12w bk G.bk 3k');
+        assert.equal(updated.items[0].issuedQuantity, 2);
       }
       const names: any = await (await request('admin', '/admin/active-sessions')).json(); assert(JSON.stringify(names).includes('Dealer A'));
     } finally {

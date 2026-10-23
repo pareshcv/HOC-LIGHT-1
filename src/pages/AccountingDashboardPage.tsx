@@ -11,7 +11,7 @@ import {
   sortByOldestFirst,
   sortByNewestFirst 
 } from '../utils/pipelineDateUtils';
-import { getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled, isStockPlanningActiveOrder } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled, isStockPlanningActiveOrder } from '../utils/universalOrderItemUtils';
 import { 
   FileText, 
   Receipt, 
@@ -2772,6 +2772,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
                   <div className="divide-y divide-slate-100">
                     {(selectedJvForVoucher.items || []).map((it, idx) => {
+                      const currentOrder = orders.find(order => order.id === selectedJvForVoucher.orderId || (order.masterOrderId || order.id) === selectedJvForVoucher.masterOrderId);
+                      const currentItem = it.id ? currentOrder?.items?.find(item => item.id === it.id) : undefined;
                       const isRej = Boolean((it as any).isRejected || (it as any).status === 'rejected' || (it as any).rejected);
                       return (
                         <div key={idx} className={`p-2.5 flex justify-between items-center gap-2 ${isRej ? 'bg-rose-50/50 line-through text-slate-400 decoration-rose-500' : ''}`}>
@@ -2791,11 +2793,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             )}
                             <div className="truncate">
                               <span className={`font-medium block truncate ${isRej ? 'line-through text-slate-400' : 'text-slate-800'}`}>
-                                {it.productName || it.modelNumber}
+                                {formatOrderItemLine(currentItem || it, { includeSupplyType: false })}
                               </span>
-                              {it.description && (
-                                <span className="text-[10px] text-slate-400 block truncate">{it.description}</span>
-                              )}
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 shrink-0">
