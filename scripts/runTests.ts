@@ -324,6 +324,17 @@ const tests: Test[] = [
         assert.equal(reported.billingStatus, 'BILLING_PENDING');
 
         db.orders.push({
+          id: 'order-action-complete', masterOrderId: 'order-action-complete', orderStatus: 'pending',
+          factoryStage: 'in_production', factoryDivision: 'PRODUCTION_LINE', items: [], orderAuditTrail: []
+        } as any);
+        const actionComplete = await post('/orders/order-action-complete/production-action', {
+          action: 'COMPLETE', producedQuantity: 1, notes: 'Keep two samples aside for the second QC inspection.', updatedBy: 'Production'
+        });
+        assert.equal(actionComplete.status, 200);
+        const actionOrder: any = db.orders.find((o: any) => o.id === 'order-action-complete');
+        assert.equal(actionOrder.assemblyNotes, 'Keep two samples aside for the second QC inspection.');
+        assert.equal(actionOrder.billingStatus, 'BILLING_PENDING', 'alternate production completion must preserve QC instructions and trigger Billing Pending');
+        db.orders.push({
           id: 'order-edit', masterOrderId: 'order-edit', orderStatus: 'pending',
           factoryStage: 'in_production', factoryDivision: 'PRODUCTION_LINE',
           stockJournalStatus: 'PENDING', billingStatus: 'BILLING_PENDING',
