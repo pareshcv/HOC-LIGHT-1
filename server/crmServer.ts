@@ -7752,7 +7752,7 @@ export function createCrmRouter(
       `Production completed: ${pQty} units manufactured (equal to material issued by storekeeper) + ${order.readyStockQty || 0} ready stock = ${order.totalDeliverableQty} Total Deliverable. Queued in Accounting Billing Pending and forwarded to QC.`,
       updatedBy || 'Production Supervisor',
       'PRODUCTION_TEAM',
-      { producedQuantity: pQty, reportedProducedQuantity: reportedQty, totalDeliverableQty: order.totalDeliverableQty }
+      { producedQuantity: pQty, reportedProducedQuantity: reportedQty, totalDeliverableQty: order.totalDeliverableQty, assemblyNotes: order.assemblyNotes }
     );
 
     const completedProductionOrderId = order.masterOrderId || order.id;
@@ -8338,6 +8338,8 @@ export function createCrmRouter(
       order.productionStatus = 'COMPLETED';
       order.factoryStage = 'qc_inspection'; // Routes to QC!
       order.qcStatus = 'PENDING';
+      order.assemblyNotes = String(notes || '').trim();
+      if (order.billingStatus !== 'BILLING_COMPLETED') order.billingStatus = 'BILLING_PENDING';
       appendOrderAudit(
         order,
         'PRODUCTION_COMPLETED',
@@ -8345,7 +8347,7 @@ export function createCrmRouter(
         `Production completed for Order #${order.masterOrderId || order.id}. Forwarded to Quality Control (QC) inspection.`,
         updatedBy || 'Production Team',
         'PRODUCTION_TEAM',
-        { producedQuantity }
+        { producedQuantity, assemblyNotes: order.assemblyNotes, billingStatus: order.billingStatus }
       );
       logAudit(db, updatedBy || 'Production Team', 'production_team', 'STAGE_UPDATE', 
         `Production completed for Order #${order.masterOrderId || order.id}. Forwarded to Quality Control (QC).`, 
