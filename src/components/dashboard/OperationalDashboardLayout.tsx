@@ -19,6 +19,7 @@ export interface NavItem {
 }
 
 export interface OperationalDashboardLayoutProps {
+  enableRenderErrorFallback?: boolean;
   departmentTitle: string;
   departmentCode: string;
   userName: string;
@@ -35,7 +36,44 @@ export interface OperationalDashboardLayoutProps {
   children: React.ReactNode;
 }
 
+class OperationalDashboardContentBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error('[OperationalDashboardLayout] Dashboard content render failed', error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="w-full p-4 sm:p-8" role="alert">
+          <div className="max-w-xl mx-auto bg-white border border-rose-200 rounded-2xl shadow-sm p-5 sm:p-7 text-center">
+            <h2 className="text-base font-bold text-slate-900">This dashboard section could not be displayed.</h2>
+            <p className="mt-2 text-sm text-slate-600">The error was recorded in the browser console. Reload the section to try again.</p>
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false })}
+              className="mt-4 px-4 py-2 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl"
+            >
+              Retry section
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProps> = ({
+  enableRenderErrorFallback = false,
   departmentTitle,
   departmentCode,
   userName,
@@ -234,7 +272,9 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
 
       {/* Main Content Area: Optimized to px-1.5 on mobile leaving 1-2mm gutters */}
       <main className="flex-1 min-w-0 px-1.5 py-2.5 sm:p-6 space-y-3 sm:space-y-5 max-w-7xl mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
-        {children}
+        {enableRenderErrorFallback
+          ? <OperationalDashboardContentBoundary key={activeNavTab}>{children}</OperationalDashboardContentBoundary>
+          : children}
       </main>
       {!embeddedInAdmin && <NotificationCenter />}
     </div>
