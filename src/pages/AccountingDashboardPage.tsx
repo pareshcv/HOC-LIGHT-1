@@ -1366,7 +1366,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               <div>Produced: <strong className="text-purple-700">{order.producedQty || 0}</strong></div>
                               <div>Deliverable: <strong className="text-amber-900 font-bold">{deliverableQty} units</strong></div>
                             </div>
-                            {order.assemblyNotes && (
+                            {order.productionRequisitionNotes && (
+                            <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                              <strong className="block text-[10px] uppercase tracking-wide">Production material instructions</strong>
+                              <p className="mt-0.5 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                            </div>
+                          )}
+                          {order.assemblyNotes && (
                               <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
                                 <strong className="block text-[10px] uppercase tracking-wide">Production assembly notes</strong>
                                 <p className="mt-0.5 whitespace-pre-wrap break-words">{order.assemblyNotes}</p>
@@ -1644,7 +1650,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <span className="text-xs font-bold text-slate-900">Order #{jv.masterOrderId}</span>
                             <span className="text-[11px] text-slate-500">{jv.customerShopName} ({jv.customerCity || 'Surat'})</span>
                           </div>
+                          <span className={jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-900' : 'inline-flex rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-black uppercase text-cyan-900'}>
+                            {jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'Finished stock change' : 'Material issue'}
+                          </span>
                           <p className="text-xs text-slate-600">{jv.notes || 'Raw materials issued to production assembly'}</p>
+                          {jv.finishedStockChangeNotes && (
+                            <div className="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950">
+                              <strong className="block text-[10px] uppercase tracking-wide">Finished stock change instructions</strong>
+                              <span className="whitespace-pre-wrap break-words">{jv.finishedStockChangeNotes}</span>
+                            </div>
+                          )}
                           {jv.productionRequisitionNotes && (
                             <div className="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950">
                               <strong className="block text-[10px] uppercase tracking-wide">Production requisition</strong>
