@@ -930,6 +930,11 @@ export interface OrderApprovalRequest {
 }
 
 export interface OrderAuditTrailItem {
+  actorId?: string;
+  actorDepartment?: string;
+  date?: string;
+  time?: string;
+  timeZone?: string;
   id: string;
   stage: string;
   title: string;

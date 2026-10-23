@@ -1,3 +1,4 @@
+import { auditDepartment, formatAuditTimestamp } from '../utils/orderAuditUtils';
 import React, { useState, useEffect } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
@@ -6,7 +7,7 @@ import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
-import { getCleanOrderInstructions, isPhoneLikeModel } from '../utils/universalOrderItemUtils';
+import { getCleanOrderInstructions, formatUniversalItemLine } from '../utils/universalOrderItemUtils';
 import { isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
@@ -332,7 +333,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
       label: '2. PI Commercial', 
       done: order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED',
       active: order.piRequired && (order.piStatus === 'PI_PENDING' || order.piStatus === 'PI_VERIFICATION_PENDING' || order.piStatus === 'PI_REVISION_REQUIRED'),
-      date: order.currentApprovedPi ? new Date(order.currentApprovedPi.createdAt).toLocaleDateString() : undefined
+      date: order.currentApprovedPi ? formatAuditTimestamp(order.currentApprovedPi.createdAt) : undefined
     },
     { 
       key: 'accepted', 
@@ -831,7 +832,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   <strong>Hold Reason:</strong> "{order.holdReason}"
                 </p>
                 <p className="text-xs text-rose-700 mt-1">
-                  Placed on hold by <strong>{order.holdBy || 'Operator'}</strong> • {order.holdAt ? new Date(order.holdAt).toLocaleString('en-IN') : 'Recently'}
+                  Placed on hold by <strong>{order.holdBy || 'Operator'}</strong> • {formatAuditTimestamp(order.holdAt)}
                 </p>
               </div>
             </div>
@@ -890,7 +891,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                     Main Admin Approval Required: {order.pendingApproval?.type?.replace('_', ' ') || order.approvalPendingStatus}
                   </h3>
                   <p className="text-xs text-amber-800 mt-0.5">
-                    Requested by <strong>{order.pendingApproval?.requestedBy}</strong> ({order.pendingApproval?.requestedByRole}) on {order.pendingApproval?.requestedAt ? new Date(order.pendingApproval.requestedAt).toLocaleString('en-IN') : 'Recent'}
+                    Requested by <strong>{order.pendingApproval?.requestedBy}</strong> ({order.pendingApproval?.requestedByRole}) on {formatAuditTimestamp(order.pendingApproval?.requestedAt)}
                   </p>
                 </div>
               </div>
@@ -1188,8 +1189,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               <thead>
                 <tr className="bg-slate-50 text-slate-700 border-b border-slate-200">
                   <th className="p-3 w-10 text-center font-semibold">#</th>
-                  <th className="p-3 min-w-[110px] font-semibold">Model No</th>
-                  <th className="p-3 min-w-[200px] font-semibold">Product Description</th>
                   <th className="p-3 min-w-[150px] font-semibold">Configuration / CCT</th>
                   <th className="p-3 min-w-[90px] font-semibold text-right">Ordered Qty</th>
                   <th className="p-3 min-w-[120px] font-semibold text-right text-emerald-700">Total Finished Qty / Ready Stock</th>
@@ -1210,22 +1209,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       }`}
                     >
                       <td className="p-3 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
-                      <td className={`p-3 font-mono font-bold ${isRej ? 'text-slate-400' : 'text-amber-800'} break-words`}>
-                        {(() => {
-                          const model = String(it.modelNumber || '').trim();
-                          const phoneLike = isPhoneLikeModel(model);
-                          const sentinel = /^(HOC-DIRECT|CUSTOM|FINISH|SKD|HOUSING)$/i.test(model);
-                          return (it.isCustom || sentinel || phoneLike)
-                            ? String((it as any).customName || it.productName || it.description || 'Custom Item').trim()
-                            : model || '—';
-                        })()}
-                      </td>
-                      <td className="p-3 font-medium break-words whitespace-normal leading-snug">
-                        <span className="block text-slate-900">{it.productName}</span>
-                        {it.notes && <span className="text-[10px] text-slate-500 block mt-0.5 italic">Note: {it.notes}</span>}
-                      </td>
                       <td className="p-3 text-slate-700 break-words whitespace-normal">
-                        {it.variant || 'Standard SKD Specification'}
+                        {it.variant || formatUniversalItemLine(it, { includeQuantity: false })}
+                        {it.notes && <span className="text-[10px] text-slate-500 block mt-0.5 italic">Note: {it.notes}</span>}
                       </td>
                       <td className={`p-3 font-mono font-bold text-right ${isRej ? 'text-slate-400' : 'text-slate-900'}`}>
                         {ordQty}{it.unit ? ` ${it.unit}` : ' pcs'}
@@ -1264,7 +1250,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
                   return (
                     <tr>
-                      <td colSpan={4} className="p-3 text-slate-700 font-extrabold text-left uppercase tracking-wider">
+                      <td colSpan={2} className="p-3 text-slate-700 font-extrabold text-left uppercase tracking-wider">
                         Total Sum Compilation:
                       </td>
                       <td className="p-3 font-mono font-bold text-right text-slate-900">
@@ -1653,7 +1639,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                     </span>
                   </div>
                   <p className="text-slate-700">
-                    Posted by: <strong>{jv.postedBy}</strong> on {jv.formattedDate}
+                    Posted by: <strong>{jv.postedBy}</strong> on {formatAuditTimestamp(jv.timestamp, jv.formattedDate)}
                   </p>
                   <p className="text-slate-600">
                     Total Quantity Accounted: <strong className="text-slate-900">{jv.totalQuantity} units</strong>
@@ -1700,9 +1686,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 stage: 'BILLING_COMPLETED',
                 title: `Commercial Tax Billing Completed (Bill #${order.invoiceNumber || 'INV'})`,
                 description: `Tax Invoice No. ${order.invoiceNumber || 'INV'} issued for ₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount || 0).toLocaleString('en-IN')}. Commercial Tax billing marked completed.`,
-                timestamp: order.updatedAt || new Date().toISOString(),
-                formattedDate: 'Billing Completed',
-                actorName: 'Accounting Department',
+                timestamp: order.invoiceDate || '',
+                formattedDate: '',
+                actorName: 'Name not recorded (legacy)',
                 actorRole: 'ACCOUNTING_TEAM'
               });
             } else if (order.billingStatus === 'BILLING_PENDING') {
@@ -1715,21 +1701,22 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                   stage: 'BILLING_PENDING',
                   title: 'Commercial Tax Billing Pending',
                   description: 'Order is queued in Accounting department awaiting Tax Invoice & Bill Number entry by accountant team.',
-                  timestamp: order.updatedAt || new Date().toISOString(),
-                  formattedDate: 'Billing Pending',
-                  actorName: 'Accounting Department',
+                  timestamp: '',
+                  formattedDate: '',
+                  actorName: 'Name not recorded (legacy)',
                   actorRole: 'ACCOUNTING_TEAM'
                 });
               }
             }
 
             // Sort all timeline events strictly chronologically (oldest first) so they flow step-by-step
-            displayAuditTrail.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+            const eventTime = (value: string) => Number.isFinite(Date.parse(value)) ? Date.parse(value) : Number.MAX_SAFE_INTEGER;
+            displayAuditTrail.sort((a, b) => eventTime(a.timestamp) - eventTime(b.timestamp));
 
             if (displayAuditTrail.length === 0) {
               return (
                 <div className="py-8 text-center text-slate-500 text-sm italic">
-                  Initial order placement recorded on {order.date} {order.time}.
+                  Initial order placement: {formatAuditTimestamp(order.createdAt, order.date && order.time ? `${order.date} ${order.time}` : undefined)}.
                 </div>
               );
             }
@@ -1780,11 +1767,11 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                           </div>
 
                           <div className="flex flex-col min-w-0">
-                            <span className="font-extrabold text-sm text-slate-900 leading-tight truncate">
-                              {item.actorName || 'System / Operator'}
+                            <span className="font-extrabold text-sm text-slate-900 leading-tight break-words whitespace-normal">
+                              {item.actorName || 'Name not recorded (legacy)'}
                             </span>
                             <span className="text-[11px] font-semibold text-slate-500 leading-tight">
-                              Designation: <span className="text-amber-800 font-bold">{item.actorRole?.replace(/_/g, ' ') || 'Staff Member'}</span>
+                              Department: <span className="text-amber-800 font-bold">{item.actorDepartment || auditDepartment(item.actorRole)}</span>
                             </span>
                           </div>
                         </div>
@@ -1800,7 +1787,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                           </div>
                           <div className="flex items-center gap-1.5 text-xs text-amber-800 font-mono shrink-0">
                             <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                            <span>{item.formattedDate || new Date(item.timestamp).toLocaleString('en-IN')}</span>
+                            <span>{formatAuditTimestamp(item.timestamp, item.formattedDate)}</span>
                           </div>
                         </div>
 

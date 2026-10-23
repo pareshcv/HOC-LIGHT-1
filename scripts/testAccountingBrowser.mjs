@@ -15,12 +15,14 @@ const order={id:'test-jv',masterOrderId:'TEST-JV',customerShopName:'Test Shop',c
 const history=Array.from({length:24},(_,i)=>({...order,id:'history-'+i,masterOrderId:'HISTORY-'+i,customerShopName:'Test History Shop '+i,stockJournalStatus:'POSTED',factoryStage:'completed',orderStatus:'completed',invoiceNumber:'INV-'+i,invoiceAmount:1000+i,billingStatus:'BILLING_COMPLETED',invoiceDate:new Date().toISOString()}));
 const pi={...order,id:'test-pi',masterOrderId:'TEST-PI',stockJournalStatus:'NOT_APPLICABLE',factoryStage:'new_order',piRequired:true,piStatus:'PI_PENDING'};
 const orders=[order,pi,...history];
+const historyOrder={...order,id:'history-audit',masterOrderId:'HISTORY-AUDIT',customerMobile:'9999999999',date:'22/10/2026',time:'08:00 pm',items:[{id:'h1',modelNumber:'HOC-DIRECT',productName:'214 12W WH 3in1',variant:'Finish 214 12W WH 3in1',quantity:1,readyStockQty:1,issuedQuantity:0},{id:'h2',modelNumber:'HOC-DIRECT',productName:'205 3W BK 3K',variant:'Finish 205 3W BK 3K',quantity:5,issuedQuantity:5}],orderAuditTrail:[{id:'event-1',stage:'MATERIAL_ISSUED',title:'Material Issued',description:'Material issuance recorded.',timestamp:'2026-10-22T20:30:10Z',formattedDate:'Label must not hide time',actorName:'Full Staff Member Name For Audit',actorRole:'PRODUCTION_TEAM',actorDepartment:'Production Line'},{id:'event-legacy',stage:'LEGACY',title:'Legacy Record',description:'Historical record with missing timestamp.',timestamp:'',formattedDate:'Billing Completed',actorName:'Historical Staff',actorRole:'ACCOUNTING'}]};
+
 const enquiries=Array.from({length:4},(_,i)=>({id:'enquiry-'+i,customerShopName:'Test Wholesale Shop '+i,customerName:'Test Customer',customerPhone:'9999999999',city:'Surat',status:'converted',createdAt:new Date().toISOString(),source:'Custom Order (B2B Member)',inquiryItems:Array.from({length:24},(_,j)=>({id:`enquiry-${i}-item-${j}`,modelNumber:'CHIP-'+j,description:'Long technical specification '.repeat(5),quantity:j+1,unitPrice:100,totalPrice:100*(j+1)}))}));
 
 async function fixture(context,admin=false){
  await context.addInitScript(({user,admin})=>{localStorage.setItem('hoc_member_user',JSON.stringify(admin?{...user,role:'MAIN_ADMIN'}:user));localStorage.setItem('hoc_member_role',admin?'MAIN_ADMIN':'ACCOUNTING');localStorage.setItem('hoc_member_token','local-test');if(admin){localStorage.setItem('hoc_admin_token','local-admin');localStorage.setItem('hoc_admin_user',JSON.stringify({name:'Test Admin',role:'MAIN_ADMIN'}));}}, {user,admin});
  await context.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin!=='http://127.0.0.1:4173')return route.abort();if(!u.pathname.startsWith('/api/'))return route.continue();let data={};
- if(u.pathname==='/api/admin/quick-controls')data={staff:{totalStaff:1,activeStaff:1,inactiveStaff:0},loginLockUntil:0};else if(u.pathname==='/api/orders')data=orders;else if(u.pathname.startsWith('/api/orders/'))data=orders.find(o=>u.pathname.endsWith(o.id))||{};
+ if(u.pathname==='/api/admin/quick-controls')data={staff:{totalStaff:1,activeStaff:1,inactiveStaff:0},loginLockUntil:0};else if(u.pathname==='/api/orders')data=orders;else if(u.pathname.startsWith('/api/orders/'))data=u.pathname.endsWith('/history-audit') ? historyOrder : orders.find(o=>u.pathname.endsWith(o.id))||{};
  else if(u.pathname==='/api/auth/validate-session')data={valid:true};
  else if(/notifications/.test(u.pathname))data={notifications:[],unreadCount:0};
  else if(u.pathname==='/api/enquiries'||u.pathname==='/api/crm/enquiries')data=enquiries;
@@ -88,5 +90,21 @@ try{
  await swipe(ap,enquiryScroll,0,-140);const eqAfter=await scrollPane.evaluate(el=>el.scrollTop);assert(eqAfter>eqBefore,`Enquiry scroll must chain to Admin page: ${eqBefore}->${eqAfter}`);
  await ap.screenshot({path:'/tmp/hoc-fixed-enquiries-mobile.png'});
  console.log('PASS WhatsApp enquiries: 360/390/768/1440 widths contained; horizontal and internal vertical swipes; bottom handoff to page');
+
+ await ap.goto('http://127.0.0.1:4173/#order-detail/history-audit');
+
+ await ap.getByRole('columnheader',{name:'Configuration / CCT',exact:true}).waitFor();
+ assert.equal(await ap.getByRole('columnheader',{name:'Model No',exact:true}).count(),0);
+ assert.equal(await ap.getByRole('columnheader',{name:'Product Description',exact:true}).count(),0);
+ assert.equal(await ap.getByText('Finish 214 12W WH 3in1',{exact:true}).count(),1);
+ assert(await ap.getByText('Full Staff Member Name For Audit',{exact:true}).count()>0);
+ assert(await ap.getByText('Production Line',{exact:true}).count()>0);
+ assert(await ap.getByText('23/10/2026 02:00:10 am IST',{exact:true}).count()>0);
+ assert(await ap.getByText('Date / time not recorded (legacy)',{exact:true}).count()>0);
+ const historyTextIST=await ap.getByText('23/10/2026 02:00:10 am IST',{exact:true}).first().innerText();
+ const cdp=await admin.newCDPSession(ap);await cdp.send('Emulation.setTimezoneOverride',{timezoneId:'America/Los_Angeles'});await ap.reload();
+ await ap.getByRole('columnheader',{name:'Configuration / CCT',exact:true}).waitFor();assert.equal(await ap.getByText('23/10/2026 02:00:10 am IST',{exact:true}).first().innerText(),historyTextIST);
+ await ap.screenshot({path:'/tmp/hoc-history-audit-mobile.png'});
+ console.log('PASS Order History: duplicate columns removed, full staff/department shown, IST date/time stable across device timezone, legacy unknown timestamp explicit');
  await admin.close();
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
