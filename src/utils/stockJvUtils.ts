@@ -1,0 +1,59 @@
+/** Canonical JV rows shared by the verification UI and server posting route. */
+export function stockJvItems(order: any) {
+  const source = Array.isArray(order.items) && order.items.length ? order.items : [{
+    id: `order-${order.id}-item-1`,
+    modelNumber: order.modelNumber || order.orderType || 'Assembly',
+    productName: order.customerProductTitle || order.shopName || `${order.orderType || 'SKD'} Component Assembly Kit`,
+    description: order.materialNotes || '', unit: 'units',
+    quantity: order.materialIssuedQty ?? order.toManufactureQty ?? order.acceptedQuantity ?? (Number.parseFloat(String(order.totalQuantity)) || 0),
+    issuedQuantity: order.materialIssuedQty ?? order.toManufactureQty ?? order.acceptedQuantity ?? (Number.parseFloat(String(order.totalQuantity)) || 0),
+    isRejected: order.isRejected || order.status === 'rejected'
+  }];
+  const isSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL' || order.orderType === 'SKD';
+  return source.map((item: any, index: number) => {
+    const rejected = Boolean(item.isRejected || item.rejected || item.status === 'rejected');
+    const ordered = Number(item.quantity) || 0;
+    const issued = rejected ? 0 : Number(item.issuedQuantity ?? item.actualIssuedQty ?? (
+      isSkd ? ordered : item.toManufactureQty ?? item.materialRequestedQty ?? (
+        item.readyStockQty !== undefined ? Math.max(0, ordered - Number(item.readyStockQty)) :
+        source.length === 1 ? order.materialIssuedQty ?? order.toManufactureQty ?? ordered : ordered
+      )
+    ));
+    return {
+      id: String(item.id || `item-${index}`), modelNumber: item.modelNumber || 'Item',
+      productName: item.productName || item.name || item.modelNumber || 'Component',
+      description: item.description || item.formattedLine || '', itemType: item.itemType || order.orderType || 'SKD',
+      orderedQuantity: ordered, actualIssuedQty: issued, unit: item.unit || 'pcs',
+      isRejected: rejected, checked: !rejected && issued > 0, rawItem: item
+    };
+  });
+}
+
+/** The client selects rows; it cannot supply ledger identities or quantities. */
+export function verifiedStockJvItems(order: any, selection?: any) {
+  const rows = stockJvItems(order);
+  if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error('Order item IDs must be unique before posting a JV.');
+  if (rows.some(row => !Number.isFinite(row.actualIssuedQty) || row.actualIssuedQty < 0)) throw new Error('Invalid saved issued quantity.');
+  if (selection !== undefined) {
+    if (!Array.isArray(selection) || !selection.length) throw new Error('Select valid order items.');
+    rows.forEach(row => { row.checked = false; });
+    const seen = new Set<string>();
+    for (const entry of selection) {
+      const id = String(entry?.id || entry?.itemId || '');
+      const row = rows.find(row => row.id === id);
+      if (!row || seen.has(id) || typeof entry.checked !== 'boolean') throw new Error('Select each saved order item only once.');
+      seen.add(id);
+      if (row.isRejected && entry.checked) throw new Error('Rejected items cannot be posted.');
+      for (const field of ['actualIssuedQty', 'issuedQuantity', 'quantity']) {
+        if (entry[field] !== undefined && (entry[field] === null || entry[field] === '' || !Number.isFinite(Number(entry[field])) || Math.abs(Number(entry[field]) - row.actualIssuedQty) > 0.000001)) {
+          throw new Error('Issued quantities changed or do not match the saved order. Reopen verification.');
+        }
+      }
+      row.checked = !row.isRejected && entry.checked;
+    }
+  }
+  if (!rows.some(row => row.checked && row.actualIssuedQty > 0)) throw new Error('Check at least one item with issued material.');
+  return rows.map(({ rawItem, actualIssuedQty, itemType, ...row }) => ({
+    ...row, quantity: actualIssuedQty, issuedQuantity: actualIssuedQty, materialType: itemType
+  }));
+}
