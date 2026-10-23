@@ -544,7 +544,7 @@ export function getCleanOrderInstructionEntries(orderOrEnquiry?: any): CleanOrde
   if (!orderOrEnquiry) return [];
 
   const normalizeInstruction = (value: unknown) =>
-    String(value || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase();
+    String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
   const instructionHistory = Array.isArray(orderOrEnquiry.instructionHistory)
     ? orderOrEnquiry.instructionHistory
@@ -582,7 +582,7 @@ export function getCleanOrderInstructionEntries(orderOrEnquiry?: any): CleanOrde
 
   const isRawOrderLineList = (text: string) => {
     const trimmed = text.trim();
-    if (/^#1\\s*(\\[|\\w+|-|\\(|\\d)/i.test(trimmed)) return true;
+    if (/^#1\s*(\[|\w+|-|\(|\d)/i.test(trimmed)) return true;
     if (trimmed.includes('#1 ') && trimmed.includes('#2 ') && !trimmed.includes('📝 Instructions:')) return true;
     if (trimmed.includes('· #2') && !trimmed.includes('📝 Instructions:')) return true;
     if (trimmed.includes('Unlisted Factory Model') || trimmed.includes('CUSTOM-FACTORY-ORDER')) return true;
@@ -598,7 +598,7 @@ export function getCleanOrderInstructionEntries(orderOrEnquiry?: any): CleanOrde
   ];
   const message = orderOrEnquiry.message;
   if (typeof message === 'string') {
-    const match = message.match(/(?:\\*Order Instructions:\\*|📝 Instructions:)\\s*([^\\n|]+)/i);
+    const match = message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
     if (match?.[1]) candidates.push({ source: 'ORDER_CREATION', text: match[1] });
   }
 
