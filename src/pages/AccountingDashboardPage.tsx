@@ -2559,8 +2559,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   selection={{ checked: jvVerifiedItems.map(item => item.checked), onToggle: handleToggleJvItem, onToggleAll: handleToggleAllJvItems }}
                   quantityResolver={(_, index) => {
                     const item = jvVerifiedItems[index];
-                    const issued = item.isRejected ? 0 : Number(item.actualIssuedQty) || 0;
-                    return { ordQty: Number(item.orderedQuantity) || 0, readyQty: 0, reqQty: issued, toManufactureQty: issued, issuedQty: issued, deliverableQty: issued, isRej: Boolean(item.isRejected) };
+                    return calculateItemQuantities({
+                      ...item.rawItem,
+                      quantity: item.orderedQuantity,
+                      issuedQuantity: item.actualIssuedQty,
+                      isRejected: item.isRejected
+                    }, selectedOrderForJvPosting.orderSource === 'DIRECT_SKD' || selectedOrderForJvPosting.factoryDivision === 'RAW_MATERIAL' || selectedOrderForJvPosting.orderType === 'SKD');
                   }}
                 />
               </div>
@@ -2813,7 +2817,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               </>
                             ) : (
                               <span className="font-mono font-bold text-slate-900 bg-slate-100 px-2 py-0.5 rounded-md">
-                                {it.issuedQuantity || it.quantity} {it.unit || 'units'}
+                                {it.issuedQuantity ?? it.quantity} {it.unit || 'units'}
                               </span>
                             )}
                           </div>
