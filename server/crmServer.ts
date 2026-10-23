@@ -4533,7 +4533,8 @@ export function createCrmRouter(
       });
 
       logAudit(db, repName, 'sales_rep', 'STAGE_UPDATE', `Sales Rep rejected Inquiry PI #${id}: ${cleanReason}. Returned to Accounting.`, getClientIp(req));
-      saveDatabase(db);
+      appendWorkflowInstruction(enquiry, reason, 'INQUIRY_PI_DECISION', 'Inquiry PI decision', updatedBy || createdBy || 'System', 'ACCOUNTING', 'ENQUIRY', enquiry.id);
+    saveDatabase(db);
 
       return res.json({ success: true, enquiry, message: 'Inquiry PI rejected and sent back to Accounting.' });
     }
@@ -6863,7 +6864,8 @@ export function createCrmRouter(
         { reason: cleanReason }
       );
       logAudit(db, repName, 'sales_rep', 'STAGE_UPDATE', `Sales Rep rejected PI for Order #${order.masterOrderId || order.id}: ${cleanReason}`, getClientIp(req));
-      saveDatabase(db);
+      appendWorkflowInstruction(order, reason, 'ORDER_PI_DECISION', 'Order PI decision', updatedBy || createdBy || 'System', 'ACCOUNTING');
+    saveDatabase(db);
 
       return res.json({
         success: true,
@@ -8238,6 +8240,7 @@ export function createCrmRouter(
       `Factory ${order.factoryAcceptanceStatus} Order #${order.masterOrderId || order.id} (Qty: ${accQty}/${totalQty}), routed to ${order.factoryDivision}`, 
       getClientIp(req)
     );
+    appendWorkflowInstruction(order, notes, 'FACTORY_ACCEPTANCE', 'Factory acceptance', updatedBy || createdBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
 
     return res.json({
@@ -8407,6 +8410,7 @@ export function createCrmRouter(
       );
     }
 
+    appendWorkflowInstruction(order, notes, 'PRODUCTION_ACTION', 'Production action', updatedBy || createdBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
       success: true,
