@@ -959,6 +959,7 @@ export interface FinishedStockChangeRequest {
   status: 'PENDING' | 'POSTED' | 'CANCELLED';
   readyStockQty: number;
   notes: string;
+  items?: { id?: string; modelNumber: string; productName: string; variant?: string; quantity: number }[];
   requestedAt: string;
   requestedBy: string;
   jvNumber?: string;
