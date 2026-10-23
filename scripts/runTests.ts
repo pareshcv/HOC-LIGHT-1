@@ -82,6 +82,13 @@ const tests: Test[] = [
         name: 'Production Worker',
         createdAt: Date.now()
       });
+      activeSessions.set('acct-token-b-accounting-12345', {
+        token: 'acct-token-b-accounting-12345',
+        userId: 'b-accounting',
+        role: 'ACCOUNTING',
+        name: 'Accounting User',
+        createdAt: Date.now()
+      });
       const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' };
       const post = (url: string, body: any = {}) => fetch(base + url,
         { method: 'POST', headers: adminHeaders, body: JSON.stringify(body) });
@@ -126,6 +133,13 @@ const tests: Test[] = [
         const productionOrderList = await productionOrderListResponse.json() as any[];
         assert(productionOrderList.find(o => o.id === 'b-pending')?.instructionHistory?.some((entry: any) => entry.id === 'instruction-stock'),
           'authorized production order lists must preserve the instruction ledger');
+        const accountingOrderListResponse = await fetch(base + '/orders', {
+          headers: { Authorization: 'Bearer acct-token-b-accounting-12345' }
+        });
+        assert.equal(accountingOrderListResponse.status, 200);
+        const accountingOrderList = await accountingOrderListResponse.json() as any[];
+        assert(accountingOrderList.find(o => o.id === 'b-pending')?.instructionHistory?.some((entry: any) => entry.id === 'instruction-stock'),
+          'Accounting order lists must preserve the same instruction ledger for Show All Instructions');
         const customerTracking = await fetch(base + '/orders/master-tracking', {
           headers: { Authorization: 'Bearer cust-token-b-customer-12345' }
         });
