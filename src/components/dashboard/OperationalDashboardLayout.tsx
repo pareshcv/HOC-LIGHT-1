@@ -158,7 +158,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       {/* Sidebar Navigation */}
       <aside className={`
         ${mobileMenuOpen ? 'fixed inset-x-0 top-14 bottom-0 flex' : 'hidden'}
-        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-dvh md:max-h-dvh md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-40 md:z-30 overflow-y-auto overscroll-contain touch-pan-y md:sticky md:top-0
+        md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-dvh md:max-h-dvh md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-[70] md:z-30 overflow-y-auto overscroll-contain touch-pan-y md:sticky md:top-0
       `}>
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 md:p-4 space-y-3.5 md:space-y-4">
           {/* Logo Brand Header */}
