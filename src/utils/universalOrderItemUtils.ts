@@ -364,27 +364,17 @@ export function editedOrderItemLine(previous: any, update: any): string | undefi
  * Preserves partially pending orders.
  */
 export function isStockPlanningActiveOrder(order: any): boolean {
-  if (!order) return false;
-  
-  if (isOrderCancelled(order)) return false;
+  if (!order || isOrderCancelled(order)) return false;
 
-  const statusStr = String(order.status || order.orderStatus || '').toLowerCase();
-  if (statusStr === 'rejected' || order.isRejected === true) return false;
-
-  const factoryStage = String(order.factoryStage || order.stage || '').toLowerCase();
-  const billingStatus = String(order.billingStatus || '').toUpperCase();
-  const dispatchStatus = String(order.dispatchStatus || order.deliveryStatus || '').toUpperCase();
-
-  const isFactoryDone = ['completed', 'dispatched', 'delivered'].includes(factoryStage);
-  const isBillingDone = ['BILLING_COMPLETED', 'BILLED', 'PAID_FULL'].includes(billingStatus) || order.isBilled === true;
-  const isDispatchDone = ['DISPATCHED', 'DELIVERED', 'COMPLETED'].includes(dispatchStatus) || order.isDispatched === true;
-
-  // Exclude if fully completed factory AND fully billed
-  if (isFactoryDone && isBillingDone) return false;
-  // Exclude if fully billed AND fully dispatched
-  if (isBillingDone && isDispatchDone) return false;
-  // Exclude explicitly marked completed/fulfilled orders
-  if (order.isFullyFulfilled === true || order.isCompletedAndBilled === true) return false;
+  const statuses = [order.status, order.orderStatus, order.factoryStage, order.stage,
+    order.dispatchStatus, order.deliveryStatus]
+    .filter(Boolean)
+    .map(value => String(value).trim().toLowerCase());
+  const terminalStatuses = new Set(['completed', 'complete', 'cancelled', 'canceled',
+    'rejected', 'dispatched', 'delivered', 'fulfilled']);
+  if (statuses.some(status => terminalStatuses.has(status)) || order.isRejected === true ||
+      order.isDispatched === true || order.isFullyFulfilled === true ||
+      order.isCompletedAndBilled === true) return false;
 
   return true;
 }
