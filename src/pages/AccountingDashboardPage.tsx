@@ -253,6 +253,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [jvSubmitting, setJvSubmitting] = useState(false);
   const [jvTerminationReason, setJvTerminationReason] = useState('');
   const [copiedJvOrderId, setCopiedJvOrderId] = useState(false);
+  const [selectedFinishedStockOrder, setSelectedFinishedStockOrder] = useState<OrderRecord | null>(null);
+  const [finishedJvNumberInput, setFinishedJvNumberInput] = useState('');
+  const [finishedJvError, setFinishedJvError] = useState('');
+  const [finishedJvSubmitting, setFinishedJvSubmitting] = useState(false);
 
   // Tab 4: Billing Submission State
   const [selectedOrderForBilling, setSelectedOrderForBilling] = useState<OrderRecord | null>(null);
@@ -458,6 +462,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     )
   );
 
+  const finishedStockChangePendingOrders = monthFilteredOrders.filter(o => !isOrderCancelled(o) && o.finishedStockChangeRequest?.status === 'PENDING');
+
   const billingPendingOrders = monthFilteredOrders.filter(o => {
     if (isOrderCancelled(o)) return false;
     // 1. Must not be already billed or have an invoice number
@@ -526,7 +532,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const stageTabs: PipelineStageTabItem[] = [
     { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length },
     { id: 'order_pi', label: '2. Order PI Pending', count: orderPiPendingOrders.length },
-    { id: 'stock_jv', label: '3. Stock Journal Pending', count: stockJvPendingOrders.length },
+    { id: 'stock_jv', label: '3. Stock Journal Pending', count: stockJvPendingOrders.length + finishedStockChangePendingOrders.length },
     { id: 'billing', label: '4. Billing Pending', count: billingPendingOrders.length },
     { id: 'pi_revisions', label: '5. PI Revision History', count: ordersWithRevisions.length + doneInquiryPis.length },
     { id: 'jv_history', label: '6. Stock Journal History', count: jvHistoryList.length },
@@ -539,7 +545,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     { id: 'factory_running', label: 'Factory Running Orders (Read-Only)', icon: Package, badge: factoryRunningOrders.length || undefined },
     { id: 'inquiry_pi', label: 'Inquiry PI Pending', icon: FileText, badge: pendingInquiryPis.length || undefined },
     { id: 'order_pi', label: 'Order PI Pending', icon: Receipt, badge: orderPiPendingOrders.length || undefined },
-    { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: stockJvPendingOrders.length || undefined },
+    { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: (stockJvPendingOrders.length + finishedStockChangePendingOrders.length) || undefined },
     { id: 'billing', label: 'Billing Pending', icon: DollarSign, badge: billingPendingOrders.length || undefined },
     { id: 'pi_revisions', label: 'PI Revision Chains', icon: Layers, badge: ordersWithRevisions.length || undefined },
     { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: jvHistoryList.length || undefined },
@@ -1212,11 +1218,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <h2 className="font-bold text-sm text-slate-900">Inventory Stock Journal (JV) Consumption Queue</h2>
                 </div>
                 <span className="px-2.5 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold">
-                  {stockJvPendingOrders.length} Postings Pending
+                  {stockJvPendingOrders.length + finishedStockChangePendingOrders.length} Postings Pending
                 </span>
               </div>
 
-              {stockJvPendingOrders.length === 0 ? (
+              {stockJvPendingOrders.length === 0 && finishedStockChangePendingOrders.length === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                   All material issuances have been posted to the permanent Stock Journal History.
@@ -1272,6 +1278,22 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       );
                     })}
                 </div>
+              )}
+
+              {finishedStockChangePendingOrders.length > 0 && (
+                <section className="space-y-3 border-t-2 border-amber-300 pt-4" aria-label="Finished stock change journal queue">
+                  <h3 className="text-sm font-black text-amber-950">Finished Stock Change JVs ({finishedStockChangePendingOrders.length} Pending)</h3>
+                  {finishedStockChangePendingOrders.filter(order => matchesSearch(order.masterOrderId) || matchesSearch(order.customerShopName) || matchesSearch(order.customerName)).map(order => {
+                    const request = order.finishedStockChangeRequest!;
+                    return <article key={order.id} className="space-y-3 rounded-2xl border-2 border-amber-700 bg-amber-50 p-3 sm:p-4">
+                      <div className="flex flex-wrap items-center gap-2"><strong>#{order.masterOrderId || order.id}</strong><span>{order.customerShopName || order.customerName}</span><span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-black uppercase">Finished Stock Conversion</span></div>
+                      <p className="text-xs">Ready pieces requiring change: <strong>{request.readyStockQty} pcs</strong></p>
+                      <div className="rounded-xl border border-amber-300 bg-white p-3 text-xs text-amber-950"><strong className="mb-1 block uppercase">Production Manager instructions</strong><p className="whitespace-pre-wrap break-words">{request.notes}</p></div>
+                      <div className="space-y-1 text-xs">{(request.items || []).map((item, index) => <div key={item.id || index} className="flex justify-between gap-2"><span>{item.productName} ({item.modelNumber}{item.variant ? ' • ' + item.variant : ''})</span><strong>{item.quantity} pcs</strong></div>)}</div>
+                      <button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white">Verify & Post Finished Stock JV</button>
+                    </article>;
+                  })}
+                </section>
               )}
             </div>
           )}
