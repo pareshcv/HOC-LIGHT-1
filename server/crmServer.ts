@@ -7070,7 +7070,7 @@ export function createCrmRouter(
   const handleEditPreFactoryOrder = (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { items, customerShopName, factoryInstructions, piInstructions, notes, deliveryTimeline, emergencyProduction, updatedBy } = req.body;
+    const { items, customerId, customerShopName, factoryInstructions, piInstructions, notes, deliveryTimeline, emergencyProduction, updatedBy } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -7088,8 +7088,23 @@ export function createCrmRouter(
       return res.status(400).json({ error: 'This order has already been accepted/routed by the Factory and can no longer be edited.' });
     }
 
+    const selectedCustomer = customerId
+      ? (db.customers || []).find(customer => String(customer.id) === String(customerId))
+      : undefined;
+    if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
+    const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
-    applyOrderEditsAndAudit(order, { customerShopName, items }, updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+    applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+    if (selectedCustomer) {
+      order.customerId = selectedCustomer.id;
+      order.customerName = selectedCustomer.fullName || selectedCustomer.shopName || order.customerName;
+      order.customerShopName = selectedShopName || order.customerShopName;
+      order.shopName = selectedShopName || order.shopName;
+      order.customerMobile = selectedCustomer.mobile || order.customerMobile;
+      order.customerCity = selectedCustomer.city || order.customerCity;
+      order.city = selectedCustomer.city || order.city;
+      order.customerAddress = selectedCustomer.address || order.customerAddress;
+    }
 
     if (Array.isArray(items) && items.length > 0) {
       // Recalculate quantities based on active (non-rejected) items
@@ -11237,7 +11252,7 @@ export function createCrmRouter(
   router.put('/admin/orders/:id/modify-items', requireRoles('SALES_HEAD', 'SALES_REPRESENTATIVE'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { items, customerShopName, updatedBy } = req.body;
+    const { items, customerId, customerShopName, updatedBy } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -11266,8 +11281,23 @@ export function createCrmRouter(
     const editorName = updatedBy || (isRepEdit ? 'Sales Representative' : 'Super Admin');
     const editorRole = isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN';
 
+    const selectedCustomer = customerId
+      ? (db.customers || []).find(customer => String(customer.id) === String(customerId))
+      : undefined;
+    if (customerId && !selectedCustomer) return res.status(400).json({ error: 'Selected customer was not found.' });
+    const selectedShopName = selectedCustomer ? String(selectedCustomer.shopName || selectedCustomer.fullName || '').trim() : customerShopName;
     const previousItemSnapshot = JSON.stringify(order.items || []);
-    applyOrderEditsAndAudit(order, { customerShopName, items }, editorName, editorRole);
+    applyOrderEditsAndAudit(order, { customerShopName: selectedShopName, items }, editorName, editorRole);
+    if (selectedCustomer) {
+      order.customerId = selectedCustomer.id;
+      order.customerName = selectedCustomer.fullName || selectedCustomer.shopName || order.customerName;
+      order.customerShopName = selectedShopName || order.customerShopName;
+      order.shopName = selectedShopName || order.shopName;
+      order.customerMobile = selectedCustomer.mobile || order.customerMobile;
+      order.customerCity = selectedCustomer.city || order.customerCity;
+      order.city = selectedCustomer.city || order.city;
+      order.customerAddress = selectedCustomer.address || order.customerAddress;
+    }
 
     if (Array.isArray(items)) {
       // Recalculate quantities based on active (non-rejected) items
