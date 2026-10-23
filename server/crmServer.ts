@@ -7119,6 +7119,9 @@ export function createCrmRouter(
 
     recommendPiReviewAfterChange(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
     logAudit(db, updatedBy || 'Sales Rep', 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
+    appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+    appendWorkflowInstruction(order, piInstructions, 'ORDER_PI', 'Order PI instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
+    appendWorkflowInstruction(order, notes, 'ORDER_EDIT', 'Order edit instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
     saveDatabase(db);
 
     return res.json({ success: true, order });
