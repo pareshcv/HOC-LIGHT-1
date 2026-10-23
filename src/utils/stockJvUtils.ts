@@ -10,13 +10,19 @@ export function stockJvItems(order: any) {
     issuedQuantity: order.materialIssuedQty ?? order.producedQty ?? 0,
     isRejected: order.isRejected || order.status === 'rejected'
   }];
+  const readyStockBypass = Number(order.toManufactureQty) === 0 && Number(order.readyStockQty) > 0;
   return source.map((item: any, index: number) => {
     const rejected = Boolean(item.isRejected || item.rejected || item.status === 'rejected');
     const ordered = Number(item.quantity) || 0;
-    // Do not turn a material request, order quantity or billing total into issued stock.
-    const issued = rejected ? 0 : Number(item.issuedQuantity ?? item.actualIssuedQty ?? item.producedQuantity ?? (
-      source.length === 1 ? order.materialIssuedQty ?? order.producedQty ?? 0 : 0
-    ));
+    // A zero-manufacturing order went straight to QC from finished ready stock.
+    // Its top-level deliverable quantity is not material issued to the factory.
+    // Explicit saved issue quantities still take precedence if present.
+    const explicitIssue = item.issuedQuantity ?? item.actualIssuedQty;
+    const legacyProducedIssue = !readyStockBypass ? item.producedQuantity : 0;
+    const orderIssueFallback = source.length === 1 && !readyStockBypass
+      ? order.materialIssuedQty ?? order.producedQty ?? 0
+      : 0;
+    const issued = rejected ? 0 : Number(explicitIssue ?? legacyProducedIssue ?? orderIssueFallback);
     return {
       id: String(item.id || `item-${index}`), modelNumber: item.modelNumber || 'Item',
       productName: item.productName || item.name || item.modelNumber || 'Component',

@@ -879,7 +879,7 @@ export interface OrderRecord {
   shopLogoUrl?: string;
   customerPhotoUrl?: string;
   priorityStatus?: 'NORMAL' | 'PRIORITY' | 'URGENT' | 'DELAYED';
-  materialStatus?: 'PENDING' | 'REQUESTED' | 'PARTIALLY_ISSUED' | 'PARTIAL_ISSUED' | 'ISSUED' | 'FULL_ISSUED' | 'SHORTAGE';
+  materialStatus?: 'PENDING' | 'REQUESTED' | 'PARTIALLY_ISSUED' | 'PARTIAL_ISSUED' | 'ISSUED' | 'FULL_ISSUED' | 'SHORTAGE' | 'NOT_APPLICABLE';
 
   // Multi-Division Factory Workflow Fields
   factoryDivision?: 'RAW_MATERIAL' | 'PRODUCTION_LINE';
@@ -1010,7 +1010,10 @@ export interface MaterialRequest {
   availableQuantity: number;
   issuedQuantity: number;
   balanceQuantity: number;
-  status: 'PENDING' | 'PARTIALLY_ISSUED' | 'PARTIAL_ISSUED' | 'ISSUED' | 'FULL_ISSUED' | 'SHORTAGE';
+  status: 'PENDING' | 'PARTIALLY_ISSUED' | 'PARTIAL_ISSUED' | 'ISSUED' | 'FULL_ISSUED' | 'SHORTAGE' | 'NOT_APPLICABLE';
+  resolutionReason?: string;
+  resolvedBy?: string;
+  resolvedAt?: string;
   requesterId: string;
   requesterName: string;
   issuedBy?: string;
@@ -1036,6 +1039,9 @@ export interface StockGeneralItem {
   date?: string;
   createdAt?: string;
   productModel?: string;
+  terminationReason?: string;
+  terminatedBy?: string;
+  terminatedAt?: string;
 }
 
 export type MemberRole = 

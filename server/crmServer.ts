@@ -7274,15 +7274,33 @@ export function createCrmRouter(
       order.orderSource = 'PRODUCTION';
       order.factoryStage = 'qc_inspection';
       order.productionStatus = 'STARTED';
-      order.materialStatus = 'FULL_ISSUED';
-      order.materialIssuedQty = delivQty;
-      (order as any).materialIssuedBy = 'Auto-Bypassed (100% Ready Stock Available)';
-      (order as any).materialAcceptedByFactory = true;
-      (order as any).materialAcceptedAt = new Date().toISOString();
-      (order as any).storeCompleted = true;
-      // Ensure zero material requests are submitted to Store Keeper
-      if (db.materialRequests) {
-        db.materialRequests = db.materialRequests.filter(m => m.masterOrderId !== (order.masterOrderId || order.id));
+      // Ready stock goes directly to QC and never represents material issued from Store.
+      order.materialStatus = 'NOT_APPLICABLE';
+      order.materialIssuedQty = 0;
+      order.stockJournalStatus = 'NOT_APPLICABLE';
+      order.stockJournalQuantity = 0;
+      (order as any).materialIssuedBy = undefined;
+      (order as any).materialAcceptedByFactory = undefined;
+      (order as any).materialAcceptedAt = undefined;
+      (order as any).storeCompleted = false;
+      // Keep any mistaken legacy Stock General queue row for audit, but remove it from pending work.
+      const readyOrderKey = order.masterOrderId || order.id;
+      for (const stockEntry of (db.stockGeneral || []).filter((entry: any) =>
+        entry.masterOrderId === readyOrderKey && String(entry.status || '').toUpperCase() === 'PENDING'
+      )) {
+        stockEntry.status = 'NOT_APPLICABLE';
+        stockEntry.terminationReason = '100% ready stock; no material was issued.';
+        stockEntry.terminatedBy = updatedBy || 'Production Supervisor';
+        stockEntry.terminatedAt = new Date().toISOString();
+      }
+      // Preserve mistaken request records for audit, while removing them from active Store Keeper work.
+      for (const request of (db.materialRequests || []).filter((entry: any) =>
+        entry.masterOrderId === readyOrderKey && ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED'].includes(String(entry.status || '').toUpperCase())
+      )) {
+        request.status = 'NOT_APPLICABLE';
+        request.resolutionReason = '100% ready stock; no material required.';
+        request.resolvedBy = updatedBy || 'Production Supervisor';
+        request.resolvedAt = new Date().toISOString();
       }
       logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'ADMIN_ACTION', `Order #${order.masterOrderId || order.id} has 0 to manufacture (${rQty} units in ready stock). Bypassed SKD/Store and routed directly to QC inspection.`, getClientIp(req));
     } else {
@@ -8365,6 +8383,9 @@ export function createCrmRouter(
     if (isTerminalCancelledOrder(order)) {
       return res.status(409).json({ error: 'Cancelled orders cannot post stock journals.' });
     }
+    if (String(order.stockJournalStatus || '').toUpperCase() === 'NOT_APPLICABLE') {
+      return res.status(409).json({ error: 'This order has no material issue to journal.' });
+    }
 
     const posted = (db.stockJvRecords || []).find(r => (r.orderId === order.id || r.masterOrderId === (order.masterOrderId || order.id)) && r.postedBy !== 'Store Keeper Pending');
     if (posted || order.stockJournalStatus === 'POSTED') return res.status(409).json({ error: 'Stock JV is already posted. Historical ledger rows are retained.' });
@@ -8436,6 +8457,79 @@ export function createCrmRouter(
       jvRecord,
       message: `Stock Journal JV #${jvRef} posted successfully!`
     });
+  });
+
+  // Close an erroneous pending Stock Journal when the full order was already fulfilled from ready stock.
+  router.post('/accounting/stock-jv/:id/not-required', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { reason, updatedBy } = req.body || {};
+    const cleanReason = String(reason || '').trim();
+    if (cleanReason.length < 5 || cleanReason.length > 500) {
+      return res.status(400).json({ error: 'Enter a reason between 5 and 500 characters.' });
+    }
+
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+
+    const orderKey = order.masterOrderId || order.id;
+    const hasPostedJournal = (db.stockJvRecords || []).some(r =>
+      (r.orderId === order.id || r.masterOrderId === orderKey) && r.postedBy !== 'Store Keeper Pending'
+    ) || String(order.stockJournalStatus || '').toUpperCase() === 'POSTED';
+    if (hasPostedJournal) {
+      return res.status(409).json({ error: 'A posted Stock Journal is historical and cannot be terminated here.' });
+    }
+
+    const readyQty = Number(order.readyStockQty) || 0;
+    const manufactureQty = Number(order.toManufactureQty);
+    const actualItemIssue = (order.items || []).reduce((sum: number, item: any) =>
+      sum + Math.max(0, Number(item.actualIssuedQty) || 0, Number(item.issuedQuantity) || 0), 0
+    );
+    const issueAudit = (order.orderAuditTrail || (order as any).auditLog || (order as any).auditTrail || []).some((entry: any) => {
+      const data = entry.metadata || entry.data || {};
+      const kind = String(entry.stage || entry.eventType || entry.action || entry.type || '').toUpperCase();
+      const recordedQty = Math.max(0, Number(data.actualIssued) || 0, Number(data.issuedQuantity) || 0, Number(data.quantity) || 0);
+      return ['STORE_MATERIAL_ISSUED', 'MATERIAL_FORWARDED'].includes(kind) && recordedQty > 0;
+    });
+    const existingIssuePhotos = Boolean(order.materialIssuedPhoto || order.materialPhotoUrls?.length || order.materialIssuedPhotos?.length);
+
+    // Legacy 100%-ready records may falsely put ready units in materialIssuedQty.
+    // Only allow termination when the actual item and issue audit evidence is zero.
+    if (!(Number.isFinite(manufactureQty) && manufactureQty === 0 && readyQty > 0) ||
+        actualItemIssue > 0 || issueAudit || existingIssuePhotos) {
+      return res.status(409).json({ error: 'Termination is allowed only for a full-ready-stock order with no evidence of material issuance.' });
+    }
+
+    const now = new Date().toISOString();
+    order.materialStatus = 'NOT_APPLICABLE';
+    order.materialIssuedQty = 0;
+    order.stockJournalStatus = 'NOT_APPLICABLE';
+    order.stockJournalQuantity = 0;
+    (order as any).stockJournalTermination = { reason: cleanReason, by: updatedBy || 'Accounting', at: now };
+
+    // Keep the record for audit/history, but take the erroneous pending row out of the work queue.
+    for (const entry of (db.stockGeneral || []).filter((row: any) => row.masterOrderId === orderKey && String(row.status || '').toUpperCase() === 'PENDING')) {
+      entry.status = 'NOT_APPLICABLE';
+      entry.terminationReason = cleanReason;
+      entry.terminatedBy = updatedBy || 'Accounting';
+      entry.terminatedAt = now;
+    }
+
+    appendOrderAudit(
+      order,
+      'STOCK_JV_NOT_REQUIRED',
+      'Stock Journal marked not required',
+      `Pending Stock Journal closed because the order was fulfilled from ready stock. Reason: ${cleanReason}`,
+      updatedBy || 'Accounting',
+      'ACCOUNTING',
+      { reason: cleanReason, readyStockQty: readyQty, materialIssuedQty: 0, status: 'NOT_APPLICABLE' }
+    );
+    logAudit(db, updatedBy || 'Accounting', 'accounting', 'STAGE_UPDATE',
+      `Stock Journal pending entry marked not required for Order #${orderKey}: ${cleanReason}`,
+      getClientIp(req)
+    );
+    saveDatabase(db);
+    return res.json({ success: true, order, message: 'Pending Stock Journal marked not required.' });
   });
 
   // Accounting Stock Journal (JV) History

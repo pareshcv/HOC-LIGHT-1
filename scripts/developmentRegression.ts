@@ -126,6 +126,9 @@ export const developmentTests = [
     assert.equal(verifiedStockJvItems(legacy, [{ id: 'order-legacy-item-1', checked: true }])[0].quantity, 4);
     const readyStock = { id: 'ready', items: [{ quantity: 100, readyStockQty: 100, issuedQuantity: 0 }, { quantity: 1, issuedQuantity: 1 }] };
     assert.equal(verifiedStockJvItems(readyStock).reduce((sum, row) => sum + (row.checked ? row.issuedQuantity : 0), 0), 1);
+    const legacyFullReady = { id: 'ready-legacy', readyStockQty: 6, toManufactureQty: 0, materialIssuedQty: 6, items: [{ quantity: 6, readyStockQty: 6, producedQuantity: 6, issuedQuantity: 0 }] };
+    assert.equal(stockJvItems(legacyFullReady)[0].actualIssuedQty, 0);
+    assert.throws(() => verifiedStockJvItems(legacyFullReady));
     for (const value of ['9876543210', '+91 98765 43210', '91 (98765) 43210']) assert(isPhoneLikeModel(value));
     for (const value of ['HOC-213', '213', '101', '']) assert(!isPhoneLikeModel(value));
   }},
@@ -194,7 +197,9 @@ export const developmentTests = [
       customers: [{ id: 'dev-customer', shopName: 'Dealer A', fullName: 'Person A', assignedSalesRepId: 'dev-a', createdAt: '2020-01-01', passwordHash: 'secret', plainPassword: 'secret' }],
       orders: [
         { id: 'dev-order-a', salesRepId: 'dev-a', customerId: 'dev-customer', createdAt: '2026-10-01', orderStatus: 'pending', factoryDivision: 'PRODUCTION_LINE', items: [{ id: 'dev-item', modelNumber: 'LED', quantity: 2, quotedPrice: 99, issuedQuantity: 2 }], currentApprovedPi: pi, piRevisions: [pi, { id: 'draft', revisionNumber: 2 }], stockJournalStatus: 'PENDING' },
-        { id: 'dev-order-b', salesRepId: 'dev-b', createdAt: '2026-10-01', items: [], invoiceAmount: 123, orderAuditTrail: [{ metadata: { invoiceAmount: 123 } }] }
+        { id: 'dev-order-b', salesRepId: 'dev-b', createdAt: '2026-10-01', items: [], invoiceAmount: 123, orderAuditTrail: [{ metadata: { invoiceAmount: 123 } }] },
+        { id: 'dev-ready-production', createdAt: '2026-10-01', readyStockQty: 6, toManufactureQty: 6, items: [{ id: 'ready-production-item', modelNumber: 'LED', quantity: 6 }] },
+        { id: 'dev-ready-legacy', createdAt: '2026-10-01', readyStockQty: 6, toManufactureQty: 0, materialStatus: 'FULL_ISSUED', materialIssuedQty: 6, stockJournalStatus: 'PENDING', items: [{ id: 'ready-legacy-item', modelNumber: 'LED', quantity: 6, readyStockQty: 6, issuedQuantity: 0 }] }
       ],
       crmCalls: [{ id: 'call-a', userId: 'dev-a' }, { id: 'call-b', userId: 'dev-b' }],
       crmVisits: [{ id: 'visit-a', userId: 'dev-a' }, { id: 'visit-b', userId: 'dev-b' }],
@@ -202,7 +207,10 @@ export const developmentTests = [
       crmOpportunities: [{ id: 'opp-b', userId: 'dev-b', stage: 'New' }],
       crmFollowUps: [{ id: 'follow-a', userId: 'dev-a', dueDate: '2026-10-20', status: 'Pending' }, { id: 'follow-b', userId: 'dev-b', dueDate: '2026-10-20', status: 'Pending' }],
       notifications: [{ id: 'notif-b', recipientId: 'dev-b', recipientRole: 'SALES_REPRESENTATIVE', masterOrderId: 'dev-order-a', readBy: [] }],
-      enquiries: [], auditLogs: [], stockJvRecords: [], orderRequests: [], approvalRequests: []
+      enquiries: [], auditLogs: [], stockJvRecords: [], stockGeneral: [
+        { id: 'sg-ready-legacy', masterOrderId: 'dev-ready-legacy', status: 'PENDING', quantity: 6 },
+        { id: 'sg-ready-production', masterOrderId: 'dev-ready-production', status: 'PENDING', quantity: 6 }
+      ], orderRequests: [], approvalRequests: []
     };
     let saves = 0;
     const app = express(); app.use(express.json()); app.use('/api', createCrmRouter(() => db, () => { saves++; }));
@@ -240,6 +248,28 @@ export const developmentTests = [
       assert.equal((await request('a', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-DEV' })).status, 403);
       assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-INVALID', totalQuantity: 999 })).status, 400);
       assert.equal(db.stockJvRecords.length, 0);
+
+      const readyCheck = await request('factory', '/orders/dev-ready-production/production-stock-check', 'POST', {
+        readyStockQty: 6, manufacturingQty: 0, itemStockSplits: [{
+          id: 'ready-production-item', itemIndex: 0, modelNumber: 'LED', orderedQty: 6,
+          readyStockQty: 6, toManufactureQty: 0, isRejected: false
+        }], updatedBy: 'Production Supervisor'
+      });
+      assert.equal(readyCheck.status, 200);
+      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-production').factoryStage, 'qc_inspection');
+      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-production').materialStatus, 'NOT_APPLICABLE');
+      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-production').materialIssuedQty, 0);
+      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-production').stockJournalStatus, 'NOT_APPLICABLE');
+      assert.equal(db.stockGeneral.find((x: any) => x.masterOrderId === 'dev-ready-production').status, 'NOT_APPLICABLE');
+
+      assert.equal((await request('a', '/accounting/stock-jv/dev-ready-legacy/not-required', 'POST', { reason: 'Mistaken 100 percent ready stock row' })).status, 403);
+      assert.equal((await request('accounting', '/accounting/stock-jv/dev-ready-legacy/not-required', 'POST', { reason: 'bad' })).status, 400);
+      assert.equal((await request('accounting', '/accounting/stock-jv/dev-ready-legacy/not-required', 'POST', { reason: 'Mistaken 100 percent ready stock row', updatedBy: 'Full Accounting Staff Name' })).status, 200);
+      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-legacy').stockJournalStatus, 'NOT_APPLICABLE');
+      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-legacy').materialIssuedQty, 0);
+      assert.equal(db.stockGeneral.find((x: any) => x.masterOrderId === 'dev-ready-legacy').status, 'NOT_APPLICABLE');
+      assert.equal(db.stockGeneral[0].terminationReason, 'Mistaken 100 percent ready stock row');
+      assert.equal(db.orders.find((o: any) => o.id === 'dev-ready-legacy').orderAuditTrail.some((e: any) => e.stage === 'STOCK_JV_NOT_REQUIRED'), true);
       for (const items of [
         [{ id: 'dev-item', checked: true, actualIssuedQty: 999 }],
         [{ id: 'FAKE', modelNumber: 'FAKE-MODEL', quantity: 999, checked: true }],

@@ -393,9 +393,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
+    <div className="h-dvh min-h-0 overflow-hidden bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
       {/* Top Sticky Navigation Bar - Strictly 3 Structured Rows */}
-      <header className="sticky top-0 z-[60] self-start w-full shrink-0 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 py-2 sm:px-6 shadow-2xs">
+      <header className="relative z-[60] w-full shrink-0 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 py-2 sm:px-6 shadow-2xs">
         <div className="flex flex-col gap-2 w-full">
           
           {/* MOBILE ONLY NAVIGATION (Strictly 3 Structured Rows - Unchanged) */}
@@ -815,7 +815,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
       </header>
 
       {/* Main Body */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-1.5 py-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-7xl w-full mx-auto px-1.5 py-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         
         {/* HOLD ALERT BANNER */}
         {order.isHold && !isCancelled && (
