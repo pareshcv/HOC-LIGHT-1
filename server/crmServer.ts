@@ -929,7 +929,7 @@ export function appendWorkflowInstruction(
   });
 }
 
-function appendOrderAudit(
+export function appendOrderAudit(
   order: OrderRecord,
   stage: string,
   title: string,
