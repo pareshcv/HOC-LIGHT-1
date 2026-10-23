@@ -6314,7 +6314,9 @@ export function createCrmRouter(
       });
       return res.json(sanitized);
     }
-    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole) ? filtered.map(sanitizeCustomerOrderNestedFinancials) : filtered);
+    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+      ? filtered.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, { includeInstructionHistory: true }))
+      : filtered);
   });
 
   router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
@@ -6461,7 +6463,11 @@ export function createCrmRouter(
 
       return res.json({
         totalMatches: allOrders.length,
-        orders: ['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole) ? allOrders : allOrders.map(sanitizeCustomerOrderNestedFinancials)
+        orders: ['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole)
+          ? allOrders
+          : allOrders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
+              includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
+            }))
       });
     } catch (error: any) {
       console.error('[API Error] /orders/universal-search failed:', error);
@@ -6518,7 +6524,9 @@ export function createCrmRouter(
       }
     }
 
-    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole) ? sanitizeCustomerOrderNestedFinancials(order) : order);
+    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+      ? sanitizeCustomerOrderNestedFinancials(order, { includeInstructionHistory: true })
+      : order);
   });
 
   // Update Order Status
