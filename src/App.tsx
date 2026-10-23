@@ -162,7 +162,9 @@ function CatalogueAppContent() {
       }
 
       if (hash.startsWith('order-detail/')) {
-        const oid = hash.replace('order-detail/', '');
+        const rawOrderId = hash.replace('order-detail/', '');
+        let oid = rawOrderId;
+        try { oid = decodeURIComponent(rawOrderId); } catch { /* Preserve legacy malformed hashes. */ }
         setActiveOrderId(oid);
         setCurrentView('order-detail');
       } else if (hash.startsWith('product/')) {
@@ -953,3 +955,4 @@ export default function App() {
     </CatalogueProvider>
   );
 }
+

@@ -1,3 +1,4 @@
+import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
 import React, { useState, useEffect } from 'react';
 import { Customer, SalesRepresentative, EnquiryRecord, OrderRecord, AuditLogRecord, CrmStats } from '../../types';
 import { getAlternatingOrderCardClass, isOrderCancelled } from '../../utils/universalOrderItemUtils';
@@ -47,6 +48,8 @@ import { UserAvatar } from '../common/UserAvatar';
 
 export const CrmManagementTab: React.FC = () => {
   const [stats, setStats] = useState<CrmStats | null>(null);
+  const [salesHeads, setSalesHeads] = useState<any[]>([]);
+  const [teamAssignmentMessage, setTeamAssignmentMessage] = useState('');
   const [salesReps, setSalesReps] = useState<SalesRepresentative[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>([]);
@@ -540,13 +543,14 @@ export const CrmManagementTab: React.FC = () => {
         return null;
       };
 
-      const [statsRes, repsRes, custRes, inqRes, ordRes, auditRes] = await Promise.all([
+      const [statsRes, repsRes, custRes, inqRes, ordRes, auditRes, membersRes] = await Promise.all([
         fetch('/api/crm/stats').catch(() => null),
         fetch('/api/sales-reps?all=true').catch(() => null),
         fetch('/api/customers').catch(() => null),
         fetch('/api/crm/enquiries').catch(() => null),
         fetch('/api/orders').catch(() => null),
-        fetch('/api/crm/audit-logs').catch(() => null)
+        fetch('/api/crm/audit-logs').catch(() => null),
+        fetch('/api/members').catch(() => null)
       ]);
 
       if (statsRes) {
@@ -569,6 +573,7 @@ export const CrmManagementTab: React.FC = () => {
         const data = await safeJson(ordRes);
         if (data) setOrders(data);
       }
+      if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
       if (auditRes) {
         const data = await safeJson(auditRes);
         if (data) setAuditLogs(data);
@@ -674,6 +679,15 @@ export const CrmManagementTab: React.FC = () => {
     } catch {
       alert('Network error saving sales representative');
     }
+  };
+
+  const handleAssignSalesHead = async (repId: string, salesHeadId: string) => {
+    try {
+      const response = await fetch('/api/crm/team-assignment', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repId, salesHeadId }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Team assignment failed.');
+      setTeamAssignmentMessage('Team assignment saved.'); void loadAllCrmData();
+    } catch (error: any) { setTeamAssignmentMessage(error.message); }
   };
 
   const handleDeleteRep = async (id: string) => {
@@ -1010,6 +1024,12 @@ export const CrmManagementTab: React.FC = () => {
               <span>Create New Representative</span>
             </button>
           </div>
+
+          <details className="rounded-xl border border-slate-200 bg-white p-3 text-xs"><summary className="cursor-pointer font-bold">Sales Head team assignments</summary>
+            <p className="my-2 text-slate-500">Assign representatives to an active Sales Head. Unassigned representatives are visible only within their own scope and to administrators.</p>
+            {teamAssignmentMessage && <p role="status" className="mb-2 font-semibold">{teamAssignmentMessage}</p>}
+            <div className="grid gap-2 sm:grid-cols-2">{salesReps.map(rep => <label key={rep.id} className="flex items-center justify-between gap-2 rounded border border-slate-200 p-2"><span>{rep.name}</span><select aria-label={`Sales Head for ${rep.name}`} value={rep.salesHeadId || ''} onChange={e => void handleAssignSalesHead(rep.id, e.target.value)} className="max-w-48 rounded border border-slate-300 p-1"><option value="">Unassigned</option>{salesHeads.map(head => <option key={head.id} value={head.id}>{head.name}</option>)}</select></label>)}</div>
+          </details>
 
           <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
             <table className="w-full text-left text-xs min-w-[1320px]">
@@ -3311,100 +3331,17 @@ export const CrmManagementTab: React.FC = () => {
             </div>
 
             {/* Matrix Table */}
-            <div className="overflow-x-auto rounded-xl border border-slate-200 shadow-2xs">
-              <table className="w-full min-w-[700px] text-left text-xs border-collapse">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-800 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
-                    <th className="py-2.5 px-3 w-10 text-center">#</th>
-                    <th className="py-2.5 px-3">Item Specification / Product</th>
-                    <th className="py-2.5 px-3">Supply Type</th>
-                    <th className="py-2.5 px-3">Variant / Specs</th>
-                    <th className="py-2.5 px-3 text-right">Quantity</th>
-                    <th className="py-2.5 px-3 text-right bg-indigo-50/70 text-indigo-950 font-black">Quoted Price</th>
-                    <th className="py-2.5 px-3 text-center">Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 font-medium">
-                  {(() => {
-                    const items = (selectedInquiryForMatrix.inquiryItems && selectedInquiryForMatrix.inquiryItems.length > 0)
-                      ? selectedInquiryForMatrix.inquiryItems
-                      : [{
-                          id: 'item-1',
-                          modelNumber: selectedInquiryForMatrix.modelNumber || selectedInquiryForMatrix.productModel || 'Standard',
-                          productName: selectedInquiryForMatrix.productName || 'Factory Fitting',
-                          variant: selectedInquiryForMatrix.selectedVariant || (selectedInquiryForMatrix as any).variant || 'Standard',
-                          quantity: selectedInquiryForMatrix.quantity || 1,
-                          unit: (selectedInquiryForMatrix as any).unit || 'PCS',
-                          itemType: (selectedInquiryForMatrix as any).itemType || 'Finish',
-                          quotedPrice: (selectedInquiryForMatrix as any).quotedPrice,
-                          status: 'active'
-                        }];
-
-                    const totalActiveQty = items.reduce((acc, it: any) => acc + (it.status === 'rejected' || it.rejected ? 0 : (Number(it.quantity) || 0)), 0);
-
-                    return (
-                      <>
-                        {items.map((it: any, idx: number) => {
-                          const isRej = Boolean(it.status === 'rejected' || it.rejected);
-                          const specs = [it.wattage, it.shape, it.bodyColor, it.reflectorColor, it.cct, it.driverType].filter(Boolean).join(' · ');
-                          return (
-                            <tr key={it.id || idx} className={`hover:bg-slate-50 ${isRej ? 'bg-rose-50/60 line-through text-slate-400' : 'text-slate-800'}`}>
-                              <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-400">#{idx + 1}</td>
-                              <td className="py-2.5 px-3">
-                                <div className="font-bold text-slate-900">{it.productName || 'Factory Item'}</div>
-                                <div className="text-[11px] font-mono text-slate-500">Model: {it.modelNumber || 'HOC-CUSTOM'}</div>
-                              </td>
-                              <td className="py-2.5 px-3">
-                                <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-                                  it.supplyType === 'SKD' || it.itemType === 'SKD'
-                                    ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                                    : it.supplyType === 'Housing' || it.itemType === 'Housing'
-                                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                                    : 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                }`}>
-                                  {it.supplyType || it.itemType || 'Finish'}
-                                </span>
-                              </td>
-                              <td className="py-2.5 px-3">
-                                <div className="text-xs text-slate-700">{it.variant || it.description || 'Standard'}</div>
-                                {specs && <div className="text-[10px] text-slate-500 mt-0.5">{specs}</div>}
-                              </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900">
-                                {Number(it.quantity) || 0} {it.unit || 'PCS'}
-                              </td>
-                              <td className="py-2.5 px-3 text-right font-mono font-bold text-indigo-700 bg-indigo-50/40">
-                                {it.quotedPrice ? `₹${it.quotedPrice}` : '—'}
-                              </td>
-                              <td className="py-2.5 px-3 text-center">
-                                {isRej ? (
-                                  <span className="px-2 py-0.5 text-[9px] font-bold rounded bg-rose-100 text-rose-700">REJECTED</span>
-                                ) : (
-                                  <span className="px-2 py-0.5 text-[9px] font-bold rounded bg-emerald-100 text-emerald-700">ACTIVE</span>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                        <tr className="bg-slate-50 font-bold border-t-2 border-slate-200">
-                          <td colSpan={4} className="py-2.5 px-3 text-right text-xs uppercase tracking-wide text-slate-600">
-                            Total Deliverable Active Quantity:
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-sm font-black text-slate-950">
-                            {totalActiveQty} Units
-                          </td>
-                          <td colSpan={2} className="py-2.5 px-3 text-xs text-slate-400 italic">
-                            (Prices are accounting reference quotes only)
-                          </td>
-                        </tr>
-                      </>
-                    );
-                  })()}
-                </tbody>
-              </table>
-            </div>
+            <EnquiryItemTable items={selectedInquiryForMatrix.inquiryItems?.length ? selectedInquiryForMatrix.inquiryItems : [{
+              modelNumber: selectedInquiryForMatrix.modelNumber || selectedInquiryForMatrix.productModel,
+              productName: selectedInquiryForMatrix.productName,
+              variant: selectedInquiryForMatrix.selectedVariant,
+              quantity: selectedInquiryForMatrix.quantity ?? 1,
+              quotedPrice: (selectedInquiryForMatrix as any).quotedPrice
+            }]} />
           </div>
         </div>
       )}
     </div>
   );
 };
+

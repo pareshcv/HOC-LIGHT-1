@@ -1,3 +1,4 @@
+import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
@@ -3622,6 +3623,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                               {isPiNeedsVerification && latestRevision && (
                                 <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl space-y-2 text-xs">
+                                  <PiLinePriceTable revision={latestRevision} />
                                   <div className="flex items-center justify-between flex-wrap gap-2">
                                     <div className="flex items-center gap-1.5 font-bold text-blue-900">
                                       <FileText className="w-4 h-4 text-blue-600" />
@@ -4863,3 +4865,4 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     </div>
   );
 };
+

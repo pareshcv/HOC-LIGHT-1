@@ -615,6 +615,7 @@ export interface AdminUser {
 }
 
 export interface SalesRepresentative {
+  salesHeadId?: string;
   id: string;
   name: string;
   employeeId: string;
@@ -846,6 +847,7 @@ export interface OrderRecord {
   isModifiedByAdmin?: boolean;
   isModifiedBySalesRep?: boolean;
   modifiedAt?: string;
+  billingHistory?: { invoiceNumber: string; invoiceAmount: number; invoicePdfUrl?: string; approvedPiReference: any; recordedAt: string; actorId?: string }[];
   invoiceAmount?: number;
   finalInvoiceAmount?: number;
   billedAmount?: number;
@@ -941,6 +943,7 @@ export interface OrderAuditTrailItem {
 }
 
 export interface StockJvRecord {
+  approvedPiReference?: { id: string; revisionNumber: number; piFileUrl: string; verifiedAt?: string; linePrices?: PiLinePrice[] } | null;
   id: string;
   jvNumber: string;
   orderId: string;
@@ -1049,7 +1052,16 @@ export interface MemberUser {
   lastLogin?: string;
 }
 
+export interface PiLinePrice {
+  itemId: string;
+  specification: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+}
+
 export interface PIRevision {
+  linePrices?: PiLinePrice[];
   id: string;
   revisionNumber: number;
   piFileUrl: string;
@@ -1233,4 +1245,5 @@ export interface ComprehensiveCompatibilityLogic {
   wattageCctRules: WattageCctRule[];
   cctDriverRules: CctDriverRule[];
 }
+
 

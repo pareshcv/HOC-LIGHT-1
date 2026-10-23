@@ -1,3 +1,4 @@
+import { EnquiryItemTable } from '../../components/dashboard/EnquiryItemTable';
 import React, { useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { EnquiryRecord } from '../../types';
@@ -244,28 +245,7 @@ export const AdminEnquiriesPage: React.FC = () => {
                 )}
 
                 {enq.inquiryItems && enq.inquiryItems.length > 0 ? (
-                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100 mt-1 space-y-1 text-xs max-h-40 overflow-y-auto touch-pan-y overscroll-contain">
-                    <span className="font-bold text-slate-700 block text-[11px] sticky top-0 bg-slate-50 py-0.5">Requested Items ({enq.inquiryItems.length}):</span>
-                    {enq.inquiryItems.map((it: any, i: number) => (
-                      <div key={i} className={`flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1 py-1 border-b border-slate-200/50 last:border-0 ${it.status === 'rejected' ? 'line-through text-slate-400' : 'text-slate-800'}`}>
-                        <div className="min-w-0 flex-1 break-words">
-                          <span className="font-bold">{i + 1}. {it.modelNumber || it.name || 'Custom'}</span>
-                          {it.variant && <span className="text-slate-500 text-[11px] block sm:inline sm:ml-1">({it.variant})</span>}
-                          {it.specifications && <span className="text-slate-400 text-[10px] block break-words">{it.specifications}</span>}
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0 text-xs font-mono">
-                          {it.unitPrice !== undefined && (
-                            <span className="text-slate-600">₹{it.unitPrice} × {it.quantity || 1}</span>
-                          )}
-                          {it.totalPrice !== undefined ? (
-                            <span className="font-bold text-emerald-700">₹{it.totalPrice}</span>
-                          ) : (
-                            <span className="font-bold text-slate-700">Qty: {it.quantity || 1}</span>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <EnquiryItemTable items={enq.inquiryItems} />
                 ) : enq.message && (
                   <div className="text-xs text-slate-600 bg-slate-50 p-2 rounded-xl border border-slate-100 mt-1 leading-relaxed break-words">
                     "{enq.message.replace(/Please share commercial B2B quotation and availability\.?/gi, '').replace(/Thank you!?/gi, '').trim()}"
@@ -328,3 +308,4 @@ export const AdminEnquiriesPage: React.FC = () => {
     </div>
   );
 };
+
