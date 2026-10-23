@@ -7193,7 +7193,7 @@ export function createCrmRouter(
   router.post('/orders/:id/production-stock-check', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-    const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy } = req.body;
+    const { readyStockQty, manufacturingQty, itemStockSplits, notes, updatedBy, finishedStockChangeRequested, finishedStockChangeNotes } = req.body;
 
     const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
     if (!order) {
@@ -7266,6 +7266,47 @@ export function createCrmRouter(
     order.materialRequestedQty = mQty;
     order.totalDeliverableQty = delivQty;
     order.productionRequisitionNotes = mQty > 0 ? String(notes || '').trim() : '';
+    const requestFinishedChange = finishedStockChangeRequested === true;
+    const cleanFinishedChangeNotes = String(finishedStockChangeNotes || '').trim();
+    if (requestFinishedChange && rQty <= 0) return res.status(400).json({ error: 'Finished stock change requires at least one ready finished piece.' });
+    if (requestFinishedChange && cleanFinishedChangeNotes.length < 5) return res.status(400).json({ error: 'Describe the finished stock change (at least 5 characters).' });
+    const finishedOrderKey = order.masterOrderId || order.id;
+    if (requestFinishedChange) {
+      const finishedItems = activeItems.filter((item: any) => (Number(item.readyStockQty) || 0) > 0).map((item: any) => ({
+        id: item.id,
+        modelNumber: String(item.modelNumber || 'Unspecified model'),
+        productName: String(item.productName || item.modelNumber || 'Finished product'),
+        variant: item.variant ? String(item.variant) : undefined,
+        quantity: Number(item.readyStockQty) || 0
+      }));
+      order.finishedStockChangeRequest = {
+        status: 'PENDING', readyStockQty: rQty, notes: cleanFinishedChangeNotes,
+        items: finishedItems, requestedAt: new Date().toISOString(),
+        requestedBy: String(updatedBy || 'Production Manager')
+      } as any;
+      if (!db.stockGeneral) db.stockGeneral = [];
+      const oldFinishedEntry = db.stockGeneral.find((entry: any) => entry.masterOrderId === finishedOrderKey && entry.recordType === 'FINISHED_STOCK_CHANGE');
+      const entry: any = {
+        id: oldFinishedEntry?.id || `sg-finish-${Date.now()}`, masterOrderId: finishedOrderKey,
+        productModel: finishedItems.map((item: any) => item.productName).join(', ') || 'Finished stock conversion',
+        materialType: 'FINISHED_STOCK_CHANGE', quantity: rQty, status: 'PENDING',
+        recordType: 'FINISHED_STOCK_CHANGE', finishedStockChangeNotes: cleanFinishedChangeNotes,
+        date: new Date().toLocaleDateString('en-GB'), createdAt: new Date().toISOString()
+      };
+      if (oldFinishedEntry) Object.assign(oldFinishedEntry, entry);
+      else db.stockGeneral.unshift(entry);
+    } else if (order.finishedStockChangeRequest?.status === 'PENDING') {
+      order.finishedStockChangeRequest.status = 'CANCELLED';
+      const oldFinishedEntry = (db.stockGeneral || []).find((entry: any) =>
+        entry.masterOrderId === finishedOrderKey && entry.recordType === 'FINISHED_STOCK_CHANGE' && String(entry.status || '').toUpperCase() === 'PENDING'
+      );
+      if (oldFinishedEntry) {
+        oldFinishedEntry.status = 'CANCELLED';
+        oldFinishedEntry.terminationReason = 'Production Manager withdrew the finished stock change request.';
+        oldFinishedEntry.terminatedBy = updatedBy || 'Production Manager';
+        oldFinishedEntry.terminatedAt = new Date().toISOString();
+      }
+    }
 
     if (mQty === 0) {
       // 0 to manufacture -> 100% ready stock available!
@@ -7286,7 +7327,7 @@ export function createCrmRouter(
       // Keep any mistaken legacy Stock General queue row for audit, but remove it from pending work.
       const readyOrderKey = order.masterOrderId || order.id;
       for (const stockEntry of (db.stockGeneral || []).filter((entry: any) =>
-        entry.masterOrderId === readyOrderKey && String(entry.status || '').toUpperCase() === 'PENDING'
+        entry.masterOrderId === readyOrderKey && entry.recordType !== 'FINISHED_STOCK_CHANGE' && String(entry.status || '').toUpperCase() === 'PENDING'
       )) {
         stockEntry.status = 'NOT_APPLICABLE';
         stockEntry.terminationReason = '100% ready stock; no material was issued.';
@@ -7501,7 +7542,7 @@ export function createCrmRouter(
 
       // Add to db.stockGeneral for Accounting Stock Journal Pending with actual issued quantity
       if (!db.stockGeneral) db.stockGeneral = [];
-      const existingSg = db.stockGeneral.find(sg => sg.masterOrderId === (order.masterOrderId || order.id));
+      const existingSg = db.stockGeneral.find((sg: any) => sg.masterOrderId === (order.masterOrderId || order.id) && sg.recordType !== 'FINISHED_STOCK_CHANGE');
       if (existingSg) {
         existingSg.quantity = actualIssued;
         existingSg.status = 'PENDING';
@@ -7512,6 +7553,7 @@ export function createCrmRouter(
           masterOrderId: order.masterOrderId || order.id,
           productModel: activeItems[0]?.productName || activeItems[0]?.modelNumber || 'HOC Finished Product',
           materialType: 'RAW_MATERIAL',
+          recordType: 'MATERIAL_ISSUE',
           quantity: actualIssued,
           status: 'PENDING',
           productionRequisitionNotes: order.productionRequisitionNotes || '',
@@ -8387,7 +8429,7 @@ export function createCrmRouter(
       return res.status(409).json({ error: 'This order has no material issue to journal.' });
     }
 
-    const posted = (db.stockJvRecords || []).find(r => (r.orderId === order.id || r.masterOrderId === (order.masterOrderId || order.id)) && r.postedBy !== 'Store Keeper Pending');
+    const posted = (db.stockJvRecords || []).find((r: any) => (r.orderId === order.id || r.masterOrderId === (order.masterOrderId || order.id)) && r.recordType !== 'FINISHED_STOCK_CHANGE' && r.postedBy !== 'Store Keeper Pending');
     if (posted || order.stockJournalStatus === 'POSTED') return res.status(409).json({ error: 'Stock JV is already posted. Historical ledger rows are retained.' });
 
     const jvRef = jvNumber || `JV-${Date.now().toString().slice(-6)}`;
@@ -8408,6 +8450,7 @@ export function createCrmRouter(
     const checkedCount = checkedItems.length;
 
     const jvRecord: StockJvRecord = {
+      recordType: 'MATERIAL_ISSUE',
       id: `jv-${Date.now()}`,
       jvNumber: jvRef,
       orderId: order.id,
@@ -8459,6 +8502,69 @@ export function createCrmRouter(
     });
   });
 
+  // Post the opt-in finished stock conversion as a separate Accounting JV.
+  router.post('/accounting/stock-jv/:id/finished-stock-change/post', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const { id } = req.params;
+    const { jvNumber, updatedBy } = req.body || {};
+    const order = (db.orders || []).find(o => o.id === id || o.masterOrderId === id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (isTerminalCancelledOrder(order)) return res.status(409).json({ error: 'Cancelled orders cannot post stock journals.' });
+    const request = order.finishedStockChangeRequest;
+    if (!request || request.status !== 'PENDING') return res.status(409).json({ error: 'No pending finished stock change request exists for this order.' });
+    const qty = Number(request.readyStockQty) || 0;
+    const changeNotes = String(request.notes || '').trim();
+    const items = Array.isArray(request.items) ? request.items : [];
+    const itemQty = items.reduce((sum: number, item: any) => sum + (Number(item.quantity) || 0), 0);
+    if (qty <= 0 || changeNotes.length < 5 || Math.abs(itemQty - qty) > 0.000001) {
+      return res.status(409).json({ error: 'Finished stock request is incomplete or item quantities do not match.' });
+    }
+    if ((db.stockJvRecords || []).some((record: any) =>
+      (record.orderId === order.id || record.masterOrderId === (order.masterOrderId || order.id)) &&
+      record.recordType === 'FINISHED_STOCK_CHANGE' && record.postedBy !== 'Store Keeper Pending'
+    )) return res.status(409).json({ error: 'Finished stock change JV is already posted.' });
+
+    const now = new Date();
+    const { dateStr, timeStr } = getIndianDateTime(now);
+    const jvRef = String(jvNumber || '').trim() || `JV-FS-${Date.now().toString().slice(-6)}`;
+    const jvRecord: StockJvRecord = {
+      recordType: 'FINISHED_STOCK_CHANGE', id: `jv-finish-${Date.now()}`, jvNumber: jvRef,
+      orderId: order.id, masterOrderId: order.masterOrderId || order.id,
+      customerShopName: order.customerShopName || order.shopName || order.customerName,
+      customerCity: order.customerCity || order.city, date: dateStr, timestamp: now.toISOString(),
+      formattedDate: `${dateStr} ${timeStr}`, approvedPiReference: approvedPiReference(order),
+      postedBy: (req as any).user?.name || updatedBy || 'Accounting Department',
+      issuedBy: request.requestedBy, notes: 'Finished stock specification/color change verified and posted.',
+      finishedStockChangeNotes: changeNotes,
+      items: items.map((item: any) => ({
+        id: item.id, modelNumber: String(item.modelNumber || 'Unspecified model'),
+        productName: String(item.productName || item.modelNumber || 'Finished product'),
+        quantity: Number(item.quantity) || 0, orderedQuantity: Number(item.quantity) || 0,
+        issuedQuantity: Number(item.quantity) || 0, unit: 'pcs',
+        description: item.variant || 'Finished stock specification change', checked: true, isRejected: false
+      })),
+      totalQuantity: qty, checkedCount: items.length
+    };
+    if (!db.stockJvRecords) db.stockJvRecords = [];
+    db.stockJvRecords.unshift(jvRecord);
+    if (!order.stockJvRecords) order.stockJvRecords = [];
+    order.stockJvRecords.unshift(jvRecord);
+    request.status = 'POSTED'; request.jvNumber = jvRef;
+    request.postedAt = now.toISOString(); request.postedBy = jvRecord.postedBy;
+    const stockEntry = (db.stockGeneral || []).find((entry: any) =>
+      entry.masterOrderId === (order.masterOrderId || order.id) && entry.recordType === 'FINISHED_STOCK_CHANGE'
+    );
+    if (stockEntry) {
+      stockEntry.status = 'POSTED'; stockEntry.jvNumber = jvRef;
+      stockEntry.postedAt = now.toISOString(); stockEntry.postedBy = jvRecord.postedBy;
+    }
+    appendOrderAudit(order, 'FINISHED_STOCK_CHANGE_JV_POSTED', `Finished Stock Change JV Posted: ${jvRef}`,
+      `Accounting posted a finished stock change JV for ${qty} ready pieces. Instructions: ${changeNotes}`,
+      updatedBy || jvRecord.postedBy, 'ACCOUNTING', { jvNumber: jvRef, quantity: qty, items: jvRecord.items });
+    saveDatabase(db);
+    return res.json({ success: true, order, jvRecord, message: `Finished Stock Change JV #${jvRef} posted successfully.` });
+  });
+
   // Close an erroneous pending Stock Journal when the full order was already fulfilled from ready stock.
   router.post('/accounting/stock-jv/:id/not-required', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
@@ -8474,7 +8580,7 @@ export function createCrmRouter(
 
     const orderKey = order.masterOrderId || order.id;
     const hasPostedJournal = (db.stockJvRecords || []).some(r =>
-      (r.orderId === order.id || r.masterOrderId === orderKey) && r.postedBy !== 'Store Keeper Pending'
+      (r.orderId === order.id || r.masterOrderId === orderKey) && r.recordType !== 'FINISHED_STOCK_CHANGE' && r.postedBy !== 'Store Keeper Pending'
     ) || String(order.stockJournalStatus || '').toUpperCase() === 'POSTED';
     if (hasPostedJournal) {
       return res.status(409).json({ error: 'A posted Stock Journal is historical and cannot be terminated here.' });
@@ -8508,7 +8614,7 @@ export function createCrmRouter(
     (order as any).stockJournalTermination = { reason: cleanReason, by: updatedBy || 'Accounting', at: now };
 
     // Keep the record for audit/history, but take the erroneous pending row out of the work queue.
-    for (const entry of (db.stockGeneral || []).filter((row: any) => row.masterOrderId === orderKey && String(row.status || '').toUpperCase() === 'PENDING')) {
+    for (const entry of (db.stockGeneral || []).filter((row: any) => row.masterOrderId === orderKey && row.recordType !== 'FINISHED_STOCK_CHANGE' && String(row.status || '').toUpperCase() === 'PENDING')) {
       entry.status = 'NOT_APPLICABLE';
       entry.terminationReason = cleanReason;
       entry.terminatedBy = updatedBy || 'Accounting';
