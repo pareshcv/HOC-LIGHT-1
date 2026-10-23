@@ -178,9 +178,11 @@ export const developmentTests = [
     const pi = { id: 'pi-v1', revisionNumber: 1, verified: true, isCurrentApproved: true, piFileUrl: '/approved.pdf' };
     const db: any = {
       products: [], categories: [], settings: {}, members: [
+        { id: 'dev-b', memberId: 'employee-dev-b', name: 'Rep B', role: 'SALES_REPRESENTATIVE', status: 'active' },
         { id: 'member-dev-a', memberId: 'employee-dev-a', name: 'Rep A', role: 'SALES_REPRESENTATIVE', status: 'active' },
         { id: 'dev-head', memberId: 'employee-dev-head', name: 'Head', role: 'SALES_HEAD', status: 'active' },
-        { id: 'dev-accounting', memberId: 'accounting', name: 'Full Accounting Staff Name', role: 'ACCOUNTING', status: 'active' }
+        { id: 'dev-accounting', memberId: 'accounting', name: 'Full Accounting Staff Name', role: 'ACCOUNTING', status: 'active' },
+        { id: 'dev-factory', memberId: 'factory', name: 'Factory Staff', role: 'FACTORY_MANAGER', status: 'active' }
       ], salesReps: [{ id: 'dev-a', name: 'Rep A', employeeId: 'employee-dev-a', status: 'active', monthlyTarget: 0 }],
       customers: [{ id: 'dev-customer', shopName: 'Dealer A', fullName: 'Person A', assignedSalesRepId: 'dev-a', createdAt: '2020-01-01', passwordHash: 'secret', plainPassword: 'secret' }],
       orders: [
@@ -285,7 +287,7 @@ export const developmentTests = [
       assert.equal((await (await request('a', '/crm/analytics?month=2026-10')).json() as any).targets[0].monthlyTarget, 50);
       assert.equal((await request('a', '/crm/calls', 'POST', { customerId: 'dev-customer', shopName: 'Dealer A', purpose: 'Follow-up', nextFollowUpDate: '2026-10-29' })).status, 200);
       const c360: any = await (await request('a', '/crm/customer-360')).json(); assert.equal(c360.customers[0].calls.length, 1); assert.equal(c360.customers[0].followups.length, 1); assert(!JSON.stringify(c360).includes('secret'));
-      activeSessions.set('development-expired-test-session-token', { token: 'development-expired-test-session-token', userId: 'dev-a', role: 'SALES_REPRESENTATIVE', name: 'Expired', createdAt: Date.now() - 31 * 86400000 }); tokens.push('development-expired-test-session-token');
+      activeSessions.set('development-expired-test-session-token', { token: 'development-expired-test-session-token', userId: 'dev-a', role: 'SALES_REPRESENTATIVE', name: 'Expired', createdAt: Date.now() - 31 * 86400000, expiresAt: Date.now() - 1 }); tokens.push('development-expired-test-session-token');
       assert.equal((await request('expired', '/orders/universal-search')).status, 401);
       assert.equal((await request('accounting', '/orders/dev-order-a/hold', 'POST', { reason: 'Test audit attribution', heldBy: 'Forged Name', heldByRole: 'MAIN_ADMIN' })).status, 200);
       assert.equal(db.orders[0].holdBy, 'Full Accounting Staff Name');
@@ -318,3 +320,4 @@ export const developmentTests = [
     }
   }}
 ];
+

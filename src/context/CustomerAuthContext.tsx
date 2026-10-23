@@ -52,7 +52,7 @@ interface CustomerAuthContextType {
   loginSalesRep: (identifier: string, password: string) => Promise<{ success: boolean; rep?: SalesRepresentative; silentBlocked?: boolean; error?: string }>;
   loginMember: (identifier: string, password: string) => Promise<{ success: boolean; role?: MemberRole | 'CUSTOMER'; member?: MemberUser; customer?: Customer; silentBlocked?: boolean; error?: string }>;
   loginUnified: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; role?: string; member?: any; customer?: any; rep?: any; silentBlocked?: boolean; error?: string }>;
-  logout: () => void;
+  logout: () => Promise<void>;
 
   // Password / Username Recovery
   requestCustomerForgotOtp: (identifier: string) => Promise<{ success: boolean; maskedMobile?: string; whatsappUrl?: string; error?: string }>;
@@ -140,6 +140,9 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
 
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalInitialTab, setAuthModalInitialTab] = useState<'login' | 'register' | 'rep_login' | 'admin_login' | 'member_login'>('login');
+  const [sessionReconnecting, setSessionReconnecting] = useState(false);
+  const [sessionGateReady, setSessionGateReady] = useState(() => !['hoc_admin_token', 'hoc_member_token', 'hoc_rep_token', 'hoc_customer_token'].some(k => localStorage.getItem(k) || sessionStorage.getItem(k)));
+  const invalidLogoutStarted = React.useRef(false);
   const [loading, setLoading] = useState(false);
 
   // Check admin token if any
@@ -493,23 +496,29 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
   };
 
   // Logout
-  const logout = () => {
-    // Notify server to release device session binding immediately
+  const logout = async () => {
+    // Revoke durably before removing the only client copy of this bearer token.
     const token = 
       localStorage.getItem('hoc_member_token') ||
       localStorage.getItem('hoc_customer_token') ||
       localStorage.getItem('hoc_rep_token') ||
-      localStorage.getItem('hoc_admin_token');
+      localStorage.getItem('hoc_admin_token') ||
+      sessionStorage.getItem('hoc_member_token') ||
+      sessionStorage.getItem('hoc_rep_token') ||
+      sessionStorage.getItem('hoc_customer_token') ||
+      sessionStorage.getItem('hoc_admin_token');
 
     if (token) {
       try {
-        fetch('/api/auth/logout', {
+        const response = await fetch('/api/auth/logout', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-auth-token': token },
           body: JSON.stringify({ token })
-        }).catch(() => {/* fire and forget */});
-      } catch (e) {
-        /* ignore */
+        });
+        if (!response.ok) { setSessionReconnecting(true); return; }
+      } catch {
+        setSessionReconnecting(true);
+        return;
       }
     }
 
@@ -525,6 +534,11 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     sessionStorage.removeItem('hoc_customer_token');
     sessionStorage.removeItem('hoc_customer_user');
     sessionStorage.removeItem('hoc_customer_rep');
+    sessionStorage.removeItem('hoc_admin_token');
+    sessionStorage.removeItem('hoc_admin_user');
+    sessionStorage.removeItem('hoc_member_token');
+    sessionStorage.removeItem('hoc_member_user');
+    sessionStorage.removeItem('hoc_member_role');
 
     localStorage.removeItem('hoc_rep_token');
     localStorage.removeItem('hoc_rep_user');
@@ -671,6 +685,11 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     sessionStorage.removeItem('hoc_customer_token');
     sessionStorage.removeItem('hoc_customer_user');
     sessionStorage.removeItem('hoc_customer_rep');
+    sessionStorage.removeItem('hoc_admin_token');
+    sessionStorage.removeItem('hoc_admin_user');
+    sessionStorage.removeItem('hoc_member_token');
+    sessionStorage.removeItem('hoc_member_user');
+    sessionStorage.removeItem('hoc_member_role');
 
     localStorage.removeItem('hoc_rep_token');
     localStorage.removeItem('hoc_rep_user');
@@ -683,9 +702,8 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     localStorage.removeItem('hoc_member_token');
     localStorage.removeItem('hoc_member_user');
     localStorage.removeItem('hoc_member_role');
-
-    // Do NOT open auth modal on silent eviction; smoothly reset and reload to login
-    window.location.hash = '';
+    // Open the login portal after the server confirms revocation.
+    window.location.hash = '#auth';
     window.location.reload();
   };
 
@@ -695,10 +713,12 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       localStorage.getItem('hoc_member_token') ||
       localStorage.getItem('hoc_rep_token') ||
       localStorage.getItem('hoc_customer_token') ||
-      localStorage.getItem('hoc_admin_token')
+      localStorage.getItem('hoc_admin_token') ||
+      sessionStorage.getItem('hoc_member_token') ||
+      sessionStorage.getItem('hoc_admin_token')
     );
 
-    if (!hasAnyToken) return true;
+    if (!hasAnyToken) { setSessionReconnecting(false); setSessionGateReady(true); return true; }
 
     try {
       let queryStr = '';
@@ -711,20 +731,25 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         queryStr = `?role=customer&id=${encodeURIComponent(currentUser.id)}`;
       }
 
+      const tokenAtStart = ['hoc_member_token', 'hoc_rep_token', 'hoc_customer_token', 'hoc_admin_token'].map(k => localStorage.getItem(k) || sessionStorage.getItem(k)).find(Boolean) || '';
       const res = await fetch(`/api/auth/validate-session${queryStr}`);
+      const currentToken = ['hoc_member_token', 'hoc_rep_token', 'hoc_customer_token', 'hoc_admin_token'].map(k => localStorage.getItem(k) || sessionStorage.getItem(k)).find(Boolean) || '';
+      if (tokenAtStart !== currentToken) return true;
       if (res.status === 401) {
         const data = await res.json().catch(() => null);
         if (data && (data.error === 'INVALID_SESSION' || data.valid === false || data.reason === 'invalid_session' || data.reason === 'account_deactivated')) {
-          silentLogout();
+          if (!invalidLogoutStarted.current) { invalidLogoutStarted.current = true; silentLogout(); }
           return false;
         }
         // Temporary server downtime / lock — do not clear authenticated state
         return true;
       }
       if (res.ok) {
+        setSessionReconnecting(false);
+        setSessionGateReady(true);
         const data = await res.json();
         if (data && data.valid === false && data.reason !== 'global_access_lock') {
-          silentLogout();
+          if (!invalidLogoutStarted.current) { invalidLogoutStarted.current = true; silentLogout(); }
           return false;
         }
         if (data && data.assignedRep) {
@@ -813,10 +838,32 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
     } catch (e) {
       // Network offline / momentary hiccup - don't logout immediately
+      setSessionReconnecting(true);
     }
     return true;
   };
 
+
+  useEffect(() => {
+    const onInvalid = (event: Event) => {
+      const token = (event as CustomEvent).detail?.token;
+      const current = ['hoc_admin_token', 'hoc_member_token', 'hoc_rep_token', 'hoc_customer_token'].map(k => localStorage.getItem(k) || sessionStorage.getItem(k)).find(Boolean) || '';
+      if (token && token === current && !invalidLogoutStarted.current) {
+        invalidLogoutStarted.current = true;
+        silentLogout();
+      }
+    };
+    const onUnavailable = () => setSessionReconnecting(true);
+    const onAvailable = () => setSessionReconnecting(false);
+    window.addEventListener('hoc:session-invalid', onInvalid);
+    window.addEventListener('hoc:session-unavailable', onUnavailable);
+    window.addEventListener('hoc:session-available', onAvailable);
+    return () => {
+      window.removeEventListener('hoc:session-invalid', onInvalid);
+      window.removeEventListener('hoc:session-unavailable', onUnavailable);
+      window.removeEventListener('hoc:session-available', onAvailable);
+    };
+  }, []);
 
   // Automatic heartbeat check & tab focus check
   useEffect(() => {
@@ -825,6 +872,8 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       localStorage.getItem('hoc_rep_token') ||
       localStorage.getItem('hoc_customer_token') ||
       localStorage.getItem('hoc_admin_token') ||
+      sessionStorage.getItem('hoc_member_token') ||
+      sessionStorage.getItem('hoc_admin_token') ||
       sessionStorage.getItem('hoc_rep_token') ||
       sessionStorage.getItem('hoc_customer_token')
     );
@@ -843,7 +892,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     // 3-second heartbeat to detect deletion/deactivation while user is browsing
-    const interval = setInterval(validateCurrentSession, 3000);
+    const interval = setInterval(validateCurrentSession, 60000);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -892,7 +941,19 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         refreshAuth
       }}
     >
-      {children}
+      <>
+        {children}
+        {!sessionGateReady && (
+          <div role="status" aria-live="polite" className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950 px-5 text-center text-base font-semibold text-white">
+            Reconnecting to HOC Lighting sign-in service… Your login is saved; please wait.
+          </div>
+        )}
+        {sessionReconnecting && sessionGateReady && (
+          <div role="status" aria-live="polite" className="fixed inset-x-0 top-0 z-[9999] bg-slate-900 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg">
+            Reconnecting to HOC Lighting sign-in service… Your login is saved; please wait.
+          </div>
+        )}
+      </>
     </CustomerAuthContext.Provider>
   );
 };
@@ -904,3 +965,4 @@ export const useCustomerAuth = (): CustomerAuthContextType => {
   }
   return context;
 };
+

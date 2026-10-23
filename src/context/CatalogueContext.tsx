@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
 import { Product, Category, WebsiteSettings, EnquiryRecord, AdminUser } from '../types';
 import { initialProducts, initialCategories, initialSettings } from '../data/catalogueData';
-import { safeLocalStorage } from '../utils/safeStorage';
+import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 
 interface CatalogueContextType {
   products: Product[];
@@ -37,7 +37,7 @@ interface CatalogueContextType {
   
   // Admin Auth
   loginAdmin: (password: string, email?: string) => Promise<boolean>;
-  logoutAdmin: () => void;
+  logoutAdmin: () => Promise<void>;
   updateAdminPassword: (currentPassword: string, newPassword: string, email?: string) => Promise<boolean>;
   requestResetOtp: (email?: string) => Promise<{ success: boolean; maskedMobile?: string; whatsappUrl?: string; otpCode?: string; error?: string }>;
   verifyOtpAndResetPassword: (otp: string, newPassword: string) => Promise<{ success: boolean; error?: string }>;
@@ -737,7 +737,20 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     return false;
   };
 
-  const logoutAdmin = () => {
+  const logoutAdmin = async () => {
+    const token = safeLocalStorage.getItem('hoc_admin_token') || safeSessionStorage.getItem('hoc_admin_token');
+    if (token) {
+      try {
+        const response = await fetch('/api/auth/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'x-auth-token': token }
+        });
+        if (!response.ok) { window.dispatchEvent(new CustomEvent('hoc:session-unavailable')); return; }
+      } catch {
+        window.dispatchEvent(new CustomEvent('hoc:session-unavailable'));
+        return;
+      }
+    }
     setAdminUser(null);
     setEnquiries([]);
     safeLocalStorage.removeItem('hoc_enquiries');
@@ -756,6 +769,11 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     sessionStorage.removeItem('hoc_customer_rep');
     sessionStorage.removeItem('hoc_rep_token');
     sessionStorage.removeItem('hoc_rep_user');
+    sessionStorage.removeItem('hoc_admin_token');
+    sessionStorage.removeItem('hoc_admin_user');
+    sessionStorage.removeItem('hoc_member_token');
+    sessionStorage.removeItem('hoc_member_user');
+    sessionStorage.removeItem('hoc_member_role');
     window.location.hash = '';
     setTimeout(() => {
       fetchRemoteData();
@@ -880,3 +898,4 @@ export const useCatalogue = () => {
   }
   return context;
 };
+
