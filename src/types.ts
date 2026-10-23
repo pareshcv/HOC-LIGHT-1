@@ -697,6 +697,8 @@ export interface OrderItem {
   name?: string;
   modelNumber: string;
   variant?: string;
+  /** Latest authorized specification edit, shared across order dashboards. */
+  orderLine?: string;
   description?: string;
   isCustom?: boolean;
   itemType?: 'Finish' | 'SKD' | 'Housing' | string;
@@ -962,6 +964,7 @@ export interface StockJvRecord {
   issuedBy?: string;
   notes?: string;
   items: {
+    id?: string;
     modelNumber: string;
     productName: string;
     quantity: number;

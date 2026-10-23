@@ -1,7 +1,7 @@
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
-import { formatUniversalItemLine } from '../src/utils/universalOrderItemUtils';
+import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from './crmReportPdf';
 import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
 import { indianDateKey, isValidFollowupDate } from '../src/utils/followupUtils';
@@ -1010,6 +1010,7 @@ export function applyOrderEditsAndAudit(
         ...it,
         ...operational,
         id: stableId,
+        orderLine: editedOrderItemLine(existingItem, it),
         quotedPrice: finalQuotedPrice,
         isRejected: Boolean(it.isRejected || it.status === 'rejected'),
         status: (it.isRejected || it.status === 'rejected') ? 'rejected' : 'active'

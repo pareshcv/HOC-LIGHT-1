@@ -2,7 +2,7 @@ import { getApprovedPiLinePrice } from '../../utils/accountingProvenance';
 import React from 'react';
 import { calculateItemQuantities } from '../../utils/orderQuantityUtils';
 import { MatrixScrollContainer } from '../common/MatrixScrollContainer';
-import { formatUniversalItemLine, formatQuantityUnit, parseToUniversalItem } from '../../utils/universalOrderItemUtils';
+import { formatOrderItemLine, formatQuantityUnit, parseToUniversalItem } from '../../utils/universalOrderItemUtils';
 
 export interface OrderItemMatrixTableProps {
   items: any[];
@@ -52,7 +52,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
     const q = quantityResolver ? quantityResolver(it, index) : calculateItemQuantities(it, isActuallySkd);
     
     const u = parseToUniversalItem(it);
-    const universalLine = formatUniversalItemLine(it, { includeQuantity: false, includeSupplyType: false });
+    const universalLine = formatOrderItemLine(it, { includeSupplyType: false });
 
     return {
       it,

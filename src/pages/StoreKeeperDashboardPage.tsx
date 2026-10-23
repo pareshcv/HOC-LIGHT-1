@@ -3,7 +3,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
-import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
@@ -1134,11 +1134,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             const mk = isRej ? 0 : (it.toManufactureQty !== undefined ? Number(it.toManufactureQty) : Math.max(0, ord - rdy));
 
                             const modelStr = (it.modelNumber || '').trim();
-                            const nameStr = (it.productName || it.name || '').trim();
-                            const varStr = (it.variant || '').trim();
                             const isSkdItem = isDirectSkd || it.itemType === 'SKD' || (it as any).supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
                             const finishSkdBadge = isSkdItem ? 'SKD' : 'Finish';
-                            const showVariant = Boolean(varStr && varStr !== nameStr && varStr !== modelStr && !nameStr.includes(varStr));
 
                             return (
                               <tr key={it.id || idx} className={isRej ? 'bg-rose-50/60 line-through text-slate-400' : 'hover:bg-slate-50'}>
@@ -1161,13 +1158,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                                       </span>
                                     )}
                                     <span className={`font-bold text-xs ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
-                                      {nameStr || modelStr || 'Item'}
+                                      {formatOrderItemLine(it, { includeSupplyType: false })}
                                     </span>
-                                    {showVariant && (
-                                      <span className={`text-[11px] ${isRej ? 'text-slate-400 line-through' : 'text-slate-500'}`}>
-                                        ({varStr})
-                                      </span>
-                                    )}
                                   </div>
                                 </td>
                                 <td className="p-2.5 text-center font-mono font-bold text-slate-800">
@@ -1866,11 +1858,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                                   const itemDeliverableQty = isRej ? 0 : (isDirectSkd ? itemProduced : (itemReady + itemProduced));
 
                                   const modelStr = (it.modelNumber || '').trim();
-                                  const nameStr = (it.productName || it.name || '').trim();
-                                  const varStr = (it.variant || '').trim();
 
                                   const displayModelTag = modelStr || (isDirectSkd ? 'SKD' : 'Finish');
-                                  const showVariant = Boolean(varStr && varStr !== nameStr && varStr !== modelStr && !nameStr.includes(varStr));
 
                                   return (
                                     <tr 
@@ -1894,8 +1883,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                                         </span>
                                       </td>
                                       <td className="p-2.5 break-words whitespace-normal">
-                                        <div className={`font-bold text-slate-900 ${isRej ? 'line-through text-slate-400' : ''}`}>{nameStr || modelStr || 'Item'}</div>
-                                        {showVariant && <div className={`text-[11px] mt-0.5 ${isRej ? 'line-through text-slate-400' : 'text-slate-500'}`}>{varStr}</div>}
+                                        <div className={`font-bold text-slate-900 ${isRej ? 'line-through text-slate-400' : ''}`}>{formatOrderItemLine(it, { includeSupplyType: false })}</div>
                                         {it.notes && <div className="text-[10px] text-slate-400 italic mt-0.5">Note: {it.notes}</div>}
                                       </td>
                                       <td className="p-2.5 text-right font-bold font-mono">

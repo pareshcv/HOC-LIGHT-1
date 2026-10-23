@@ -311,6 +311,52 @@ export function formatUniversalItemLine(
     .join(' ');
 }
 
+/** Current order display only. Commercial approval fingerprints keep their original formatter. */
+export function formatOrderItemLine(item: any, options?: { includeSupplyType?: boolean }): string {
+  const u = parseToUniversalItem(item);
+  const variant = String(item?.variant || '').trim();
+  const meaningful = variant && !/^(standard|default|finish(?:ed)?|complete|skd|housing)$/i.test(variant);
+  // Older editors saved the entire corrected line in variant, without updating parsed attributes.
+  const fullVariant = meaningful && (u.isCustom || u.modelNumber === 'HOC-ITEM' ||
+    /^(?:finish(?:ed)?|complete|skd|housing)\b/i.test(variant) || /^\d+\s/.test(variant) ||
+    Boolean(u.modelNumber && variant.toLowerCase().includes(u.modelNumber.toLowerCase())));
+  const saved = String(item?.orderLine || (fullVariant ? variant : '')).trim();
+  if (!saved) return formatUniversalItemLine(item, { includeQuantity: false, ...options });
+  const withoutSupply = saved.replace(/^(?:finish(?:ed)?|complete|skd|housing)\b\s*[·•|:-]?\s*/i, '').trim();
+  return options?.includeSupplyType === false ? withoutSupply : `${u.supplyType || 'Finish'} ${withoutSupply}`;
+}
+
+/** Persist free-text edits separately from old parsed fields; quantity-only saves keep the line. */
+export function editedOrderItemLine(previous: any, update: any): string | undefined {
+  const merged = { ...previous, ...update };
+  const changed = ['modelNumber', 'variant', 'productName', 'name', 'description', 'customName',
+    'wattage', 'shape', 'bodyColor', 'reflectorColor', 'cct', 'driverType'].filter(key =>
+      Object.prototype.hasOwnProperty.call(update, key) && update[key] !== previous?.[key]);
+  if (!changed.length) return previous?.orderLine;
+  if (changed.includes('variant')) {
+    const variant = String(update.variant || '').trim();
+    if (variant && !/^(standard|default)$/i.test(variant)) {
+      const u = parseToUniversalItem(merged);
+      const full = u.isCustom || u.modelNumber === 'HOC-ITEM' || /^\d+\s/.test(variant) ||
+        /^(?:finish(?:ed)?|complete|skd|housing)\b/i.test(variant) ||
+        Boolean(u.modelNumber && variant.toLowerCase().includes(u.modelNumber.toLowerCase()));
+      return full ? variant : `${u.modelNumber} ${variant}`;
+    }
+  }
+  if (changed.includes('modelNumber') && String(update.modelNumber || '').trim()) {
+    const model = String(update.modelNumber).trim();
+    // The Sales Head editor also accepts an entire line in its Item / Model field.
+    if (isPhoneLikeModel(model)) return formatUniversalItemLine(merged, { includeQuantity: false, includeSupplyType: false });
+    if (/\s/.test(model)) return model;
+    const parsed = parseToUniversalItem(merged);
+    return [model, parsed.wattage, parsed.shape, parsed.bodyColor, parsed.reflectorColor, parsed.cct, parsed.driverType].filter(Boolean).join(' ');
+  }
+  const customEdit = ['customName', 'productName', 'name', 'description'].find(key => changed.includes(key));
+  if (customEdit && parseToUniversalItem(merged).isCustom && String(update[customEdit] || '').trim()) return String(update[customEdit]).trim();
+  // A model/attribute edit must invalidate any earlier free-text override.
+  return formatUniversalItemLine({ ...merged, orderLine: undefined }, { includeQuantity: false, includeSupplyType: false });
+}
+
 /**
  * Shared filter helper for Stock Planning across Sales Rep, Sales Head, and Accounting.
  * Returns true if an order is active in production/fulfillment.

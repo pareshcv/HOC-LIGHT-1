@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { OrderRecord, OrderItem } from '../../types';
-import { formatUniversalItemLine } from '../../utils/universalOrderItemUtils';
+import { formatOrderItemLine } from '../../utils/universalOrderItemUtils';
 
 interface ThermalPackingSlipProps {
   order: OrderRecord;
@@ -259,7 +259,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
               const r = item.readyStockQty ?? 0;
               const m = item.toManufactureQty ?? (q - r > 0 ? q - r : 0);
 
-              const universalLine = formatUniversalItemLine(item, { includeQuantity: false });
+              const universalLine = formatOrderItemLine(item, {});
 
               return (
                 <tr
