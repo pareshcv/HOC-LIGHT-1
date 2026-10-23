@@ -4,6 +4,7 @@ export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
+import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from './crmReportPdf';
 import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
@@ -905,7 +906,30 @@ export function logAudit(
   }
 }
 
-export function appendOrderAudit(
+export function appendWorkflowInstruction(
+  target: any,
+  instruction: unknown,
+  stage: string,
+  stageLabel: string,
+  actorName: string,
+  actorRole: string,
+  sourceType: 'ENQUIRY' | 'ORDER' = 'ORDER',
+  sourceId?: string
+) {
+  const identity = orderAuditContext.getStore();
+  return appendInstructionHistory(target, {
+    sourceType,
+    sourceId: sourceId || target.masterOrderId || target.id,
+    stage,
+    stageLabel,
+    instruction: String(instruction || ''),
+    createdBy: identity?.actorName || actorName || 'System',
+    createdRole: identity?.actorRole || actorRole || 'SYSTEM',
+    createdAt: new Date().toISOString()
+  });
+}
+
+function appendOrderAudit(
   order: OrderRecord,
   stage: string,
   title: string,
