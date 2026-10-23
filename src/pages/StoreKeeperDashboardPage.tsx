@@ -1382,7 +1382,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   onChange={(e) => setIssueNotes(e.target.value)}
                   placeholder="e.g. Housing and diffusers issued, drivers dispatched from shelf 4..."
                   rows={2}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs"
+                  className="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400"
                 />
               </div>
             </div>
