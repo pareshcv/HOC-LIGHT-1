@@ -1863,7 +1863,9 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         getCleanOrderInstructions(order),
                         order.factoryInstructions, (order as any).deliveryInstructions,
                         (order as any).partyDeliveryInstructions, (order as any).partyInstructions,
-                        order.piInstructions, (order as any).inquiryPiInstructions,
+                        order.piInstructions, (order as any).inquiryPiInstructions, order.inquiryPiNotes,
+                        order.productionRequisitionNotes, order.assemblyNotes,
+                        (order as any).partyDeliveryNote, (order as any).deliveryNote,
                         (order as any).orderInstructions, order.shareInstructions, (order as any).instructions
                       ].flatMap(value => Array.isArray(value) ? value : [value])
                         .map(value => String(value || '').trim())
