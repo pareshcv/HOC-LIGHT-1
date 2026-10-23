@@ -1,6 +1,8 @@
 import React from 'react';
 import { Camera, Package, Truck, FileText, CheckCircle2, Eye, Boxes, Sparkles } from 'lucide-react';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
+import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
+import { loadAuthenticatedMedia } from '../../utils/privateMedia';
 import { FactoryPhoto } from '../../types';
 
 export interface OrderStagePhotosGridProps {
@@ -222,18 +224,24 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
   const clientName = order.customerShopName || order.customerName || 'Customer';
   const orderNum = order.masterOrderId || order.id || '';
 
-  const handlePhotoClick = (index: number) => {
+  const handlePhotoClick = async (index: number) => {
     const selected = photos[index];
-    openDocumentViewer({
-      url: selected.url,
-      images: allPhotoUrls,
+    try {
+      const loadedPhotos = await Promise.all(photos.map(photo => loadAuthenticatedMedia(photo.url)));
+      openDocumentViewer({
+      url: loadedPhotos[index].src,
+      images: loadedPhotos.map(photo => photo.src),
       initialIndex: index,
       title: `${selected.stageLabel} (${index + 1}/${photos.length}) - #${orderNum}`,
       orderNumber: orderNum,
       customerName: clientName,
       customerPhone: order.customerPhone || order.phone,
       documentType: selected.stageKey === 'BILTY' ? 'BILTY' : (selected.stageKey === 'PARCEL' ? 'PARCEL' : 'PHOTO')
-    });
+      });
+    } catch (error) {
+      console.error('Could not load order media for viewing:', error);
+      window.alert('This order photo could not be loaded. Please refresh and try again.');
+    }
   };
 
   // 1. Compact View (Used in dense table rows or cards)
@@ -248,11 +256,10 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
             className="group relative w-9 h-9 rounded-lg overflow-hidden border border-slate-300 hover:border-amber-500 shadow-2xs cursor-pointer bg-slate-900 flex-shrink-0 transition-transform active:scale-95"
             title={`${item.stageLabel}: Click to view full swipeable gallery (${idx + 1}/${photos.length})`}
           >
-            <img
-              src={item.url}
+            <AuthenticatedMediaImage
+              url={item.url}
               alt={item.stageLabel}
               className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-150"
-              loading="lazy"
             />
             <span className={`absolute bottom-0 inset-x-0 text-[8px] font-black uppercase text-center py-0.5 leading-none ${item.badgeBg} ${item.badgeText}`}>
               #{idx + 1}
@@ -289,11 +296,10 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
             className="group relative rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-amber-400 bg-slate-950 shadow-2xs cursor-pointer transition-all duration-150 hover:shadow-md h-32 sm:h-36 flex flex-col justify-between"
           >
             {/* Background Image */}
-            <img
-              src={item.url}
+            <AuthenticatedMediaImage
+              url={item.url}
               alt={item.stageLabel}
               className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 opacity-90 group-hover:opacity-100"
-              loading="lazy"
             />
 
             {/* Gradient Overlays for readable text */}
