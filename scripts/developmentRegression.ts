@@ -15,6 +15,7 @@ import { getApprovedPi, getApprovedPiLinePrice } from '../src/utils/accountingPr
 import { stockJvItems, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { getRecordedStorekeeperName } from '../src/utils/storekeeperName';
 import { formatOrderItemLine, formatUniversalItemLine, isPhoneLikeModel, isStockPlanningActiveOrder, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
+import { appendInstructionHistory, getOrderInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
 export const developmentTests = [
@@ -369,6 +370,36 @@ export const developmentTests = [
       tokens.forEach(token => activeSessions.delete(token));
       await new Promise<void>((resolve, reject) => server.close(e => e ? reject(e) : resolve()));
     }
+  }},
+  { name: 'order instructions are shown once even when propagated across stages or legacy fields', run: () => {
+    const order: any = { id: 'instruction-dedupe-test', createdAt: '2026-10-23T10:00:00.000Z' };
+    const first = appendInstructionHistory(order, {
+      stage: 'ORDER_CREATION', stageLabel: 'Order creation',
+      instruction: 'Deliver the order to Ahmedabad tomorrow.',
+      createdBy: 'Sales Rep', createdRole: 'SALES_REPRESENTATIVE'
+    });
+    const forwarded = appendInstructionHistory(order, {
+      stage: 'FACTORY_ROUTING', stageLabel: 'Factory routing',
+      instruction: '  Deliver   the order to Ahmedabad tomorrow.  ',
+      createdBy: 'Factory Head', createdRole: 'FACTORY_MANAGER'
+    });
+    const newInstruction = appendInstructionHistory(order, {
+      stage: 'PRODUCTION_STOCK_CHECK', stageLabel: 'Production stock check',
+      instruction: 'Keep the housing batch separate.',
+      createdBy: 'Production Manager', createdRole: 'PRODUCTION_TEAM'
+    });
+    assert(first, 'first instruction should be recorded');
+    assert.equal(forwarded, null, 'forwarding the same instruction must not create another ledger entry');
+    assert(newInstruction, 'a distinct stage instruction should be recorded');
+
+    const history = getOrderInstructionHistory({
+      ...order,
+      shareInstructions: 'Deliver the order to Ahmedabad tomorrow.',
+      notes: 'Deliver the order to Ahmedabad tomorrow.',
+      factoryInstructions: 'Deliver the order to Ahmedabad tomorrow.'
+    });
+    assert.equal(history.length, 2, 'legacy aliases must not duplicate ledger records');
+    assert.equal(history[0].createdBy, 'Sales Rep', 'the original author record should be retained');
+    assert(history.some(entry => entry.instruction === 'Keep the housing batch separate.'));
   }}
 ];
-
