@@ -42,7 +42,8 @@ const tests: Test[] = [
         products: [], categories: [], settings: {}, customers: [{ id: 'b-customer', status: 'active' }],
         members: [
           { id: 'b-prod', name: 'Production Worker', role: 'PRODUCTION_TEAM', status: 'active' },
-          { id: 'b-factory', name: 'Factory Head', role: 'FACTORY_MANAGER', status: 'active' }
+          { id: 'b-factory', name: 'Factory Head', role: 'FACTORY_MANAGER', status: 'active' },
+          { id: 'b-accounting', name: 'Accounting User', role: 'ACCOUNTING', status: 'active' }
         ],
         salesReps: [], orders: [
           baseOrder,
