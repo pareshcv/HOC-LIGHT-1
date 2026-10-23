@@ -352,6 +352,10 @@ const tests: Test[] = [
         assert.equal(reported.producedQty, 3, 'legacy deliverable math must still use issued quantity');
         assert.equal(reported.productionReportedQty, 2, 'separately preserve actual quantity submitted by production');
         assert.equal(reported.assemblyNotes, 'Burn-in passed; hold two units for temperature recheck.');
+        assert(reported.instructionHistory?.some((entry: any) => entry.stage === 'PRODUCTION_TO_QC' && entry.instruction === reported.assemblyNotes),
+          'Production to QC instruction must be recorded in central history');
+        assert.equal(reported.factoryStage, 'qc_inspection');
+        assert.equal(reported.billingStatus, 'BILLING_PENDING');
         const qcVerify = await post('/orders/order-reported/qc-verify', {
           status: 'MATCH', notes: 'QC approved; use the approved production batch for billing.', updatedBy: 'QC Inspector'
         });
@@ -359,10 +363,6 @@ const tests: Test[] = [
         assert.equal(reported.qcInstructions, 'QC approved; use the approved production batch for billing.');
         assert(reported.instructionHistory?.some((entry: any) => entry.stage === 'QC' && entry.createdBy === 'QC Inspector'),
           'QC stage instructions must be recorded in the order ledger');
-        assert(reported.instructionHistory?.some((entry: any) => entry.stage === 'PRODUCTION_TO_QC' && entry.instruction === reported.assemblyNotes),
-          'Production to QC instruction must be recorded in central history');
-        assert.equal(reported.factoryStage, 'qc_inspection');
-        assert.equal(reported.billingStatus, 'BILLING_PENDING');
 
         db.orders.push({
           id: 'order-action-complete', masterOrderId: 'order-action-complete', orderStatus: 'pending',
