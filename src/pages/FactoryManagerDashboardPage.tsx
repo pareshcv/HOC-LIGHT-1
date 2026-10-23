@@ -447,8 +447,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'skd_line', label: '4. SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
     { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: completedOrders.length },
     { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: orders.length },
-    { id: 'order_search', label: 'Universal Order Search', icon: Search },
-    { id: 'profile_settings', label: 'Profile Management & Password', icon: User }
+    { id: 'order_search', label: 'Universal Order Search', icon: Search }
   ];
 
   // Execute Division Routing
@@ -532,9 +531,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     <OperationalDashboardLayout
       departmentTitle="Factory Operations"
       departmentCode="HOC-FM-101"
-      userName={memberUser?.name || 'Kishore Patel (Factory Head)'}
-      userEmployeeId="HOC-FM-101"
-      userMobile="9909922052"
+      userName={memberUser?.name || 'Factory Manager'}
+      userEmployeeId={memberUser?.memberId || ''}
+      userMobile={memberUser?.mobile || ''}
       navItems={navItems}
       activeNavTab={activeNavTab}
       onSelectNavTab={(tab) => setActiveNavTab(tab)}

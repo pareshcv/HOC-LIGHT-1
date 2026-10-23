@@ -13,6 +13,7 @@ import { canAccessSalesRecord, sessionDisplayName } from '../server/crmScope';
 import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/utils/followupUtils';
 import { getApprovedPi, getApprovedPiLinePrice } from '../src/utils/accountingProvenance';
 import { stockJvItems, verifiedStockJvItems } from '../src/utils/stockJvUtils';
+import { getRecordedStorekeeperName } from '../src/utils/storekeeperName';
 import { formatOrderItemLine, formatUniversalItemLine, isPhoneLikeModel, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
@@ -70,6 +71,12 @@ export const developmentTests = [
     })));
     assert.notEqual(orders[0].orderAuditTrail[0].actorId, orders[1].orderAuditTrail[0].actorId);
     assert.equal(orderAuditContext.getStore(), undefined);
+  }},
+  { name: 'stock journal displays only a recorded storekeeper name', run: () => {
+    assert.equal(getRecordedStorekeeperName({ materialIssuedByName: 'Ravi Patel' }), 'Ravi Patel');
+    assert.equal(getRecordedStorekeeperName({ storeKeeperName: 'Store Keeper', materialIssuedBy: 'Nita Shah' }), 'Nita Shah');
+    assert.equal(getRecordedStorekeeperName({ materialIssuedByName: 'dummy test' }), 'Not recorded');
+    assert.equal(getRecordedStorekeeperName({}), 'Not recorded');
   }},
   { name: 'ready-stock quantities: one finished piece plus five issued pieces bill six, JV posts only five', run: () => {
     const order = { id: 'ready-stock-example', readyStockQty: 1, materialIssuedQty: 5, factoryDivision: 'PRODUCTION_LINE', items: [

@@ -1561,6 +1561,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     .sort(sortByNewestFirst);
 
   const navItems = [
+    { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'overview', label: 'Overview & Target', icon: LayoutDashboard, badge: `${targetProgress}%` },
     { id: 'crm', label: 'Sales CRM Master', icon: Phone, badge: 'New' },
     { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
@@ -1571,7 +1572,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       { id: 'team', label: 'Sales Team & Overview', icon: Users, badge: undefined as string | undefined },
     ] : []),
     { id: 'notifications', label: 'Notifications', icon: Bell },
-    { id: 'profile', label: 'Account & Password', icon: Key },
   ];
 
   return (
@@ -1695,7 +1695,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           </div>
 
           {/* Sales Rep User Mini Profile Card */}
-          <div className="bg-slate-900/90 p-3 rounded-xl border border-slate-800 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('profile');
+              setMobileMenuOpen(false);
+            }}
+            aria-label={`Open account and password settings for ${salesRepUser.name}`}
+            className="w-full text-left bg-slate-900/90 p-3 rounded-xl border border-slate-800 hover:border-amber-500/70 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 flex items-center gap-3 transition-colors"
+          >
             <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-black text-sm shrink-0">
               {salesRepUser.name.charAt(0)}
             </div>
@@ -1704,7 +1712,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               <p className="text-[10px] text-amber-400 font-mono font-medium">{salesRepUser.employeeId}</p>
               <p className="text-[10px] text-slate-400 truncate">Ref: +91 {salesRepUser.mobile}</p>
             </div>
-          </div>
+          </button>
 
           {/* Menu Items */}
           <nav className="operational-nav-menu">

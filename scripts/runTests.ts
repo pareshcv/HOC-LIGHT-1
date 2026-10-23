@@ -237,6 +237,7 @@ const tests: Test[] = [
           issueType: 'FULL', issuedQuantity: 6, photoUrl: 'https://example.test/issued.jpg', updatedBy: 'Store'
         });
         assert.equal(materialIssue.status, 200);
+        assert.equal(stockOrder.materialIssuedByName, 'Store', 'Stock Journal must retain the Store Keeper name');
         assert.equal(db.stockGeneral.find((r: any) => r.masterOrderId === 'order-stock')?.productionRequisitionNotes,
           stockOrder.productionRequisitionNotes, 'Stock General entry must carry the original Production requisition');
         const stockPosted = await post('/accounting/stock-jv/order-stock/post', {

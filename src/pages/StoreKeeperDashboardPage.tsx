@@ -441,8 +441,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: allStoreOrders.filter(isStorePacking).length || undefined },
     { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: allStoreOrders.filter(isStoreDispatch).length || undefined },
     { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: allStoreOrders.filter(isStoreCompleted).length || undefined },
-    { id: 'all', label: '6. All Orders', icon: Boxes, badge: allStoreOrders.length },
-    { id: 'profile_settings', label: 'Profile Management & Password', icon: User }
+    { id: 'all', label: '6. All Orders', icon: Boxes, badge: allStoreOrders.length }
   ];
 
   // Helper to open Material Issue modal with row-wise initial splits
@@ -520,7 +519,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
           photoUrl: issuePhotos[0] || '',
           photoUrls: issuePhotos,
           notes: issueNotes,
-          updatedBy: memberUser?.name || 'Bhavin Shah (Store In-Charge)'
+          updatedBy: memberUser?.name || 'Store Keeper'
         })
       });
 
@@ -567,7 +566,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         body: JSON.stringify({
           type: 'CANCEL',
           reason: cancellationReason.trim(),
-          requestedBy: memberUser?.name || 'Kishore Parmar (Store Keeper)',
+          requestedBy: memberUser?.name || 'Store Keeper',
           requestedByRole: 'STORE_KEEPER_WAREHOUSE'
         })
       });
@@ -602,7 +601,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
           photoUrl: urls[0],
           photoUrls: urls,
           notes: 'SKD Packaging verified and boxed',
-          updatedBy: memberUser?.name || 'Bhavin Shah (Store In-Charge)'
+          updatedBy: memberUser?.name || 'Store Keeper'
         })
       });
 
@@ -646,7 +645,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
           isLocalDelivery,
           noBiltyRequired: isLocalDelivery,
           notes: isLocalDelivery ? 'Local delivery dispatch' : 'Handed to logistics transporter',
-          updatedBy: memberUser?.name || 'Bhavin Shah (Store In-Charge)'
+          updatedBy: memberUser?.name || 'Store Keeper'
         })
       });
 
@@ -701,9 +700,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     <OperationalDashboardLayout
       departmentTitle="Store Keeper & SKD Warehouse"
       departmentCode="HOC-SK-101"
-      userName={memberUser?.name || 'Bhavin Shah (Store In-Charge)'}
-      userEmployeeId="HOC-SK-101"
-      userMobile="9909922053"
+      userName={memberUser?.name || 'Store Keeper'}
+      userEmployeeId={memberUser?.memberId || ''}
+      userMobile={memberUser?.mobile || ''}
       navItems={navItems}
       activeNavTab={activeNavTab}
       onSelectNavTab={(tab) => {
@@ -727,7 +726,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
           setCurrentView={setCurrentView}
           onBack={() => setActiveNavTab('new')}
           staffRole="STORE_KEEPER_WAREHOUSE"
-          staffName={memberUser?.name || 'Bhavin Shah (Store In-Charge)'}
+          staffName={memberUser?.name || 'Store Keeper'}
         />
       ) : activeNavTab === 'profile_settings' ? (
         <div className="p-2 sm:p-4 md:p-6">

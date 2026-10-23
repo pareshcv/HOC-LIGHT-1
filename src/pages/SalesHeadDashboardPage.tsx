@@ -6,6 +6,7 @@ import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningO
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 
 type SalesRepRow = {
   id: string; name: string; employeeId?: string; mobile?: string; email?: string; city?: string;
@@ -29,7 +30,7 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
   const [data, setData] = useState<TeamData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState<'team' | 'customers' | 'inquiries' | 'orders' | 'profile' | 'company_running_orders'>('team');
+  const [activeTab, setActiveTab] = useState<'team' | 'customers' | 'inquiries' | 'orders' | 'profile' | 'company_running_orders' | 'order_search'>('team');
   const [search, setSearch] = useState('');
   const [savingCustomerId, setSavingCustomerId] = useState('');
   const [notice, setNotice] = useState('');
@@ -82,10 +83,10 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
   const summary = data?.summary;
 
   const tabs = [
+    { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'inquiries', label: 'CRM Pipeline', icon: ClipboardList },
     { id: 'orders', label: 'Factory Orders', icon: ShoppingBag },
     { id: 'company_running_orders', label: 'Company Running Orders', icon: Boxes },
-    { id: 'profile', label: 'Profile & Password', icon: User },
     { id: 'team', label: 'Sales Team & Overview', icon: Users },
     { id: 'customers', label: 'Retailers & Passwords', icon: Building2 }
   ] as const;
@@ -100,10 +101,16 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
               <DynamicBrandLogo type="hoc" className="h-7.5 sm:h-9 max-w-[80px] sm:max-w-[90px] object-contain" showSubtitle={false} />
               <DynamicBrandLogo type="lacto" className="h-7.5 sm:h-9 max-w-[95px] sm:max-w-[105px] object-contain" showSubtitle={false} />
             </div>
-            <div className="min-w-0 border-l border-slate-200 pl-3">
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              aria-label="Open Sales Head profile and password settings"
+              className="min-w-0 border-l border-slate-200 pl-3 text-left rounded-r-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+            >
               <div className="truncate text-sm font-black sm:text-base">Sales Head Dashboard</div>
-              <div className="truncate text-xs text-slate-500">{memberUser?.name || 'Sales Head'} · Team overview</div>
-            </div>
+              <div className="truncate text-xs font-semibold text-slate-700">{memberUser?.name || 'Sales Head'}</div>
+              <div className="truncate text-[10px] text-slate-500">{[memberUser?.memberId, memberUser?.mobile].filter(Boolean).join(' · ') || 'Profile & password settings'}</div>
+            </button>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <button type="button" onClick={() => window.dispatchEvent(new Event('hoc-open-notification-shade'))} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100" title="Open notification history">
@@ -146,7 +153,11 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
             <div className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search team, customer, inquiry..." className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs outline-none focus:border-blue-400 focus:bg-white" /></div>
           </div>
 
-          {loading && !data ? <div className="p-10 text-center text-sm text-slate-500">Loading team data…</div> : !data ? <div className="p-10 text-center text-sm text-slate-500">No dashboard data available.</div> : <div className="overflow-x-auto">
+          {activeTab === 'order_search' ? (
+            <div className="p-4 sm:p-6">
+              <UniversalOrderSearchPage setCurrentView={setCurrentView} onBack={() => setActiveTab('team')} staffRole="SALES_HEAD" staffName={memberUser?.name || 'Sales Head'} />
+            </div>
+          ) : loading && !data ? <div className="p-10 text-center text-sm text-slate-500">Loading team data…</div> : !data ? <div className="p-10 text-center text-sm text-slate-500">No dashboard data available.</div> : <div className="overflow-x-auto">
             {activeTab === 'team' && <table className="w-full min-w-[920px] text-left text-xs">
               <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Representative','Monthly targets','Customers','Inquiries by stage','Orders','Status'].map(label => <th key={label} className="px-4 py-3 font-black">{label}</th>)}</tr></thead>
               <tbody className="divide-y divide-slate-100">{filtered(data.salesReps, ['name','employeeId','mobile','city']).map(rep => <tr key={rep.id} className="hover:bg-slate-50/80">
