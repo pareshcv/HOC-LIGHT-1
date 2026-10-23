@@ -201,6 +201,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const [jvErrorMessage, setJvErrorMessage] = useState<string>('');
   const [jvPostingId, setJvPostingId] = useState<string | null>(null);
   const [jvSubmitting, setJvSubmitting] = useState(false);
+  const [jvTerminationReason, setJvTerminationReason] = useState('');
   const [copiedJvOrderId, setCopiedJvOrderId] = useState(false);
 
   // Tab 4: Billing Submission State
@@ -543,6 +544,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     setSelectedOrderForJvPosting(order);
     setJvNumberInput('');
     setJvNotesInput('');
+    setJvTerminationReason('');
     setJvErrorMessage('');
     setJvSuccessMessage('');
 
@@ -617,6 +619,44 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
       }
     } catch {
       setJvErrorMessage('Network error posting Stock JV.');
+    } finally {
+      setJvSubmitting(false);
+    }
+  };
+
+  const handleTerminateReadyStockJv = async () => {
+    if (!selectedOrderForJvPosting) return;
+    const reason = jvTerminationReason.trim();
+    if (reason.length < 5) {
+      setJvErrorMessage('Enter a reason of at least 5 characters.');
+      return;
+    }
+    setJvSubmitting(true);
+    setJvErrorMessage('');
+    setJvSuccessMessage('');
+    try {
+      const res = await fetch(`/api/accounting/stock-jv/${selectedOrderForJvPosting.id}/not-required`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason, updatedBy: memberUser?.name || 'Accounting' })
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setJvErrorMessage(data.error || 'Could not close this Stock Journal entry.');
+        return;
+      }
+      setOrders(prev => prev.map(o => o.id === selectedOrderForJvPosting.id ? {
+        ...o, stockJournalStatus: 'NOT_APPLICABLE', materialStatus: 'NOT_APPLICABLE',
+        materialIssuedQty: 0, stockJournalQuantity: 0
+      } : o));
+      setJvSuccessMessage('Entry marked not required. The audit history has been retained.');
+      setTimeout(() => {
+        setSelectedOrderForJvPosting(null);
+        setJvSuccessMessage('');
+        loadData();
+      }, 1000);
+    } catch {
+      setJvErrorMessage('Network error closing Stock Journal entry.');
     } finally {
       setJvSubmitting(false);
     }
@@ -2525,7 +2565,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 <div className="text-right">
                   <span className="text-[10px] uppercase font-bold text-slate-400 block">Total Issued Quantity</span>
                   <span className="text-sm font-mono font-black text-cyan-900 bg-white px-2.5 py-0.5 rounded-lg border border-cyan-200">
-                    {selectedOrderForJvPosting.materialIssuedQty ?? selectedOrderForJvPosting.totalOrderedQty ?? 0} units
+                    {jvVerifiedItems.reduce((sum, item) => sum + (Number(item.actualIssuedQty) || 0), 0)} units
                   </span>
                 </div>
               </div>
@@ -2588,6 +2628,31 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   }}
                 />
               </div>
+
+              {selectedOrderForJvPosting.toManufactureQty === 0 &&
+                Number(selectedOrderForJvPosting.readyStockQty) > 0 &&
+                jvVerifiedItems.reduce((sum, item) => sum + (Number(item.actualIssuedQty) || 0), 0) === 0 && (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
+                  <div className="text-xs font-bold text-amber-900">No material was issued for this order.</div>
+                  <p className="text-[11px] text-amber-800">If this pending entry was created by mistake for 100% ready stock, record a reason to close it. Existing journal history is retained.</p>
+                  <textarea
+                    value={jvTerminationReason}
+                    onChange={e => setJvTerminationReason(e.target.value)}
+                    rows={2}
+                    maxLength={500}
+                    placeholder="Reason for marking this entry not required"
+                    className="w-full px-3 py-2 text-xs bg-white border border-amber-300 rounded-lg text-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleTerminateReadyStockJv}
+                    disabled={jvSubmitting || jvTerminationReason.trim().length < 5}
+                    className="px-3 py-2 text-xs font-bold bg-amber-600 hover:bg-amber-500 text-white rounded-lg disabled:opacity-50"
+                  >
+                    {jvSubmitting ? 'Saving...' : 'Mark as not required'}
+                  </button>
+                </div>
+              )}
 
               {/* Form controls: JV Number & Notes */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
