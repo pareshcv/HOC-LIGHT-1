@@ -126,6 +126,9 @@ export const developmentTests = [
     assert.equal(verifiedStockJvItems(legacy, [{ id: 'order-legacy-item-1', checked: true }])[0].quantity, 4);
     const readyStock = { id: 'ready', items: [{ quantity: 100, readyStockQty: 100, issuedQuantity: 0 }, { quantity: 1, issuedQuantity: 1 }] };
     assert.equal(verifiedStockJvItems(readyStock).reduce((sum, row) => sum + (row.checked ? row.issuedQuantity : 0), 0), 1);
+    const legacyFullReady = { id: 'ready-legacy', readyStockQty: 6, toManufactureQty: 0, materialIssuedQty: 6, items: [{ quantity: 6, readyStockQty: 6, producedQuantity: 6, issuedQuantity: 0 }] };
+    assert.equal(stockJvItems(legacyFullReady)[0].actualIssuedQty, 0);
+    assert.throws(() => verifiedStockJvItems(legacyFullReady));
     for (const value of ['9876543210', '+91 98765 43210', '91 (98765) 43210']) assert(isPhoneLikeModel(value));
     for (const value of ['HOC-213', '213', '101', '']) assert(!isPhoneLikeModel(value));
   }},
