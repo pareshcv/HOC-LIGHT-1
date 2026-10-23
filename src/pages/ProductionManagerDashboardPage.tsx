@@ -156,6 +156,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [readyStockInput, setReadyStockInput] = useState<string>('0');
   const [manufacturingInput, setManufacturingInput] = useState<string>('');
   const [stockCheckNotes, setStockCheckNotes] = useState<string>('');
+  const [requestFinishedStockChange, setRequestFinishedStockChange] = useState<boolean>(false);
+  const [finishedStockChangeNotes, setFinishedStockChangeNotes] = useState<string>('');
   const [submittingStockCheck, setSubmittingStockCheck] = useState<boolean>(false);
 
   // Modal 2: Accept Material from Store Keeper
@@ -482,6 +484,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     setReadyStockInput(totalReady.toString());
     setManufacturingInput(totalMake.toString());
     setStockCheckNotes('');
+    setRequestFinishedStockChange(false);
+    setFinishedStockChangeNotes('');
   };
 
   // Action 1 Submit: Submit Material Request for Manufacturing Qty ONLY
@@ -489,6 +493,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (!stockCheckOrder) return;
     const totalReady = itemSplits.reduce((acc, it) => acc + it.readyStockQty, 0);
     const totalMake = itemSplits.reduce((acc, it) => acc + it.toManufactureQty, 0);
+
+    if (requestFinishedStockChange && totalReady > 0 && !finishedStockChangeNotes.trim()) {
+      alert('Describe the finished-stock color/specification change before submitting.');
+      return;
+    }
 
     if (totalReady + totalMake <= 0) {
       alert('Total Deliverable Quantity (Ready Stock + Manufacturing Qty) must be greater than zero.');
@@ -514,6 +523,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
             isRejected: it.isRejected
           })),
           notes: stockCheckNotes,
+          finishedStockChangeRequested: requestFinishedStockChange && totalReady > 0,
+          finishedStockChangeNotes: requestFinishedStockChange && totalReady > 0 ? finishedStockChangeNotes.trim() : '',
           updatedBy: memberUser?.name || 'Gopal Verma (Production Supervisor)'
         })
       });
@@ -523,10 +534,14 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         throw new Error(data.error || 'Failed to save ready stock check.');
       }
       if (totalMake === 0) {
-        alert(`100% Ready stock available (${totalReady} units, 0 to manufacture)! Order automatically routed directly to QC inspection.`);
+        alert(requestFinishedStockChange && totalReady > 0
+          ? `100% Ready stock available (${totalReady} units). A separate Finished Stock Change JV was sent to Accounting; the order is routed directly to QC.`
+          : `100% Ready stock available (${totalReady} units, 0 to manufacture)! Order automatically routed directly to QC inspection.`);
         setActiveStage('qc_inspection');
       } else {
-        alert(`Ready stock checked (${totalReady} units) and Material Request submitted to Store Keeper for ${totalMake} units!`);
+        alert(requestFinishedStockChange && totalReady > 0
+          ? `Ready stock checked (${totalReady} units). A separate Finished Stock Change JV was sent to Accounting, and the material request for ${totalMake} units was sent to Store Keeper.`
+          : `Ready stock checked (${totalReady} units) and Material Request submitted to Store Keeper for ${totalMake} units!`);
         setActiveStage('material_requested');
       }
       setStockCheckOrder(null);
@@ -1396,6 +1411,44 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                   className="w-full px-3 py-2 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-800"
                 />
               </div>
+
+              {itemSplits.reduce((sum, item) => sum + (item.isRejected || item.status === 'rejected' ? 0 : item.readyStockQty), 0) > 0 && (
+                <div className="rounded-2xl border border-violet-200 bg-violet-50 p-3 space-y-2">
+                  <label className="flex items-start gap-2.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={requestFinishedStockChange}
+                      onChange={(e) => setRequestFinishedStockChange(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-violet-700"
+                    />
+                    <span className="space-y-0.5">
+                      <strong className="block text-xs text-violet-950">Finished Stock Change — separate Accounting Stock JV</strong>
+                      <span className="block text-[11px] text-violet-800">
+                        Select this when ready finished pieces need a colour/specification change. It creates a separate JV for the ready quantity; it is unchecked by default.
+                      </span>
+                    </span>
+                  </label>
+                  {requestFinishedStockChange && (
+                    <div>
+                      <label className="block text-xs font-bold text-violet-950 mb-1">
+                        What change is required in finished stock? *
+                      </label>
+                      <textarea
+                        rows={3}
+                        required
+                        maxLength={1000}
+                        value={finishedStockChangeNotes}
+                        onChange={(e) => setFinishedStockChangeNotes(e.target.value)}
+                        placeholder="e.g. Convert 20 ready pieces from 6K colour to 4K for this order."
+                        className="w-full px-3 py-2 text-xs bg-white border border-violet-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-violet-500 text-slate-800"
+                      />
+                      <p className="mt-1 text-[10px] text-violet-700">
+                        Ready quantity in this request: <strong>{itemSplits.reduce((sum, item) => sum + (item.isRejected || item.status === 'rejected' ? 0 : item.readyStockQty), 0)} pcs</strong>
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="p-3 sm:p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-2 shrink-0">
