@@ -1,3 +1,5 @@
+import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
+import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { formatUniversalItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from './crmReportPdf';
@@ -926,17 +928,19 @@ export function appendOrderAudit(
 ): OrderAuditTrailItem {
   if (!order.orderAuditTrail) order.orderAuditTrail = [];
   const now = new Date();
-  const { dateStr, timeStr } = getIndianDateTime(now);
-  const formattedDate = `${dateStr} ${timeStr}`;
+  const identity = orderAuditContext.getStore();
+  const stamp = auditDateTime(now);
   const auditItem: OrderAuditTrailItem = {
     id: `ev-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     stage,
     title,
     description,
     timestamp: now.toISOString(),
-    formattedDate,
-    actorName: actorName || 'System',
-    actorRole: actorRole || 'SYSTEM',
+    ...stamp,
+    actorName: identity?.actorName || actorName || 'System',
+    actorRole: identity?.actorRole || actorRole || 'SYSTEM',
+    actorId: identity?.actorId,
+    actorDepartment: identity?.actorDepartment || auditDepartment(actorRole || 'SYSTEM'),
     metadata
   };
   order.orderAuditTrail.push(auditItem);
@@ -1901,6 +1905,12 @@ export function createCrmRouter(
 
   const router = Router();
   router.use(authenticateToken);
+  router.use((req: Request, _res: Response, next: () => void) => {
+    const identity = resolveOrderAuditIdentity(getDatabase(), (req as any).user);
+    if (!identity) return next();
+    (req as any).user = { ...(req as any).user, name: identity.actorName };
+    return orderAuditContext.run(identity, next);
+  });
   const vapidPublicKey = process.env.VAPID_PUBLIC_KEY || 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYPE5NjhYo';
   const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY || 'A2m9s873h4b983hbf9837fb938f7b9837fb9387fb93';
   try {
@@ -4801,7 +4811,7 @@ export function createCrmRouter(
     appendOrderAudit(
       newOrder,
       'INQUIRY_SUBMITTED',
-      'Original Inquiry Received',
+      'Original Inquiry Linked',
       `Inquiry ${id} received from ${enquiry.customerName || enquiry.customerShopName} (${enquiry.customerMobile || 'N/A'}). Note: ${enquiry.message || 'No additional message'}`,
       enquiry.customerName || 'Customer',
       'CUSTOMER'
@@ -5721,6 +5731,7 @@ export function createCrmRouter(
         holdHistory: []
       };
       if (!db.orders) db.orders = [];
+      appendOrderAudit(placedCustomOrder, 'ORDER_PLACED', 'Custom Factory Order Placed', `Custom factory order created for ${finalShopName}.`, creatorName || finalCustomerName, creatorRole || 'CUSTOMER');
       db.orders.unshift(placedCustomOrder);
     }
 
@@ -6577,7 +6588,9 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Order not found.' });
     }
 
+    const previousStatus = order.orderStatus;
     order.orderStatus = orderStatus;
+    appendOrderAudit(order, 'ORDER_STATUS_UPDATED', 'Order Status Updated', `Order status changed from ${previousStatus || 'unset'} to ${orderStatus}.`, 'System', 'SYSTEM', { previousStatus, orderStatus });
     logAudit(db, 'User', 'sales_rep', 'ADMIN_ACTION', `Order ${id} status updated to ${orderStatus}`, getClientIp(req));
     saveDatabase(db);
 
@@ -10396,8 +10409,8 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
-    const operatorName = heldBy || 'Team Member';
-    const operatorRole = heldByRole || 'OPERATIONS';
+    const operatorName = orderAuditContext.getStore()?.actorName || heldBy || 'Team Member';
+    const operatorRole = orderAuditContext.getStore()?.actorRole || heldByRole || 'OPERATIONS';
     const cleanReason = String(reason).trim();
 
     order.isHold = true;
@@ -10443,8 +10456,8 @@ export function createCrmRouter(
       return res.status(404).json({ error: 'Master Order not found.' });
     }
 
-    const operatorName = resumedBy || 'Team Member';
-    const operatorRole = resumedByRole || 'OPERATIONS';
+    const operatorName = orderAuditContext.getStore()?.actorName || resumedBy || 'Team Member';
+    const operatorRole = orderAuditContext.getStore()?.actorRole || resumedByRole || 'OPERATIONS';
     const oldReason = order.holdReason;
 
     order.isHold = false;
@@ -10503,8 +10516,8 @@ export function createCrmRouter(
       orderId: order.id,
       masterOrderId: order.masterOrderId || order.id,
       type: reqType,
-      requestedBy: requestedBy || 'Department Operator',
-      requestedByRole: requestedByRole || 'OPERATIONS',
+      requestedBy: orderAuditContext.getStore()?.actorName || requestedBy || 'Department Operator',
+      requestedByRole: orderAuditContext.getStore()?.actorRole || requestedByRole || 'OPERATIONS',
       requestedAt: new Date().toISOString(),
       requestedQuantity: requestedQuantity ? Number(requestedQuantity) : undefined,
       totalQuantity: totalQuantity ? Number(totalQuantity) : undefined,

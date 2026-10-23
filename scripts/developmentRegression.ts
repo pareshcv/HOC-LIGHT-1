@@ -1,3 +1,5 @@
+import { orderAuditContext, resolveOrderAuditIdentity } from '../server/orderAuditContext';
+import { auditDateTime, auditDepartment, formatAuditTimestamp } from '../src/utils/orderAuditUtils';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { OrderItemMatrixTable } from '../src/components/dashboard/OrderItemMatrixTable';
@@ -6,7 +8,7 @@ import { calculateItemQuantities, calculateOrderDeliverableQty } from '../src/ut
 import assert from 'node:assert/strict';
 import express from 'express';
 import { PDFDocument } from 'pdf-lib';
-import { activeSessions, applyOrderEditsAndAudit, createCrmRouter } from '../server/crmServer';
+import { activeSessions, appendOrderAudit, applyOrderEditsAndAudit, createCrmRouter } from '../server/crmServer';
 import { canAccessSalesRecord, sessionDisplayName } from '../server/crmScope';
 import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/utils/followupUtils';
 import { getApprovedPi, getApprovedPiLinePrice } from '../src/utils/accountingProvenance';
@@ -15,6 +17,34 @@ import { isPhoneLikeModel, parseToUniversalItem } from '../src/utils/universalOr
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
 export const developmentTests = [
+  { name: 'order audit: IST midnight boundaries and missing legacy data are honest', run: () => {
+    const stamp = auditDateTime(new Date('2026-10-22T20:30:10Z'));
+    assert.equal(stamp.date, '23/10/2026'); assert.equal(stamp.timeZone, 'Asia/Kolkata');
+    assert(stamp.time.includes('02:00:10')); assert(stamp.formattedDate.endsWith('IST'));
+    assert.equal(formatAuditTimestamp('2026-10-22T20:30:10Z', 'Billing Completed'), stamp.formattedDate);
+    assert.equal(formatAuditTimestamp('', 'Billing Completed'), 'Date / time not recorded (legacy)');
+    assert.equal(formatAuditTimestamp('2026-10-22'), '22/10/2026 · time not recorded (legacy)');
+    assert.equal(formatAuditTimestamp('', '22/10/2026 03:00 pm'), '22/10/2026 03:00 pm IST');
+    assert.equal(auditDepartment('STORE_KEEPER_WAREHOUSE'), 'Store / Warehouse');
+  }},
+  { name: 'order audit: authenticated directory names and concurrent request scopes cannot cross', run: async () => {
+    const db = { members: [{ id: 'member-operator', name: 'Full Production Operator Name', role: 'PRODUCTION_TEAM' }], salesReps: [] };
+    const actor = resolveOrderAuditIdentity(db, { userId: 'member-operator', name: 'Outdated Session Name', role: 'PRODUCTION_TEAM' })!;
+    assert.equal(actor.actorName, 'Full Production Operator Name');
+    assert.equal(actor.actorDepartment, 'Production Line');
+    assert.equal(resolveOrderAuditIdentity({ members: [{ id: 'custom-dept', name: 'Named Staff', department: 'Factory QC' }] }, { userId: 'custom-dept', role: 'PRODUCTION_TEAM' })?.actorDepartment, 'Factory QC');
+    const orders = await Promise.all([actor, { actorId: 'accountant', actorName: 'Full Accounting Operator Name', actorRole: 'ACCOUNTING', actorDepartment: 'Accounting' }].map((identity, index) => orderAuditContext.run(identity, async () => {
+      await new Promise(resolve => setTimeout(resolve, index ? 1 : 5));
+      const order: any = { id: 'concurrent-' + index };
+      const entry = appendOrderAudit(order, 'STAGE_UPDATE', 'Stage changed', 'Test stage', 'Forged Client Name', 'MAIN_ADMIN');
+      assert.equal(entry.actorName, identity.actorName); assert.equal(entry.actorId, identity.actorId);
+      assert.equal(entry.actorRole, identity.actorRole); assert.equal(entry.actorDepartment, identity.actorDepartment);
+      assert.equal(entry.formattedDate, formatAuditTimestamp(entry.timestamp));
+      return order;
+    })));
+    assert.notEqual(orders[0].orderAuditTrail[0].actorId, orders[1].orderAuditTrail[0].actorId);
+    assert.equal(orderAuditContext.getStore(), undefined);
+  }},
   { name: 'ready-stock quantities: one finished piece plus five issued pieces bill six, JV posts only five', run: () => {
     const order = { id: 'ready-stock-example', readyStockQty: 1, materialIssuedQty: 5, factoryDivision: 'PRODUCTION_LINE', items: [
       { id: 'finished', quantity: 1, readyStockQty: 1, issuedQuantity: 0, producedQuantity: 99, quotedPrice: 290 },
@@ -123,7 +153,8 @@ export const developmentTests = [
     const db: any = {
       products: [], categories: [], settings: {}, members: [
         { id: 'member-dev-a', memberId: 'employee-dev-a', name: 'Rep A', role: 'SALES_REPRESENTATIVE', status: 'active' },
-        { id: 'dev-head', memberId: 'employee-dev-head', name: 'Head', role: 'SALES_HEAD', status: 'active' }
+        { id: 'dev-head', memberId: 'employee-dev-head', name: 'Head', role: 'SALES_HEAD', status: 'active' },
+        { id: 'dev-accounting', memberId: 'accounting', name: 'Full Accounting Staff Name', role: 'ACCOUNTING', status: 'active' }
       ], salesReps: [{ id: 'dev-a', name: 'Rep A', employeeId: 'employee-dev-a', status: 'active', monthlyTarget: 0 }],
       customers: [{ id: 'dev-customer', shopName: 'Dealer A', fullName: 'Person A', assignedSalesRepId: 'dev-a', createdAt: '2020-01-01', passwordHash: 'secret', plainPassword: 'secret' }],
       orders: [
@@ -183,8 +214,13 @@ export const developmentTests = [
         assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'FORGED-JV', items, totalQuantity: 999 })).status, 400);
         assert.equal(saves, beforeSaves); assert.equal(db.stockJvRecords.length, 0);
       }
-      const posted = await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-DEV', items: [{ id: 'dev-item', checked: true }], totalQuantity: 2 }); assert.equal(posted.status, 200);
+      const posted = await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-DEV', updatedBy: 'Forged Request Name', items: [{ id: 'dev-item', checked: true }], totalQuantity: 2 }); assert.equal(posted.status, 200);
       assert.equal(db.stockJvRecords[0].approvedPiReference.id, 'pi-v1');
+      assert.equal(db.stockJvRecords[0].postedBy, 'Full Accounting Staff Name');
+      const jvEvent = db.orders[0].orderAuditTrail.find((e: any) => e.stage === 'STOCK_JV_POSTED');
+      assert.equal(jvEvent.actorName, 'Full Accounting Staff Name'); assert.equal(jvEvent.actorRole, 'ACCOUNTING');
+      assert.equal(jvEvent.actorDepartment, 'Accounting'); assert.equal(jvEvent.actorId, 'dev-accounting');
+
       const savedJv = JSON.stringify(db.stockJvRecords[0]);
       assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-OTHER' })).status, 409); assert.equal(JSON.stringify(db.stockJvRecords[0]), savedJv);
       assert.equal((await request('a', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/draft.pdf', linePrices: [] })).status, 403);
@@ -225,6 +261,17 @@ export const developmentTests = [
       const c360: any = await (await request('a', '/crm/customer-360')).json(); assert.equal(c360.customers[0].calls.length, 1); assert.equal(c360.customers[0].followups.length, 1); assert(!JSON.stringify(c360).includes('secret'));
       activeSessions.set('development-expired-test-session-token', { token: 'development-expired-test-session-token', userId: 'dev-a', role: 'SALES_REPRESENTATIVE', name: 'Expired', createdAt: Date.now() - 31 * 86400000 }); tokens.push('development-expired-test-session-token');
       assert.equal((await request('expired', '/orders/universal-search')).status, 401);
+      assert.equal((await request('accounting', '/orders/dev-order-a/hold', 'POST', { reason: 'Test audit attribution', heldBy: 'Forged Name', heldByRole: 'MAIN_ADMIN' })).status, 200);
+      assert.equal(db.orders[0].holdBy, 'Full Accounting Staff Name');
+      assert.equal(db.orders[0].holdHistory.at(-1).heldByRole, 'ACCOUNTING');
+      assert.equal((await request('accounting', '/orders/dev-order-a/resume', 'POST', { resumedBy: 'Forged Name', resumedByRole: 'MAIN_ADMIN' })).status, 200);
+      assert.equal(db.orders[0].holdHistory.at(-1).resumedBy, 'Full Accounting Staff Name');
+      assert.equal((await request('admin', '/orders/dev-order-a/status', 'PUT', { orderStatus: 'processing' })).status, 200);
+      for (const event of db.orders[0].orderAuditTrail) {
+        assert(event.actorId); assert(event.actorName); assert(event.actorDepartment);
+        assert(event.date); assert(event.time); assert.equal(event.timeZone, 'Asia/Kolkata');
+        assert.equal(event.formattedDate, formatAuditTimestamp(event.timestamp));
+      }
       const names: any = await (await request('admin', '/admin/active-sessions')).json(); assert(JSON.stringify(names).includes('Dealer A'));
     } finally {
       tokens.forEach(token => activeSessions.delete(token));
