@@ -4,7 +4,7 @@
  * Customer-accessible audit timelines retain events and timestamps, while
  * nested commercial values and invoice identifiers are hidden.
  */
-const PRIVATE_KEY = /(invoice|billing|stockjv|payment|gst|taxable|discount|subtotal|grandtotal|unitprice|totalprice|quotedprice|costprice|sellingprice|purchaseprice|rateper|price|amount|jvnumber|finishedstockchange|stockchangejv|deliveryparts|pirevisions)/i;
+const PRIVATE_KEY = /(invoice|billing|stockjv|payment|gst|taxable|discount|subtotal|grandtotal|unitprice|totalprice|quotedprice|costprice|sellingprice|purchaseprice|rateper|price|amount|jvnumber|finishedstockchange|stockchangejv|deliveryparts|pirevisions|instructionhistory)/i;
 
 const concealFinancialText = (value: string): string => {
   // Leave image/document URLs and inline image data untouched; permissioned
