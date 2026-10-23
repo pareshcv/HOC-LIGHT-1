@@ -224,10 +224,26 @@ const tests: Test[] = [
           customerShopName: 'Stock Test', items: [{ id: 'stock-item', productName: 'Light', modelNumber: 'LED', quantity: 6 }],
           totalOrderedQty: 6, orderAuditTrail: []
         } as any);
-        const stockCheck = await post('/orders/order-stock/production-stock-check', { readyStockQty: 0, manufacturingQty: 6, updatedBy: 'Production' });
+        const stockCheck = await post('/orders/order-stock/production-stock-check', { readyStockQty: 0, manufacturingQty: 6, notes: 'Use the revised cool-white driver and keep the housing batch separate.', updatedBy: 'Production' });
         assert.equal(stockCheck.status, 200);
+        const stockOrder: any = db.orders.find((o: any) => o.id === 'order-stock');
+        assert.equal(stockOrder.productionRequisitionNotes, 'Use the revised cool-white driver and keep the housing batch separate.');
+        const stockRequest: any = db.materialRequests.find((r: any) => r.masterOrderId === 'order-stock');
+        assert.equal(stockRequest.productionRequisitionNotes, stockOrder.productionRequisitionNotes, 'Store Keeper requisition must retain Production instructions');
         assert(db.notifications.some((n: any) => n.recipientId === 'store-work' && n.masterOrderId === 'order-stock'),
           'production stock check must notify Store');
+        const materialIssue = await post('/orders/order-stock/store-issue-material', {
+          issueType: 'FULL', issuedQuantity: 6, photoUrl: 'https://example.test/issued.jpg', updatedBy: 'Store'
+        });
+        assert.equal(materialIssue.status, 200);
+        assert.equal(db.stockGeneral.find((r: any) => r.masterOrderId === 'order-stock')?.productionRequisitionNotes,
+          stockOrder.productionRequisitionNotes, 'Stock General entry must carry the original Production requisition');
+        const stockPosted = await post('/accounting/stock-jv/order-stock/post', {
+          jvNumber: 'JV-STOCK-NOTES', items: [{ id: 'stock-item', checked: true }], totalQuantity: 6
+        }, 'admin_master_session');
+        assert.equal(stockPosted.status, 200);
+        assert.equal(db.stockJvRecords[0].productionRequisitionNotes, stockOrder.productionRequisitionNotes,
+          'posted Stock Journal must retain the Production requisition');
 
         db.orders.push({
           id: 'order-skd', masterOrderId: 'order-skd', orderStatus: 'pending',
@@ -250,11 +266,14 @@ const tests: Test[] = [
           items: [{ id: 'reported-item', productName: 'Lamp', modelNumber: 'LED', quantity: 3, issuedQuantity: 3 }],
           orderAuditTrail: []
         } as any);
-        const productionDone = await post('/orders/order-reported/production-complete', { producedQuantity: 2, updatedBy: 'Production' });
+        const productionDone = await post('/orders/order-reported/production-complete', { producedQuantity: 2, notes: 'Burn-in passed; hold two units for temperature recheck.', updatedBy: 'Production' });
         assert.equal(productionDone.status, 200);
         const reported = db.orders.find((o: any) => o.id === 'order-reported');
         assert.equal(reported.producedQty, 3, 'legacy deliverable math must still use issued quantity');
         assert.equal(reported.productionReportedQty, 2, 'separately preserve actual quantity submitted by production');
+        assert.equal(reported.assemblyNotes, 'Burn-in passed; hold two units for temperature recheck.');
+        assert.equal(reported.factoryStage, 'qc_inspection');
+        assert.equal(reported.billingStatus, 'BILLING_PENDING');
 
         db.orders.push({
           id: 'order-edit', masterOrderId: 'order-edit', orderStatus: 'pending',

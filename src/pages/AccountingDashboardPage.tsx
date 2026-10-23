@@ -1159,6 +1159,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               </span>
                               <span>Target Quantity for Stock Ledger: <strong className="font-mono font-black">{issuedQty} units</strong></span>
                             </div>
+                            {order.productionRequisitionNotes && (
+                              <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                                <strong className="block text-[10px] uppercase tracking-wide">Production requisition for Stock General</strong>
+                                <p className="mt-0.5 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                              </div>
+                            )}
                           </div>
 
                           <button
@@ -1228,6 +1234,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               <div>Produced: <strong className="text-purple-700">{order.producedQty || 0}</strong></div>
                               <div>Deliverable: <strong className="text-amber-900 font-bold">{deliverableQty} units</strong></div>
                             </div>
+                            {order.assemblyNotes && (
+                              <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
+                                <strong className="block text-[10px] uppercase tracking-wide">Production assembly notes</strong>
+                                <p className="mt-0.5 whitespace-pre-wrap break-words">{order.assemblyNotes}</p>
+                              </div>
+                            )}
                           </div>
 
                           <button
@@ -1501,6 +1513,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             <span className="text-[11px] text-slate-500">{jv.customerShopName} ({jv.customerCity || 'Surat'})</span>
                           </div>
                           <p className="text-xs text-slate-600">{jv.notes || 'Raw materials issued to production assembly'}</p>
+                          {jv.productionRequisitionNotes && (
+                            <div className="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950">
+                              <strong className="block text-[10px] uppercase tracking-wide">Production requisition</strong>
+                              <span className="whitespace-pre-wrap break-words">{jv.productionRequisitionNotes}</span>
+                            </div>
+                          )}
                           <div className="flex items-center gap-3 text-[11px] text-slate-400 font-mono">
                             <span>Posted: {jv.formattedDate || jv.date}</span>
                             <span>By: {jv.postedBy}</span>
@@ -2171,6 +2189,13 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
                 </div>
 
+                {selectedOrderForBilling.assemblyNotes && (
+                  <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
+                    <strong className="block text-[10px] uppercase tracking-wide">Production assembly instructions</strong>
+                    <p className="mt-0.5 whitespace-pre-wrap break-words">{selectedOrderForBilling.assemblyNotes}</p>
+                  </div>
+                )}
+
                 {/* Production Items Matrix View */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -2761,6 +2786,12 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     <span>Notes: {selectedJvForVoucher.notes}</span>
                   </div>
                 )}
+                {selectedJvForVoucher.productionRequisitionNotes && (
+                  <div className="pt-1 border-t border-purple-200/60 text-purple-950 font-medium">
+                    <span className="block text-[10px] uppercase font-bold tracking-wide">Production requisition</span>
+                    <span className="whitespace-pre-wrap break-words">{selectedJvForVoucher.productionRequisitionNotes}</span>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -3219,4 +3250,5 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     </OperationalDashboardLayout>
   );
 };
+
 

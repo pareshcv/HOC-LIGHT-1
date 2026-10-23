@@ -7253,6 +7253,7 @@ export function createCrmRouter(
     order.toManufactureQty = mQty;
     order.materialRequestedQty = mQty;
     order.totalDeliverableQty = delivQty;
+    order.productionRequisitionNotes = mQty > 0 ? String(notes || '').trim() : '';
 
     if (mQty === 0) {
       // 0 to manufacture -> 100% ready stock available!
@@ -7290,6 +7291,7 @@ export function createCrmRouter(
         existingReq.requestedQuantity = mQty;
         existingReq.balanceQuantity = mQty;
         existingReq.requiredMaterial = itemsDescription;
+        existingReq.productionRequisitionNotes = order.productionRequisitionNotes;
         existingReq.status = 'PENDING';
       } else {
         db.materialRequests.unshift({
@@ -7305,6 +7307,7 @@ export function createCrmRouter(
           status: 'PENDING',
           requesterId: 'production_team',
           requesterName: updatedBy || 'Production Team',
+          productionRequisitionNotes: order.productionRequisitionNotes,
           requestedAt: new Date().toISOString()
         } as any);
       }
@@ -7446,6 +7449,7 @@ export function createCrmRouter(
         mReq.status = issueType === 'PARTIAL' ? 'PARTIAL_ISSUED' : 'ISSUED';
         mReq.issuedBy = updatedBy || 'Store Keeper';
         mReq.issuedAt = new Date().toISOString();
+        mReq.productionRequisitionNotes = order.productionRequisitionNotes || mReq.productionRequisitionNotes;
       }
     }
 
@@ -7470,6 +7474,7 @@ export function createCrmRouter(
       if (existingSg) {
         existingSg.quantity = actualIssued;
         existingSg.status = 'PENDING';
+        existingSg.productionRequisitionNotes = order.productionRequisitionNotes || '';
       } else {
         db.stockGeneral.unshift({
           id: `sg-${Date.now()}`,
@@ -7478,6 +7483,7 @@ export function createCrmRouter(
           materialType: 'RAW_MATERIAL',
           quantity: actualIssued,
           status: 'PENDING',
+          productionRequisitionNotes: order.productionRequisitionNotes || '',
           date: new Date().toLocaleDateString('en-GB'),
           createdAt: new Date().toISOString()
         } as any);
@@ -7620,6 +7626,8 @@ export function createCrmRouter(
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
+
+    order.assemblyNotes = String(notes || '').trim();
 
     const activeItems = (order.items || []).filter((it: any) => !it.isRejected && it.status !== 'rejected');
     const maxActive = activeItems.length > 0 
@@ -8379,6 +8387,7 @@ export function createCrmRouter(
       postedBy: (req as any).user?.name || 'Accounting Department',
       issuedBy: order.materialIssuedPhoto ? 'Store Keeper' : 'Store In-Charge',
       notes: notes || 'Raw material stock consumption verified & posted to ledger',
+      productionRequisitionNotes: String(order.productionRequisitionNotes || '').trim(),
       items: resolvedItems,
       totalQuantity: verifiedQty,
       checkedCount

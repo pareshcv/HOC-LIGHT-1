@@ -791,6 +791,8 @@ export interface OrderRecord {
   shareInstructions?: string;
   piInstructions?: string;
   factoryInstructions?: string;
+  productionRequisitionNotes?: string;
+  assemblyNotes?: string;
   totalOrderedQty?: number;
   readyStockQty?: number;
   toManufactureQty?: number;
@@ -963,6 +965,7 @@ export interface StockJvRecord {
   postedBy: string;
   issuedBy?: string;
   notes?: string;
+  productionRequisitionNotes?: string;
   items: {
     id?: string;
     modelNumber: string;
@@ -1009,6 +1012,7 @@ export interface MaterialRequest {
   requesterName: string;
   issuedBy?: string;
   issuedAt?: string;
+  productionRequisitionNotes?: string;
   shortageNotes?: string;
   createdAt: string;
 }
@@ -1022,6 +1026,7 @@ export interface StockGeneralItem {
   issuedQuantity: number;
   consumedQuantity: number;
   balanceQuantity: number;
+  productionRequisitionNotes?: string;
   updatedAt: string;
   quantity?: number;
   status?: string;
@@ -1253,5 +1258,6 @@ export interface ComprehensiveCompatibilityLogic {
   wattageCctRules: WattageCctRule[];
   cctDriverRules: CctDriverRule[];
 }
+
 
 

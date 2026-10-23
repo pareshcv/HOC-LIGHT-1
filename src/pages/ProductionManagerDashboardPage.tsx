@@ -1041,6 +1041,19 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           </div>
                         )}
 
+                        {order.productionRequisitionNotes && (
+                          <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+                            <strong className="block text-[10px] uppercase tracking-wide">Production material requisition</strong>
+                            <p className="mt-0.5 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                          </div>
+                        )}
+                        {order.factoryStage === 'qc_inspection' && order.assemblyNotes && (
+                          <div className="mt-2 rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
+                            <strong className="block text-[10px] uppercase tracking-wide">Assembly notes for QC</strong>
+                            <p className="mt-0.5 whitespace-pre-wrap break-words">{order.assemblyNotes}</p>
+                          </div>
+                        )}
+
                         {/* Multi-Item Specifications Breakdown Matrix Table */}
                         <div className="mt-2">
                           <OrderItemMatrixTable
@@ -2391,3 +2404,4 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     </OperationalDashboardLayout>
   );
 };
+
