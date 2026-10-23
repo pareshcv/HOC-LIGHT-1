@@ -4533,7 +4533,7 @@ export function createCrmRouter(
       });
 
       logAudit(db, repName, 'sales_rep', 'STAGE_UPDATE', `Sales Rep rejected Inquiry PI #${id}: ${cleanReason}. Returned to Accounting.`, getClientIp(req));
-      appendWorkflowInstruction(enquiry, reason, 'INQUIRY_PI_DECISION', 'Inquiry PI decision', updatedBy || createdBy || 'System', 'ACCOUNTING', 'ENQUIRY', enquiry.id);
+      appendWorkflowInstruction(enquiry, reason, 'INQUIRY_PI_DECISION', 'Inquiry PI decision', repName || 'Sales Representative', 'SALES_REPRESENTATIVE', 'ENQUIRY', enquiry.id);
     saveDatabase(db);
 
       return res.json({ success: true, enquiry, message: 'Inquiry PI rejected and sent back to Accounting.' });
@@ -6864,7 +6864,7 @@ export function createCrmRouter(
         { reason: cleanReason }
       );
       logAudit(db, repName, 'sales_rep', 'STAGE_UPDATE', `Sales Rep rejected PI for Order #${order.masterOrderId || order.id}: ${cleanReason}`, getClientIp(req));
-      appendWorkflowInstruction(order, reason, 'ORDER_PI_DECISION', 'Order PI decision', updatedBy || createdBy || 'System', 'ACCOUNTING');
+      appendWorkflowInstruction(order, reason, 'ORDER_PI_DECISION', 'Order PI decision', actorName || 'Sales Representative', 'SALES_REPRESENTATIVE');
     saveDatabase(db);
 
       return res.json({
