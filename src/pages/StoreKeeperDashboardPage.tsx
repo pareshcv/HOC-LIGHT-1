@@ -3,7 +3,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
-import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getAlternatingOrderCardClass, getCleanOrderInstructionEntries, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
@@ -1976,17 +1976,25 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     })()}
                   </div>
 
-                  {/* Instructions and remarks */}
-                  {(inspectingOrder.factoryInstructions || inspectingOrder.shareInstructions || inspectingOrder.notes) && (
-                    <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
-                      <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
-                        Special Factory & Store Instructions
-                      </span>
-                      <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
-                        {inspectingOrder.factoryInstructions || inspectingOrder.shareInstructions || inspectingOrder.notes}
-                      </p>
-                    </div>
-                  )}
+                  {/* Order creation and Factory Head routing instructions */}
+                  {(() => {
+                    const instructionEntries = getCleanOrderInstructionEntries(inspectingOrder);
+                    if (!instructionEntries.length) return null;
+                    return (
+                      <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
+                        <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
+                          Special Factory & Store Instructions
+                        </span>
+                        <div className="space-y-2 text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
+                          {instructionEntries.map((entry, index) => (
+                            <p key={index}>
+                              <strong className="font-bold">{entry.label}:</strong> {entry.text}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* Attached Stage Photos & Documents Grid */}
                   <OrderStagePhotosGrid 
