@@ -878,6 +878,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
 
   return (
     <OperationalDashboardLayout
+      enableRenderErrorFallback
       departmentTitle="Accounting & Billing Hub"
       departmentCode="HOC-ACC-101"
       userName={memberUser?.name || 'Accounting'}
