@@ -81,6 +81,7 @@ import { getNotificationCategory, getNotificationCategoryForTab, highlightNotifi
 import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
+import { OrderEditItemsEditor } from '../components/dashboard/OrderEditItemsEditor';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine, isOrderCancelled } from '../utils/universalOrderItemUtils';
@@ -453,7 +454,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   // Pre-Factory Order Editing Modal State
   const [editingOrder, setEditingOrder] = useState<OrderRecord | null>(null);
-  const [editCustomerShopName, setEditCustomerShopName] = useState<string>('');
+  const [editCustomerId, setEditCustomerId] = useState<string>('__current__');
   const [showPriceFields, setShowPriceFields] = useState<boolean>(false);
   const [editOrderItems, setEditOrderItems] = useState<any[]>([]);
   const [editOrderInstructions, setEditOrderInstructions] = useState<string>('');
@@ -478,9 +479,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       return;
     }
     setEditingOrder(ord);
-    setEditCustomerShopName(ord.customerShopName || ord.shopName || ord.customerName || '');
-    setShowPriceFields(false);
-    setEditOrderItems(JSON.parse(JSON.stringify(ord.items || [])));
+    const matchedCustomer = customers.find(customer => customer.id === ord.customerId)
+      || customers.find(customer => String(customer.shopName || '').toLowerCase() === String(ord.customerShopName || ord.shopName || '').toLowerCase());
+    setEditCustomerId(matchedCustomer?.id || '__current__');
+    const orderItems = JSON.parse(JSON.stringify(ord.items || []));
+    setShowPriceFields(orderItems.some((item: any) => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== ''));
+    setEditOrderItems(orderItems);
     setEditOrderInstructions(getCleanOrderInstructions(ord) || '');
     setOrderEditError('');
   };
@@ -495,7 +499,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const endpoint = isRunningEdit ? `/api/admin/orders/${editingOrder.id}/modify-items` : `/api/orders/${editingOrder.id}/edit-pre-factory`;
       const payload = isRunningEdit ? {
         items: editOrderItems,
-        customerShopName: editCustomerShopName,
+        customerId: editCustomerId === '__current__' ? undefined : editCustomerId,
         updatedBy: salesRepUser?.name || 'Sales Rep',
         isSalesRep: true
       } : {
@@ -526,34 +530,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     } finally {
       setIsSavingOrderEdit(false);
     }
-  };
-
-  const handleToggleEditOrderItemReject = (index: number) => {
-    setEditOrderItems(prev => prev.map((it, i) => {
-      if (i !== index) return it;
-      const isCurrentlyRejected = Boolean(it.isRejected || it.status === 'rejected');
-      return {
-        ...it,
-        isRejected: !isCurrentlyRejected,
-        status: !isCurrentlyRejected ? 'rejected' : 'active'
-      };
-    }));
-  };
-
-  const handleAddEditOrderItem = () => {
-    setEditOrderItems(prev => [
-      ...prev,
-      {
-        id: `item-${Date.now()}`,
-        modelNumber: 'NEW-MODEL',
-        productName: 'Custom Luminaire Specification',
-        variant: 'Standard',
-        quantity: 1,
-        unit: 'Pcs',
-        isRejected: false,
-        status: 'active'
-      }
-    ]);
   };
 
   const handleSaveItemEdit = async (inq: EnquiryRecord, idx: number, currentItems: any[]) => {
@@ -4656,168 +4632,18 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
               )}
 
-              {/* Party Name Correction */}
               <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-2xl space-y-1">
-                <label className="font-extrabold text-amber-950 text-xs block">
-                  Party / Customer Shop Name (Correction for Order #{editingOrder.masterOrderId || editingOrder.id})
-                </label>
-                <input
-                  type="text"
-                  value={editCustomerShopName}
-                  onChange={(e) => setEditCustomerShopName(e.target.value)}
-                  placeholder="e.g. Paramount Lighting Works"
-                  className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-xl font-bold text-xs text-slate-900 focus:ring-1 focus:ring-amber-500 outline-none"
-                />
-                <p className="text-[10px] text-amber-800 font-medium">
-                  Modifies party name for this specific order only. Does not alter master customer account or other orders.
-                </p>
+                <label className="font-extrabold text-amber-950 text-xs block">Select Customer for Order #{editingOrder.masterOrderId || editingOrder.id}</label>
+                <select value={editCustomerId} onChange={event => setEditCustomerId(event.target.value)} className="w-full min-h-11 px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-sm text-slate-900">
+                  <option value="__current__">{editingOrder.customerShopName || editingOrder.shopName || editingOrder.customerName || 'Keep current customer'}</option>
+                  {customers.filter(customer => customer.status !== 'inactive' || customer.id === editingOrder.customerId).map(customer => (
+                    <option key={customer.id} value={customer.id}>{customer.shopName || customer.fullName || 'Customer'} · {customer.city || 'City not set'} · {customer.mobile || 'No mobile'}</option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-amber-800 font-medium">Choose a customer account to update the customer details on this order.</p>
               </div>
 
-              {/* Items List */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <label className="font-extrabold text-slate-900 text-xs">
-                    Order Line Items ({editOrderItems.length})
-                  </label>
-
-                  <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer bg-slate-100 hover:bg-slate-200/80 px-2.5 py-1 rounded-lg border border-slate-300 text-[11px] font-bold text-slate-800 transition-colors select-none">
-                      <input
-                        type="checkbox"
-                        checked={showPriceFields}
-                        onChange={(e) => setShowPriceFields(e.target.checked)}
-                        className="w-3.5 h-3.5 text-amber-600 rounded border-slate-300 focus:ring-amber-500 cursor-pointer"
-                      />
-                      <span>Add / Edit Price for Order Items</span>
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={handleAddEditOrderItem}
-                      className="px-2.5 py-1 text-[11px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-950 rounded-lg border border-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>+ Add Item</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="border border-slate-200 rounded-2xl overflow-hidden divide-y divide-slate-100 bg-slate-50/50">
-                  {editOrderItems.map((item, idx) => {
-                    const isRej = Boolean(item.isRejected || item.status === 'rejected');
-                    return (
-                      <div 
-                        key={item.id || idx} 
-                        className={`p-3 space-y-2 transition-colors ${
-                          isRej ? 'bg-rose-50/50 text-slate-400' : 'bg-white hover:bg-slate-50/60'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono font-bold text-xs text-slate-500">
-                            #{idx + 1}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleEditOrderItemReject(idx)}
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition-all ${
-                              isRej 
-                                ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300' 
-                                : 'bg-rose-100 text-rose-700 hover:bg-rose-200 border border-rose-200'
-                            }`}
-                          >
-                            {isRej ? 'Restore Item ✓' : 'Reject Item ✗'}
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 block mb-0.5">Model Number</label>
-                            <input
-                              type="text"
-                              value={item.modelNumber || ''}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setEditOrderItems(prev => prev.map((it, i) => i === idx ? { ...it, modelNumber: val } : it));
-                              }}
-                              placeholder="e.g. Model 101"
-                              className={`w-full px-2.5 py-1.5 bg-white border rounded-lg font-bold text-xs ${
-                                isRej ? 'line-through text-slate-400 border-slate-200' : 'text-slate-900 border-slate-300'
-                              }`}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 block mb-0.5">Specifications / Variant</label>
-                            <input
-                              type="text"
-                              value={item.variant || ''}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setEditOrderItems(prev => prev.map((it, i) => i === idx ? { ...it, variant: val } : it));
-                              }}
-                              placeholder="e.g. 18W · Black Body · 3K"
-                              className={`w-full px-2.5 py-1.5 bg-white border rounded-lg text-xs ${
-                                isRej ? 'line-through text-slate-400 border-slate-200' : 'text-slate-800 border-slate-300'
-                              }`}
-                            />
-                          </div>
-                        </div>
-
-                        <div className={`grid ${showPriceFields ? 'grid-cols-3' : 'grid-cols-2'} gap-2`}>
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 block mb-0.5">Quantity</label>
-                            <input
-                              type="number"
-                              min="1"
-                              value={item.quantity || 1}
-                              onChange={(e) => {
-                                const val = Math.max(1, parseInt(e.target.value) || 1);
-                                setEditOrderItems(prev => prev.map((it, i) => i === idx ? { ...it, quantity: val } : it));
-                              }}
-                              className={`w-full px-2.5 py-1.5 bg-white border rounded-lg font-mono font-bold text-xs ${
-                                isRej ? 'line-through text-slate-400 border-slate-200' : 'text-slate-900 border-slate-300'
-                              }`}
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[10px] font-bold text-slate-500 block mb-0.5">Unit</label>
-                            <select
-                              value={item.unit || 'Pcs'}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setEditOrderItems(prev => prev.map((it, i) => i === idx ? { ...it, unit: val } : it));
-                              }}
-                              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-xs text-slate-800 cursor-pointer"
-                            >
-                              {DEFAULT_UNITS.map(u => (
-                                <option key={u} value={u}>{u}</option>
-                              ))}
-                            </select>
-                          </div>
-                          {showPriceFields && (
-                            <div>
-                              <label className="text-[10px] font-extrabold text-amber-800 block mb-0.5">Quoted Price (₹)</label>
-                              <input
-                                type="number"
-                                min="0"
-                                step="any"
-                                value={item.quotedPrice !== undefined && item.quotedPrice !== null ? item.quotedPrice : ''}
-                                onChange={(e) => {
-                                  const val = e.target.value;
-                                  const num = parseFloat(val);
-                                  const finalPrice = val === '' ? undefined : (!isNaN(num) && num >= 0 ? num : undefined);
-                                  setEditOrderItems(prev => prev.map((it, i) => i === idx ? { ...it, quotedPrice: finalPrice } : it));
-                                }}
-                                placeholder="e.g. 350"
-                                className="w-full px-2.5 py-1.5 bg-amber-50/80 border border-amber-300 rounded-lg text-xs font-mono font-bold text-amber-900 focus:bg-white"
-                              />
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <OrderEditItemsEditor items={editOrderItems} onItemsChange={setEditOrderItems} showPriceFields={showPriceFields} onShowPriceFieldsChange={setShowPriceFields} />
 
               {/* Instructions */}
               <div>
