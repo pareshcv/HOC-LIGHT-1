@@ -8240,7 +8240,7 @@ export function createCrmRouter(
       `Factory ${order.factoryAcceptanceStatus} Order #${order.masterOrderId || order.id} (Qty: ${accQty}/${totalQty}), routed to ${order.factoryDivision}`, 
       getClientIp(req)
     );
-    appendWorkflowInstruction(order, notes, 'FACTORY_ACCEPTANCE', 'Factory acceptance', updatedBy || createdBy || 'System', 'FACTORY_MANAGER');
+    appendWorkflowInstruction(order, notes, 'FACTORY_ACCEPTANCE', 'Factory acceptance', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
 
     return res.json({
@@ -8410,7 +8410,7 @@ export function createCrmRouter(
       );
     }
 
-    appendWorkflowInstruction(order, notes, 'PRODUCTION_ACTION', 'Production action', updatedBy || createdBy || 'System', 'PRODUCTION_TEAM');
+    appendWorkflowInstruction(order, notes, 'PRODUCTION_ACTION', 'Production action', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
       success: true,
