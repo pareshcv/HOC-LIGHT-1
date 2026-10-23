@@ -45,6 +45,7 @@ import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactory
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
+import { OrderEditItemsEditor } from '../dashboard/OrderEditItemsEditor';
 
 export const CrmManagementTab: React.FC = () => {
   const [stats, setStats] = useState<CrmStats | null>(null);
@@ -279,57 +280,27 @@ export const CrmManagementTab: React.FC = () => {
 
   // Admin Item-wise Editing State
   const [modifyingOrder, setModifyingOrder] = useState<OrderRecord | null>(null);
-  const [modifyingCustomerShopName, setModifyingCustomerShopName] = useState<string>('');
+  const [modifyingCustomerId, setModifyingCustomerId] = useState<string>('__current__');
   const [showPriceFields, setShowPriceFields] = useState<boolean>(false);
   const [modifiedItems, setModifiedItems] = useState<any[]>([]);
   const [isModifyingSaving, setIsModifyingSaving] = useState(false);
 
   const handleStartEditOrderItems = (order: OrderRecord) => {
     setModifyingOrder(order);
-    setModifyingCustomerShopName(order.customerShopName || order.shopName || '');
-    setShowPriceFields(false);
-    setModifiedItems(
-      (order.items || []).map(i => ({
-        id: i.id || `item-${Date.now()}-${Math.random()}`,
-        productName: i.productName || '',
-        modelNumber: i.modelNumber || '',
-        variant: i.variant || '',
-        quantity: Number(i.quantity) || 1,
-        unit: i.unit || 'Pcs',
-        status: i.status || 'active',
-        isRejected: Boolean(i.isRejected || i.status === 'rejected'),
-        quotedPrice: i.quotedPrice
-      }))
-    );
-  };
-
-  const handleAddModifiedItemRow = () => {
-    setModifiedItems(prev => [
-      ...prev,
-      {
-        id: `item-${Date.now()}-${Math.random()}`,
-        productName: 'Custom Luminaire Spec',
-        modelNumber: 'HOC-CUSTOM',
-        variant: '4000K Neutral White',
-        quantity: 50,
-        unit: 'Pcs',
-        status: 'active',
-        isRejected: false,
-        quotedPrice: undefined
-      }
-    ]);
-  };
-
-  const handleRemoveModifiedItemRow = (index: number) => {
-    setModifiedItems(prev => prev.filter((_, idx) => idx !== index));
-  };
-
-  const handleUpdateModifiedItemField = (index: number, field: string, value: any) => {
-    setModifiedItems(prev => {
-      const copy = [...prev];
-      copy[index] = { ...copy[index], [field]: value };
-      return copy;
-    });
+    const matchedCustomer = customers.find(customer => customer.id === order.customerId)
+      || customers.find(customer => String(customer.shopName || '').toLowerCase() === String(order.customerShopName || order.shopName || '').toLowerCase());
+    setModifyingCustomerId(matchedCustomer?.id || '__current__');
+    const orderItems = order.items || [];
+    setShowPriceFields(orderItems.some(item => item.quotedPrice !== undefined && item.quotedPrice !== null && item.quotedPrice !== ''));
+    setModifiedItems(orderItems.map(i => ({
+      ...i,
+      id: i.id || `item-${Date.now()}-${Math.random()}`,
+      productName: i.productName || i.description || '',
+      quantity: Number(i.quantity) || 1,
+      unit: i.unit || 'Pcs',
+      status: i.status || 'active',
+      isRejected: Boolean(i.isRejected || i.status === 'rejected')
+    })));
   };
 
   const handleSaveModifiedItems = async () => {
@@ -347,7 +318,7 @@ export const CrmManagementTab: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           items: modifiedItems,
-          customerShopName: modifyingCustomerShopName,
+          customerId: modifyingCustomerId === '__current__' ? undefined : modifyingCustomerId,
           updatedBy: 'Admin (Master Editor)'
         })
       });
@@ -3091,21 +3062,15 @@ export const CrmManagementTab: React.FC = () => {
             </div>
 
             <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
-              {/* Editable Party / Customer Shop Name for this order */}
               <div className="bg-amber-50/60 border border-amber-200 p-3 rounded-xl space-y-1">
-                <label className="text-[11px] font-extrabold text-amber-950 block">
-                  Party / Customer Shop Name (Correction for Order #{modifyingOrder.masterOrderId || modifyingOrder.id} only)
-                </label>
-                <input
-                  type="text"
-                  value={modifyingCustomerShopName}
-                  onChange={(e) => setModifyingCustomerShopName(e.target.value)}
-                  placeholder="e.g. Unique Electricals & Lights"
-                  className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-bold text-xs text-slate-900 focus:ring-1 focus:ring-amber-500 outline-none"
-                />
-                <p className="text-[10px] text-amber-800/80 font-medium">
-                  Saves party name corrections to this specific order without changing master customer account or other orders.
-                </p>
+                <label className="text-[11px] font-extrabold text-amber-950 block">Select Customer for Order #{modifyingOrder.masterOrderId || modifyingOrder.id}</label>
+                <select value={modifyingCustomerId} onChange={event => setModifyingCustomerId(event.target.value)} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-bold text-sm text-slate-900">
+                  <option value="__current__">{modifyingOrder.customerShopName || modifyingOrder.shopName || modifyingOrder.customerName || 'Keep current customer'}</option>
+                  {customers.filter(customer => customer.status !== 'inactive' || customer.id === modifyingOrder.customerId).map(customer => (
+                    <option key={customer.id} value={customer.id}>{customer.shopName || customer.fullName || 'Customer'} · {customer.city || 'City not set'} · {customer.mobile || 'No mobile'}</option>
+                  ))}
+                </select>
+                <p className="text-[10px] text-amber-800/80 font-medium">Choose a customer account to update this order's customer details.</p>
               </div>
 
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs flex flex-wrap justify-between gap-2">
@@ -3129,142 +3094,8 @@ export const CrmManagementTab: React.FC = () => {
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between flex-wrap gap-2">
-                  <h4 className="font-extrabold text-xs text-slate-800 uppercase tracking-wide">Order Line Items Specifications</h4>
-                  
-                  <div className="flex items-center gap-3">
-                    <label className="inline-flex items-center gap-2 cursor-pointer bg-slate-100 hover:bg-slate-200/80 px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800 transition-colors select-none">
-                      <input
-                        type="checkbox"
-                        checked={showPriceFields}
-                        onChange={(e) => setShowPriceFields(e.target.checked)}
-                        className="w-4 h-4 text-amber-600 rounded border-slate-300 focus:ring-amber-500 cursor-pointer"
-                      />
-                      <span>Add / Edit Price for Order Items</span>
-                    </label>
+              <OrderEditItemsEditor items={modifiedItems} onItemsChange={setModifiedItems} showPriceFields={showPriceFields} onShowPriceFieldsChange={setShowPriceFields} title="Order Line Items & Specifications" />
 
-                    <button
-                      type="button"
-                      onClick={handleAddModifiedItemRow}
-                      className="px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                    >
-                      <span>+ Add New Row</span>
-                    </button>
-                  </div>
-                </div>
-
-                <div className="border border-slate-200 rounded-xl overflow-hidden text-xs">
-                  <div className={`bg-slate-50 p-2.5 border-b border-slate-200 grid ${showPriceFields ? 'grid-cols-12' : 'grid-cols-12'} gap-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider`}>
-                    <div className="col-span-1 text-center font-bold">#</div>
-                    <div className="col-span-2 font-bold">Model Number</div>
-                    <div className={showPriceFields ? 'col-span-2 font-bold' : 'col-span-3 font-bold'}>Product Name</div>
-                    <div className={showPriceFields ? 'col-span-2 font-bold' : 'col-span-3 font-bold'}>Variant / Specs</div>
-                    {showPriceFields && <div className="col-span-2 font-bold text-amber-700">Quoted Price (₹)</div>}
-                    <div className="col-span-1.5 text-center font-bold">Quantity</div>
-                    <div className="col-span-1 font-bold">Unit</div>
-                    <div className="col-span-0.5 text-right font-bold">Del</div>
-                  </div>
-
-                  <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto">
-                    {modifiedItems.map((item, idx) => (
-                      <div key={item.id || idx} className="p-2.5 grid grid-cols-12 gap-2 items-center hover:bg-slate-50/50">
-                        <div className="col-span-1 text-center">
-                          <span className="w-5 h-5 rounded-md bg-slate-900 text-amber-400 font-mono font-bold text-[11px] inline-flex items-center justify-center">
-                            {idx + 1}
-                          </span>
-                        </div>
-                        <div className="col-span-2">
-                          <input
-                            type="text"
-                            value={item.modelNumber}
-                            onChange={(e) => handleUpdateModifiedItemField(idx, 'modelNumber', e.target.value)}
-                            placeholder="e.g. HOC-204"
-                            className="w-full px-2 py-1 bg-white border border-slate-300 rounded font-mono font-bold text-xs"
-                          />
-                        </div>
-                        <div className={showPriceFields ? 'col-span-2' : 'col-span-3'}>
-                          <input
-                            type="text"
-                            value={item.productName}
-                            onChange={(e) => handleUpdateModifiedItemField(idx, 'productName', e.target.value)}
-                            placeholder="e.g. 7W Slim Round"
-                            className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs"
-                          />
-                        </div>
-                        <div className={showPriceFields ? 'col-span-2' : 'col-span-3'}>
-                          <input
-                            type="text"
-                            value={item.variant}
-                            onChange={(e) => handleUpdateModifiedItemField(idx, 'variant', e.target.value)}
-                            placeholder="e.g. 4000K Neutral White"
-                            className="w-full px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold"
-                          />
-                        </div>
-                        {showPriceFields && (
-                          <div className="col-span-2">
-                            <input
-                              type="number"
-                              min="0"
-                              step="any"
-                              value={item.quotedPrice !== undefined && item.quotedPrice !== null ? item.quotedPrice : ''}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                const num = parseFloat(val);
-                                handleUpdateModifiedItemField(idx, 'quotedPrice', val === '' ? undefined : (!isNaN(num) && num >= 0 ? num : undefined));
-                              }}
-                              placeholder="e.g. 450"
-                              className="w-full px-2 py-1 bg-amber-50/80 border border-amber-300 rounded text-xs font-mono font-bold text-amber-900 focus:bg-white"
-                            />
-                          </div>
-                        )}
-                        <div className="col-span-1.5">
-                          <input
-                            type="number"
-                            min="1"
-                            value={item.quantity}
-                            onChange={(e) => handleUpdateModifiedItemField(idx, 'quantity', parseInt(e.target.value) || 1)}
-                            className="w-full text-center px-1 py-1 bg-white border border-slate-300 rounded text-xs font-mono font-bold"
-                          />
-                        </div>
-                        <div className="col-span-1">
-                          <select
-                            value={item.unit || 'Pcs'}
-                            onChange={(e) => handleUpdateModifiedItemField(idx, 'unit', e.target.value)}
-                            className="w-full px-1 py-1 bg-white border border-slate-300 rounded text-[11px] font-semibold cursor-pointer"
-                          >
-                            <option value="Pcs">Pcs</option>
-                            <option value="Mtrs">Mtrs</option>
-                            <option value="Sets">Sets</option>
-                            <option value="Kits">Kits</option>
-                            <option value="Boxes">Boxes</option>
-                            <option value="Rolls">Rolls</option>
-                          </select>
-                        </div>
-                        <div className="col-span-0.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveModifiedItemRow(idx)}
-                            className="p-1 hover:bg-rose-50 text-rose-600 rounded transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4 mx-auto" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs space-y-1 text-amber-900 font-semibold">
-                <p className="flex items-center gap-1.5 font-bold">
-                  <AlertTriangle className="w-4 h-4 text-amber-600" />
-                  <span>Important: Live Department Notification</span>
-                </p>
-                <p className="text-[11px] font-medium text-slate-700">
-                  Submitting these modifications will update the order immediately. A fullscreen blocking alert will overlay on the running department's dashboard. Work cannot continue until they accept and review the new item quantities.
-                </p>
-              </div>
             </div>
 
             <div className="bg-slate-50 p-4 border-t border-slate-200 flex justify-end gap-2 shrink-0">
