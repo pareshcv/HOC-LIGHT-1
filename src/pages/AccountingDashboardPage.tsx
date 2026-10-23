@@ -69,13 +69,63 @@ import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox'
 import { getRecordedStorekeeperName } from '../utils/storekeeperName';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 
+class AccountingDashboardPageBoundary extends React.Component<
+  { children: React.ReactNode },
+  { error: Error | null; componentStack: string; copied: boolean }
+> {
+  state = { error: null as Error | null, componentStack: '', copied: false };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error('[AccountingDashboardPage] Render failed', error, info.componentStack);
+    this.setState({ componentStack: info.componentStack || '' });
+  }
+
+  copyDiagnostics = async () => {
+    const { error, componentStack } = this.state;
+    if (!error || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(`Error: ${error.name}: ${error.message}\nComponent stack: ${componentStack}`);
+      this.setState({ copied: true });
+    } catch {
+      this.setState({ copied: false });
+    }
+  };
+
+  render() {
+    if (this.state.error) {
+      return (
+        <main className="min-h-screen bg-slate-100 p-4 sm:p-8" role="alert">
+          <div className="mx-auto max-w-xl rounded-2xl border border-rose-200 bg-white p-5 text-center shadow-sm sm:p-7">
+            <h1 className="text-base font-bold text-slate-900">Accounting dashboard could not be displayed.</h1>
+            <p className="mt-2 text-sm text-slate-600">The page hit a render error. Retry the dashboard or copy the diagnostic details for support.</p>
+            <pre className="mt-3 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-2 text-left text-[11px] text-slate-700">{this.state.error.name}: {this.state.error.message}{this.state.componentStack ? `\n${this.state.componentStack}` : ''}</pre>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button type="button" onClick={() => this.setState({ error: null, componentStack: '', copied: false })} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800">
+                Retry dashboard
+              </button>
+              <button type="button" onClick={this.copyDiagnostics} className="rounded-xl bg-slate-100 px-4 py-2 text-sm font-bold text-slate-800 hover:bg-slate-200">
+                {this.state.copied ? 'Copied' : 'Copy error details'}
+              </button>
+            </div>
+          </div>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export interface AccountingDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
   embeddedInAdmin?: boolean;
   initialNavTab?: string;
 }
 
-export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = ({ 
+const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = ({ 
   setCurrentView,
   embeddedInAdmin = false,
   initialNavTab = 'order_pi'
@@ -3330,4 +3380,8 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   );
 };
 
-
+export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (props) => (
+  <AccountingDashboardPageBoundary>
+    <AccountingDashboardPageContent {...props} />
+  </AccountingDashboardPageBoundary>
+);
