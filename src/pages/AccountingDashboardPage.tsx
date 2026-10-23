@@ -727,6 +727,23 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     }
   };
 
+  const handlePostFinishedStockChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFinishedStockOrder) return;
+    setFinishedJvSubmitting(true); setFinishedJvError('');
+    try {
+      const ref = finishedJvNumberInput.trim() || ('JV-FS-' + Date.now().toString().slice(-6));
+      const response = await fetch('/api/accounting/stock-jv/' + selectedFinishedStockOrder.id + '/finished-stock-change/post', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jvNumber: ref, updatedBy: memberUser?.name || 'Accounting Department' })
+      });
+      const data = await response.json();
+      if (!response.ok || !data.success) { setFinishedJvError(data.error || 'Could not post finished stock change JV.'); return; }
+      setOrders(prev => prev.map(order => order.id === selectedFinishedStockOrder.id ? { ...order, finishedStockChangeRequest: data.order.finishedStockChangeRequest } : order));
+      setSelectedFinishedStockOrder(null); loadData();
+    } catch { setFinishedJvError('Network error posting finished stock change JV.'); }
+    finally { setFinishedJvSubmitting(false); }
+  };
   // Action: Create Immutable Order PI Revision
   const handleCreatePiRevision = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -3398,6 +3415,19 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         onClose={() => setIsScannerOpen(false)}
         onScanSuccess={handleScanSuccess}
       />
+      {selectedFinishedStockOrder && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-3">
+          <form onSubmit={handlePostFinishedStockChange} className="w-full max-w-xl overflow-hidden rounded-2xl border-2 border-amber-700 bg-white shadow-2xl">
+            <div className="bg-amber-900 px-4 py-3 text-white"><h3 className="font-black">Finished Stock Change Verification</h3><p className="mt-1 text-xs text-amber-100">Order #{selectedFinishedStockOrder.masterOrderId || selectedFinishedStockOrder.id} • {selectedFinishedStockOrder.finishedStockChangeRequest?.readyStockQty} ready pcs</p></div>
+            <div className="space-y-3 p-4">
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong className="mb-1 block text-xs uppercase">Production Manager instructions</strong><p className="whitespace-pre-wrap break-words">{selectedFinishedStockOrder.finishedStockChangeRequest?.notes}</p></div>
+              <label className="block text-xs font-bold text-slate-700">JV Number (optional)<input value={finishedJvNumberInput} onChange={event => setFinishedJvNumberInput(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono" placeholder="Auto-generate if blank" /></label>
+              {finishedJvError && <p role="alert" className="rounded-lg bg-rose-50 p-2 text-xs font-bold text-rose-700">{finishedJvError}</p>}
+              <div className="flex justify-end gap-2"><button type="button" onClick={() => setSelectedFinishedStockOrder(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold">Cancel</button><button type="submit" disabled={finishedJvSubmitting} className="rounded-lg bg-amber-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{finishedJvSubmitting ? 'Posting…' : 'Verify & Post JV'}</button></div>
+            </div>
+          </form>
+        </div>
+      )}
     </OperationalDashboardLayout>
   );
 };
