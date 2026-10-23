@@ -1119,23 +1119,16 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   All material issuances have been posted to the permanent Stock Journal History.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="space-y-3 sm:space-y-4">
                   {stockJvPendingOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
-                    .map((order, orderIndex) => {
-                      const activeItems = (order.items || []).filter(i => !i.isRejected && i.status !== 'rejected' && !i.rejected);
+                    .map((order) => {
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
-                      const issuedQty = order.materialIssuedQty !== undefined
-                        ? order.materialIssuedQty
-                        : (order.toManufactureQty !== undefined
-                            ? order.toManufactureQty
-                            : (activeItems.length > 0
-                                ? activeItems.reduce((sum, it) => sum + (it.issuedQuantity !== undefined ? it.issuedQuantity : (it.toManufactureQty !== undefined ? it.toManufactureQty : (Number(it.quantity) || 0))), 0)
-                                : (order.totalOrderedQty || 0)));
+                      const issuedQty = stockJvItems(order).reduce((sum, item) => sum + (item.isRejected ? 0 : item.actualIssuedQty), 0);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} className="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                          <div className="space-y-1.5 flex-1">
+                        <article key={order.id} id={`order-card-${order.id}`} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-black bg-white p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                          <div className="space-y-1.5 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
                                 #{order.masterOrderId || order.id}
@@ -1152,7 +1145,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                               )}
                             </div>
 
-                            <div className="text-xs text-cyan-800 bg-cyan-50/60 p-2 rounded-xl border border-cyan-200/60 flex items-center justify-between">
+                            <div className="text-xs text-cyan-800 bg-cyan-50/60 p-2 rounded-xl border border-cyan-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <span>
                                 Store In-Charge:{' '}
                                 <strong>
@@ -1176,7 +1169,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             <Boxes className="w-3.5 h-3.5" />
                             <span>Post Stock Journal (JV)</span>
                           </button>
-                        </div>
+                        </article>
                       );
                     })}
                 </div>

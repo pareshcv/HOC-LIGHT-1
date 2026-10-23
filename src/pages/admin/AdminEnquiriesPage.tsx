@@ -195,10 +195,11 @@ export const AdminEnquiriesPage: React.FC = () => {
           {filteredEnquiries.map((enq) => (
             <div
               key={enq.id}
-              className="bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs hover:border-amber-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+              aria-label={`WhatsApp enquiry ${enq.id}`}
+              className="w-full min-w-0 max-w-full bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs hover:border-amber-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
             >
               {/* Client and Product Info */}
-              <div className="space-y-1.5 min-w-0 flex-1">
+              <div className="space-y-1.5 min-w-0 w-full max-w-full md:w-auto flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-xs font-bold text-slate-900">
                     {enq.customerShopName || enq.shopName || enq.companyName || enq.customerName || enq.createdByName || 'B2B Client'}
@@ -252,7 +253,7 @@ export const AdminEnquiriesPage: React.FC = () => {
                   </div>
                 )}
 
-                <div className="text-[10px] text-slate-400 flex items-center gap-3 pt-1">
+                <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-3 pt-1 break-words">
                   <span>Logged: {new Date(enq.createdAt).toLocaleString()}</span>
                   <span>Source: {enq.source || 'Website'}</span>
                 </div>

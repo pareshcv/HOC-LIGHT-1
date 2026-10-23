@@ -15,13 +15,16 @@ const order={id:'test-jv',masterOrderId:'TEST-JV',customerShopName:'Test Shop',c
 const history=Array.from({length:24},(_,i)=>({...order,id:'history-'+i,masterOrderId:'HISTORY-'+i,customerShopName:'Test History Shop '+i,stockJournalStatus:'POSTED',factoryStage:'completed',orderStatus:'completed',invoiceNumber:'INV-'+i,invoiceAmount:1000+i,billingStatus:'BILLING_COMPLETED',invoiceDate:new Date().toISOString()}));
 const pi={...order,id:'test-pi',masterOrderId:'TEST-PI',stockJournalStatus:'NOT_APPLICABLE',factoryStage:'new_order',piRequired:true,piStatus:'PI_PENDING'};
 const orders=[order,pi,...history];
+const enquiries=Array.from({length:4},(_,i)=>({id:'enquiry-'+i,customerShopName:'Test Wholesale Shop '+i,customerName:'Test Customer',customerPhone:'9999999999',city:'Surat',status:'converted',createdAt:new Date().toISOString(),source:'Custom Order (B2B Member)',inquiryItems:Array.from({length:24},(_,j)=>({id:`enquiry-${i}-item-${j}`,modelNumber:'CHIP-'+j,description:'Long technical specification '.repeat(5),quantity:j+1,unitPrice:100,totalPrice:100*(j+1)}))}));
+
 async function fixture(context,admin=false){
  await context.addInitScript(({user,admin})=>{localStorage.setItem('hoc_member_user',JSON.stringify(admin?{...user,role:'MAIN_ADMIN'}:user));localStorage.setItem('hoc_member_role',admin?'MAIN_ADMIN':'ACCOUNTING');localStorage.setItem('hoc_member_token','local-test');if(admin){localStorage.setItem('hoc_admin_token','local-admin');localStorage.setItem('hoc_admin_user',JSON.stringify({name:'Test Admin',role:'MAIN_ADMIN'}));}}, {user,admin});
  await context.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin!=='http://127.0.0.1:4173')return route.abort();if(!u.pathname.startsWith('/api/'))return route.continue();let data={};
  if(u.pathname==='/api/admin/quick-controls')data={staff:{totalStaff:1,activeStaff:1,inactiveStaff:0},loginLockUntil:0};else if(u.pathname==='/api/orders')data=orders;else if(u.pathname.startsWith('/api/orders/'))data=orders.find(o=>u.pathname.endsWith(o.id))||{};
  else if(u.pathname==='/api/auth/validate-session')data={valid:true};
  else if(/notifications/.test(u.pathname))data={notifications:[],unreadCount:0};
- else if(/products|categories|enquiries|inquiry-pis|stock-jv-history|members/.test(u.pathname))data=[];
+ else if(u.pathname==='/api/enquiries'||u.pathname==='/api/crm/enquiries')data=enquiries;
+ else if(/products|categories|inquiry-pis|stock-jv-history|members/.test(u.pathname))data=[];
  else if(u.pathname==='/api/settings')data={};
  else if(u.pathname==='/api/auth/login-window')data={open:true,allowed:true};
  await route.fulfill({json:data});});
@@ -30,7 +33,12 @@ async function swipe(page,loc,dx,dy){await loc.scrollIntoViewIfNeeded();const bo
 try{
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});await fixture(context);const page=await context.newPage();page.on('pageerror',e=>{throw e;});await page.goto('http://127.0.0.1:4173/#accounting-dashboard');await page.getByRole('button',{name:/3\. Stock Journal Pending/}).waitFor();
  assert.equal(await page.getByRole('button',{name:/9\. Factory|10\. Profile/}).count(),0);
- await page.getByRole('button',{name:/3\. Stock Journal Pending/}).click();await page.getByRole('button',{name:'Post Stock Journal (JV)',exact:true}).click();
+ await page.getByRole('button',{name:/3\. Stock Journal Pending/}).click();
+ const jvCard=page.getByRole('article',{name:'Stock journal pending order TEST-JV',exact:true});
+ assert(await jvCard.evaluate(el=>{const s=getComputedStyle(el);return s.borderTopColor==='rgb(0, 0, 0)' && parseFloat(s.borderTopWidth)>=2;}));
+ assert(await jvCard.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+ console.log('PASS JV pending entry has a separate black outline and fits mobile width');
+ await page.getByRole('button',{name:'Post Stock Journal (JV)',exact:true}).click();
  assert.equal(await page.getByText('Approved PI Rate',{exact:false}).count(),0);assert.equal(await page.getByText('No verified current approval recorded',{exact:false}).count(),0);assert.equal(await page.getByText('₹99',{exact:true}).count(),1);
  const jvRows=page.locator('form table tbody tr');
  assert.equal(await jvRows.nth(0).locator('td').nth(6).innerText(),'1 pcs');
@@ -52,12 +60,33 @@ try{
  const inner=np.locator('form .overflow-auto').first();await swipe(np,inner,0,-140);const innerY=await inner.evaluate(el=>el.scrollTop);assert(innerY>0);
  await inner.evaluate(el=>el.scrollTop=el.scrollHeight);const parent=np.locator('form > .overflow-y-auto').first();const py=await parent.evaluate(el=>el.scrollTop);await swipe(np,inner,0,-140);const py2=await parent.evaluate(el=>el.scrollTop);assert(py2>py,`Nested table must chain at bottom: ${py} -> ${py2}`);
  console.log('PASS nested matrix: inner vertical scroll and bottom-edge chaining to modal',innerY,py,'->',py2);await nested.close();order.items=originalItems;
- const admin=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await fixture(admin,true);const ap=await admin.newPage();ap.on('pageerror',e=>{throw e;});await ap.goto('http://127.0.0.1:4173/#admin');await ap.locator('#admin-nav-accounting_running').waitFor({state:'attached'});await ap.getByRole('button',{name:'Toggle Navigation Menu',exact:true}).click();await ap.locator('#admin-nav-accounting_running').click();await ap.getByRole('heading',{name:/Factory Running Orders/}).waitFor();console.log('PASS embedded Admin sidebar opens Accounting running orders');
+ const admin=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await fixture(admin,true);const ap=await admin.newPage();ap.on('pageerror',e=>{throw e;});await ap.goto('http://127.0.0.1:4173/#admin');await ap.locator('#admin-nav-accounting_hub').waitFor({state:'attached'});assert.equal(await ap.locator('#admin-nav-accounting_running').count(),0);await ap.getByRole('button',{name:'Toggle Navigation Menu',exact:true}).click();await ap.locator('#admin-nav-accounting_hub').click();await ap.getByRole('button',{name:/7\. Billing Detail History/}).waitFor();console.log('PASS Admin redundant running-orders menu removed; Accounting Hub remains accessible');
  await ap.getByRole('button',{name:/7\. Billing Detail History/}).click();
  const at=ap.locator('table').first();await at.scrollIntoViewIfNeeded();const ax=at.locator('xpath=../..');
  await swipe(ap,ax,-200,0);assert(await ax.evaluate(el=>el.scrollLeft)>0);
  const scrollPane=ap.locator('#admin-layout > main');const sy=await scrollPane.evaluate(el=>el.scrollTop);
  await swipe(ap,ax,0,-200);const ey=await scrollPane.evaluate(el=>el.scrollTop);assert(ey>sy,`Admin parent scrolling ${sy} -> ${ey}`);
  console.log('PASS embedded Admin billing history horizontal swipe and vertical parent scroll',sy,'->',ey);
+
+ await ap.getByRole('button',{name:'Toggle Navigation Menu',exact:true}).click();await ap.locator('#admin-nav-enquiries').click();
+ await ap.locator('[aria-label="WhatsApp enquiry enquiry-0"]').waitFor();
+ for(const width of [360,390,768,1440]) {
+   await ap.setViewportSize({width,height:844});
+   assert(await ap.locator('#admin-layout > main').evaluate(el=>el.scrollWidth<=el.clientWidth+1),`Admin pane overflow at ${width}`);
+   for(const card of await ap.locator('[aria-label^="WhatsApp enquiry "]').all()) {
+     assert(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1),`Card overflow at ${width}`);
+     const scroller=card.locator('.overflow-auto');
+     const bounds=await scroller.evaluate(el=>{const s=el.getBoundingClientRect();const c=el.closest('[aria-label^="WhatsApp enquiry "]').getBoundingClientRect();return {left:s.left,right:s.right,cardLeft:c.left,cardRight:c.right};});
+     assert(bounds.left>=bounds.cardLeft && bounds.right<=bounds.cardRight+1,`Matrix escaped card at ${width}`);
+   }
+ }
+ await ap.setViewportSize({width:390,height:844});
+ const enquiryScroll=ap.locator('[aria-label^="WhatsApp enquiry "] .overflow-auto').first();
+ await swipe(ap,enquiryScroll,-200,0);assert(await enquiryScroll.evaluate(el=>el.scrollLeft)>0);
+ await swipe(ap,enquiryScroll,0,-140);assert(await enquiryScroll.evaluate(el=>el.scrollTop)>0);
+ await enquiryScroll.evaluate(el=>el.scrollTop=el.scrollHeight);const eqBefore=await scrollPane.evaluate(el=>el.scrollTop);
+ await swipe(ap,enquiryScroll,0,-140);const eqAfter=await scrollPane.evaluate(el=>el.scrollTop);assert(eqAfter>eqBefore,`Enquiry scroll must chain to Admin page: ${eqBefore}->${eqAfter}`);
+ await ap.screenshot({path:'/tmp/hoc-fixed-enquiries-mobile.png'});
+ console.log('PASS WhatsApp enquiries: 360/390/768/1440 widths contained; horizontal and internal vertical swipes; bottom handoff to page');
  await admin.close();
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

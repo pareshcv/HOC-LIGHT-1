@@ -31,3 +31,13 @@ The optional browser runner needs Playwright installed. `HOC_PLAYWRIGHT_MODULE` 
 ## Scope limits
 
 No production database writes, migrations or historical ledger rewrites were performed. Browser checks used emulation rather than a physical Android/iOS device. Live Hostinger/MySQL restart persistence, physical-device push/photo recovery and the wider legacy API/document-security audit were not exercised by this correction. No separate Hostinger deployment was triggered by this work; hosting configured to auto-deploy main may react to the requested merge.
+
+
+## Follow-up corrections — PR #61
+
+- JV verification now displays the ready finished stock alongside actual issued material. Example: line 1 ready 1 + issued 0 = bill 1; line 2 ready 0 + issued 5 = bill 5; total deliverable 6. Raw-material JV posting remains 5. Planned/requested quantities no longer count as actual issued facts, and explicit zero remains zero. Posted history is not rewritten.
+- Each Stock JV Pending entry is a separate padded card with a 2px black outline and spacing between cards. Queue quantities use the same canonical issued facts as the posting dialog.
+- Removed the redundant Factory Running Orders (Accounting) entry from the Admin sidebar and its special App route, per owner correction. The Accounting department retains its own Factory Running Orders menu entry and the eight pipeline stages remain unchanged.
+- WhatsApp enquiry cards explicitly constrain their flexible content to the card width. The shared enquiry matrix uses the bounded MatrixScrollContainer for horizontal/internal vertical scrolling and boundary handoff to the enclosing Admin page. Logged/source metadata can wrap on mobile.
+- Verification: TypeScript, 35 regression groups, lighting simulator and full build pass. Built-app Chromium checks cover the ready/issued/bill example, black JV card outline, Admin-menu removal, Accounting-menu retention and existing pipeline/scrolling cases. WhatsApp enquiry matrix bounds pass at 360, 390, 768 and 1440px widths; touch tests cover both axes and bottom-edge handoff to the Admin page. These are synthetic local fixtures, not production-data or physical-device tests.
+- Owner explicitly requested the prior and new screenshot corrections together in main. PR #61 was updated from draft for final CI verification and merge.
