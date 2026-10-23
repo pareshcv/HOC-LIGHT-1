@@ -14,7 +14,7 @@ import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/
 import { getApprovedPi, getApprovedPiLinePrice } from '../src/utils/accountingProvenance';
 import { stockJvItems, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { getRecordedStorekeeperName } from '../src/utils/storekeeperName';
-import { formatOrderItemLine, formatUniversalItemLine, isPhoneLikeModel, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
+import { formatOrderItemLine, formatUniversalItemLine, isPhoneLikeModel, isStockPlanningActiveOrder, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
 export const developmentTests = [
@@ -44,6 +44,20 @@ export const developmentTests = [
     assert.equal(formatOrderItemLine({ modelNumber: '101', variant: 'Finish 101 12W', quantity: 1 }), 'Finish 101 12W');
   }},
 
+  { name: 'Accounting factory running queue excludes all completed, rejected, and cancelled orders', run: () => {
+    for (const factoryStage of ['new_order', 'stock_check', 'in_production', 'qc_inspection', 'packing', 'dispatch']) {
+      assert.equal(isStockPlanningActiveOrder({ factoryStage, orderStatus: 'processing' }), true);
+    }
+    for (const order of [
+      { factoryStage: 'completed', orderStatus: 'processing' },
+      { factoryStage: 'in_production', orderStatus: 'completed' },
+      { factoryStage: 'dispatched' },
+      { factoryStage: 'delivered' },
+      { factoryStage: 'in_production', status: 'rejected' },
+      { factoryStage: 'cancelled' },
+      { isRejected: true }
+    ]) assert.equal(isStockPlanningActiveOrder(order), false);
+  }},
   { name: 'order audit: IST midnight boundaries and missing legacy data are honest', run: () => {
     const stamp = auditDateTime(new Date('2026-10-22T20:30:10Z'));
     assert.equal(stamp.date, '23/10/2026'); assert.equal(stamp.timeZone, 'Asia/Kolkata');
