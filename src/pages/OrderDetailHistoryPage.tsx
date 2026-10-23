@@ -8,6 +8,7 @@ import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAc
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
 import { getCleanOrderInstructions, formatOrderItemLine } from '../utils/universalOrderItemUtils';
+import { getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
@@ -1671,6 +1672,32 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               {order.orderAuditTrail?.length || 0} Audited Events
             </span>
           </div>
+
+          {/* Central order instruction history */}
+          {(() => {
+            const instructions = getOrderInstructionHistory(order);
+            if (instructions.length === 0) return null;
+            return (
+              <section className="mb-6 rounded-2xl border border-slate-300 bg-white p-4 shadow-sm">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h2 className="text-base font-black text-slate-900">All Order Instructions</h2>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">{instructions.length}</span>
+                </div>
+                <div className="max-h-[28rem] space-y-3 overflow-y-auto pr-1">
+                  {instructions.map((entry) => (
+                    <article key={entry.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                        <strong className="text-sm text-slate-900">{entry.stageLabel || entry.stage}</strong>
+                        <time className="text-xs text-slate-500">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : 'Time not recorded'}</time>
+                      </div>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-800">{entry.instruction}</p>
+                      <p className="mt-2 text-xs font-semibold text-slate-500">{entry.createdBy || 'Unknown'}{entry.createdRole ? ` · ${entry.createdRole}` : ''}</p>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            );
+          })()}
 
           {/* Timeline Events List */}
           {(() => {
