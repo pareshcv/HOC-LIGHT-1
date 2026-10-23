@@ -2003,7 +2003,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               setBiltyPhoto(d.url);
                             } catch (err) {
                               console.error('Error compressing/uploading bilty:', err);
-                              alert(err instanceof Error ? err.message : 'Bilty photo upload failed. Please try again.');
                                 alert(err instanceof Error ? err.message : 'Bilty photo upload failed. Please try again.');
                             }
                             e.target.value = '';
@@ -2028,9 +2027,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                 body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `bilty_${Date.now()}` })
                               });
                               const d = await res.json();
-                              if (d.url) setBiltyPhoto(d.url);
+                              if (!res.ok || typeof d.url !== 'string' || !d.url.trim()) throw new Error(d.error || 'Bilty photo upload failed.');
+                              setBiltyPhoto(d.url);
                             } catch (err) {
                               console.error('Error compressing/uploading bilty:', err);
+                                alert(err instanceof Error ? err.message : 'Bilty photo upload failed. Please try again.');
                             }
                             e.target.value = '';
                           }}
