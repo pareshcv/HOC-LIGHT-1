@@ -4243,6 +4243,8 @@ export function createCrmRouter(
       salesRepWhatsApp: assignedRep.whatsappNumber,
       referenceId: assignedRep.mobile
     };
+    appendWorkflowInstruction(newEnquiry, resolvedInstructions, 'INQUIRY', 'Inquiry / delivery instructions', newEnquiry.createdByName || assignedRep.name, newEnquiry.createdByRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
+    appendWorkflowInstruction(newEnquiry, newEnquiry.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', newEnquiry.createdByName || assignedRep.name, newEnquiry.createdByRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
 
     if (!db.enquiries) db.enquiries = [];
     db.enquiries.unshift(newEnquiry);
@@ -4757,6 +4759,9 @@ export function createCrmRouter(
     );
 
     if (!db.orders) db.orders = [];
+    newOrder.instructionHistory = (enquiry.instructionHistory || []).map(entry => ({ ...entry, sourceId: enquiry.id, sourceType: 'ENQUIRY' as const }));
+    appendWorkflowInstruction(newOrder, piInstructions || enquiry.inquiryPiInstructions, 'ORDER_PI', 'Order PI instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
+    appendWorkflowInstruction(newOrder, newOrder.factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
     db.orders.unshift(newOrder);
 
     // Update enquiry record and save linked order ID
@@ -4938,6 +4943,8 @@ export function createCrmRouter(
       holdHistory: []
     };
 
+    appendWorkflowInstruction(newOrder, newOrder.piInstructions, 'ORDER_PI', 'Order PI instructions', createdBy || rep.name, createdRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
+    appendWorkflowInstruction(newOrder, factoryInstructions || shareInstructions || notes, 'FACTORY_ROUTING', 'Factory / delivery instructions', createdBy || rep.name, createdRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
     appendOrderAudit(
       newOrder,
       'ORDER_PLACED',
@@ -5074,6 +5081,7 @@ export function createCrmRouter(
     enquiry.inquiryPiFileName = fileName || 'Proforma_Invoice_Estimate.pdf';
     enquiry.inquiryPiDate = getIndianDateTime().dateStr;
     enquiry.inquiryPiNotes = notes || enquiry.inquiryPiNotes;
+    appendWorkflowInstruction(enquiry, notes, 'INQUIRY_PI', 'Inquiry PI instructions / terms', accountantName, 'ACCOUNTING', 'ENQUIRY', enquiry.id);
 
     // Notify assigned sales representative with WhatsApp sharing option
     if (enquiry.salesRepId) {
@@ -5577,6 +5585,8 @@ export function createCrmRouter(
       salesRepWhatsApp: assignedRep.whatsappNumber,
       referenceId: assignedRep.mobile
     };
+    appendWorkflowInstruction(newEnquiry, shareInstructions, 'INQUIRY', 'Custom inquiry / delivery instructions', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
+    appendWorkflowInstruction(newEnquiry, newEnquiry.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
 
     if (!db.enquiries) db.enquiries = [];
     db.enquiries.unshift(newEnquiry);
@@ -5660,6 +5670,9 @@ export function createCrmRouter(
         holdHistory: []
       };
       if (!db.orders) db.orders = [];
+      placedCustomOrder.instructionHistory = (newEnquiry.instructionHistory || []).map(entry => ({ ...entry, sourceId: newEnquiry.id, sourceType: 'ENQUIRY' as const }));
+      appendWorkflowInstruction(placedCustomOrder, shareInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', creatorName || finalCustomerName, creatorRole || 'CUSTOMER');
+      appendWorkflowInstruction(placedCustomOrder, req.body.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', creatorName || finalCustomerName, creatorRole || 'CUSTOMER');
       appendOrderAudit(placedCustomOrder, 'ORDER_PLACED', 'Custom Factory Order Placed', `Custom factory order created for ${finalShopName}.`, creatorName || finalCustomerName, creatorRole || 'CUSTOMER');
       db.orders.unshift(placedCustomOrder);
     }
@@ -5832,6 +5845,7 @@ export function createCrmRouter(
       holdHistory: []
     };
 
+    appendWorkflowInstruction(newOrder, finalInstructions, 'ORDER_CREATION', 'Order / delivery instructions', customer.fullName, 'CUSTOMER');
     appendOrderAudit(
       newOrder,
       'ORDER_PLACED',
