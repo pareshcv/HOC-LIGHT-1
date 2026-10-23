@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hoc-light-pwa-v7';
+const CACHE_NAME = 'hoc-light-pwa-v8';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -125,7 +125,7 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const notifData = event.notification.data || {};
-  const targetUrl = notifData.url || '/';
+  const targetUrl = new URL(notifData.url || '/', self.location.origin).href;
 
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {

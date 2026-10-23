@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
 import { NotificationCenter } from '../../components/dashboard/NotificationCenter';
+import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { AdminQuickControls } from './AdminQuickControls';
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { 
@@ -46,6 +47,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   const { logoutAdmin, enquiries, products } = useCatalogue();
   const { silentLogout } = useCustomerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  useNotificationCategoryRead('MAIN_ADMIN', getNotificationCategoryForTab('MAIN_ADMIN', activeTab));
+  useNotificationTargetListener(['admin'], target => {
+    const category = getNotificationCategory({ ...target, role: 'MAIN_ADMIN' });
+    setActiveTab(category === 'inquiries' ? 'enquiries' : 'dashboard');
+    highlightNotificationTarget(target);
+  });
 
   const pendingEnquiries = enquiries.filter(e => e.status === 'pending').length;
 
@@ -215,3 +222,4 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     </div>
   );
 };
+

@@ -66,6 +66,7 @@ import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox';
+import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 
 export interface AccountingDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -82,6 +83,15 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeNavTab, setActiveNavTab] = useState<string>(initialNavTab);
+  useNotificationCategoryRead('ACCOUNTING', getNotificationCategoryForTab('ACCOUNTING', activeNavTab));
+  useNotificationTargetListener(['accounting-dashboard'], target => {
+    const category = getNotificationCategory({ ...target, role: 'ACCOUNTING' });
+    const targetTab = category === 'inquiry_pi' ? 'inquiry_pi' : category === 'stock_jv' ? 'stock_jv' : category === 'billing' ? 'billing' : 'order_pi';
+    setActiveNavTab(targetTab);
+    const identifier = target.masterOrderId || target.orderId || target.enquiryId;
+    if (identifier) setSearchQuery(String(identifier));
+    highlightNotificationTarget(target);
+  });
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [inquiryPis, setInquiryPis] = useState<EnquiryRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -954,11 +964,11 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               ) : (
                 <div className="divide-y divide-slate-100">
                   {pendingInquiryPis
-                    .filter(i => matchesSearch(i.customerName) || matchesSearch(i.customerShopName) || matchesSearch(i.companyName) || matchesSearch(i.city))
+                    .filter(i => matchesSearch(i.id) || matchesSearch(i.customerName) || matchesSearch(i.customerShopName) || matchesSearch(i.companyName) || matchesSearch(i.city))
                     .map((inq) => {
                       const isRejected = inq.inquiryPiStatus === 'REJECTED';
                       return (
-                        <div key={inq.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div key={inq.id} id={`enquiry-card-${inq.id}`} data-enquiry-id={inq.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="space-y-1">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-xs font-bold text-slate-900">{inq.customerShopName || inq.customerName || inq.companyName}</span>
@@ -1035,7 +1045,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                         : (order.totalOrderedQty || 0);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-2 flex-1">
                             {/* Primary Card Title: Shop Logo + Big Shop Name */}
                             <div className="pb-1.5 border-b border-slate-100">
@@ -1127,7 +1137,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                       const issuedQty = stockJvItems(order).reduce((sum, item) => sum + (item.isRejected ? 0 : item.actualIssuedQty), 0);
 
                       return (
-                        <article key={order.id} id={`order-card-${order.id}`} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-black bg-white p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-black bg-white p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-1.5 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1210,7 +1220,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                       const deliverableQty = calculateOrderDeliverableQty(order);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>

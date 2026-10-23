@@ -77,6 +77,7 @@ import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoi
 import { EnquiryReminderModal } from '../components/EnquiryReminderModal';
 import { FollowupReminderBanner } from '../components/dashboard/FollowupReminderBanner';
 import { NotificationCenter } from '../components/dashboard/NotificationCenter';
+import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -361,6 +362,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const { openDocumentViewer } = useDocumentViewer();
 
   const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search' | 'team' | 'company_running_orders' | 'crm'>('overview');
+  useNotificationCategoryRead('SALES_REPRESENTATIVE', getNotificationCategoryForTab('SALES_REPRESENTATIVE', activeTab));
+  useNotificationTargetListener(['rep-dashboard', 'sales-head-dashboard'], target => {
+    const category = getNotificationCategory({ ...target, role: 'SALES_REPRESENTATIVE' });
+    setActiveTab(category === 'inquiries' ? 'inquiries' : 'orders');
+    const identifier = target.masterOrderId || target.orderId || target.enquiryId;
+    if (identifier) setSearchQuery(String(identifier));
+    highlightNotificationTarget(target);
+  });
   const [factoryOrderSubTab, setFactoryOrderSubTab] = useState<'running' | 'completed' | 'cancelled_rejected'>('running');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
@@ -1543,6 +1552,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const filteredInquiries = monthInquiries
     .filter(inq => {
+      if (searchQuery.trim() && ![inq.id, inq.customerName, inq.customerShopName, inq.companyName, inq.city].some(value => String(value || '').toLowerCase().includes(searchQuery.toLowerCase()))) return false;
       if (inquiryStatusFilter === 'all') return true;
       if (inquiryStatusFilter === 'pending') return inq.status === 'pending' || !inq.status;
       return inq.status === inquiryStatusFilter;
@@ -2271,6 +2281,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     return (
                       <div 
                         key={inq.id} 
+                        id={`enquiry-card-${inq.id}`}
                         className={`${getAlternatingOrderCardClass(inquiryIndex)} hover:bg-slate-100 rounded-2xl p-3 sm:p-3.5 shadow-xs transition-colors space-y-2.5`}
                       >
                         {/* Primary Card Title: Shop Logo + Big Shop Name */}
@@ -3363,7 +3374,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
 
                     return (
-                      <div key={ord.id} id={`order-card-${ord.id}`} className={`py-4 space-y-3 hover:bg-slate-100 p-3 sm:p-4 rounded-xl border transition-colors shadow-2xs relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
+                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`py-4 space-y-3 hover:bg-slate-100 p-3 sm:p-4 rounded-xl border transition-colors shadow-2xs relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
                         {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div>
@@ -4865,4 +4876,5 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     </div>
   );
 };
+
 

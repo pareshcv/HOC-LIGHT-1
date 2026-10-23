@@ -11,6 +11,7 @@ import {
   sortByNewestFirst
 } from '../../utils/pipelineDateUtils';
 import { UniversalOrderFilterBar } from '../../components/dashboard/UniversalOrderFilterBar';
+import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { sortOrdersUniversally, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
 import { 
   Package, 
@@ -76,6 +77,14 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [orderSearch, setOrderSearch] = useState('');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orderFilter, setOrderFilter] = useState<'ALL' | 'PI_PENDING' | 'IN_FACTORY' | 'DISPATCHED' | 'MODIFICATION_PENDING'>('ALL');
+  useNotificationTargetListener(['admin'], target => {
+    const identifier = target.masterOrderId || target.orderId;
+    if (!identifier) return;
+    setSelectedMonth('ALL');
+    setOrderFilter('ALL');
+    setOrderSearch(String(identifier));
+    highlightNotificationTarget(target);
+  });
 
   const loadOrders = async () => {
     setOrdersLoading(true);
@@ -1492,7 +1501,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                   const isApprovalPending = ord.approvalPendingStatus && ord.approvalPendingStatus !== 'NONE';
 
                   return (
-                    <tr key={ord.id} className={`${isOrderCancelled(ord) ? 'cancelled-order-row hover:bg-rose-100' : 'hover:bg-slate-50/70'} transition-colors`}>
+                    <tr key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`${isOrderCancelled(ord) ? 'cancelled-order-row hover:bg-rose-100' : 'hover:bg-slate-50/70'} transition-colors`}>
                       <td className="py-3 px-4 font-mono font-bold text-slate-900">
                         <div className="flex items-center gap-1.5">
                           <span className={`text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 font-extrabold ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}>
@@ -1730,3 +1739,4 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     </div>
   );
 };
+

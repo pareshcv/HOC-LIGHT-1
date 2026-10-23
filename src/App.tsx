@@ -58,6 +58,17 @@ function getInitialViewFromHash(): string {
 
   const hash = window.location.hash.replace(/^#/, '').trim();
   if (!hash) return 'home';
+  if (hash.startsWith('notification/')) {
+    const dashboard = hash.slice('notification/'.length).split('?')[0];
+    if (dashboard === 'customer-dashboard') return 'customer-dashboard';
+    if (dashboard === 'rep-dashboard') return 'rep-dashboard';
+    if (dashboard === 'sales-head-dashboard') return 'sales-head-dashboard';
+    if (dashboard === 'factory-manager') return 'factory-manager';
+    if (dashboard === 'store-keeper') return 'store-keeper';
+    if (dashboard === 'production-manager') return 'production-manager';
+    if (dashboard === 'accounting-dashboard') return 'accounting-dashboard';
+    if (dashboard === 'admin') return 'admin-panel';
+  }
   if (hash.startsWith('order-detail/')) return 'order-detail';
   if (hash.startsWith('product/')) return 'product-detail';
 
@@ -130,6 +141,29 @@ function CatalogueAppContent() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '').trim();
+
+      if (hash.startsWith('notification/')) {
+        const dashboard = hash.slice('notification/'.length).split('?')[0];
+        const viewByDashboard: Record<string, string> = {
+          'customer-dashboard': 'customer-dashboard',
+          'rep-dashboard': 'rep-dashboard',
+          'sales-head-dashboard': 'sales-head-dashboard',
+          'factory-manager': 'factory-manager',
+          'store-keeper': 'store-keeper',
+          'production-manager': 'production-manager',
+          'accounting-dashboard': 'accounting-dashboard',
+          admin: 'admin-panel'
+        };
+        const targetView = viewByDashboard[dashboard];
+        if (targetView) {
+          if (dashboard === 'admin') {
+            const category = new URLSearchParams(hash.split('?')[1] || '').get('category');
+            setAdminActiveTab(category === 'inquiries' ? 'enquiries' : 'dashboard');
+          }
+          setCurrentView(targetView);
+          return;
+        }
+      }
       
       // If logged in as operational staff, prevent landing on live public website
       if (isMemberAuthenticated && memberUser) {
@@ -955,4 +989,5 @@ export default function App() {
     </CatalogueProvider>
   );
 }
+
 

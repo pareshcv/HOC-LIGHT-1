@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
 import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
+import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { 
   ShieldCheck, 
   CheckCircle2, 
@@ -30,6 +31,14 @@ export const AdminOrderRequestsTab: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'>('PENDING');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'GATES' | 'MODIFICATIONS'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  useNotificationTargetListener(['admin'], target => {
+    const identifier = target.masterOrderId || target.orderId;
+    if (identifier) {
+      setSearchQuery(String(identifier));
+      setStatusFilter('ALL');
+      highlightNotificationTarget(target);
+    }
+  });
 
   // Decision Modal / Processing State
   const [processingReqId, setProcessingReqId] = useState<string | null>(null);
@@ -339,6 +348,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                   return (
                     <div
                       key={app.id}
+                      data-order-id={app.masterOrderId || app.orderId}
                       className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
@@ -475,6 +485,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
                   return (
                     <div 
                       key={req.id}
+                      data-order-id={req.masterOrderId}
                       className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4 hover:border-slate-300 transition-all"
                     >
                       {/* Header row */}
@@ -639,3 +650,4 @@ export const AdminOrderRequestsTab: React.FC = () => {
     </div>
   );
 };
+

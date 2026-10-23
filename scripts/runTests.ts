@@ -20,6 +20,7 @@ import { isPreviousDeploymentMarker, resolveHostingerDeploymentId, resolveHostin
 import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSanitizer';
 import { FileSessionRepository, MySQLSessionRepository, SessionStoreUnavailable } from '../server/sessionStore';
 import { classifySessionResponse } from '../src/security/secureFetchInterceptor';
+import { getNotificationCategory } from '../src/utils/notificationNavigation';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
@@ -1097,6 +1098,49 @@ const tests: Test[] = [
     }
   }
 ];
+
+tests.push({
+  name: 'notification deep links resolve dashboard queues and visiting a queue clears only that user category',
+  run: async () => {
+    assert.equal(getNotificationCategory({ role: 'ACCOUNTING', type: 'pi', enquiryId: 'inq-1' }), 'inquiry_pi');
+    assert.equal(getNotificationCategory({ role: 'ACCOUNTING', type: 'pi', masterOrderId: 'ord-1' }), 'order_pi');
+    assert.equal(getNotificationCategory({ role: 'ACCOUNTING', type: 'billing', title: 'Stock journal pending', masterOrderId: 'ord-1' }), 'stock_jv');
+    assert.equal(getNotificationCategory({ role: 'PRODUCTION_TEAM', type: 'factory', title: 'New production material request' }), 'production_material');
+
+    const db: any = {
+      products: [], categories: [], settings: {}, customers: [],
+      members: [{ id: 'acct-user', name: 'Accounts', role: 'ACCOUNTING', status: 'active' }],
+      salesReps: [], orders: [], enquiries: [], auditLogs: [], pushSubscriptions: [],
+      notifications: [
+        { id: 'inquiry-pi', recipientId: 'acct-user', recipientRole: 'ACCOUNTING', type: 'pi', title: 'Inquiry PI pending', enquiryId: 'inq-1', readBy: [] },
+        { id: 'order-pi', recipientId: 'acct-user', recipientRole: 'ACCOUNTING', type: 'pi', title: 'Order PI pending', masterOrderId: 'ord-1', readBy: [] },
+        { id: 'stock-jv', recipientId: 'acct-user', recipientRole: 'ACCOUNTING', type: 'billing', title: 'Stock journal pending', masterOrderId: 'ord-2', readBy: [] },
+        { id: 'billing', recipientId: 'acct-user', recipientRole: 'ACCOUNTING', type: 'billing', title: 'Direct SKD billing pending', masterOrderId: 'ord-3', readBy: [] }
+      ]
+    };
+    const app = express(); app.use(express.json()); app.use('/api', createCrmRouter(() => db, () => {}));
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise<void>(resolve => server.once('listening', resolve));
+    const address = server.address(); assert(address && typeof address === 'object');
+    activeSessions.set('notification-category-accounting-token', { token: 'notification-category-accounting-token', userId: 'acct-user', role: 'ACCOUNTING', name: 'Accounts', createdAt: Date.now() });
+    try {
+      const response = await fetch(`http://127.0.0.1:${address.port}/api/notifications/mark-read-by-category`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer notification-category-accounting-token' },
+        body: JSON.stringify({ category: 'inquiry_pi' })
+      });
+      assert.equal(response.status, 200);
+      assert.equal((await response.json() as any).markedCount, 1);
+      assert.deepEqual(db.notifications.map((item: any) => item.readBy.length), [1, 0, 0, 0]);
+      assert.equal((await fetch(`http://127.0.0.1:${address.port}/api/notifications/mark-read-by-category`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer notification-category-accounting-token' },
+        body: JSON.stringify({ category: 'not-a-queue' })
+      })).status, 400);
+    } finally {
+      activeSessions.delete('notification-category-accounting-token');
+      await new Promise<void>((resolve, reject) => server.close(err => err ? reject(err) : resolve()));
+    }
+  }
+});
 
 tests.push({
   name: 'legacy session migration reads only an existing explicit file and does not create a version-local file',
