@@ -55,6 +55,8 @@ import { sortOrdersByUrgency, getOrderUrgencyInfo, getCompletedOrderPerformanceI
 import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
+import { AuthenticatedMediaImage } from '../components/common/AuthenticatedMediaImage';
+import { getStaffAuthHeaders } from '../utils/privateMedia';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 
@@ -1953,15 +1955,15 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                 {biltyPhoto ? (
                   <div className="relative w-full h-32 bg-slate-900 rounded-xl overflow-hidden border border-slate-200 group">
-                    <img 
-                      src={biltyPhoto} 
-                      alt="Bilty Receipt" 
-                      onClick={() => openDocumentViewer({
-                        url: biltyPhoto,
+                    <AuthenticatedMediaImage
+                      url={biltyPhoto}
+                      alt="Bilty Receipt"
+                      onClick={(displayUrl) => openDocumentViewer({
+                        url: displayUrl,
                         title: 'Transport Bilty / LR Slip Photo',
                         documentType: 'BILTY'
                       })}
-                      className="w-full h-full object-contain cursor-pointer group-hover:scale-105 transition-transform" 
+                      className="w-full h-full object-contain cursor-pointer group-hover:scale-105 transition-transform"
                     />
                     <button
                       type="button"
@@ -1993,13 +1995,15 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               const compressed = await compressImageFile(f);
                               const res = await fetch('/api/upload', {
                                 method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
+                                headers: { 'Content-Type': 'application/json', ...getStaffAuthHeaders() },
                                 body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `bilty_${Date.now()}` })
                               });
                               const d = await res.json();
-                              if (d.url) setBiltyPhoto(d.url);
+                              if (!res.ok || typeof d.url !== 'string' || !d.url.trim()) throw new Error(d.error || 'Bilty photo upload failed.');
+                              setBiltyPhoto(d.url);
                             } catch (err) {
                               console.error('Error compressing/uploading bilty:', err);
+                                alert(err instanceof Error ? err.message : 'Bilty photo upload failed. Please try again.');
                             }
                             e.target.value = '';
                           }}
@@ -2023,9 +2027,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                 body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `bilty_${Date.now()}` })
                               });
                               const d = await res.json();
-                              if (d.url) setBiltyPhoto(d.url);
+                              if (!res.ok || typeof d.url !== 'string' || !d.url.trim()) throw new Error(d.error || 'Bilty photo upload failed.');
+                              setBiltyPhoto(d.url);
                             } catch (err) {
                               console.error('Error compressing/uploading bilty:', err);
+                                alert(err instanceof Error ? err.message : 'Bilty photo upload failed. Please try again.');
                             }
                             e.target.value = '';
                           }}
