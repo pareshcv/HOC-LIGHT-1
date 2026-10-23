@@ -11,7 +11,7 @@ import {
   isItemInSelectedMonth, 
   sortByOldestFirst 
 } from '../utils/pipelineDateUtils';
-import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
+import { getCleanOrderInstructionEntries } from '../utils/universalOrderItemUtils';
 import { 
   Wrench, 
   Factory, 
@@ -2372,18 +2372,22 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 );
               })()}
 
-              {/* Special Instructions */}
+              {/* Order creation and Factory Head routing instructions */}
               {(() => {
-                const cleanInst = getCleanOrderInstructions(inspectingOrder);
-                if (!cleanInst) return null;
+                const instructionEntries = getCleanOrderInstructionEntries(inspectingOrder);
+                if (!instructionEntries.length) return null;
                 return (
                   <div className="p-3 bg-amber-50/90 border border-amber-200/90 rounded-2xl">
                     <span className="text-[10px] uppercase font-bold text-amber-900 block mb-1">
                       Special Operations Instructions
                     </span>
-                    <p className="text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
-                      {cleanInst}
-                    </p>
+                    <div className="space-y-2 text-xs text-amber-950 font-medium break-words whitespace-pre-wrap leading-relaxed">
+                      {instructionEntries.map((entry, index) => (
+                        <p key={index}>
+                          <strong className="font-bold">{entry.label}:</strong> {entry.text}
+                        </p>
+                      ))}
+                    </div>
                   </div>
                 );
               })()}
