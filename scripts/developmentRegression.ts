@@ -3,6 +3,7 @@ import { auditDateTime, auditDepartment, formatAuditTimestamp } from '../src/uti
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { OrderItemMatrixTable } from '../src/components/dashboard/OrderItemMatrixTable';
+import { OrderEditItemsEditor } from '../src/components/dashboard/OrderEditItemsEditor';
 import { EnquiryItemTable } from '../src/components/dashboard/EnquiryItemTable';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculatePipelineItemQuantities } from '../src/utils/orderQuantityUtils';
 import assert from 'node:assert/strict';
@@ -19,6 +20,23 @@ import { appendInstructionHistory, getOrderInstructionHistory } from '../src/uti
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
 export const developmentTests = [
+  { name: 'order edit editor matches the compact order-entry field sequence', run: () => {
+    const html = renderToStaticMarkup(React.createElement(OrderEditItemsEditor, {
+      items: [{ id: 'line-1', itemType: 'Finish', productName: 'Testing order 102 12W BK 4K', variant: 'Finish · Testing order 102 12W BK 4K', quantity: 50, unit: 'PCS', quotedPrice: 230 }],
+      onItemsChange: () => {},
+      showPriceFields: true,
+      onShowPriceFieldsChange: () => {}
+    }));
+    assert(html.includes('Item 1 supply type'));
+    assert(html.includes('Item 1 order line'));
+    assert(html.includes('Item 1 quantity'));
+    assert(html.includes('Item 1 unit'));
+    assert(html.includes('Item 1 quoted price'));
+    assert(html.includes('Delete item 1'));
+    assert(!html.includes('Model Number'));
+    assert(!html.includes('Product Name'));
+    assert(!html.includes('Live Department Notification'));
+  }},
   { name: 'order specification: legacy free-text and authorized edits stay identical at every stage without rewriting ledger facts', run: () => {
     const exact = '213 12w bk G.bk 3k';
     const legacy = { id: 'edited', modelNumber: '', variant: exact, wattage: '12W', cct: '4K', quantity: 4, issuedQuantity: 4, readyStockQty: 0 };
