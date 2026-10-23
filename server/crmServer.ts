@@ -6733,6 +6733,8 @@ export function createCrmRouter(
     };
 
     order.piRevisions.push(newRevision);
+    appendWorkflowInstruction(order, accountingMessage, 'ORDER_PI', 'Order PI instructions', newRevision.createdBy, 'ACCOUNTING');
+    appendWorkflowInstruction(order, changeReason, 'ORDER_PI_REVISION', 'Order PI revision reason', newRevision.createdBy, 'ACCOUNTING');
     order.piStatus = 'PI_VERIFICATION_PENDING';
     order.piRejectionReason = undefined;
 
