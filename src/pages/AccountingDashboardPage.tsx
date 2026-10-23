@@ -1859,10 +1859,19 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   {sortOrdersUniversally(factoryRunningOrders, orderSortOption)
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName) || matchesSearch(o.customerCity) || matchesSearch(o.salesRepName))
                     .map((order, idx) => {
-                      const instr = getCleanOrderInstructions(order);
+                      const instructionParts = [
+                        getCleanOrderInstructions(order),
+                        order.factoryInstructions, order.deliveryInstructions,
+                        order.partyDeliveryInstructions, order.partyInstructions,
+                        order.piInstructions, order.inquiryPiInstructions,
+                        order.orderInstructions, order.shareInstructions, order.instructions
+                      ].flatMap(value => Array.isArray(value) ? value : [value])
+                        .map(value => String(value || '').trim())
+                        .filter((value, index, all) => value && all.indexOf(value) === index);
+                      const instr = instructionParts.join(' · ');
                       const cardBg = getAlternatingOrderCardClass(idx);
                       return (
-                        <div key={order.id || idx} className={`p-4 rounded-2xl ${cardBg} space-y-3`}>
+                        <div key={order.id || idx} className={`p-4 rounded-2xl border border-black ${cardBg} space-y-3`}>
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
                             <div className="space-y-0.5 min-w-0">
                               <div className="flex items-center gap-2 flex-wrap">
