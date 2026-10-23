@@ -35,6 +35,7 @@ const tests: Test[] = [
         factoryStage: 'completed', biltyPhotoUrl: 'https://example.test/bilty.jpg',
         items: [{ id: 'item1', modelNumber: 'LED', quantity: 5 }],
         piRequired: true, piStatus: 'PI_APPROVED',
+        instructionHistory: [{ id: 'instruction-stock', stage: 'PRODUCTION_STOCK_CHECK', stageLabel: 'Production stock check', instruction: 'Use the batch logged by production.', createdBy: 'Production Manager', createdRole: 'PRODUCTION_TEAM', createdAt: new Date().toISOString() }],
         currentApprovedPi: undefined, orderAuditTrail: [], createdAt: new Date().toISOString()
       };
       const db: any = {
@@ -74,6 +75,13 @@ const tests: Test[] = [
         name: 'B Customer',
         createdAt: Date.now()
       });
+      activeSessions.set('prod-token-b-production-12345', {
+        token: 'prod-token-b-production-12345',
+        userId: 'b-prod',
+        role: 'PRODUCTION_TEAM',
+        name: 'Production Worker',
+        createdAt: Date.now()
+      });
       const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' };
       const post = (url: string, body: any = {}) => fetch(base + url,
         { method: 'POST', headers: adminHeaders, body: JSON.stringify(body) });
@@ -106,8 +114,18 @@ const tests: Test[] = [
           headers: { Authorization: 'Bearer cust-token-b-customer-12345' }
         });
         assert.equal(customerOrders.status, 200);
-        assert((await customerOrders.json() as any[]).some(o => o.id === 'b-completed'),
+        const customerOrderList = await customerOrders.json() as any[];
+        assert(customerOrderList.some(o => o.id === 'b-completed'),
           'customer must keep access to own archived order history');
+        assert.equal(customerOrderList.find(o => o.id === 'b-pending')?.instructionHistory, undefined,
+          'customer responses must keep internal instruction history private');
+        const productionOrderListResponse = await fetch(base + '/orders', {
+          headers: { Authorization: 'Bearer prod-token-b-production-12345' }
+        });
+        assert.equal(productionOrderListResponse.status, 200);
+        const productionOrderList = await productionOrderListResponse.json() as any[];
+        assert(productionOrderList.find(o => o.id === 'b-pending')?.instructionHistory?.some((entry: any) => entry.id === 'instruction-stock'),
+          'authorized production order lists must preserve the instruction ledger');
         const customerTracking = await fetch(base + '/orders/master-tracking', {
           headers: { Authorization: 'Bearer cust-token-b-customer-12345' }
         });
