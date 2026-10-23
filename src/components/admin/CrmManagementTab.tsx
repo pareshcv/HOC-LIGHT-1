@@ -3080,7 +3080,7 @@ export const CrmManagementTab: React.FC = () => {
                 </div>
                 <div>
                   <span className="text-slate-500 block">Customer / Shop</span>
-                  <strong className="text-slate-900 text-sm">{modifyingCustomerShopName || modifyingOrder.shopName || modifyingOrder.customerShopName}</strong>
+                  <strong className="text-slate-900 text-sm">{customers.find(customer => customer.id === modifyingCustomerId)?.shopName || modifyingOrder.shopName || modifyingOrder.customerShopName || modifyingOrder.customerName}</strong>
                 </div>
                 <div>
                   <span className="text-slate-500 block">City</span>
