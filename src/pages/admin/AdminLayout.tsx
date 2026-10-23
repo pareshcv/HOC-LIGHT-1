@@ -45,7 +45,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onExitAdmin
 }) => {
   const { logoutAdmin, enquiries, products } = useCatalogue();
-  const { silentLogout } = useCustomerAuth();
+  const { silentLogout, memberUser } = useCustomerAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   useNotificationCategoryRead('MAIN_ADMIN', getNotificationCategoryForTab('MAIN_ADMIN', activeTab));
   useNotificationTargetListener(['admin'], target => {
@@ -82,8 +82,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'categories', label: 'Categories', icon: Layers },
     { id: 'enquiries', label: 'WhatsApp Enquiries', icon: MessageSquare, badge: pendingEnquiries > 0 ? pendingEnquiries : undefined },
     { id: 'lighting_simulator', label: 'HOC Lighting Simulator', icon: Lightbulb },
-    { id: 'settings', label: 'Website Settings', icon: Settings },
-    { id: 'profile_settings', label: 'Profile Management & Password', icon: User }
+    { id: 'settings', label: 'Website Settings', icon: Settings }
   ];
 
   const handleNavClick = (tabId: string) => {
@@ -141,6 +140,22 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               </div>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={() => handleNavClick('profile_settings')}
+            aria-label="Open admin profile and password settings"
+            className="m-3 md:m-2 w-[calc(100%-1.5rem)] md:w-[calc(100%-1rem)] rounded-xl border border-slate-800 bg-slate-900/90 p-3 text-left text-white hover:border-amber-500/70 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 transition-colors"
+          >
+            <span className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-500/40 bg-amber-500/20 text-sm font-black text-amber-400">{(memberUser?.name || 'Admin').charAt(0).toUpperCase()}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-bold">{memberUser?.name || 'Administrator'}</span>
+                <span className="block truncate font-mono text-[10px] text-amber-400">{memberUser?.memberId || 'Admin account'}</span>
+                <span className="block truncate text-[10px] text-slate-400">{memberUser?.mobile ? `Ref: +91 ${memberUser.mobile}` : 'Profile & password settings'}</span>
+              </span>
+            </span>
+          </button>
 
           {/* Navigation Links */}
           <nav className="operational-nav-menu p-3 md:p-2">

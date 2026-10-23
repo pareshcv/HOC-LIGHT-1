@@ -886,6 +886,9 @@ export interface OrderRecord {
   factoryAcceptanceStatus?: 'PENDING' | 'FULL_ACCEPTED' | 'PARTIAL_ACCEPTED' | 'REJECTED';
   acceptedQuantity?: number;
   balanceQuantity?: number;
+  materialIssuedByName?: string;
+  storeKeeperName?: string;
+  materialIssuedBy?: string;
   materialIssuedPhoto?: string;
   materialIssuedPhotos?: string[];
   materialPhotoUrls?: string[];

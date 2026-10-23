@@ -123,16 +123,24 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
           </div>
 
           {/* User Mini Profile Card */}
-          <div className="bg-slate-900/90 p-3 rounded-xl border border-slate-800 flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              onSelectNavTab('profile_settings');
+              setMobileMenuOpen(false);
+            }}
+            aria-label={`Open profile and password settings for ${userName}`}
+            className="w-full text-left bg-slate-900/90 p-3 rounded-xl border border-slate-800 hover:border-amber-500/70 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 flex items-center gap-3 transition-colors"
+          >
             <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-black text-sm shrink-0">
               {initialLetter}
             </div>
             <div className="min-w-0 flex-1">
               <h4 className="font-bold text-xs text-white truncate">{userName}</h4>
               <p className="text-[10px] text-amber-400 font-mono font-medium">{userEmployeeId || departmentCode}</p>
-              <p className="text-[10px] text-slate-400 truncate">Ref: +91 {userMobile}</p>
+              <p className="text-[10px] text-slate-400 truncate">{userMobile ? `Ref: +91 ${userMobile}` : 'Profile & password settings'}</p>
             </div>
-          </div>
+          </button>
 
           {onScanClick && (
             <button

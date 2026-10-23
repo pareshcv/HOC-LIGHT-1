@@ -309,21 +309,6 @@ export const defaultMembers: (MemberUser & { encryptedPassword?: string; passwor
     createdAt: new Date().toISOString()
   },
   {
-    id: 'member-store-1',
-    memberId: 'store_keeper',
-    name: 'Bhavin Shah (Store In-Charge)',
-    role: 'STORE_KEEPER_WAREHOUSE',
-    mobile: '9909922053',
-    email: 'store@lactoenterprise.com',
-    department: 'Warehouse & SKD Inventory',
-    status: 'active',
-    passwordHash: hashPassword('store123'),
-    encryptedPassword: encryptPasswordForReveal('store123'),
-    passwordVersion: 1,
-    canViewOrderHistoryTimeline: false,
-    createdAt: new Date().toISOString()
-  },
-  {
     id: 'member-prod-1',
     memberId: 'production_team',
     name: 'Gopal Verma (Production Supervisor)',
@@ -7453,6 +7438,7 @@ export function createCrmRouter(
     order.materialIssuedPhoto = allMaterialPhotos[0] || order.materialIssuedPhoto;
     order.materialIssuedPhotos = allMaterialPhotos.length > 0 ? allMaterialPhotos : (order.materialIssuedPhoto ? [order.materialIssuedPhoto] : []);
     order.materialPhotoUrls = order.materialIssuedPhotos;
+    order.materialIssuedByName = String(updatedBy || '').trim() || 'Store Keeper';
     order.materialNotes = notes;
 
     if (!order.factoryPhotos) order.factoryPhotos = [];
@@ -8412,7 +8398,7 @@ export function createCrmRouter(
       formattedDate: `${dateStr} ${timeStr}`,
       approvedPiReference: approvedPiReference(order),
       postedBy: (req as any).user?.name || 'Accounting Department',
-      issuedBy: order.materialIssuedPhoto ? 'Store Keeper' : 'Store In-Charge',
+      issuedBy: order.materialIssuedByName || 'Store Keeper',
       notes: notes || 'Raw material stock consumption verified & posted to ledger',
       productionRequisitionNotes: String(order.productionRequisitionNotes || '').trim(),
       items: resolvedItems,

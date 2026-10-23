@@ -395,7 +395,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col font-sans selection:bg-amber-500 selection:text-slate-950">
       {/* Top Sticky Navigation Bar - Strictly 3 Structured Rows */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 py-2 sm:px-6 shadow-2xs">
+      <header className="sticky top-0 z-[60] self-start w-full shrink-0 bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 py-2 sm:px-6 shadow-2xs">
         <div className="flex flex-col gap-2 w-full">
           
           {/* MOBILE ONLY NAVIGATION (Strictly 3 Structured Rows - Unchanged) */}

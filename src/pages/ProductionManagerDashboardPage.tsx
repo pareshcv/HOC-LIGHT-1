@@ -408,8 +408,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     { id: 'qc_queue', label: '4. QC Inspection', icon: ShieldCheck, badge: qcQueue.length || undefined },
     { id: 'packing_dispatch', label: '5. Packing & Dispatch', icon: Truck, badge: (packingQueue.length + dispatchQueue.length) || undefined },
     { id: 'completed', label: '6. Completed / Cancelled', icon: CheckCircle2, badge: completedQueue.length },
-    { id: 'all_orders', label: '7. All Production Orders', icon: Layers, badge: productionOrders.length },
-    { id: 'profile_settings', label: 'Profile Management & Password', icon: User }
+    { id: 'all_orders', label: '7. All Production Orders', icon: Layers, badge: productionOrders.length }
   ];
 
   // Filtered orders list
@@ -723,9 +722,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     <OperationalDashboardLayout
       departmentTitle="Production Manager"
       departmentCode="HOC-PM-101"
-      userName={memberUser?.name || 'Gopal Verma'}
-      userEmployeeId="HOC-PM-101"
-      userMobile="9909922054"
+      userName={memberUser?.name || 'Production Manager'}
+      userEmployeeId={memberUser?.memberId || ''}
+      userMobile={memberUser?.mobile || ''}
       navItems={navItems}
       activeNavTab={activeNavTab}
       onSelectNavTab={(tabId) => {

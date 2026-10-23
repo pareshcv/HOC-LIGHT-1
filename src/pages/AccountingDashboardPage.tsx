@@ -66,6 +66,7 @@ import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox';
+import { getRecordedStorekeeperName } from '../utils/storekeeperName';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 
 export interface AccountingDashboardPageProps {
@@ -484,6 +485,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
+    { id: 'factory_running', label: 'Factory Running Orders (Read-Only)', icon: Package, badge: factoryRunningOrders.length || undefined },
     { id: 'inquiry_pi', label: 'Inquiry PI Pending', icon: FileText, badge: pendingInquiryPis.length || undefined },
     { id: 'order_pi', label: 'Order PI Pending', icon: Receipt, badge: orderPiPendingOrders.length || undefined },
     { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: stockJvPendingOrders.length || undefined },
@@ -491,9 +493,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     { id: 'pi_revisions', label: 'PI Revision Chains', icon: Layers, badge: ordersWithRevisions.length || undefined },
     { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: jvHistoryList.length || undefined },
     { id: 'billing_history', label: 'Billing Detail History', icon: Receipt, badge: completedBillingOrders.length || undefined },
-    { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: dispatchOrders.length || undefined },
-    { id: 'factory_running', label: 'Factory Running Orders (Read-Only)', icon: Package, badge: factoryRunningOrders.length || undefined },
-    { id: 'profile_settings', label: 'Profile Management & Password', icon: User }
+    { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: dispatchOrders.length || undefined }
   ];
 
   // Action: Handle Submit Inquiry PI
@@ -840,9 +840,9 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     <OperationalDashboardLayout
       departmentTitle="Accounting & Billing Hub"
       departmentCode="HOC-ACC-101"
-      userName={memberUser?.name || 'Mehul Mehta'}
-      userEmployeeId="HOC-ACC-101"
-      userMobile="9909922055"
+      userName={memberUser?.name || 'Accounting'}
+      userEmployeeId={memberUser?.memberId || ''}
+      userMobile={memberUser?.mobile || ''}
       navItems={navItems}
       activeNavTab={activeNavTab}
       onSelectNavTab={setActiveNavTab}
@@ -863,24 +863,26 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
           setCurrentView={setCurrentView}
           onBack={() => setActiveNavTab('inquiry_pi')}
           staffRole="ACCOUNTING"
-          staffName={memberUser?.name || 'Mehul Mehta'}
+          staffName={memberUser?.name || 'Accounting'}
         />
       ) : (
       <div className="space-y-3 sm:space-y-6">
         {/* 1. Colorful Metric Distribution Cards */}
-        <PipelineDistributionCards
-          cards={distributionCards}
-          compactDesktop
-          onSelectCard={(id) => {
-            if (id === 'completed_billing') setActiveNavTab('billing');
-            else setActiveNavTab(id);
-          }}
-        />
+        <div className={['factory_running', 'profile_settings'].includes(activeNavTab) ? 'hidden' : ''}>
+          <PipelineDistributionCards
+            cards={distributionCards}
+            compactDesktop
+            onSelectCard={(id) => {
+              if (id === 'completed_billing') setActiveNavTab('billing');
+              else setActiveNavTab(id);
+            }}
+          />
+        </div>
 
         {/* 2. Main Action Card with Horizontal Pipeline Tabs */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className={['factory_running', 'profile_settings'].includes(activeNavTab) ? '' : 'bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden'}>
           {/* Pipeline Stage Bar */}
-          <div className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
+          <div className={`p-2 sm:p-5 border-b border-slate-100 space-y-3 ${['factory_running', 'profile_settings'].includes(activeNavTab) ? 'hidden' : ''}`}>
             <PipelineStageTabs
               title="Accounting & Commercial Billing Pipelines"
               totalCount={orders.length}
@@ -1156,17 +1158,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                             </div>
 
                             <div className="text-xs text-cyan-800 bg-cyan-50/60 p-2 rounded-xl border border-cyan-200/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                              <span>
-                                Store In-Charge:{' '}
-                                <strong>
-                                  {(() => {
-                                    const raw = (order as any).materialIssuedByName || (order as any).storeKeeperName || (order as any).materialIssuedBy || (order as any).updatedBy || '';
-                                    const isObsoleteTest = !raw || /test|hardcoded|dummy|undefined|null/i.test(raw);
-                                    if (isObsoleteTest) return 'Bhavin Shah (Store In-Charge)';
-                                    return raw;
-                                  })()}
-                                </strong>
-                              </span>
+                              <span>Store Keeper: <strong>{getRecordedStorekeeperName(order as any)}</strong></span>
                               <span>Target Quantity for Stock Ledger: <strong className="font-mono font-black">{issuedQty} units</strong></span>
                             </div>
                             {order.productionRequisitionNotes && (
@@ -1506,14 +1498,14 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   No stock journal entries posted in ledger yet.
                 </div>
               ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="space-y-3">
                   {jvHistoryList
                     .filter(jv => {
                       if (!matchesSearch(jv.jvNumber) && !matchesSearch(jv.masterOrderId) && !matchesSearch(jv.customerShopName)) return false;
                       return true;
                     })
                     .map((jv) => (
-                      <div key={jv.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div key={jv.id} className="rounded-xl border-2 border-black bg-white p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold font-mono text-purple-800 bg-purple-50 border border-purple-200/80 px-2 py-0.5 rounded-md">
@@ -2527,7 +2519,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     <span className="font-normal text-slate-800">{selectedOrderForJvPosting.customerShopName || selectedOrderForJvPosting.customerName} ({selectedOrderForJvPosting.city || 'Surat'})</span>
                   </div>
                   <div className="text-slate-600">
-                    Storekeeper: <strong className="text-cyan-900">{(selectedOrderForJvPosting as any).materialIssuedByName || (selectedOrderForJvPosting as any).storeKeeperName || (selectedOrderForJvPosting as any).updatedBy || (selectedOrderForJvPosting as any).materialIssuedBy || 'Store In-Charge'}</strong> • Status: <strong className="text-cyan-900">{selectedOrderForJvPosting.materialStatus || 'FULL_ISSUED'}</strong>
+                    Store Keeper: <strong className="text-cyan-900">{getRecordedStorekeeperName(selectedOrderForJvPosting as any)}</strong> • Status: <strong className="text-cyan-900">{selectedOrderForJvPosting.materialStatus || 'FULL_ISSUED'}</strong>
                   </div>
                 </div>
                 <div className="text-right">
