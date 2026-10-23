@@ -517,6 +517,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       });
 
       const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to save ready stock check.');
+      }
       if (totalMake === 0) {
         alert(`100% Ready stock available (${totalReady} units, 0 to manufacture)! Order automatically routed directly to QC inspection.`);
         setActiveStage('qc_inspection');
