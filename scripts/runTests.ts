@@ -273,7 +273,7 @@ const tests: Test[] = [
         assert.equal(db.stockGeneral.filter((row: any) => row.masterOrderId === 'order-finished-change').length, 1, 'ready stock change should create its own pending ledger row');
         assert.equal(db.stockGeneral.find((row: any) => row.masterOrderId === 'order-finished-change').recordType, 'FINISHED_STOCK_CHANGE');
         const rawIssue = await post('/orders/order-finished-change/store-issue-material', {
-          issueType: 'FULL', issuedQuantity: 80, itemIssuedSplits: [{ id: 'finish-item', issuedQuantity: 80 }],
+          issueType: 'FULL', issuedQuantity: 80, itemIssuedSplits: [{ id: 'finish-item', issuedQty: 80 }],
           photoUrl: 'https://example.test/finished-change-issued.jpg', updatedBy: 'Store'
         });
         assert.equal(rawIssue.status, 200);
