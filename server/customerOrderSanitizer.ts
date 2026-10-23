@@ -15,14 +15,24 @@ const concealFinancialText = (value: string): string => {
     .replace(/(Tax\s+Invoice\s+(?:No\.?\s*|#\s*|number\s*)?)[A-Za-z0-9][A-Za-z0-9/_-]*/gi, '$1[hidden]');
 };
 
-export function sanitizeCustomerOrderNestedFinancials<T>(value: T): T {
+export interface CustomerOrderSanitizerOptions {
+  /** Allow authorized factory/production/store staff to read internal instructions. */
+  includeInstructionHistory?: boolean;
+}
+
+export function sanitizeCustomerOrderNestedFinancials<T>(
+  value: T,
+  options: CustomerOrderSanitizerOptions = {},
+  depth = 0
+): T {
   if (typeof value === 'string') return concealFinancialText(value) as T;
-  if (Array.isArray(value)) return value.map(v => sanitizeCustomerOrderNestedFinancials(v)) as T;
+  if (Array.isArray(value)) return value.map(v => sanitizeCustomerOrderNestedFinancials(v, options, depth + 1)) as T;
   if (!value || typeof value !== 'object') return value;
   const result: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-    if (PRIVATE_KEY.test(key)) continue;
-    result[key] = sanitizeCustomerOrderNestedFinancials(entry);
+    const operationalInstructionLedger = depth === 0 && options.includeInstructionHistory === true && key.toLowerCase() === 'instructionhistory';
+    if (PRIVATE_KEY.test(key) && !operationalInstructionLedger) continue;
+    result[key] = sanitizeCustomerOrderNestedFinancials(entry, options, depth + 1);
   }
   return result as T;
 }

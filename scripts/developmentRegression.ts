@@ -396,10 +396,16 @@ export const developmentTests = [
       ...order,
       shareInstructions: 'Deliver the order to Ahmedabad tomorrow.',
       notes: 'Deliver the order to Ahmedabad tomorrow.',
-      factoryInstructions: 'Deliver the order to Ahmedabad tomorrow.'
+      factoryInstructions: 'Deliver the order to Ahmedabad tomorrow.',
+      factoryStageInstructions: 'Keep the factory label visible.',
+      storeIssueInstructions: 'Issue only the approved material batch.',
+      qcInstructions: 'QC confirmed the batch for billing.'
     });
-    assert.equal(history.length, 2, 'legacy aliases must not duplicate ledger records');
-    assert.equal(history[0].createdBy, 'Sales Rep', 'the original author record should be retained');
+    assert.equal(history.length, 5, 'legacy aliases must not duplicate ledger records, while stage-specific notes remain visible');
+    assert.equal(history.find(entry => entry.instruction === 'Deliver the order to Ahmedabad tomorrow.')?.createdBy, 'Sales Rep', 'the original author record should be retained');
     assert(history.some(entry => entry.instruction === 'Keep the housing batch separate.'));
+    assert(history.some(entry => entry.instruction === 'Issue only the approved material batch.'));
+    assert(history.some(entry => entry.instruction === 'QC confirmed the batch for billing.'));
+    assert(history.some(entry => entry.instruction === 'Keep the factory label visible.'));
   }}
 ];

@@ -6314,7 +6314,9 @@ export function createCrmRouter(
       });
       return res.json(sanitized);
     }
-    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole) ? filtered.map(sanitizeCustomerOrderNestedFinancials) : filtered);
+    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+      ? filtered.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, { includeInstructionHistory: true }))
+      : filtered);
   });
 
   router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
@@ -6461,7 +6463,11 @@ export function createCrmRouter(
 
       return res.json({
         totalMatches: allOrders.length,
-        orders: ['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole) ? allOrders : allOrders.map(sanitizeCustomerOrderNestedFinancials)
+        orders: ['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole)
+          ? allOrders
+          : allOrders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
+              includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
+            }))
       });
     } catch (error: any) {
       console.error('[API Error] /orders/universal-search failed:', error);
@@ -6518,7 +6524,9 @@ export function createCrmRouter(
       }
     }
 
-    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole) ? sanitizeCustomerOrderNestedFinancials(order) : order);
+    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+      ? sanitizeCustomerOrderNestedFinancials(order, { includeInstructionHistory: true })
+      : order);
   });
 
   // Update Order Status
@@ -7046,7 +7054,8 @@ export function createCrmRouter(
       { stage, notes }
     );
     logAudit(db, updatedBy || 'Factory Manager', 'factory_manager', 'STAGE_UPDATE', `Order #${order.id} factory stage updated to: ${stage}`, getClientIp(req));
-    appendWorkflowInstruction(order, notes, 'FACTORY_STAGE', 'Factory stage', updatedBy || 'System', 'PRODUCTION_TEAM');
+    if (String(notes || '').trim()) (order as any).factoryStageInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'FACTORY_STAGE', 'Factory stage', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
 
     return res.json({
@@ -7226,7 +7235,8 @@ export function createCrmRouter(
     for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && (m.role === routedRole || (hasZeroToMake && m.role === 'PRODUCTION_TEAM')))) {
       addUserNotification(db, member.id, member.role, 'New factory order assigned', routedMessage, { masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
     }
-    appendWorkflowInstruction(order, notes, 'FACTORY_ROUTING', 'Factory routing', updatedBy || 'System', 'PRODUCTION_TEAM');
+    if (String(notes || '').trim()) (order as any).factoryRoutingNotes = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'FACTORY_ROUTING', 'Factory routing', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
 
     return res.json({
@@ -7455,6 +7465,7 @@ export function createCrmRouter(
           { type: 'factory', masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
       }
     }
+    if (String(notes || '').trim()) (order as any).productionStockCheckInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'PRODUCTION_STOCK_CHECK', 'Production stock check / material request', updatedBy || 'System', 'PRODUCTION_TEAM');
     appendWorkflowInstruction(order, finishedStockChangeNotes, 'FINISHED_STOCK_CHANGE', 'Finished stock change', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
@@ -7669,7 +7680,8 @@ export function createCrmRouter(
       `Store Keeper issued ${actualIssued} units for Order #${order.masterOrderId || order.id}`, 
       getClientIp(req)
     );
-    appendWorkflowInstruction(order, notes, 'STORE_MATERIAL_ISSUE', 'Store material issue', updatedBy || 'System', 'PRODUCTION_TEAM');
+    if (String(notes || '').trim()) (order as any).storeIssueInstructions = String(notes).trim();
+    appendWorkflowInstruction(order, notes, 'STORE_MATERIAL_ISSUE', 'Store material issue', updatedBy || 'System', 'STORE_KEEPER_WAREHOUSE');
     saveDatabase(db);
 
     return res.json({
@@ -7734,6 +7746,7 @@ export function createCrmRouter(
       'PRODUCTION_TEAM'
     );
 
+    if (String(notes || '').trim()) (order as any).materialAcceptanceInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'MATERIAL_ACCEPTANCE', 'Material acceptance', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
@@ -7876,6 +7889,7 @@ export function createCrmRouter(
       { photoUrl: allPackingPhotos[0], photoUrls: allPackingPhotos }
     );
 
+    if (String(notes || '').trim()) (order as any).packingInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'PACKING', 'Packing', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
@@ -8026,6 +8040,7 @@ export function createCrmRouter(
     }
     // F18: independent delivery confirmation overlay; completed remains completed.
     if (!order.deliveryStatus) order.deliveryStatus = 'NOT_CONFIRMED';
+    if (String(notes || '').trim()) (order as any).dispatchInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'DISPATCH', 'Dispatch / delivery', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
 
@@ -8243,6 +8258,7 @@ export function createCrmRouter(
       `Factory ${order.factoryAcceptanceStatus} Order #${order.masterOrderId || order.id} (Qty: ${accQty}/${totalQty}), routed to ${order.factoryDivision}`, 
       getClientIp(req)
     );
+    if (String(notes || '').trim()) (order as any).factoryAcceptanceInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'FACTORY_ACCEPTANCE', 'Factory acceptance', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
 
@@ -8413,6 +8429,7 @@ export function createCrmRouter(
       );
     }
 
+    if (String(notes || '').trim()) (order as any).productionActionInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'PRODUCTION_ACTION', 'Production action', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
@@ -8465,7 +8482,9 @@ export function createCrmRouter(
       `QC Inspection completed for Order #${order.masterOrderId || order.id}: ${order.qcStatus}`, 
       getClientIp(req)
     );
+    if (String(notes || '').trim()) (order as any).qcInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'QC', 'Quality control', updatedBy || 'System', 'FACTORY_MANAGER');
+    if (String(mismatchReason || '').trim()) (order as any).qcMismatchInstructions = String(mismatchReason).trim();
     appendWorkflowInstruction(order, mismatchReason, 'QC_MISMATCH', 'Quality control mismatch', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
     return res.json({
@@ -8556,6 +8575,7 @@ export function createCrmRouter(
       `Stock Journal JV posted for Order #${order.masterOrderId || order.id} (JV #${jvRef})`, 
       getClientIp(req)
     );
+    if (String(notes || '').trim()) (order as any).stockJournalInstructions = String(notes).trim();
     appendWorkflowInstruction(order, notes, 'STOCK_JOURNAL', 'Stock journal', updatedBy || 'System', 'ACCOUNTING');
     saveDatabase(db);
     return res.json({

@@ -35,13 +35,15 @@ const tests: Test[] = [
         factoryStage: 'completed', biltyPhotoUrl: 'https://example.test/bilty.jpg',
         items: [{ id: 'item1', modelNumber: 'LED', quantity: 5 }],
         piRequired: true, piStatus: 'PI_APPROVED',
+        instructionHistory: [{ id: 'instruction-stock', stage: 'PRODUCTION_STOCK_CHECK', stageLabel: 'Production stock check', instruction: 'Use the batch logged by production.', createdBy: 'Production Manager', createdRole: 'PRODUCTION_TEAM', createdAt: new Date().toISOString() }],
         currentApprovedPi: undefined, orderAuditTrail: [], createdAt: new Date().toISOString()
       };
       const db: any = {
         products: [], categories: [], settings: {}, customers: [{ id: 'b-customer', status: 'active' }],
         members: [
           { id: 'b-prod', name: 'Production Worker', role: 'PRODUCTION_TEAM', status: 'active' },
-          { id: 'b-factory', name: 'Factory Head', role: 'FACTORY_MANAGER', status: 'active' }
+          { id: 'b-factory', name: 'Factory Head', role: 'FACTORY_MANAGER', status: 'active' },
+          { id: 'b-accounting', name: 'Accounting User', role: 'ACCOUNTING', status: 'active' }
         ],
         salesReps: [], orders: [
           baseOrder,
@@ -72,6 +74,20 @@ const tests: Test[] = [
         userId: 'b-customer',
         role: 'customer',
         name: 'B Customer',
+        createdAt: Date.now()
+      });
+      activeSessions.set('prod-token-b-production-12345', {
+        token: 'prod-token-b-production-12345',
+        userId: 'b-prod',
+        role: 'PRODUCTION_TEAM',
+        name: 'Production Worker',
+        createdAt: Date.now()
+      });
+      activeSessions.set('acct-token-b-accounting-12345', {
+        token: 'acct-token-b-accounting-12345',
+        userId: 'b-accounting',
+        role: 'ACCOUNTING',
+        name: 'Accounting User',
         createdAt: Date.now()
       });
       const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer admin_master_session' };
@@ -106,8 +122,25 @@ const tests: Test[] = [
           headers: { Authorization: 'Bearer cust-token-b-customer-12345' }
         });
         assert.equal(customerOrders.status, 200);
-        assert((await customerOrders.json() as any[]).some(o => o.id === 'b-completed'),
+        const customerOrderList = await customerOrders.json() as any[];
+        assert(customerOrderList.some(o => o.id === 'b-completed'),
           'customer must keep access to own archived order history');
+        assert.equal(customerOrderList.find(o => o.id === 'b-pending')?.instructionHistory, undefined,
+          'customer responses must keep internal instruction history private');
+        const productionOrderListResponse = await fetch(base + '/orders', {
+          headers: { Authorization: 'Bearer prod-token-b-production-12345' }
+        });
+        assert.equal(productionOrderListResponse.status, 200);
+        const productionOrderList = await productionOrderListResponse.json() as any[];
+        assert(productionOrderList.find(o => o.id === 'b-pending')?.instructionHistory?.some((entry: any) => entry.id === 'instruction-stock'),
+          'authorized production order lists must preserve the instruction ledger');
+        const accountingOrderListResponse = await fetch(base + '/orders', {
+          headers: { Authorization: 'Bearer acct-token-b-accounting-12345' }
+        });
+        assert.equal(accountingOrderListResponse.status, 200);
+        const accountingOrderList = await accountingOrderListResponse.json() as any[];
+        assert(accountingOrderList.find(o => o.id === 'b-pending')?.instructionHistory?.some((entry: any) => entry.id === 'instruction-stock'),
+          'Accounting order lists must preserve the same instruction ledger for Show All Instructions');
         const customerTracking = await fetch(base + '/orders/master-tracking', {
           headers: { Authorization: 'Bearer cust-token-b-customer-12345' }
         });
@@ -142,12 +175,17 @@ const tests: Test[] = [
         }],
         items: [{ productName: 'Light', quantity: 8, price: 100, configurations: [{ costPrice: 90, cct: '3K' }] }],
         stockJvRecords: [{ jvNumber: 'JV-1', totalAmount: 1250 }],
+        instructionHistory: [{ id: 'history-1', stage: 'QC', stageLabel: 'Quality Control', instruction: 'Hold for temperature check.', createdBy: 'Production Manager', createdRole: 'PRODUCTION_TEAM', createdAt: '2026-10-23T10:00:00.000Z' }],
         customerShopName: 'Test shop'
       };
       const cleaned: any = sanitizeCustomerOrderNestedFinancials(order);
       assert.equal(order.stockJvRecords.length, 1, 'original data must remain untouched');
       assert.equal(order.orderAuditTrail[0].metadata.invoiceAmount, 1250);
       assert.equal(cleaned.stockJvRecords, undefined);
+      assert.equal(cleaned.instructionHistory, undefined, 'customer sanitizer should hide internal instructions');
+      const operational: any = sanitizeCustomerOrderNestedFinancials(order, { includeInstructionHistory: true });
+      assert.equal(operational.instructionHistory?.[0]?.instruction, 'Hold for temperature check.',
+        'staff sanitizer option should preserve the instruction ledger');
       assert.equal(cleaned.orderAuditTrail[0].metadata.invoiceAmount, undefined);
       assert.equal(cleaned.orderAuditTrail[0].metadata.nested.quotedPrice, undefined);
       assert.equal(cleaned.orderAuditTrail[0].metadata.nested.note.includes('400'), false);
@@ -229,6 +267,8 @@ const tests: Test[] = [
         assert.equal(stockCheck.status, 200);
         const stockOrder: any = db.orders.find((o: any) => o.id === 'order-stock');
         assert.equal(stockOrder.productionRequisitionNotes, 'Use the revised cool-white driver and keep the housing batch separate.');
+        assert.equal(stockOrder.productionStockCheckInstructions, stockOrder.productionRequisitionNotes,
+          'stock-check instructions must remain available after reload even without a manufacturing request');
         assert(stockOrder.instructionHistory?.some((entry: any) => entry.stage === 'PRODUCTION_STOCK_CHECK' && entry.instruction === stockOrder.productionRequisitionNotes && entry.createdBy === 'Production'),
           'production requisition must be recorded with stage and actor in central instruction history');
         const stockRequest: any = db.materialRequests.find((r: any) => r.masterOrderId === 'order-stock');
@@ -242,6 +282,9 @@ const tests: Test[] = [
         assert.equal(stockOrder.materialIssuedByName, 'Store', 'Stock Journal must retain the Store Keeper name');
         assert(stockOrder.instructionHistory?.some((entry: any) => entry.stage === 'STORE_MATERIAL_ISSUE' && entry.instruction === 'Issue the revised driver batch only.'),
           'Store Keeper instruction must be captured in the central history');
+        assert.equal(stockOrder.storeIssueInstructions, 'Issue the revised driver batch only.');
+        assert.equal(stockOrder.instructionHistory.find((entry: any) => entry.stage === 'STORE_MATERIAL_ISSUE')?.createdRole, 'STORE_KEEPER_WAREHOUSE',
+          'Store Keeper instruction must retain the correct department role');
         assert.equal(db.stockGeneral.find((r: any) => r.masterOrderId === 'order-stock')?.productionRequisitionNotes,
           stockOrder.productionRequisitionNotes, 'Stock General entry must carry the original Production requisition');
         const stockPosted = await post('/accounting/stock-jv/order-stock/post', {
@@ -328,6 +371,13 @@ const tests: Test[] = [
           'Production to QC instruction must be recorded in central history');
         assert.equal(reported.factoryStage, 'qc_inspection');
         assert.equal(reported.billingStatus, 'BILLING_PENDING');
+        const qcVerify = await post('/orders/order-reported/qc-verify', {
+          status: 'MATCH', notes: 'QC approved; use the approved production batch for billing.', updatedBy: 'QC Inspector'
+        });
+        assert.equal(qcVerify.status, 200);
+        assert.equal(reported.qcInstructions, 'QC approved; use the approved production batch for billing.');
+        assert(reported.instructionHistory?.some((entry: any) => entry.stage === 'QC' && entry.createdBy === 'QC Inspector'),
+          'QC stage instructions must be recorded in the order ledger');
 
         db.orders.push({
           id: 'order-action-complete', masterOrderId: 'order-action-complete', orderStatus: 'pending',
