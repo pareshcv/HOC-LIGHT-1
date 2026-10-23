@@ -7283,6 +7283,16 @@ export function createCrmRouter(
       (order as any).materialAcceptedByFactory = undefined;
       (order as any).materialAcceptedAt = undefined;
       (order as any).storeCompleted = false;
+      // Keep any mistaken legacy Stock General queue row for audit, but remove it from pending work.
+      const readyOrderKey = order.masterOrderId || order.id;
+      for (const stockEntry of (db.stockGeneral || []).filter((entry: any) =>
+        entry.masterOrderId === readyOrderKey && String(entry.status || '').toUpperCase() === 'PENDING'
+      )) {
+        stockEntry.status = 'NOT_APPLICABLE';
+        stockEntry.terminationReason = '100% ready stock; no material was issued.';
+        stockEntry.terminatedBy = updatedBy || 'Production Supervisor';
+        stockEntry.terminatedAt = new Date().toISOString();
+      }
       // Ensure zero material requests are submitted to Store Keeper
       if (db.materialRequests) {
         db.materialRequests = db.materialRequests.filter(m => m.masterOrderId !== (order.masterOrderId || order.id));
