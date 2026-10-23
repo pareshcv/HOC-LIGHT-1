@@ -7293,9 +7293,14 @@ export function createCrmRouter(
         stockEntry.terminatedBy = updatedBy || 'Production Supervisor';
         stockEntry.terminatedAt = new Date().toISOString();
       }
-      // Ensure zero material requests are submitted to Store Keeper
-      if (db.materialRequests) {
-        db.materialRequests = db.materialRequests.filter(m => m.masterOrderId !== (order.masterOrderId || order.id));
+      // Preserve mistaken request records for audit, while removing them from active Store Keeper work.
+      for (const request of (db.materialRequests || []).filter((entry: any) =>
+        entry.masterOrderId === readyOrderKey && ['PENDING', 'REQUESTED', 'PARTIAL_ISSUED'].includes(String(entry.status || '').toUpperCase())
+      )) {
+        request.status = 'NOT_APPLICABLE';
+        request.resolutionReason = '100% ready stock; no material required.';
+        request.resolvedBy = updatedBy || 'Production Supervisor';
+        request.resolvedAt = new Date().toISOString();
       }
       logAudit(db, updatedBy || 'Production Supervisor', 'production_team', 'ADMIN_ACTION', `Order #${order.masterOrderId || order.id} has 0 to manufacture (${rQty} units in ready stock). Bypassed SKD/Store and routed directly to QC inspection.`, getClientIp(req));
     } else {
@@ -8480,7 +8485,7 @@ export function createCrmRouter(
     const actualItemIssue = (order.items || []).reduce((sum: number, item: any) =>
       sum + Math.max(0, Number(item.actualIssuedQty ?? item.issuedQuantity) || 0), 0
     );
-    const issueAudit = (order.auditLog || order.auditTrail || []).some((entry: any) => {
+    const issueAudit = (order.orderAuditTrail || order.auditLog || order.auditTrail || []).some((entry: any) => {
       const data = entry.metadata || entry.data || {};
       const kind = String(entry.eventType || entry.action || entry.type || '').toUpperCase();
       const recordedQty = Number(data.actualIssued ?? data.issuedQuantity ?? data.quantity) || 0;
