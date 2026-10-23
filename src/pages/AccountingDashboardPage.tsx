@@ -1861,10 +1861,10 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     .map((order, idx) => {
                       const instructionParts = [
                         getCleanOrderInstructions(order),
-                        order.factoryInstructions, order.deliveryInstructions,
-                        order.partyDeliveryInstructions, order.partyInstructions,
-                        order.piInstructions, order.inquiryPiInstructions,
-                        order.orderInstructions, order.shareInstructions, order.instructions
+                        order.factoryInstructions, (order as any).deliveryInstructions,
+                        (order as any).partyDeliveryInstructions, (order as any).partyInstructions,
+                        order.piInstructions, (order as any).inquiryPiInstructions,
+                        (order as any).orderInstructions, order.shareInstructions, (order as any).instructions
                       ].flatMap(value => Array.isArray(value) ? value : [value])
                         .map(value => String(value || '').trim())
                         .filter((value, index, all) => value && all.indexOf(value) === index);
