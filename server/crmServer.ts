@@ -7042,6 +7042,7 @@ export function createCrmRouter(
       { stage, notes }
     );
     logAudit(db, updatedBy || 'Factory Manager', 'factory_manager', 'STAGE_UPDATE', `Order #${order.id} factory stage updated to: ${stage}`, getClientIp(req));
+    appendWorkflowInstruction(order, notes, 'FACTORY_STAGE', 'Factory stage', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
 
     return res.json({
@@ -7218,6 +7219,7 @@ export function createCrmRouter(
     for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && (m.role === routedRole || (hasZeroToMake && m.role === 'PRODUCTION_TEAM')))) {
       addUserNotification(db, member.id, member.role, 'New factory order assigned', routedMessage, { masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
     }
+    appendWorkflowInstruction(order, notes, 'FACTORY_ROUTING', 'Factory routing', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
 
     return res.json({
@@ -7446,6 +7448,8 @@ export function createCrmRouter(
           { type: 'factory', masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
       }
     }
+    appendWorkflowInstruction(order, notes, 'PRODUCTION_STOCK_CHECK', 'Production stock check / material request', updatedBy || 'System', 'PRODUCTION_TEAM');
+    appendWorkflowInstruction(order, finishedStockChangeNotes, 'FINISHED_STOCK_CHANGE', 'Finished stock change', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
 
     return res.json({
@@ -7658,6 +7662,7 @@ export function createCrmRouter(
       `Store Keeper issued ${actualIssued} units for Order #${order.masterOrderId || order.id}`, 
       getClientIp(req)
     );
+    appendWorkflowInstruction(order, notes, 'STORE_MATERIAL_ISSUE', 'Store material issue', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
 
     return res.json({
@@ -7722,6 +7727,7 @@ export function createCrmRouter(
       'PRODUCTION_TEAM'
     );
 
+    appendWorkflowInstruction(order, notes, 'MATERIAL_ACCEPTANCE', 'Material acceptance', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
       success: true,
@@ -7802,6 +7808,7 @@ export function createCrmRouter(
       addUserNotification(db, String(member.id), member.role, 'Billing and QC pending', `Order #${completedProductionOrderId} for ${customerLabel} completed production and entered QC. Billing is pending.`, { type: 'billing', masterOrderId: completedProductionOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
     }
 
+    appendWorkflowInstruction(order, notes, 'PRODUCTION_TO_QC', 'Production to QC', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
       success: true,
@@ -7862,6 +7869,7 @@ export function createCrmRouter(
       { photoUrl: allPackingPhotos[0], photoUrls: allPackingPhotos }
     );
 
+    appendWorkflowInstruction(order, notes, 'PACKING', 'Packing', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
     return res.json({
       success: true,
@@ -8011,6 +8019,7 @@ export function createCrmRouter(
     }
     // F18: independent delivery confirmation overlay; completed remains completed.
     if (!order.deliveryStatus) order.deliveryStatus = 'NOT_CONFIRMED';
+    appendWorkflowInstruction(order, notes, 'DISPATCH', 'Dispatch / delivery', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
 
     return res.json({
@@ -8447,6 +8456,8 @@ export function createCrmRouter(
       `QC Inspection completed for Order #${order.masterOrderId || order.id}: ${order.qcStatus}`, 
       getClientIp(req)
     );
+    appendWorkflowInstruction(order, notes, 'QC', 'Quality control', updatedBy || 'System', 'FACTORY_MANAGER');
+    appendWorkflowInstruction(order, mismatchReason, 'QC_MISMATCH', 'Quality control mismatch', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
     return res.json({
       success: true,
@@ -8536,6 +8547,7 @@ export function createCrmRouter(
       `Stock Journal JV posted for Order #${order.masterOrderId || order.id} (JV #${jvRef})`, 
       getClientIp(req)
     );
+    appendWorkflowInstruction(order, notes, 'STOCK_JOURNAL', 'Stock journal', updatedBy || 'System', 'ACCOUNTING');
     saveDatabase(db);
     return res.json({
       success: true,
@@ -8824,6 +8836,7 @@ export function createCrmRouter(
     );
 
     logAudit(db, updatedBy || 'Accounting', 'accounting', 'BILLING_EDITED', `Updated billing for Order #${order.id}. Invoice: ${order.invoiceNumber}, Amount: ₹${cleanAmount.toLocaleString()}`, getClientIp(req));
+    appendWorkflowInstruction(order, billingNotes, 'BILLING', 'Billing', updatedBy || 'System', 'ACCOUNTING');
     saveDatabase(db);
 
     return res.json({
