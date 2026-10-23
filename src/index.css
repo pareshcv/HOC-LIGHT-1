@@ -111,6 +111,34 @@ html, body, #root {
   color: #0f172a;
 }
 
+/* The application shell uses light text, so keep native form controls dark by default.
+   Explicit text color utilities on dark controls still take precedence. */
+input, textarea, select {
+  color: #0f172a;
+}
+
+input::placeholder, textarea::placeholder {
+  color: #94a3b8;
+  opacity: 1;
+}
+
+/* Android/Chrome autofill can otherwise retain a light text fill on the white sign-in card. */
+#auth-portal-card input:not([type="checkbox"]):not([type="radio"]) {
+  color: #0f172a;
+  background-color: #fff;
+  -webkit-text-fill-color: #0f172a;
+  caret-color: #0f172a;
+}
+
+#auth-portal-card input:-webkit-autofill,
+#auth-portal-card input:-webkit-autofill:hover,
+#auth-portal-card input:-webkit-autofill:focus,
+#auth-portal-card input:-webkit-autofill:active {
+  -webkit-text-fill-color: #0f172a !important;
+  -webkit-box-shadow: 0 0 0 1000px #fff inset !important;
+  caret-color: #0f172a;
+}
+
 /* Subtle motion and a clear keyboard focus state across all dashboards. */
 button, a, input, select, textarea {
   transition-property: color, background-color, border-color, box-shadow, transform;
