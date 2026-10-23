@@ -3,6 +3,7 @@ import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
+import { calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
 import { formatOrderItemLine, getAlternatingOrderCardClass, getCleanOrderInstructionEntries, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { 
   usePipelineMonthFilter, 
@@ -965,6 +966,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     <OrderItemMatrixTable
                       items={order.items || []}
                       isSkdOrder={isDirectSkd}
+                      quantityResolver={(item) => calculatePipelineItemQuantities(item, isDirectSkd, hasRecordedMaterialIssue(order))}
                       hideMatrixTitle={true}
                       headerAction={
                         <button
