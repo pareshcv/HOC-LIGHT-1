@@ -38,32 +38,54 @@ export interface OperationalDashboardLayoutProps {
 
 class OperationalDashboardContentBoundary extends React.Component<
   { children: React.ReactNode },
-  { hasError: boolean }
+  { error: Error | null; componentStack: string; copied: boolean }
 > {
-  state = { hasError: false };
+  state = { error: null as Error | null, componentStack: '', copied: false };
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('[OperationalDashboardLayout] Dashboard content render failed', error, info.componentStack);
+    this.setState({ componentStack: info.componentStack || '' });
   }
 
+  copyDiagnostics = async () => {
+    const { error, componentStack } = this.state;
+    if (!error || !navigator.clipboard?.writeText) return;
+    try {
+      await navigator.clipboard.writeText(`Error: ${error.name}: ${error.message}\\nComponent stack: ${componentStack}`);
+      this.setState({ copied: true });
+    } catch {
+      this.setState({ copied: false });
+    }
+  };
+
   render() {
-    if (this.state.hasError) {
+    if (this.state.error) {
       return (
         <div className="w-full p-4 sm:p-8" role="alert">
           <div className="max-w-xl mx-auto bg-white border border-rose-200 rounded-2xl shadow-sm p-5 sm:p-7 text-center">
             <h2 className="text-base font-bold text-slate-900">This dashboard section could not be displayed.</h2>
-            <p className="mt-2 text-sm text-slate-600">The error was recorded in the browser console. Reload the section to try again.</p>
-            <button
-              type="button"
-              onClick={() => this.setState({ hasError: false })}
-              className="mt-4 px-4 py-2 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl"
-            >
-              Retry section
-            </button>
+            <p className="mt-2 text-sm text-slate-600">A render error was caught. Retry the section or copy its diagnostic details and send them to support.</p>
+            <pre className="mt-3 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-2 text-left text-[11px] text-slate-700">{this.state.error.name}: {this.state.error.message}</pre>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => this.setState({ error: null, componentStack: '', copied: false })}
+                className="px-4 py-2 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-xl"
+              >
+                Retry section
+              </button>
+              <button
+                type="button"
+                onClick={this.copyDiagnostics}
+                className="px-4 py-2 text-sm font-bold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl"
+              >
+                {this.state.copied ? 'Copied' : 'Copy error details'}
+              </button>
+            </div>
           </div>
         </div>
       );
