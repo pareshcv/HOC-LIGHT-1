@@ -10,6 +10,9 @@ export type InstructionHistoryInput = Omit<InstructionHistoryEntry, 'id' | 'crea
   createdAt?: string;
 };
 
+const normalizeInstructionText = (value: unknown): string =>
+  String(value || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase();
+
 export function appendInstructionHistory(
   target: InstructionHistoryTarget,
   input: InstructionHistoryInput
@@ -17,14 +20,11 @@ export function appendInstructionHistory(
   const instruction = String(input.instruction || '').trim();
   if (!instruction) return null;
   if (!Array.isArray(target.instructionHistory)) target.instructionHistory = [];
+  const normalizedInstruction = normalizeInstructionText(instruction);
+  // Instructions are copied through later stages. Record an instruction once
+  // per order; later stages should only add text that is actually new.
+  if (target.instructionHistory.some(entry => normalizeInstructionText(entry.instruction) === normalizedInstruction)) return null;
   const createdAt = input.createdAt || new Date().toISOString();
-  const duplicate = target.instructionHistory.some(entry =>
-    entry.stage === input.stage &&
-    entry.instruction.trim() === instruction &&
-    entry.createdAt === createdAt &&
-    entry.createdBy === input.createdBy
-  );
-  if (duplicate) return null;
   const record: InstructionHistoryEntry = {
     ...input,
     id: input.id || `instruction-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -37,10 +37,23 @@ export function appendInstructionHistory(
 
 /** Older records keep their original instruction fields; surface them until migrated into the ledger. */
 export function getOrderInstructionHistory(order: OrderRecord | any): InstructionHistoryEntry[] {
-  const records: InstructionHistoryEntry[] = Array.isArray(order?.instructionHistory)
-    ? [...order.instructionHistory]
+  const ledger = Array.isArray(order?.instructionHistory)
+    ? [...order.instructionHistory].sort((a, b) => {
+        const at = Date.parse(a.createdAt || '');
+        const bt = Date.parse(b.createdAt || '');
+        return (Number.isFinite(at) ? at : Number.MAX_SAFE_INTEGER) - (Number.isFinite(bt) ? bt : Number.MAX_SAFE_INTEGER);
+      })
     : [];
-  const legacy: Array<{ stage: string; stageLabel: string; instruction?: string; sourceId?: string }> = [
+  const records: InstructionHistoryEntry[] = [];
+  const seen = new Set<string>();
+  const addUnique = (entry: InstructionHistoryEntry) => {
+    const key = normalizeInstructionText(entry.instruction);
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    records.push(entry);
+  };
+  ledger.forEach(addUnique);
+  const legacy: Array<{ stage: string; stageLabel: string; instruction?: string }> = [
     { stage: 'INQUIRY', stageLabel: 'Inquiry', instruction: order?.orderInstructions || order?.shareInstructions },
     { stage: 'ORDER_CREATION', stageLabel: 'Order creation', instruction: order?.notes },
     { stage: 'INQUIRY_PI', stageLabel: 'Inquiry PI', instruction: order?.inquiryPiInstructions || order?.inquiryPiNotes },
@@ -54,8 +67,9 @@ export function getOrderInstructionHistory(order: OrderRecord | any): Instructio
   ];
   for (const item of legacy) {
     const instruction = String(item.instruction || '').trim();
-    if (!instruction || records.some(entry => entry.stage === item.stage && entry.instruction.trim() === instruction)) continue;
-    records.push({
+    const key = normalizeInstructionText(instruction);
+    if (!key || seen.has(key)) continue;
+    addUnique({
       id: `legacy-instruction-${item.stage}-${order?.id || order?.masterOrderId || 'order'}`,
       stage: item.stage,
       stageLabel: item.stageLabel,
