@@ -7199,6 +7199,9 @@ export function createCrmRouter(
     if (!order) {
       return res.status(404).json({ error: 'Master Order not found.' });
     }
+    if (finishedStockChangeRequested === true && order.finishedStockChangeRequest?.status === 'POSTED') {
+      return res.status(409).json({ error: 'A posted finished stock change is historical; create a new order for another conversion.' });
+    }
 
     if (Array.isArray(itemStockSplits) && itemStockSplits.length > 0 && Array.isArray(order.items)) {
       // Ensure all items in order have unique, persistent ids
