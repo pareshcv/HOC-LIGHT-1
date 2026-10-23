@@ -543,6 +543,43 @@ export interface CleanOrderInstructionEntry {
 export function getCleanOrderInstructionEntries(orderOrEnquiry?: any): CleanOrderInstructionEntry[] {
   if (!orderOrEnquiry) return [];
 
+  const normalizeInstruction = (value: unknown) =>
+    String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+
+  const instructionHistory = Array.isArray(orderOrEnquiry.instructionHistory)
+    ? orderOrEnquiry.instructionHistory
+    : [];
+
+  const authorFromHistory = (text: string, source: 'ORDER_CREATION' | 'FACTORY_ROUTING') => {
+    const key = normalizeInstruction(text);
+    if (!key) return '';
+    const matches = instructionHistory.filter((entry: any) =>
+      normalizeInstruction(entry?.instruction) === key && String(entry?.createdBy || '').trim()
+    );
+    const preferred = source === 'FACTORY_ROUTING'
+      ? matches.filter((entry: any) => /FACTORY_ROUTING/i.test(String(entry.stage || '')))
+      : matches.filter((entry: any) => /INQUIRY|ORDER_CREATION|FACTORY_ROUTING|ORDER_EDIT/i.test(String(entry.stage || '')));
+    const historyMatch = (source === 'FACTORY_ROUTING' ? preferred.slice().reverse() : preferred)[0]
+      || (source === 'FACTORY_ROUTING' ? matches.slice().reverse() : matches)[0];
+    if (historyMatch?.createdBy) return String(historyMatch.createdBy).trim();
+
+    const auditTrail = Array.isArray(orderOrEnquiry.orderAuditTrail)
+      ? orderOrEnquiry.orderAuditTrail
+      : Array.isArray(orderOrEnquiry.auditTrail) ? orderOrEnquiry.auditTrail : [];
+    const auditMatch = (source === 'FACTORY_ROUTING'
+      ? auditTrail.slice().reverse()
+      : auditTrail
+    ).find((entry: any) => {
+      const details = String(entry?.description || entry?.details || '');
+      const stage = String(entry?.stage || '');
+      return String(entry?.actorName || entry?.createdBy || '').trim()
+        && (source === 'FACTORY_ROUTING'
+          ? /DIVISION_ROUTED|FACTORY_ROUTING/i.test(stage) && details.toLocaleLowerCase().includes(text.trim().toLocaleLowerCase())
+          : /ORDER_PLACED|INQUIRY/i.test(stage) && details.toLocaleLowerCase().includes(text.trim().toLocaleLowerCase()));
+    });
+    return String(auditMatch?.actorName || auditMatch?.createdBy || '').trim();
+  };
+
   const isRawOrderLineList = (text: string) => {
     const trimmed = text.trim();
     if (/^#1\s*(\[|\w+|-|\(|\d)/i.test(trimmed)) return true;
@@ -552,28 +589,32 @@ export function getCleanOrderInstructionEntries(orderOrEnquiry?: any): CleanOrde
     return false;
   };
 
-  const candidates: CleanOrderInstructionEntry[] = [
-    { label: 'Order Creation Instructions', text: orderOrEnquiry.orderInstructions },
-    { label: 'Order Creation Instructions', text: orderOrEnquiry.factoryInstructions },
-    { label: 'Order Creation Instructions', text: orderOrEnquiry.shareInstructions },
-    { label: 'Order Creation Instructions', text: orderOrEnquiry.notes },
-    { label: 'Factory Head Routing Instructions', text: orderOrEnquiry.factoryRoutingNotes }
+  const candidates: Array<{ text: unknown; source: 'ORDER_CREATION' | 'FACTORY_ROUTING' }> = [
+    { source: 'ORDER_CREATION', text: orderOrEnquiry.orderInstructions },
+    { source: 'ORDER_CREATION', text: orderOrEnquiry.factoryInstructions },
+    { source: 'ORDER_CREATION', text: orderOrEnquiry.shareInstructions },
+    { source: 'ORDER_CREATION', text: orderOrEnquiry.notes },
+    { source: 'FACTORY_ROUTING', text: orderOrEnquiry.factoryRoutingNotes }
   ];
   const message = orderOrEnquiry.message;
   if (typeof message === 'string') {
     const match = message.match(/(?:\*Order Instructions:\*|📝 Instructions:)\s*([^\n|]+)/i);
-    if (match?.[1]) candidates.push({ label: 'Order Creation Instructions', text: match[1] });
+    if (match?.[1]) candidates.push({ source: 'ORDER_CREATION', text: match[1] });
   }
 
   const seen = new Set<string>();
-  return candidates.flatMap(({ label, text }) => {
+  return candidates.flatMap(({ source, text }) => {
     if (typeof text !== 'string' || !text.trim()) return [];
     const cleaned = text.trim();
     if (isRawOrderLineList(cleaned)) return [];
-    const key = cleaned.replace(/\s+/g, ' ').toLocaleLowerCase();
+    const author = source === 'FACTORY_ROUTING'
+      ? String(orderOrEnquiry.factoryRoutingNoteBy || '').trim() || authorFromHistory(cleaned, source) || 'Unknown'
+      : authorFromHistory(cleaned, source)
+        || String(orderOrEnquiry.createdByName || orderOrEnquiry.createdBy || orderOrEnquiry.salesRepName || orderOrEnquiry.visitorName || orderOrEnquiry.customerName || 'Unknown').trim();
+    const key = `${normalizeInstruction(cleaned)}::${normalizeInstruction(author)}`;
     if (seen.has(key)) return [];
     seen.add(key);
-    return [{ label, text: cleaned }];
+    return [{ label: author, text: cleaned }];
   });
 }
 

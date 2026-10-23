@@ -7250,7 +7250,10 @@ export function createCrmRouter(
     for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && (m.role === routedRole || (hasZeroToMake && m.role === 'PRODUCTION_TEAM')))) {
       addUserNotification(db, member.id, member.role, 'New factory order assigned', routedMessage, { masterOrderId: order.masterOrderId || order.id, customerShopName: order.customerShopName, customerName: order.customerName });
     }
-    if (String(notes || '').trim()) (order as any).factoryRoutingNotes = String(notes).trim();
+    if (String(notes || '').trim()) {
+      (order as any).factoryRoutingNotes = String(notes).trim();
+      (order as any).factoryRoutingNoteBy = String(orderAuditContext.getStore()?.actorName || updatedBy || '').trim() || undefined;
+    }
     appendWorkflowInstruction(order, notes, 'FACTORY_ROUTING', 'Factory routing', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
 
