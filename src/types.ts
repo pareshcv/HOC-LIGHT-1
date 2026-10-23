@@ -792,6 +792,7 @@ export interface OrderRecord {
   piInstructions?: string;
   factoryInstructions?: string;
   productionRequisitionNotes?: string;
+  finishedStockChangeRequest?: FinishedStockChangeRequest;
   assemblyNotes?: string;
   totalOrderedQty?: number;
   readyStockQty?: number;
@@ -954,7 +955,20 @@ export interface OrderAuditTrailItem {
   metadata?: Record<string, any>;
 }
 
+export interface FinishedStockChangeRequest {
+  status: 'PENDING' | 'POSTED' | 'CANCELLED';
+  readyStockQty: number;
+  notes: string;
+  requestedAt: string;
+  requestedBy: string;
+  jvNumber?: string;
+  postedAt?: string;
+  postedBy?: string;
+}
+
 export interface StockJvRecord {
+  recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE';
+  finishedStockChangeNotes?: string;
   approvedPiReference?: { id: string; revisionNumber: number; piFileUrl: string; verifiedAt?: string; linePrices?: PiLinePrice[] } | null;
   id: string;
   jvNumber: string;
@@ -1039,6 +1053,11 @@ export interface StockGeneralItem {
   date?: string;
   createdAt?: string;
   productModel?: string;
+  recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE';
+  finishedStockChangeNotes?: string;
+  jvNumber?: string;
+  postedBy?: string;
+  postedAt?: string;
   terminationReason?: string;
   terminatedBy?: string;
   terminatedAt?: string;
