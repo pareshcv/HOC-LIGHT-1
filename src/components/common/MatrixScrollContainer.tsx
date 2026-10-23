@@ -8,15 +8,9 @@ export interface MatrixScrollContainerProps {
   id?: string;
 }
 
-/**
- * MatrixScrollContainer - Unified Mobile Scroll-Fix Component
- * 
- * Solves the mobile stuck-page issue across all product matrix tables:
- * 1. Sets CSS `touch-action: pan-y pan-x` so vertical finger swipes seamlessly scroll the page.
- * 2. Sets `overscroll-behavior-y: auto` so vertical scrolling chains smoothly to the document.
- * 3. Sets `overscroll-behavior-x: contain` to prevent horizontal table drag from triggering browser back/forward swipes.
- * 4. Active Touch Edge Propagation: When swiping vertically at the top/bottom boundary of the matrix,
- *    smoothly scrolls the parent document so the user never gets stuck on mobile.
+/** Native two-axis scrolling, with a boundary handoff for nested modal tables.
+ * Cancel the native gesture before moving an ancestor, so a swipe is never
+ * applied twice by both the browser and a passive touch handler.
  */
 export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
   children,
@@ -27,9 +21,6 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollLeftRef = useRef<number>(0);
-  const touchStartRef = useRef<{ x: number; y: number; time: number }>({ x: 0, y: 0, time: 0 });
-  const lastTouchYRef = useRef<number>(0);
-  const isVerticalSwipeRef = useRef<boolean | null>(null);
 
   const handleScroll = () => {
     if (containerRef.current) {
@@ -48,93 +39,43 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-
-    // Helper to find the nearest scrollable ancestor (e.g., scrollable modal dialog body or window)
-    const findScrollableParent = (startEl: HTMLElement | null): HTMLElement | Window => {
-      let curr = startEl?.parentElement;
-      while (curr && curr !== document.body && curr !== document.documentElement) {
-        try {
-          const style = window.getComputedStyle(curr);
-          const overflowY = style.overflowY;
-          if ((overflowY === 'auto' || overflowY === 'scroll') && curr.scrollHeight > curr.clientHeight) {
-            return curr;
-          }
-        } catch {
-          // ignore
-        }
-        curr = curr.parentElement;
-      }
-      return window;
+    let startX = 0;
+    let startY = 0;
+    let lastY = 0;
+    const start = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      startX = event.touches[0].clientX;
+      startY = lastY = event.touches[0].clientY;
     };
-
-    const handleTouchStart = (e: TouchEvent) => {
-      if (e.touches.length !== 1) return;
-      const touch = e.touches[0];
-      touchStartRef.current = {
-        x: touch.clientX,
-        y: touch.clientY,
-        time: Date.now()
-      };
-      lastTouchYRef.current = touch.clientY;
-      isVerticalSwipeRef.current = null;
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      if (e.touches.length !== 1) return;
-      const touch = e.touches[0];
-      const deltaX = touch.clientX - touchStartRef.current.x;
-      const deltaY = touch.clientY - touchStartRef.current.y;
-      const stepY = touch.clientY - lastTouchYRef.current;
-      lastTouchYRef.current = touch.clientY;
-
-      // Determine initial direction if not yet decided (threshold: 5px)
-      if (isVerticalSwipeRef.current === null && (Math.abs(deltaX) > 5 || Math.abs(deltaY) > 5)) {
-        isVerticalSwipeRef.current = Math.abs(deltaY) >= Math.abs(deltaX);
+    const move = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const delta = lastY - touch.clientY;
+      lastY = touch.clientY;
+      if (Math.abs(touch.clientY - startY) < 5 || Math.abs(touch.clientY - startY) <= Math.abs(touch.clientX - startX)) return;
+      const atEdge = delta > 0 ? el.scrollTop + el.clientHeight >= el.scrollHeight - 1 : el.scrollTop <= 1;
+      if (!atEdge || !event.cancelable) return;
+      // Prefer the modal's scroll body, then the dashboard pane, then document.
+      let parent = el.parentElement;
+      while (parent) {
+        const overflow = getComputedStyle(parent).overflowY;
+        const hasRoom = delta > 0 ? parent.scrollTop + parent.clientHeight < parent.scrollHeight - 1 : parent.scrollTop > 0;
+        if (/(auto|scroll)/.test(overflow) && hasRoom) break;
+        parent = parent.parentElement;
       }
-
-      // If user is swiping vertically
-      if (isVerticalSwipeRef.current === true) {
-        const atTop = el.scrollTop <= 1;
-        const atBottom = Math.ceil(el.scrollTop + el.clientHeight) >= el.scrollHeight - 1;
-        const hasInternalVerticalScroll = el.scrollHeight > el.clientHeight + 4;
-
-        // If matrix has no internal vertical scroll, or is at vertical boundary:
-        // Seamlessly transfer the vertical scroll step to the parent container / window!
-        if (!hasInternalVerticalScroll || (atTop && stepY > 0) || (atBottom && stepY < 0)) {
-          const scrollParent = findScrollableParent(el);
-          if (scrollParent === window) {
-            window.scrollBy({
-              top: -stepY,
-              behavior: 'auto'
-            });
-          } else if (scrollParent instanceof HTMLElement) {
-            scrollParent.scrollBy({
-              top: -stepY,
-              behavior: 'auto'
-            });
-          }
-        }
+      const target = parent || document.scrollingElement;
+      if (target && target.scrollHeight > target.clientHeight) {
+        event.preventDefault();
+        target.scrollTop += delta;
       }
     };
-
-    const handleTouchEnd = () => {
-      isVerticalSwipeRef.current = null;
-    };
-
-    // Use passive event listeners for high 60fps scroll performance
-    el.addEventListener('touchstart', handleTouchStart, { passive: true });
-    el.addEventListener('touchmove', handleTouchMove, { passive: true });
-    el.addEventListener('touchend', handleTouchEnd, { passive: true });
-    el.addEventListener('touchcancel', handleTouchEnd, { passive: true });
-
+    el.addEventListener('touchstart', start, { passive: true });
+    el.addEventListener('touchmove', move, { passive: false });
     return () => {
-      el.removeEventListener('touchstart', handleTouchStart);
-      el.removeEventListener('touchmove', handleTouchMove);
-      el.removeEventListener('touchend', handleTouchEnd);
-      el.removeEventListener('touchcancel', handleTouchEnd);
+      el.removeEventListener('touchstart', start);
+      el.removeEventListener('touchmove', move);
     };
   }, []);
-
 
   return (
     <div
@@ -142,7 +83,7 @@ export const MatrixScrollContainer: React.FC<MatrixScrollContainerProps> = ({
       id={id}
       onScroll={handleScroll}
       className={`
-        overflow-x-auto
+        overflow-auto
         w-full
         max-w-full
         scrollbar-thin

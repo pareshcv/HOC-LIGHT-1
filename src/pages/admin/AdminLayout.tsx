@@ -67,6 +67,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     { id: 'order_requests', label: 'Order Approvals & Requests', icon: ShieldCheck },
     { id: 'crm', label: 'CRM & Sales Reps', icon: Briefcase },
     { id: 'accounting_hub', label: 'Accounting & PI Hub', icon: FileText },
+    { id: 'accounting_running', label: 'Factory Running Orders (Accounting)', icon: Package },
     { id: 'factory_production_pipeline', label: 'Factory Operations Pipeline', icon: Factory },
     { id: 'production_manager_pipeline', label: 'Production Line Pipeline', icon: Wrench },
     { id: 'store_keeper_pipeline', label: 'Store Keeper Pipeline', icon: Boxes },
@@ -107,6 +108,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
           </button>
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label="Toggle Navigation Menu"
+            aria-expanded={mobileMenuOpen}
             className="p-1.5 rounded-lg text-slate-400 hover:text-white"
           >
             {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}

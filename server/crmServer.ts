@@ -1,3 +1,4 @@
+import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { formatUniversalItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from './crmReportPdf';
 import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
@@ -8445,41 +8446,12 @@ export function createCrmRouter(
     const now = new Date();
     const { dateStr, timeStr } = getIndianDateTime(now);
     
-    // Resolve items from request body (the verified matrix) or fall back to order items
-    const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
-    const resolvedItems = Array.isArray(items) && items.length > 0
-      ? items.map((it: any) => {
-          const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
-          return {
-            modelNumber: it.modelNumber || it.name || 'Component',
-            productName: it.productName || it.name || it.modelNumber || 'Component',
-            quantity: isRej ? 0 : (Number(it.actualIssuedQty ?? it.quantity ?? it.issuedQuantity) || 0),
-            issuedQuantity: isRej ? 0 : (Number(it.actualIssuedQty ?? it.issuedQuantity ?? it.quantity) || 0),
-            orderedQuantity: Number(it.orderedQuantity ?? it.quantity) || 0,
-            unit: it.unit || 'pcs',
-            materialType: it.materialType || it.itemType || order.orderType || 'SKD',
-            description: it.description,
-            isRejected: isRej,
-            checked: !isRej && it.checked !== false
-          };
-        })
-      : (order.items || []).map(it => {
-          const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
-          const makeQty = it.toManufactureQty !== undefined ? it.toManufactureQty : (isDirectSkd ? (Number(it.quantity) || 0) : (order.toManufactureQty ?? (Number(it.quantity) || 0)));
-          const actualIss = isRej ? 0 : Number(it.issuedQuantity ?? (it as any).actualIssuedQty ?? makeQty);
-          return {
-            modelNumber: it.modelNumber,
-            productName: it.productName,
-            quantity: actualIss,
-            issuedQuantity: actualIss,
-            orderedQuantity: Number(it.quantity) || 0,
-            unit: it.unit || 'pcs',
-            materialType: it.itemType || order.orderType || 'SKD',
-            description: it.description,
-            isRejected: isRej,
-            checked: !isRej && actualIss > 0
-          };
-        });
+    let resolvedItems: ReturnType<typeof verifiedStockJvItems>;
+    try {
+      resolvedItems = verifiedStockJvItems(order, items);
+    } catch (error: any) {
+      return res.status(400).json({ error: error.message });
+    }
 
     const checkedItems = resolvedItems.filter(i => i.checked && !i.isRejected);
     if (!checkedItems.length || resolvedItems.some(i => !Number.isFinite(i.issuedQuantity) || i.issuedQuantity < 0)) return res.status(400).json({ error: 'Valid checked items and non-negative issued quantities are required.' });

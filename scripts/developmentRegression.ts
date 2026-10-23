@@ -10,10 +10,38 @@ import { activeSessions, applyOrderEditsAndAudit, createCrmRouter } from '../ser
 import { canAccessSalesRecord, sessionDisplayName } from '../server/crmScope';
 import { isValidFollowupDate, matchesFollowupView, indianDateKey } from '../src/utils/followupUtils';
 import { getApprovedPi, getApprovedPiLinePrice } from '../src/utils/accountingProvenance';
-import { parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
+import { stockJvItems, verifiedStockJvItems } from '../src/utils/stockJvUtils';
+import { isPhoneLikeModel, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
 export const developmentTests = [
+  { name: 'accounting fixes: canonical issued facts, legacy rows, rejected selections and forged JV inputs', run: () => {
+    const order: any = { id: 'stock-test', items: [
+      { id: 'issued', modelNumber: 'LED', quantity: 10, readyStockQty: 8, actualIssuedQty: 2, quotedPrice: 75 },
+      { modelNumber: 'Legacy', quantity: 3, issuedQuantity: 0 },
+      { id: 'rejected', quantity: 7, issuedQuantity: 7, isRejected: true }
+    ] };
+    const before = JSON.stringify(order);
+    assert.equal(stockJvItems(order)[0].actualIssuedQty, 2);
+    assert.equal(stockJvItems(order)[1].actualIssuedQty, 0);
+    const posted = verifiedStockJvItems(order, [{ id: 'issued', checked: true, modelNumber: 'FORGED' }]);
+    assert.equal(posted[0].modelNumber, 'LED'); assert.equal(posted[0].issuedQuantity, 2);
+    for (const selection of [
+      [{ id: 'issued', checked: true, actualIssuedQty: 999 }],
+      [{ id: 'issued', checked: true, quantity: -1 }],
+      [{ id: 'issued', checked: true, issuedQuantity: null }],
+      [{ id: 'missing', checked: true }],
+      [{ id: 'issued', checked: true }, { id: 'issued', checked: true }],
+      [{ id: 'rejected', checked: true }], [{ id: 'item-1', checked: true }], [], {}
+    ]) assert.throws(() => verifiedStockJvItems(order, selection));
+    assert.equal(JSON.stringify(order), before);
+    const legacy = { id: 'legacy', materialIssuedQty: 4, items: [] };
+    assert.equal(verifiedStockJvItems(legacy, [{ id: 'order-legacy-item-1', checked: true }])[0].quantity, 4);
+    const readyStock = { id: 'ready', items: [{ quantity: 100, readyStockQty: 100, issuedQuantity: 0 }, { quantity: 1, issuedQuantity: 1 }] };
+    assert.equal(verifiedStockJvItems(readyStock).reduce((sum, row) => sum + (row.checked ? row.issuedQuantity : 0), 0), 1);
+    for (const value of ['9876543210', '+91 98765 43210', '91 (98765) 43210']) assert(isPhoneLikeModel(value));
+    for (const value of ['HOC-213', '213', '101', '']) assert(!isPhoneLikeModel(value));
+  }},
   { name: 'development: monetary zero, explicit zero issuance, rejected rows and shared table selections', run: () => {
     assert.equal(calculateItemQuantities({ quantity: 10, readyStockQty: 2, issuedQuantity: 0 }).deliverableQty, 2);
     assert.equal(calculateItemQuantities({ quantity: 10, issuedQuantity: 0 }, true).deliverableQty, 0);
@@ -122,7 +150,16 @@ export const developmentTests = [
       assert.equal((await request('a', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-DEV' })).status, 403);
       assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-INVALID', totalQuantity: 999 })).status, 400);
       assert.equal(db.stockJvRecords.length, 0);
-      const posted = await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-DEV', totalQuantity: 2 }); assert.equal(posted.status, 200);
+      for (const items of [
+        [{ id: 'dev-item', checked: true, actualIssuedQty: 999 }],
+        [{ id: 'FAKE', modelNumber: 'FAKE-MODEL', quantity: 999, checked: true }],
+        [{ id: 'dev-item', checked: true }, { id: 'dev-item', checked: true }]
+      ]) {
+        const beforeSaves = saves;
+        assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'FORGED-JV', items, totalQuantity: 999 })).status, 400);
+        assert.equal(saves, beforeSaves); assert.equal(db.stockJvRecords.length, 0);
+      }
+      const posted = await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-DEV', items: [{ id: 'dev-item', checked: true }], totalQuantity: 2 }); assert.equal(posted.status, 200);
       assert.equal(db.stockJvRecords[0].approvedPiReference.id, 'pi-v1');
       const savedJv = JSON.stringify(db.stockJvRecords[0]);
       assert.equal((await request('accounting', '/accounting/stock-jv/dev-order-a/post', 'POST', { jvNumber: 'JV-OTHER' })).status, 409); assert.equal(JSON.stringify(db.stockJvRecords[0]), savedJv);
@@ -141,6 +178,12 @@ export const developmentTests = [
       for (const path of ['/orders', '/orders/dev-order-a']) { const response = await request('factory', path); assert.equal(response.status, 200); const body = JSON.stringify(await response.json()); assert(!body.includes('linePrices')); assert(!body.includes('quotedPrice')); }
       assert.equal((await request('accounting', '/orders/dev-order-a/billing', 'POST', { invoiceNumber: 'DEV-INV', invoiceAmount: 198 })).status, 200);
       assert.equal(db.orders[0].billingHistory[0].approvedPiReference.id, draft.revision.id);
+      const documentOnly = await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/scanned-pi.jpg', changeReason: 'Document upload' });
+      assert.equal(documentOnly.status, 200);
+      const documentRevision: any = await documentOnly.json();
+      assert.deepEqual(documentRevision.revision.linePrices, []);
+      assert.equal(getApprovedPi(db.orders[0]).id, draft.revision.id);
+
       assert.equal((await request('a', '/reports/pdf?type=summary&token=ignored')).status, 400);
       assert.equal((await request('a', '/reports/pdf?type=summary')).status, 200);
       const headBefore: any = await (await request('head', '/sales-head/dashboard')).json(); assert.equal(headBefore.orders.length, 0); assert.equal(headBefore.customers.length, 0);

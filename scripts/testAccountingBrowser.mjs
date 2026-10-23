@@ -1,0 +1,56 @@
+// Optional browser acceptance runner. Install Playwright or set HOC_PLAYWRIGHT_MODULE.
+const { chromium } = await import(process.env.HOC_PLAYWRIGHT_MODULE || 'playwright');
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const root=fileURLToPath(new URL('../dist/', import.meta.url));
+const server=http.createServer((req,res)=>{const file=path.join(root,decodeURIComponent(new URL(req.url,'http://localhost').pathname)==='/'?'index.html':decodeURIComponent(new URL(req.url,'http://localhost').pathname));try{res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':file.endsWith('.css')?'text/css':file.endsWith('.html')?'text/html':'application/octet-stream');res.end(fs.readFileSync(file));}catch{res.statusCode=404;res.end();}});
+await new Promise(resolve=>server.listen(4173,'127.0.0.1',resolve));
+const browser=await chromium.launch({executablePath:process.env.HOC_CHROMIUM_PATH,headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--disable-gpu']});
+const user={id:'test-accounts',name:'Test Accounts',memberId:'9999999999',mobile:'9999999999',role:'ACCOUNTING',status:'active'};
+const items=[{id:'made',modelNumber:'TEST-LED',productName:'Test LED',quantity:1,issuedQuantity:1,quotedPrice:99},{id:'ready',modelNumber:'READY-LED',quantity:100,readyStockQty:100,issuedQuantity:0,quotedPrice:75}];
+const order={id:'test-jv',masterOrderId:'TEST-JV',customerShopName:'Test Shop',customerName:'Test Person',factoryDivision:'PRODUCTION_LINE',orderStatus:'processing',factoryStage:'qc_inspection',stockJournalStatus:'PENDING',materialStatus:'FULL_ISSUED',materialIssuedQty:1,createdAt:new Date().toISOString(),items};
+const history=Array.from({length:24},(_,i)=>({...order,id:'history-'+i,masterOrderId:'HISTORY-'+i,customerShopName:'Test History Shop '+i,stockJournalStatus:'POSTED',factoryStage:'completed',orderStatus:'completed',invoiceNumber:'INV-'+i,invoiceAmount:1000+i,billingStatus:'BILLING_COMPLETED',invoiceDate:new Date().toISOString()}));
+const pi={...order,id:'test-pi',masterOrderId:'TEST-PI',stockJournalStatus:'NOT_APPLICABLE',factoryStage:'new_order',piRequired:true,piStatus:'PI_PENDING'};
+const orders=[order,pi,...history];
+async function fixture(context,admin=false){
+ await context.addInitScript(({user,admin})=>{localStorage.setItem('hoc_member_user',JSON.stringify(admin?{...user,role:'MAIN_ADMIN'}:user));localStorage.setItem('hoc_member_role',admin?'MAIN_ADMIN':'ACCOUNTING');localStorage.setItem('hoc_member_token','local-test');if(admin){localStorage.setItem('hoc_admin_token','local-admin');localStorage.setItem('hoc_admin_user',JSON.stringify({name:'Test Admin',role:'MAIN_ADMIN'}));}}, {user,admin});
+ await context.route('**/*',async route=>{const u=new URL(route.request().url());if(u.origin!=='http://127.0.0.1:4173')return route.abort();if(!u.pathname.startsWith('/api/'))return route.continue();let data={};
+ if(u.pathname==='/api/admin/quick-controls')data={staff:{totalStaff:1,activeStaff:1,inactiveStaff:0},loginLockUntil:0};else if(u.pathname==='/api/orders')data=orders;else if(u.pathname.startsWith('/api/orders/'))data=orders.find(o=>u.pathname.endsWith(o.id))||{};
+ else if(u.pathname==='/api/auth/validate-session')data={valid:true};
+ else if(/notifications/.test(u.pathname))data={notifications:[],unreadCount:0};
+ else if(/products|categories|enquiries|inquiry-pis|stock-jv-history|members/.test(u.pathname))data=[];
+ else if(u.pathname==='/api/settings')data={};
+ else if(u.pathname==='/api/auth/login-window')data={open:true,allowed:true};
+ await route.fulfill({json:data});});
+}
+async function swipe(page,loc,dx,dy){await loc.scrollIntoViewIfNeeded();const box=await loc.boundingBox();let x=Math.min(box.x+box.width/2,350),y=Math.max(150,Math.min(box.y+box.height/2,650));const cdp=await page.context().newCDPSession(page);await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});for(let i=1;i<=12;i++){await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*i/12,y:y+dy*i/12}]});await page.waitForTimeout(25);}await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(350);await cdp.detach();}
+try{
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});await fixture(context);const page=await context.newPage();page.on('pageerror',e=>{throw e;});await page.goto('http://127.0.0.1:4173/#accounting-dashboard');await page.getByRole('button',{name:/3\. Stock Journal Pending/}).waitFor();
+ assert.equal(await page.getByRole('button',{name:/9\. Factory|10\. Profile/}).count(),0);
+ await page.getByRole('button',{name:/3\. Stock Journal Pending/}).click();await page.getByRole('button',{name:'Post Stock Journal (JV)',exact:true}).click();
+ assert.equal(await page.getByText('Approved PI Rate',{exact:false}).count(),0);assert.equal(await page.getByText('No verified current approval recorded',{exact:false}).count(),0);assert.equal(await page.getByText('₹99',{exact:true}).count(),1);
+ await page.screenshot({path:'/tmp/hoc-fixed-jv-mobile.png'});
+ const jvMatrix=page.locator('form .overflow-auto').first();await swipe(page,jvMatrix,-200,0);assert((await jvMatrix.evaluate(el=>el.scrollLeft))>0);
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();await page.getByRole('button',{name:/4\. Billing Pending/}).click();await page.getByRole('button',{name:'View Matrix & Add Invoice',exact:true}).click();assert.equal(await page.getByText('Approved PI Rate',{exact:false}).count(),0);assert.equal(await page.getByText('₹99',{exact:true}).count(),1);await page.screenshot({path:'/tmp/hoc-fixed-billing-mobile.png'});await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ await page.getByRole('button',{name:/7\. Billing Detail History/}).click();const table=page.locator('table').first();await table.scrollIntoViewIfNeeded();const track=table.locator('xpath=../..');await swipe(page,track,-220,0);assert((await track.evaluate(el=>el.scrollLeft))>0);const before=await page.evaluate(()=>window.scrollY);await swipe(page,track,0,-200);const after=await page.evaluate(()=>window.scrollY);assert(after>before,`History swipe must move page: ${before} -> ${after}`);await page.screenshot({path:'/tmp/hoc-fixed-history-mobile.png'});
+ console.log('PASS mobile: JV/Billing retain quoted prices, omit PI columns/notices; table horizontal swipe and vertical page scroll',before,'->',after);
+ await page.getByRole('button',{name:/2\. Order PI Pending/}).click();await page.getByRole('button',{name:/Create.*PI|Upload.*PI|Generate.*PI/}).first().click();assert.equal(await page.getByText('PI Unit Rate (₹)',{exact:true}).count(),0);console.log('PASS document-only PI editor has no manual line rates');await context.close();
+ const desktop=await browser.newContext({viewport:{width:1440,height:1000}});await fixture(desktop);const dp=await desktop.newPage();await dp.goto('http://127.0.0.1:4173/#accounting-dashboard');await dp.getByRole('button',{name:/3\. Stock Journal Pending/}).waitFor();assert.equal(await dp.getByRole('button',{name:/^Factory Running Orders \(Read-Only\)/}).count(),1);assert.equal(await dp.getByRole('button',{name:'Profile Management & Password',exact:true}).count(),1);assert.equal(await dp.getByRole('button',{name:/9\. Factory|10\. Profile/}).count(),0);await dp.getByRole('button',{name:/^Factory Running Orders \(Read-Only\)/}).click();await dp.getByRole('button',{name:'Profile Management & Password',exact:true}).click();console.log('PASS desktop sidebar: running orders and profile accessible independently from eight pipeline stages');await desktop.close();
+ const originalItems=order.items;
+ order.items=[...items,...Array.from({length:30},(_,i)=>({id:'extra-'+i,modelNumber:'EXTRA-'+i,quantity:1,readyStockQty:1,issuedQuantity:0,quotedPrice:10}))];
+ const nested=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await fixture(nested);const np=await nested.newPage();await np.goto('http://127.0.0.1:4173/#accounting-dashboard');await np.getByRole('button',{name:/3\. Stock Journal Pending/}).click();await np.getByRole('button',{name:'Post Stock Journal (JV)',exact:true}).click();
+ const inner=np.locator('form .overflow-auto').first();await swipe(np,inner,0,-140);const innerY=await inner.evaluate(el=>el.scrollTop);assert(innerY>0);
+ await inner.evaluate(el=>el.scrollTop=el.scrollHeight);const parent=np.locator('form > .overflow-y-auto').first();const py=await parent.evaluate(el=>el.scrollTop);await swipe(np,inner,0,-140);const py2=await parent.evaluate(el=>el.scrollTop);assert(py2>py,`Nested table must chain at bottom: ${py} -> ${py2}`);
+ console.log('PASS nested matrix: inner vertical scroll and bottom-edge chaining to modal',innerY,py,'->',py2);await nested.close();order.items=originalItems;
+ const admin=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});await fixture(admin,true);const ap=await admin.newPage();ap.on('pageerror',e=>{throw e;});await ap.goto('http://127.0.0.1:4173/#admin');await ap.locator('#admin-nav-accounting_running').waitFor({state:'attached'});await ap.getByRole('button',{name:'Toggle Navigation Menu',exact:true}).click();await ap.locator('#admin-nav-accounting_running').click();await ap.getByRole('heading',{name:/Factory Running Orders/}).waitFor();console.log('PASS embedded Admin sidebar opens Accounting running orders');
+ await ap.getByRole('button',{name:/7\. Billing Detail History/}).click();
+ const at=ap.locator('table').first();await at.scrollIntoViewIfNeeded();const ax=at.locator('xpath=../..');
+ await swipe(ap,ax,-200,0);assert(await ax.evaluate(el=>el.scrollLeft)>0);
+ const scrollPane=ap.locator('#admin-layout > main');const sy=await scrollPane.evaluate(el=>el.scrollTop);
+ await swipe(ap,ax,0,-200);const ey=await scrollPane.evaluate(el=>el.scrollTop);assert(ey>sy,`Admin parent scrolling ${sy} -> ${ey}`);
+ console.log('PASS embedded Admin billing history horizontal swipe and vertical parent scroll',sy,'->',ey);
+ await admin.close();
+}finally{await browser.close();await new Promise(resolve=>server.close(resolve));}

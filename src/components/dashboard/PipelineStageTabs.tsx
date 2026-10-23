@@ -59,7 +59,7 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
       </div>
 
       {/* Horizontal Scrollable Tabs */}
-      <div className={`flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 sm:pb-2 scrollbar-thin scrollbar-thumb-slate-300 w-full max-w-full touch-pan-x overscroll-x-contain ${compactDesktop ? 'xl:overflow-x-hidden xl:gap-1' : ''}`}>
+      <div className={`flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 sm:pb-2 scrollbar-thin scrollbar-thumb-slate-300 w-full max-w-full touch-auto overscroll-x-contain overscroll-y-auto ${compactDesktop ? 'xl:overflow-x-hidden xl:gap-1' : ''}`}>
         {stages.map((stage) => {
           const isActive = activeStageId === stage.id;
           return (

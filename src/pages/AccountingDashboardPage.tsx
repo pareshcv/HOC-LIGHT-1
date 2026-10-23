@@ -1,6 +1,5 @@
-import { PiLinePriceEditor, PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import { getApprovedPi } from '../utils/accountingProvenance';
-import { AccountingCommercialReference } from '../components/dashboard/AccountingCommercialReference';
+import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
@@ -71,16 +70,18 @@ import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox'
 export interface AccountingDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
   embeddedInAdmin?: boolean;
+  initialNavTab?: string;
 }
 
 export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = ({ 
   setCurrentView,
-  embeddedInAdmin = false
+  embeddedInAdmin = false,
+  initialNavTab = 'order_pi'
 }) => {
   const { memberUser, logout } = useCustomerAuth();
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeNavTab, setActiveNavTab] = useState<string>('order_pi');
+  const [activeNavTab, setActiveNavTab] = useState<string>(initialNavTab);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [inquiryPis, setInquiryPis] = useState<EnquiryRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -158,7 +159,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
 
   // Tab 2: Order PI Creation State
   const [selectedOrderForPi, setSelectedOrderForPi] = useState<OrderRecord | null>(null);
-  const [piLinePrices, setPiLinePrices] = useState<Record<string, { quantity: string; unitPrice: string }>>({});
   const [piFileUrl, setPiFileUrl] = useState('');
   const [piFileName, setPiFileName] = useState('');
   const [accountingMessage, setAccountingMessage] = useState('');
@@ -457,8 +457,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     { id: 'pi_revisions', label: '5. PI Revisions', count: ordersWithRevisions.length + doneInquiryPis.length, colorClass: 'text-indigo-600' },
     { id: 'jv_history', label: '6. Stock JV History', count: jvHistoryList.length, colorClass: 'text-purple-600' },
     { id: 'billing_history', label: '7. Billing History', count: completedBillingOrders.length, colorClass: 'text-emerald-600' },
-    { id: 'delivery_dispatch', label: '8. Dispatch Oversight', count: dispatchOrders.length, colorClass: 'text-rose-600' },
-    { id: 'factory_running', label: '9. Factory Running Orders', count: factoryRunningOrders.length, colorClass: 'text-emerald-600' }
+    { id: 'delivery_dispatch', label: '8. Dispatch Oversight', count: dispatchOrders.length, colorClass: 'text-rose-600' }
   ];
 
   // Pipeline Stage Tabs
@@ -470,9 +469,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     { id: 'pi_revisions', label: '5. PI Revision History', count: ordersWithRevisions.length + doneInquiryPis.length },
     { id: 'jv_history', label: '6. Stock Journal History', count: jvHistoryList.length },
     { id: 'billing_history', label: '7. Billing Detail History', count: completedBillingOrders.length },
-    { id: 'delivery_dispatch', label: '8. Delivery & Dispatch', count: dispatchOrders.length },
-    { id: 'factory_running', label: '9. Factory Running Orders (Read-Only)', count: factoryRunningOrders.length },
-    { id: 'profile_settings', label: '10. Profile & Password', count: 0 }
+    { id: 'delivery_dispatch', label: '8. Delivery & Dispatch', count: dispatchOrders.length }
   ];
 
   const navItems: NavItem[] = [
@@ -539,95 +536,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
     setJvErrorMessage('');
     setJvSuccessMessage('');
 
-    const isDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
-    const orderItems = order.items && order.items.length > 0 ? order.items : [];
-    if (orderItems.length > 0) {
-      const verified = orderItems.map((it, idx) => {
-        const isRej = Boolean(it.isRejected || it.status === 'rejected' || it.rejected);
-        const ordQty = Number(it.quantity) || 0;
-
-        // If rejected, issued quantity MUST be 0, unchecked, and flagged as isRejected
-        if (isRej) {
-          return {
-            id: it.id || `item-${idx}`,
-            modelNumber: it.modelNumber || 'Item',
-            productName: it.productName || it.name || it.modelNumber || 'Component',
-            description: it.description || (it as any).formattedLine || '',
-            itemType: it.itemType || (it.isCustom ? 'Custom' : 'Standard'),
-            category: (it as any).category || (it as any).categoryId || order.factoryDivision || 'Components',
-            orderedQuantity: ordQty,
-            actualIssuedQty: 0,
-            unit: it.unit || 'pcs',
-            checked: false,
-            isRejected: true,
-            rawItem: it
-          };
-        }
-
-        // For non-rejected: ONLY the quantity of raw material issued / needed for production!
-        // Finished goods already in ready stock do NOT require raw material JV deduction!
-        let actualIss = 0;
-        if (it.issuedQuantity !== undefined && Number(it.issuedQuantity) >= 0) {
-          actualIss = Number(it.issuedQuantity);
-        } else if (isDirectSkd) {
-          actualIss = ordQty;
-        } else if (it.toManufactureQty !== undefined) {
-          actualIss = Number(it.toManufactureQty) || 0;
-        } else if (it.readyStockQty !== undefined) {
-          actualIss = Math.max(0, ordQty - Number(it.readyStockQty));
-        } else if (order.toManufactureQty !== undefined && orderItems.length === 1) {
-          actualIss = Number(order.toManufactureQty) || 0;
-        } else if (order.materialIssuedQty !== undefined && orderItems.length === 1) {
-          actualIss = Number(order.materialIssuedQty) || 0;
-        } else {
-          actualIss = ordQty;
-        }
-
-        return {
-          id: it.id || `item-${idx}`,
-          modelNumber: it.modelNumber || 'Item',
-          productName: it.productName || it.name || it.modelNumber || 'Component',
-          description: it.description || (it as any).formattedLine || '',
-          itemType: it.itemType || (it.isCustom ? 'Custom' : 'Standard'),
-          category: (it as any).category || (it as any).categoryId || order.factoryDivision || 'Components',
-          orderedQuantity: ordQty,
-          actualIssuedQty: actualIss,
-          unit: it.unit || 'pcs',
-          checked: true,
-          isRejected: false,
-          rawItem: it
-        };
-      });
-      setJvVerifiedItems(verified);
-    } else {
-      const isRej = Boolean((order as any).isRejected || (order as any).status === 'rejected');
-      const totalQty = isRej ? 0 : (order.materialIssuedQty || order.toManufactureQty || order.acceptedQuantity || parseInt(String(order.totalQuantity).replace(/[^0-9]/g, '')) || 0);
-      setJvVerifiedItems([
-        {
-          id: `order-${order.id}-item-1`,
-          modelNumber: order.modelNumber || order.orderType || 'Assembly',
-          productName: order.customerProductTitle || order.shopName || `${order.orderType || 'SKD'} Component Assembly Kit`,
-          description: order.materialNotes || 'Production components and materials issued by warehouse storekeeper',
-          itemType: order.orderType || 'SKD',
-          category: order.factoryDivision || 'Production',
-          orderedQuantity: totalQty,
-          actualIssuedQty: totalQty,
-          unit: 'units',
-          checked: !isRej,
-          isRejected: isRej,
-          rawItem: {
-            id: `order-${order.id}-item-1`,
-            modelNumber: order.modelNumber || order.orderType || 'Assembly',
-            productName: order.customerProductTitle || order.shopName || `${order.orderType || 'SKD'} Component Assembly Kit`,
-            description: order.materialNotes || '',
-            itemType: order.orderType || 'SKD',
-            category: order.factoryDivision || 'Production',
-            quantity: totalQty,
-            unit: 'units'
-          }
-        }
-      ]);
-    }
+    setJvVerifiedItems(stockJvItems(order));
   };
 
   const handleToggleJvItem = (index: number) => {
@@ -672,7 +581,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
         body: JSON.stringify({
           jvNumber: jvRef,
           notes: jvNotesInput.trim(),
-          items: jvVerifiedItems,
+          items: jvVerifiedItems.map(({ id, checked }) => ({ id, checked })),
           totalQuantity: totalVerifiedQty,
           updatedBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
         })
@@ -731,7 +640,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           piFileUrl: piFileUrl.trim(),
-          linePrices: Object.entries(piLinePrices).filter(([, value]) => value.quantity !== '' || value.unitPrice !== '').map(([itemId, value]) => ({ itemId, ...value })),
           accountingMessage: accountingMessage.trim(),
           changeReason: piChangeReason.trim() || undefined,
           createdBy: memberUser?.name || 'Mehul Mehta (Accounts Manager)'
@@ -1171,7 +1079,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
 
                             <button
                               onClick={() => {
-                                setPiLinePrices({});
                                 setSelectedOrderForPi(order);
                                 setPiFileUrl('');
                                 setPiFileName('');
@@ -1531,8 +1438,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setPiLinePrices({});
-                                setSelectedOrderForPi(order);
+                                    setSelectedOrderForPi(order);
                                     setPiFileUrl('');
                                     setPiFileName('');
                                     setAccountingMessage(order.piInstructions || '');
@@ -1647,7 +1553,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 </div>
               ) : (
                 <div className="border border-slate-200 rounded-2xl overflow-hidden bg-white shadow-2xs">
-                  <div className="overflow-x-auto max-w-full touch-pan-x">
+                  <MatrixScrollContainer minWidth="min-w-[1000px]">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead className="bg-slate-100/90 text-slate-700 font-black text-[10px] uppercase border-b border-slate-200 sticky top-0 z-10 shadow-3xs">
                         <tr>
@@ -1758,7 +1664,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                           })}
                       </tbody>
                     </table>
-                  </div>
+                  </MatrixScrollContainer>
                 </div>
               )}
             </div>
@@ -1876,7 +1782,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
             </div>
           )}
 
-          {/* Tab 9: Factory Running Orders (Read-Only) */}
+          {/* Menu: Factory Running Orders (Read-Only) */}
           {activeNavTab === 'factory_running' && (
             <div className="p-2 sm:p-4 md:p-6 space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
@@ -1935,7 +1841,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                           )}
 
                           <OrderItemMatrixTable
-                            showApprovedPrices approvedPi={getApprovedPi(order)}
                             items={order.items || []}
                             isSkdOrder={(order as any).supplyMode === 'skd' || order.factoryDivision === 'RAW_MATERIAL'}
                             factoryDivision={order.factoryDivision}
@@ -1952,7 +1857,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
             </div>
           )}
 
-          {/* Tab 10: Profile & Password Settings */}
+          {/* Menu: Profile & Password Settings */}
           {activeNavTab === 'profile_settings' && (
             <div className="p-2 sm:p-4 md:p-6">
               <StaffProfileSettingsSection roleName="Accounting Department" />
@@ -2107,7 +2012,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               />
 
               <form onSubmit={handleCreatePiRevision} className="space-y-4 pt-2 border-t border-slate-100">
-                <PiLinePriceEditor items={selectedOrderForPi.items || []} values={piLinePrices} onChange={setPiLinePrices} />
                 {piSuccessMessage && (
                   <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold">
                     {piSuccessMessage}
@@ -2239,7 +2143,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               </div>
 
               <form onSubmit={handleExecuteBilling} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-                <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto flex-1 touch-pan-y overscroll-contain">
+                <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto flex-1 touch-auto overscroll-y-auto">
                 {billingSuccessMessage && (
                   <div className="p-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-xl font-bold flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -2289,8 +2193,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   </div>
 
                   {/* Production Items Matrix View with Unified Scroll-Fix */}
-                  <OrderItemMatrixTable showApprovedPrices approvedPi={getApprovedPi(selectedOrderForBilling)} items={billingItems} isSkdOrder={isSkd} factoryDivision={selectedOrderForBilling.factoryDivision} showQuotedPrice showTitleHeader={false} />
-                  <AccountingCommercialReference order={selectedOrderForBilling} />
+                  <OrderItemMatrixTable items={billingItems} isSkdOrder={isSkd} factoryDivision={selectedOrderForBilling.factoryDivision} showQuotedPrice showTitleHeader={false} />
 
                 </div>
 
@@ -2587,7 +2490,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
             </div>
 
             <form onSubmit={handleExecuteStockJv} className="flex-1 flex flex-col min-h-0 overflow-hidden">
-              <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto flex-1 touch-pan-y overscroll-contain">
+              <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto flex-1 touch-auto overscroll-y-auto">
               {/* Order Overview Banner */}
               <div className="p-2.5 bg-cyan-50/70 border border-cyan-200/80 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="space-y-0.5">
@@ -2649,7 +2552,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                 </div>
 
                 <OrderItemMatrixTable
-                  showApprovedPrices approvedPi={getApprovedPi(selectedOrderForJvPosting)}
+                  
                   items={jvVerifiedItems.map(item => ({ ...(item.rawItem || item), isRejected: item.isRejected }))}
                   factoryDivision={selectedOrderForJvPosting.factoryDivision}
                   showQuotedPrice showTitleHeader={false}
@@ -2660,7 +2563,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                     return { ordQty: Number(item.orderedQuantity) || 0, readyQty: 0, reqQty: issued, toManufactureQty: issued, issuedQty: issued, deliverableQty: issued, isRej: Boolean(item.isRejected) };
                   }}
                 />
-                <AccountingCommercialReference order={selectedOrderForJvPosting} />
               </div>
 
               {/* Form controls: JV Number & Notes */}
@@ -2754,7 +2656,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               </button>
             </div>
 
-            <div className="p-5 space-y-3 overflow-y-auto flex-1 touch-pan-y">
+            <div className="p-5 space-y-3 overflow-y-auto flex-1 touch-auto">
               {(viewingRevisionOrder.piRevisions || []).map((rev, idx) => (
                 <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
                   <div className="flex items-center justify-between">
@@ -2839,7 +2741,7 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
               </button>
             </div>
 
-            <div className="p-5 space-y-4 overflow-y-auto flex-1 touch-pan-y">
+            <div className="p-5 space-y-4 overflow-y-auto flex-1 touch-auto">
               <div className="p-3 bg-purple-50 rounded-2xl border border-purple-200/80 text-xs space-y-1">
                 <div className="flex justify-between font-bold text-purple-950">
                   <span>Order Reference:</span>
@@ -2991,7 +2893,6 @@ export const AccountingDashboardPage: React.FC<AccountingDashboardPageProps> = (
                   const isSkdModal = inspectingOrder.orderSource === 'DIRECT_SKD' || inspectingOrder.factoryDivision === 'RAW_MATERIAL' || inspectingOrder.orderType === 'SKD';
                   return (
                     <OrderItemMatrixTable
-                      showApprovedPrices approvedPi={getApprovedPi(inspectingOrder)}
                       items={inspectingOrder.items || []}
                       isSkdOrder={isSkdModal}
                       title="Products Ordered & Detailed Quantity Matrix"

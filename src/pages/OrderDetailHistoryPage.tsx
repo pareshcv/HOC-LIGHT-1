@@ -6,7 +6,7 @@ import { OrderRecord, OrderAuditTrailItem, OrderApprovalRequest } from '../types
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { getOrderUrgencyInfo, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge } from '../utils/urgencyUtils';
-import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
+import { getCleanOrderInstructions, isPhoneLikeModel } from '../utils/universalOrderItemUtils';
 import { isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
@@ -1213,7 +1213,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       <td className={`p-3 font-mono font-bold ${isRej ? 'text-slate-400' : 'text-amber-800'} break-words`}>
                         {(() => {
                           const model = String(it.modelNumber || '').trim();
-                          const phoneLike = /^(?:\\+?91[-\\s]?)?[6-9]\\d{9}$/.test(model.replace(/[()\\s-]/g, ''));
+                          const phoneLike = isPhoneLikeModel(model);
                           const sentinel = /^(HOC-DIRECT|CUSTOM|FINISH|SKD|HOUSING)$/i.test(model);
                           return (it.isCustom || sentinel || phoneLike)
                             ? String((it as any).customName || it.productName || it.description || 'Custom Item').trim()

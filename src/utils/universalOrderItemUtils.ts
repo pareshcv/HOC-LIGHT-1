@@ -178,7 +178,7 @@ export function parseToUniversalItem(item: any): UniversalOrderItem {
   const rawModel = String(item.modelNumber || item.model || item.productModel || '').trim();
   const sanitizedModel = rawModel.replace(/^Model\s+/i, '').replace(/^(?:Finish|SKD|Housing)\s+/i, '').trim();
   const isInvalidModel = /^(?:Finish|SKD|Housing|Custom)$/i.test(sanitizedModel) ||
-    /^(?:\+?91)?[6-9]\d{9}$/.test(sanitizedModel.replace(/[\s()-]/g, ''));
+    isPhoneLikeModel(sanitizedModel);
   const cleanModel = !isInvalidModel && sanitizedModel ? sanitizedModel : 'HOC-ITEM';
 
   const wattage = cleanAttr(item.wattage || item.selectedWattage);
@@ -533,3 +533,8 @@ export function getCleanOrderInstructions(orderOrEnquiry?: any): string | undefi
   return undefined;
 }
 
+
+/** Phone numbers accidentally saved as models must never be displayed as models. */
+export function isPhoneLikeModel(value: unknown): boolean {
+  return /^(?:\+?91)?[6-9]\d{9}$/.test(String(value || '').replace(/[()\s-]/g, ''));
+}
