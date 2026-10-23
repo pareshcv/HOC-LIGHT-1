@@ -11,7 +11,7 @@ export type InstructionHistoryInput = Omit<InstructionHistoryEntry, 'id' | 'crea
 };
 
 const normalizeInstructionText = (value: unknown): string =>
-  String(value || '').trim().replace(/\\s+/g, ' ').toLocaleLowerCase();
+  String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
 export function appendInstructionHistory(
   target: InstructionHistoryTarget,
