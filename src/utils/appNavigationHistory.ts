@@ -57,8 +57,9 @@ export function ensureAppNavigationRoot(view: string): number {
 export function markCurrentAppNavigation(view: string, depth: number): number {
   if (!isBrowser()) return 0;
   const state = window.history.state;
-  if (isAppNavigationState(state)) return getAppNavigationDepth(state);
-  const nextDepth = Number.isFinite(depth) && depth > 0 ? Math.floor(depth) : 1;
+  const currentDepth = getAppNavigationDepth(state);
+  const requestedDepth = Number.isFinite(depth) && depth > 0 ? Math.floor(depth) : 1;
+  const nextDepth = Math.max(currentDepth, requestedDepth);
   window.history.replaceState(
     createAppNavigationState(state, view, nextDepth),
     '',
