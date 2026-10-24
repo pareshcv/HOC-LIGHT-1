@@ -1,3 +1,4 @@
+import { onAppDataRefresh } from '../utils/appDataRefresh';
 import { getApprovedPi } from '../utils/accountingProvenance';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
@@ -314,8 +315,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // General Order Inspect Modal
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
     try {
       // 1. Fetch Orders
       let fetchedOrders: OrderRecord[] = [];
@@ -369,14 +370,18 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     } catch (err) {
       console.warn('Accounting data loading notice:', err);
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
-    const interval = setInterval(loadData, 15000);
-    return () => clearInterval(interval);
+    void loadData();
+    const stopRefreshListener = onAppDataRefresh(() => { void loadData(true); });
+    const interval = window.setInterval(() => { void loadData(true); }, 15000);
+    return () => {
+      stopRefreshListener();
+      window.clearInterval(interval);
+    };
   }, []);
 
   const handleSyncData = async () => {
