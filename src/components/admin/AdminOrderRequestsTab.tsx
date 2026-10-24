@@ -318,7 +318,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
       </div>
 
       {/* Main Content Area */}
-      {loading ? (
+      {loading && orders.length === 0 && requests.length === 0 && approvalRequests.length === 0 ? (
         <div className="text-center py-16">
           <RefreshCw className="w-8 h-8 text-amber-500 animate-spin mx-auto mb-2" />
           <p className="text-xs text-slate-400">Loading Order Requests & Approval Gates...</p>
