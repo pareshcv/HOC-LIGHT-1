@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { MemberUser, MemberRole } from '../../types';
 import { 
   Users, 
@@ -43,7 +44,7 @@ const ROLE_INFO: Record<MemberRole, { label: string; icon: any; color: string; b
 };
 
 export const AdminMemberManagementTab: React.FC = () => {
-  const [members, setMembers] = useState<MemberUser[]>([]);
+  const [members, setMembers] = useDashboardSnapshotState<MemberUser[]>('admin-members:members', []);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
