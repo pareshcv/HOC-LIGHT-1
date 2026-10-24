@@ -62,12 +62,13 @@ export function normalizeShortUnit(unit?: string): string {
 }
 
 /**
- * Combines quantity and unit without spacing, e.g. 100PCS, 500MTR
+ * Formats a quantity and unit. Existing callers keep the compact form by default;
+ * table cells can request a separator for easier reading.
  */
-export function formatQuantityUnit(qty: number | string, unit?: string): string {
+export function formatQuantityUnit(qty: number | string, unit?: string, separator = ''): string {
   const cleanQty = !isNaN(Number(qty)) && qty !== '' && qty !== undefined ? qty : '1';
   const cleanUnit = normalizeShortUnit(unit);
-  return `${cleanQty}${cleanUnit}`;
+  return cleanUnit ? `${cleanQty}${separator}${cleanUnit}` : String(cleanQty);
 }
 
 /**
