@@ -72,9 +72,14 @@ export function appendInstructionHistory(
 export function getInstructionAuthor(order: OrderRecord | any, instruction: unknown, stage: string): string | undefined {
   const key = normalizeInstructionText(instruction);
   if (!key) return undefined;
-  const stagePattern = new RegExp(stage, 'i');
+  const stageAliases: Record<string, string[]> = {
+    PRODUCTION_TO_QC: ['PRODUCTION_TO_QC', 'PRODUCTION_ACTION'],
+    PRODUCTION_ACTION: ['PRODUCTION_ACTION', 'PRODUCTION_TO_QC']
+  };
+  const patterns = (stageAliases[String(stage || '').toUpperCase()] || [String(stage || '')])
+    .map(value => new RegExp(value, 'i'));
   const match = getOrderInstructionHistory(order).find(entry =>
-    normalizeInstructionText(entry.instruction) === key && stagePattern.test(String(entry.stage || ''))
+    normalizeInstructionText(entry.instruction) === key && patterns.some(pattern => pattern.test(String(entry.stage || '')))
   );
   const author = String(match?.createdBy || '').trim();
   return author && !/^(not recorded.*|unknown|system|legacy record)$/i.test(author) ? author : undefined;
