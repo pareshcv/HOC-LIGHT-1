@@ -7444,7 +7444,8 @@ export function createCrmRouter(
         existingReq.requestedQuantity = mQty;
         existingReq.balanceQuantity = mQty;
         existingReq.requiredMaterial = itemsDescription;
-        existingReq.productionRequisitionNotes = order.productionRequisitionNotes;\n        existingReq.productionRequisitionNoteBy = (order as any).productionRequisitionNoteBy;
+        existingReq.productionRequisitionNotes = order.productionRequisitionNotes;
+        existingReq.productionRequisitionNoteBy = (order as any).productionRequisitionNoteBy;
         existingReq.status = 'PENDING';
       } else {
         db.materialRequests.unshift({
@@ -7631,7 +7632,8 @@ export function createCrmRouter(
       if (existingSg) {
         existingSg.quantity = actualIssued;
         existingSg.status = 'PENDING';
-        existingSg.productionRequisitionNotes = order.productionRequisitionNotes || '';\n        existingSg.productionRequisitionNoteBy = (order as any).productionRequisitionNoteBy;
+        existingSg.productionRequisitionNotes = order.productionRequisitionNotes || '';
+        existingSg.productionRequisitionNoteBy = (order as any).productionRequisitionNoteBy;
       } else {
         db.stockGeneral.unshift({
           id: `sg-${Date.now()}`,
@@ -8568,7 +8570,8 @@ export function createCrmRouter(
       postedBy: (req as any).user?.name || 'Accounting Department',
       issuedBy: order.materialIssuedByName || 'Store Keeper',
       notes: notes || 'Raw material stock consumption verified & posted to ledger',
-      productionRequisitionNotes: String(order.productionRequisitionNotes || '').trim(),\n      productionRequisitionNoteBy: (order as any).productionRequisitionNoteBy,
+      productionRequisitionNotes: String(order.productionRequisitionNotes || '').trim(),
+      productionRequisitionNoteBy: (order as any).productionRequisitionNoteBy,
       items: resolvedItems,
       totalQuantity: verifiedQty,
       checkedCount
@@ -8641,7 +8644,8 @@ export function createCrmRouter(
       formattedDate: `${dateStr} ${timeStr}`, approvedPiReference: approvedPiReference(order),
       postedBy: (req as any).user?.name || updatedBy || 'Accounting Department',
       issuedBy: request.requestedBy, notes: 'Finished stock specification/color change verified and posted.',
-      finishedStockChangeNotes: changeNotes,\n      finishedStockChangeNoteBy: request.requestedBy,
+      finishedStockChangeNotes: changeNotes,
+      finishedStockChangeNoteBy: request.requestedBy,
       items: items.map((item: any) => ({
         id: item.id, modelNumber: String(item.modelNumber || 'Unspecified model'),
         productName: String(item.productName || item.modelNumber || 'Finished product'),
