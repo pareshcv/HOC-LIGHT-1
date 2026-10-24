@@ -42,7 +42,7 @@ export function getInstructionStageShortLabel(stage: unknown): string {
 
 export function formatInstructionByline(entry: Pick<InstructionHistoryEntry, 'stage' | 'createdBy'>): string {
   const author = String(entry.createdBy || '').trim();
-  const safeAuthor = author && !/^not recorded/i.test(author) ? author : 'Legacy record';
+  const safeAuthor = author && !/^(not recorded.*|unknown|system|legacy record)$/i.test(author) ? author : 'Legacy record';
   return `${safeAuthor} (${getInstructionStageShortLabel(entry.stage)})`;
 }
 
@@ -77,7 +77,7 @@ export function getInstructionAuthor(order: OrderRecord | any, instruction: unkn
     normalizeInstructionText(entry.instruction) === key && stagePattern.test(String(entry.stage || ''))
   );
   const author = String(match?.createdBy || '').trim();
-  return author && !/^not recorded/i.test(author) ? author : undefined;
+  return author && !/^(not recorded.*|unknown|system|legacy record)$/i.test(author) ? author : undefined;
 }
 
 /** Older records keep their original instruction fields; surface them until migrated into the ledger. */
