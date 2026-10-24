@@ -5,6 +5,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
 import { formatOrderItemLine, getAlternatingOrderCardClass, getCleanOrderInstructionEntries, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
@@ -987,7 +988,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                   {!isDirectSkd && order.productionRequisitionNotes && (
                     <div className="mt-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 shadow-2xs">
-                      <strong className="block text-[10px] uppercase tracking-wide">Production line requisition — review before issuing</strong>
+                      <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Unknown'} (Stock): </strong>
                       <p className="mt-1 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
                     </div>
                   )}
@@ -1123,7 +1124,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto min-h-0 flex-1 text-xs touch-pan-y">
                   {!isDirectSkd && issuingOrder.productionRequisitionNotes && (
                     <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-amber-950">
-                      <strong className="block text-[10px] uppercase tracking-wide">Production line request instructions</strong>
+                      <strong className="inline text-[10px] uppercase tracking-wide">{issuingOrder.productionRequisitionNoteBy || getInstructionAuthor(issuingOrder, issuingOrder.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Unknown'} (Stock): </strong>
                       <p className="mt-1 whitespace-pre-wrap break-words">{issuingOrder.productionRequisitionNotes}</p>
                     </div>
                   )}
