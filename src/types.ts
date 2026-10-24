@@ -1051,6 +1051,7 @@ export interface MaterialRequest {
   issuedBy?: string;
   issuedAt?: string;
   productionRequisitionNotes?: string;
+  productionRequisitionNoteBy?: string;
   shortageNotes?: string;
   createdAt: string;
 }
@@ -1065,6 +1066,7 @@ export interface StockGeneralItem {
   consumedQuantity: number;
   balanceQuantity: number;
   productionRequisitionNotes?: string;
+  productionRequisitionNoteBy?: string;
   updatedAt: string;
   quantity?: number;
   status?: string;
