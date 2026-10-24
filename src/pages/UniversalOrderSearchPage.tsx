@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { 
   Search, 
   ShoppingBag, 
@@ -47,11 +48,11 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [repFilter, setRepFilter] = useState<string>('ALL');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('universal-order-search:orders', []);
   const [loading, setLoading] = useState<boolean>(true);
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
-  const [salesRepsList, setSalesRepsList] = useState<{ id: string; name: string }[]>([]);
+  const [salesRepsList, setSalesRepsList] = useDashboardSnapshotState<{ id: string; name: string }[]>('universal-order-search:sales-reps', []);
 
   // Determine user display info
   const effectiveRole = staffRole || memberRole || (currentRep ? 'SALES_REPRESENTATIVE' : isAdminAuthed ? 'MAIN_ADMIN' : 'STAFF');
