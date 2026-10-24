@@ -140,6 +140,51 @@ function CatalogueAppContent() {
   const navigationDepthRef = useRef(0);
   const isPopstateRef = useRef(false);
 
+  // Pulling downward from the top refreshes active data in place; no hard reload or scroll reset.
+  useEffect(() => {
+    let startY: number | null = null;
+    let lastRefreshAt = 0;
+
+    const canStartAtTop = (target: EventTarget | null) => {
+      if (window.scrollY > 2 || document.documentElement.scrollTop > 2 || document.body.scrollTop > 2) return false;
+      let element = target instanceof HTMLElement ? target : null;
+      while (element && element !== document.body) {
+        if (element.matches('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return false;
+        const style = window.getComputedStyle(element);
+        const scrollable = /(auto|scroll)/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 2;
+        if (scrollable && element.scrollTop > 2) return false;
+        element = element.parentElement;
+      }
+      return true;
+    };
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1 || !canStartAtTop(event.target)) {
+        startY = null;
+        return;
+      }
+      startY = event.touches[0].clientY;
+    };
+    const onTouchEnd = (event: TouchEvent) => {
+      if (startY === null || event.changedTouches.length !== 1) return;
+      const pullDistance = event.changedTouches[0].clientY - startY;
+      startY = null;
+      if (pullDistance < 90 || Date.now() - lastRefreshAt < 2500) return;
+      lastRefreshAt = Date.now();
+      window.dispatchEvent(new CustomEvent('hoc-manual-app-refresh', { detail: { source: 'pull-to-refresh' } }));
+    };
+    const onTouchCancel = () => { startY = null; };
+
+    document.addEventListener('touchstart', onTouchStart, { passive: true });
+    document.addEventListener('touchend', onTouchEnd, { passive: true });
+    document.addEventListener('touchcancel', onTouchCancel, { passive: true });
+    return () => {
+      document.removeEventListener('touchstart', onTouchStart);
+      document.removeEventListener('touchend', onTouchEnd);
+      document.removeEventListener('touchcancel', onTouchCancel);
+    };
+  }, []);
+
   useEffect(() => {
     navigationDepthRef.current = ensureAppNavigationRoot(currentView);
     const state = window.history.state;
