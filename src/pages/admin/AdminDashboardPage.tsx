@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { OrderRecord } from '../../types';
 import { OrderItemMatrixTable } from '../../components/dashboard/OrderItemMatrixTable';
@@ -70,7 +71,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const recentProducts = products.slice(0, 6);
 
   // Master Order Tracking Console State (Phase 49)
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('admin-dashboard:orders', []);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [matrixOrder, setMatrixOrder] = useState<OrderRecord | null>(null);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
