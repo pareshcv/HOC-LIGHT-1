@@ -2249,7 +2249,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               const modelStr = (it.modelNumber || '').trim();
 
                               const isSkdItem = isDirectSkd || it.itemType === 'SKD' || (it as any).supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
-                              const finishSkdBadge = isSkdItem ? 'SKD' : 'Finish';
+                              const rawSupplyTag = String(it.supplyType || it.supply_type || it.supplyPrefix || it.itemType || '');
+                              const finishSkdBadge = /housing/i.test(rawSupplyTag) ? 'Housing' : isSkdItem ? 'SKD' : 'Finish';
+                              const isGenericModelTag = /^(?:custom|finish|finished|housing|skd|hoc-direct)$/i.test(modelStr) || /^custom-/i.test(modelStr);
 
                               return (
                                 <tr
@@ -2270,7 +2272,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                       }`}>
                                         {finishSkdBadge}
                                       </span>
-                                      {modelStr && modelStr !== finishSkdBadge && (
+                                      {modelStr && modelStr !== finishSkdBadge && !isGenericModelTag && (
                                         <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200 inline-block">
                                           {modelStr}
                                         </span>
@@ -2279,7 +2281,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                   </td>
                                   <td className="p-2.5 break-words whitespace-normal">
                                     <span className={`font-bold block ${isRej ? 'line-through text-slate-400' : 'text-slate-900'}`}>{formatOrderItemLine(it, { includeSupplyType: false })}</span>
-                                    {it.notes && <span className="text-[10px] block text-slate-400 italic mt-0.5">Note: {it.notes}</span>}
                                   </td>
                                   <td className="p-2.5 text-right font-bold font-mono">
                                     {isRej ? (
