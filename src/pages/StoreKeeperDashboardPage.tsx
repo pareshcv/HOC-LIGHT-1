@@ -1,3 +1,4 @@
+import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
@@ -309,7 +310,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     } catch (e) {
       console.warn('Error fetching store keeper orders:', e);
     } finally {
-      setLoading(false);
+      if (!isBackground) setLoading(false);
     }
   };
 
@@ -317,8 +318,10 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     fetchOrders(false);
     fetchActiveAlerts();
     const alertInterval = setInterval(fetchActiveAlerts, 10000);
-    const orderInterval = setInterval(() => fetchOrders(true), 12000);
+    const stopRefreshListener = onAppDataRefresh(() => { void fetchOrders(true); });
+    const orderInterval = window.setInterval(() => { void fetchOrders(true); }, 12000);
     return () => {
+      stopRefreshListener();
       clearInterval(alertInterval);
       clearInterval(orderInterval);
     };
