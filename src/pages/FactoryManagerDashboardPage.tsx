@@ -1429,7 +1429,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                               <thead>
                                 <tr className="bg-slate-200/90 text-slate-950 font-extrabold uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                                   <th className="p-2.5 w-10 text-center text-slate-950">#</th>
-                                  <th className="p-2.5 min-w-[120px] text-slate-950">Model</th>
+                                  <th className="p-2.5 min-w-[120px] text-slate-950">Supply Type</th>
                                   <th className="p-2.5 min-w-[180px] text-slate-950">Product Description & Specs</th>
                                   <th className="p-2.5 text-right min-w-[80px] text-slate-950">Ordered Qty</th>
                                   <th className="p-2.5 text-right min-w-[80px] text-emerald-900">Ready Stock</th>
@@ -1453,8 +1453,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                                   const itemDeliverableQty = isRej ? 0 : (isDirectSkd ? itemProduced : (itemReady + itemProduced));
 
                                   const modelStr = (it.modelNumber || '').trim();
-                                  const nameStr = (it.productName || it.name || '').trim();
-                                  const isGenericModel = !modelStr || /^(?:Finish|Finished|SKD|Housing|Custom|HOC-DIRECT)$/i.test(modelStr) || /^CUSTOM-/i.test(modelStr) || modelStr === nameStr;
+                                  const rawSupplyTag = String(it.supplyType || it.supply_type || it.supplyPrefix || it.itemType || '');
+                                  const supplyTypeLabel = /housing/i.test(rawSupplyTag) ? 'Housing' : (isDirectSkd || /skd/i.test(rawSupplyTag) ? 'SKD' : 'Finish');
 
                                   return (
                                     <tr 
@@ -1465,7 +1465,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                                     >
                                       <td className="p-2.5 text-center font-mono font-bold text-slate-400">{idx + 1}</td>
                                       <td className={`p-2.5 font-mono font-bold ${isRej ? 'text-slate-400 line-through' : 'text-amber-900'} break-words`}>
-                                        {!isGenericModel ? modelStr : '-'}
+                                        {supplyTypeLabel}
                                       </td>
                                       <td className="p-2.5 break-words whitespace-normal">
                                         <div className={`font-bold text-slate-900 ${isRej ? 'line-through text-slate-400' : ''}`}>{formatOrderItemLine(it, { includeSupplyType: false })}</div>
