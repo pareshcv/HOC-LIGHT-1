@@ -1454,7 +1454,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
                                   const modelStr = (it.modelNumber || '').trim();
                                   const nameStr = (it.productName || it.name || '').trim();
-                                  const isGenericModel = !modelStr || modelStr === 'Finish' || modelStr === 'SKD' || modelStr === nameStr;
+                                  const isGenericModel = !modelStr || /^(?:Finish|Finished|SKD|Housing|Custom|HOC-DIRECT)$/i.test(modelStr) || /^CUSTOM-/i.test(modelStr) || modelStr === nameStr;
 
                                   return (
                                     <tr 
