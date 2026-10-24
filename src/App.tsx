@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { canGoBackInApp, ensureAppNavigationRoot, getAppNavigationDepth, isAppNavigationState, markCurrentAppNavigation, pushAppNavigation, pushAppNavigationSnapshot, goBackInApp } from './utils/appNavigationHistory';
 import { AlertOctagon, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider, useCatalogue } from './context/CatalogueContext';
 import { CustomerAuthProvider, useCustomerAuth } from './context/CustomerAuthContext';
@@ -136,8 +137,44 @@ function CatalogueAppContent() {
   const [activeOrderId, setActiveOrderId] = useState<string>('');
   const [adminActiveTab, setAdminActiveTab] = useState<string>('dashboard');
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
+  const navigationDepthRef = useRef(0);
+  const isPopstateRef = useRef(false);
 
-  // Parse URL hash on mount and listen for popstate
+  useEffect(() => {
+    navigationDepthRef.current = ensureAppNavigationRoot(currentView);
+    const state = window.history.state;
+    if (currentView === 'admin-panel' && isAppNavigationState(state) && typeof state.hocAdminTab !== 'string') {
+      window.history.replaceState({ ...state, hocAdminTab: adminActiveTab }, '', window.location.href);
+    }
+  }, [currentView, adminActiveTab]);
+
+  // Desktop gets an in-app Back control. Mobile uses the browser/device Back gesture.
+  useEffect(() => {
+    if (currentView === 'home' || currentView === 'order-detail') return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-label', 'Go back one page');
+    button.title = 'Go back one page';
+    button.className = 'fixed left-3 top-[4.75rem] z-[80] hidden md:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white/95 px-3 py-2 text-xs font-bold text-slate-700 shadow-md backdrop-blur hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45';
+    button.innerHTML = '<span aria-hidden="true">←</span><span>Back</span>';
+    const sync = () => { button.disabled = !canGoBackInApp(); };
+    const onClick = () => { goBackInApp(); };
+    button.addEventListener('click', onClick);
+    window.addEventListener('popstate', sync);
+    window.addEventListener('hashchange', sync);
+    window.addEventListener('hoc-app-navigation-change', sync);
+    document.body.appendChild(button);
+    sync();
+    return () => {
+      button.removeEventListener('click', onClick);
+      window.removeEventListener('popstate', sync);
+      window.removeEventListener('hashchange', sync);
+      window.removeEventListener('hoc-app-navigation-change', sync);
+      button.remove();
+    };
+  }, [currentView]);
+
+  // Parse URL hash on mount and listen for browser/device Back navigation
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '').trim();
@@ -257,9 +294,32 @@ function CatalogueAppContent() {
       }
     };
 
+    const handleHashChangeEvent = () => {
+      if (!isPopstateRef.current) {
+        const currentDepth = getAppNavigationDepth(window.history.state);
+        navigationDepthRef.current = markCurrentAppNavigation(
+          window.location.hash.replace(/^#/, '').trim() || 'home',
+          Math.max(currentDepth, navigationDepthRef.current) + 1
+        );
+      }
+      handleHashChange();
+    };
+
+    const handlePopState = () => {
+      const state = window.history.state;
+      navigationDepthRef.current = getAppNavigationDepth(state);
+      if (isAppNavigationState(state) && typeof state.hocAdminTab === 'string') setAdminActiveTab(state.hocAdminTab);
+      isPopstateRef.current = true;
+      handleHashChange();
+      window.setTimeout(() => { isPopstateRef.current = false; }, 0);
+    };
     handleHashChange();
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    window.addEventListener('hashchange', handleHashChangeEvent);
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('hashchange', handleHashChangeEvent);
+      window.removeEventListener('popstate', handlePopState);
+    };
   }, [isAdminAuthenticated, isRepAuthenticated, isMemberAuthenticated, memberUser, role, memberRole]);
 
   // Enforce Member Role Auto-Redirect to Respective Dashboard upon Login
@@ -289,27 +349,38 @@ function CatalogueAppContent() {
     }
   }, [isMemberAuthenticated, memberUser, isRepAuthenticated, role, memberRole]);
 
-  // Update URL hash when state changes
+  const handleAdminTabChange = (tab: string) => {
+    if (tab !== adminActiveTab) {
+      navigationDepthRef.current = pushAppNavigationSnapshot({ hocView: 'admin-panel', hocAdminTab: tab });
+    }
+    setAdminActiveTab(tab);
+  };
+
+  // Record each in-app route in browser history so Back restores the previous app screen.
   const navigateTo = (view: string, slug?: string) => {
     if ((view === 'order-detail' || view === 'order-search') && currentView !== 'order-detail' && currentView !== 'order-search') {
       try {
         sessionStorage.setItem('hoc_prev_return_view', currentView);
       } catch {}
     }
-    setCurrentView(view);
+    let routeHash = '';
     if (view === 'order-detail' && slug) {
       setActiveOrderId(slug);
-      window.location.hash = `order-detail/${slug}`;
+      routeHash = `order-detail/${slug}`;
     } else if (view === 'product-detail' && slug) {
       setActiveProductSlug(slug);
-      window.location.hash = `product/${slug}`;
-    } else if (view === 'home') {
-      window.location.hash = '';
+      routeHash = `product/${slug}`;
     } else if (view === 'admin-panel') {
-      window.location.hash = 'admin';
-    } else {
-      window.location.hash = view;
+      routeHash = 'admin';
+    } else if (view !== 'home') {
+      routeHash = view;
     }
+    const destination = new URL(window.location.href);
+    destination.hash = routeHash;
+    if (destination.href !== window.location.href) {
+      navigationDepthRef.current = pushAppNavigation(view, destination.href, view === 'order-detail' ? { hocOrderId: slug } : {});
+    }
+    setCurrentView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -406,12 +477,12 @@ function CatalogueAppContent() {
     return (
       <AdminLayout
         activeTab={adminActiveTab}
-        setActiveTab={setAdminActiveTab}
+        setActiveTab={handleAdminTabChange}
         onExitAdmin={() => navigateTo('home')}
       >
         {adminActiveTab === 'dashboard' && (
           <AdminDashboardPage
-            setActiveTab={setAdminActiveTab}
+            setActiveTab={handleAdminTabChange}
             hideTopHeader
           />
         )}
@@ -422,7 +493,7 @@ function CatalogueAppContent() {
         {adminActiveTab === 'production_manager_pipeline' && <ProductionManagerDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
         {adminActiveTab === 'store_keeper_pipeline' && <StoreKeeperDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
         {adminActiveTab === 'crm' && <CrmManagementTab />}
-        {adminActiveTab === 'order_search' && <UniversalOrderSearchPage setCurrentView={navigateTo} onBack={() => setAdminActiveTab('dashboard')} staffRole="MAIN_ADMIN" />}
+        {adminActiveTab === 'order_search' && <UniversalOrderSearchPage setCurrentView={navigateTo} onBack={() => handleAdminTabChange('dashboard')} staffRole="MAIN_ADMIN" />}
         {adminActiveTab === 'history_cleaner' && <AdminHistoryCleanerTab />}
         {adminActiveTab === 'products' && (
           <AdminProductsPage

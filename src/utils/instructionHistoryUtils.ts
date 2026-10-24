@@ -13,6 +13,39 @@ export type InstructionHistoryInput = Omit<InstructionHistoryEntry, 'id' | 'crea
 const normalizeInstructionText = (value: unknown): string =>
   String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
+const SHORT_STAGE_LABELS: Record<string, string> = {
+  INQUIRY: 'Inquiry',
+  ORDER_CREATION: 'Order',
+  INQUIRY_PI: 'Inquiry PI',
+  ORDER_PI: 'Order PI',
+  FACTORY_STAGE: 'Factory',
+  FACTORY_ROUTING: 'Factory',
+  FACTORY_ACCEPTANCE: 'Factory Accept',
+  PRODUCTION_STOCK_CHECK: 'Stock',
+  FINISHED_STOCK_CHANGE: 'Finish',
+  STORE_MATERIAL_ISSUE: 'Issue',
+  MATERIAL_ACCEPTANCE: 'Material',
+  PRODUCTION_TO_QC: 'Production',
+  PRODUCTION_ACTION: 'Production',
+  QC: 'QC',
+  QC_MISMATCH: 'QC',
+  PACKING: 'Packing',
+  STOCK_JOURNAL: 'Stock JV',
+  BILLING: 'Billing',
+  DISPATCH: 'Dispatch'
+};
+
+export function getInstructionStageShortLabel(stage: unknown): string {
+  const key = String(stage || '').trim().toUpperCase();
+  return SHORT_STAGE_LABELS[key] || key.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase()) || 'Stage';
+}
+
+export function formatInstructionByline(entry: Pick<InstructionHistoryEntry, 'stage' | 'createdBy'>): string {
+  const author = String(entry.createdBy || '').trim();
+  const safeAuthor = author && !/^(not recorded.*|unknown|system|legacy record)$/i.test(author) ? author : 'Legacy record';
+  return `${safeAuthor} (${getInstructionStageShortLabel(entry.stage)})`;
+}
+
 export function appendInstructionHistory(
   target: InstructionHistoryTarget,
   input: InstructionHistoryInput
@@ -39,12 +72,17 @@ export function appendInstructionHistory(
 export function getInstructionAuthor(order: OrderRecord | any, instruction: unknown, stage: string): string | undefined {
   const key = normalizeInstructionText(instruction);
   if (!key) return undefined;
-  const stagePattern = new RegExp(stage, 'i');
+  const stageAliases: Record<string, string[]> = {
+    PRODUCTION_TO_QC: ['PRODUCTION_TO_QC', 'PRODUCTION_ACTION'],
+    PRODUCTION_ACTION: ['PRODUCTION_ACTION', 'PRODUCTION_TO_QC']
+  };
+  const patterns = (stageAliases[String(stage || '').toUpperCase()] || [String(stage || '')])
+    .map(value => new RegExp(value, 'i'));
   const match = getOrderInstructionHistory(order).find(entry =>
-    normalizeInstructionText(entry.instruction) === key && stagePattern.test(String(entry.stage || ''))
+    normalizeInstructionText(entry.instruction) === key && patterns.some(pattern => pattern.test(String(entry.stage || '')))
   );
   const author = String(match?.createdBy || '').trim();
-  return author && !/^not recorded/i.test(author) ? author : undefined;
+  return author && !/^(not recorded.*|unknown|system|legacy record)$/i.test(author) ? author : undefined;
 }
 
 /** Older records keep their original instruction fields; surface them until migrated into the ledger. */

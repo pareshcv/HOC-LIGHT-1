@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { DynamicBrandLogo } from '../logos/DynamicBrandLogo';
 import { NotificationCenter } from './NotificationCenter';
+import { isAppNavigationState, pushAppNavigationSnapshot } from '../../utils/appNavigationHistory';
 
 export interface NavItem {
   id: string;
@@ -114,6 +115,21 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const initialLetter = userName ? userName.charAt(0).toUpperCase() : 'H';
+  const handleNavSelect = (tabId: string) => {
+    if (tabId !== activeNavTab) pushAppNavigationSnapshot({ hocDashboardTab: tabId });
+    onSelectNavTab(tabId);
+  };
+
+  React.useEffect(() => {
+    const restoreTab = (event: PopStateEvent) => {
+      const state = event.state;
+      if (isAppNavigationState(state) && typeof state.hocDashboardTab === 'string') {
+        onSelectNavTab(state.hocDashboardTab);
+      }
+    };
+    window.addEventListener('popstate', restoreTab);
+    return () => window.removeEventListener('popstate', restoreTab);
+  }, [onSelectNavTab]);
 
   // If embedded in Admin Panel: render clean content without duplicate top bar
   if (embeddedInAdmin) {
@@ -186,7 +202,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
           <button
             type="button"
             onClick={() => {
-              onSelectNavTab('profile_settings');
+              handleNavSelect('profile_settings');
               setMobileMenuOpen(false);
             }}
             aria-label={`Open profile and password settings for ${userName}`}
@@ -224,7 +240,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
                 <button
                   key={item.id}
                   onClick={() => {
-                    onSelectNavTab(item.id);
+                    handleNavSelect(item.id);
                     setMobileMenuOpen(false);
                   }}
                   className={`operational-nav-item ${

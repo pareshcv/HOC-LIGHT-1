@@ -16,7 +16,8 @@ import { getApprovedPi, getApprovedPiLinePrice } from '../src/utils/accountingPr
 import { stockJvItems, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { getRecordedStorekeeperName } from '../src/utils/storekeeperName';
 import { formatOrderItemLine, formatUniversalItemLine, getCleanOrderInstructionEntries, isPhoneLikeModel, isStockPlanningActiveOrder, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
-import { appendInstructionHistory, getInstructionAuthor, getOrderInstructionHistory } from '../src/utils/instructionHistoryUtils';
+import { appendInstructionHistory, formatInstructionByline, getInstructionAuthor, getInstructionStageShortLabel, getOrderInstructionHistory } from '../src/utils/instructionHistoryUtils';
+import { canGoBackFromAppState, createAppNavigationState } from '../src/utils/appNavigationHistory';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
 export const developmentTests = [
@@ -441,6 +442,26 @@ export const developmentTests = [
     assert.equal(getInstructionAuthor(order, 'Check the ready stock before issuing.', 'PRODUCTION_STOCK_CHECK'), 'Paresh Vasoya');
     assert.equal(getInstructionAuthor(order, 'Change the ready stock finish to 4K.', 'FINISHED_STOCK_CHANGE'), 'Production Manager Name');
     assert.equal(getInstructionAuthor(order, 'Missing note', 'PRODUCTION_STOCK_CHECK'), undefined);
+  }},
+  { name: 'instruction displays resolve the staff author and short stage from the order ledger', run: () => {
+    const order: any = { id: 'stock-history-author', instructionHistory: [{
+      id: 'stock-instruction', stage: 'PRODUCTION_STOCK_CHECK', stageLabel: 'Production stock check / material request',
+      instruction: 'Use 40 pcs from ready stock.', createdBy: 'Paresh Vasoya', createdRole: 'PRODUCTION_TEAM',
+      createdAt: '2026-10-24T02:00:00.000Z'
+    }] };
+    assert.equal(getInstructionAuthor(order, 'Use 40 pcs from ready stock.', 'PRODUCTION_STOCK_CHECK'), 'Paresh Vasoya');
+    assert.equal(getInstructionStageShortLabel('PRODUCTION_STOCK_CHECK'), 'Stock');
+    assert.equal(formatInstructionByline(order.instructionHistory[0]), 'Paresh Vasoya (Stock)');
+    assert.equal(formatInstructionByline({ stage: 'FINISHED_STOCK_CHANGE', createdBy: 'Not recorded (legacy order)' }), 'Legacy record (Finish)');
+  }},
+  { name: 'browser Back stays within the app and restores the previous nested tab', run: () => {
+    const root = createAppNavigationState(null, 'accounting-dashboard', 0, { hocDashboardTab: 'stock_jv' });
+    assert.equal(canGoBackFromAppState(root), false);
+    const previousTab = createAppNavigationState(root, undefined, 1, { hocDashboardTab: 'order_pi' });
+    assert.equal(canGoBackFromAppState(previousTab), true);
+    assert.equal(previousTab.hocDashboardTab, 'order_pi');
+    const restoredRoot = createAppNavigationState(root, undefined, 0);
+    assert.equal(canGoBackFromAppState(restoredRoot), false);
   }},
   { name: 'order instructions are shown once even when propagated across stages or legacy fields', run: () => {
     const order: any = { id: 'instruction-dedupe-test', createdAt: '2026-10-23T10:00:00.000Z' };
