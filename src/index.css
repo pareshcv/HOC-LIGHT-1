@@ -253,3 +253,9 @@ button, a, input, select, textarea {
 }
 
 
+
+
+/* Keep the installed mobile app's pull gesture inside the app; React handles refresh in place. */
+@media (max-width: 767px) {
+  html, body { overscroll-behavior-y: contain; }
+}
