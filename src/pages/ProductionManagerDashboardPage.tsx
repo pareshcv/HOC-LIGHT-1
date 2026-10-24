@@ -1,3 +1,4 @@
+import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
@@ -305,7 +306,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     } catch (e) {
       console.warn('Error fetching production orders:', e);
     } finally {
-      setLoading(false);
+      if (!isBackground) setLoading(false);
     }
   };
 
@@ -318,13 +319,16 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       }
       fetchActiveAlerts();
     }, 10000);
-    const orderInterval = setInterval(() => {
-      if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) {
-        return; // Pause auto-refresh while viewing or inspecting order modals
-      }
-      fetchOrders(true);
+    const stopRefreshListener = onAppDataRefresh(() => {
+      if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) return;
+      void fetchOrders(true);
+    });
+    const orderInterval = window.setInterval(() => {
+      if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) return;
+      void fetchOrders(true);
     }, 12000);
     return () => {
+      stopRefreshListener();
       clearInterval(alertInterval);
       clearInterval(orderInterval);
     };
