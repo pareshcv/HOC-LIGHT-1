@@ -1166,7 +1166,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             </div>
 
             {!isCancelled && <button
-              onClick={fetchOrderDetails}
+              onClick={() => { void fetchOrderDetails(); }}
               className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition-all cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
