@@ -1294,7 +1294,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             </div>
                             {order.productionRequisitionNotes && (
                               <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                                <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Unknown'} (Stock): </strong>
+                                <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Legacy record'} (Stock): </strong>
                                 <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
                               </div>
                             )}
@@ -1322,7 +1322,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     return <article key={order.id} className="space-y-3 rounded-2xl border-2 border-amber-700 bg-amber-50 p-3 sm:p-4">
                       <div className="flex flex-wrap items-center gap-2"><strong>#{order.masterOrderId || order.id}</strong><span>{order.customerShopName || order.customerName}</span><span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-black uppercase">Finished Stock Conversion</span></div>
                       <p className="text-xs">Ready pieces requiring change: <strong>{request.readyStockQty} pcs</strong></p>
-                      <div className="rounded-xl border border-amber-300 bg-white p-3 text-xs text-amber-950"><strong className="inline uppercase">{request.requestedBy || getInstructionAuthor(order, request.notes, 'FINISHED_STOCK_CHANGE') || 'Unknown'} (Finish): </strong><span className="whitespace-pre-wrap break-words">{request.notes}</span></div>
+                      <div className="rounded-xl border border-amber-300 bg-white p-3 text-xs text-amber-950"><strong className="inline uppercase">{resolveStockJvInstructionAuthor({ orderId: order.id, masterOrderId: order.masterOrderId || order.id, finishedStockChangeNotes: request.notes, finishedStockChangeNoteBy: request.requestedBy } as StockJvRecord, 'FINISHED_STOCK_CHANGE')} (Finish): </strong><span className="whitespace-pre-wrap break-words">{request.notes}</span></div>
                       <div className="space-y-1 text-xs">{(request.items || []).map((item, index) => <div key={item.id || index} className="flex justify-between gap-2"><span>{item.productName} ({item.modelNumber}{item.variant ? ' • ' + item.variant : ''})</span><strong>{item.quantity} pcs</strong></div>)}</div>
                       <button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white">Verify & Post Finished Stock JV</button>
                     </article>;
@@ -1391,8 +1391,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           )}
                           {order.assemblyNotes && (
                               <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
-                                <strong className="block text-[10px] uppercase tracking-wide">Production assembly notes</strong>
-                                <p className="mt-0.5 whitespace-pre-wrap break-words">{order.assemblyNotes}</p>
+                                <strong className="inline text-[10px] uppercase tracking-wide">{getInstructionAuthor(order, order.assemblyNotes, 'PRODUCTION_TO_QC') || 'Legacy record'} (Production): </strong>
+                                <span className="whitespace-pre-wrap break-words">{order.assemblyNotes}</span>
                               </div>
                             )}
                           </div>
@@ -2366,8 +2366,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
                 {selectedOrderForBilling.assemblyNotes && (
                   <div className="rounded-xl border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs text-indigo-950">
-                    <strong className="block text-[10px] uppercase tracking-wide">Production assembly instructions</strong>
-                    <p className="mt-0.5 whitespace-pre-wrap break-words">{selectedOrderForBilling.assemblyNotes}</p>
+                    <strong className="inline text-[10px] uppercase tracking-wide">{getInstructionAuthor(selectedOrderForBilling, selectedOrderForBilling.assemblyNotes, 'PRODUCTION_TO_QC') || 'Legacy record'} (Production): </strong>
+                    <span className="whitespace-pre-wrap break-words">{selectedOrderForBilling.assemblyNotes}</span>
                   </div>
                 )}
 
