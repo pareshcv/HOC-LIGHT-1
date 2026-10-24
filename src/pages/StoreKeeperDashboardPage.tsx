@@ -989,7 +989,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   {!isDirectSkd && order.productionRequisitionNotes && (
                     <div className="mt-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 shadow-2xs">
                       <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Unknown'} (Stock): </strong>
-                      <p className="mt-1 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                      <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
                     </div>
                   )}
 
