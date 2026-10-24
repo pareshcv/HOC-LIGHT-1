@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
@@ -78,8 +79,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
     setActiveTab(category === 'inquiries' ? 'inquiries' : 'orders');
     highlightNotificationTarget(target);
   });
-  const [inquiries, setInquiries] = useState<EnquiryRecord[]>([]);
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('customer-dashboard:inquiries', []);
+  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('customer-dashboard:orders', []);
   const [loading, setLoading] = useState(false);
 
   // Change Password Form State
