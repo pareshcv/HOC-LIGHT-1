@@ -671,6 +671,8 @@ export interface Customer {
   referenceId: string; // Sales Rep's mobile
   assignedSalesRepId: string;
   assignedSalesRepName: string;
+  assignedSalesHeadId?: string;
+  assignedSalesHeadName?: string;
   assignedSalesRepMobile: string;
   assignedSalesRepWhatsApp: string;
   isVerified: boolean;

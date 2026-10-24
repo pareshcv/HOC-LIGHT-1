@@ -72,6 +72,7 @@ import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox';
 import { getRecordedStorekeeperName } from '../utils/storekeeperName';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
+import { AccountingCustomerManagementPage } from './AccountingCustomerManagementPage';
 
 class AccountingDashboardPageBoundary extends React.Component<
   { children: React.ReactNode },
@@ -574,7 +575,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     { id: 'pi_revisions', label: 'PI Revision Chains', icon: Layers, badge: ordersWithRevisions.length || undefined },
     { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: jvHistoryList.length || undefined },
     { id: 'billing_history', label: 'Billing Detail History', icon: Receipt, badge: completedBillingOrders.length || undefined },
-    { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: dispatchOrders.length || undefined }
+    { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: dispatchOrders.length || undefined },
+    { id: 'manage_customers', label: 'Manage Customers', icon: User }
   ];
 
   // Action: Handle Submit Inquiry PI
@@ -1003,6 +1005,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           staffRole="ACCOUNTING"
           staffName={memberUser?.name || 'Accounting'}
         />
+      ) : activeNavTab === 'manage_customers' ? (
+        <AccountingCustomerManagementPage />
       ) : (
       <div className="space-y-3 sm:space-y-6">
         {/* 1. Colorful Metric Distribution Cards */}
