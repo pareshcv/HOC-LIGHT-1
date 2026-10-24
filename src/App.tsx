@@ -178,9 +178,6 @@ function CatalogueAppContent() {
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '').trim();
-      if (!isPopstateRef.current && !isAppNavigationState(window.history.state)) {
-        navigationDepthRef.current = markCurrentAppNavigation(hash || 'home', navigationDepthRef.current + 1);
-      }
 
       if (hash.startsWith('notification/')) {
         const dashboard = hash.slice('notification/'.length).split('?')[0];
@@ -297,6 +294,17 @@ function CatalogueAppContent() {
       }
     };
 
+    const handleHashChangeEvent = () => {
+      if (!isPopstateRef.current) {
+        const currentDepth = getAppNavigationDepth(window.history.state);
+        navigationDepthRef.current = markCurrentAppNavigation(
+          window.location.hash.replace(/^#/, '').trim() || 'home',
+          Math.max(currentDepth, navigationDepthRef.current) + 1
+        );
+      }
+      handleHashChange();
+    };
+
     const handlePopState = () => {
       const state = window.history.state;
       navigationDepthRef.current = getAppNavigationDepth(state);
@@ -306,10 +314,10 @@ function CatalogueAppContent() {
       window.setTimeout(() => { isPopstateRef.current = false; }, 0);
     };
     handleHashChange();
-    window.addEventListener('hashchange', handleHashChange);
+    window.addEventListener('hashchange', handleHashChangeEvent);
     window.addEventListener('popstate', handlePopState);
     return () => {
-      window.removeEventListener('hashchange', handleHashChange);
+      window.removeEventListener('hashchange', handleHashChangeEvent);
       window.removeEventListener('popstate', handlePopState);
     };
   }, [isAdminAuthenticated, isRepAuthenticated, isMemberAuthenticated, memberUser, role, memberRole]);
