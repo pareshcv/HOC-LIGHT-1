@@ -4,6 +4,7 @@ import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { EnquiryRecord, OrderRecord, Product } from '../types';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
+import { isAppNavigationState, pushAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { sortByNewestFirst } from '../utils/pipelineDateUtils';
 import { sortOrdersUniversally } from '../utils/orderSortingUtils';
@@ -56,7 +57,21 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
   const { products, openEnquiryModal } = useCatalogue();
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'inquiries' | 'orders' | 'new_order' | 'password'>('inquiries');
+  const [activeTab, setActiveTabState] = useState<'profile' | 'inquiries' | 'orders' | 'new_order' | 'password'>('inquiries');
+  const setActiveTab = (next: React.SetStateAction<typeof activeTab>) => {
+    const resolved = typeof next === 'function' ? next(activeTab) : next;
+    if (resolved !== activeTab) pushAppNavigationSnapshot({ hocCustomerTab: resolved });
+    setActiveTabState(resolved);
+  };
+  useEffect(() => {
+    const restoreTab = (event: PopStateEvent) => {
+      if (isAppNavigationState(event.state) && typeof event.state.hocCustomerTab === 'string') {
+        setActiveTabState(event.state.hocCustomerTab as typeof activeTab);
+      }
+    };
+    window.addEventListener('popstate', restoreTab);
+    return () => window.removeEventListener('popstate', restoreTab);
+  }, []);
   useNotificationCategoryRead('CUSTOMER', getNotificationCategoryForTab('CUSTOMER', activeTab));
   useNotificationTargetListener(['customer-dashboard'], target => {
     const category = getNotificationCategory({ ...target, role: 'CUSTOMER' });
