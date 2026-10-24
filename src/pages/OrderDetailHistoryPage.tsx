@@ -1320,10 +1320,22 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         {/* DOCUMENTS & MEDIA VAULT */}
         {canViewFullHistoryAndFinancials && (
           <div className="bg-white border border-slate-200 p-5 rounded-2xl space-y-4 shadow-xs">
-            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-              <Camera className="w-4 h-4 text-blue-600" />
-              <span>Document & Media Vault (Audited Attachments)</span>
-            </h3>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2 min-w-0">
+                <Camera className="w-4 h-4 text-blue-600 shrink-0" />
+                <span>Document & Media Vault (Audited Attachments)</span>
+              </h3>
+              {(isMainAdmin || memberRole === 'FACTORY_MANAGER') && (
+                <button
+                  type="button"
+                  onClick={() => setIsReplacePhotosModalOpen(true)}
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  Replace Photos
+                </button>
+              )}
+            </div>
 
             {/* Unified Stage Photos Grid Overview with Badges & Swipeable Multi-Photo Viewer */}
             <OrderStagePhotosGrid 
