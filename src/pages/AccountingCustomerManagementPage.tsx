@@ -94,7 +94,11 @@ export const AccountingCustomerManagementPage: React.FC = () => {
 
   const beginAdd = () => {
     setEditingId('');
-    setForm({ ...emptyForm, salesHeadId: salesHeads[0]?.id || '', salesRepId: salesReps[0]?.id || '' });
+    const salesHeadId = salesHeads[0]?.id || '';
+    const firstCompatibleRep = salesReps.find(rep =>
+      !salesHeadId || !rep.salesHeadId || rep.salesHeadId.replace(/^member-/, '') === salesHeadId.replace(/^member-/, '')
+    ) || salesReps[0];
+    setForm({ ...emptyForm, salesHeadId, salesRepId: firstCompatibleRep?.id || '' });
     setError('');
     setNotice('');
   };
