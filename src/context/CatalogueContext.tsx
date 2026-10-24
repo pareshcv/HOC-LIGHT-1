@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 import { Product, Category, WebsiteSettings, EnquiryRecord, AdminUser } from '../types';
 import { initialProducts, initialCategories, initialSettings } from '../data/catalogueData';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
+import { onManualAppRefresh, publishDatabaseRevision } from '../utils/appDataRefresh';
 
 interface CatalogueContextType {
   products: Product[];
@@ -255,36 +256,44 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     fetchRemoteData();
   }, [fetchRemoteData]);
 
-  // Real-Time Sync Poller: Checks server database revision every 3 seconds
-  // If another admin, manager, or customer makes a change, updates arrive instantaneously across all devices
+  // A user pull-to-refresh refreshes shared catalogue state without reloading the app shell.
+  useEffect(() => onManualAppRefresh(() => { void fetchRemoteData(); }), [fetchRemoteData]);
+
+  // Poll the lightweight DB revision endpoint every 3.5 seconds. When it changes,
+  // quietly ask active data screens to refetch in place while preserving scroll and UI state.
   useEffect(() => {
+    let checking = false;
+    let disposed = false;
     const checkDbVersion = async () => {
+      if (checking || disposed) return;
+      checking = true;
       try {
-        const res = await fetch('/api/db-version');
+        const res = await fetch('/api/db-version', { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           setRealtimeConnected(true);
-          if (data.revision && data.revision > lastKnownRevisionRef.current) {
-            // First run: just initialize the reference revision
-            if (lastKnownRevisionRef.current === 0) {
-              lastKnownRevisionRef.current = data.revision;
-            } else {
-              // Server has new revision! Sync latest records immediately
-              console.log(`[Real-Time Sync] Newer server database revision detected (${data.revision} > ${lastKnownRevisionRef.current}). Syncing instant updates...`);
-              lastKnownRevisionRef.current = data.revision;
+          if (Number.isFinite(data.revision) && data.revision > lastKnownRevisionRef.current) {
+            const previousRevision = lastKnownRevisionRef.current;
+            lastKnownRevisionRef.current = data.revision;
+            if (previousRevision > 0) {
               await fetchRemoteData();
+              publishDatabaseRevision(data.revision);
             }
           }
         }
-      } catch (e) {
-        // network silent fallback
+      } catch {
+        // Network failures are transient; keep the current screen and try next interval.
+      } finally {
+        checking = false;
       }
     };
 
-    // Initial check
-    checkDbVersion();
-    const interval = setInterval(checkDbVersion, 3500);
-    return () => clearInterval(interval);
+    void checkDbVersion();
+    const interval = window.setInterval(() => { void checkDbVersion(); }, 3500);
+    return () => {
+      disposed = true;
+      window.clearInterval(interval);
+    };
   }, [fetchRemoteData]);
 
   // Save to safeLocalStorage whenever local states update
