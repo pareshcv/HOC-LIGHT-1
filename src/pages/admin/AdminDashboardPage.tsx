@@ -1447,7 +1447,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
             </div>
 
             <button
-              onClick={loadOrders}
+              onClick={() => { void loadOrders(); }}
               disabled={ordersLoading}
               className="p-2 sm:px-3 sm:py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer transition-all border border-slate-200 shadow-2xs"
               title="Refresh order pipeline"
