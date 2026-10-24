@@ -189,7 +189,7 @@ export const developmentTests = [
     assert.equal(calculateItemQuantities({ quantity: 10, isRejected: true, issuedQuantity: 9 }).deliverableQty, 0);
     const items = [{ id: 'zero', modelNumber: 'LED', quantity: 0, quotedPrice: 0, unitPrice: 0, totalPrice: 0 }];
     const html = renderToStaticMarkup(React.createElement(OrderItemMatrixTable, { items, showQuotedPrice: true, selection: { checked: [true], onToggle: () => {}, onToggleAll: () => {} } }));
-    assert(html.includes('₹0')); assert(html.includes('0PCS')); assert(html.includes('Verify item 1')); assert(html.includes('checked=""'));
+    assert(html.includes('₹0')); assert(html.includes('0 PCS')); assert(html.includes('Verify item 1')); assert(html.includes('checked=""'));
     const enquiry = renderToStaticMarkup(React.createElement(EnquiryItemTable, { items }));
     const custom = renderToStaticMarkup(React.createElement(EnquiryItemTable, { items: [{ isCustom: true, description: 'Custom linear panel 12W', variant: '12W', quantity: 1 }] }));
     assert.equal((custom.match(/linear panel 12W/g) || []).length, 1);
