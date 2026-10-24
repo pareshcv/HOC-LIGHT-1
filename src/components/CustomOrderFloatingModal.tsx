@@ -1103,52 +1103,56 @@ export const CustomOrderFloatingModal: React.FC = () => {
                       key={row.id}
                       className="p-1.5 sm:p-1.5 bg-slate-50 hover:bg-amber-50/30 border border-slate-200 hover:border-amber-300 rounded-xl flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 transition-all shadow-2xs lg:bg-transparent lg:hover:bg-transparent lg:border-0 lg:hover:border-transparent lg:rounded-none lg:shadow-none"
                     >
-                      {/* 1. Sequence Number (#) */}
-                      <div className="flex items-center justify-between sm:justify-center w-full sm:w-8 shrink-0">
-                        <span className="w-6 h-6 rounded-lg bg-slate-900 text-amber-400 font-mono font-bold text-xs flex items-center justify-center">
-                          {idx + 1}
-                        </span>
-                        {/* Mobile Delete Button */}
+                      {/* First row: item number, supply type, and delete action */}
+                      <div className="grid grid-cols-[1.5rem_minmax(0,1fr)_2.5rem] items-center gap-1.5 sm:contents">
+                        <div className="flex justify-center sm:w-8 sm:shrink-0">
+                          <span className="w-6 h-6 rounded-lg bg-slate-900 text-amber-400 font-mono font-bold text-xs flex items-center justify-center">
+                            {idx + 1}
+                          </span>
+                        </div>
+
+                        <div className="w-full min-w-0 sm:w-24 sm:shrink-0">
+                          <select
+                            value={row.supplyType || ''}
+                            onChange={(e) => handleRowChange(row.id, 'supplyType', e.target.value)}
+                            className={`w-full px-2 py-1.5 rounded-lg text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
+                              row.supplyType === 'Housing'
+                                ? 'bg-amber-50 text-amber-950 border-amber-300 font-black focus:ring-1 focus:ring-amber-500'
+                                : row.supplyType === 'Finish'
+                                ? 'bg-emerald-50 text-emerald-950 border-emerald-300 font-black focus:ring-1 focus:ring-amber-500'
+                                : 'bg-white text-slate-600 border-slate-300 font-semibold focus:ring-1 focus:ring-amber-500'
+                            }`}
+                          >
+                            <option value="">Select</option>
+                            <option value="Finish">Finish</option>
+                            <option value="Housing">Housing</option>
+                          </select>
+                        </div>
+
                         {orderRows.length > 1 && (
                           <button
                             type="button"
                             onClick={() => handleRemoveRow(row.id)}
-                            className="sm:hidden p-1 text-slate-400 hover:text-red-500 transition-colors"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500 transition-colors sm:hidden"
                             title="Delete row"
+                            aria-label={`Delete item ${idx + 1}`}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
                         )}
                       </div>
 
-                      {/* 2. Supply Type Selector */}
-                      <div className="w-full sm:w-24 shrink-0">
-                        <select
-                          value={row.supplyType || ''}
-                          onChange={(e) => handleRowChange(row.id, 'supplyType', e.target.value)}
-                          className={`w-full px-2 py-1.5 rounded-lg text-xs uppercase tracking-wider border cursor-pointer transition-colors ${
-                            row.supplyType === 'Housing'
-                              ? 'bg-amber-50 text-amber-950 border-amber-300 font-black focus:ring-1 focus:ring-amber-500'
-                              : row.supplyType === 'Finish'
-                              ? 'bg-emerald-50 text-emerald-950 border-emerald-300 font-black focus:ring-1 focus:ring-emerald-500'
-                              : 'bg-white text-slate-600 border-slate-300 font-semibold focus:ring-1 focus:ring-amber-500'
-                          }`}
-                        >
-                          <option value="">Select</option>
-                          <option value="Finish">Finish</option>
-                          <option value="Housing">Housing</option>
-                        </select>
+                      {/* 3. Item Name / Technical Specification */}
+                      <div className="w-full min-w-0 sm:contents">
+                        <OrderItemSuggestionInput
+                          supplyType={row.supplyType}
+                          value={row.description}
+                          onChange={value => handleRowChange(row.id, 'description', value)}
+                        />
                       </div>
 
-                      {/* 3. Item Name / Technical Specification */}
-                      <OrderItemSuggestionInput
-                        supplyType={row.supplyType}
-                        value={row.description}
-                        onChange={value => handleRowChange(row.id, 'description', value)}
-                      />
-
                       {/* Compact Controls: Quantity & Unit */}
-                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+                      <div className="flex w-full min-w-0 flex-wrap items-center gap-1.5 col-span-3 sm:w-auto sm:flex-nowrap sm:shrink-0">
                         {/* 4. Quantity */}
                         <div className="w-[4.25rem] sm:w-16">
                           <input
