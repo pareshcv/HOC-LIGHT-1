@@ -1,3 +1,4 @@
+import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -177,9 +178,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       fetchUserData(false);
 
       // Silent background synchronization every 8 seconds & on window focus
-      const syncInterval = setInterval(() => {
-        fetchUserData(true);
-      }, 8000);
+      const stopRefreshListener = onAppDataRefresh(() => { void fetchUserData(true); });
+      const syncInterval = window.setInterval(() => { void fetchUserData(true); }, 8000);
 
       const handleWindowFocus = () => {
         fetchUserData(true);
@@ -187,6 +187,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       window.addEventListener('focus', handleWindowFocus);
 
       return () => {
+        stopRefreshListener();
         clearInterval(syncInterval);
         window.removeEventListener('focus', handleWindowFocus);
       };

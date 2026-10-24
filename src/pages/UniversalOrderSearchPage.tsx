@@ -1,3 +1,4 @@
+import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { 
@@ -86,8 +87,8 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const roleInfo = getRoleInfo();
 
   // Load all orders for searching
-  const fetchAllOrders = async () => {
-    setLoading(true);
+  const fetchAllOrders = async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
     try {
       const res = await fetch('/api/orders/universal-search?status=ALL');
       if (res.ok) {
@@ -104,7 +105,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
     } catch (err) {
       console.error('Failed to fetch orders for search:', err);
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   };
 
@@ -123,8 +124,9 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   };
 
   useEffect(() => {
-    fetchAllOrders();
-    fetchSalesReps();
+    void fetchAllOrders();
+    void fetchSalesReps();
+    return onAppDataRefresh(() => { void fetchAllOrders(true); });
   }, []);
 
   const handleCopy = (text: string, label: string) => {

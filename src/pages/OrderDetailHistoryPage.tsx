@@ -14,6 +14,7 @@ import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { ReplaceDispatchPhotosModal } from '../components/dashboard/ReplaceDispatchPhotosModal';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
+import { onAppDataRefresh } from '../utils/appDataRefresh';
 import { 
   ArrowLeft, 
   Printer, 
@@ -131,9 +132,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     );
   }, [order]);
 
-  const fetchOrderDetails = async () => {
+  const fetchOrderDetails = async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await fetch(`/api/orders/${orderId}`);
       if (!res.ok) {
         throw new Error('Order not found or failed to load.');
@@ -144,15 +145,17 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
     } catch (err: any) {
       setError(err.message || 'Error loading order details');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
   useEffect(() => {
     if (orderId) {
-      fetchOrderDetails();
+      void fetchOrderDetails();
     }
   }, [orderId]);
+
+  useEffect(() => onAppDataRefresh(() => { void fetchOrderDetails(true); }), [orderId]);
 
   // Handle Hold Submission
   const handleHoldOrder = async () => {
@@ -1084,6 +1087,62 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 <span>View Tax Invoice PDF</span>
               </button>
             )}
+              {/* Proforma Invoice revisions are grouped with billing. */}
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-blue-700 flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5" />
+                    Proforma Invoices (PI)
+                  </span>
+                  <span className="text-[10px] font-mono bg-slate-200 px-1.5 py-0.5 rounded text-slate-700">
+                    {order.piRevisions?.length || 0} Revisions
+                  </span>
+                </div>
+
+                {order.piRevisions && order.piRevisions.length > 0 ? (
+                  <div className="space-y-2">
+                    {order.piRevisions.map((rev) => (
+                      <div key={rev.id} className="bg-white p-2 rounded-lg border border-slate-200 text-xs space-y-1">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-slate-900">Rev #{rev.revisionNumber}</span>
+                          {rev.isCurrentApproved ? (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
+                              Approved ✓
+                            </span>
+                          ) : rev.verified ? (
+                            <span className="text-[10px] text-slate-500">Verified</span>
+                          ) : (
+                            <span className="text-[10px] text-amber-700">Pending</span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-600 italic">
+                          "{rev.accountingMessage}"
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => openDocumentViewer({
+                            url: rev.piFileUrl,
+                            title: `Proforma Invoice Rev #${rev.revisionNumber}`,
+                            orderId: order.id,
+                            customerName: order.customerShopName || order.customerName,
+                            documentType: 'PI'
+                          })}
+                          className="text-blue-600 hover:underline flex items-center gap-1 pt-1 font-semibold text-[11px] cursor-pointer"
+                        >
+                          <FileText className="w-3 h-3" />
+                          <span>View PI Document</span>
+                          <ExternalLink className="w-2.5 h-2.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 italic py-2">
+                    No PI generated or required for this order.
+                  </p>
+                )}
+              </div>
+
           </div>
 
           {/* Current Stage Indicator */}
@@ -1261,10 +1320,22 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         {/* DOCUMENTS & MEDIA VAULT */}
         {canViewFullHistoryAndFinancials && (
           <div className="bg-white border border-slate-200 p-5 rounded-2xl space-y-4 shadow-xs">
-            <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2">
-              <Camera className="w-4 h-4 text-blue-600" />
-              <span>Document & Media Vault (Audited Attachments)</span>
-            </h3>
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="font-bold text-sm text-slate-900 flex items-center gap-2 min-w-0">
+                <Camera className="w-4 h-4 text-blue-600 shrink-0" />
+                <span>Document & Media Vault (Audited Attachments)</span>
+              </h3>
+              {(isMainAdmin || memberRole === 'FACTORY_MANAGER') && (
+                <button
+                  type="button"
+                  onClick={() => setIsReplacePhotosModalOpen(true)}
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  Replace Photos
+                </button>
+              )}
+            </div>
 
             {/* Unified Stage Photos Grid Overview with Badges & Swipeable Multi-Photo Viewer */}
             <OrderStagePhotosGrid 
@@ -1273,332 +1344,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
               className="p-3.5 bg-slate-50 border border-slate-200 rounded-2xl"
             />
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {/* 1. Proforma Invoice (PI) Documents */}
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-blue-700 flex items-center gap-1.5">
-                    <FileText className="w-3.5 h-3.5" />
-                    Proforma Invoices (PI)
-                  </span>
-                  <span className="text-[10px] font-mono bg-slate-200 px-1.5 py-0.5 rounded text-slate-700">
-                    {order.piRevisions?.length || 0} Revisions
-                  </span>
-                </div>
 
-                {order.piRevisions && order.piRevisions.length > 0 ? (
-                  <div className="space-y-2">
-                    {order.piRevisions.map((rev) => (
-                      <div key={rev.id} className="bg-white p-2.5 rounded-lg border border-slate-200 text-xs space-y-1">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-slate-900">Rev #{rev.revisionNumber}</span>
-                          {rev.isCurrentApproved ? (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-emerald-100 text-emerald-800 font-bold border border-emerald-200">
-                              Approved ✓
-                            </span>
-                          ) : rev.verified ? (
-                            <span className="text-[10px] text-slate-500">Verified</span>
-                          ) : (
-                            <span className="text-[10px] text-amber-700">Pending</span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-600 italic">
-                          "{rev.accountingMessage}"
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => openDocumentViewer({
-                            url: rev.piFileUrl,
-                            title: `Proforma Invoice Rev #${rev.revisionNumber}`,
-                            orderId: order.id,
-                            customerName: order.customerShopName || order.customerName,
-                            documentType: 'PI'
-                          })}
-                          className="text-blue-600 hover:underline flex items-center gap-1 pt-1 font-semibold text-[11px] cursor-pointer"
-                        >
-                          <FileText className="w-3 h-3" />
-                          <span>View PI Document</span>
-                          <ExternalLink className="w-2.5 h-2.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="text-xs text-slate-500 italic py-2">
-                    No PI generated or required for this order.
-                  </p>
-                )}
-              </div>
-
-              {/* 2. Raw Material & Verification Photos */}
-              {(() => {
-                const materialPhotos: string[] = [
-                  ...(order.materialIssuedPhotos || []),
-                  ...(order.materialPhotoUrls || []),
-                  order.materialIssuedPhoto,
-                  ...(order.factoryPhotos?.filter(p => (p.stage as string) === 'MATERIAL' || (p.stage as string) === 'MATERIAL_ISSUE' || (p.stage as string) === 'SKD_HOUSING').map(p => p.photoUrl) || [])
-                ].filter((u): u is string => Boolean(u));
-                const uniqueMaterialPhotos = Array.from(new Set(materialPhotos));
-
-                return (
-                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-amber-800 flex items-center gap-1.5">
-                        <Boxes className="w-3.5 h-3.5" />
-                        Store Raw Material Photos
-                      </span>
-                      {uniqueMaterialPhotos.length > 0 && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
-                          {uniqueMaterialPhotos.length} Photo{uniqueMaterialPhotos.length > 1 ? 's' : ''}
-                        </span>
-                      )}
-                    </div>
-
-                    {uniqueMaterialPhotos.length > 0 ? (
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-2 gap-2">
-                          {uniqueMaterialPhotos.map((photoUrl, pIdx) => (
-                            <div 
-                              key={pIdx}
-                              onClick={() => openDocumentViewer({
-                                url: photoUrl,
-                                images: uniqueMaterialPhotos,
-                                initialIndex: pIdx,
-                                title: `Raw Material Issue Photo #${pIdx + 1}`,
-                                orderId: order.id,
-                                customerName: order.customerShopName || order.customerName,
-                                documentType: 'MATERIAL_ISSUE'
-                              })}
-                              className="relative group cursor-pointer overflow-hidden rounded-lg border border-slate-200 h-28 bg-slate-100 flex items-center justify-center shadow-2xs"
-                            >
-                              <img
-                                src={photoUrl}
-                                alt={`Raw Material #${pIdx + 1}`}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-all"
-                              />
-                              <span className="absolute bottom-1 left-1 bg-slate-900/80 px-1.5 py-0.5 rounded text-[9px] font-mono text-white">
-                                MATERIAL #{pIdx + 1}
-                              </span>
-                              <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[10px] font-bold transition-all">
-                                View Full ({pIdx + 1}/{uniqueMaterialPhotos.length})
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                        <p className="text-[11px] text-slate-600">
-                          Status: <strong className="text-emerald-700">{order.materialStatus || 'ISSUED'}</strong>
-                        </p>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-500 italic py-2">
-                        No Store Keeper material photos attached yet.
-                      </p>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* 3. Assembly & Packaging Photos (Multiple Photos Support) */}
-              {(() => {
-                const packingPhotos: string[] = [
-                  ...(order.packingPhotoUrls || []),
-                  order.packingPhotoUrl,
-                  ...(order.factoryPhotos?.filter(p => p.stage === 'PACKING').map(p => p.photoUrl) || [])
-                ].filter((u): u is string => Boolean(u));
-                const uniquePackingPhotos = Array.from(new Set(packingPhotos));
-
-                return (
-                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                        <Package className="w-3.5 h-3.5 text-amber-600" />
-                        Assembly & Packaging Photos
-                      </span>
-                      {uniquePackingPhotos.length > 0 && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                          {uniquePackingPhotos.length} Photo{uniquePackingPhotos.length > 1 ? 's' : ''}
-                        </span>
-                      )}
-                    </div>
-
-                    {uniquePackingPhotos.length > 0 ? (
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-2 gap-2">
-                          {uniquePackingPhotos.map((photoUrl, pIdx) => (
-                            <div 
-                              key={pIdx}
-                              onClick={() => openDocumentViewer({
-                                url: photoUrl,
-                                images: uniquePackingPhotos,
-                                initialIndex: pIdx,
-                                title: `Assembly Packaging Photo #${pIdx + 1}`,
-                                orderId: order.id,
-                                customerName: order.customerShopName || order.customerName,
-                                documentType: 'PHOTO'
-                              })}
-                              className="relative group cursor-pointer overflow-hidden rounded-lg border border-slate-200 h-28 bg-slate-100 flex items-center justify-center shadow-2xs"
-                            >
-                              <img
-                                src={photoUrl}
-                                alt={`Packing Photo #${pIdx + 1}`}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-all"
-                              />
-                              <span className="absolute bottom-1 left-1 bg-amber-950/80 px-1.5 py-0.5 rounded text-[9px] font-mono text-amber-200 font-bold">
-                                PACKING #{pIdx + 1}
-                              </span>
-                              <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[10px] font-bold transition-all">
-                                View Full ({pIdx + 1}/{uniquePackingPhotos.length})
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                        <p className="text-[11px] text-slate-600">
-                          Packaging Verified • Ready for Dispatch
-                        </p>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-500 italic py-2">
-                        No assembly packing photos uploaded yet.
-                      </p>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* 4. Parcel Boxes & Transport Bilty Photos (All Multiple Photos Supported) */}
-              {(() => {
-                const parcelList: string[] = [
-                  ...(order.parcelPhotoUrls || []),
-                  order.parcelPhotoUrl,
-                  order.parcelLabelPhoto,
-                  ...(order.factoryPhotos?.filter(p => p.stage === 'FINAL_PARCEL' || p.stage === 'PARCEL').map(p => p.photoUrl) || [])
-                ].filter((u): u is string => Boolean(u));
-                const uniqueParcelPhotos = Array.from(new Set(parcelList));
-
-                const biltyList: string[] = [
-                  order.biltyPhotoUrl,
-                  order.biltyPhoto,
-                  ...(order.factoryPhotos?.filter(p => p.stage === 'BILTY_RECEIPT' || p.stage === 'BILTY').map(p => p.photoUrl) || [])
-                ].filter((u): u is string => Boolean(u));
-                const uniqueBiltyPhotos = Array.from(new Set(biltyList));
-
-                const allDispatchPhotos = [...uniqueParcelPhotos, ...uniqueBiltyPhotos];
-
-                return (
-                  <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
-                        <Truck className="w-3.5 h-3.5 text-emerald-600" />
-                        Parcel Label & Transport Bilty
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {allDispatchPhotos.length > 0 && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300">
-                            {allDispatchPhotos.length} Photo{allDispatchPhotos.length > 1 ? 's' : ''}
-                          </span>
-                        )}
-                        {(isMainAdmin || memberRole === 'FACTORY_MANAGER' || memberRole === 'STORE_KEEPER_WAREHOUSE') && (
-                          <button
-                            type="button"
-                            onClick={() => setIsReplacePhotosModalOpen(true)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[10px] rounded-lg shadow-2xs cursor-pointer transition-colors"
-                            title="Replace Bilty or Parcel Photos for this Completed Order"
-                          >
-                            <Camera className="w-3 h-3" />
-                            <span>Replace Photos</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {allDispatchPhotos.length > 0 ? (
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-2 gap-2">
-                          {uniqueParcelPhotos.map((photoUrl, pIdx) => (
-                            <div
-                              key={`par-${pIdx}`}
-                              onClick={() => openDocumentViewer({
-                                url: photoUrl,
-                                images: allDispatchPhotos,
-                                initialIndex: pIdx,
-                                title: `Parcel Box Photo #${pIdx + 1} (${order.transporterName || 'Logistics'})`,
-                                orderId: order.id,
-                                customerName: order.customerShopName || order.customerName,
-                                documentType: 'PARCEL'
-                              })}
-                              className="relative group cursor-pointer overflow-hidden rounded-lg border border-slate-200 h-28 bg-slate-100 flex items-center justify-center shadow-2xs"
-                            >
-                              <img
-                                src={photoUrl}
-                                alt={`Parcel #${pIdx + 1}`}
-                                className="w-full h-full object-cover group-hover:scale-105 transition-all"
-                              />
-                              <span className="absolute bottom-1 left-1 bg-emerald-950/80 px-1.5 py-0.5 rounded text-[9px] font-mono text-emerald-200 font-bold">
-                                PARCEL #{pIdx + 1}
-                              </span>
-                              <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[10px] font-bold transition-all">
-                                View ({pIdx + 1}/{allDispatchPhotos.length})
-                              </div>
-                            </div>
-                          ))}
-
-                          {uniqueBiltyPhotos.map((photoUrl, bIdx) => (
-                            <div
-                              key={`bil-${bIdx}`}
-                              onClick={() => openDocumentViewer({
-                                url: photoUrl,
-                                images: allDispatchPhotos,
-                                initialIndex: uniqueParcelPhotos.length + bIdx,
-                                title: `Transport Bilty / LR #${order.lrNumber || order.biltyNumber || ''}`,
-                                orderId: order.id,
-                                customerName: order.customerShopName || order.customerName,
-                                documentType: 'BILTY'
-                              })}
-                              className="relative group cursor-pointer overflow-hidden rounded-lg border border-blue-300 h-28 bg-blue-50 flex items-center justify-center shadow-2xs"
-                            >
-                              <img
-                                src={photoUrl}
-                                alt="Bilty LR Receipt"
-                                className="w-full h-full object-cover group-hover:scale-105 transition-all"
-                              />
-                              <span className="absolute bottom-1 left-1 bg-blue-950/85 px-1.5 py-0.5 rounded text-[9px] font-mono text-blue-200 font-bold">
-                                BILTY / LR
-                              </span>
-                              <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-[10px] font-bold transition-all">
-                                View LR ({uniqueParcelPhotos.length + bIdx + 1}/{allDispatchPhotos.length})
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-
-                        {(order.transporterName || order.lrNumber || order.isLocalDelivery) && (
-                          <div className="p-2 bg-emerald-50/80 border border-emerald-200 rounded-lg text-[11px] text-emerald-950 space-y-0.5">
-                            {order.isLocalDelivery && (
-                              <div className="text-emerald-800 font-bold flex items-center gap-1.5 mb-1">
-                                <span>Delivery Mode:</span>
-                                <span className="bg-emerald-200/80 text-emerald-950 px-2 py-0.5 rounded-full font-black text-[10px]">
-                                  Local Delivery (No Bilty Required)
-                                </span>
-                              </div>
-                            )}
-                            {order.transporterName && (
-                              <div>Transporter: <strong>{order.transporterName}</strong></div>
-                            )}
-                            {order.lrNumber && (
-                              <div>LR / Bilty No: <strong className="font-mono">{order.lrNumber}</strong></div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-slate-500 italic py-2">
-                        No parcel or dispatch bilty photos uploaded yet.
-                      </p>
-                    )}
-                  </div>
-                );
-              })()}
-            </div>
           </div>
         )}
         {/* STOCK JOURNAL (JV) SUMMARY (IF POSTED) */}

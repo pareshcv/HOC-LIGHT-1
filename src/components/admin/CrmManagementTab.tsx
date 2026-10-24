@@ -1,3 +1,4 @@
+import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
 import React, { useState, useEffect } from 'react';
 import { Customer, SalesRepresentative, EnquiryRecord, OrderRecord, AuditLogRecord, CrmStats } from '../../types';
@@ -585,7 +586,11 @@ export const CrmManagementTab: React.FC = () => {
   const [pipelineStageFilter, setPipelineStageFilter] = useState<string>('all');
 
   useEffect(() => {
-    loadAllCrmData();
+    void loadAllCrmData();
+    return onAppDataRefresh(() => {
+      void loadAllCrmData(false);
+      if (subTab === 'sessions') void fetchActiveSessions();
+    });
   }, []);
 
   // Cache successful in-memory state so returning to CRM never paints zeroed counts first.

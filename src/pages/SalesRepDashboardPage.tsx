@@ -1,3 +1,4 @@
+import { onAppDataRefresh } from '../utils/appDataRefresh';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -909,10 +910,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   // Real-time polling check every 15 seconds
   useEffect(() => {
     if (!salesRepUser) return;
-    const interval = setInterval(() => {
-      loadRepData(false);
-    }, 15000);
-    return () => clearInterval(interval);
+    const stopRefreshListener = onAppDataRefresh(() => { void loadRepData(false); });
+    const interval = window.setInterval(() => { void loadRepData(false); }, 15000);
+    return () => {
+      stopRefreshListener();
+      window.clearInterval(interval);
+    };
   }, [salesRepUser]);
 
   const loadRepData = async (isInitial = false) => {
