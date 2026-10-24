@@ -1,5 +1,5 @@
 import { getApprovedPi } from '../utils/accountingProvenance';
-import { getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
+import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -281,6 +281,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [jvHistoryLoading, setJvHistoryLoading] = useState(false);
   const [jvModelFilter, setJvModelFilter] = useState('');
   const [selectedJvForVoucher, setSelectedJvForVoucher] = useState<StockJvRecord | null>(null);
+
+  const resolveStockJvInstructionAuthor = (jv: StockJvRecord, stage: 'PRODUCTION_STOCK_CHECK' | 'FINISHED_STOCK_CHANGE') => {
+    const sourceOrder = orders.find(order =>
+      order.id === jv.orderId || order.masterOrderId === jv.masterOrderId
+    );
+    const isFinishedChange = stage === 'FINISHED_STOCK_CHANGE';
+    const instruction = isFinishedChange ? jv.finishedStockChangeNotes : jv.productionRequisitionNotes;
+    const savedAuthor = isFinishedChange ? jv.finishedStockChangeNoteBy : jv.productionRequisitionNoteBy;
+    const orderAuthor = isFinishedChange
+      ? (sourceOrder as any)?.finishedStockChangeNoteBy || (sourceOrder as any)?.finishedStockChangeRequest?.requestedBy
+      : (sourceOrder as any)?.productionRequisitionNoteBy;
+    const candidates = [savedAuthor, orderAuthor].map(value => String(value || '').trim()).filter(Boolean);
+    const author = candidates.find(value => !/^(unknown|legacy record|not recorded.*|system|production manager|accounting department)$/i.test(value));
+    return author || getInstructionAuthor(sourceOrder, instruction, stage) || 'Legacy record';
+  };
 
   // Tab 7: Billing Detail History & Edit Modal State
   const [editingBillingOrder, setEditingBillingOrder] = useState<OrderRecord | null>(null);
@@ -1658,13 +1673,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           <p className="text-xs text-slate-600">{jv.notes || 'Raw materials issued to production assembly'}</p>
                           {jv.finishedStockChangeNotes && (
                             <div className="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950">
-                              <strong className="inline text-[10px] uppercase tracking-wide">{jv.finishedStockChangeNoteBy || 'Unknown'} (Finish): </strong>
+                              <strong className="inline text-[10px] uppercase tracking-wide">{resolveStockJvInstructionAuthor(jv, 'FINISHED_STOCK_CHANGE')} (Finish): </strong>
                               <span className="whitespace-pre-wrap break-words">{jv.finishedStockChangeNotes}</span>
                             </div>
                           )}
                           {jv.productionRequisitionNotes && (
                             <div className="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950">
-                              <strong className="inline text-[10px] uppercase tracking-wide">{jv.productionRequisitionNoteBy || 'Unknown'} (Stock): </strong>
+                              <strong className="inline text-[10px] uppercase tracking-wide">{resolveStockJvInstructionAuthor(jv, 'PRODUCTION_STOCK_CHECK')} (Stock): </strong>
                               <span className="whitespace-pre-wrap break-words">{jv.productionRequisitionNotes}</span>
                             </div>
                           )}
@@ -2373,11 +2388,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       ) : getOrderInstructionHistory(selectedOrderForBilling).map(entry => (
                         <article key={entry.id} className="rounded-lg border border-slate-200 bg-white p-2.5">
                           <div className="flex flex-wrap justify-between gap-x-3 gap-y-1">
-                            <strong className="text-xs text-slate-800">{entry.stageLabel || entry.stage}</strong>
+                            <strong className="text-xs text-slate-800">{formatInstructionByline(entry)}</strong>
                             <time className="text-[10px] text-slate-500">{entry.createdAt ? new Date(entry.createdAt).toLocaleString() : 'Time not recorded'}</time>
                           </div>
                           <p className="mt-1 whitespace-pre-wrap break-words text-xs text-slate-700">{entry.instruction}</p>
-                          <p className="mt-1 text-[10px] font-semibold text-slate-500">{entry.createdBy || 'Unknown'}{entry.createdRole ? ` · ${entry.createdRole}` : ''}</p>
+                          
                         </article>
                       ))}
                     </div>
@@ -3001,7 +3016,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 )}
                 {selectedJvForVoucher.productionRequisitionNotes && (
                   <div className="pt-1 border-t border-purple-200/60 text-purple-950 font-medium">
-                    <strong className="block text-[10px] uppercase font-bold tracking-wide">{selectedJvForVoucher.productionRequisitionNoteBy || 'Unknown'} (Stock):</strong>
+                    <strong className="block text-[10px] uppercase font-bold tracking-wide">{resolveStockJvInstructionAuthor(selectedJvForVoucher, 'PRODUCTION_STOCK_CHECK')} (Stock):</strong>
                     <span className="whitespace-pre-wrap break-words">{selectedJvForVoucher.productionRequisitionNotes}</span>
                   </div>
                 )}
