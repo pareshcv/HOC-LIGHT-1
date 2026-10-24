@@ -142,7 +142,11 @@ function CatalogueAppContent() {
 
   useEffect(() => {
     navigationDepthRef.current = ensureAppNavigationRoot(currentView);
-  }, [currentView]);
+    const state = window.history.state;
+    if (currentView === 'admin-panel' && isAppNavigationState(state) && typeof state.hocAdminTab !== 'string') {
+      window.history.replaceState({ ...state, hocAdminTab: adminActiveTab }, '', window.location.href);
+    }
+  }, [currentView, adminActiveTab]);
 
   // Desktop gets an in-app Back control. Mobile uses the browser/device Back gesture.
   useEffect(() => {
