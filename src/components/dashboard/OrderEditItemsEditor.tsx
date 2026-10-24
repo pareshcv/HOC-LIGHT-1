@@ -136,7 +136,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                   className={`w-full min-h-11 px-3 py-2.5 bg-white border rounded-xl text-sm font-medium text-slate-900 ${rejected ? 'line-through opacity-60 border-rose-200' : 'border-slate-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-400'}`}
                 />
 
-                <div className={`grid items-center gap-2 ${showPriceFields ? 'grid-cols-[minmax(5rem,1fr)_minmax(5.25rem,1fr)_minmax(6.5rem,1.15fr)]' : 'grid-cols-[minmax(6rem,1fr)_minmax(6rem,1fr)]'}`}>
+                <div className={`grid items-center gap-2 ${showPriceFields ? 'grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)]' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'}`}>
                   <input
                     type="number"
                     min="1"
