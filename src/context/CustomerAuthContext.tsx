@@ -141,7 +141,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalInitialTab, setAuthModalInitialTab] = useState<'login' | 'register' | 'rep_login' | 'admin_login' | 'member_login'>('login');
   const [sessionReconnecting, setSessionReconnecting] = useState(false);
-  const [sessionGateReady, setSessionGateReady] = useState(() => !['hoc_admin_token', 'hoc_member_token', 'hoc_rep_token', 'hoc_customer_token'].some(k => localStorage.getItem(k) || sessionStorage.getItem(k)));
+
   const invalidLogoutStarted = React.useRef(false);
   const [loading, setLoading] = useState(false);
 
@@ -715,10 +715,12 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       localStorage.getItem('hoc_customer_token') ||
       localStorage.getItem('hoc_admin_token') ||
       sessionStorage.getItem('hoc_member_token') ||
+      sessionStorage.getItem('hoc_rep_token') ||
+      sessionStorage.getItem('hoc_customer_token') ||
       sessionStorage.getItem('hoc_admin_token')
     );
 
-    if (!hasAnyToken) { setSessionReconnecting(false); setSessionGateReady(true); return true; }
+    if (!hasAnyToken) { setSessionReconnecting(false); return true; }
 
     try {
       let queryStr = '';
@@ -744,9 +746,14 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         // Temporary server downtime / lock — do not clear authenticated state
         return true;
       }
+      if (!res.ok) {
+        // Keep the saved dashboard rendered during temporary service/database
+        // unavailability. The reconnect state is only a non-blocking top notice.
+        setSessionReconnecting(true);
+        return true;
+      }
       if (res.ok) {
         setSessionReconnecting(false);
-        setSessionGateReady(true);
         const data = await res.json();
         if (data && data.valid === false && data.reason !== 'global_access_lock') {
           if (!invalidLogoutStarted.current) { invalidLogoutStarted.current = true; silentLogout(); }
@@ -943,12 +950,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
     >
       <>
         {children}
-        {!sessionGateReady && (
-          <div role="status" aria-live="polite" className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950 px-5 text-center text-base font-semibold text-white">
-            Reconnecting to HOC Lighting sign-in service… Your login is saved; please wait.
-          </div>
-        )}
-        {sessionReconnecting && sessionGateReady && (
+        {sessionReconnecting && (
           <div role="status" aria-live="polite" className="fixed inset-x-0 top-0 z-[9999] bg-slate-900 px-4 py-3 text-center text-sm font-semibold text-white shadow-lg">
             Reconnecting to HOC Lighting sign-in service… Your login is saved; please wait.
           </div>
