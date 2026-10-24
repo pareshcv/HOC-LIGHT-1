@@ -80,7 +80,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
   const removeRow = (index: number) => onItemsChange(previous => previous.filter((_, row) => row !== index));
 
   return (
-    <section className="space-y-2">
+    <section className="w-full min-w-0 space-y-2">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h4 className="font-extrabold text-xs text-slate-800 uppercase tracking-wide">{title} ({items.length})</h4>
         <div className="flex items-center gap-2">
@@ -99,8 +99,8 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-50/60">
-        <div className="min-w-[520px] divide-y divide-slate-200">
+      <div className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50/60">
+        <div className="w-full min-w-0 divide-y divide-slate-200">
           {items.map((item, index) => {
             const supplyType = supplyTypeOf(item);
             const description = lineDescriptionOf(item);
@@ -176,7 +176,6 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
           {items.length === 0 && <p className="p-4 text-center text-xs text-slate-500">No order lines yet. Add a row to continue.</p>}
         </div>
       </div>
-      <p className="text-[10px] text-slate-500">Swipe horizontally if needed to view the complete order line row.</p>
     </section>
   );
 };
