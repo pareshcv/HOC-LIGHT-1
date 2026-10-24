@@ -1,3 +1,4 @@
+import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { Activity, Building2, CircleDollarSign, ClipboardList, Phone, Search, ShoppingBag, Target, Users, UserCheck, X, Pencil, Save } from 'lucide-react';
@@ -46,8 +47,8 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
   const [editInstructions, setEditInstructions] = useState('');
   const [savingOrder, setSavingOrder] = useState(false);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
     setError('');
     try {
       const token = localStorage.getItem('hoc_member_token') || '';
@@ -58,11 +59,14 @@ export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, s
     } catch (loadError: any) {
       setError(loadError?.message || 'Unable to load team data.');
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    void loadData();
+    return onAppDataRefresh(() => { void loadData(true); });
+  }, [loadData]);
 
   const repNames = useMemo(() => new Map((data?.salesReps || []).map(rep => [rep.id, rep.name])), [data?.salesReps]);
   const filterRows = (rows: any[], keys: string[]) => rows.filter(row =>
