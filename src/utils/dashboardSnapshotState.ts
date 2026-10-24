@@ -1,0 +1,103 @@
+import { useEffect, useState } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
+
+const DASHBOARD_SNAPSHOT_PREFIX = 'hoc_dashboard_snapshot_v1:';
+const DASHBOARD_SNAPSHOT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+const DASHBOARD_SNAPSHOT_MAX_CHARS = 1_500_000;
+
+function readStoredValue(key: string): string | null {
+  try {
+    return localStorage.getItem(key) || sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function getDashboardSessionScope(): string | null {
+  const userKeys = ['hoc_admin_user', 'hoc_member_user', 'hoc_rep_user', 'hoc_customer_user'];
+  for (const storageKey of userKeys) {
+    const raw = readStoredValue(storageKey);
+    if (!raw) continue;
+    try {
+      const user = JSON.parse(raw);
+      const id = user?.id || user?.memberId || user?.mobile;
+      if (id) {
+        const role = readStoredValue('hoc_member_role') || user?.role || storageKey.replace(/^hoc_|_user$/g, '');
+        return `${String(role).toLowerCase()}:${String(id)}`;
+      }
+    } catch {
+      // Try the next known profile key.
+    }
+  }
+
+  const token = readStoredValue('hoc_admin_token') || readStoredValue('hoc_member_token')
+    || readStoredValue('hoc_rep_token') || readStoredValue('hoc_customer_token');
+  if (!token) return null;
+  let hash = 2166136261;
+  for (let index = 0; index < token.length; index++) {
+    hash ^= token.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `token:${(hash >>> 0).toString(36)}`;
+}
+
+function removeInlineImagePayloads(value: unknown): unknown {
+  if (typeof value === 'string') return value.startsWith('data:image/') ? undefined : value;
+  if (Array.isArray(value)) return value.map(removeInlineImagePayloads);
+  if (value && typeof value === 'object') {
+    const output: Record<string, unknown> = {};
+    Object.entries(value as Record<string, unknown>).forEach(([key, item]) => {
+      const cleaned = removeInlineImagePayloads(item);
+      if (cleaned !== undefined) output[key] = cleaned;
+    });
+    return output;
+  }
+  return value;
+}
+
+function readSnapshot<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback;
+  const scope = getDashboardSessionScope();
+  if (!scope) return fallback;
+  try {
+    const raw = sessionStorage.getItem(`${DASHBOARD_SNAPSHOT_PREFIX}${scope}:${key}`);
+    if (!raw) return fallback;
+    const snapshot = JSON.parse(raw);
+    if (snapshot?.version !== 1 || !Number.isFinite(snapshot.savedAt)
+      || Date.now() - snapshot.savedAt > DASHBOARD_SNAPSHOT_MAX_AGE_MS
+      || !('value' in snapshot)) return fallback;
+    return snapshot.value as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeSnapshot<T>(key: string, value: T): void {
+  if (typeof window === 'undefined') return;
+  const scope = getDashboardSessionScope();
+  if (!scope) return;
+  try {
+    const cleaned = removeInlineImagePayloads(value);
+    const serialized = JSON.stringify({ version: 1, savedAt: Date.now(), value: cleaned });
+    if (serialized.length <= DASHBOARD_SNAPSHOT_MAX_CHARS) {
+      sessionStorage.setItem(`${DASHBOARD_SNAPSHOT_PREFIX}${scope}:${key}`, serialized);
+    }
+  } catch {
+    // Storage quota or privacy-mode errors must not interrupt the dashboard.
+  }
+}
+
+/**
+ * Hydrates dashboard data from this tab's last successful view, then allows the
+ * dashboard's existing API loader to replace it with current server data.
+ */
+export function useDashboardSnapshotState<T>(
+  key: string,
+  initialValue: T
+): [T, Dispatch<SetStateAction<T>>] {
+  const [value, setValue] = useState<T>(() => readSnapshot(key, initialValue));
+  useEffect(() => {
+    writeSnapshot(key, value);
+  }, [key, value]);
+  return [value, setValue];
+}
