@@ -1555,58 +1555,6 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                                 .replace(/₹\s*[\d,]+/gi, '')}
                         </p>
 
-                        {/* Audit Step Attached Photos Preview */}
-                        {(() => {
-                          if (!canViewFullHistoryAndFinancials) return null;
-                          const itemAny = item as any;
-                          const auditPhotos: string[] = [
-                            ...(Array.isArray(itemAny.details?.photoUrls) ? itemAny.details.photoUrls : []),
-                            ...(Array.isArray(itemAny.details?.parcelPhotoUrls) ? itemAny.details.parcelPhotoUrls : []),
-                            itemAny.details?.photoUrl,
-                            itemAny.details?.parcelPhotoUrl,
-                            itemAny.details?.biltyPhotoUrl
-                          ].filter((u): u is string => Boolean(u));
-                          const uniqueAuditPhotos = Array.from(new Set(auditPhotos));
-
-                          if (uniqueAuditPhotos.length === 0) return null;
-
-                          return (
-                            <div className="pt-1.5 space-y-1.5">
-                              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                                Attached Stage Photos ({uniqueAuditPhotos.length})
-                              </span>
-                              <div className="flex flex-wrap gap-2">
-                                {uniqueAuditPhotos.map((pUrl, aIdx) => (
-                                  <button
-                                    key={aIdx}
-                                    type="button"
-                                    onClick={() => openDocumentViewer({
-                                      url: pUrl,
-                                      images: uniqueAuditPhotos,
-                                      initialIndex: aIdx,
-                                      title: `${item.title} Photo #${aIdx + 1}`,
-                                      orderId: order.id,
-                                      customerName: order.customerShopName || order.customerName,
-                                      documentType: 'PHOTO'
-                                    })}
-                                    className="relative w-14 h-14 rounded-xl overflow-hidden border border-slate-300 hover:border-amber-500 bg-slate-100 group shadow-2xs cursor-pointer transition-all hover:scale-105 shrink-0"
-                                    title="Click to view in Gallery"
-                                  >
-                                    <img
-                                      src={pUrl}
-                                      alt={`Stage Photo #${aIdx + 1}`}
-                                      className="w-full h-full object-cover"
-                                    />
-                                    <span className="absolute bottom-0 inset-x-0 bg-slate-950/80 text-[8px] font-mono text-white text-center py-0.5">
-                                      #{aIdx + 1}
-                                    </span>
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })()}
-
                         <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/80 flex-wrap gap-1">
                           <span>Action Operator: <strong className="text-slate-800">{item.actorName}</strong></span>
                           <span className="font-mono text-[10px]">Stage: {item.stage}</span>
