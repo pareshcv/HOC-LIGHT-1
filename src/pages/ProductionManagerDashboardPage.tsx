@@ -1075,7 +1075,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                         {order.productionRequisitionNotes && (
                           <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
                             <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Unknown'} (Stock): </strong>
-                            <p className="mt-0.5 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                            <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
                           </div>
                         )}
                         {order.factoryStage === 'qc_inspection' && order.assemblyNotes && (
