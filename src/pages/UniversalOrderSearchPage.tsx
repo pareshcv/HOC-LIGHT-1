@@ -26,6 +26,7 @@ import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 
 export interface UniversalOrderSearchPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
@@ -215,27 +216,10 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
     return sortOrdersUniversally(matches, orderSortOption);
   }, [orders, searchQuery, statusFilter, repFilter, orderSortOption]);
 
+  // Keep Universal Search aligned with the canonical live pipeline status used by order history.
   const getStatusBadge = (order: OrderRecord) => {
-    const s = String(order.orderStatus || (order as any).status || '').toLowerCase();
-    if (order.holdStatus === 'ON_HOLD') {
-      return { label: 'ON HOLD', bg: 'bg-amber-100 text-amber-900 border-amber-300' };
-    }
-    if (s === 'completed' || s === 'dispatched' || s === 'delivered') {
-      return { label: 'COMPLETED / DISPATCHED', bg: 'bg-emerald-100 text-emerald-900 border-emerald-300' };
-    }
-    if (s === 'in_production' || s === 'production_in_progress' || s === 'assembly') {
-      return { label: 'IN PRODUCTION', bg: 'bg-blue-100 text-blue-900 border-blue-300' };
-    }
-    if (s === 'material_skd' || s === 'raw_material') {
-      return { label: 'RAW MATERIAL / SKD', bg: 'bg-indigo-100 text-indigo-900 border-indigo-300' };
-    }
-    if (s === 'qc_packing' || s === 'testing') {
-      return { label: 'QC & TESTING', bg: 'bg-purple-100 text-purple-900 border-purple-300' };
-    }
-    if (isOrderCancelled(order) || s === 'rejected') {
-      return { label: 'CANCELLED', bg: 'bg-rose-100 text-rose-900 border-rose-300' };
-    }
-    return { label: 'CONFIRMED / NEW', bg: 'bg-amber-100 text-amber-900 border-amber-300' };
+    const presentation = getOrderStatusPresentation(order);
+    return { label: presentation.label, bg: presentation.className };
   };
 
   return (
