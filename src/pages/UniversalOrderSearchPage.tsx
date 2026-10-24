@@ -111,7 +111,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   // Load Sales Rep list for filter
   const fetchSalesReps = async () => {
     try {
-      const res = await fetch('/api/crm/reps');
+      const res = await fetch('/api/crm/sales-reps');
       if (res.ok) {
         const data = await res.json();
         const reps = Array.isArray(data) ? data : data.reps || [];
