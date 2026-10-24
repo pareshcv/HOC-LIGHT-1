@@ -2233,7 +2233,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           <thead>
                             <tr className="bg-slate-200/90 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                               <th className="p-2.5 w-10 text-center text-slate-950 font-black">#</th>
-                              <th className="p-2.5 min-w-[120px] text-slate-950 font-black">Model</th>
+                              <th className="p-2.5 min-w-[120px] text-slate-950 font-black">Supply Type</th>
                               <th className="p-2.5 min-w-[180px] text-slate-950 font-black">Product Description & Specs</th>
                               <th className="p-2.5 text-right min-w-[80px] text-slate-950 font-black">Ordered Qty</th>
                               <th className="p-2.5 text-right min-w-[80px] text-slate-950 font-black">Ready Stock</th>
@@ -2252,7 +2252,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               const isSkdItem = isDirectSkd || it.itemType === 'SKD' || (it as any).supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
                               const rawSupplyTag = String(it.supplyType || it.supply_type || it.supplyPrefix || it.itemType || '');
                               const finishSkdBadge = /housing/i.test(rawSupplyTag) ? 'Housing' : isSkdItem ? 'SKD' : 'Finish';
-                              const isGenericModelTag = /^(?:custom|finish|finished|housing|skd|hoc-direct)$/i.test(modelStr) || /^custom-/i.test(modelStr);
 
                               return (
                                 <tr
@@ -2273,11 +2272,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                       }`}>
                                         {finishSkdBadge}
                                       </span>
-                                      {modelStr && modelStr !== finishSkdBadge && !isGenericModelTag && (
-                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200 inline-block">
-                                          {modelStr}
-                                        </span>
-                                      )}
                                     </div>
                                   </td>
                                   <td className="p-2.5 break-words whitespace-normal">
