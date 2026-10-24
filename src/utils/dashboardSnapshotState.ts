@@ -43,7 +43,7 @@ function getDashboardSessionScope(): string | null {
 
 function removeInlineImagePayloads(value: unknown): unknown {
   if (typeof value === 'string') return value.startsWith('data:image/') ? undefined : value;
-  if (Array.isArray(value)) return value.map(removeInlineImagePayloads);
+  if (Array.isArray(value)) return value.map(removeInlineImagePayloads).filter(item => item !== undefined);
   if (value && typeof value === 'object') {
     const output: Record<string, unknown> = {};
     Object.entries(value as Record<string, unknown>).forEach(([key, item]) => {
