@@ -46,16 +46,50 @@ import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
 import { OrderEditItemsEditor } from '../dashboard/OrderEditItemsEditor';
+type CrmDataSnapshot = {
+  stats: CrmStats | null;
+  salesHeads: any[];
+  salesReps: SalesRepresentative[];
+  customers: Customer[];
+  inquiries: EnquiryRecord[];
+  orders: OrderRecord[];
+  auditLogs: AuditLogRecord[];
+};
+
+const crmDataSnapshots = new Map<string, Partial<CrmDataSnapshot>>();
+
+function getCrmDataCacheKey(): string {
+  if (typeof window === 'undefined') return 'server';
+  try {
+    const token = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '';
+    return token ? `staff:${token}` : 'staff:anonymous';
+  } catch {
+    return 'staff:anonymous';
+  }
+}
+
+function readCrmDataSnapshot(): Partial<CrmDataSnapshot> {
+  return crmDataSnapshots.get(getCrmDataCacheKey()) || {};
+}
+
+function updateCrmDataSnapshot(update: Partial<CrmDataSnapshot>) {
+  const key = getCrmDataCacheKey();
+  crmDataSnapshots.set(key, { ...crmDataSnapshots.get(key), ...update });
+}
+
 
 export const CrmManagementTab: React.FC = () => {
-  const [stats, setStats] = useState<CrmStats | null>(null);
-  const [salesHeads, setSalesHeads] = useState<any[]>([]);
+  // Keep the last successful CRM snapshot in memory while this route temporarily unmounts
+  // (for example, while opening and closing an order history page).
+  const [initialCrmData] = useState(readCrmDataSnapshot);
+  const [stats, setStats] = useState<CrmStats | null>(initialCrmData.stats || null);
+  const [salesHeads, setSalesHeads] = useState<any[]>(initialCrmData.salesHeads || []);
   const [teamAssignmentMessage, setTeamAssignmentMessage] = useState('');
-  const [salesReps, setSalesReps] = useState<SalesRepresentative[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [inquiries, setInquiries] = useState<EnquiryRecord[]>([]);
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
+  const [salesReps, setSalesReps] = useState<SalesRepresentative[]>(initialCrmData.salesReps || []);
+  const [customers, setCustomers] = useState<Customer[]>(initialCrmData.customers || []);
+  const [inquiries, setInquiries] = useState<EnquiryRecord[]>(initialCrmData.inquiries || []);
+  const [orders, setOrders] = useState<OrderRecord[]>(initialCrmData.orders || []);
+  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>(initialCrmData.auditLogs || []);
   const [loading, setLoading] = useState(false);
 
   // Active Sessions Monitor State
@@ -491,14 +525,19 @@ export const CrmManagementTab: React.FC = () => {
     loadAllCrmData();
   }, []);
 
+  // Cache successful in-memory state so returning to CRM never paints zeroed counts first.
+  useEffect(() => {
+    updateCrmDataSnapshot({ stats, salesHeads, salesReps, customers, inquiries, orders, auditLogs });
+  }, [stats, salesHeads, salesReps, customers, inquiries, orders, auditLogs]);
+
   useEffect(() => {
     if (subTab === 'sessions') {
       fetchActiveSessions();
     }
   }, [subTab]);
 
-  const loadAllCrmData = async () => {
-    setLoading(true);
+  const loadAllCrmData = async (showSyncIndicator = false) => {
+    if (showSyncIndicator) setLoading(true);
     try {
       const safeJson = async (res: Response) => {
         if (!res.ok) return null;
@@ -552,7 +591,7 @@ export const CrmManagementTab: React.FC = () => {
     } catch (e) {
       console.error('Failed to load CRM data:', e);
     } finally {
-      setLoading(false);
+      if (showSyncIndicator) setLoading(false);
     }
   };
 
@@ -821,7 +860,7 @@ export const CrmManagementTab: React.FC = () => {
 
         <div className="flex items-center gap-2">
           <button
-            onClick={loadAllCrmData}
+            onClick={() => loadAllCrmData(true)}
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg flex items-center gap-1 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
