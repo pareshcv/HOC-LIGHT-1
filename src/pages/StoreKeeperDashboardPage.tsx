@@ -1149,7 +1149,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         <table className="w-full text-left text-xs border-collapse min-w-[500px]">
                         <thead className="bg-slate-200/90 text-slate-950 font-black text-[10px] uppercase border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                           <tr>
-                            <th className="p-2.5 text-slate-950 font-black">Model & Product</th>
+                            <th className="p-2.5 text-slate-950 font-black">Supply Type & Order Line</th>
                             <th className="p-2.5 text-center text-slate-950 font-black">Ordered</th>
                             <th className="p-2.5 text-center text-slate-950 font-black">Ready Stock</th>
                             <th className="p-2.5 text-center text-amber-950 font-black bg-amber-200/80 border-l border-amber-300">To Issue</th>
@@ -1166,7 +1166,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                             const isSkdItem = isDirectSkd || it.itemType === 'SKD' || (it as any).supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
                             const rawSupplyTag = String(it.supplyType || it.supply_type || it.supplyPrefix || it.itemType || '');
                             const finishSkdBadge = /housing/i.test(rawSupplyTag) ? 'Housing' : isSkdItem ? 'SKD' : 'Finish';
-                            const isGenericModelTag = /^(?:custom|finish|finished|housing|skd|hoc-direct)$/i.test(modelStr) || /^custom-/i.test(modelStr);
 
                             return (
                               <tr key={it.id || idx} className={isRej ? 'bg-rose-50/60 line-through text-slate-400' : 'hover:bg-slate-50'}>
@@ -1181,13 +1180,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                                     }`}>
                                       {finishSkdBadge}
                                     </span>
-                                    {modelStr && modelStr !== finishSkdBadge && !isGenericModelTag && (
-                                      <span className={`font-mono font-bold px-1.5 py-0.5 rounded text-[10px] ${
-                                        isRej ? 'text-slate-400 line-through bg-slate-100' : 'text-slate-800 bg-slate-100 border border-slate-200'
-                                      }`}>
-                                        {modelStr}
-                                      </span>
-                                    )}
                                     <span className={`font-bold text-xs ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
                                       {formatOrderItemLine(it, { includeSupplyType: false })}
                                     </span>
