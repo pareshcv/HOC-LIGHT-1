@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -84,7 +85,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (identifier) setSearchQuery(String(identifier));
     highlightNotificationTarget(target);
   });
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('production-manager:orders', []);
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
@@ -204,7 +205,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   dispatchOrderRef.current = dispatchOrder;
 
   // Fullscreen Alert Overlay state
-  const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
+  const [activeAlerts, setActiveAlerts] = useDashboardSnapshotState<any[]>('production-manager:alerts', []);
 
   useEffect(() => {
     if (activeAlerts.length > 0) {
