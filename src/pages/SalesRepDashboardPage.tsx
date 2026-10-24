@@ -78,6 +78,7 @@ import { EnquiryReminderModal } from '../components/EnquiryReminderModal';
 import { FollowupReminderBanner } from '../components/dashboard/FollowupReminderBanner';
 import { NotificationCenter } from '../components/dashboard/NotificationCenter';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
+import { isAppNavigationState, pushAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -362,7 +363,21 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const salesRepUser = overrideSalesRep || authRepUser;
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search' | 'team' | 'company_running_orders' | 'crm'>('overview');
+  const [activeTab, setActiveTabState] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search' | 'team' | 'company_running_orders' | 'crm'>('overview');
+  const setActiveTab = (next: React.SetStateAction<typeof activeTab>) => {
+    const resolved = typeof next === 'function' ? next(activeTab) : next;
+    if (resolved !== activeTab) pushAppNavigationSnapshot({ hocSalesTab: resolved });
+    setActiveTabState(resolved);
+  };
+  useEffect(() => {
+    const restoreTab = (event: PopStateEvent) => {
+      if (isAppNavigationState(event.state) && typeof event.state.hocSalesTab === 'string') {
+        setActiveTabState(event.state.hocSalesTab as typeof activeTab);
+      }
+    };
+    window.addEventListener('popstate', restoreTab);
+    return () => window.removeEventListener('popstate', restoreTab);
+  }, []);
   useNotificationCategoryRead('SALES_REPRESENTATIVE', getNotificationCategoryForTab('SALES_REPRESENTATIVE', activeTab));
   useNotificationTargetListener(['rep-dashboard', 'sales-head-dashboard'], target => {
     const category = getNotificationCategory({ ...target, role: 'SALES_REPRESENTATIVE' });
