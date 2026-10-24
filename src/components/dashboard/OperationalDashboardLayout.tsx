@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { DynamicBrandLogo } from '../logos/DynamicBrandLogo';
 import { NotificationCenter } from './NotificationCenter';
-import { isAppNavigationState, pushAppNavigationSnapshot } from '../../utils/appNavigationHistory';
+import { isAppNavigationState, pushAppNavigationSnapshot, replaceAppNavigationSnapshot } from '../../utils/appNavigationHistory';
 
 export interface NavItem {
   id: string;
@@ -113,6 +113,10 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
   children
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  React.useEffect(() => {
+    replaceAppNavigationSnapshot({ hocDashboardTab: activeNavTab });
+  }, [activeNavTab]);
 
   const initialLetter = userName ? userName.charAt(0).toUpperCase() : 'H';
   const handleNavSelect = (tabId: string) => {

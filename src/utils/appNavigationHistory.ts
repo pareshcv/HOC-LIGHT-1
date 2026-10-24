@@ -31,6 +31,19 @@ export function isAppNavigationState(value: unknown): value is AppNavigationHist
   return Boolean(value && typeof value === 'object' && (value as AppNavigationHistoryState)[APP_NAVIGATION_KEY] === true);
 }
 
+export function getAppNavigationSnapshotValue<T extends string>(
+  key: string,
+  fallback: T,
+  allowedValues?: readonly T[]
+): T {
+  if (!isBrowser()) return fallback;
+  const state = window.history.state;
+  if (!isAppNavigationState(state)) return fallback;
+  const value = state[key];
+  if (typeof value !== 'string') return fallback;
+  return !allowedValues || allowedValues.includes(value as T) ? value as T : fallback;
+}
+
 export function getAppNavigationDepth(value: unknown = isBrowser() ? window.history.state : undefined): number {
   if (!isAppNavigationState(value)) return 0;
   const depth = Number(value.hocDepth);
@@ -77,6 +90,19 @@ export function pushAppNavigation(view: string, url: string, extra: Record<strin
     createAppNavigationState(current, view, depth, extra),
     '',
     url
+  );
+  notifyNavigationChange();
+  return depth;
+}
+
+export function replaceAppNavigationSnapshot(extra: Record<string, unknown>): number {
+  if (!isBrowser()) return 0;
+  const current = window.history.state;
+  const depth = getAppNavigationDepth(current);
+  window.history.replaceState(
+    createAppNavigationState(current, undefined, depth, extra),
+    '',
+    window.location.href
   );
   notifyNavigationChange();
   return depth;

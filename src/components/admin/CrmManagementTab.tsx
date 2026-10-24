@@ -3152,8 +3152,8 @@ export const CrmManagementTab: React.FC = () => {
       {/* Admin: Edit Order Items Modal popup */}
       {modifyingOrder && (
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-white w-full max-w-4xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto sm:my-0 overflow-hidden flex flex-col max-h-[calc(100dvh-4.5rem)] sm:max-h-[90vh]">
-            <div className="bg-slate-900 text-white p-4 flex items-center justify-between shrink-0">
+          <div className="bg-white w-full max-w-4xl rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 my-auto sm:my-0 overflow-hidden flex flex-col max-h-[calc(100dvh-4.5rem)] lg:max-h-[88vh]">
+            <div className="bg-slate-900 text-white p-3 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
                 <Briefcase className="w-5 h-5 text-amber-400" />
                 <h3 className="font-bold text-sm sm:text-base">Admin: Modify Order Items & Trigger Alert</h3>
@@ -3163,12 +3163,12 @@ export const CrmManagementTab: React.FC = () => {
               </button>
             </div>
 
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1">
+            <div className="p-3 sm:p-4 overflow-y-auto space-y-3 flex-1">
               <div className="bg-amber-50/60 border border-amber-200 p-3 rounded-xl space-y-1">
                 <label className="text-[11px] font-extrabold text-amber-950 block">Select Customer for Order #{modifyingOrder.masterOrderId || modifyingOrder.id}</label>
                 <select value={modifyingCustomerId} onChange={event => setModifyingCustomerId(event.target.value)} className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-bold text-sm text-slate-900">
                   <option value="__current__">{modifyingOrder.customerShopName || modifyingOrder.shopName || modifyingOrder.customerName || 'Keep current customer'}</option>
-                  {customers.filter(customer => customer.status !== 'inactive' || customer.id === modifyingOrder.customerId).map(customer => (
+                  {customers.filter(customer => customer.status !== 'inactive' || customer.id === modifyingOrder.customerId).sort((a, b) => String(a.shopName || a.fullName || '').localeCompare(String(b.shopName || b.fullName || ''), 'en-IN', { sensitivity: 'base' })).map(customer => (
                     <option key={customer.id} value={customer.id}>{customer.shopName || customer.fullName || 'Customer'} · {customer.city || 'City not set'} · {customer.mobile || 'No mobile'}</option>
                   ))}
                 </select>

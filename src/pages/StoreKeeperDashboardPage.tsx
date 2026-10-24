@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
+import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -86,7 +87,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const { memberUser, logout } = useCustomerAuth();
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeNavTab, setActiveNavTab] = useState<string>('new_requests');
+  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', 'new', ['order_search', 'new', 'issued', 'packing', 'dispatch', 'completed', 'all'] as const));
   useNotificationCategoryRead('STORE_KEEPER_WAREHOUSE', getNotificationCategoryForTab('STORE_KEEPER_WAREHOUSE', activeNavTab));
   useNotificationTargetListener(['store-keeper'], target => {
     const category = getNotificationCategory({ ...target, role: 'STORE_KEEPER_WAREHOUSE' });
@@ -163,7 +164,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const [syncing, setSyncing] = useState(false);
 
   // Active stage filter (default to 'new' requests)
-  const [activeStage, setActiveStage] = useState<string>('new');
+  const [activeStage, setActiveStage] = useState<string>(() => getAppNavigationSnapshotValue('hocStoreStage', 'new', ['new', 'issued', 'packing', 'dispatch', 'completed', 'all'] as const));
+  useEffect(() => { replaceAppNavigationSnapshot({ hocStoreStage: activeStage }); }, [activeStage]);
 
   // Modal 1: Material Issue Modal ([FULL FORWARD] vs [PARTIAL FORWARD])
   const [issuingOrder, setIssuingOrder] = useState<OrderRecord | null>(null);

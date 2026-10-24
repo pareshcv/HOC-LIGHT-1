@@ -3,6 +3,7 @@ import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHisto
 import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
+import { getAppNavigationSnapshotValue } from '../utils/appNavigationHistory';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
@@ -135,7 +136,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const { memberUser, logout } = useCustomerAuth();
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeNavTab, setActiveNavTab] = useState<string>(initialNavTab);
+  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['order_search', 'inquiry_pi', 'order_pi', 'stock_jv', 'billing', 'pi_revisions', 'jv_history', 'billing_history', 'delivery_dispatch', 'factory_running', 'profile_settings'] as const));
   useNotificationCategoryRead('ACCOUNTING', getNotificationCategoryForTab('ACCOUNTING', activeNavTab));
   useNotificationTargetListener(['accounting-dashboard'], target => {
     const category = getNotificationCategory({ ...target, role: 'ACCOUNTING' });

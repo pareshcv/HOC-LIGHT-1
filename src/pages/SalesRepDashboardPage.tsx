@@ -79,7 +79,7 @@ import { EnquiryReminderModal } from '../components/EnquiryReminderModal';
 import { FollowupReminderBanner } from '../components/dashboard/FollowupReminderBanner';
 import { NotificationCenter } from '../components/dashboard/NotificationCenter';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
-import { isAppNavigationState, pushAppNavigationSnapshot } from '../utils/appNavigationHistory';
+import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationSnapshot, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { PhotoUploadInput } from '../components/common/PhotoUploadInput';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -365,7 +365,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const salesRepUser = overrideSalesRep || authRepUser;
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeTab, setActiveTabState] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search' | 'team' | 'company_running_orders' | 'crm'>('overview');
+  const [activeTab, setActiveTabState] = useState<'overview' | 'inquiries' | 'customers' | 'orders' | 'profile' | 'order_search' | 'team' | 'company_running_orders' | 'crm'>(() => getAppNavigationSnapshotValue('hocSalesTab', 'overview', ['overview', 'inquiries', 'customers', 'orders', 'profile', 'order_search', 'team', 'company_running_orders', 'crm'] as const));
   const setActiveTab = (next: React.SetStateAction<typeof activeTab>) => {
     const resolved = typeof next === 'function' ? next(activeTab) : next;
     if (resolved !== activeTab) pushAppNavigationSnapshot({ hocSalesTab: resolved });
@@ -388,7 +388,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     if (identifier) setSearchQuery(String(identifier));
     highlightNotificationTarget(target);
   });
-  const [factoryOrderSubTab, setFactoryOrderSubTab] = useState<'running' | 'completed' | 'cancelled_rejected'>('running');
+  const [factoryOrderSubTab, setFactoryOrderSubTab] = useState<'running' | 'completed' | 'cancelled_rejected'>(() => getAppNavigationSnapshotValue('hocSalesOrderSubTab', 'running', ['running', 'completed', 'cancelled_rejected'] as const));
+  useEffect(() => {
+    replaceAppNavigationSnapshot({ hocSalesOrderSubTab: factoryOrderSubTab });
+  }, [factoryOrderSubTab]);
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -4486,7 +4489,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             className="bg-white rounded-3xl max-w-4xl w-full my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] overflow-hidden shadow-2xl border border-slate-300 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-slate-950 text-white p-4 px-5 flex items-center justify-between border-b border-slate-800">
+            <div className="bg-slate-950 text-white p-3 sm:px-4 flex items-center justify-between border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-amber-400" />
                 <h3 className="font-extrabold text-sm sm:text-base text-white">
@@ -4609,7 +4612,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           }}
         >
           <div 
-            className="bg-white rounded-3xl max-w-2xl w-full my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] overflow-hidden shadow-2xl border border-slate-300 flex flex-col"
+            className="bg-white rounded-3xl max-w-2xl w-full my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] lg:max-h-[88vh] overflow-hidden shadow-2xl border border-slate-300 flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
@@ -4641,7 +4644,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSaveOrderEdit} className="p-4 sm:p-5 overflow-y-auto space-y-4 flex-1 text-xs">
+            <form onSubmit={handleSaveOrderEdit} className="p-3 sm:p-4 overflow-y-auto space-y-3 flex-1 text-xs">
               {orderEditError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl font-bold flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
@@ -4653,7 +4656,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <label className="font-extrabold text-amber-950 text-xs block">Select Customer for Order #{editingOrder.masterOrderId || editingOrder.id}</label>
                 <select value={editCustomerId} onChange={event => setEditCustomerId(event.target.value)} className="w-full min-h-11 px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-sm text-slate-900">
                   <option value="__current__">{editingOrder.customerShopName || editingOrder.shopName || editingOrder.customerName || 'Keep current customer'}</option>
-                  {customers.filter(customer => customer.status !== 'inactive' || customer.id === editingOrder.customerId).map(customer => (
+                  {customers.filter(customer => customer.status !== 'inactive' || customer.id === editingOrder.customerId).sort((a, b) => String(a.shopName || a.fullName || '').localeCompare(String(b.shopName || b.fullName || ''), 'en-IN', { sensitivity: 'base' })).map(customer => (
                     <option key={customer.id} value={customer.id}>{customer.shopName || customer.fullName || 'Customer'} · {customer.city || 'City not set'} · {customer.mobile || 'No mobile'}</option>
                   ))}
                 </select>

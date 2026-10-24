@@ -5,7 +5,7 @@ import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { EnquiryRecord, OrderRecord, Product } from '../types';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
-import { isAppNavigationState, pushAppNavigationSnapshot } from '../utils/appNavigationHistory';
+import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { sortByNewestFirst } from '../utils/pipelineDateUtils';
 import { sortOrdersUniversally } from '../utils/orderSortingUtils';
@@ -58,7 +58,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
   const { products, openEnquiryModal } = useCatalogue();
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeTab, setActiveTabState] = useState<'profile' | 'inquiries' | 'orders' | 'new_order' | 'password'>('inquiries');
+  const [activeTab, setActiveTabState] = useState<'profile' | 'inquiries' | 'orders' | 'new_order' | 'password'>(() => getAppNavigationSnapshotValue('hocCustomerTab', 'inquiries', ['profile', 'inquiries', 'orders', 'new_order', 'password'] as const));
   const setActiveTab = (next: React.SetStateAction<typeof activeTab>) => {
     const resolved = typeof next === 'function' ? next(activeTab) : next;
     if (resolved !== activeTab) pushAppNavigationSnapshot({ hocCustomerTab: resolved });

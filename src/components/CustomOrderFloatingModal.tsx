@@ -253,6 +253,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       if (!isAnyUserLoggedIn) {
         openAuthModal?.('login');
       } else {
+        setSelectedCustomerId('');
         setIsOpen(true);
       }
     };
@@ -323,9 +324,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
         const custData = await custRes.json();
         if (Array.isArray(custData)) {
           setCustomerList(custData);
-          if (custData.length > 0 && !selectedCustomerId) {
-            setSelectedCustomerId(custData[0].id);
-          }
         }
       }
 
@@ -392,6 +390,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
       createDefaultRow('3', '')
     ]);
     setShowQuotedPrices(false);
+    setSelectedCustomerId('');
+    setClientType('existing');
     setUnregisteredName('');
     setUnregisteredShop('');
     setUnregisteredMobile('');
@@ -466,8 +466,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
           return false;
         }
       } else {
-        if (!selectedCustomerId && customerList.length > 0) {
-          setErrorMessage('Please select a registered customer from the list.');
+        if (!selectedCustomerId) {
+          setErrorMessage(customerList.length > 0 ? 'Please select a registered customer from the list.' : 'No customer list is available. Choose Walk-in Client or try again after loading customers.');
           return false;
         }
       }
@@ -785,6 +785,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
           <button
             onClick={() => {
               setIsCartMode(false);
+              setSelectedCustomerId('');
               setIsOpen(true);
             }}
             className="flex items-center gap-2.5 px-3.5 py-2 sm:px-4 sm:py-2.5 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-xs sm:text-sm rounded-2xl shadow-xl shadow-amber-500/25 hover:shadow-amber-500/40 hover:scale-[1.02] active:scale-98 transition-all duration-150 cursor-pointer border border-amber-300 shrink-0"
@@ -1181,11 +1182,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
                           <div className="relative w-[4.5rem] shrink-0">
                             <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500">₹</span>
                             <input
-                              type="text"
-                              inputMode="numeric"
-                              maxLength={5}
+                              type="number"
+                              inputMode="decimal"
+                              min="0"
+                              step="0.01"
                               value={row.quotedPrice || ''}
-                              onChange={(e) => handleRowChange(row.id, 'quotedPrice', e.target.value.replace(/\D/g, '').slice(0, 5))}
+                              onChange={(e) => handleRowChange(row.id, 'quotedPrice', e.target.value)}
                               placeholder="Price"
                               aria-label={`Quoted price for item ${idx + 1}`}
                               className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-5 pr-1 text-right text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-indigo-500"
