@@ -96,10 +96,9 @@ button.record-status-inactive:hover { background: #7f1d1d; }
 }
 
 html, body, #root {
-  touch-action: manipulation;
   -webkit-text-size-adjust: 100%;
   max-width: 100vw;
-  overflow-x: hidden;
+  overflow-x: clip;
   min-height: 100vh;
   background-color: #0b1220;
   color: #f8fafc;
