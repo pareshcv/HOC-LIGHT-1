@@ -75,6 +75,7 @@ const app = express();
 app.use(express.json({ limit: '150mb' }));
 app.use(express.urlencoded({ extended: true, limit: '150mb' }));
 let mysqlStartupReady = false;
+let persistenceStartup: Promise<void> | null = null;
 interface PersistenceRequestContext {
   writePromises: Promise<boolean>[];
 }
@@ -126,14 +127,24 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
 // Do not serve API reads or writes from deployment-local defaults while the
 // configured MySQL store is unavailable or has not finished hydration.
-app.use('/api', (req: Request, res: Response, next: NextFunction) => {
-  if (isMySQLConfigured() && !mysqlStartupReady && req.path !== '/admin/hostinger-db-status') {
-    res.setHeader('X-Session-Store-Unavailable', '1');
-    return res.status(503).json({
-      success: false,
-      error: 'DATABASE_NOT_READY',
-      message: 'The persistent database is not ready. Please retry after MySQL startup completes.'
-    });
+app.use('/api', async (req: Request, res: Response, next: NextFunction) => {
+  const bypassStartupWait = req.path === '/admin/hostinger-db-status' || req.path === '/health';
+  if (isMySQLConfigured() && !mysqlStartupReady && !bypassStartupWait) {
+    // Keep the first page-load API requests pending while the canonical database
+    // snapshot and session tables hydrate. This avoids transient empty dashboards
+    // and lets the HTTP service serve the app shell during a cold start.
+    if (persistenceStartup) {
+      try { await persistenceStartup; } catch {}
+    }
+    if (!mysqlStartupReady) {
+      res.setHeader('X-Session-Store-Unavailable', '1');
+      res.setHeader('Retry-After', '2');
+      return res.status(503).json({
+        success: false,
+        error: 'DATABASE_NOT_READY',
+        message: 'The persistent database is not ready. Please retry after MySQL startup completes.'
+      });
+    }
   }
   next();
 });
@@ -1710,7 +1721,12 @@ app.post('/api/admin/firestore-sync', requireAdminAuth, async (req: Request, res
 
 // Health & Real-Time Sync Status
 app.get('/api/health', (req: Request, res: Response) => {
-  res.json({ status: 'ok', time: new Date().toISOString() });
+  // This is a liveness endpoint: keep it available while persistence hydrates.
+  res.json({
+    status: 'ok',
+    databaseReady: !isMySQLConfigured() || mysqlStartupReady,
+    time: new Date().toISOString()
+  });
 });
 
 // Real-Time Database Revision Check (for instant multi-tab & multi-user live synchronization)
@@ -2839,13 +2855,6 @@ app.use(express.static(path.join(process.cwd(), 'public'), {
 // ----------------- VITE & STATIC FALLBACK ----------------- //
 
 async function start() {
-  mysqlStartupReady = await initHostingerMySQLSync();
-  if (!mysqlStartupReady && isMySQLConfigured()) {
-    console.error('[Database Startup] API endpoints will return 503 until persistent MySQL is available.');
-  }
-
-  try { await sessionRepository(); } catch { console.warn('[SessionStorage] Unavailable at startup; requests will retry without discarding browser tokens.'); }
-
   const distPath = path.join(process.cwd(), 'dist');
   const hasDist = fs.existsSync(path.join(distPath, 'index.html'));
 
@@ -2922,6 +2931,27 @@ async function start() {
       console.log(`HOC Lighting Solution server active on http://0.0.0.0:${portNum}`);
     });
   }
+
+  // Start accepting HTTP traffic before remote MySQL hydration. Hostinger's
+  // app-service health check can then reach the process immediately, and the
+  // API middleware above waits for persistence before serving data requests.
+  persistenceStartup = (async () => {
+    const databaseReady = await initHostingerMySQLSync();
+    if (!databaseReady && isMySQLConfigured()) {
+      console.error('[Database Startup] API endpoints will remain unavailable until persistent MySQL is ready.');
+    }
+
+    try {
+      await sessionRepository();
+    } catch {
+      console.warn('[SessionStorage] Unavailable at startup; requests will retry without discarding browser tokens.');
+    }
+
+    mysqlStartupReady = databaseReady;
+  })().catch((startupError) => {
+    mysqlStartupReady = false;
+    console.error('[Database Startup] Background initialization failed:', startupError);
+  });
 
   // Flush queued snapshot writes before Hostinger stops the process for a restart
   // or redeployment. The handler exits normally after the durable writes finish.
