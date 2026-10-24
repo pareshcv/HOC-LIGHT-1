@@ -176,7 +176,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
                         )}
                       </td>
                       <td className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-slate-900">
-                        {isRej ? <span className="text-slate-400 line-through">{formatQuantityUnit(ordQty, it.unit)}</span> : formatQuantityUnit(ordQty, it.unit)}
+                        {isRej ? <span className="text-slate-400 line-through">{formatQuantityUnit(ordQty, it.unit, ' ')}</span> : formatQuantityUnit(ordQty, it.unit, ' ')}
                       </td>
                       {showQuotedPrice && (
                         <td className="py-2 md:py-3.5 px-2 md:px-3 text-right font-mono font-bold md:font-black text-xs md:text-base text-indigo-900 bg-indigo-50/50">
