@@ -1,3 +1,4 @@
+import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { useCatalogue } from '../../context/CatalogueContext';
@@ -87,8 +88,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     highlightNotificationTarget(target);
   });
 
-  const loadOrders = async () => {
-    setOrdersLoading(true);
+  const loadOrders = async (isSilent = false) => {
+    if (!isSilent) setOrdersLoading(true);
     try {
       const res = await fetch('/api/orders');
       if (res.ok) {
@@ -98,7 +99,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
     } catch (e) {
       console.warn('Failed to fetch orders:', e);
     } finally {
-      setOrdersLoading(false);
+      if (!isSilent) setOrdersLoading(false);
     }
   };
 
@@ -401,14 +402,18 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   });
 
   useEffect(() => {
-    loadOrders();
+    void loadOrders();
     fetchDbStatus();
     loadSavedConfig();
-    const interval = setInterval(() => {
-      loadOrders();
+    const stopRefreshListener = onAppDataRefresh(() => { void loadOrders(true); });
+    const interval = window.setInterval(() => {
+      void loadOrders(true);
       fetchDbStatus();
     }, 20000);
-    return () => clearInterval(interval);
+    return () => {
+      stopRefreshListener();
+      window.clearInterval(interval);
+    };
   }, []);
 
   const filteredOrders = sortOrdersUniversally(
