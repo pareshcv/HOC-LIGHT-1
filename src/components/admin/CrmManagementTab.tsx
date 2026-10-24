@@ -1978,7 +1978,160 @@ export const CrmManagementTab: React.FC = () => {
             </div>
           </div>
 
-          <div className="overflow-x-auto lg:overflow-x-hidden scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-xs">
+          <div className="space-y-3 lg:hidden">
+            {filteredOrders.length === 0 ? (
+              <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm">
+                {hasActiveOrderFilters
+                  ? 'No commercial orders match your search and filter criteria.'
+                  : 'No commercial orders submitted yet.'}
+              </div>
+            ) : (
+              filteredOrders.map((ord, orderIndex) => {
+                const customerMatch = customers.find(c => (c.mobile && c.mobile === ord.customerMobile) || ((ord as any).customerId && c.id === (ord as any).customerId));
+                const orderShopName = ord.shopName || ord.customerShopName || customerMatch?.shopName;
+                const statusPresentation = getOrderStatusPresentation(ord);
+                const itemSummary = ord.items.map(i => {
+                  const isCust = Boolean(i.isCustom || i.itemType || i.modelNumber === 'Finish' || i.modelNumber === 'SKD');
+                  if (isCust) {
+                    const t = i.itemType || (i.modelNumber === 'SKD' ? 'SKD' : 'Finish');
+                    const d = (i.productName || i.description || 'Custom Item').replace(/^(?:Finish|SKD)\s*/i, '');
+                    return `[${t}] ${d} (${i.quantity} ${i.unit || 'Pcs'})${i.quotedPrice ? ` — ₹${i.quotedPrice}` : ''}`;
+                  }
+                  return `Model ${i.modelNumber} (${i.quantity} ${i.unit || 'Pcs'})`;
+                }).join(', ');
+
+                return (
+                  <article
+                    key={`mobile-${ord.id}`}
+                    className={`rounded-xl border border-slate-200 p-3 shadow-sm ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
+                  >
+                    <div className="flex min-w-0 items-start justify-between gap-2">
+                      <a
+                        href={`#order-detail/${ord.id}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          window.location.hash = `order-detail/${ord.id}`;
+                        }}
+                        className="min-w-0 break-all font-mono text-xs font-bold text-blue-700 hover:underline"
+                        title="Open full timeline, audit history and details"
+                      >
+                        #{ord.masterOrderId || ord.id}
+                      </a>
+                      <span
+                        className={`max-w-[48%] shrink-0 break-words rounded px-2 py-1 text-right text-[9px] font-bold uppercase leading-tight ${statusPresentation.className}`}
+                        title={ord.factoryStage ? `Factory stage: ${ord.factoryStage.replace(/_/g, ' ')}` : `Order status: ${ord.orderStatus}`}
+                      >
+                        {statusPresentation.label}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 min-w-0">
+                      <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Customer / Shop</div>
+                      <div className="break-words text-sm font-bold leading-snug text-slate-900 [overflow-wrap:anywhere]">
+                        {orderShopName || ord.customerName || ord.customerMobile || 'Customer Shop'}
+                      </div>
+                    </div>
+
+                    <div className="mt-2 min-w-0 border-t border-slate-200 pt-2">
+                      <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Items Summary</div>
+                      <div className="whitespace-normal break-words text-xs leading-relaxed text-slate-700 [overflow-wrap:anywhere]">
+                        {itemSummary || 'No item details'}
+                      </div>
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-200 pt-2 text-xs">
+                      <div className="min-w-0">
+                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Total Qty</div>
+                        <div className="break-words font-bold text-slate-900">{ord.totalQuantity} Units</div>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Assigned Sales Rep</div>
+                        <div className="break-words text-slate-800 [overflow-wrap:anywhere]">{ord.salesRepName || '—'}</div>
+                      </div>
+                      <div className="col-span-2 min-w-0">
+                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Date &amp; Time</div>
+                        <div className="break-words font-mono text-[11px] text-slate-600">{ord.date} {ord.time}</div>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3">
+                      {isOrderCancelled(ord) ? (
+                        <>
+                          <span className="rounded bg-rose-100 px-2 py-1 text-[9px] font-bold text-rose-800">CANCELLED — ACTIONS DISABLED</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteOrder(ord.id)}
+                            className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-300 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700"
+                            title="Permanently delete this cancelled order"
+                            aria-label={`Delete cancelled order ${ord.masterOrderId || ord.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" /> Delete
+                          </button>
+                        </>
+                      ) : isOrderLocked(ord) ? (
+                        <>
+                          <span className="rounded border border-slate-200 bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-600">Completed/Locked</span>
+                          <a
+                            href={`#order-detail/${ord.id}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              window.location.hash = `order-detail/${ord.id}`;
+                            }}
+                            className="inline-flex min-h-9 items-center justify-center gap-1 rounded border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700"
+                            title="View Details & Timeline"
+                          >
+                            <Edit className="h-3.5 w-3.5" /> Timeline
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteOrder(ord.id)}
+                            className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-200 bg-rose-50 px-3 py-1 text-xs text-rose-700"
+                            title="Admin: Delete Completed/Locked Order"
+                            aria-label={`Delete completed order ${ord.masterOrderId || ord.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" /> Delete
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditOrderItems(ord)}
+                            className="inline-flex min-h-9 items-center justify-center gap-1 rounded border border-amber-600 bg-amber-500 px-3 py-1 text-xs font-bold text-slate-950"
+                            title="Admin: Modify individual item models and quantities"
+                          >
+                            <Wrench className="h-3.5 w-3.5" /> Modify Items
+                          </button>
+                          <a
+                            href={`#order-detail/${ord.id}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              window.location.hash = `order-detail/${ord.id}`;
+                            }}
+                            className="inline-flex min-h-9 items-center justify-center gap-1 rounded border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700"
+                            title="Edit / View Details & Timeline"
+                          >
+                            <Edit className="h-3.5 w-3.5" /> Timeline
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteOrder(ord.id)}
+                            className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-200 bg-rose-50 px-3 py-1 text-xs text-rose-700"
+                            title="Delete Order"
+                            aria-label={`Delete order ${ord.masterOrderId || ord.id}`}
+                          >
+                            <Trash2 className="h-4 w-4" /> Delete
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+
+          <div className="hidden lg:block overflow-x-auto lg:overflow-x-hidden scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-xs">
             <table className="w-full table-fixed text-left text-[10px] min-w-[1420px] lg:min-w-0">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
