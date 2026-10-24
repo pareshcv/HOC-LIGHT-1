@@ -1125,7 +1125,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   {!isDirectSkd && issuingOrder.productionRequisitionNotes && (
                     <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-amber-950">
                       <strong className="inline text-[10px] uppercase tracking-wide">{issuingOrder.productionRequisitionNoteBy || getInstructionAuthor(issuingOrder, issuingOrder.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Unknown'} (Stock): </strong>
-                      <p className="mt-1 whitespace-pre-wrap break-words">{issuingOrder.productionRequisitionNotes}</p>
+                      <span className="whitespace-pre-wrap break-words">{issuingOrder.productionRequisitionNotes}</span>
                     </div>
                   )}
                   {/* Single Line Header Banner */}
