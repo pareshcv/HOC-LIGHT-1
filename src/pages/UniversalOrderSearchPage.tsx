@@ -416,7 +416,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
         </div>
 
         {/* Results List / Grid */}
-        {loading ? (
+        {loading && orders.length === 0 ? (
           <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-sm space-y-3">
             <div className="w-10 h-10 border-3 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto" />
             <p className="text-xs font-bold text-slate-500 uppercase tracking-wider">
