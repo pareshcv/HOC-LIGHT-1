@@ -9745,6 +9745,143 @@ export function createCrmRouter(
   });
 
   // ==========================================
+  // ACCOUNTING CUSTOMER DIRECTORY & MANAGEMENT
+  // ==========================================
+
+  const accountingCustomerManager = requireRoles('ACCOUNTING', 'MAIN_ADMIN', 'ADMIN');
+
+  router.get('/accounting/customer-directory', accountingCustomerManager, (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const salesHeads = (db.members || [])
+      .filter((member: any) => member.role === 'SALES_HEAD' && member.status !== 'inactive')
+      .map((member: any) => ({ id: String(member.id), name: String(member.name || member.memberId || 'Sales Head') }));
+    (db.salesReps || []).filter((rep: any) => rep.role === 'SALES_HEAD' && rep.status === 'active')
+      .forEach((rep: any) => {
+        if (!salesHeads.some((head: any) => head.id === String(rep.id))) salesHeads.push({ id: String(rep.id), name: String(rep.name || 'Sales Head') });
+      });
+    const reps = (db.salesReps || [])
+      .filter((rep: any) => rep.status === 'active' && rep.role !== 'SALES_HEAD')
+      .map((rep: any) => ({ id: String(rep.id), name: String(rep.name || ''), mobile: String(rep.mobile || ''), salesHeadId: String(rep.salesHeadId || '') }));
+    const customers = (db.customers || []).map((customer: any) => {
+      const rep = (db.salesReps || []).find((candidate: any) => candidate.id === customer.assignedSalesRepId);
+      const head = salesHeads.find((candidate: any) =>
+        candidate.id === String(customer.assignedSalesHeadId || rep?.salesHeadId || '') ||
+        candidate.id.replace(/^member-/, '') === String(customer.assignedSalesHeadId || rep?.salesHeadId || '').replace(/^member-/, '')
+      );
+      const { passwordHash: _passwordHash, plainPassword: _plainPassword, resetOtp: _resetOtp, ...safeCustomer } = customer;
+      return {
+        ...safeCustomer,
+        assignedSalesHeadId: customer.assignedSalesHeadId || head?.id || '',
+        assignedSalesHeadName: customer.assignedSalesHeadName || head?.name || ''
+      };
+    });
+    return res.json({ customers, salesHeads, salesReps: reps });
+  });
+
+  const saveAccountingCustomer = (req: Request, res: Response, isNew: boolean) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const body = req.body || {};
+    const id = String(req.params.id || '');
+    const customer = isNew ? null : (db.customers || []).find((entry: any) => entry.id === id);
+    if (!isNew && !customer) return res.status(404).json({ error: 'Customer not found.' });
+
+    const fullName = String(body.fullName ?? customer?.fullName ?? '').trim();
+    const shopName = String(body.shopName ?? customer?.shopName ?? '').trim();
+    const address = String(body.address ?? customer?.address ?? '').trim();
+    const city = String(body.city ?? customer?.city ?? '').trim();
+    const businessType = String(body.businessType ?? customer?.businessType ?? '').trim();
+    const cleanMobile = normalizeMobile(body.mobile ?? customer?.mobile ?? '');
+    const email = String(body.email ?? customer?.email ?? '').trim().toLowerCase();
+    const salesRepId = String(body.salesRepId ?? customer?.assignedSalesRepId ?? '').trim();
+    const salesHeadId = String(body.salesHeadId ?? customer?.assignedSalesHeadId ?? '').trim();
+    const salesRep = (db.salesReps || []).find((rep: any) => rep.id === salesRepId && rep.status === 'active' && rep.role !== 'SALES_HEAD');
+
+    if (!shopName || !cleanMobile || !address || !city || !businessType) {
+      return res.status(400).json({ error: 'Shop name, 10-digit mobile, address, city, business type, Sales Head, and Sales Representative are required.' });
+    }
+    if (cleanMobile.length !== 10) return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
+    if (!salesRep) return res.status(400).json({ error: 'Select an active Sales Representative.' });
+    if (salesHeadId) {
+      const salesHead = (db.members || []).find((member: any) => member.role === 'SALES_HEAD' && member.status !== 'inactive' && (member.id === salesHeadId || member.id.replace(/^member-/, '') === salesHeadId.replace(/^member-/, '')))
+        || (db.salesReps || []).find((rep: any) => rep.role === 'SALES_HEAD' && rep.status === 'active' && rep.id === salesHeadId);
+      if (!salesHead) return res.status(400).json({ error: 'Select an active Sales Head.' });
+      const linkedHeadId = String(salesRep.salesHeadId || '');
+      if (linkedHeadId && linkedHeadId.replace(/^member-/, '') !== salesHeadId.replace(/^member-/, '')) {
+        return res.status(400).json({ error: 'The selected Sales Representative does not report to the selected Sales Head.' });
+      }
+    } else if (salesRep.salesHeadId) {
+      return res.status(400).json({ error: 'Select the Sales Head assigned to this Sales Representative.' });
+    }
+    const duplicate = (db.customers || []).find((entry: any) => entry.id !== customer?.id && normalizeMobile(entry.mobile) === cleanMobile);
+    if (duplicate) return res.status(409).json({ error: `Mobile/login ID ${cleanMobile} is already used by ${duplicate.shopName}.` });
+
+    const assignedSalesHead = salesHeadId
+      ? (db.members || []).find((member: any) => member.role === 'SALES_HEAD' && (member.id === salesHeadId || member.id.replace(/^member-/, '') === salesHeadId.replace(/^member-/, '')))
+        || (db.salesReps || []).find((rep: any) => rep.role === 'SALES_HEAD' && rep.id === salesHeadId)
+      : null;
+    const password = String(body.password || '').trim();
+    const saved: any = customer || {
+      id: String(body.customId || '').trim().toUpperCase() || `CUST-${cleanMobile.slice(-4)}-${Math.floor(10 + Math.random() * 90)}`,
+      username: cleanMobile,
+      passwordHash: hashPassword(password || cleanMobile),
+      isVerified: true,
+      status: 'active',
+      createdAt: new Date().toISOString()
+    };
+    saved.fullName = fullName;
+    saved.shopName = shopName;
+    saved.mobile = cleanMobile;
+    saved.username = cleanMobile;
+    saved.email = email;
+    saved.address = address;
+    saved.area = String(body.area ?? customer?.area ?? '').trim();
+    saved.city = city;
+    saved.state = String(body.state ?? customer?.state ?? 'Gujarat').trim();
+    saved.pincode = String(body.pincode ?? customer?.pincode ?? '').trim();
+    saved.gstNumber = String(body.gstNumber ?? customer?.gstNumber ?? '').trim().toUpperCase();
+    saved.businessType = businessType;
+    saved.referenceId = salesRep.mobile;
+    saved.assignedSalesRepId = salesRep.id;
+    saved.assignedSalesRepName = salesRep.name;
+    saved.assignedSalesRepMobile = salesRep.mobile;
+    saved.assignedSalesRepWhatsApp = String(salesRep.whatsappNumber || salesRep.mobile || '');
+    saved.assignedSalesHeadId = assignedSalesHead ? String(assignedSalesHead.id) : '';
+    saved.assignedSalesHeadName = assignedSalesHead ? String(assignedSalesHead.name || 'Sales Head') : '';
+    if (password) {
+      saved.passwordHash = hashPassword(password);
+      saved.plainPassword = password;
+    }
+    if (isNew) {
+      if ((db.customers || []).some((entry: any) => entry.id === saved.id)) return res.status(409).json({ error: 'Customer ID already exists. Please try again.' });
+      db.customers.unshift(saved);
+    }
+
+    // Keep active inquiry responsibility aligned with the customer account owner.
+    // Preserve each inquiry's current stage and all historic/closed order ownership.
+    let reroutedInquiryCount = 0;
+    if (!isNew && customer?.assignedSalesRepId !== salesRep.id) {
+      const activeInquiryStages = new Set(['pending', 'contacted', 'pricing_shared', 'followup_1', 'followup_2', 'followup_3']);
+      for (const inquiry of db.enquiries || []) {
+        if (inquiry.customerId !== saved.id || !activeInquiryStages.has(String(inquiry.status || '').toLowerCase())) continue;
+        inquiry.salesRepId = salesRep.id;
+        inquiry.salesRepName = salesRep.name;
+        inquiry.referenceId = salesRep.mobile;
+        reroutedInquiryCount++;
+      }
+    }
+    const actor = (req as any).user;
+    logAudit(db, actor?.name || 'Accounting Department', 'accounting', 'ADMIN_ACTION',
+      `Accounting ${isNew ? 'created' : 'updated'} customer ${saved.shopName} (ID: ${saved.id}) assigned to ${saved.assignedSalesRepName}${saved.assignedSalesHeadName ? ` under ${saved.assignedSalesHeadName}` : ''}. Active follow-ups moved: ${reroutedInquiryCount}.`,
+      getClientIp(req));
+    saveDatabase(db);
+    const { passwordHash: _passwordHash, plainPassword: _plainPassword, ...safeCustomer } = saved;
+    return res.status(isNew ? 201 : 200).json({ success: true, customer: safeCustomer, message: `Customer ${isNew ? 'created' : 'updated'} successfully.` });
+  };
+
+  router.post('/accounting/customers', accountingCustomerManager, (req: Request, res: Response) => saveAccountingCustomer(req, res, true));
+  router.put('/accounting/customers/:id', accountingCustomerManager, (req: Request, res: Response) => saveAccountingCustomer(req, res, false));
+
+  // ==========================================
   // 9. ADMIN & SALES REP CUSTOMER CREATION & MANAGEMENT
   // ==========================================
 
