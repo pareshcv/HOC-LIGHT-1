@@ -56,25 +56,88 @@ type CrmDataSnapshot = {
   auditLogs: AuditLogRecord[];
 };
 
-const crmDataSnapshots = new Map<string, Partial<CrmDataSnapshot>>();
+const CRM_SNAPSHOT_STORAGE_PREFIX = 'hoc_crm_snapshot_v2:';
+const CRM_SNAPSHOT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+const crmDataSnapshots = new Map<string, { savedAt: number; data: Partial<CrmDataSnapshot> }>();
 
-function getCrmDataCacheKey(): string {
-  if (typeof window === 'undefined') return 'server';
+function getCrmDataCacheKey(): string | null {
+  if (typeof window === 'undefined') return null;
   try {
-    const token = localStorage.getItem('hoc_admin_token') || localStorage.getItem('hoc_member_token') || '';
-    return token ? `staff:${token}` : 'staff:anonymous';
+    const read = (key: string) => localStorage.getItem(key) || sessionStorage.getItem(key);
+    const rawUser = read('hoc_admin_user') || read('hoc_member_user');
+    if (rawUser) {
+      const user = JSON.parse(rawUser);
+      const id = user?.id || user?.memberId || user?.mobile;
+      if (id) return `${read('hoc_member_role') || user?.role || 'staff'}:${String(id)}`;
+    }
+
+    // If a legacy account has no saved profile record, key its tab snapshot by a token hash.
+    const token = read('hoc_admin_token') || read('hoc_member_token');
+    if (!token) return null;
+    let hash = 2166136261;
+    for (let index = 0; index < token.length; index++) {
+      hash ^= token.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return `token:${(hash >>> 0).toString(36)}`;
   } catch {
-    return 'staff:anonymous';
+    return null;
   }
 }
 
+function removeInlineImagePayloads(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return value.startsWith('data:image/') ? undefined : value;
+  }
+  if (Array.isArray(value)) return value.map(removeInlineImagePayloads);
+  if (value && typeof value === 'object') {
+    const cleaned: Record<string, unknown> = {};
+    Object.entries(value as Record<string, unknown>).forEach(([key, item]) => {
+      const result = removeInlineImagePayloads(item);
+      if (result !== undefined) cleaned[key] = result;
+    });
+    return cleaned;
+  }
+  return value;
+}
+
 function readCrmDataSnapshot(): Partial<CrmDataSnapshot> {
-  return crmDataSnapshots.get(getCrmDataCacheKey()) || {};
+  const key = getCrmDataCacheKey();
+  if (!key) return {};
+  const now = Date.now();
+  const inMemory = crmDataSnapshots.get(key);
+  if (inMemory && now - inMemory.savedAt <= CRM_SNAPSHOT_MAX_AGE_MS) return inMemory.data;
+
+  try {
+    const raw = sessionStorage.getItem(`${CRM_SNAPSHOT_STORAGE_PREFIX}${key}`);
+    if (!raw) return {};
+    const stored = JSON.parse(raw);
+    if (stored?.version !== 2 || !Number.isFinite(stored.savedAt) || now - stored.savedAt > CRM_SNAPSHOT_MAX_AGE_MS) return {};
+    if (!stored.data || typeof stored.data !== 'object') return {};
+    crmDataSnapshots.set(key, { savedAt: stored.savedAt, data: stored.data });
+    return stored.data;
+  } catch {
+    return {};
+  }
 }
 
 function updateCrmDataSnapshot(update: Partial<CrmDataSnapshot>) {
   const key = getCrmDataCacheKey();
-  crmDataSnapshots.set(key, { ...crmDataSnapshots.get(key), ...update });
+  if (!key) return;
+  const previous = crmDataSnapshots.get(key)?.data || readCrmDataSnapshot();
+  const data = { ...previous, ...update };
+  const savedAt = Date.now();
+  crmDataSnapshots.set(key, { savedAt, data });
+  try {
+    const cleaned = removeInlineImagePayloads(data);
+    const serialized = JSON.stringify({ version: 2, savedAt, data: cleaned });
+    // Keep the payload below common per-tab storage limits; the memory cache still works if storage is full.
+    if (serialized.length <= 1_500_000) {
+      sessionStorage.setItem(`${CRM_SNAPSHOT_STORAGE_PREFIX}${key}`, serialized);
+    }
+  } catch {
+    // Quota or privacy-mode storage errors must not interrupt CRM state updates.
+  }
 }
 
 
