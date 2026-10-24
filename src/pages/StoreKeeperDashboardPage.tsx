@@ -1903,7 +1903,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                                             ? 'text-slate-400 line-through bg-slate-100'
                                             : displayModelTag === 'SKD' || isDirectSkd
                                             ? 'bg-blue-100 text-blue-900 border border-blue-300'
-                                            : displayModelTag === 'Finish' || displayModelTag === 'Finished'
+                                            : displayModelTag === 'Finish'
                                             ? 'bg-red-100 text-red-900 border border-red-300'
                                             : 'bg-amber-100 text-amber-900 border border-amber-300'
                                         }`}>
