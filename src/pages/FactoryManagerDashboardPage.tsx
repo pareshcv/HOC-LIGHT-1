@@ -1,3 +1,4 @@
+import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
@@ -354,7 +355,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     } catch (e) {
       console.warn('Error fetching factory orders:', e);
     } finally {
-      setLoading(false);
+      if (!isBackground) setLoading(false);
     }
   };
 
@@ -362,8 +363,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     fetchOrders();
     fetchActiveAlerts();
     const alertInterval = setInterval(fetchActiveAlerts, 10000);
-    const orderInterval = setInterval(() => fetchOrders(true), 12000);
+    const stopRefreshListener = onAppDataRefresh(() => { void fetchOrders(true); });
+    const orderInterval = window.setInterval(() => { void fetchOrders(true); }, 12000);
     return () => {
+      stopRefreshListener();
       clearInterval(alertInterval);
       clearInterval(orderInterval);
     };
