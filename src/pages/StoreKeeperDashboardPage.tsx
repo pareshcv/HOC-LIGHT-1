@@ -5,6 +5,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { OrderRecord } from '../types';
 import { calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
 import { formatOrderItemLine, getAlternatingOrderCardClass, getCleanOrderInstructionEntries, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { 
   usePipelineMonthFilter, 
   isItemInSelectedMonth, 
@@ -987,8 +988,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                   {!isDirectSkd && order.productionRequisitionNotes && (
                     <div className="mt-2 rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 shadow-2xs">
-                      <strong className="block text-[10px] uppercase tracking-wide">Production line requisition — review before issuing</strong>
-                      <p className="mt-1 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                      <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Unknown'} (Stock): </strong>
+                      <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
                     </div>
                   )}
 
@@ -1123,8 +1124,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto min-h-0 flex-1 text-xs touch-pan-y">
                   {!isDirectSkd && issuingOrder.productionRequisitionNotes && (
                     <div className="rounded-xl border-2 border-amber-400 bg-amber-50 px-3 py-2.5 text-amber-950">
-                      <strong className="block text-[10px] uppercase tracking-wide">Production line request instructions</strong>
-                      <p className="mt-1 whitespace-pre-wrap break-words">{issuingOrder.productionRequisitionNotes}</p>
+                      <strong className="inline text-[10px] uppercase tracking-wide">{issuingOrder.productionRequisitionNoteBy || getInstructionAuthor(issuingOrder, issuingOrder.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Unknown'} (Stock): </strong>
+                      <span className="whitespace-pre-wrap break-words">{issuingOrder.productionRequisitionNotes}</span>
                     </div>
                   )}
                   {/* Single Line Header Banner */}
@@ -1148,7 +1149,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                         <table className="w-full text-left text-xs border-collapse min-w-[500px]">
                         <thead className="bg-slate-200/90 text-slate-950 font-black text-[10px] uppercase border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                           <tr>
-                            <th className="p-2.5 text-slate-950 font-black">Model & Product</th>
+                            <th className="p-2.5 text-slate-950 font-black">Supply Type & Order Line</th>
                             <th className="p-2.5 text-center text-slate-950 font-black">Ordered</th>
                             <th className="p-2.5 text-center text-slate-950 font-black">Ready Stock</th>
                             <th className="p-2.5 text-center text-amber-950 font-black bg-amber-200/80 border-l border-amber-300">To Issue</th>
@@ -1163,7 +1164,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                             const modelStr = (it.modelNumber || '').trim();
                             const isSkdItem = isDirectSkd || it.itemType === 'SKD' || (it as any).supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
-                            const finishSkdBadge = isSkdItem ? 'SKD' : 'Finish';
+                            const rawSupplyTag = String(it.supplyType || it.supply_type || it.supplyPrefix || it.itemType || '');
+                            const finishSkdBadge = /housing/i.test(rawSupplyTag) ? 'Housing' : isSkdItem ? 'SKD' : 'Finish';
 
                             return (
                               <tr key={it.id || idx} className={isRej ? 'bg-rose-50/60 line-through text-slate-400' : 'hover:bg-slate-50'}>
@@ -1178,13 +1180,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                                     }`}>
                                       {finishSkdBadge}
                                     </span>
-                                    {modelStr && modelStr !== finishSkdBadge && (
-                                      <span className={`font-mono font-bold px-1.5 py-0.5 rounded text-[10px] ${
-                                        isRej ? 'text-slate-400 line-through bg-slate-100' : 'text-slate-800 bg-slate-100 border border-slate-200'
-                                      }`}>
-                                        {modelStr}
-                                      </span>
-                                    )}
                                     <span className={`font-bold text-xs ${isRej ? 'text-slate-400 line-through' : 'text-slate-900'}`}>
                                       {formatOrderItemLine(it, { includeSupplyType: false })}
                                     </span>
@@ -1891,7 +1886,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
                                   const modelStr = (it.modelNumber || '').trim();
 
-                                  const displayModelTag = modelStr || (isDirectSkd ? 'SKD' : 'Finish');
+                                  const rawSupplyTag = String(it.supplyType || it.supply_type || it.supplyPrefix || it.itemType || '');
+                                  const displayModelTag = /housing/i.test(rawSupplyTag) ? 'Housing' : (isDirectSkd || /skd/i.test(rawSupplyTag) ? 'SKD' : 'Finish');
 
                                   return (
                                     <tr 
@@ -1907,7 +1903,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                                             ? 'text-slate-400 line-through bg-slate-100'
                                             : displayModelTag === 'SKD' || isDirectSkd
                                             ? 'bg-blue-100 text-blue-900 border border-blue-300'
-                                            : displayModelTag === 'Finish' || displayModelTag === 'Finished'
+                                            : displayModelTag === 'Finish'
                                             ? 'bg-red-100 text-red-900 border border-red-300'
                                             : 'bg-amber-100 text-amber-900 border border-amber-300'
                                         }`}>
@@ -1916,7 +1912,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                                       </td>
                                       <td className="p-2.5 break-words whitespace-normal">
                                         <div className={`font-bold text-slate-900 ${isRej ? 'line-through text-slate-400' : ''}`}>{formatOrderItemLine(it, { includeSupplyType: false })}</div>
-                                        {it.notes && <div className="text-[10px] text-slate-400 italic mt-0.5">Note: {it.notes}</div>}
                                       </td>
                                       <td className="p-2.5 text-right font-bold font-mono">
                                         {isRej ? (

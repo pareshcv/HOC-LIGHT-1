@@ -806,6 +806,7 @@ export interface OrderRecord {
   factoryInstructions?: string;
   instructionHistory?: InstructionHistoryEntry[];
   productionRequisitionNotes?: string;
+  productionRequisitionNoteBy?: string;
   finishedStockChangeRequest?: FinishedStockChangeRequest;
   assemblyNotes?: string;
   totalOrderedQty?: number;
@@ -984,6 +985,8 @@ export interface FinishedStockChangeRequest {
 export interface StockJvRecord {
   recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE';
   finishedStockChangeNotes?: string;
+  finishedStockChangeNoteBy?: string;
+  productionRequisitionNoteBy?: string;
   approvedPiReference?: { id: string; revisionNumber: number; piFileUrl: string; verifiedAt?: string; linePrices?: PiLinePrice[] } | null;
   id: string;
   jvNumber: string;
@@ -1048,6 +1051,7 @@ export interface MaterialRequest {
   issuedBy?: string;
   issuedAt?: string;
   productionRequisitionNotes?: string;
+  productionRequisitionNoteBy?: string;
   shortageNotes?: string;
   createdAt: string;
 }
@@ -1062,6 +1066,7 @@ export interface StockGeneralItem {
   consumedQuantity: number;
   balanceQuantity: number;
   productionRequisitionNotes?: string;
+  productionRequisitionNoteBy?: string;
   updatedAt: string;
   quantity?: number;
   status?: string;

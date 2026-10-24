@@ -1,5 +1,5 @@
 import { getApprovedPi } from '../utils/accountingProvenance';
-import { getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
+import { getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -1279,8 +1279,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             </div>
                             {order.productionRequisitionNotes && (
                               <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                                <strong className="block text-[10px] uppercase tracking-wide">Production requisition for Stock General</strong>
-                                <p className="mt-0.5 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                                <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Unknown'} (Stock): </strong>
+                                <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
                               </div>
                             )}
                           </div>
@@ -1307,7 +1307,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     return <article key={order.id} className="space-y-3 rounded-2xl border-2 border-amber-700 bg-amber-50 p-3 sm:p-4">
                       <div className="flex flex-wrap items-center gap-2"><strong>#{order.masterOrderId || order.id}</strong><span>{order.customerShopName || order.customerName}</span><span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-black uppercase">Finished Stock Conversion</span></div>
                       <p className="text-xs">Ready pieces requiring change: <strong>{request.readyStockQty} pcs</strong></p>
-                      <div className="rounded-xl border border-amber-300 bg-white p-3 text-xs text-amber-950"><strong className="mb-1 block uppercase">Production Manager instructions</strong><p className="whitespace-pre-wrap break-words">{request.notes}</p></div>
+                      <div className="rounded-xl border border-amber-300 bg-white p-3 text-xs text-amber-950"><strong className="inline uppercase">{request.requestedBy || getInstructionAuthor(order, request.notes, 'FINISHED_STOCK_CHANGE') || 'Unknown'} (Finish): </strong><span className="whitespace-pre-wrap break-words">{request.notes}</span></div>
                       <div className="space-y-1 text-xs">{(request.items || []).map((item, index) => <div key={item.id || index} className="flex justify-between gap-2"><span>{item.productName} ({item.modelNumber}{item.variant ? ' • ' + item.variant : ''})</span><strong>{item.quantity} pcs</strong></div>)}</div>
                       <button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white">Verify & Post Finished Stock JV</button>
                     </article>;
@@ -1370,8 +1370,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             </div>
                             {order.productionRequisitionNotes && (
                             <div className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                              <strong className="block text-[10px] uppercase tracking-wide">Production material instructions</strong>
-                              <p className="mt-0.5 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                              <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Unknown'} (Stock): </strong>
+                              <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
                             </div>
                           )}
                           {order.assemblyNotes && (
@@ -1658,13 +1658,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           <p className="text-xs text-slate-600">{jv.notes || 'Raw materials issued to production assembly'}</p>
                           {jv.finishedStockChangeNotes && (
                             <div className="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950">
-                              <strong className="block text-[10px] uppercase tracking-wide">Finished stock change instructions</strong>
+                              <strong className="inline text-[10px] uppercase tracking-wide">{jv.finishedStockChangeNoteBy || 'Unknown'} (Finish): </strong>
                               <span className="whitespace-pre-wrap break-words">{jv.finishedStockChangeNotes}</span>
                             </div>
                           )}
                           {jv.productionRequisitionNotes && (
                             <div className="max-w-3xl rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-950">
-                              <strong className="block text-[10px] uppercase tracking-wide">Production requisition</strong>
+                              <strong className="inline text-[10px] uppercase tracking-wide">{jv.productionRequisitionNoteBy || 'Unknown'} (Stock): </strong>
                               <span className="whitespace-pre-wrap break-words">{jv.productionRequisitionNotes}</span>
                             </div>
                           )}
@@ -3001,7 +3001,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 )}
                 {selectedJvForVoucher.productionRequisitionNotes && (
                   <div className="pt-1 border-t border-purple-200/60 text-purple-950 font-medium">
-                    <span className="block text-[10px] uppercase font-bold tracking-wide">Production requisition</span>
+                    <strong className="block text-[10px] uppercase font-bold tracking-wide">{selectedJvForVoucher.productionRequisitionNoteBy || 'Unknown'} (Stock):</strong>
                     <span className="whitespace-pre-wrap break-words">{selectedJvForVoucher.productionRequisitionNotes}</span>
                   </div>
                 )}
@@ -3465,7 +3465,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           <form onSubmit={handlePostFinishedStockChange} className="w-full max-w-xl overflow-hidden rounded-2xl border-2 border-amber-700 bg-white shadow-2xl">
             <div className="bg-amber-900 px-4 py-3 text-white"><h3 className="font-black">Finished Stock Change Verification</h3><p className="mt-1 text-xs text-amber-100">Order #{selectedFinishedStockOrder.masterOrderId || selectedFinishedStockOrder.id} • {selectedFinishedStockOrder.finishedStockChangeRequest?.readyStockQty} ready pcs</p></div>
             <div className="space-y-3 p-4">
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong className="mb-1 block text-xs uppercase">Production Manager instructions</strong><p className="whitespace-pre-wrap break-words">{selectedFinishedStockOrder.finishedStockChangeRequest?.notes}</p></div>
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong className="inline text-xs uppercase">{selectedFinishedStockOrder.finishedStockChangeRequest?.requestedBy || getInstructionAuthor(selectedFinishedStockOrder, selectedFinishedStockOrder.finishedStockChangeRequest?.notes, 'FINISHED_STOCK_CHANGE') || 'Unknown'} (Finish): </strong><span className="whitespace-pre-wrap break-words">{selectedFinishedStockOrder.finishedStockChangeRequest?.notes}</span></div>
               <label className="block text-xs font-bold text-slate-700">JV Number (optional)<input value={finishedJvNumberInput} onChange={event => setFinishedJvNumberInput(event.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono" placeholder="Auto-generate if blank" /></label>
               {finishedJvError && <p role="alert" className="rounded-lg bg-rose-50 p-2 text-xs font-bold text-rose-700">{finishedJvError}</p>}
               <div className="flex justify-end gap-2"><button type="button" onClick={() => setSelectedFinishedStockOrder(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold">Cancel</button><button type="submit" disabled={finishedJvSubmitting} className="rounded-lg bg-amber-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{finishedJvSubmitting ? 'Posting…' : 'Verify & Post JV'}</button></div>

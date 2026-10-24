@@ -12,6 +12,7 @@ import {
   sortByOldestFirst 
 } from '../utils/pipelineDateUtils';
 import { getCleanOrderInstructionEntries } from '../utils/universalOrderItemUtils';
+import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { 
   Wrench, 
   Factory, 
@@ -1073,8 +1074,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
                         {order.productionRequisitionNotes && (
                           <div className="mt-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
-                            <strong className="block text-[10px] uppercase tracking-wide">Production material requisition</strong>
-                            <p className="mt-0.5 whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</p>
+                            <strong className="inline text-[10px] uppercase tracking-wide">{order.productionRequisitionNoteBy || getInstructionAuthor(order, order.productionRequisitionNotes, 'PRODUCTION_STOCK_CHECK') || 'Unknown'} (Stock): </strong>
+                            <span className="whitespace-pre-wrap break-words">{order.productionRequisitionNotes}</span>
                           </div>
                         )}
                         {order.factoryStage === 'qc_inspection' && order.assemblyNotes && (
@@ -2232,7 +2233,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                           <thead>
                             <tr className="bg-slate-200/90 text-slate-950 font-black uppercase tracking-wider text-[10px] border-b-2 border-slate-300 sticky top-0 z-10 shadow-2xs">
                               <th className="p-2.5 w-10 text-center text-slate-950 font-black">#</th>
-                              <th className="p-2.5 min-w-[120px] text-slate-950 font-black">Model</th>
+                              <th className="p-2.5 min-w-[120px] text-slate-950 font-black">Supply Type</th>
                               <th className="p-2.5 min-w-[180px] text-slate-950 font-black">Product Description & Specs</th>
                               <th className="p-2.5 text-right min-w-[80px] text-slate-950 font-black">Ordered Qty</th>
                               <th className="p-2.5 text-right min-w-[80px] text-slate-950 font-black">Ready Stock</th>
@@ -2249,7 +2250,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                               const modelStr = (it.modelNumber || '').trim();
 
                               const isSkdItem = isDirectSkd || it.itemType === 'SKD' || (it as any).supplyMode === 'skd' || (modelStr && modelStr.toLowerCase().includes('skd'));
-                              const finishSkdBadge = isSkdItem ? 'SKD' : 'Finish';
+                              const rawSupplyTag = String(it.supplyType || it.supply_type || it.supplyPrefix || it.itemType || '');
+                              const finishSkdBadge = /housing/i.test(rawSupplyTag) ? 'Housing' : isSkdItem ? 'SKD' : 'Finish';
 
                               return (
                                 <tr
@@ -2270,16 +2272,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                                       }`}>
                                         {finishSkdBadge}
                                       </span>
-                                      {modelStr && modelStr !== finishSkdBadge && (
-                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800 border border-slate-200 inline-block">
-                                          {modelStr}
-                                        </span>
-                                      )}
                                     </div>
                                   </td>
                                   <td className="p-2.5 break-words whitespace-normal">
                                     <span className={`font-bold block ${isRej ? 'line-through text-slate-400' : 'text-slate-900'}`}>{formatOrderItemLine(it, { includeSupplyType: false })}</span>
-                                    {it.notes && <span className="text-[10px] block text-slate-400 italic mt-0.5">Note: {it.notes}</span>}
                                   </td>
                                   <td className="p-2.5 text-right font-bold font-mono">
                                     {isRej ? (

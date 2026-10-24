@@ -16,7 +16,7 @@ import { getApprovedPi, getApprovedPiLinePrice } from '../src/utils/accountingPr
 import { stockJvItems, verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { getRecordedStorekeeperName } from '../src/utils/storekeeperName';
 import { formatOrderItemLine, formatUniversalItemLine, getCleanOrderInstructionEntries, isPhoneLikeModel, isStockPlanningActiveOrder, parseToUniversalItem } from '../src/utils/universalOrderItemUtils';
-import { appendInstructionHistory, getOrderInstructionHistory } from '../src/utils/instructionHistoryUtils';
+import { appendInstructionHistory, getInstructionAuthor, getOrderInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
 export const developmentTests = [
@@ -36,6 +36,7 @@ export const developmentTests = [
     assert(!html.includes('Model Number'));
     assert(!html.includes('Product Name'));
     assert(!html.includes('Live Department Notification'));
+    assert(!html.includes('Swipe horizontally'), 'the shared editor must fit its card without horizontal scrolling');
   }},
   { name: 'order specification: legacy free-text and authorized edits stay identical at every stage without rewriting ledger facts', run: () => {
     const exact = '213 12w bk G.bk 3k';
@@ -420,6 +421,26 @@ export const developmentTests = [
       { label: 'Sales Rep Name', text: 'Keep original order instruction.' },
       { label: 'Paresh Vasoya', text: 'Check for ready stock.' }
     ], 'both distinct instructions should display their authors, while duplicate legacy aliases are collapsed');
+  }},
+  { name: 'stock instructions retain the authenticated staff member as author', run: () => {
+    const order: any = { id: 'instruction-author-test', instructionHistory: [] };
+    appendInstructionHistory(order, {
+      stage: 'PRODUCTION_STOCK_CHECK',
+      stageLabel: 'Production stock check',
+      instruction: 'Check the ready stock before issuing.',
+      createdBy: 'Paresh Vasoya',
+      createdRole: 'FACTORY_MANAGER'
+    });
+    appendInstructionHistory(order, {
+      stage: 'FINISHED_STOCK_CHANGE',
+      stageLabel: 'Finished stock change',
+      instruction: 'Change the ready stock finish to 4K.',
+      createdBy: 'Production Manager Name',
+      createdRole: 'PRODUCTION_TEAM'
+    });
+    assert.equal(getInstructionAuthor(order, 'Check the ready stock before issuing.', 'PRODUCTION_STOCK_CHECK'), 'Paresh Vasoya');
+    assert.equal(getInstructionAuthor(order, 'Change the ready stock finish to 4K.', 'FINISHED_STOCK_CHANGE'), 'Production Manager Name');
+    assert.equal(getInstructionAuthor(order, 'Missing note', 'PRODUCTION_STOCK_CHECK'), undefined);
   }},
   { name: 'order instructions are shown once even when propagated across stages or legacy fields', run: () => {
     const order: any = { id: 'instruction-dedupe-test', createdAt: '2026-10-23T10:00:00.000Z' };

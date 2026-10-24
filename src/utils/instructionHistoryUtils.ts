@@ -35,6 +35,18 @@ export function appendInstructionHistory(
   return record;
 }
 
+/** Resolve the recorded person who entered a particular stage instruction. */
+export function getInstructionAuthor(order: OrderRecord | any, instruction: unknown, stage: string): string | undefined {
+  const key = normalizeInstructionText(instruction);
+  if (!key) return undefined;
+  const stagePattern = new RegExp(stage, 'i');
+  const match = getOrderInstructionHistory(order).find(entry =>
+    normalizeInstructionText(entry.instruction) === key && stagePattern.test(String(entry.stage || ''))
+  );
+  const author = String(match?.createdBy || '').trim();
+  return author && !/^not recorded/i.test(author) ? author : undefined;
+}
+
 /** Older records keep their original instruction fields; surface them until migrated into the ledger. */
 export function getOrderInstructionHistory(order: OrderRecord | any): InstructionHistoryEntry[] {
   const ledger = Array.isArray(order?.instructionHistory)
