@@ -7371,7 +7371,8 @@ export function createCrmRouter(
         id: oldFinishedEntry?.id || `sg-finish-${Date.now()}`, masterOrderId: finishedOrderKey,
         productModel: finishedItems.map((item: any) => item.productName).join(', ') || 'Finished stock conversion',
         materialType: 'FINISHED_STOCK_CHANGE', quantity: rQty, status: 'PENDING',
-        recordType: 'FINISHED_STOCK_CHANGE', finishedStockChangeNotes: cleanFinishedChangeNotes,\n        finishedStockChangeNoteBy: String(orderAuditContext.getStore()?.actorName || updatedBy || 'Unknown').trim(),
+        recordType: 'FINISHED_STOCK_CHANGE', finishedStockChangeNotes: cleanFinishedChangeNotes,
+        finishedStockChangeNoteBy: String(orderAuditContext.getStore()?.actorName || updatedBy || 'Unknown').trim(),
         date: new Date().toLocaleDateString('en-GB'), createdAt: new Date().toISOString()
       };
       if (oldFinishedEntry) Object.assign(oldFinishedEntry, entry);
