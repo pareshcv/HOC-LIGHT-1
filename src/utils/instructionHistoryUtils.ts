@@ -13,6 +13,39 @@ export type InstructionHistoryInput = Omit<InstructionHistoryEntry, 'id' | 'crea
 const normalizeInstructionText = (value: unknown): string =>
   String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
+const SHORT_STAGE_LABELS: Record<string, string> = {
+  INQUIRY: 'Inquiry',
+  ORDER_CREATION: 'Order',
+  INQUIRY_PI: 'Inquiry PI',
+  ORDER_PI: 'Order PI',
+  FACTORY_STAGE: 'Factory',
+  FACTORY_ROUTING: 'Factory',
+  FACTORY_ACCEPTANCE: 'Factory Accept',
+  PRODUCTION_STOCK_CHECK: 'Stock',
+  FINISHED_STOCK_CHANGE: 'Finish',
+  STORE_MATERIAL_ISSUE: 'Issue',
+  MATERIAL_ACCEPTANCE: 'Material',
+  PRODUCTION_TO_QC: 'Production',
+  PRODUCTION_ACTION: 'Production',
+  QC: 'QC',
+  QC_MISMATCH: 'QC',
+  PACKING: 'Packing',
+  STOCK_JOURNAL: 'Stock JV',
+  BILLING: 'Billing',
+  DISPATCH: 'Dispatch'
+};
+
+export function getInstructionStageShortLabel(stage: unknown): string {
+  const key = String(stage || '').trim().toUpperCase();
+  return SHORT_STAGE_LABELS[key] || key.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, letter => letter.toUpperCase()) || 'Stage';
+}
+
+export function formatInstructionByline(entry: Pick<InstructionHistoryEntry, 'stage' | 'createdBy'>): string {
+  const author = String(entry.createdBy || '').trim();
+  const safeAuthor = author && !/^not recorded/i.test(author) ? author : 'Legacy record';
+  return `${safeAuthor} (${getInstructionStageShortLabel(entry.stage)})`;
+}
+
 export function appendInstructionHistory(
   target: InstructionHistoryTarget,
   input: InstructionHistoryInput
