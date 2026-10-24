@@ -8,6 +8,25 @@ export interface AppNavigationHistoryState extends Record<string, unknown> {
 
 const isBrowser = () => typeof window !== 'undefined';
 
+export function createAppNavigationState(
+  previous: unknown,
+  view: string | undefined,
+  depth: number,
+  extra: Record<string, unknown> = {}
+): AppNavigationHistoryState {
+  return {
+    ...(previous && typeof previous === 'object' ? previous as Record<string, unknown> : {}),
+    ...extra,
+    [APP_NAVIGATION_KEY]: true,
+    hocDepth: Math.max(0, Math.floor(Number(depth) || 0)),
+    ...(view ? { hocView: view } : {})
+  };
+}
+
+export function canGoBackFromAppState(value: unknown): boolean {
+  return isAppNavigationState(value) && getAppNavigationDepth(value) > 0;
+}
+
 export function isAppNavigationState(value: unknown): value is AppNavigationHistoryState {
   return Boolean(value && typeof value === 'object' && (value as AppNavigationHistoryState)[APP_NAVIGATION_KEY] === true);
 }
@@ -27,7 +46,7 @@ export function ensureAppNavigationRoot(view: string): number {
   const state = window.history.state;
   if (isAppNavigationState(state)) return getAppNavigationDepth(state);
   window.history.replaceState(
-    { ...(state && typeof state === 'object' ? state : {}), [APP_NAVIGATION_KEY]: true, hocDepth: 0, hocView: view },
+    createAppNavigationState(state, view, 0),
     '',
     window.location.href
   );
@@ -41,7 +60,7 @@ export function markCurrentAppNavigation(view: string, depth: number): number {
   if (isAppNavigationState(state)) return getAppNavigationDepth(state);
   const nextDepth = Number.isFinite(depth) && depth > 0 ? Math.floor(depth) : 1;
   window.history.replaceState(
-    { ...(state && typeof state === 'object' ? state : {}), [APP_NAVIGATION_KEY]: true, hocDepth: nextDepth, hocView: view },
+    createAppNavigationState(state, view, nextDepth),
     '',
     window.location.href
   );
@@ -54,7 +73,7 @@ export function pushAppNavigation(view: string, url: string, extra: Record<strin
   const current = window.history.state;
   const depth = getAppNavigationDepth(current) + 1;
   window.history.pushState(
-    { ...(current && typeof current === 'object' ? current : {}), ...extra, [APP_NAVIGATION_KEY]: true, hocDepth: depth, hocView: view },
+    createAppNavigationState(current, view, depth, extra),
     '',
     url
   );
@@ -67,7 +86,7 @@ export function pushAppNavigationSnapshot(extra: Record<string, unknown>): numbe
   const current = window.history.state;
   const depth = getAppNavigationDepth(current) + 1;
   window.history.pushState(
-    { ...(current && typeof current === 'object' ? current : {}), ...extra, [APP_NAVIGATION_KEY]: true, hocDepth: depth },
+    createAppNavigationState(current, undefined, depth, extra),
     '',
     window.location.href
   );
@@ -76,7 +95,7 @@ export function pushAppNavigationSnapshot(extra: Record<string, unknown>): numbe
 }
 
 export function canGoBackInApp(): boolean {
-  return getAppNavigationDepth() > 0;
+  return canGoBackFromAppState(isBrowser() ? window.history.state : undefined);
 }
 
 /** Never lets an in-app Back control leave the application when no internal entry exists. */
