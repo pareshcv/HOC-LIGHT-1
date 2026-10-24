@@ -2,6 +2,7 @@ import { getApprovedPi } from '../utils/accountingProvenance';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
+import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
@@ -144,8 +145,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     if (identifier) setSearchQuery(String(identifier));
     highlightNotificationTarget(target);
   });
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
-  const [inquiryPis, setInquiryPis] = useState<EnquiryRecord[]>([]);
+  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
+  const [inquiryPis, setInquiryPis] = useDashboardSnapshotState<EnquiryRecord[]>('accounting:inquiry-pis', []);
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [searchQuery, setSearchQuery] = useState('');
@@ -277,7 +278,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [viewingRevisionOrder, setViewingRevisionOrder] = useState<OrderRecord | null>(null);
 
   // Tab 6: Stock JV History State
-  const [jvHistoryList, setJvHistoryList] = useState<StockJvRecord[]>([]);
+  const [jvHistoryList, setJvHistoryList] = useDashboardSnapshotState<StockJvRecord[]>('accounting:stock-jv-history', []);
   const [jvHistoryLoading, setJvHistoryLoading] = useState(false);
   const [jvModelFilter, setJvModelFilter] = useState('');
   const [selectedJvForVoucher, setSelectedJvForVoucher] = useState<StockJvRecord | null>(null);

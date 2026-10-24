@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -84,7 +85,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     if (identifier) setSearchQuery(String(identifier));
     highlightNotificationTarget(target);
   });
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-manager:orders', []);
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
@@ -164,7 +165,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [routingNotes, setRoutingNotes] = useState('');
   const [routingSubmitting, setRoutingSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
-  const [assignableMembers, setAssignableMembers] = useState<Array<{id: string; name: string; role: string}>>([]);
+  const [assignableMembers, setAssignableMembers] = useDashboardSnapshotState<Array<{id: string; name: string; role: string}>>('factory-manager:assignable-members', []);
   const [assigningResponsible, setAssigningResponsible] = useState(false);
 
   const getStaffHeader = () => ({
@@ -254,7 +255,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [inspectingOrder, setInspectingOrder] = useState<OrderRecord | null>(null);
 
   // Fullscreen Alert Overlay state
-  const [activeAlerts, setActiveAlerts] = useState<any[]>([]);
+  const [activeAlerts, setActiveAlerts] = useDashboardSnapshotState<any[]>('factory-manager:alerts', []);
 
   useEffect(() => {
     if (activeAlerts.length > 0) {

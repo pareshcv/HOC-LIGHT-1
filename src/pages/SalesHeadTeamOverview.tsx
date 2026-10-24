@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { Activity, Building2, CircleDollarSign, ClipboardList, Phone, Search, ShoppingBag, Target, Users, UserCheck, X, Pencil, Save } from 'lucide-react';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderEditItemsEditor } from '../components/dashboard/OrderEditItemsEditor';
@@ -25,7 +26,7 @@ const STAGE_LABELS: Record<string, string> = {
 
 /** Team-only view embedded inside the standard Sales Rep dashboard shell. */
 export const SalesHeadTeamOverview: React.FC<{ setCurrentView?: (view: string, slug?: string) => void }> = () => {
-  const [data, setData] = useState<TeamData | null>(null);
+  const [data, setData] = useDashboardSnapshotState<TeamData | null>('sales-head:team-dashboard', null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState<TeamTab>('team');

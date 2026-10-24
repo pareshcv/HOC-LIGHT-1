@@ -1,5 +1,6 @@
 import { indianDateKey, isClosedFollowup, matchesFollowupView } from '../../utils/followupUtils';
 import React, { useState, useEffect } from 'react';
+import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { 
   Phone, 
   MapPin, 
@@ -37,21 +38,21 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
   const [successMsg, setSuccessMsg] = useState('');
 
   // Data states
-  const [calls, setCalls] = useState<any[]>([]);
-  const [visits, setVisits] = useState<any[]>([]);
-  const [prospects, setProspects] = useState<any[]>([]);
-  const [opportunities, setOpportunities] = useState<any[]>([]);
-  const [followups, setFollowups] = useState<any[]>([]);
+  const [calls, setCalls] = useDashboardSnapshotState<any[]>('sales-crm:calls', []);
+  const [visits, setVisits] = useDashboardSnapshotState<any[]>('sales-crm:visits', []);
+  const [prospects, setProspects] = useDashboardSnapshotState<any[]>('sales-crm:prospects', []);
+  const [opportunities, setOpportunities] = useDashboardSnapshotState<any[]>('sales-crm:opportunities', []);
+  const [followups, setFollowups] = useDashboardSnapshotState<any[]>('sales-crm:followups', []);
   const [followupView, setFollowupView] = useState<'all' | 'overdue' | 'today' | 'upcoming'>('all');
   const localToday = indianDateKey();
   const filteredFollowups = followups.filter(f => matchesFollowupView(f, followupView, localToday));
-  const [inactiveCustomers, setInactiveCustomers] = useState<Customer[]>([]);
+  const [inactiveCustomers, setInactiveCustomers] = useDashboardSnapshotState<Customer[]>('sales-crm:inactive-customers', []);
   const [inactiveDays, setInactiveDays] = useState(60);
-  const [customer360, setCustomer360] = useState<any[]>([]);
+  const [customer360, setCustomer360] = useDashboardSnapshotState<any[]>('sales-crm:customer-360', []);
   const [rescheduleDates, setRescheduleDates] = useState<Record<string, string>>({});
   const [targetDrafts, setTargetDrafts] = useState<Record<string, string>>({});
   const [analyticsMonth, setAnalyticsMonth] = useState(indianDateKey().slice(0, 7));
-  const [analytics, setAnalytics] = useState<any>(null);
+  const [analytics, setAnalytics] = useDashboardSnapshotState<any>('sales-crm:analytics', null);
 
   // Modals & form state
   const [showCallModal, setShowCallModal] = useState(false);

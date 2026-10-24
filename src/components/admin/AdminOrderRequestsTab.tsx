@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { OrderRecord, OrderRequestRecord, OrderApprovalRequest } from '../../types';
 import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
@@ -24,9 +25,9 @@ import {
 } from 'lucide-react';
 
 export const AdminOrderRequestsTab: React.FC = () => {
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
-  const [requests, setRequests] = useState<OrderRequestRecord[]>([]);
-  const [approvalRequests, setApprovalRequests] = useState<OrderApprovalRequest[]>([]);
+  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('admin-order-requests:orders', []);
+  const [requests, setRequests] = useDashboardSnapshotState<OrderRequestRecord[]>('admin-order-requests:requests', []);
+  const [approvalRequests, setApprovalRequests] = useDashboardSnapshotState<OrderApprovalRequest[]>('admin-order-requests:approvals', []);
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'>('PENDING');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | 'GATES' | 'MODIFICATIONS'>('ALL');
@@ -317,7 +318,7 @@ export const AdminOrderRequestsTab: React.FC = () => {
       </div>
 
       {/* Main Content Area */}
-      {loading ? (
+      {loading && orders.length === 0 && requests.length === 0 && approvalRequests.length === 0 ? (
         <div className="text-center py-16">
           <RefreshCw className="w-8 h-8 text-amber-500 animate-spin mx-auto mb-2" />
           <p className="text-xs text-slate-400">Loading Order Requests & Approval Gates...</p>
