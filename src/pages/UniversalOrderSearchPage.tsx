@@ -278,7 +278,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               <span className="hidden sm:inline">Scan QR</span>
             </button>
             <button
-              onClick={fetchAllOrders}
+              onClick={() => { void fetchAllOrders(); }}
               disabled={loading}
               className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition-all cursor-pointer"
               title="Refresh database"
