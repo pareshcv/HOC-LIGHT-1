@@ -1789,7 +1789,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       <main className="flex-1 min-w-0 min-h-0 px-1.5 py-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
         {/* Top Header Bar */}
         <div className="mb-4 flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs">
-          <h2 className="text-lg sm:text-xl font-black text-slate-900">
+          <h2 className="text-lg sm:text-xl font-black text-slate-900 lg:pl-[5.5rem]">
               {activeTab === 'overview' && 'Performance & Target Dashboard'}
             {activeTab === 'crm' && 'Sales Activity CRM Master'}
             {activeTab === 'order_search' && 'Universal Order Search'}

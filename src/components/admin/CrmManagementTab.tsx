@@ -1978,18 +1978,18 @@ export const CrmManagementTab: React.FC = () => {
             </div>
           </div>
 
-          <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-xs">
-            <table className="w-full text-left text-xs min-w-[1420px]">
+          <div className="overflow-x-auto lg:overflow-x-hidden scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-xs">
+            <table className="w-full table-fixed text-left text-[10px] min-w-[1420px] lg:min-w-0">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
-                  <th className="p-3.5 min-w-[130px]">Order ID</th>
-                  <th className="p-3.5 min-w-[320px]">Customer Shop</th>
-                  <th className="p-3.5 min-w-[360px]">Items Summary</th>
-                  <th className="p-3.5 min-w-[110px]">Total Qty</th>
-                  <th className="p-3.5 min-w-[180px]">Assigned Sales Rep</th>
-                  <th className="p-3.5 min-w-[120px]">Status</th>
-                  <th className="p-3.5 min-w-[160px]">Date & Time</th>
-                  <th className="p-3.5 min-w-[220px] text-right">Actions / Rights</th>
+                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[130px] lg:min-w-0 lg:w-[10%] whitespace-nowrap">Order ID</th>
+                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[320px] lg:min-w-0 lg:w-[12%] whitespace-nowrap">Customer Shop</th>
+                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[360px] lg:min-w-0 lg:w-[23%] whitespace-nowrap">Items Summary</th>
+                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[110px] lg:min-w-0 lg:w-[7%] whitespace-nowrap">Total Qty</th>
+                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[180px] lg:min-w-0 lg:w-[12%] whitespace-nowrap">Assigned Sales Rep</th>
+                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[120px] lg:min-w-0 lg:w-[10%] whitespace-nowrap">Status</th>
+                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[160px] lg:min-w-0 lg:w-[11%] whitespace-nowrap">Date & Time</th>
+                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[220px] lg:min-w-0 lg:w-[15%] whitespace-nowrap text-right">Actions / Rights</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -2009,7 +2009,7 @@ export const CrmManagementTab: React.FC = () => {
 
                     return (
                       <tr key={ord.id} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))} hover:bg-slate-100 transition-colors`}>
-                        <td className="p-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
+                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 font-mono font-bold text-slate-900 whitespace-nowrap">
                           <a
                             href={`#order-detail/${ord.id}`}
                             onClick={(e) => {
@@ -2023,8 +2023,8 @@ export const CrmManagementTab: React.FC = () => {
                             <ExternalLink className="w-3 h-3 text-blue-500 shrink-0" />
                           </a>
                         </td>
-                        <td className="p-3.5 min-w-[320px]">
-                          <div className="min-w-0">
+                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 min-w-[320px]">
+                          <div className="min-w-0 lg:truncate">
                             {orderShopName ? (
                               <div className="font-bold text-slate-900 text-sm whitespace-nowrap">{orderShopName}</div>
                             ) : (
@@ -2032,8 +2032,8 @@ export const CrmManagementTab: React.FC = () => {
                             )}
                           </div>
                         </td>
-                        <td className="p-3.5 min-w-[360px]">
-                          <div className="text-slate-700">
+                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 min-w-[360px]">
+                          <div className="text-slate-700 lg:block lg:max-w-full lg:truncate lg:whitespace-nowrap">
                             {ord.items.map(i => {
                               const isCust = Boolean(i.isCustom || i.itemType || i.modelNumber === 'Finish' || i.modelNumber === 'SKD');
                               if (isCust) {
@@ -2045,26 +2045,26 @@ export const CrmManagementTab: React.FC = () => {
                             }).join(', ')}
                           </div>
                         </td>
-                        <td className="p-3.5 font-bold text-slate-900 whitespace-nowrap">
+                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 font-bold text-slate-900 whitespace-nowrap">
                           {ord.totalQuantity} Units
                         </td>
-                        <td className="p-3.5 font-semibold text-slate-800 whitespace-nowrap">
+                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 font-semibold text-slate-800 whitespace-nowrap">
                           {ord.salesRepName}
                         </td>
-                        <td className="p-3.5 whitespace-nowrap">
+                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 whitespace-nowrap">
                           <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${statusPresentation.className}`}
+                            className={`px-2 py-0.5 lg:px-1 lg:text-[8px] rounded text-[10px] font-bold uppercase ${statusPresentation.className}`}
                             title={ord.factoryStage ? `Factory stage: ${ord.factoryStage.replace(/_/g, ' ')}` : `Order status: ${ord.orderStatus}`}
                           >
                             {statusPresentation.label}
                           </span>
                         </td>
-                        <td className="p-3.5 text-[11px] text-slate-500 whitespace-nowrap font-mono">
+                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 text-[11px] text-slate-500 whitespace-nowrap font-mono">
                           {ord.date} {ord.time}
                         </td>
-                        <td className="p-3.5 text-right whitespace-nowrap">
+                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 text-right whitespace-nowrap">
                           {isOrderCancelled(ord) ? (
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-2 lg:gap-1 lg:overflow-hidden">
                               <span className="cancelled-status-badge" title="Cancelled orders cannot be modified or forwarded">CANCELLED — ACTIONS DISABLED</span>
                               <button
                                 type="button"
@@ -2077,7 +2077,7 @@ export const CrmManagementTab: React.FC = () => {
                               </button>
                             </div>
                           ) : isOrderLocked(ord) ? (
-                            <div className="flex flex-nowrap items-center justify-end gap-1 overflow-x-auto text-[11px] whitespace-nowrap">
+                            <div className="flex flex-nowrap items-center justify-end gap-1 overflow-x-auto lg:overflow-visible text-[11px] whitespace-nowrap lg:gap-0.5">
                               <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200 uppercase shrink-0" title="Locked / Completed order">
                                 Completed/Locked
                               </span>
@@ -2087,7 +2087,7 @@ export const CrmManagementTab: React.FC = () => {
                                   e.preventDefault();
                                   window.location.hash = `order-detail/${ord.id}`;
                                 }}
-                                className="px-2 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+                                className="px-2 py-1 lg:px-1 lg:py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[11px] lg:text-[9px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
                                 title="View Details & Timeline"
                               >
                                 <Edit className="w-3 h-3" />
@@ -2107,7 +2107,7 @@ export const CrmManagementTab: React.FC = () => {
                               <button
                                 type="button"
                                 onClick={() => handleStartEditOrderItems(ord)}
-                                className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 rounded text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs shrink-0"
+                                className="px-2 py-1 bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600 rounded text-[11px] lg:text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shadow-2xs shrink-0"
                                 title="Admin: Modify individual item models and quantities"
                               >
                                 <Wrench className="w-3 h-3" />

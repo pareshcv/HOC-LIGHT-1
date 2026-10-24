@@ -147,7 +147,7 @@ export const AdminQuickControls: React.FC<AdminQuickControlsProps> = ({ activeTa
         {/* DESKTOP VIEW: STRICT SINGLE-ROW LAYOUT (All 7 items in 1 row) */}
         {/* ============================================================== */}
         <div className="hidden lg:flex items-center justify-between gap-3 w-full py-1">
-          <h1 className="text-base font-black tracking-tight text-white shrink-0 whitespace-nowrap">
+          <h1 className="text-base font-black tracking-tight text-white shrink-0 whitespace-nowrap lg:pl-[5.5rem]">
             Administrator Dashboard
           </h1>
 
