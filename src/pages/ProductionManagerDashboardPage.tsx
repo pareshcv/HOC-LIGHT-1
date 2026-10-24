@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
+import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -74,7 +75,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const { memberUser, logout } = useCustomerAuth();
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeNavTab, setActiveNavTab] = useState<string>('new_orders');
+  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', 'new_orders', ['order_search', 'new_orders', 'production_line', 'ready_stock', 'qc_queue', 'packing_dispatch', 'completed', 'all_orders'] as const));
   useNotificationCategoryRead('PRODUCTION_TEAM', getNotificationCategoryForTab('PRODUCTION_TEAM', activeNavTab));
   useNotificationTargetListener(['production-manager'], target => {
     const category = getNotificationCategory({ ...target, role: 'PRODUCTION_TEAM' });
@@ -138,7 +139,8 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   };
 
   // Active stage filter (default to first step 1. New / Stock Check)
-  const [activeStage, setActiveStage] = useState<string>('stock_check');
+  const [activeStage, setActiveStage] = useState<string>(() => getAppNavigationSnapshotValue('hocProductionStage', 'stock_check', ['stock_check', 'material_requested', 'material_issued', 'in_production', 'qc_inspection', 'packing', 'dispatch', 'completed', 'all'] as const));
+  useEffect(() => { replaceAppNavigationSnapshot({ hocProductionStage: activeStage }); }, [activeStage]);
 
   // Modal 1: Ready Stock Check & Manufacturing Qty Request
   const [stockCheckOrder, setStockCheckOrder] = useState<OrderRecord | null>(null);

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
+import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { playSirenAlarm } from '../utils/sirenAlarm';
 import { playIncomingChime } from '../utils/incomingChime';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -75,7 +76,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 }) => {
   const { memberUser, logout } = useCustomerAuth();
 
-  const [activeNavTab, setActiveNavTab] = useState<string>('new_orders');
+  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', 'new_orders', ['new_orders', 'running_orders', 'production_line', 'skd_line', 'completed', 'all_orders', 'order_search'] as const));
   useNotificationCategoryRead('FACTORY_MANAGER', getNotificationCategoryForTab('FACTORY_MANAGER', activeNavTab));
   useNotificationTargetListener(['factory-manager'], target => {
     const category = getNotificationCategory({ ...target, role: 'FACTORY_MANAGER' });
@@ -155,8 +156,10 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   };
 
   // Active stage filter within selected pipeline (default to first active step, not 'all')
-  const [activeProdStage, setActiveProdStage] = useState<string>('order_confirmed');
-  const [activeSkdStage, setActiveSkdStage] = useState<string>('material_skd');
+  const [activeProdStage, setActiveProdStage] = useState<string>(() => getAppNavigationSnapshotValue('hocFactoryProdStage', 'order_confirmed', ['order_confirmed', 'material_requested', 'material_issued', 'in_production', 'qc_inspection', 'packing', 'dispatch', 'completed', 'all'] as const));
+  useEffect(() => { replaceAppNavigationSnapshot({ hocFactoryProdStage: activeProdStage }); }, [activeProdStage]);
+  const [activeSkdStage, setActiveSkdStage] = useState<string>(() => getAppNavigationSnapshotValue('hocFactorySkdStage', 'material_skd', ['material_skd', 'store_issue', 'packing', 'dispatch', 'completed', 'all'] as const));
+  useEffect(() => { replaceAppNavigationSnapshot({ hocFactorySkdStage: activeSkdStage }); }, [activeSkdStage]);
   const [runningFloorFilter, setRunningFloorFilter] = useState<'ALL' | 'PRODUCTION_LINE' | 'RAW_MATERIAL'>('ALL');
 
   // Routing Modal for New Orders ([PRODUCTION LINE] vs [RAW MATERIAL/SKD LINE])

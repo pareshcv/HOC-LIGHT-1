@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { canGoBackInApp, ensureAppNavigationRoot, getAppNavigationDepth, isAppNavigationState, markCurrentAppNavigation, pushAppNavigation, pushAppNavigationSnapshot, goBackInApp } from './utils/appNavigationHistory';
+import { canGoBackInApp, ensureAppNavigationRoot, getAppNavigationDepth, getAppNavigationSnapshotValue, isAppNavigationState, markCurrentAppNavigation, pushAppNavigation, pushAppNavigationSnapshot, goBackInApp } from './utils/appNavigationHistory';
 import { AlertOctagon, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider, useCatalogue } from './context/CatalogueContext';
 import { CustomerAuthProvider, useCustomerAuth } from './context/CustomerAuthContext';
@@ -135,7 +135,7 @@ function CatalogueAppContent() {
   const [currentView, setCurrentView] = useState<string>(getInitialViewFromHash);
   const [activeProductSlug, setActiveProductSlug] = useState<string>('');
   const [activeOrderId, setActiveOrderId] = useState<string>('');
-  const [adminActiveTab, setAdminActiveTab] = useState<string>('dashboard');
+  const [adminActiveTab, setAdminActiveTab] = useState<string>(() => getAppNavigationSnapshotValue('hocAdminTab', 'dashboard', ['dashboard', 'members', 'order_requests', 'accounting_hub', 'factory_production_pipeline', 'production_manager_pipeline', 'store_keeper_pipeline', 'crm', 'order_search', 'history_cleaner', 'products', 'categories', 'enquiries', 'settings', 'lighting_simulator', 'profile_settings'] as const));
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const navigationDepthRef = useRef(0);
   const isPopstateRef = useRef(false);
