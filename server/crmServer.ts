@@ -9855,9 +9855,23 @@ export function createCrmRouter(
       if ((db.customers || []).some((entry: any) => entry.id === saved.id)) return res.status(409).json({ error: 'Customer ID already exists. Please try again.' });
       db.customers.unshift(saved);
     }
+
+    // Keep active inquiry responsibility aligned with the customer account owner.
+    // Preserve each inquiry's current stage and all historic/closed order ownership.
+    let reroutedInquiryCount = 0;
+    if (!isNew && customer?.assignedSalesRepId !== salesRep.id) {
+      const activeInquiryStages = new Set(['pending', 'contacted', 'pricing_shared', 'followup_1', 'followup_2', 'followup_3']);
+      for (const inquiry of db.enquiries || []) {
+        if (inquiry.customerId !== saved.id || !activeInquiryStages.has(String(inquiry.status || '').toLowerCase())) continue;
+        inquiry.salesRepId = salesRep.id;
+        inquiry.salesRepName = salesRep.name;
+        inquiry.referenceId = salesRep.mobile;
+        reroutedInquiryCount++;
+      }
+    }
     const actor = (req as any).user;
     logAudit(db, actor?.name || 'Accounting Department', 'accounting', 'ADMIN_ACTION',
-      `Accounting ${isNew ? 'created' : 'updated'} customer ${saved.shopName} (ID: ${saved.id}) assigned to ${saved.assignedSalesRepName}${saved.assignedSalesHeadName ? ` under ${saved.assignedSalesHeadName}` : ''}.`,
+      `Accounting ${isNew ? 'created' : 'updated'} customer ${saved.shopName} (ID: ${saved.id}) assigned to ${saved.assignedSalesRepName}${saved.assignedSalesHeadName ? ` under ${saved.assignedSalesHeadName}` : ''}. Active follow-ups moved: ${reroutedInquiryCount}.`,
       getClientIp(req));
     saveDatabase(db);
     const { passwordHash: _passwordHash, plainPassword: _plainPassword, ...safeCustomer } = saved;
