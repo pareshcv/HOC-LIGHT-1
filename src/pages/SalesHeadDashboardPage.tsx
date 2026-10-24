@@ -1,3 +1,4 @@
+import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, Bell, Building2, CircleDollarSign, ClipboardList, LogOut, Phone, RefreshCw, Search, ShoppingBag, Target, Users, User, Key, Boxes } from 'lucide-react';
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
@@ -35,8 +36,8 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
   const [savingCustomerId, setSavingCustomerId] = useState('');
   const [notice, setNotice] = useState('');
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (isSilent = false) => {
+    if (!isSilent) setLoading(true);
     setError('');
     try {
       const token = localStorage.getItem('hoc_member_token') || '';
@@ -47,11 +48,14 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
     } catch (loadError: any) {
       setError(loadError?.message || 'Unable to load Sales Head dashboard.');
     } finally {
-      setLoading(false);
+      if (!isSilent) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    void loadData();
+    return onAppDataRefresh(() => { void loadData(true); });
+  }, [loadData]);
 
   const repNames = useMemo(() => new Map((data?.salesReps || []).map(rep => [rep.id, rep.name])), [data?.salesReps]);
   const filtered = (items: any[], keys: string[]) => items.filter(item => {
