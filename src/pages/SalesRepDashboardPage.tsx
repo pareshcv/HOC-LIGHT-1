@@ -1,5 +1,6 @@
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { Customer, EnquiryRecord, OrderRecord, EnquiryStatus } from '../types';
@@ -391,9 +392,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [inquiries, setInquiries] = useState<EnquiryRecord[]>([]);
-  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', []);
+  const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
+  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('sales-dashboard:orders', []);
   const [loading, setLoading] = useState(false);
   // Month-Year Filter state (defaults dynamically to current running month, auto-updating on rollover)
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
