@@ -15,7 +15,7 @@ import {
   sortByOldestFirst,
   sortByNewestFirst 
 } from '../utils/pipelineDateUtils';
-import { formatOrderItemLine, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled, isStockPlanningActiveOrder } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getCleanOrderInstructionEntries, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled, isStockPlanningActiveOrder } from '../utils/universalOrderItemUtils';
 import { 
   FileText, 
   Receipt, 
@@ -539,7 +539,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
   );
 
-  const factoryRunningOrders = monthFilteredOrders.filter(isStockPlanningActiveOrder);
+  const factoryRunningOrders = orders.filter(order => {
+    if (isOrderCancelled(order)) return false;
+
+    const isCompleted = order.factoryStage === 'completed' || order.orderStatus === 'completed';
+    if (isCompleted) {
+      const completedAt = new Date(order.completedAt || order.updatedAt || order.createdAt || 0).getTime();
+      return Number.isFinite(completedAt) && completedAt >= Date.now() - 12 * 60 * 60 * 1000;
+    }
+
+    return isStockPlanningActiveOrder(order);
+  });
 
   // Distribution KPI Cards
   const distributionCards: DistributionCardItem[] = [
@@ -1999,35 +2009,67 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Factory Running Orders (Read-Only Reference)</h2>
-                  <p className="text-xs text-slate-500">Live active production queue across all customer orders and stages with authorized price references.</p>
+                  <p className="text-xs text-slate-500">Live running orders plus orders completed within the last 12 hours. Read-only view with complete item and instruction details.</p>
                 </div>
                 <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-xs font-bold font-mono">
-                  {factoryRunningOrders.length} Active Running Orders
+                  {factoryRunningOrders.length} Running / Recent Completed
                 </span>
               </div>
 
               {factoryRunningOrders.length === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
-                  No active factory running orders found for the selected month filter.
+                  No running orders or orders completed in the last 12 hours.
                 </div>
               ) : (
                 <div className="space-y-4">
                   {sortOrdersUniversally(factoryRunningOrders, orderSortOption)
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName) || matchesSearch(o.customerCity) || matchesSearch(o.salesRepName))
                     .map((order, idx) => {
-                      const instructionParts = [
-                        getCleanOrderInstructions(order),
-                        order.factoryInstructions, (order as any).deliveryInstructions,
-                        (order as any).partyDeliveryInstructions, (order as any).partyInstructions,
-                        order.piInstructions, (order as any).inquiryPiInstructions, (order as any).inquiryPiNotes,
-                        order.productionRequisitionNotes, order.assemblyNotes,
-                        (order as any).partyDeliveryNote, (order as any).deliveryNote,
-                        (order as any).orderInstructions, order.shareInstructions, (order as any).instructions
-                      ].flatMap(value => Array.isArray(value) ? value : [value])
-                        .map(value => String(value || '').trim())
-                        .filter((value, index, all) => value && all.indexOf(value) === index);
-                      const instr = instructionParts.join(' · ');
+                      const instructionParts: string[] = [];
+                      const seenInstructionTexts = new Set<string>();
+                      const addInstruction = (value: unknown, context = '') => {
+                        if (Array.isArray(value)) {
+                          value.forEach(entry => addInstruction(entry, context));
+                          return;
+                        }
+                        const text = String(value || '').trim();
+                        const key = text.replace(/\s+/g, ' ').toLocaleLowerCase();
+                        if (!text || seenInstructionTexts.has(key)) return;
+                        seenInstructionTexts.add(key);
+                        instructionParts.push(context ? `${context}: ${text}` : text);
+                      };
+
+                      (order.instructionHistory || []).forEach(entry => {
+                        const text = String(entry.instruction || '').trim();
+                        if (!text) return;
+                        const timestamp = entry.createdAt && Number.isFinite(new Date(entry.createdAt).getTime())
+                          ? new Date(entry.createdAt).toLocaleString()
+                          : '';
+                        const context = [entry.createdBy, entry.stageLabel || entry.stage, timestamp].filter(Boolean).join(' · ');
+                        addInstruction(text, context);
+                      });
+                      getCleanOrderInstructionEntries(order).forEach(entry =>
+                        addInstruction(entry.text, entry.label ? `Order · ${entry.label}` : 'Order')
+                      );
+                      const additionalInstructionSources: Array<[string, unknown]> = [
+                        ['Factory', order.factoryInstructions],
+                        ['Delivery', (order as any).deliveryInstructions],
+                        ['Party delivery', (order as any).partyDeliveryInstructions],
+                        ['Party', (order as any).partyInstructions],
+                        ['PI', order.piInstructions],
+                        ['Inquiry PI', (order as any).inquiryPiInstructions],
+                        ['Inquiry PI notes', (order as any).inquiryPiNotes],
+                        ['Production / stock', order.productionRequisitionNotes],
+                        ['Assembly', order.assemblyNotes],
+                        ['Party delivery', (order as any).partyDeliveryNote],
+                        ['Delivery', (order as any).deliveryNote],
+                        ['Order', (order as any).orderInstructions],
+                        ['Shared', order.shareInstructions],
+                        ['Instruction', (order as any).instructions]
+                      ];
+                      additionalInstructionSources.forEach(([label, value]) => addInstruction(value, label));
+                      const instr = instructionParts.join('\n');
                       const cardBg = getAlternatingOrderCardClass(idx);
                       return (
                         <div key={order.id || idx} className={`p-4 rounded-2xl border border-black ${cardBg} space-y-3`}>
@@ -2058,7 +2100,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                           {instr && (
                             <div className="bg-amber-50/90 border border-amber-200/80 rounded-xl p-2.5 text-xs text-amber-950 leading-relaxed font-semibold">
                               <span className="font-black text-amber-900 uppercase tracking-wide mr-1">📝 Instructions:</span>
-                              {instr}
+                              <span className="whitespace-pre-wrap break-words">{instr}</span>
                             </div>
                           )}
 
