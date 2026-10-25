@@ -1330,13 +1330,38 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <h3 className="text-sm font-black text-amber-950">Finished Stock Change JVs ({finishedStockChangePendingOrders.length} Pending)</h3>
                   {finishedStockChangePendingOrders.filter(order => matchesSearch(order.masterOrderId) || matchesSearch(order.customerShopName) || matchesSearch(order.customerName)).map(order => {
                     const request = order.finishedStockChangeRequest!;
-                    return <article key={order.id} className="space-y-3 rounded-2xl border-2 border-amber-700 bg-amber-50 p-3 sm:p-4">
-                      <div className="flex flex-wrap items-center gap-2"><strong>#{order.masterOrderId || order.id}</strong><span>{order.customerShopName || order.customerName}</span><span className="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-black uppercase">Finished Stock Conversion</span></div>
-                      <p className="text-xs">Ready pieces requiring change: <strong>{request.readyStockQty} pcs</strong></p>
-                      <div className="rounded-xl border border-amber-300 bg-white p-3 text-xs text-amber-950"><strong className="inline uppercase">{resolveStockJvInstructionAuthor({ orderId: order.id, masterOrderId: order.masterOrderId || order.id, finishedStockChangeNotes: request.notes, finishedStockChangeNoteBy: request.requestedBy } as StockJvRecord, 'FINISHED_STOCK_CHANGE')} (Finish): </strong><span className="whitespace-pre-wrap break-words">{request.notes}</span></div>
-                      <div className="space-y-1 text-xs">{(request.items || []).map((item, index) => <div key={item.id || index} className="flex justify-between gap-2"><span>{item.productName} ({item.modelNumber}{item.variant ? ' • ' + item.variant : ''})</span><strong>{item.quantity} pcs</strong></div>)}</div>
-                      <button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white">Verify & Post Finished Stock JV</button>
-                    </article>;
+                    return (
+                      <article key={order.id} className="w-full min-w-0 rounded-2xl border-2 border-black bg-white p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
+                        <div className="space-y-2 min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className={`text-xs font-bold font-mono text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>#{order.masterOrderId || order.id}</span>
+                            <span className="text-xs font-bold text-slate-900">{order.customerShopName || order.customerName}</span>
+                            <span className="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-950">Finished Stock Change</span>
+                          </div>
+                          <div className="flex flex-col gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-slate-900 sm:flex-row sm:items-center sm:justify-between">
+                            <span className="font-semibold">Ready pieces requiring change: <strong className="font-mono font-black">{request.readyStockQty} pcs</strong></span>
+                            <span className="text-[11px] font-semibold text-slate-700">{request.items?.length || 0} item{request.items?.length === 1 ? '' : 's'}</span>
+                          </div>
+                          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-900">
+                            <strong className="font-black text-slate-950">{resolveStockJvInstructionAuthor({ orderId: order.id, masterOrderId: order.masterOrderId || order.id, finishedStockChangeNotes: request.notes, finishedStockChangeNoteBy: request.requestedBy } as StockJvRecord, 'FINISHED_STOCK_CHANGE')} (Finish): </strong>
+                            <span className="whitespace-pre-wrap break-words text-slate-800">{request.notes || 'No finish-stock change note provided.'}</span>
+                          </div>
+                          {(request.items || []).length > 0 && (
+                            <div className="space-y-1">
+                              {(request.items || []).map((item, index) => (
+                                <div key={item.id || index} className="flex min-w-0 items-start justify-between gap-3 text-xs">
+                                  <span className="min-w-0 break-words text-slate-800">{item.productName} ({item.modelNumber}{item.variant ? ' • ' + item.variant : ''})</span>
+                                  <strong className="shrink-0 font-mono text-slate-950">{item.quantity} pcs</strong>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        <button type="button" onClick={() => { setSelectedFinishedStockOrder(order); setFinishedJvNumberInput(''); setFinishedJvError(''); }} className="inline-flex shrink-0 items-center justify-center self-end rounded-xl bg-amber-700 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-amber-800 lg:self-center">
+                          Verify &amp; Post Finished Stock JV
+                        </button>
+                      </article>
+                    );
                   })}
                 </section>
               )}
