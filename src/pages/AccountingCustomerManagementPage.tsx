@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Building2, Search, Plus, Pencil, X, Save, Users, UserRound, RefreshCw } from 'lucide-react';
+import { Building2, Search, Plus, Pencil, X, Save, Users, RefreshCw } from 'lucide-react';
 
 type CustomerEntry = {
   id: string;
@@ -17,10 +17,9 @@ type CustomerEntry = {
   status?: string;
   assignedSalesRepId?: string;
   assignedSalesRepName?: string;
-  assignedSalesHeadId?: string;
-  assignedSalesHeadName?: string;
+  assignedSalesRepRole?: 'SALES_HEAD' | 'SALES_REPRESENTATIVE';
 };
-type SalesPerson = { id: string; name: string; mobile?: string; salesHeadId?: string };
+type SalesPerson = { id: string; name: string; mobile?: string; role: 'SALES_HEAD' | 'SALES_REPRESENTATIVE' };
 type CustomerForm = {
   id: string;
   fullName: string;
@@ -34,14 +33,13 @@ type CustomerForm = {
   pincode: string;
   gstNumber: string;
   businessType: string;
-  salesHeadId: string;
   salesRepId: string;
   password: string;
 };
 const emptyForm: CustomerForm = {
   id: '', fullName: '', shopName: '', mobile: '', email: '', address: '', area: '',
   city: '', state: 'Gujarat', pincode: '', gstNumber: '', businessType: 'Retailer / Dealer',
-  salesHeadId: '', salesRepId: '', password: ''
+  salesRepId: '', password: ''
 };
 const businessTypes = [
   'Retailer / Dealer', 'Electrical Contractor', 'Architect / Interior Designer',
@@ -50,7 +48,6 @@ const businessTypes = [
 
 export const AccountingCustomerManagementPage: React.FC = () => {
   const [customers, setCustomers] = useState<CustomerEntry[]>([]);
-  const [salesHeads, setSalesHeads] = useState<SalesPerson[]>([]);
   const [salesReps, setSalesReps] = useState<SalesPerson[]>([]);
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
@@ -69,7 +66,6 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Could not load customer directory.');
       setCustomers(Array.isArray(payload.customers) ? payload.customers : []);
-      setSalesHeads(Array.isArray(payload.salesHeads) ? payload.salesHeads : []);
       setSalesReps(Array.isArray(payload.salesReps) ? payload.salesReps : []);
     } catch (loadError: any) {
       setError(loadError?.message || 'Could not load customer directory.');
@@ -80,25 +76,17 @@ export const AccountingCustomerManagementPage: React.FC = () => {
 
   useEffect(() => { void loadDirectory(); }, []);
 
-  const filteredReps = useMemo(() => salesReps.filter(rep =>
-    !form?.salesHeadId || !rep.salesHeadId || rep.salesHeadId.replace(/^member-/, '') === form.salesHeadId.replace(/^member-/, '')
-  ), [salesReps, form?.salesHeadId]);
-
   const visibleCustomers = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return customers.filter(customer => (showInactive || customer.status !== 'inactive') && (!normalized || [
       customer.id, customer.fullName, customer.shopName, customer.mobile, customer.city,
-      customer.gstNumber, customer.assignedSalesHeadName, customer.assignedSalesRepName
+      customer.gstNumber, customer.assignedSalesRepName
     ].some(value => String(value || '').toLowerCase().includes(normalized))));
   }, [customers, query, showInactive]);
 
   const beginAdd = () => {
     setEditingId('');
-    const salesHeadId = salesHeads[0]?.id || '';
-    const firstCompatibleRep = salesReps.find(rep =>
-      !salesHeadId || !rep.salesHeadId || rep.salesHeadId.replace(/^member-/, '') === salesHeadId.replace(/^member-/, '')
-    ) || salesReps[0];
-    setForm({ ...emptyForm, salesHeadId, salesRepId: firstCompatibleRep?.id || '' });
+    setForm({ ...emptyForm, salesRepId: salesReps[0]?.id || '' });
     setError('');
     setNotice('');
   };
@@ -110,7 +98,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       area: customer.area || '', city: customer.city || '', state: customer.state || 'Gujarat',
       pincode: customer.pincode || '', gstNumber: customer.gstNumber || '',
       businessType: customer.businessType || 'Retailer / Dealer',
-      salesHeadId: customer.assignedSalesHeadId || '', salesRepId: customer.assignedSalesRepId || '',
+      salesRepId: customer.assignedSalesRepId || '',
       password: ''
     });
     setError('');
@@ -119,10 +107,6 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   const updateField = (key: keyof CustomerForm, value: string) => {
     setForm(current => {
       if (!current) return current;
-      if (key === 'salesHeadId') {
-        const nextRep = salesReps.find(rep => rep.id === current.salesRepId && (!value || !rep.salesHeadId || rep.salesHeadId.replace(/^member-/, '') === value.replace(/^member-/, '')));
-        return { ...current, salesHeadId: value, salesRepId: nextRep?.id || '' };
-      }
       return { ...current, [key]: value };
     });
   };
@@ -142,7 +126,6 @@ export const AccountingCustomerManagementPage: React.FC = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
-          salesHeadId: form.salesHeadId,
           salesRepId: form.salesRepId
         })
       });
@@ -172,7 +155,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">Accounting Department</p>
           <h1 className="mt-1 text-xl font-black text-slate-900 sm:text-2xl">Manage Customers</h1>
-          <p className="mt-1 text-sm text-slate-500">Create customer accounts and manage Sales Head and Sales Representative assignments.</p>
+          <p className="mt-1 text-sm text-slate-500">Assign each customer to a Sales Representative or Sales Head from one list.</p>
         </div>
         <div className="flex gap-2">
           <button type="button" onClick={() => void loadDirectory()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 shadow-sm">
@@ -224,8 +207,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
               <label><span className={labelClass}>PIN code</span><input inputMode="numeric" value={form.pincode} onChange={event => updateField('pincode', event.target.value)} className={inputClass} /></label>
               <label><span className={labelClass}>GST number</span><input value={form.gstNumber} onChange={event => updateField('gstNumber', event.target.value)} className={inputClass} /></label>
               <label><span className={labelClass}>Business type *</span><select required value={form.businessType} onChange={event => updateField('businessType', event.target.value)} className={inputClass}>{businessTypes.map(type => <option key={type}>{type}</option>)}</select></label>
-              <label><span className={labelClass}>Sales Head</span><select value={form.salesHeadId} onChange={event => updateField('salesHeadId', event.target.value)} className={inputClass}><option value="">No Sales Head</option>{salesHeads.map(head => <option key={head.id} value={head.id}>{head.name}</option>)}</select></label>
-              <label><span className={labelClass}>Sales Representative *</span><select required value={form.salesRepId} onChange={event => updateField('salesRepId', event.target.value)} className={inputClass}><option value="">Select representative</option>{filteredReps.map(rep => <option key={rep.id} value={rep.id}>{rep.name}{rep.mobile ? ` · ${rep.mobile}` : ''}</option>)}</select></label>
+              <label className="sm:col-span-2"><span className={labelClass}>Sales Representative *</span><select required value={form.salesRepId} onChange={event => updateField('salesRepId', event.target.value)} className={inputClass}><option value="">Select Sales Representative</option>{salesReps.map(rep => <option key={rep.id} value={rep.id}>{rep.name} — {rep.role === 'SALES_HEAD' ? 'Sales Head' : 'Sales Representative'}{rep.mobile ? ` · ${rep.mobile}` : ''}</option>)}</select></label>
               <label className="sm:col-span-2"><span className={labelClass}>Login password {editingId ? '(leave blank to keep current)' : '(optional; defaults to mobile number)'}</span><input type="password" autoComplete="new-password" value={form.password} onChange={event => updateField('password', event.target.value)} className={inputClass} /></label>
             </div>
             <div className="mt-5 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
@@ -248,7 +230,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2"><h3 className="truncate font-black text-slate-900">{customer.shopName}</h3><span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${customer.status === 'inactive' ? 'bg-slate-100 text-slate-500' : 'bg-emerald-100 text-emerald-700'}`}>{customer.status || 'active'}</span></div>
                     <p className="mt-0.5 text-xs text-slate-500">{customer.fullName || 'Contact not added'} · {customer.mobile} · {customer.city || 'City not set'}</p>
-                    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-slate-600"><span className="inline-flex items-center gap-1"><UserRound className="h-3.5 w-3.5 text-amber-700" />{customer.assignedSalesHeadName || 'No Sales Head'}</span><span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5 text-blue-700" />{customer.assignedSalesRepName || 'No Sales Rep'}</span></p>
+                    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-slate-600"><span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5 text-blue-700" />{customer.assignedSalesRepRole === 'SALES_HEAD' ? 'Sales Head' : 'Sales Representative'}: {customer.assignedSalesRepName || 'Not assigned'}</span></p>
                     <p className="mt-1 text-[10px] font-mono text-slate-400">ID: {customer.id}{customer.gstNumber ? ` · GST: ${customer.gstNumber}` : ''}</p>
                   </div>
                 </div>

@@ -9752,30 +9752,25 @@ export function createCrmRouter(
 
   router.get('/accounting/customer-directory', accountingCustomerManager, (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const salesHeads = (db.members || [])
-      .filter((member: any) => member.role === 'SALES_HEAD' && member.status !== 'inactive')
-      .map((member: any) => ({ id: String(member.id), name: String(member.name || member.memberId || 'Sales Head') }));
-    (db.salesReps || []).filter((rep: any) => rep.role === 'SALES_HEAD' && rep.status === 'active')
-      .forEach((rep: any) => {
-        if (!salesHeads.some((head: any) => head.id === String(rep.id))) salesHeads.push({ id: String(rep.id), name: String(rep.name || 'Sales Head') });
-      });
     const reps = (db.salesReps || [])
-      .filter((rep: any) => rep.status === 'active' && rep.role !== 'SALES_HEAD')
-      .map((rep: any) => ({ id: String(rep.id), name: String(rep.name || ''), mobile: String(rep.mobile || ''), salesHeadId: String(rep.salesHeadId || '') }));
+      .map((rep: any) => ({ rep, member: findMemberForSalesRep(db, rep) }))
+      .filter(({ rep, member }: any) => rep.status === 'active' && member?.status !== 'inactive')
+      .map(({ rep, member }: any) => ({
+        id: String(rep.id),
+        name: String(member?.name || rep.name || ''),
+        mobile: String(member?.mobile || rep.mobile || ''),
+        role: member?.role === 'SALES_HEAD' || rep.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE'
+      }));
     const customers = (db.customers || []).map((customer: any) => {
       const rep = (db.salesReps || []).find((candidate: any) => candidate.id === customer.assignedSalesRepId);
-      const head = salesHeads.find((candidate: any) =>
-        candidate.id === String(customer.assignedSalesHeadId || rep?.salesHeadId || '') ||
-        candidate.id.replace(/^member-/, '') === String(customer.assignedSalesHeadId || rep?.salesHeadId || '').replace(/^member-/, '')
-      );
+      const member = rep ? findMemberForSalesRep(db, rep) : null;
       const { passwordHash: _passwordHash, plainPassword: _plainPassword, resetOtp: _resetOtp, ...safeCustomer } = customer;
       return {
         ...safeCustomer,
-        assignedSalesHeadId: customer.assignedSalesHeadId || head?.id || '',
-        assignedSalesHeadName: customer.assignedSalesHeadName || head?.name || ''
+        assignedSalesRepRole: member?.role === 'SALES_HEAD' || rep?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE'
       };
     });
-    return res.json({ customers, salesHeads, salesReps: reps });
+    return res.json({ customers, salesReps: reps });
   });
 
   const saveAccountingCustomer = (req: Request, res: Response, isNew: boolean) => {
@@ -9793,31 +9788,25 @@ export function createCrmRouter(
     const cleanMobile = normalizeMobile(body.mobile ?? customer?.mobile ?? '');
     const email = String(body.email ?? customer?.email ?? '').trim().toLowerCase();
     const salesRepId = String(body.salesRepId ?? customer?.assignedSalesRepId ?? '').trim();
-    const salesHeadId = String(body.salesHeadId ?? customer?.assignedSalesHeadId ?? '').trim();
-    const salesRep = (db.salesReps || []).find((rep: any) => rep.id === salesRepId && rep.status === 'active' && rep.role !== 'SALES_HEAD');
+    const salesRep = (db.salesReps || []).find((rep: any) => {
+      if (rep.id !== salesRepId || rep.status !== 'active') return false;
+      return findMemberForSalesRep(db, rep)?.status !== 'inactive';
+    });
+    const salesRepMember = salesRep ? findMemberForSalesRep(db, salesRep) : null;
+    const salesRepRole = salesRepMember?.role === 'SALES_HEAD' || salesRep?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE';
 
     if (!shopName || !cleanMobile || !address || !city || !businessType) {
-      return res.status(400).json({ error: 'Shop name, 10-digit mobile, address, city, business type, Sales Head, and Sales Representative are required.' });
+      return res.status(400).json({ error: 'Shop name, 10-digit mobile, address, city, business type, and Sales Representative are required.' });
     }
     if (cleanMobile.length !== 10) return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
-    if (!salesRep) return res.status(400).json({ error: 'Select an active Sales Representative.' });
-    if (salesHeadId) {
-      const salesHead = (db.members || []).find((member: any) => member.role === 'SALES_HEAD' && member.status !== 'inactive' && (member.id === salesHeadId || member.id.replace(/^member-/, '') === salesHeadId.replace(/^member-/, '')))
-        || (db.salesReps || []).find((rep: any) => rep.role === 'SALES_HEAD' && rep.status === 'active' && rep.id === salesHeadId);
-      if (!salesHead) return res.status(400).json({ error: 'Select an active Sales Head.' });
-      const linkedHeadId = String(salesRep.salesHeadId || '');
-      if (linkedHeadId && linkedHeadId.replace(/^member-/, '') !== salesHeadId.replace(/^member-/, '')) {
-        return res.status(400).json({ error: 'The selected Sales Representative does not report to the selected Sales Head.' });
-      }
-    } else if (salesRep.salesHeadId) {
-      return res.status(400).json({ error: 'Select the Sales Head assigned to this Sales Representative.' });
-    }
+    if (!salesRep) return res.status(400).json({ error: 'Select an active Sales Representative or Sales Head.' });
     const duplicate = (db.customers || []).find((entry: any) => entry.id !== customer?.id && normalizeMobile(entry.mobile) === cleanMobile);
     if (duplicate) return res.status(409).json({ error: `Mobile/login ID ${cleanMobile} is already used by ${duplicate.shopName}.` });
 
-    const assignedSalesHead = salesHeadId
-      ? (db.members || []).find((member: any) => member.role === 'SALES_HEAD' && (member.id === salesHeadId || member.id.replace(/^member-/, '') === salesHeadId.replace(/^member-/, '')))
-        || (db.salesReps || []).find((rep: any) => rep.role === 'SALES_HEAD' && rep.id === salesHeadId)
+    const reportingHeadId = salesRepRole === 'SALES_HEAD' ? '' : String(salesRep.salesHeadId || '');
+    const assignedSalesHead = reportingHeadId
+      ? (db.members || []).find((member: any) => member.role === 'SALES_HEAD' && (member.id === reportingHeadId || member.id.replace(/^member-/, '') === reportingHeadId.replace(/^member-/, '')))
+        || (db.salesReps || []).find((rep: any) => rep.id === reportingHeadId && (rep.role === 'SALES_HEAD' || findMemberForSalesRep(db, rep)?.role === 'SALES_HEAD'))
       : null;
     const password = String(body.password || '').trim();
     const saved: any = customer || {
@@ -9842,9 +9831,10 @@ export function createCrmRouter(
     saved.businessType = businessType;
     saved.referenceId = salesRep.mobile;
     saved.assignedSalesRepId = salesRep.id;
-    saved.assignedSalesRepName = salesRep.name;
-    saved.assignedSalesRepMobile = salesRep.mobile;
-    saved.assignedSalesRepWhatsApp = String(salesRep.whatsappNumber || salesRep.mobile || '');
+    saved.assignedSalesRepName = salesRepMember?.name || salesRep.name;
+    saved.assignedSalesRepRole = salesRepRole;
+    saved.assignedSalesRepMobile = salesRepMember?.mobile || salesRep.mobile;
+    saved.assignedSalesRepWhatsApp = String(salesRep.whatsappNumber || salesRepMember?.mobile || salesRep.mobile || '');
     saved.assignedSalesHeadId = assignedSalesHead ? String(assignedSalesHead.id) : '';
     saved.assignedSalesHeadName = assignedSalesHead ? String(assignedSalesHead.name || 'Sales Head') : '';
     if (password) {
