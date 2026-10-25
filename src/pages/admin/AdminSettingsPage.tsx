@@ -546,6 +546,60 @@ export const AdminSettingsPage: React.FC = () => {
     }
   };
 
+  const handleAddressSymbolUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+    setter: React.Dispatch<React.SetStateAction<string>>,
+    name: string
+  ) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    try {
+      if (!file.type.startsWith('image/')) throw new Error('Choose a PNG, JPG, or WebP image.');
+      if (file.size > 5 * 1024 * 1024) throw new Error('Symbol image must be under 5MB.');
+
+      const ratio = await new Promise<number>((resolve, reject) => {
+        const image = new Image();
+        const objectUrl = URL.createObjectURL(file);
+        image.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(image.naturalWidth / image.naturalHeight);
+        };
+        image.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('Could not read the symbol image.'));
+        };
+        image.src = objectUrl;
+      });
+      if (!Number.isFinite(ratio) || Math.abs(ratio - 1.084) > 0.02) {
+        throw new Error('Use an image with a 1.084:1 aspect ratio (recommended canvas: 496 × 458 px).');
+      }
+
+      const fileData = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the symbol image.'));
+        reader.onerror = () => reject(new Error('Could not read the symbol image.'));
+        reader.readAsDataURL(file);
+      });
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file: fileData, name })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success || !result.isPersistent || !result.url) {
+        throw new Error(result.message || result.error || 'Persistent symbol storage is unavailable.');
+      }
+      setter(result.url);
+      triggerToast('Transport symbol uploaded. Click Save All Changes to apply it to address prints.');
+    } catch (error: any) {
+      alert(error?.message || 'Symbol image upload failed.');
+    } finally {
+      input.value = '';
+    }
+  };
+
   // Helper for direct PDF brochure upload from mobile gallery, phone storage, or computer
   const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -697,7 +751,7 @@ export const AdminSettingsPage: React.FC = () => {
       <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-amber-500 hover:bg-amber-50">
         <Upload className="h-4 w-4" />
         <span>{value ? 'Replace symbol image' : 'Upload symbol image'}</span>
-        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => handleFileUpload(event, setter, uploadName)} className="hidden" />
+        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => handleAddressSymbolUpload(event, setter, uploadName)} className="hidden" />
       </label>
       <p className="mt-2 text-[10px] leading-relaxed text-slate-500">Image is scaled to the complete box without cropping. Save All Changes to apply it to address prints.</p>
     </div>
