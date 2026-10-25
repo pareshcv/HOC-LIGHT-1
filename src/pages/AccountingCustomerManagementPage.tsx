@@ -130,10 +130,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       setError('Allow pop-ups to print the selected customer address.');
       return;
     }
-    const fragileIcon = '<svg role="img" aria-label="Fragile" viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><path fill="#000" d="M33 8h54l-7 27c-3 11-10 18-20 21v35h17v8H43v-8h17V56C50 53 43 46 40 35L33 8Zm10 8 5 18c2 8 6 13 12 16V42l-5-7 7-8-4-6-6 9 5 7-3 8c-4-3-7-7-8-13l-3-16h-5Zm32 0-5 18c-2 7-5 11-10 14v-7l-4-6 5-7-3-5-7 9 5 7-3 8 5 3c8-4 13-11 16-22l5-18H75ZM35 125h50v10H35z"/><text x="60" y="148" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="900" fill="#000">FRAGILE</text></svg>';
-    const handleIcon = '<svg role="img" aria-label="Handle with care" viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><g fill="#000"><path d="M60 7 91 24 60 42 29 24 60 7Zm-31 17v34l31 18V42L29 24Zm62 0v34L60 76V42l31-18Z"/><path d="M9 80c-5-6-4-14 1-17 4-2 8 0 11 5l8 12 7 3 8 10 1 15-8 13H25L12 99 7 90c-3-5-2-9 2-10Zm102 0c5-6 4-14-1-17-4-2-8 0-11 5l-8 12-7 3-8 10-1 15 8 13h12l13-22 5-9c3-5 2-9-2-10Z"/><path d="M32 84c4-3 8-2 11 2l10 12c2 3 1 7-2 9-3 2-6 1-8-2l-9-11-5-2 3-8Zm56 0c-4-3-8-2-11 2L67 98c-2 3-1 7 2 9 3 2 6 1 8-2l9-11 5-2-3-8Z"/></g><text x="60" y="132" text-anchor="middle" font-family="Arial,sans-serif" font-size="11" font-weight="900" fill="#000">HANDLE</text><text x="60" y="147" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="900" fill="#000">WITH CARE</text></svg>';
-    const dryIcon = '<svg role="img" aria-label="Keep dry" viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><g fill="#000"><path d="M22 12c0 7-5 11-9 11s-7-4-7-8c0-5 7-13 8-16 2 3 8 9 8 13Zm37-3c0 7-5 11-9 11s-7-4-7-8c0-5 7-13 8-16 2 3 8 9 8 13Zm37 3c0 7-5 11-9 11s-7-4-7-8c0-5 7-13 8-16 2 3 8 9 8 13ZM41 20c0 6-4 9-8 9s-6-3-6-7c0-4 6-11 7-13 2 3 7 7 7 11Zm37 0c0 6-4 9-8 9s-6-3-6-7c0-4 6-11 7-13 2 3 7 7 7 11Z"/><path d="M8 66c3-22 23-37 52-37s49 15 52 37H8Zm0 0c8 0 8-6 17-6s9 6 18 6 9-6 17-6 9 6 18 6 9-6 17-6 9 6 17 6v7c-9 0-9-6-17-6s-9 6-17 6-9-6-18-6-9 6-17 6-9-6-18-6-9 6-17 6v-7Zm48 0h8v44c0 10 15 10 15 0v-5h8v5c0 21-31 21-31 0V66Z"/></g><text x="60" y="145" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="900" fill="#000">KEEP DRY</text></svg>';
-    const symbols = `<aside class="handling" aria-label="Handle with care, keep dry, fragile"><div class="handling-item">${handleIcon}</div><div class="handling-item">${dryIcon}</div><div class="handling-item">${fragileIcon}</div></aside>`;
+    const symbols = `<aside class="handling" aria-label="Handle with care, keep dry, fragile"><div class="handling-item"><img src="${window.location.origin}/images/address-labels/handle-with-care.jpg" alt="Handle with care"></div><div class="handling-item"><img src="${window.location.origin}/images/address-labels/keep-dry.jpg" alt="Keep dry"></div><div class="handling-item"><img src="${window.location.origin}/images/address-labels/fragile.jpg" alt="Fragile"></div></aside>`;
     const splitAddressIntoThree = (value: string) => {
       const source = value.trim();
       if (!source) return ['', '', ''];
@@ -163,13 +160,20 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       const titleMinSize = bodyMinSize + 3;
       const contactName = address.contactPerson.trim();
       const mobile = (address.mobile || customer.mobile || '').trim();
-      const contactLine = contactName ? `CONTACT: ${contactName}${mobile ? ` - ${mobile}` : ''}` : (mobile ? `CONTACT: ${mobile}` : '');
+      const contactLine = contactName ? `${contactName}${mobile ? ` - ${mobile}` : ''}` : mobile;
+      const contactMarkup = contactLine ? `<span class="fit-body fit-single-line" data-max-size="${bodyMaxSize}" data-min-size="${bodyMinSize}"><strong>CONTACT:</strong> ${escapeHtml(contactLine)}</span>` : '';
+      const cityStatePinMarkup = [
+        address.city ? `<strong>CITY:</strong> ${escapeHtml(address.city)}` : '',
+        address.state ? `<strong>STATE:</strong> ${escapeHtml(address.state)}` : '',
+        address.pincode ? `<strong>PIN:</strong> ${escapeHtml(address.pincode)}` : ''
+      ].filter(Boolean).join(', ');
+      const cityStatePinLine = cityStatePinMarkup ? `${cityStatePinMarkup}.` : '';
       const bodyText = (value: string) => `<span class="fit-body" data-max-size="${bodyMaxSize}" data-min-size="${bodyMinSize}">${escapeHtml(value)}</span>`;
       return `<article class="label label-${layout}"><div class="label-copy">
         <div class="recipient"><span class="to fit-body" data-max-size="${bodyMaxSize}" data-min-size="${bodyMinSize}">TO</span><h1 class="fit-title" data-max-size="${titleMaxSize}" data-min-size="${titleMinSize}"><span class="fit-title-text">${escapeHtml(address.shopName)}</span></h1></div>
         ${addressLines.map(line => `<div class="label-line">${bodyText(line)}</div>`).join('')}
-        <div class="label-line">${bodyText(`CITY: ${address.city || ''}    STATE: ${address.state || ''}    PIN: ${address.pincode || ''}`)}</div>
-        <div class="label-line">${bodyText(contactLine)}</div>
+        <div class="label-line"><span class="fit-body fit-single-line" data-max-size="${bodyMaxSize}" data-min-size="${bodyMinSize}">${cityStatePinLine}</span></div>
+        <div class="label-line">${contactMarkup}</div>
       </div>${symbols}</article>`;
     };
     const sheets = (layout: PrintLayout) => {
@@ -194,10 +198,10 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       .to{display:flex;align-items:center;justify-content:center;text-align:center;border-right:1px solid #111;padding:0 .5mm;font-weight:800}
       .recipient h1{display:flex;align-items:center;justify-content:center;text-align:center;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden;margin:0;padding:1mm;font-weight:900;color:#050505;line-height:1.02;overflow-wrap:anywhere;word-break:break-word}.fit-title-text{display:block;width:100%;min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal}
       .label-line{display:flex;align-items:center;min-width:0;min-height:0;overflow:hidden;padding:0 1.2mm;border-left:1px solid #111;border-right:1px solid #111;border-bottom:1px solid #111}
-      .to.fit-body{display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800}.fit-body{display:block;width:100%;min-width:0;min-height:0;max-height:100%;overflow:hidden;line-height:1.05;overflow-wrap:anywhere;word-break:break-word;font-weight:500}
+      .to.fit-body{display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;white-space:nowrap}.fit-body{display:block;width:100%;min-width:0;min-height:0;max-height:100%;overflow:hidden;line-height:1.05;overflow-wrap:anywhere;word-break:break-word;font-weight:500}.fit-single-line{white-space:nowrap;overflow-wrap:normal;word-break:normal}.fit-body strong{font-weight:800}
       .handling{min-width:0;min-height:0;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:1mm}
-      .handling-item{min-width:0;min-height:0;overflow:hidden;border:1px solid #111;border-radius:1mm;display:grid;place-items:center;padding:1mm;color:#17212b;background:linear-gradient(145deg,#fff,#f1f3f5)}
-      .handling-item svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;overflow:visible}.handling-item svg text{stroke:none}
+      .handling-item{min-width:0;min-height:0;overflow:hidden;display:grid;place-items:center;padding:0;background:#fff}
+      .handling-item img{display:block;width:100%;height:100%;object-fit:fill;object-position:center}
       .label-empty{border:0}
       @page labels-portrait{size:A4 portrait;margin:0}@page labels-landscape{size:A4 landscape;margin:0}
       @media screen{body{padding:12px;background:#eee}.preview-tools{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto 14px;padding:10px 14px;background:#fff;border:1px solid #d6dbe1;border-radius:10px;box-shadow:0 2px 10px #0002}.preview-tools strong{font-size:14px}.preview-tools span{color:#5d6670;font-size:12px}.preview-actions{display:flex;gap:8px}.preview-actions button{border:0;border-radius:7px;padding:9px 14px;font-weight:700;cursor:pointer}.print-now{background:#111;color:#fff}.close-preview{background:#e9edf1;color:#111}.sheet{margin:0 auto 16px;background:#fff;box-shadow:0 1px 8px #888}}
