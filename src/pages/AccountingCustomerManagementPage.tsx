@@ -24,7 +24,7 @@ type CustomerEntry = {
   deliveryAddresses?: CustomerDeliveryAddress[];
 };
 type SalesPerson = CustomerAssignmentOption;
-type PrintLayout = 'eight' | 'four';
+type PrintLayout = 'ten' | 'four' | 'six';
 type PrintableAddress = {
   shopName: string;
   contactPerson: string;
@@ -58,7 +58,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   const [printCustomerId, setPrintCustomerId] = useState('');
   const [printAddressKey, setPrintAddressKey] = useState('main');
   const [printQuantity, setPrintQuantity] = useState('1');
-  const [printLayout, setPrintLayout] = useState<PrintLayout>('eight');
+  const [printLayout, setPrintLayout] = useState<PrintLayout>('ten');
   const [bulkPrintQueue, setBulkPrintQueue] = useState<BulkPrintEntry[]>([]);
 
   const loadDirectory = async () => {
@@ -138,9 +138,10 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       const { customer, address, layout } = entry;
       const addressLines = [address.address, address.area, [address.city, address.state, address.pincode].filter(Boolean).join(' — ')].filter(Boolean);
       const nameLength = address.shopName.length;
-      const titleSize = layout === 'eight'
-        ? (nameLength <= 18 ? 32 : nameLength <= 30 ? 28 : nameLength <= 44 ? 24 : nameLength <= 58 ? 20 : 18)
-        : (nameLength <= 20 ? 46 : nameLength <= 32 ? 38 : nameLength <= 48 ? 32 : nameLength <= 64 ? 26 : 24);
+      const previousTitleSize = layout === 'four'
+        ? (nameLength <= 20 ? 46 : nameLength <= 32 ? 38 : nameLength <= 48 ? 32 : nameLength <= 64 ? 26 : 24)
+        : (nameLength <= 18 ? 32 : nameLength <= 30 ? 28 : nameLength <= 44 ? 24 : nameLength <= 58 ? 20 : 18);
+      const titleSize = Math.round(previousTitleSize * 0.7);
       return `<article class="label label-${layout}"><div class="label-copy">
         <div class="recipient"><span class="to">TO:</span><h1 style="font-size:${titleSize}px">${escapeHtml(address.shopName)}</h1></div>
         <div class="address-lines">${addressLines.map(line => `<p>${escapeHtml(line)}</p>`).join('')}</div>
@@ -148,7 +149,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       </div>${symbols}</article>`;
     };
     const sheets = (layout: PrintLayout) => {
-      const perSheet = layout === 'eight' ? 8 : 4;
+      const perSheet = layout === 'ten' ? 10 : layout === 'six' ? 6 : 4;
       const selected = copies.filter(entry => entry.layout === layout);
       const pages: string[] = [];
       for (let start = 0; start < selected.length; start += perSheet) {
@@ -160,12 +161,16 @@ export const AccountingCustomerManagementPage: React.FC = () => {
     };
     popup.document.open();
     popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Customer Address Labels</title><style>
-      *{box-sizing:border-box}html,body{margin:0;color:#111;font-family:Arial,sans-serif}.sheet{width:210mm;height:297mm;padding:7mm;display:grid;break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}
-      .sheet-eight{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:2mm}.sheet-four{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:3mm}
-      .label{min-width:0;min-height:0;border:1px solid #111;padding:3mm;display:flex;gap:2mm;align-items:stretch;overflow:hidden}.label-eight{flex-direction:row}.label-four{flex-direction:row;padding:5mm;gap:4mm}.label-copy{min-width:0;flex:1;display:flex;flex-direction:column}.recipient{display:grid;grid-template-columns:11mm minmax(0,1fr);align-items:stretch;border:1px solid #111;margin-bottom:2mm}.to{display:flex;align-items:center;justify-content:center;border-right:1px solid #111;font-weight:700;font-size:10px}.recipient h1{min-width:0;align-self:center;margin:0;padding:1mm 2mm;font-weight:800;line-height:1.03;overflow-wrap:anywhere;word-break:normal}.address-lines{min-width:0;flex:1}.address-lines p,.contact p{margin:1mm 0;font-size:10px;line-height:1.2;font-weight:500;overflow-wrap:anywhere}.label-four .address-lines p,.label-four .contact p{font-size:12px;line-height:1.25}.contact{border-top:1px solid #777;margin-top:1.5mm;padding-top:1mm}.contact strong{font-weight:800}.handling{width:17mm;flex:0 0 17mm;display:flex;flex-direction:column;justify-content:space-between;gap:1mm}.label-four .handling{width:23mm;flex-basis:23mm}.handling-item{min-height:0;flex:1;border:1px solid #111;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:.5mm;font-size:5px;line-height:1.05;font-weight:800}.label-four .handling-item{font-size:6px}.handling-item svg{width:9mm;height:9mm;max-height:55%;fill:none;stroke:#111;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.label-empty{border:0}
-      @page{size:A4 portrait;margin:0}@media screen{body{padding:12px;background:#eee}.sheet{margin:0 auto 16px;background:#fff;box-shadow:0 1px 8px #888}}@media screen and (max-width:720px){.sheet{width:100vw;height:141.4vw;padding:2.35vw}.sheet-eight,.sheet-four{gap:.7vw}.label{padding:1vw;gap:.7vw}.label-four{padding:1.7vw;gap:1.3vw}.handling{width:5.7vw;flex-basis:5.7vw}.label-four .handling{width:7.7vw;flex-basis:7.7vw}.handling-item svg{width:3vw;height:3vw}}
-      @media print{html,body{width:210mm;height:auto}.sheet{margin:0;box-shadow:none}}
-    </style></head><body>${sheets('eight')}${sheets('four')}<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
+      *{box-sizing:border-box}html,body{margin:0;color:#111;font-family:Arial,sans-serif}.sheet{display:grid;break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}
+      .sheet-ten{page:labels-portrait;width:210mm;height:297mm;padding:5mm;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:1.2mm}
+      .sheet-four{page:labels-landscape;width:297mm;height:210mm;padding:7mm;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:3mm}
+      .sheet-six{page:labels-landscape;width:297mm;height:210mm;padding:6mm;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:2mm}
+      .label{min-width:0;min-height:0;border:1px solid #111;padding:2.2mm;display:flex;gap:1.5mm;align-items:stretch}.label-ten,.label-four,.label-six{flex-direction:row}.label-four{padding:5mm;gap:4mm}.label-six{padding:3mm;gap:2mm}.label-copy{min-width:0;flex:1;display:flex;flex-direction:column}.recipient{display:grid;grid-template-columns:10mm minmax(0,1fr);align-items:stretch;border:1px solid #111;margin-bottom:1mm}.label-four .recipient{grid-template-columns:15mm minmax(0,1fr);margin-bottom:2mm}.to{display:flex;align-items:center;justify-content:center;border-right:1px solid #111;font-weight:700;font-size:10px}.recipient h1{min-width:0;align-self:center;margin:0;padding:1mm 1.5mm;font-weight:900;color:#050505;line-height:1.02;overflow-wrap:anywhere;word-break:normal}.address-lines{min-width:0;flex:1}.address-lines p,.contact p{margin:.6mm 0;font-size:20px;line-height:1.08;font-weight:500;overflow-wrap:anywhere;word-break:normal}.label-four .address-lines p,.label-four .contact p{margin:1mm 0;font-size:24px;line-height:1.12}.label-six .address-lines p,.label-six .contact p{font-size:18px;line-height:1.1}.contact{border-top:1px solid #777;margin-top:1mm;padding-top:.6mm}.label-four .contact{margin-top:2mm;padding-top:1.5mm}.contact strong{font-weight:800}.handling{width:17mm;flex:0 0 17mm;display:flex;flex-direction:column;justify-content:space-between;gap:1mm}.label-four .handling{width:24mm;flex-basis:24mm}.label-six .handling{width:18mm;flex-basis:18mm}.handling-item{min-height:0;flex:1;border:1px solid #111;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:.5mm;font-size:5px;line-height:1.05;font-weight:800}.label-four .handling-item{font-size:7px}.label-six .handling-item{font-size:5.5px}.handling-item svg{width:9mm;height:9mm;max-height:55%;fill:none;stroke:#111;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.label-empty{border:0}
+      @page labels-portrait{size:A4 portrait;margin:0}@page labels-landscape{size:A4 landscape;margin:0}
+      @media screen{body{padding:12px;background:#eee}.sheet{margin:0 auto 16px;background:#fff;box-shadow:0 1px 8px #888}}
+      @media screen and (max-width:720px){.sheet-ten{width:100vw;height:141.4vw;padding:1.7vw}.sheet-four,.sheet-six{width:141.4vw;height:100vw}.sheet-ten,.sheet-four,.sheet-six{gap:.4vw}.label{padding:.75vw;gap:.5vw}.label-four{padding:1.7vw;gap:1.3vw}.label-six{padding:1vw;gap:.7vw}.handling{width:5.7vw;flex-basis:5.7vw}.label-four .handling{width:8vw;flex-basis:8vw}.label-six .handling{width:6vw;flex-basis:6vw}.handling-item svg{width:3vw;height:3vw}}
+      @media print{html,body{margin:0;padding:0}.sheet{margin:0;box-shadow:none}}
+    </style></head><body>${sheets('ten')}${sheets('four')}${sheets('six')}<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
     popup.document.close();
     popup.focus();
   };
@@ -296,12 +301,12 @@ export const AccountingCustomerManagementPage: React.FC = () => {
               {selectedPrintAddress && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"><p className="font-black text-slate-900">To: {selectedPrintAddress.shopName}</p><p>{selectedPrintAddress.address}{selectedPrintAddress.area ? `, ${selectedPrintAddress.area}` : ''}</p><p>{[selectedPrintAddress.city, selectedPrintAddress.state, selectedPrintAddress.pincode].filter(Boolean).join(', ')}</p><p className="mt-2">{selectedPrintAddress.contactPerson || printCustomer?.fullName || printCustomer?.shopName} · {selectedPrintAddress.mobile || printCustomer?.mobile}</p></div>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div><label className={labelClass} htmlFor="address-print-quantity">Number of prints</label><input id="address-print-quantity" type="number" min="1" max="500" step="1" value={printQuantity} onChange={event => setPrintQuantity(event.target.value)} className={inputClass} /></div>
-                <div><label className={labelClass} htmlFor="address-print-layout">A4 layout</label><select id="address-print-layout" value={printLayout} onChange={event => setPrintLayout(event.target.value as PrintLayout)} className={inputClass}><option value="eight">A4 · 8 labels per page (landscape labels)</option><option value="four">A4 · 4 labels per page (portrait labels)</option></select></div>
+                <div><label className={labelClass} htmlFor="address-print-layout">A4 layout</label><select id="address-print-layout" value={printLayout} onChange={event => setPrintLayout(event.target.value as PrintLayout)} className={inputClass}><option value="ten">A4 · 10 labels per page</option><option value="four">A4 landscape · 4 labels per page</option><option value="six">A4 landscape · 6 labels per page</option></select></div>
               </div>
               {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">{error}</div>}
               <div className="rounded-xl border border-slate-200 bg-white p-3">
                 <div className="flex items-center justify-between gap-2"><p className="text-sm font-black text-slate-800">Bulk print list <span className="text-xs font-semibold text-slate-500">({bulkPrintQueue.reduce((total, entry) => total + entry.copies, 0)} labels)</span></p><button type="button" onClick={() => setBulkPrintQueue([])} disabled={!bulkPrintQueue.length} className="text-xs font-bold text-rose-700 disabled:opacity-40">Clear list</button></div>
-                {bulkPrintQueue.length > 0 && <ul className="mt-2 max-h-28 space-y-1 overflow-y-auto text-xs text-slate-600">{bulkPrintQueue.map((entry, index) => <li key={`${entry.customer.id}-${entry.address.shopName}-${index}`} className="flex items-center justify-between gap-3"><span className="min-w-0 truncate">{entry.address.shopName} · A4 {entry.layout === 'eight' ? '8-up' : '4-up'} · × {entry.copies}</span><button type="button" onClick={() => setBulkPrintQueue(queue => queue.filter((_, queueIndex) => queueIndex !== index))} aria-label={`Remove ${entry.address.shopName} from bulk list`} className="shrink-0 font-bold text-rose-700">Remove</button></li>)}</ul>}
+                {bulkPrintQueue.length > 0 && <ul className="mt-2 max-h-28 space-y-1 overflow-y-auto text-xs text-slate-600">{bulkPrintQueue.map((entry, index) => <li key={`${entry.customer.id}-${entry.address.shopName}-${index}`} className="flex items-center justify-between gap-3"><span className="min-w-0 truncate">{entry.address.shopName} · A4 {entry.layout === 'ten' ? '10-up portrait' : entry.layout === 'six' ? '6-up landscape' : '4-up landscape'} · × {entry.copies}</span><button type="button" onClick={() => setBulkPrintQueue(queue => queue.filter((_, queueIndex) => queueIndex !== index))} aria-label={`Remove ${entry.address.shopName} from bulk list`} className="shrink-0 font-bold text-rose-700">Remove</button></li>)}</ul>}
               </div>
               <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setIsPrintAddressOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600">Close</button><button type="button" disabled={!selectedPrintAddress} onClick={addSelectedAddressToBulk} className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-black text-amber-900 disabled:opacity-40">Add to bulk</button><button type="button" disabled={!bulkPrintQueue.length} onClick={printBulkAddresses} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-black text-slate-800 disabled:opacity-40"><Printer className="h-4 w-4" /> Print bulk</button><button type="button" disabled={!selectedPrintAddress} onClick={printSelectedAddress} className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-sm font-black text-slate-950 disabled:opacity-40"><Printer className="h-4 w-4" /> Print selected</button></div>
             </div>
