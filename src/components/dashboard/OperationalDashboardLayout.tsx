@@ -34,6 +34,7 @@ export interface OperationalDashboardLayoutProps {
   syncing?: boolean;
   embeddedInAdmin?: boolean;
   onScanClick?: () => void;
+  profileCardClickable?: boolean;
   children: React.ReactNode;
 }
 
@@ -110,6 +111,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
   syncing = false,
   embeddedInAdmin = false,
   onScanClick,
+  profileCardClickable = true,
   children
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -205,12 +207,13 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
           {/* User Mini Profile Card */}
           <button
             type="button"
-            onClick={() => {
+            onClick={profileCardClickable ? () => {
               handleNavSelect('profile_settings');
               setMobileMenuOpen(false);
-            }}
-            aria-label={`Open profile and password settings for ${userName}`}
-            className="w-full text-left bg-slate-900/90 p-3 rounded-xl border border-slate-800 hover:border-amber-500/70 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 flex items-center gap-3 transition-colors"
+            } : undefined}
+            disabled={!profileCardClickable}
+            aria-label={profileCardClickable ? `Open profile and password settings for ${userName}` : undefined}
+            className={`w-full text-left bg-slate-900/90 p-3 rounded-xl border border-slate-800 ${profileCardClickable ? 'hover:border-amber-500/70 hover:bg-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400' : 'cursor-default'} flex items-center gap-3 transition-colors`}
           >
             <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 font-black text-sm shrink-0">
               {initialLetter}
