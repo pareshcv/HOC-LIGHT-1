@@ -141,7 +141,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       let parts = commaParts;
       if (parts.length < 3) parts = source.match(/\S+/g) || [];
       if (parts.length < 3) return [...parts, ...Array(3 - parts.length).fill('')];
-      let bestLines = [parts[0], parts[1], parts.slice(2).join(' ')];
+      let bestLines = [parts[0] || '', parts[1] || '', parts.slice(2).join(' ')];
       let bestScore = Number.POSITIVE_INFINITY;
       for (let firstBreak = 1; firstBreak <= parts.length - 2; firstBreak += 1) {
         for (let secondBreak = firstBreak + 1; secondBreak <= parts.length - 1; secondBreak += 1) {
@@ -163,7 +163,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       const titleMinSize = bodyMinSize + 3;
       const contactName = address.contactPerson.trim();
       const mobile = (address.mobile || customer.mobile || '').trim();
-      const contactLine = `CONTACT: ${contactName}${contactName && mobile ? ' - ' : ''}${mobile}`;
+      const contactLine = contactName ? `CONTACT: ${contactName}${mobile ? ` - ${mobile}` : ''}` : '';
       const bodyText = (value: string) => `<span class="fit-body" data-max-size="${bodyMaxSize}" data-min-size="${bodyMinSize}">${escapeHtml(value)}</span>`;
       return `<article class="label label-${layout}"><div class="label-copy">
         <div class="recipient"><span class="to fit-body" data-max-size="${bodyMaxSize}" data-min-size="${bodyMinSize}">TO:</span><h1 class="fit-title" data-max-size="${titleMaxSize}" data-min-size="${titleMinSize}"><span class="fit-title-text">${escapeHtml(address.shopName)}</span></h1></div>
@@ -192,7 +192,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       .label-copy{min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1.48fr) repeat(5,minmax(0,1fr));gap:0;overflow:hidden}
       .recipient{min-width:0;min-height:0;display:grid;grid-template-columns:10mm minmax(0,1fr);align-items:stretch;border:1px solid #111;overflow:hidden}
       .to{display:flex;align-items:center;justify-content:center;border-right:1px solid #111;padding:0 .5mm;font-weight:700}
-      .recipient h1{display:flex;align-items:center;justify-content:center;text-align:center;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden;margin:0;padding:1mm;font-weight:900;color:#050505;line-height:1.02;overflow-wrap:anywhere;word-break:break-word}.fit-title-text{display:block;width:100%;min-width:0;max-height:100%;overflow:hidden;overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+      .recipient h1{display:flex;align-items:center;justify-content:center;text-align:center;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden;margin:0;padding:1mm;font-weight:900;color:#050505;line-height:1.02;overflow-wrap:anywhere;word-break:break-word}.fit-title-text{display:block;width:100%;min-width:0;overflow-wrap:anywhere;word-break:break-word;white-space:normal}
       .label-line{display:flex;align-items:center;min-width:0;min-height:0;overflow:hidden;padding:0 1.2mm;border-left:1px solid #111;border-right:1px solid #111;border-bottom:1px solid #111}
       .fit-body{display:block;width:100%;min-width:0;min-height:0;max-height:100%;overflow:hidden;line-height:1.05;overflow-wrap:anywhere;word-break:break-word;font-weight:500}
       .handling{min-width:0;min-height:0;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:1mm}
