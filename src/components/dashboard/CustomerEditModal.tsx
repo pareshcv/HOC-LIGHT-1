@@ -92,7 +92,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
           ...(editPassword.trim() ? { password: editPassword.trim() } : {}),
           photoUrl: editPhotoUrl.trim() || undefined,
           shopLogoUrl: editPhotoUrl.trim() || undefined,
-          ...(assignmentOptions ? { salesRepId: editSalesRepId, deliveryAddresses: editDeliveryAddresses } : {}),
+          ...(assignmentOptions ? { salesRepId: editSalesRepId, deliveryAddresses: editDeliveryAddresses.map(address => ({ ...address, shopName: address.useMainShopName ? editShopName.trim() : address.shopName.trim() })) } : {}),
           editorName,
           editorRole
         })
@@ -196,7 +196,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
             <div><label className="block text-xs font-semibold text-slate-700 mb-1">Pincode</label><input type="text" maxLength={6} value={editPincode} onChange={event => setEditPincode(event.target.value.replace(/[^0-9]/g, ''))} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" /></div>
           </div>
           {assignmentOptions && (
-            <CustomerDeliveryAddressesEditor addresses={editDeliveryAddresses} onChange={setEditDeliveryAddresses} />
+            <CustomerDeliveryAddressesEditor addresses={editDeliveryAddresses} onChange={setEditDeliveryAddresses} mainShopName={editShopName} />
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

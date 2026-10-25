@@ -6,6 +6,7 @@ import { IndiaStateCityFields } from './IndiaStateCityFields';
 interface CustomerDeliveryAddressesEditorProps {
   addresses: CustomerDeliveryAddress[];
   onChange: (addresses: CustomerDeliveryAddress[]) => void;
+  mainShopName: string;
 }
 
 const makeAddress = (): CustomerDeliveryAddress => ({
@@ -20,7 +21,7 @@ const makeAddress = (): CustomerDeliveryAddress => ({
   state: ''
 });
 
-export const CustomerDeliveryAddressesEditor: React.FC<CustomerDeliveryAddressesEditorProps> = ({ addresses, onChange }) => {
+export const CustomerDeliveryAddressesEditor: React.FC<CustomerDeliveryAddressesEditorProps> = ({ addresses, onChange, mainShopName }) => {
   const update = (index: number, changes: Partial<CustomerDeliveryAddress>) => {
     onChange(addresses.map((address, addressIndex) => addressIndex === index ? { ...address, ...changes } : address));
   };
@@ -49,7 +50,29 @@ export const CustomerDeliveryAddressesEditor: React.FC<CustomerDeliveryAddresses
             </button>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div><label className={labelClass}>Shop name *</label><input required value={address.shopName} onChange={event => update(index, { shopName: event.target.value })} className={inputClass} /></div>
+            <div>
+              <label className={labelClass}>Shop name *</label>
+              <label className="mb-1 flex items-center gap-2 text-[11px] font-semibold text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={Boolean(address.useMainShopName)}
+                  disabled={!mainShopName.trim()}
+                  onChange={event => update(index, {
+                    useMainShopName: event.target.checked,
+                    ...(event.target.checked ? { shopName: mainShopName.trim() } : {})
+                  })}
+                  className="h-4 w-4 accent-amber-500"
+                />
+                Use current main shop name
+              </label>
+              <input
+                required
+                value={address.useMainShopName ? mainShopName : address.shopName}
+                disabled={Boolean(address.useMainShopName)}
+                onChange={event => update(index, { shopName: event.target.value, useMainShopName: false })}
+                className={inputClass}
+              />
+            </div>
             <div><label className={labelClass}>Contact person *</label><input required value={address.contactPerson} onChange={event => update(index, { contactPerson: event.target.value })} className={inputClass} /></div>
             <div><label className={labelClass}>Contact mobile *</label><input required inputMode="numeric" pattern="[0-9]{10}" title="Enter a 10-digit mobile number" maxLength={10} value={address.mobile} onChange={event => update(index, { mobile: event.target.value.replace(/[^0-9]/g, '').slice(0, 10) })} className={inputClass} /></div>
           </div>

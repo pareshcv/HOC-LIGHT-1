@@ -103,7 +103,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
           mobile: cleanMobile,
           salesRepId: assignmentOptions ? assignedSalesRepId : currentRep?.id,
           referenceId: currentRep?.mobile || selectedAssignee?.mobile || formData.referenceId,
-          ...(assignmentOptions ? { deliveryAddresses } : {})
+          ...(assignmentOptions ? { deliveryAddresses: deliveryAddresses.map(address => ({ ...address, shopName: address.useMainShopName ? formData.shopName.trim() : address.shopName.trim() })) } : {})
         })
       });
 
@@ -464,7 +464,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                   </div>
                 </div>
                 {assignmentOptions && (
-                  <CustomerDeliveryAddressesEditor addresses={deliveryAddresses} onChange={setDeliveryAddresses} />
+                  <CustomerDeliveryAddressesEditor addresses={deliveryAddresses} onChange={setDeliveryAddresses} mainShopName={formData.shopName} />
                 )}
               </div>
 

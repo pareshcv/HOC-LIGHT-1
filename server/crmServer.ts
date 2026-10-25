@@ -9809,7 +9809,8 @@ export function createCrmRouter(
         const deliveryMobile = normalizeMobile(entry.mobile || '');
         const deliveryAddress = {
           id: String(entry.id || `delivery-${Date.now()}-${index}`).trim(),
-          shopName: String(entry.shopName || '').trim(),
+          shopName: entry.useMainShopName === true ? shopName : String(entry.shopName || '').trim(),
+          useMainShopName: entry.useMainShopName === true,
           contactPerson: String(entry.contactPerson || '').trim(),
           mobile: deliveryMobile,
           address: String(entry.address || '').trim(),
@@ -9843,6 +9844,11 @@ export function createCrmRouter(
     };
     saved.fullName = fullName;
     saved.shopName = shopName;
+    if (Array.isArray(saved.deliveryAddresses)) {
+      saved.deliveryAddresses = saved.deliveryAddresses.map((entry: any) => entry?.useMainShopName
+        ? { ...entry, shopName }
+        : entry);
+    }
     saved.mobile = cleanMobile;
     saved.username = cleanMobile;
     saved.email = email;
@@ -10146,7 +10152,14 @@ export function createCrmRouter(
     }
 
     if (fullName !== undefined) customer.fullName = String(fullName).trim();
-    if (shopName) customer.shopName = String(shopName).trim();
+    if (shopName) {
+      customer.shopName = String(shopName).trim();
+      if (Array.isArray((customer as any).deliveryAddresses)) {
+        (customer as any).deliveryAddresses = (customer as any).deliveryAddresses.map((entry: any) => entry?.useMainShopName
+          ? { ...entry, shopName: customer.shopName }
+          : entry);
+      }
+    }
     if (cleanMobile !== undefined) {
       customer.mobile = cleanMobile;
       customer.username = cleanMobile;

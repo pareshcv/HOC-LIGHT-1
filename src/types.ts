@@ -656,6 +656,7 @@ export interface SalesRepresentative {
 export interface CustomerDeliveryAddress {
   id: string;
   shopName: string;
+  useMainShopName?: boolean;
   contactPerson: string;
   mobile: string;
   address: string;
