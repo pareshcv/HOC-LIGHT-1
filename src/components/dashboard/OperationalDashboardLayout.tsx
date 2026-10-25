@@ -137,11 +137,17 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
     return () => window.removeEventListener('popstate', restoreTab);
   }, [onSelectNavTab]);
 
+  // Keep Accounting's render diagnostics active in both standalone and embedded views.
+  // Otherwise a child render failure inside the Admin panel can leave its content area blank.
+  const dashboardContent = enableRenderErrorFallback
+    ? <OperationalDashboardContentBoundary key={activeNavTab}>{children}</OperationalDashboardContentBoundary>
+    : children;
+
   // If embedded in Admin Panel: render clean content without duplicate top bar
   if (embeddedInAdmin) {
     return (
       <div className="w-full font-sans">
-        {children}
+        {dashboardContent}
       </div>
     );
   }
@@ -317,9 +323,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
 
       {/* Main Content Area: Optimized to px-1.5 on mobile leaving 1-2mm gutters */}
       <main className="flex-1 min-w-0 px-1.5 py-2.5 sm:p-6 space-y-3 sm:space-y-5 max-w-7xl mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
-        {enableRenderErrorFallback
-          ? <OperationalDashboardContentBoundary key={activeNavTab}>{children}</OperationalDashboardContentBoundary>
-          : children}
+        {dashboardContent}
       </main>
       {!embeddedInAdmin && <NotificationCenter />}
     </div>
