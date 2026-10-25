@@ -19,7 +19,12 @@ const STATE_ALIASES: Record<string, string> = {
   'nct of delhi': 'Delhi'
 };
 
-const normalizeState = (state: string) => STATE_ALIASES[state.trim().toLowerCase()] || state.trim();
+const normalizeState = (state: string) => {
+  const normalized = state.trim().toLowerCase();
+  return STATE_ALIASES[normalized] ||
+    INDIAN_STATES_AND_UTS.find(option => option.toLowerCase() === normalized) ||
+    state.trim();
+};
 
 const citiesByState: Record<string, string[]> = {};
 Object.entries(indianCitiesByState as Record<string, string[]>).forEach(([sourceState, sourceCities]) => {
