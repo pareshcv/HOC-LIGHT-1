@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Customer, SalesRepresentative } from '../../types';
+import { Customer, CustomerDeliveryAddress, SalesRepresentative } from '../../types';
+import { IndiaStateCityFields } from '../common/IndiaStateCityFields';
+import { CustomerDeliveryAddressesEditor } from '../common/CustomerDeliveryAddressesEditor';
 import { 
   X, 
   UserPlus, 
@@ -55,6 +57,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     photoUrl: ''
   });
 
+  const [deliveryAddresses, setDeliveryAddresses] = useState<CustomerDeliveryAddress[]>([]);
   const [assignedSalesRepId, setAssignedSalesRepId] = useState(currentRep?.id || assignmentOptions?.[0]?.id || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -68,6 +71,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     setAssignedSalesRepId(currentRep?.id || assignmentOptions?.[0]?.id || '');
+    setDeliveryAddresses([]);
   }, [isOpen, currentRep?.id, assignmentOptions]);
 
   if (!isOpen) return null;
@@ -98,7 +102,8 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
           ...formData,
           mobile: cleanMobile,
           salesRepId: assignmentOptions ? assignedSalesRepId : currentRep?.id,
-          referenceId: currentRep?.mobile || selectedAssignee?.mobile || formData.referenceId
+          referenceId: currentRep?.mobile || selectedAssignee?.mobile || formData.referenceId,
+          ...(assignmentOptions ? { deliveryAddresses } : {})
         })
       });
 
@@ -429,32 +434,19 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div>
-                    <label className="font-semibold text-slate-700 block mb-1">City *</label>
-                    <input
-                      type="text"
-                      required
-                     
-                      value={formData.city}
-                      onChange={(e) => setFormData({ ...formData, city: e.target.value })}
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 block mb-1">State</label>
-                    <input
-                      type="text"
-                     
-                      value={formData.state}
-                      onChange={(e) => setFormData({ ...formData, state: e.target.value })}
-                      className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none"
-                    />
-                  </div>
+                  <IndiaStateCityFields
+                    state={formData.state}
+                    city={formData.city}
+                    onStateChange={value => setFormData(previous => ({ ...previous, state: value, city: '' }))}
+                    onCityChange={value => setFormData(previous => ({ ...previous, city: value }))}
+                    stateInputClassName="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none focus:ring-1 focus:ring-amber-500"
+                    cityInputClassName="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none focus:ring-1 focus:ring-amber-500"
+                    labelClassName="font-semibold text-slate-700 block mb-1"
+                  />
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">Area / Landmark</label>
                     <input
                       type="text"
-                     
                       value={formData.area}
                       onChange={(e) => setFormData({ ...formData, area: e.target.value })}
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none"
@@ -465,13 +457,15 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                     <input
                       type="text"
                       maxLength={6}
-                     
                       value={formData.pincode}
                       onChange={(e) => setFormData({ ...formData, pincode: e.target.value.replace(/[^0-9]/g, '') })}
                       className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg outline-none font-mono"
                     />
                   </div>
                 </div>
+                {assignmentOptions && (
+                  <CustomerDeliveryAddressesEditor addresses={deliveryAddresses} onChange={setDeliveryAddresses} />
+                )}
               </div>
 
               {/* 4. Business Type & GST */}

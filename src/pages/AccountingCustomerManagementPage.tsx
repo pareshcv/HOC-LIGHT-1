@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Customer } from '../types';
+import { Customer, CustomerDeliveryAddress } from '../types';
 import { AddCustomerModal } from '../components/admin/AddCustomerModal';
 import { CustomerAssignmentOption, CustomerEditModal } from '../components/dashboard/CustomerEditModal';
-import { Building2, Search, Plus, Pencil, X, Save, Users, RefreshCw } from 'lucide-react';
+import { Building2, Search, Plus, Pencil, Users, RefreshCw, Printer, X } from 'lucide-react';
 
 type CustomerEntry = {
   id: string;
@@ -21,6 +21,7 @@ type CustomerEntry = {
   assignedSalesRepId?: string;
   assignedSalesRepName?: string;
   assignedSalesRepRole?: 'SALES_HEAD' | 'SALES_REPRESENTATIVE';
+  deliveryAddresses?: CustomerDeliveryAddress[];
 };
 type SalesPerson = CustomerAssignmentOption;
 
@@ -35,6 +36,10 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [showInactive, setShowInactive] = useState(false);
+  const [isPrintAddressOpen, setIsPrintAddressOpen] = useState(false);
+  const [printSearch, setPrintSearch] = useState('');
+  const [printCustomerId, setPrintCustomerId] = useState('');
+  const [printAddressKey, setPrintAddressKey] = useState('main');
 
   const loadDirectory = async () => {
     setLoading(true);
@@ -78,6 +83,57 @@ export const AccountingCustomerManagementPage: React.FC = () => {
     void loadDirectory();
   };
 
+  const printCustomerMatches = customers.filter(customer => {
+    const term = printSearch.trim().toLowerCase();
+    return !term || [customer.id, customer.shopName, customer.fullName, customer.mobile, customer.city]
+      .some(value => String(value || '').toLowerCase().includes(term));
+  });
+  const printCustomer = customers.find(customer => customer.id === printCustomerId) || null;
+  const printAddresses = printCustomer ? [
+    { key: 'main', label: `Main Address — ${printCustomer.shopName}`, shopName: printCustomer.shopName, contactPerson: printCustomer.fullName || '', mobile: printCustomer.mobile, address: printCustomer.address || '', area: printCustomer.area || '', pincode: printCustomer.pincode || '', city: printCustomer.city || '', state: printCustomer.state || '' },
+    ...(printCustomer.deliveryAddresses || []).map((address, index) => ({
+      key: `delivery-${index}`,
+      label: `Address ${index + 1} — ${address.shopName}`,
+      ...address
+    }))
+  ] : [];
+  const selectedPrintAddress = printAddresses.find(address => address.key === printAddressKey) || printAddresses[0];
+
+  const printSelectedAddress = () => {
+    if (!printCustomer || !selectedPrintAddress) return;
+    const escapeHtml = (value: unknown) => String(value || '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[char] || char));
+    const popup = window.open('', '_blank', 'width=800,height=650');
+    if (!popup) {
+      setError('Allow pop-ups to print the selected customer address.');
+      return;
+    }
+    const addressLines = [
+      selectedPrintAddress.address,
+      selectedPrintAddress.area,
+      [selectedPrintAddress.city, selectedPrintAddress.state, selectedPrintAddress.pincode].filter(Boolean).join(' — ')
+    ].filter(Boolean);
+    popup.document.open();
+    popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Customer Address</title><style>
+      *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:24px}
+      .card{max-width:680px;margin:0 auto;border:2px solid #111;padding:24px;border-radius:8px}
+      .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#555;margin:0 0 12px}
+      h1{font-size:24px;margin:0 0 18px}p{font-size:16px;line-height:1.55;margin:6px 0}
+      .contact{margin-top:16px;padding-top:12px;border-top:1px solid #bbb}
+      @media print{body{padding:0}.card{border:2px solid #111;border-radius:0;max-width:none}}
+    </style></head><body><main class="card">
+      <p class="eyebrow">HOC LIGHT · Customer Delivery Address</p>
+      <h1>${escapeHtml(selectedPrintAddress.shopName)}</h1>
+      ${addressLines.map(line => `<p>${escapeHtml(line)}</p>`).join('')}
+      <div class="contact"><p><strong>Contact:</strong> ${escapeHtml(selectedPrintAddress.contactPerson || printCustomer.fullName || printCustomer.shopName)}</p>
+      <p><strong>Mobile:</strong> ${escapeHtml(selectedPrintAddress.mobile)}</p>
+      <p><strong>Customer Account:</strong> ${escapeHtml(printCustomer.shopName)} · ${escapeHtml(printCustomer.id)}</p></div>
+    </main><script>window.onload=()=>setTimeout(()=>window.print(),250)</script></body></html>`);
+    popup.document.close();
+    popup.focus();
+  };
+
   const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
   const labelClass = 'mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500';
   const counts = {
@@ -94,7 +150,10 @@ export const AccountingCustomerManagementPage: React.FC = () => {
           <h1 className="mt-1 text-xl font-black text-slate-900 sm:text-2xl">Manage Customers</h1>
           <p className="mt-1 text-sm text-slate-500">Assign each customer to a Sales Representative or Sales Head from one list.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setIsPrintAddressOpen(true)} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 shadow-sm hover:bg-slate-50">
+            <Printer className="h-4 w-4" /> Print Address
+          </button>
           <button type="button" onClick={() => void loadDirectory()} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-bold text-slate-700 shadow-sm">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
           </button>
@@ -145,6 +204,24 @@ export const AccountingCustomerManagementPage: React.FC = () => {
             ))}
           </div>}
       </div>
+
+      {isPrintAddressOpen && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="print-address-title">
+          <div className="my-auto w-full max-w-xl rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div><p className="text-xs font-bold uppercase tracking-wider text-amber-700">Accounting Department</p><h2 id="print-address-title" className="text-lg font-black text-slate-900">Print Customer Address</h2></div>
+              <button type="button" onClick={() => setIsPrintAddressOpen(false)} aria-label="Close address printing" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
+            </div>
+            <div className="mt-4 space-y-4">
+              <div><label className={labelClass}>Search customer</label><input value={printSearch} onChange={event => { setPrintSearch(event.target.value); setPrintCustomerId(''); setPrintAddressKey('main'); }} placeholder="Search by shop, contact, mobile, or ID" className={inputClass} /></div>
+              <div><label className={labelClass}>Customer</label><select value={printCustomerId} onChange={event => { setPrintCustomerId(event.target.value); setPrintAddressKey('main'); }} className={inputClass}><option value="">Select customer</option>{printCustomerMatches.map(customer => <option key={customer.id} value={customer.id}>{customer.shopName} · {customer.mobile}</option>)}</select></div>
+              <div><label className={labelClass}>Address to print</label><select value={selectedPrintAddress?.key || 'main'} disabled={!printCustomer} onChange={event => setPrintAddressKey(event.target.value)} className={inputClass}>{printAddresses.map(address => <option key={address.key} value={address.key}>{address.label}</option>)}</select></div>
+              {selectedPrintAddress && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"><p className="font-bold">{selectedPrintAddress.shopName}</p><p>{selectedPrintAddress.address}{selectedPrintAddress.area ? `, ${selectedPrintAddress.area}` : ''}</p><p>{[selectedPrintAddress.city, selectedPrintAddress.state, selectedPrintAddress.pincode].filter(Boolean).join(', ')}</p><p className="mt-2">{selectedPrintAddress.contactPerson || printCustomer?.fullName || printCustomer?.shopName} · {selectedPrintAddress.mobile}</p></div>}
+              <div className="flex justify-end gap-2"><button type="button" onClick={() => setIsPrintAddressOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600">Cancel</button><button type="button" disabled={!selectedPrintAddress} onClick={printSelectedAddress} className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-sm font-black text-slate-950 disabled:opacity-40"><Printer className="h-4 w-4" /> Print selected</button></div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <AddCustomerModal
         isOpen={isAddCustomerOpen}

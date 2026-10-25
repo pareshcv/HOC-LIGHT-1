@@ -33,7 +33,7 @@ export function canAccessSalesRecord(db: any, actor: any, record: any, keys = ['
 }
 
 export function publicCustomer(customer: any) {
-  const { passwordHash, plainPassword, password, encryptedPassword, resetOtp, otp, resetToken, ...safe } = customer;
+  const { passwordHash, plainPassword, password, encryptedPassword, resetOtp, otp, resetToken, deliveryAddresses, ...safe } = customer;
   return safe;
 }
 

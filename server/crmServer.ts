@@ -2862,7 +2862,7 @@ export function createCrmRouter(
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
     res.setHeader('Set-Cookie', `hoc_media_token=${token}; ${cookieFlags}`);
 
-    const { passwordHash: _, plainPassword: __, ...safeCustomer } = customer;
+    const safeCustomer = publicCustomer(customer);
     return res.json({
       success: true,
       token,
@@ -2929,7 +2929,7 @@ export function createCrmRouter(
       normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
     );
 
-    const { passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...safeCustomer } = customer as any;
+    const safeCustomer = publicCustomer(customer as any);
     const safeAssignedRep = assignedRep ? {
       id: assignedRep.id,
       name: assignedRep.name,
@@ -3786,7 +3786,7 @@ export function createCrmRouter(
       return res.status(403).json({ error: 'Sales Head access is required.' });
     }
 
-    const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId'])).map(({ passwordHash: _hash, plainPassword: _plain, ...customer }: any) => customer);
+    const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId'])).map((customer: any) => publicCustomer(customer));
     const reps = (db.salesReps || []).filter((rep: any) => canAccessSalesRecord(db, actor, { userId: rep.id })).map((rep: any) => {
       const member = findMemberForSalesRep(db, rep);
       const repId = String(rep.id);
@@ -3889,9 +3889,7 @@ export function createCrmRouter(
     // Filter ONLY assigned customers
     const assignedCustomers = db.customers
       .filter(c => c.assignedSalesRepId === id || normalizeMobile(c.referenceId) === normalizeMobile(rep.mobile))
-      .map(({ passwordHash: _, plainPassword: __, ...c }) => ({
-        ...c
-      }));
+      .map((customer: any) => publicCustomer(customer));
     // Filter ONLY assigned inquiries
     const assignedInquiries = (db.enquiries || []).filter(e =>
       e.salesRepId === id || 
@@ -9800,6 +9798,32 @@ export function createCrmRouter(
     }
     if (cleanMobile.length !== 10) return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
     if (!salesRep) return res.status(400).json({ error: 'Select an active Sales Representative or Sales Head.' });
+    let validatedDeliveryAddresses: any[] | undefined;
+    if (body.deliveryAddresses !== undefined) {
+      if (!Array.isArray(body.deliveryAddresses)) {
+        return res.status(400).json({ error: 'Additional delivery addresses must be a list.' });
+      }
+      validatedDeliveryAddresses = [];
+      for (let index = 0; index < body.deliveryAddresses.length; index++) {
+        const entry = body.deliveryAddresses[index] || {};
+        const deliveryMobile = normalizeMobile(entry.mobile || '');
+        const deliveryAddress = {
+          id: String(entry.id || `delivery-${Date.now()}-${index}`).trim(),
+          shopName: String(entry.shopName || '').trim(),
+          contactPerson: String(entry.contactPerson || '').trim(),
+          mobile: deliveryMobile,
+          address: String(entry.address || '').trim(),
+          area: String(entry.area || '').trim(),
+          pincode: String(entry.pincode || '').replace(/[^0-9]/g, '').slice(0, 6),
+          city: String(entry.city || '').trim(),
+          state: String(entry.state || '').trim()
+        };
+        if (!deliveryAddress.shopName || !deliveryAddress.contactPerson || deliveryMobile.length !== 10 || !deliveryAddress.address || !deliveryAddress.city || !deliveryAddress.state) {
+          return res.status(400).json({ error: `Complete all required fields for delivery address ${index + 1} and enter a valid 10-digit contact mobile.` });
+        }
+        validatedDeliveryAddresses.push(deliveryAddress);
+      }
+    }
     const duplicate = (db.customers || []).find((entry: any) => entry.id !== customer?.id && normalizeMobile(entry.mobile) === cleanMobile);
     if (duplicate) return res.status(409).json({ error: `Mobile/login ID ${cleanMobile} is already used by ${duplicate.shopName}.` });
 
@@ -9829,6 +9853,8 @@ export function createCrmRouter(
     saved.pincode = String(body.pincode ?? customer?.pincode ?? '').trim();
     saved.gstNumber = String(body.gstNumber ?? customer?.gstNumber ?? '').trim().toUpperCase();
     saved.businessType = businessType;
+    if (validatedDeliveryAddresses !== undefined) saved.deliveryAddresses = validatedDeliveryAddresses;
+    else if (isNew) saved.deliveryAddresses = [];
     saved.referenceId = salesRep.mobile;
     saved.assignedSalesRepId = salesRep.id;
     saved.assignedSalesRepName = salesRepMember?.name || salesRep.name;
@@ -10075,9 +10101,7 @@ export function createCrmRouter(
         c.referenceId.includes(q)
       );
     }
-    const sanitized = list.map(({ passwordHash: _, plainPassword: __, resetOtp: ___, ...c }: any) => ({
-      ...c
-    }));
+    const sanitized = list.map((customer: any) => publicCustomer(customer));
     return res.json(sanitized);
   });
   // Customer updates profile (or Sales Rep / Admin updates customer)
@@ -10154,7 +10178,7 @@ export function createCrmRouter(
     logAudit(db, actor, actorRole, 'ADMIN_ACTION', `Customer ${customer.fullName} (${customer.shopName}) details updated [Status: ${customer.status}]`, getClientIp(req));
     saveDatabase(db);
 
-    const { passwordHash: _, ...safe } = customer;
+    const safe = publicCustomer(customer);
     return res.json({ success: true, customer: safe });
   });
 
@@ -10207,7 +10231,7 @@ export function createCrmRouter(
     logAudit(db, actor.name || 'Administrator', actor.role === 'MAIN_ADMIN' || actor.role === 'admin' ? 'super_admin' : 'admin', 'ADMIN_ACTION', `Reassigned customer ${customer.fullName} (${customer.shopName}) from ${oldRepName} to ${newRep.name} [Ref: ${newRep.mobile}; Active follow-ups moved: ${reroutedInquiryCount}]`, getClientIp(req));
     saveDatabase(db);
 
-    const { passwordHash: _, ...safe } = customer;
+    const safe = publicCustomer(customer);
     return res.json({ 
       success: true, 
       customer: safe, 
@@ -10237,7 +10261,7 @@ export function createCrmRouter(
     logAudit(db, actor, actorRole, 'ADMIN_ACTION', `Customer ${customer.fullName} (${customer.shopName}) marked ${customer.status}`, getClientIp(req));
     saveDatabase(db);
 
-    const { passwordHash: _, ...safe } = customer;
+    const safe = publicCustomer(customer);
     return res.json({ success: true, customer: safe });
   });
 

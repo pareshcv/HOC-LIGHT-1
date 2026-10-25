@@ -653,6 +653,18 @@ export interface SalesRepresentative {
   createdAt: string;
 }
 
+export interface CustomerDeliveryAddress {
+  id: string;
+  shopName: string;
+  contactPerson: string;
+  mobile: string;
+  address: string;
+  area?: string;
+  pincode?: string;
+  city: string;
+  state: string;
+}
+
 export interface Customer {
   id: string;
   fullName: string;
@@ -677,6 +689,7 @@ export interface Customer {
   assignedSalesRepWhatsApp: string;
   isVerified: boolean;
   status: 'active' | 'inactive';
+  deliveryAddresses?: CustomerDeliveryAddress[];
   photoUrl?: string;
   shopLogoUrl?: string;
   avatarUrl?: string;

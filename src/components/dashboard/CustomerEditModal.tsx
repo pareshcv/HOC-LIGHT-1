@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { Customer, SalesRepresentative } from '../../types';
+import { Customer, CustomerDeliveryAddress, SalesRepresentative } from '../../types';
+import { IndiaStateCityFields } from '../common/IndiaStateCityFields';
+import { CustomerDeliveryAddressesEditor } from '../common/CustomerDeliveryAddressesEditor';
 import { Edit2, X } from 'lucide-react';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 
@@ -46,6 +48,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
   const [editBusinessType, setEditBusinessType] = useState(customer?.businessType || '');
   const [editPassword, setEditPassword] = useState('');
   const [editPhotoUrl, setEditPhotoUrl] = useState(customer?.photoUrl || customer?.shopLogoUrl || '');
+  const [editDeliveryAddresses, setEditDeliveryAddresses] = useState<CustomerDeliveryAddress[]>(customer?.deliveryAddresses || []);
   const [editSalesRepId, setEditSalesRepId] = useState(customer?.assignedSalesRepId || '');
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState('');
@@ -89,7 +92,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
           ...(editPassword.trim() ? { password: editPassword.trim() } : {}),
           photoUrl: editPhotoUrl.trim() || undefined,
           shopLogoUrl: editPhotoUrl.trim() || undefined,
-          ...(assignmentOptions ? { salesRepId: editSalesRepId } : {}),
+          ...(assignmentOptions ? { salesRepId: editSalesRepId, deliveryAddresses: editDeliveryAddresses } : {}),
           editorName,
           editorRole
         })
@@ -180,11 +183,21 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <div><label className="block text-xs font-semibold text-slate-700 mb-1">City *</label><input type="text" required value={editCity} onChange={event => setEditCity(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" /></div>
+            <IndiaStateCityFields
+              state={editState}
+              city={editCity}
+              onStateChange={value => { setEditState(value); setEditCity(''); }}
+              onCityChange={setEditCity}
+              stateInputClassName="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
+              cityInputClassName="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
+              labelClassName="block text-xs font-semibold text-slate-700 mb-1"
+            />
             <div><label className="block text-xs font-semibold text-slate-700 mb-1">Area / Landmark</label><input type="text" value={editArea} onChange={event => setEditArea(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" /></div>
-            <div><label className="block text-xs font-semibold text-slate-700 mb-1">State</label><input type="text" value={editState} onChange={event => setEditState(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" /></div>
             <div><label className="block text-xs font-semibold text-slate-700 mb-1">Pincode</label><input type="text" maxLength={6} value={editPincode} onChange={event => setEditPincode(event.target.value.replace(/[^0-9]/g, ''))} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" /></div>
           </div>
+          {assignmentOptions && (
+            <CustomerDeliveryAddressesEditor addresses={editDeliveryAddresses} onChange={setEditDeliveryAddresses} />
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
