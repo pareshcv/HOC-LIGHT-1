@@ -572,8 +572,8 @@ export const AdminSettingsPage: React.FC = () => {
         };
         image.src = objectUrl;
       });
-      if (!Number.isFinite(ratio) || Math.abs(ratio - 1.084) > 0.02) {
-        throw new Error('Use an image with a 1.084:1 aspect ratio (recommended canvas: 496 × 458 px).');
+      if (!Number.isFinite(ratio) || ratio < 0.9 || ratio > 1.1) {
+        throw new Error('Use a square-like image with an aspect ratio from 0.90:1 to 1.10:1.');
       }
 
       const fileData = await new Promise<string>((resolve, reject) => {
@@ -741,11 +741,11 @@ export const AdminSettingsPage: React.FC = () => {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h4 className="text-sm font-bold text-slate-900">{title}</h4>
-          <p className="mt-1 text-[11px] text-slate-500">Shared by both print layouts · ratio 1.084:1</p>
+          <p className="mt-1 text-[11px] text-slate-500">Shared by both print layouts · target ratio 1:1</p>
         </div>
         {value && <button type="button" onClick={() => setter('')} className="text-xs font-bold text-rose-700 underline">Use default</button>}
       </div>
-      <div className="mx-auto mt-3 w-full max-w-[220px] overflow-hidden rounded-xl border border-slate-300 bg-white" style={{ aspectRatio: '1.084 / 1' }}>
+      <div className="mx-auto mt-3 w-full max-w-[220px] overflow-hidden rounded-xl border border-slate-300 bg-white" style={{ aspectRatio: '1 / 1' }}>
         <img src={value || defaultUrl} alt={title} className="h-full w-full" style={{ objectFit: 'fill' }} />
       </div>
       <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-amber-500 hover:bg-amber-50">
@@ -1236,7 +1236,7 @@ export const AdminSettingsPage: React.FC = () => {
         <section className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8" id="address-label-symbol-settings">
           <div className="border-b border-slate-100 pb-4">
             <h3 className="flex items-center gap-2 text-base font-extrabold text-slate-900"><ImageIcon className="h-5 w-5 text-amber-600" />Address Print Symbols</h3>
-            <p className="mt-2 text-xs leading-relaxed text-slate-600">Upload Handle with care, Keep dry, and Fragile artwork here. Both the 10-label and 6-label print layouts use the same 1.084:1 aspect ratio. Recommended image canvas: 496 × 458 px (600 DPI); the full image is stretched into the symbol slot without cropping.</p>
+            <p className="mt-2 text-xs leading-relaxed text-slate-600">Upload Handle with care, Keep dry, and Fragile artwork here. Both print layouts use square 1:1 symbol slots. Images with width-to-height ratios from 0.90:1 to 1.10:1 are accepted. Recommended canvas: 458 × 458 px (600 DPI) or 229 × 229 px (300 DPI); images are scaled without cropping.</p>
           </div>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             {renderAddressSymbolCard('Handle with care', addressLabelHandleWithCareUrl, setAddressLabelHandleWithCareUrl, 'address_label_handle_with_care', '/images/address-labels/handle-with-care.jpg')}
