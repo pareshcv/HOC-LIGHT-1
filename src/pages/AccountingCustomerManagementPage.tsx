@@ -24,6 +24,23 @@ type CustomerEntry = {
   deliveryAddresses?: CustomerDeliveryAddress[];
 };
 type SalesPerson = CustomerAssignmentOption;
+type PrintLayout = 'eight' | 'four';
+type PrintableAddress = {
+  shopName: string;
+  contactPerson: string;
+  mobile: string;
+  address: string;
+  area: string;
+  city: string;
+  state: string;
+  pincode: string;
+};
+type BulkPrintEntry = {
+  customer: CustomerEntry;
+  address: PrintableAddress;
+  copies: number;
+  layout: PrintLayout;
+};
 
 export const AccountingCustomerManagementPage: React.FC = () => {
   const [customers, setCustomers] = useState<CustomerEntry[]>([]);
@@ -40,6 +57,9 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   const [printSearch, setPrintSearch] = useState('');
   const [printCustomerId, setPrintCustomerId] = useState('');
   const [printAddressKey, setPrintAddressKey] = useState('main');
+  const [printQuantity, setPrintQuantity] = useState('1');
+  const [printLayout, setPrintLayout] = useState<PrintLayout>('eight');
+  const [bulkPrintQueue, setBulkPrintQueue] = useState<BulkPrintEntry[]>([]);
 
   const loadDirectory = async () => {
     setLoading(true);
@@ -99,9 +119,10 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   ] : [];
   const selectedPrintAddress = printAddresses.find(address => address.key === printAddressKey) || printAddresses[0];
 
-  const printSelectedAddress = () => {
-    if (!printCustomer || !selectedPrintAddress) return;
-    const escapeHtml = (value: unknown) => String(value || '').replace(/[&<>"']/g, char => ({
+  const printAddressLabels = (entries: BulkPrintEntry[]) => {
+    if (!entries.length) return;
+    const copies = entries.flatMap(entry => Array.from({ length: entry.copies }, () => entry));
+    const escapeHtml = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, char => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     }[char] || char));
     const popup = window.open('', '_blank', 'width=800,height=650');
@@ -109,29 +130,85 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       setError('Allow pop-ups to print the selected customer address.');
       return;
     }
-    const addressLines = [
-      selectedPrintAddress.address,
-      selectedPrintAddress.area,
-      [selectedPrintAddress.city, selectedPrintAddress.state, selectedPrintAddress.pincode].filter(Boolean).join(' — ')
-    ].filter(Boolean);
+    const handleIcon = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 22V9a3 3 0 0 1 6 0v11-13a3 3 0 0 1 6 0v13-11a3 3 0 0 1 6 0v12-8a3 3 0 0 1 6 0v13c0 9-5 15-14 15h-2c-5 0-8-3-11-7l-5-7a3 3 0 0 1 5-4l4 5"/><path d="m17 8 7-5 7 5M24 3v8"/></svg>';
+    const dryIcon = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 22a19 19 0 0 1 38 0H5Z"/><path d="M24 22v17a5 5 0 0 0 10 0M12 29v3m12-3v3m12-3v3"/></svg>';
+    const fragileIcon = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 5h18l-3 15a9 9 0 0 1-6 7v12m-8 4h16m-8-16-5-7 7-5-4-8"/></svg>';
+    const symbols = `<aside class="handling" aria-label="Handle with care, keep dry, fragile"><div class="handling-item">${handleIcon}<span>HANDLE<br>WITH CARE</span></div><div class="handling-item">${dryIcon}<span>KEEP DRY</span></div><div class="handling-item">${fragileIcon}<span>FRAGILE</span></div></aside>`;
+    const labelMarkup = (entry: BulkPrintEntry) => {
+      const { customer, address, layout } = entry;
+      const addressLines = [address.address, address.area, [address.city, address.state, address.pincode].filter(Boolean).join(' — ')].filter(Boolean);
+      const nameLength = address.shopName.length;
+      const titleSize = layout === 'eight'
+        ? (nameLength <= 18 ? 32 : nameLength <= 30 ? 28 : nameLength <= 44 ? 24 : nameLength <= 58 ? 20 : 18)
+        : (nameLength <= 20 ? 46 : nameLength <= 32 ? 38 : nameLength <= 48 ? 32 : nameLength <= 64 ? 26 : 24);
+      return `<article class="label label-${layout}"><div class="label-copy">
+        <div class="recipient"><span class="to">TO:</span><h1 style="font-size:${titleSize}px">${escapeHtml(address.shopName)}</h1></div>
+        <div class="address-lines">${addressLines.map(line => `<p>${escapeHtml(line)}</p>`).join('')}</div>
+        <div class="contact"><p><strong>Contact:</strong> ${escapeHtml(address.contactPerson || customer.fullName || customer.shopName)}</p><p><strong>Mobile:</strong> ${escapeHtml(address.mobile || customer.mobile)}</p></div>
+      </div>${symbols}</article>`;
+    };
+    const sheets = (layout: PrintLayout) => {
+      const perSheet = layout === 'eight' ? 8 : 4;
+      const selected = copies.filter(entry => entry.layout === layout);
+      const pages: string[] = [];
+      for (let start = 0; start < selected.length; start += perSheet) {
+        const cells = selected.slice(start, start + perSheet).map(labelMarkup);
+        while (cells.length < perSheet) cells.push('<article class="label label-empty" aria-hidden="true"></article>');
+        pages.push(`<section class="sheet sheet-${layout}">${cells.join('')}</section>`);
+      }
+      return pages.join('');
+    };
     popup.document.open();
-    popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Customer Address</title><style>
-      *{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#111;margin:0;padding:24px}
-      .card{max-width:680px;margin:0 auto;border:2px solid #111;padding:24px;border-radius:8px}
-      .eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#555;margin:0 0 12px}
-      h1{font-size:24px;margin:0 0 18px}p{font-size:16px;line-height:1.55;margin:6px 0}
-      .contact{margin-top:16px;padding-top:12px;border-top:1px solid #bbb}
-      @media print{body{padding:0}.card{border:2px solid #111;border-radius:0;max-width:none}}
-    </style></head><body><main class="card">
-      <p class="eyebrow">HOC LIGHT · Customer Delivery Address</p>
-      <h1>${escapeHtml(selectedPrintAddress.shopName)}</h1>
-      ${addressLines.map(line => `<p>${escapeHtml(line)}</p>`).join('')}
-      <div class="contact"><p><strong>Contact:</strong> ${escapeHtml(selectedPrintAddress.contactPerson || printCustomer.fullName || printCustomer.shopName)}</p>
-      <p><strong>Mobile:</strong> ${escapeHtml(selectedPrintAddress.mobile)}</p>
-      <p><strong>Customer Account:</strong> ${escapeHtml(printCustomer.shopName)} · ${escapeHtml(printCustomer.id)}</p></div>
-    </main><script>window.onload=()=>setTimeout(()=>window.print(),250)</script></body></html>`);
+    popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Customer Address Labels</title><style>
+      *{box-sizing:border-box}html,body{margin:0;color:#111;font-family:Arial,sans-serif}.sheet{width:210mm;height:297mm;padding:7mm;display:grid;break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}
+      .sheet-eight{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:2mm}.sheet-four{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:3mm}
+      .label{min-width:0;min-height:0;border:1px solid #111;padding:3mm;display:flex;gap:2mm;align-items:stretch;overflow:hidden}.label-eight{flex-direction:row}.label-four{flex-direction:row;padding:5mm;gap:4mm}.label-copy{min-width:0;flex:1;display:flex;flex-direction:column}.recipient{display:grid;grid-template-columns:11mm minmax(0,1fr);align-items:stretch;border:1px solid #111;margin-bottom:2mm}.to{display:flex;align-items:center;justify-content:center;border-right:1px solid #111;font-weight:700;font-size:10px}.recipient h1{min-width:0;align-self:center;margin:0;padding:1mm 2mm;font-weight:800;line-height:1.03;overflow-wrap:anywhere;word-break:normal}.address-lines{min-width:0;flex:1}.address-lines p,.contact p{margin:1mm 0;font-size:10px;line-height:1.2;font-weight:500;overflow-wrap:anywhere}.label-four .address-lines p,.label-four .contact p{font-size:12px;line-height:1.25}.contact{border-top:1px solid #777;margin-top:1.5mm;padding-top:1mm}.contact strong{font-weight:800}.handling{width:17mm;flex:0 0 17mm;display:flex;flex-direction:column;justify-content:space-between;gap:1mm}.label-four .handling{width:23mm;flex-basis:23mm}.handling-item{min-height:0;flex:1;border:1px solid #111;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:.5mm;font-size:5px;line-height:1.05;font-weight:800}.label-four .handling-item{font-size:6px}.handling-item svg{width:9mm;height:9mm;max-height:55%;fill:none;stroke:#111;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}.label-empty{border:0}
+      @page{size:A4 portrait;margin:0}@media screen{body{padding:12px;background:#eee}.sheet{margin:0 auto 16px;background:#fff;box-shadow:0 1px 8px #888}}@media screen and (max-width:720px){.sheet{width:100vw;height:141.4vw;padding:2.35vw}.sheet-eight,.sheet-four{gap:.7vw}.label{padding:1vw;gap:.7vw}.label-four{padding:1.7vw;gap:1.3vw}.handling{width:5.7vw;flex-basis:5.7vw}.label-four .handling{width:7.7vw;flex-basis:7.7vw}.handling-item svg{width:3vw;height:3vw}}
+      @media print{html,body{width:210mm;height:auto}.sheet{margin:0;box-shadow:none}}
+    </style></head><body>${sheets('eight')}${sheets('four')}<script>window.onload=()=>setTimeout(()=>window.print(),300)</script></body></html>`);
     popup.document.close();
     popup.focus();
+  };
+
+  const getSelectedPrintEntry = (): BulkPrintEntry | null => {
+    if (!printCustomer || !selectedPrintAddress) return null;
+    const copies = Number(printQuantity);
+    if (!Number.isInteger(copies) || copies < 1 || copies > 500) {
+      setError('Enter a print quantity between 1 and 500.');
+      return null;
+    }
+    setError('');
+    return {
+      customer: printCustomer,
+      address: {
+        shopName: selectedPrintAddress.shopName || printCustomer.shopName,
+        contactPerson: selectedPrintAddress.contactPerson || '',
+        mobile: selectedPrintAddress.mobile || printCustomer.mobile,
+        address: selectedPrintAddress.address || '',
+        area: selectedPrintAddress.area || '',
+        city: selectedPrintAddress.city || '',
+        state: selectedPrintAddress.state || '',
+        pincode: selectedPrintAddress.pincode || ''
+      },
+      copies,
+      layout: printLayout
+    };
+  };
+
+  const addSelectedAddressToBulk = () => {
+    const entry = getSelectedPrintEntry();
+    if (!entry) return;
+    setBulkPrintQueue(queue => [...queue, entry]);
+    setNotice(`${entry.copies} label${entry.copies === 1 ? '' : 's'} added to the bulk print list.`);
+  };
+
+  const printSelectedAddress = () => {
+    const entry = getSelectedPrintEntry();
+    if (entry) printAddressLabels([entry]);
+  };
+
+  const printBulkAddresses = () => {
+    if (bulkPrintQueue.length) printAddressLabels(bulkPrintQueue);
   };
 
   const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
@@ -216,8 +293,17 @@ export const AccountingCustomerManagementPage: React.FC = () => {
               <div><label className={labelClass}>Search customer</label><input value={printSearch} onChange={event => { setPrintSearch(event.target.value); setPrintCustomerId(''); setPrintAddressKey('main'); }} placeholder="Search by shop, contact, mobile, or ID" className={inputClass} /></div>
               <div><label className={labelClass}>Customer</label><select value={printCustomerId} onChange={event => { setPrintCustomerId(event.target.value); setPrintAddressKey('main'); }} className={inputClass}><option value="">Select customer</option>{printCustomerMatches.map(customer => <option key={customer.id} value={customer.id}>{customer.shopName} · {customer.mobile}</option>)}</select></div>
               <div><label className={labelClass}>Address to print</label><select value={selectedPrintAddress?.key || 'main'} disabled={!printCustomer} onChange={event => setPrintAddressKey(event.target.value)} className={inputClass}>{printAddresses.map(address => <option key={address.key} value={address.key}>{address.label}</option>)}</select></div>
-              {selectedPrintAddress && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"><p className="font-bold">{selectedPrintAddress.shopName}</p><p>{selectedPrintAddress.address}{selectedPrintAddress.area ? `, ${selectedPrintAddress.area}` : ''}</p><p>{[selectedPrintAddress.city, selectedPrintAddress.state, selectedPrintAddress.pincode].filter(Boolean).join(', ')}</p><p className="mt-2">{selectedPrintAddress.contactPerson || printCustomer?.fullName || printCustomer?.shopName} · {selectedPrintAddress.mobile}</p></div>}
-              <div className="flex justify-end gap-2"><button type="button" onClick={() => setIsPrintAddressOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600">Cancel</button><button type="button" disabled={!selectedPrintAddress} onClick={printSelectedAddress} className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-sm font-black text-slate-950 disabled:opacity-40"><Printer className="h-4 w-4" /> Print selected</button></div>
+              {selectedPrintAddress && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"><p className="font-black text-slate-900">To: {selectedPrintAddress.shopName}</p><p>{selectedPrintAddress.address}{selectedPrintAddress.area ? `, ${selectedPrintAddress.area}` : ''}</p><p>{[selectedPrintAddress.city, selectedPrintAddress.state, selectedPrintAddress.pincode].filter(Boolean).join(', ')}</p><p className="mt-2">{selectedPrintAddress.contactPerson || printCustomer?.fullName || printCustomer?.shopName} · {selectedPrintAddress.mobile || printCustomer?.mobile}</p></div>}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div><label className={labelClass} htmlFor="address-print-quantity">Number of prints</label><input id="address-print-quantity" type="number" min="1" max="500" step="1" value={printQuantity} onChange={event => setPrintQuantity(event.target.value)} className={inputClass} /></div>
+                <div><label className={labelClass} htmlFor="address-print-layout">A4 layout</label><select id="address-print-layout" value={printLayout} onChange={event => setPrintLayout(event.target.value as PrintLayout)} className={inputClass}><option value="eight">A4 · 8 labels per page (landscape labels)</option><option value="four">A4 · 4 labels per page (portrait labels)</option></select></div>
+              </div>
+              {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">{error}</div>}
+              <div className="rounded-xl border border-slate-200 bg-white p-3">
+                <div className="flex items-center justify-between gap-2"><p className="text-sm font-black text-slate-800">Bulk print list <span className="text-xs font-semibold text-slate-500">({bulkPrintQueue.reduce((total, entry) => total + entry.copies, 0)} labels)</span></p><button type="button" onClick={() => setBulkPrintQueue([])} disabled={!bulkPrintQueue.length} className="text-xs font-bold text-rose-700 disabled:opacity-40">Clear list</button></div>
+                {bulkPrintQueue.length > 0 && <ul className="mt-2 max-h-28 space-y-1 overflow-y-auto text-xs text-slate-600">{bulkPrintQueue.map((entry, index) => <li key={`${entry.customer.id}-${entry.address.shopName}-${index}`} className="flex items-center justify-between gap-3"><span className="min-w-0 truncate">{entry.address.shopName} · A4 {entry.layout === 'eight' ? '8-up' : '4-up'} · × {entry.copies}</span><button type="button" onClick={() => setBulkPrintQueue(queue => queue.filter((_, queueIndex) => queueIndex !== index))} aria-label={`Remove ${entry.address.shopName} from bulk list`} className="shrink-0 font-bold text-rose-700">Remove</button></li>)}</ul>}
+              </div>
+              <div className="flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setIsPrintAddressOpen(false)} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600">Close</button><button type="button" disabled={!selectedPrintAddress} onClick={addSelectedAddressToBulk} className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-black text-amber-900 disabled:opacity-40">Add to bulk</button><button type="button" disabled={!bulkPrintQueue.length} onClick={printBulkAddresses} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-black text-slate-800 disabled:opacity-40"><Printer className="h-4 w-4" /> Print bulk</button><button type="button" disabled={!selectedPrintAddress} onClick={printSelectedAddress} className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-sm font-black text-slate-950 disabled:opacity-40"><Printer className="h-4 w-4" /> Print selected</button></div>
             </div>
           </div>
         </div>
