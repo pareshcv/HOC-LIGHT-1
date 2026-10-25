@@ -240,6 +240,9 @@ export interface WebsiteSettings {
   lactoBrandName?: string;
   lactoBrandTagline?: string;
   lactoLogoUrl?: string;
+  addressLabelHandleWithCareUrl?: string;
+  addressLabelKeepDryUrl?: string;
+  addressLabelFragileUrl?: string;
   phone: string;
   phoneAlt?: string;
   whatsappNumber: string;
