@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Customer, CustomerDeliveryAddress } from '../types';
+import { useCatalogue } from '../context/CatalogueContext';
 import { AddCustomerModal } from '../components/admin/AddCustomerModal';
 import { CustomerAssignmentOption, CustomerEditModal } from '../components/dashboard/CustomerEditModal';
 import { Building2, Search, Plus, Pencil, Users, RefreshCw, Printer, X } from 'lucide-react';
@@ -43,6 +44,7 @@ type BulkPrintEntry = {
 };
 
 export const AccountingCustomerManagementPage: React.FC = () => {
+  const { settings } = useCatalogue();
   const [customers, setCustomers] = useState<CustomerEntry[]>([]);
   const [salesReps, setSalesReps] = useState<SalesPerson[]>([]);
   const [query, setQuery] = useState('');
@@ -130,7 +132,10 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       setError('Allow pop-ups to print the selected customer address.');
       return;
     }
-    const symbols = `<aside class="handling" aria-label="Handle with care, keep dry, fragile"><div class="handling-item"><img src="${window.location.origin}/images/address-labels/handle-with-care.jpg" alt="Handle with care"></div><div class="handling-item"><img src="${window.location.origin}/images/address-labels/keep-dry.jpg" alt="Keep dry"></div><div class="handling-item"><img src="${window.location.origin}/images/address-labels/fragile.jpg" alt="Fragile"></div></aside>`;
+    const handleSymbolUrl = settings.addressLabelHandleWithCareUrl || '/images/address-labels/handle-with-care.jpg';
+        const drySymbolUrl = settings.addressLabelKeepDryUrl || '/images/address-labels/keep-dry.jpg';
+        const fragileSymbolUrl = settings.addressLabelFragileUrl || '/images/address-labels/fragile.jpg';
+        const symbols = `<aside class="handling" aria-label="Handle with care, keep dry, fragile"><div class="handling-item"><img src="${escapeHtml(handleSymbolUrl)}" alt="Handle with care"></div><div class="handling-item"><img src="${escapeHtml(drySymbolUrl)}" alt="Keep dry"></div><div class="handling-item"><img src="${escapeHtml(fragileSymbolUrl)}" alt="Fragile"></div></aside>`;
     const splitAddressIntoThree = (value: string) => {
       const source = value.trim();
       if (!source) return ['', '', ''];
@@ -192,7 +197,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       *{box-sizing:border-box}html,body{margin:0;color:#111;font-family:Arial,sans-serif}.sheet{display:grid;break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}
       .sheet-ten{page:labels-portrait;width:210mm;height:297mm;padding:5mm;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:1.2mm}
       .sheet-six{page:labels-landscape;width:297mm;height:210mm;padding:6mm;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:2mm}
-      .label{min-width:0;min-height:0;border:1px solid #111;padding:2mm;display:grid;grid-template-columns:minmax(0,1fr) 21mm;gap:2mm;align-items:stretch}
+      .label{min-width:0;min-height:0;border:1px solid #111;padding:2mm;display:grid;grid-template-columns:minmax(0,1fr) 18.03mm;gap:2mm;align-items:stretch}.label-six{grid-template-columns:minmax(0,1fr) 21mm}
       .label-copy{min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1.48fr) repeat(5,minmax(0,1fr));gap:0;overflow:hidden}
       .recipient{min-width:0;min-height:0;display:grid;grid-template-columns:10mm minmax(0,1fr);align-items:stretch;border:1px solid #111;overflow:hidden}
       .to{display:flex;align-items:center;justify-content:center;text-align:center;border-right:1px solid #111;padding:0 .5mm;font-weight:800}
@@ -205,7 +210,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       .label-empty{border:0}
       @page labels-portrait{size:A4 portrait;margin:0}@page labels-landscape{size:A4 landscape;margin:0}
       @media screen{body{padding:12px;background:#eee}.preview-tools{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto 14px;padding:10px 14px;background:#fff;border:1px solid #d6dbe1;border-radius:10px;box-shadow:0 2px 10px #0002}.preview-tools strong{font-size:14px}.preview-tools span{color:#5d6670;font-size:12px}.preview-actions{display:flex;gap:8px}.preview-actions button{border:0;border-radius:7px;padding:9px 14px;font-weight:700;cursor:pointer}.print-now{background:#111;color:#fff}.close-preview{background:#e9edf1;color:#111}.sheet{margin:0 auto 16px;background:#fff;box-shadow:0 1px 8px #888}}
-      @media screen and (max-width:720px){.sheet-ten{width:100vw;height:141.4vw;padding:2.38vw}.sheet-six{width:141.4vw;height:100vw;padding:2.86vw}.sheet-ten,.sheet-six{gap:.4vw}.label{padding:2vw;grid-template-columns:minmax(0,1fr) 21%;gap:2%}.handling{gap:.5vw}.handling-item{padding:1vw}}
+      @media screen and (max-width:720px){.sheet-ten{width:100vw;height:141.4vw;padding:2.38vw}.sheet-six{width:141.4vw;height:100vw;padding:2.86vw}.sheet-ten,.sheet-six{gap:.4vw}.label{padding:2vw;grid-template-columns:minmax(0,1fr) 18.35%;gap:2%}.label-six{grid-template-columns:minmax(0,1fr) 14.84%}.handling{gap:.5vw}.handling-item{padding:1vw}}
       @media print{html,body{margin:0;padding:0}.preview-tools{display:none!important}.sheet{margin:0;box-shadow:none}}
     </style></head><body><nav class="preview-tools"><div><strong>Address label preview</strong><br><span>Review the A4 layout, then choose Print.</span></div><div class="preview-actions"><button id="close-preview" class="close-preview" type="button">Close</button><button id="print-now" class="print-now" type="button">Print</button></div></nav>${sheets('ten')}${sheets('six')}<script>
       const overflows = element => element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1;
