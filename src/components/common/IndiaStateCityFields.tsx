@@ -1,7 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import indianCityRecords from '../../data/india-cities.json';
-
-type CityRecord = { id?: string; name: string; state: string };
+import indianCitiesByState from '../../data/india-cities.json';
 
 export const INDIAN_STATES_AND_UTS = [
   'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa',
@@ -15,6 +13,7 @@ export const INDIAN_STATES_AND_UTS = [
 
 const STATE_ALIASES: Record<string, string> = {
   'himachal praddesh': 'Himachal Pradesh',
+  'the dadra and nagar haveli and daman and diu': 'Dadra and Nagar Haveli and Daman and Diu',
   'dadra and nagar haveli': 'Dadra and Nagar Haveli and Daman and Diu',
   'daman and diu': 'Dadra and Nagar Haveli and Daman and Diu',
   'nct of delhi': 'Delhi'
@@ -22,25 +21,18 @@ const STATE_ALIASES: Record<string, string> = {
 
 const normalizeState = (state: string) => STATE_ALIASES[state.trim().toLowerCase()] || state.trim();
 
-const cityRecords = indianCityRecords as CityRecord[];
-const citiesByState = cityRecords.reduce<Record<string, string[]>>((groups, city) => {
-  const state = normalizeState(city.state);
-  if (!INDIAN_STATES_AND_UTS.includes(state as typeof INDIAN_STATES_AND_UTS[number])) return groups;
-  const cities = groups[state] || (groups[state] = []);
-  if (city.name && !cities.some(existing => existing.toLowerCase() === city.name.trim().toLowerCase())) {
-    cities.push(city.name.trim());
-  }
-  return groups;
-}, {});
+const citiesByState: Record<string, string[]> = {};
+Object.entries(indianCitiesByState as Record<string, string[]>).forEach(([sourceState, sourceCities]) => {
+  const state = normalizeState(sourceState);
+  if (!INDIAN_STATES_AND_UTS.includes(state as typeof INDIAN_STATES_AND_UTS[number])) return;
+  const cities = citiesByState[state] || (citiesByState[state] = []);
+  sourceCities.forEach(city => {
+    if (city && !cities.some(existing => existing.toLowerCase() === city.trim().toLowerCase())) cities.push(city.trim());
+  });
+});
 
-// Add the capital/administrative centre where older city datasets have no entry.
-const fallbackCities: Record<string, string[]> = {
-  'Sikkim': ['Gangtok'],
-  'Ladakh': ['Leh', 'Kargil'],
-  'Lakshadweep': ['Kavaratti'],
-  'Andaman and Nicobar Islands': ['Port Blair'],
-  'Dadra and Nagar Haveli and Daman and Diu': ['Daman', 'Silvassa']
-};
+// Lakshadweep has no urban local body records, so provide its administrative centre.
+const fallbackCities: Record<string, string[]> = { 'Lakshadweep': ['Kavaratti'] };
 Object.entries(fallbackCities).forEach(([state, cities]) => {
   const existing = citiesByState[state] || (citiesByState[state] = []);
   cities.forEach(city => {
