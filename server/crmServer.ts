@@ -2862,7 +2862,7 @@ export function createCrmRouter(
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
     res.setHeader('Set-Cookie', `hoc_media_token=${token}; ${cookieFlags}`);
 
-    const { passwordHash: _, plainPassword: __, ...safeCustomer } = customer;
+    const safeCustomer = publicCustomer(customer);
     return res.json({
       success: true,
       token,
@@ -2929,7 +2929,7 @@ export function createCrmRouter(
       normalizeMobile(r.mobile) === normalizeMobile(customer.referenceId)
     );
 
-    const { passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...safeCustomer } = customer as any;
+    const safeCustomer = publicCustomer(customer as any);
     const safeAssignedRep = assignedRep ? {
       id: assignedRep.id,
       name: assignedRep.name,
@@ -3786,7 +3786,7 @@ export function createCrmRouter(
       return res.status(403).json({ error: 'Sales Head access is required.' });
     }
 
-    const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId'])).map(({ passwordHash: _hash, plainPassword: _plain, ...customer }: any) => customer);
+    const customers = (db.customers || []).filter(c => canAccessSalesRecord(db, actor, c, ['assignedSalesRepId'])).map((customer: any) => publicCustomer(customer));
     const reps = (db.salesReps || []).filter((rep: any) => canAccessSalesRecord(db, actor, { userId: rep.id })).map((rep: any) => {
       const member = findMemberForSalesRep(db, rep);
       const repId = String(rep.id);
@@ -3889,9 +3889,7 @@ export function createCrmRouter(
     // Filter ONLY assigned customers
     const assignedCustomers = db.customers
       .filter(c => c.assignedSalesRepId === id || normalizeMobile(c.referenceId) === normalizeMobile(rep.mobile))
-      .map(({ passwordHash: _, plainPassword: __, ...c }) => ({
-        ...c
-      }));
+      .map((customer: any) => publicCustomer(customer));
     // Filter ONLY assigned inquiries
     const assignedInquiries = (db.enquiries || []).filter(e =>
       e.salesRepId === id || 
@@ -9752,30 +9750,25 @@ export function createCrmRouter(
 
   router.get('/accounting/customer-directory', accountingCustomerManager, (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const salesHeads = (db.members || [])
-      .filter((member: any) => member.role === 'SALES_HEAD' && member.status !== 'inactive')
-      .map((member: any) => ({ id: String(member.id), name: String(member.name || member.memberId || 'Sales Head') }));
-    (db.salesReps || []).filter((rep: any) => rep.role === 'SALES_HEAD' && rep.status === 'active')
-      .forEach((rep: any) => {
-        if (!salesHeads.some((head: any) => head.id === String(rep.id))) salesHeads.push({ id: String(rep.id), name: String(rep.name || 'Sales Head') });
-      });
     const reps = (db.salesReps || [])
-      .filter((rep: any) => rep.status === 'active' && rep.role !== 'SALES_HEAD')
-      .map((rep: any) => ({ id: String(rep.id), name: String(rep.name || ''), mobile: String(rep.mobile || ''), salesHeadId: String(rep.salesHeadId || '') }));
+      .map((rep: any) => ({ rep, member: findMemberForSalesRep(db, rep) }))
+      .filter(({ rep, member }: any) => rep.status === 'active' && member?.status !== 'inactive')
+      .map(({ rep, member }: any) => ({
+        id: String(rep.id),
+        name: String(member?.name || rep.name || ''),
+        mobile: String(member?.mobile || rep.mobile || ''),
+        role: member?.role === 'SALES_HEAD' || rep.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE'
+      }));
     const customers = (db.customers || []).map((customer: any) => {
       const rep = (db.salesReps || []).find((candidate: any) => candidate.id === customer.assignedSalesRepId);
-      const head = salesHeads.find((candidate: any) =>
-        candidate.id === String(customer.assignedSalesHeadId || rep?.salesHeadId || '') ||
-        candidate.id.replace(/^member-/, '') === String(customer.assignedSalesHeadId || rep?.salesHeadId || '').replace(/^member-/, '')
-      );
+      const member = rep ? findMemberForSalesRep(db, rep) : null;
       const { passwordHash: _passwordHash, plainPassword: _plainPassword, resetOtp: _resetOtp, ...safeCustomer } = customer;
       return {
         ...safeCustomer,
-        assignedSalesHeadId: customer.assignedSalesHeadId || head?.id || '',
-        assignedSalesHeadName: customer.assignedSalesHeadName || head?.name || ''
+        assignedSalesRepRole: member?.role === 'SALES_HEAD' || rep?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE'
       };
     });
-    return res.json({ customers, salesHeads, salesReps: reps });
+    return res.json({ customers, salesReps: reps });
   });
 
   const saveAccountingCustomer = (req: Request, res: Response, isNew: boolean) => {
@@ -9793,31 +9786,52 @@ export function createCrmRouter(
     const cleanMobile = normalizeMobile(body.mobile ?? customer?.mobile ?? '');
     const email = String(body.email ?? customer?.email ?? '').trim().toLowerCase();
     const salesRepId = String(body.salesRepId ?? customer?.assignedSalesRepId ?? '').trim();
-    const salesHeadId = String(body.salesHeadId ?? customer?.assignedSalesHeadId ?? '').trim();
-    const salesRep = (db.salesReps || []).find((rep: any) => rep.id === salesRepId && rep.status === 'active' && rep.role !== 'SALES_HEAD');
+    const salesRep = (db.salesReps || []).find((rep: any) => {
+      if (rep.id !== salesRepId || rep.status !== 'active') return false;
+      return findMemberForSalesRep(db, rep)?.status !== 'inactive';
+    });
+    const salesRepMember = salesRep ? findMemberForSalesRep(db, salesRep) : null;
+    const salesRepRole = salesRepMember?.role === 'SALES_HEAD' || salesRep?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE';
 
     if (!shopName || !cleanMobile || !address || !city || !businessType) {
-      return res.status(400).json({ error: 'Shop name, 10-digit mobile, address, city, business type, Sales Head, and Sales Representative are required.' });
+      return res.status(400).json({ error: 'Shop name, 10-digit mobile, address, city, business type, and Sales Representative are required.' });
     }
     if (cleanMobile.length !== 10) return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
-    if (!salesRep) return res.status(400).json({ error: 'Select an active Sales Representative.' });
-    if (salesHeadId) {
-      const salesHead = (db.members || []).find((member: any) => member.role === 'SALES_HEAD' && member.status !== 'inactive' && (member.id === salesHeadId || member.id.replace(/^member-/, '') === salesHeadId.replace(/^member-/, '')))
-        || (db.salesReps || []).find((rep: any) => rep.role === 'SALES_HEAD' && rep.status === 'active' && rep.id === salesHeadId);
-      if (!salesHead) return res.status(400).json({ error: 'Select an active Sales Head.' });
-      const linkedHeadId = String(salesRep.salesHeadId || '');
-      if (linkedHeadId && linkedHeadId.replace(/^member-/, '') !== salesHeadId.replace(/^member-/, '')) {
-        return res.status(400).json({ error: 'The selected Sales Representative does not report to the selected Sales Head.' });
+    if (!salesRep) return res.status(400).json({ error: 'Select an active Sales Representative or Sales Head.' });
+    let validatedDeliveryAddresses: any[] | undefined;
+    if (body.deliveryAddresses !== undefined) {
+      if (!Array.isArray(body.deliveryAddresses)) {
+        return res.status(400).json({ error: 'Additional delivery addresses must be a list.' });
       }
-    } else if (salesRep.salesHeadId) {
-      return res.status(400).json({ error: 'Select the Sales Head assigned to this Sales Representative.' });
+      validatedDeliveryAddresses = [];
+      for (let index = 0; index < body.deliveryAddresses.length; index++) {
+        const entry = body.deliveryAddresses[index] || {};
+        const deliveryMobile = normalizeMobile(entry.mobile || '');
+        const deliveryAddress = {
+          id: String(entry.id || `delivery-${Date.now()}-${index}`).trim(),
+          shopName: entry.useMainShopName === true ? shopName : String(entry.shopName || '').trim(),
+          useMainShopName: entry.useMainShopName === true,
+          contactPerson: String(entry.contactPerson || '').trim(),
+          mobile: deliveryMobile,
+          address: String(entry.address || '').trim(),
+          area: String(entry.area || '').trim(),
+          pincode: String(entry.pincode || '').replace(/[^0-9]/g, '').slice(0, 6),
+          city: String(entry.city || '').trim(),
+          state: String(entry.state || '').trim()
+        };
+        if (!deliveryAddress.shopName || !deliveryAddress.contactPerson || deliveryMobile.length !== 10 || !deliveryAddress.address || !deliveryAddress.city || !deliveryAddress.state) {
+          return res.status(400).json({ error: `Complete all required fields for delivery address ${index + 1} and enter a valid 10-digit contact mobile.` });
+        }
+        validatedDeliveryAddresses.push(deliveryAddress);
+      }
     }
     const duplicate = (db.customers || []).find((entry: any) => entry.id !== customer?.id && normalizeMobile(entry.mobile) === cleanMobile);
     if (duplicate) return res.status(409).json({ error: `Mobile/login ID ${cleanMobile} is already used by ${duplicate.shopName}.` });
 
-    const assignedSalesHead = salesHeadId
-      ? (db.members || []).find((member: any) => member.role === 'SALES_HEAD' && (member.id === salesHeadId || member.id.replace(/^member-/, '') === salesHeadId.replace(/^member-/, '')))
-        || (db.salesReps || []).find((rep: any) => rep.role === 'SALES_HEAD' && rep.id === salesHeadId)
+    const reportingHeadId = salesRepRole === 'SALES_HEAD' ? '' : String(salesRep.salesHeadId || '');
+    const assignedSalesHead = reportingHeadId
+      ? (db.members || []).find((member: any) => member.role === 'SALES_HEAD' && (member.id === reportingHeadId || member.id.replace(/^member-/, '') === reportingHeadId.replace(/^member-/, '')))
+        || (db.salesReps || []).find((rep: any) => rep.id === reportingHeadId && (rep.role === 'SALES_HEAD' || findMemberForSalesRep(db, rep)?.role === 'SALES_HEAD'))
       : null;
     const password = String(body.password || '').trim();
     const saved: any = customer || {
@@ -9830,6 +9844,11 @@ export function createCrmRouter(
     };
     saved.fullName = fullName;
     saved.shopName = shopName;
+    if (Array.isArray(saved.deliveryAddresses)) {
+      saved.deliveryAddresses = saved.deliveryAddresses.map((entry: any) => entry?.useMainShopName
+        ? { ...entry, shopName }
+        : entry);
+    }
     saved.mobile = cleanMobile;
     saved.username = cleanMobile;
     saved.email = email;
@@ -9840,13 +9859,27 @@ export function createCrmRouter(
     saved.pincode = String(body.pincode ?? customer?.pincode ?? '').trim();
     saved.gstNumber = String(body.gstNumber ?? customer?.gstNumber ?? '').trim().toUpperCase();
     saved.businessType = businessType;
+    if (validatedDeliveryAddresses !== undefined) saved.deliveryAddresses = validatedDeliveryAddresses;
+    else if (isNew) saved.deliveryAddresses = [];
     saved.referenceId = salesRep.mobile;
     saved.assignedSalesRepId = salesRep.id;
-    saved.assignedSalesRepName = salesRep.name;
-    saved.assignedSalesRepMobile = salesRep.mobile;
-    saved.assignedSalesRepWhatsApp = String(salesRep.whatsappNumber || salesRep.mobile || '');
+    saved.assignedSalesRepName = salesRepMember?.name || salesRep.name;
+    saved.assignedSalesRepRole = salesRepRole;
+    saved.assignedSalesRepMobile = salesRepMember?.mobile || salesRep.mobile;
+    saved.assignedSalesRepWhatsApp = String(salesRep.whatsappNumber || salesRepMember?.mobile || salesRep.mobile || '');
     saved.assignedSalesHeadId = assignedSalesHead ? String(assignedSalesHead.id) : '';
     saved.assignedSalesHeadName = assignedSalesHead ? String(assignedSalesHead.name || 'Sales Head') : '';
+    if (body.photoUrl !== undefined) {
+      saved.photoUrl = body.photoUrl ? String(body.photoUrl).trim() : undefined;
+    }
+    if (body.shopLogoUrl !== undefined) {
+      saved.shopLogoUrl = body.shopLogoUrl ? String(body.shopLogoUrl).trim() : undefined;
+    } else if (body.photoUrl !== undefined) {
+      saved.shopLogoUrl = body.photoUrl ? String(body.photoUrl).trim() : undefined;
+    }
+    if (body.avatarUrl !== undefined) {
+      saved.avatarUrl = body.avatarUrl ? String(body.avatarUrl).trim() : undefined;
+    }
     if (password) {
       saved.passwordHash = hashPassword(password);
       saved.plainPassword = password;
@@ -10074,9 +10107,7 @@ export function createCrmRouter(
         c.referenceId.includes(q)
       );
     }
-    const sanitized = list.map(({ passwordHash: _, plainPassword: __, resetOtp: ___, ...c }: any) => ({
-      ...c
-    }));
+    const sanitized = list.map((customer: any) => publicCustomer(customer));
     return res.json(sanitized);
   });
   // Customer updates profile (or Sales Rep / Admin updates customer)
@@ -10121,7 +10152,14 @@ export function createCrmRouter(
     }
 
     if (fullName !== undefined) customer.fullName = String(fullName).trim();
-    if (shopName) customer.shopName = String(shopName).trim();
+    if (shopName) {
+      customer.shopName = String(shopName).trim();
+      if (Array.isArray((customer as any).deliveryAddresses)) {
+        (customer as any).deliveryAddresses = (customer as any).deliveryAddresses.map((entry: any) => entry?.useMainShopName
+          ? { ...entry, shopName: customer.shopName }
+          : entry);
+      }
+    }
     if (cleanMobile !== undefined) {
       customer.mobile = cleanMobile;
       customer.username = cleanMobile;
@@ -10153,7 +10191,7 @@ export function createCrmRouter(
     logAudit(db, actor, actorRole, 'ADMIN_ACTION', `Customer ${customer.fullName} (${customer.shopName}) details updated [Status: ${customer.status}]`, getClientIp(req));
     saveDatabase(db);
 
-    const { passwordHash: _, ...safe } = customer;
+    const safe = publicCustomer(customer);
     return res.json({ success: true, customer: safe });
   });
 
@@ -10206,7 +10244,7 @@ export function createCrmRouter(
     logAudit(db, actor.name || 'Administrator', actor.role === 'MAIN_ADMIN' || actor.role === 'admin' ? 'super_admin' : 'admin', 'ADMIN_ACTION', `Reassigned customer ${customer.fullName} (${customer.shopName}) from ${oldRepName} to ${newRep.name} [Ref: ${newRep.mobile}; Active follow-ups moved: ${reroutedInquiryCount}]`, getClientIp(req));
     saveDatabase(db);
 
-    const { passwordHash: _, ...safe } = customer;
+    const safe = publicCustomer(customer);
     return res.json({ 
       success: true, 
       customer: safe, 
@@ -10236,7 +10274,7 @@ export function createCrmRouter(
     logAudit(db, actor, actorRole, 'ADMIN_ACTION', `Customer ${customer.fullName} (${customer.shopName}) marked ${customer.status}`, getClientIp(req));
     saveDatabase(db);
 
-    const { passwordHash: _, ...safe } = customer;
+    const safe = publicCustomer(customer);
     return res.json({ success: true, customer: safe });
   });
 

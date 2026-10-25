@@ -1,0 +1,235 @@
+import React, { useState } from 'react';
+import { Customer, CustomerDeliveryAddress, SalesRepresentative } from '../../types';
+import { IndiaStateCityFields } from '../common/IndiaStateCityFields';
+import { CustomerDeliveryAddressesEditor } from '../common/CustomerDeliveryAddressesEditor';
+import { Edit2, X } from 'lucide-react';
+import { PhotoUploadInput } from '../common/PhotoUploadInput';
+
+export type CustomerAssignmentOption = {
+  id: string;
+  name: string;
+  mobile?: string;
+  role: 'SALES_HEAD' | 'SALES_REPRESENTATIVE';
+};
+
+interface CustomerEditModalProps {
+  customer: Customer | null;
+  onClose: () => void;
+  onSaved: (updatedCustomer: Customer, updatedPlainPassword: string, photoUrl: string) => void;
+  currentRep?: SalesRepresentative | null;
+  assignmentOptions?: CustomerAssignmentOption[];
+  saveEndpoint?: string;
+  editorName?: string;
+  editorRole?: string;
+}
+
+export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
+  customer,
+  onClose,
+  onSaved,
+  currentRep,
+  assignmentOptions,
+  saveEndpoint = '/api/customers',
+  editorName,
+  editorRole = 'sales_rep'
+}) => {
+  const [editShopName, setEditShopName] = useState(customer?.shopName || '');
+  const [editFullName, setEditFullName] = useState(customer?.fullName || '');
+  const [editMobile, setEditMobile] = useState(customer?.mobile || '');
+  const existingEmail = String(customer?.email || '').trim();
+  const generatedEmail = `${String(customer?.mobile || '').trim()}@hocclient.in`;
+  const [editEmail, setEditEmail] = useState(existingEmail.toLowerCase() === generatedEmail.toLowerCase() ? '' : existingEmail);
+  const [editCity, setEditCity] = useState(customer?.city || '');
+  const [editAddress, setEditAddress] = useState(customer?.address || '');
+  const [editArea, setEditArea] = useState(customer?.area || '');
+  const [editState, setEditState] = useState(customer?.state || 'Gujarat');
+  const [editPincode, setEditPincode] = useState(customer?.pincode || '');
+  const [editGstNumber, setEditGstNumber] = useState(customer?.gstNumber || '');
+  const [editBusinessType, setEditBusinessType] = useState(customer?.businessType || '');
+  const [editPassword, setEditPassword] = useState('');
+  const [editPhotoUrl, setEditPhotoUrl] = useState(customer?.photoUrl || customer?.shopLogoUrl || '');
+  const [editDeliveryAddresses, setEditDeliveryAddresses] = useState<CustomerDeliveryAddress[]>(customer?.deliveryAddresses || []);
+  const [editSalesRepId, setEditSalesRepId] = useState(customer?.assignedSalesRepId || '');
+  const [editLoading, setEditLoading] = useState(false);
+  const [editError, setEditError] = useState('');
+
+  if (!customer) return null;
+
+  const handleSave = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editShopName.trim() || !editMobile.trim() || !editAddress.trim() || !editCity.trim() || !editBusinessType.trim()) {
+      setEditError('Shop name, mobile/login ID, shop address, city, and business type are required. Customer full name is optional.');
+      return;
+    }
+    const cleanMobile = editMobile.replace(/[^0-9]/g, '').slice(-10);
+    if (cleanMobile.length !== 10) {
+      setEditError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    if (assignmentOptions && !editSalesRepId) {
+      setEditError('Select a Sales Representative or Sales Head.');
+      return;
+    }
+
+    setEditLoading(true);
+    setEditError('');
+    try {
+      const response = await fetch(`${saveEndpoint}/${encodeURIComponent(customer.id)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          shopName: editShopName.trim(),
+          fullName: editFullName.trim(),
+          mobile: cleanMobile,
+          email: editEmail.trim(),
+          city: editCity.trim(),
+          address: editAddress.trim(),
+          area: editArea.trim(),
+          state: editState.trim(),
+          pincode: editPincode.trim(),
+          gstNumber: editGstNumber.trim().toUpperCase(),
+          businessType: editBusinessType,
+          ...(editPassword.trim() ? { password: editPassword.trim() } : {}),
+          photoUrl: editPhotoUrl.trim() || undefined,
+          shopLogoUrl: editPhotoUrl.trim() || undefined,
+          ...(assignmentOptions ? { salesRepId: editSalesRepId, deliveryAddresses: editDeliveryAddresses.map(address => ({ ...address, shopName: address.useMainShopName ? editShopName.trim() : address.shopName.trim() })) } : {}),
+          editorName,
+          editorRole
+        })
+      });
+      const data = await response.json();
+      setEditLoading(false);
+      if (response.ok && data.customer) {
+        const updatedPlainPassword = editPassword.trim() || customer.plainPassword || '';
+        onSaved({
+          ...customer,
+          ...data.customer,
+          photoUrl: editPhotoUrl.trim() || undefined,
+          shopLogoUrl: editPhotoUrl.trim() || undefined,
+          plainPassword: updatedPlainPassword
+        }, updatedPlainPassword, editPhotoUrl.trim());
+      } else {
+        setEditError(data.error || 'Failed to update customer details.');
+      }
+    } catch {
+      setEditLoading(false);
+      setEditError('Network error while updating customer details.');
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full my-auto sm:my-0 p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="flex items-center gap-2 text-amber-600">
+            <Edit2 className="w-5 h-5" />
+            <h3 className="font-bold text-slate-900 text-base">Edit Customer Details</h3>
+          </div>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {editError && <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold">{editError}</div>}
+
+        <form onSubmit={handleSave} className="space-y-3">
+          <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-bold text-slate-800">Assigned Representative: {customer.assignedSalesRepName || currentRep?.name || 'Sales Desk'}</span>
+            <span className="font-mono text-amber-900 font-bold">Customer / Shop ID: {customer.id}</span>
+            <span className="font-mono text-amber-900 font-bold">Ref ID: +91 {customer.referenceId || currentRep?.mobile || ''}</span>
+          </div>
+
+          {assignmentOptions && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Assign Sales Representative *</label>
+              <select required value={editSalesRepId} onChange={event => setEditSalesRepId(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none bg-white focus:ring-2 focus:ring-amber-500 font-medium">
+                <option value="">Select Sales Representative</option>
+                {assignmentOptions.map(option => (
+                  <option key={option.id} value={option.id}>
+                    {option.name} — {option.role === 'SALES_HEAD' ? 'Sales Head' : 'Sales Representative'}{option.mobile ? ` · ${option.mobile}` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <PhotoUploadInput label="Shop Logo / Customer Photo" subLabel="Upload client store logo or photo (Optional)" value={editPhotoUrl} onChange={setEditPhotoUrl} />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Shop / Firm Name *</label>
+              <input type="text" required value={editShopName} onChange={event => setEditShopName(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Customer Full Name (Optional)</label>
+              <input type="text" value={editFullName} onChange={event => setEditFullName(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Login ID / WhatsApp Mobile * (10 Digits)</label>
+              <input type="tel" required maxLength={10} value={editMobile} onChange={event => setEditMobile(event.target.value.replace(/[^0-9]/g, ''))} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono font-bold" />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">Email Address (Optional)</label>
+              <input type="email" value={editEmail} onChange={event => setEditEmail(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Shop Address *</label>
+            <textarea rows={2} required value={editAddress} onChange={event => setEditAddress(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-semibold" />
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <IndiaStateCityFields
+              state={editState}
+              city={editCity}
+              onStateChange={value => { setEditState(value); setEditCity(''); }}
+              onCityChange={setEditCity}
+              stateInputClassName="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
+              cityInputClassName="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
+              labelClassName="block text-xs font-semibold text-slate-700 mb-1"
+            />
+            <div><label className="block text-xs font-semibold text-slate-700 mb-1">Area / Landmark</label><input type="text" value={editArea} onChange={event => setEditArea(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500" /></div>
+            <div><label className="block text-xs font-semibold text-slate-700 mb-1">Pincode</label><input type="text" maxLength={6} value={editPincode} onChange={event => setEditPincode(event.target.value.replace(/[^0-9]/g, ''))} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" /></div>
+          </div>
+          {assignmentOptions && (
+            <CustomerDeliveryAddressesEditor addresses={editDeliveryAddresses} onChange={setEditDeliveryAddresses} mainShopName={editShopName} />
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Business Type *</label>
+              <select required value={editBusinessType} onChange={event => setEditBusinessType(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none bg-white font-medium">
+                <option value="" disabled>Select business type *</option>
+                <option value="Retailer / Dealer">Lighting Retailer / Dealer</option>
+                <option value="Electrical Contractor">Electrical Contractor</option>
+                <option value="Architect / Interior Designer">Architect / Interior Designer</option>
+                <option value="Wholesaler / Distributor">Wholesaler / Distributor</option>
+                <option value="Corporate / Project Client">Corporate / Project Client</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">GST Number (Optional)</label>
+              <input type="text" value={editGstNumber} onChange={event => setEditGstNumber(event.target.value.toUpperCase())} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Customer Password (Optional — leave blank to keep current password)</label>
+            <input type="text" value={editPassword} onChange={event => setEditPassword(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" />
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onClick={onClose} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl cursor-pointer">Cancel</button>
+            <button type="submit" disabled={editLoading} className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-sm cursor-pointer disabled:opacity-50">
+              {editLoading ? 'Saving...' : 'Save Customer Changes'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
