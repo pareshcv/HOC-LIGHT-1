@@ -130,21 +130,46 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       setError('Allow pop-ups to print the selected customer address.');
       return;
     }
-    const handleIcon = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 22V9a3 3 0 0 1 6 0v11-13a3 3 0 0 1 6 0v13-11a3 3 0 0 1 6 0v12-8a3 3 0 0 1 6 0v13c0 9-5 15-14 15h-2c-5 0-8-3-11-7l-5-7a3 3 0 0 1 5-4l4 5"/><path d="m17 8 7-5 7 5M24 3v8"/></svg>';
-    const dryIcon = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 22a19 19 0 0 1 38 0H5Z"/><path d="M24 22v17a5 5 0 0 0 10 0M12 29v3m12-3v3m12-3v3"/></svg>';
-    const fragileIcon = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M15 5h18l-3 15a9 9 0 0 1-6 7v12m-8 4h16m-8-16-5-7 7-5-4-8"/></svg>';
-    const symbols = `<aside class="handling" aria-label="Handle with care, keep dry, fragile"><div class="handling-item">${handleIcon}<span>HANDLE<br>WITH CARE</span></div><div class="handling-item">${dryIcon}<span>KEEP DRY</span></div><div class="handling-item">${fragileIcon}<span>FRAGILE</span></div></aside>`;
+    const handleIcon = '<svg role="img" aria-label="Handle with care" viewBox="0 0 160 140" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="m52 17 28-14 28 14-28 16-28-16Z"/><path d="M52 17v26l28 16 28-16V17M80 33v26"/><path d="M19 75 42 61l20 11 18 17 18-17 20-11 23 14-27 29H48L19 75Z"/><path d="m42 61-7 14m63-3 20 15"/></g><text x="80" y="125" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="currentColor">HANDLE WITH CARE</text></svg>';
+    const dryIcon = '<svg role="img" aria-label="Keep dry" viewBox="0 0 160 140" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 67a60 48 0 0 1 120 0H20Z"/><path d="M20 67c10 0 10-8 20-8s10 8 20 8 10-8 20-8 10 8 20 8 10-8 20-8 10 8 20 8"/><path d="M80 67v32c0 18 29 18 29 0"/><path d="M43 81v10m37-10v10m37-10v10"/></g><text x="80" y="126" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="700" fill="currentColor">KEEP DRY</text></svg>';
+    const fragileIcon = '<svg role="img" aria-label="Fragile" viewBox="0 0 160 140" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M48 9h64L102 40a30 30 0 0 1-19 16v34m0 0-25 19m25-19 24 19M52 108h63"/><path d="m74 35 12 10-8 11 13 8"/></g><text x="80" y="131" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="currentColor">FRAGILE</text></svg>';
+    const symbols = `<aside class="handling" aria-label="Handle with care, keep dry, fragile"><div class="handling-item">${handleIcon}</div><div class="handling-item">${dryIcon}</div><div class="handling-item">${fragileIcon}</div></aside>`;
+    const splitAddressIntoThree = (value: string) => {
+      const source = value.trim();
+      if (!source) return ['', '', ''];
+      const commaParts = source.split(/,\s*/).map((part, index, all) => `${part.trim()}${index < all.length - 1 ? ',' : ''}`).filter(Boolean);
+      let parts = commaParts;
+      if (parts.length < 3) parts = source.match(/\S+/g) || [];
+      if (parts.length < 3) return [...parts, ...Array(3 - parts.length).fill('')];
+      let bestLines = [parts[0], parts[1], parts.slice(2).join(' ')];
+      let bestScore = Number.POSITIVE_INFINITY;
+      for (let firstBreak = 1; firstBreak <= parts.length - 2; firstBreak += 1) {
+        for (let secondBreak = firstBreak + 1; secondBreak <= parts.length - 1; secondBreak += 1) {
+          const lines = [parts.slice(0, firstBreak).join(' '), parts.slice(firstBreak, secondBreak).join(' '), parts.slice(secondBreak).join(' ')];
+          const target = lines.reduce((sum, line) => sum + line.length, 0) / 3;
+          const score = lines.reduce((sum, line) => sum + Math.pow(line.length - target, 2), 0);
+          if (score < bestScore) { bestScore = score; bestLines = lines; }
+        }
+      }
+      return bestLines;
+    };
     const labelMarkup = (entry: BulkPrintEntry) => {
       const { customer, address, layout } = entry;
-      const addressLines = [address.address, address.area, [address.city, address.state, address.pincode].filter(Boolean).join(' — ')].filter(Boolean);
-      const titleMaxSize = layout === 'ten' ? 13 : 18;
-      const addressMaxSize = layout === 'ten' ? 9 : 14;
-      const titleMinSize = layout === 'ten' ? 10 : 12;
-      const addressMinSize = layout === 'ten' ? 6 : 8;
+      const combinedAddress = [address.address, address.area].filter(Boolean).join(', ');
+      const addressLines = splitAddressIntoThree(combinedAddress);
+      const titleMaxSize = layout === 'ten' ? 16 : 23;
+      const bodyMaxSize = titleMaxSize - 3;
+      const bodyMinSize = layout === 'ten' ? 7 : 10;
+      const titleMinSize = bodyMinSize + 3;
+      const contactName = address.contactPerson.trim();
+      const mobile = (address.mobile || customer.mobile || '').trim();
+      const contactLine = `CONTACT: ${contactName}${contactName && mobile ? ' - ' : ''}${mobile}`;
+      const bodyText = (value: string) => `<span class="fit-body" data-max-size="${bodyMaxSize}" data-min-size="${bodyMinSize}">${escapeHtml(value)}</span>`;
       return `<article class="label label-${layout}"><div class="label-copy">
-        <div class="recipient"><span class="to">TO:</span><h1 class="fit-title" data-max-size="${titleMaxSize}" data-min-size="${titleMinSize}">${escapeHtml(address.shopName)}</h1></div>
-        <div class="address-lines" data-max-size="${addressMaxSize}" data-min-size="${addressMinSize}">${addressLines.map(line => `<p class="fit-address">${escapeHtml(line)}</p>`).join('')}</div>
-        <div class="contact"><p class="contact-row"><strong>Contact:</strong><span class="fit-inline" data-max-size="${addressMaxSize}" data-min-size="${addressMinSize}">${escapeHtml(address.contactPerson)}</span></p><p class="contact-row"><strong>Mobile:</strong><span class="fit-inline" data-max-size="${addressMaxSize}" data-min-size="${addressMinSize}">${escapeHtml(address.mobile || customer.mobile)}</span></p></div>
+        <div class="recipient"><span class="to fit-body" data-max-size="${bodyMaxSize}" data-min-size="${bodyMinSize}">TO:</span><h1 class="fit-title" data-max-size="${titleMaxSize}" data-min-size="${titleMinSize}"><span class="fit-title-text">${escapeHtml(address.shopName)}</span></h1></div>
+        ${addressLines.map(line => `<div class="label-line">${bodyText(line)}</div>`).join('')}
+        <div class="label-line">${bodyText(`CITY: ${address.city || ''}    STATE: ${address.state || ''}    PIN: ${address.pincode || ''}`)}</div>
+        <div class="label-line">${bodyText(contactLine)}</div>
       </div>${symbols}</article>`;
     };
     const sheets = (layout: PrintLayout) => {
@@ -163,32 +188,38 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       *{box-sizing:border-box}html,body{margin:0;color:#111;font-family:Arial,sans-serif}.sheet{display:grid;break-after:page;page-break-after:always}.sheet:last-child{break-after:auto;page-break-after:auto}
       .sheet-ten{page:labels-portrait;width:210mm;height:297mm;padding:5mm;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:1.2mm}
       .sheet-six{page:labels-landscape;width:297mm;height:210mm;padding:6mm;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:2mm}
-      .label{min-width:0;min-height:0;border:1px solid #111;padding:2.2mm;display:grid;grid-template-columns:minmax(0,1fr) 21mm;gap:2mm;align-items:stretch}.label-six{padding:2.5mm;grid-template-columns:minmax(0,1fr) 21mm;gap:2mm}.label-copy{min-width:0;min-height:0;display:grid;grid-template-rows:14mm minmax(0,1fr) 11mm;gap:.8mm;overflow:hidden}.label-six .label-copy{grid-template-rows:15mm minmax(0,1fr) 13mm;gap:1mm}.recipient{min-width:0;min-height:0;display:grid;grid-template-columns:10mm minmax(0,1fr);align-items:stretch;border:1px solid #111;overflow:hidden}.to{display:flex;align-items:center;justify-content:center;border-right:1px solid #111;font-weight:700;font-size:10px}.recipient h1{display:flex;align-items:center;justify-content:center;text-align:center;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden;margin:0;padding:1mm 1.5mm;font-weight:900;color:#050505;line-height:1.02;overflow-wrap:anywhere;word-break:normal}.address-lines{display:flex;flex-direction:column;justify-content:center;min-width:0;min-height:0;overflow:hidden}.address-lines p{margin:0;font-size:9pt;line-height:1.1;font-weight:500;overflow-wrap:anywhere;word-break:break-word}.label-six .address-lines p{font-size:14pt}.contact{min-width:0;min-height:0;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:.4mm;border-top:1px solid #777;padding-top:.5mm;overflow:hidden}.contact-row{min-width:0;min-height:0;display:grid;grid-template-columns:15mm minmax(0,1fr);align-items:center;gap:1mm;margin:0;font-size:9pt;line-height:1.05;overflow:hidden}.label-six .contact-row{grid-template-columns:16mm minmax(0,1fr);font-size:10pt}.contact-row strong{font-weight:800}.fit-inline{display:flex;align-items:center;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;overflow-wrap:anywhere}.handling{min-width:0;min-height:0;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:1mm}.handling-item{min-width:0;min-height:0;border:1px solid #111;border-radius:1.2mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:.3mm;font-size:6px;line-height:1.05;font-weight:800;background:linear-gradient(145deg,#fff,#f1f3f5)}.label-six .handling-item{font-size:7px}.handling-item svg{width:94%;height:68%;max-height:68%;fill:none;stroke:#111;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}.label-empty{border:0}
+      .label{min-width:0;min-height:0;border:1px solid #111;padding:2mm;display:grid;grid-template-columns:minmax(0,1fr) 21mm;gap:2mm;align-items:stretch}
+      .label-copy{min-width:0;min-height:0;display:grid;grid-template-rows:minmax(0,1.48fr) repeat(5,minmax(0,1fr));gap:0;overflow:hidden}
+      .recipient{min-width:0;min-height:0;display:grid;grid-template-columns:10mm minmax(0,1fr);align-items:stretch;border:1px solid #111;overflow:hidden}
+      .to{display:flex;align-items:center;justify-content:center;border-right:1px solid #111;padding:0 .5mm;font-weight:700}
+      .recipient h1{display:flex;align-items:center;justify-content:center;text-align:center;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden;margin:0;padding:1mm;font-weight:900;color:#050505;line-height:1.02;overflow-wrap:anywhere;word-break:break-word}.fit-title-text{display:block;width:100%;min-width:0;max-height:100%;overflow:hidden;overflow-wrap:anywhere;word-break:break-word;white-space:normal}
+      .label-line{display:flex;align-items:center;min-width:0;min-height:0;overflow:hidden;padding:0 1.2mm;border-left:1px solid #111;border-right:1px solid #111;border-bottom:1px solid #111}
+      .fit-body{display:block;width:100%;min-width:0;min-height:0;max-height:100%;overflow:hidden;line-height:1.05;overflow-wrap:anywhere;word-break:break-word;font-weight:500}
+      .handling{min-width:0;min-height:0;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:1mm}
+      .handling-item{min-width:0;min-height:0;overflow:hidden;border:1px solid #111;border-radius:1mm;display:grid;place-items:center;padding:1mm;color:#17212b;background:linear-gradient(145deg,#fff,#f1f3f5)}
+      .handling-item svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;overflow:visible}.handling-item svg text{stroke:none}
+      .label-empty{border:0}
       @page labels-portrait{size:A4 portrait;margin:0}@page labels-landscape{size:A4 landscape;margin:0}
       @media screen{body{padding:12px;background:#eee}.preview-tools{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1100px;margin:0 auto 14px;padding:10px 14px;background:#fff;border:1px solid #d6dbe1;border-radius:10px;box-shadow:0 2px 10px #0002}.preview-tools strong{font-size:14px}.preview-tools span{color:#5d6670;font-size:12px}.preview-actions{display:flex;gap:8px}.preview-actions button{border:0;border-radius:7px;padding:9px 14px;font-weight:700;cursor:pointer}.print-now{background:#111;color:#fff}.close-preview{background:#e9edf1;color:#111}.sheet{margin:0 auto 16px;background:#fff;box-shadow:0 1px 8px #888}}
-      @media screen and (max-width:720px){.sheet-ten{width:100vw;height:141.4vw;padding:1.7vw}.sheet-six{width:141.4vw;height:100vw}.sheet-ten,.sheet-six{gap:.4vw}.label{padding:.75vw;grid-template-columns:minmax(0,1fr) 7.5vw;gap:.5vw}.label-six{padding:1vw;grid-template-columns:minmax(0,1fr) 7.5vw}.handling-item svg{width:94%;height:68%}}
+      @media screen and (max-width:720px){.sheet-ten{width:100vw;height:141.4vw;padding:2.38vw}.sheet-six{width:141.4vw;height:100vw;padding:2.86vw}.sheet-ten,.sheet-six{gap:.4vw}.label{padding:2vw;grid-template-columns:minmax(0,1fr) 21%;gap:2%}.handling{gap:.5vw}.handling-item{padding:1vw}}
       @media print{html,body{margin:0;padding:0}.preview-tools{display:none!important}.sheet{margin:0;box-shadow:none}}
     </style></head><body><nav class="preview-tools"><div><strong>Address label preview</strong><br><span>Review the A4 layout, then choose Print.</span></div><div class="preview-actions"><button id="close-preview" class="close-preview" type="button">Close</button><button id="print-now" class="print-now" type="button">Print</button></div></nav>${sheets('ten')}${sheets('six')}<script>
       const overflows = element => element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1;
       const fitText = (element, maxSize, minSize) => { let size = maxSize; element.style.fontSize = size + 'pt'; while (size > minSize && overflows(element)) { size = Math.max(minSize, size - .5); element.style.fontSize = size + 'pt'; } return size; };
-      const renderedLines = box => Array.from(box.querySelectorAll('.fit-address')).reduce((total, paragraph) => { const range = document.createRange(); range.selectNodeContents(paragraph); return total + range.getClientRects().length; }, 0);
       const fitPrintContent = () => {
         document.querySelectorAll('.label').forEach(label => {
           const title = label.querySelector('.fit-title');
-          const address = label.querySelector('.address-lines');
-          if (!title || !address) return;
-          const titleSize = fitText(title, Number(title.dataset.maxSize) || 18, Number(title.dataset.minSize) || 8);
-          const addressMax = Math.min(Number(address.dataset.maxSize) || 12, titleSize - 4);
-          const addressMin = Number(address.dataset.minSize) || 7;
-          address.querySelectorAll('.fit-address').forEach(element => { element.style.fontSize = addressMax + 'pt'; });
-          while ((overflows(address) || renderedLines(address) > 4) && addressMax > addressMin) {
-            const current = Number.parseFloat(address.querySelector('.fit-address')?.style.fontSize || String(addressMax));
-            const next = Math.max(addressMin, current - .5);
-            address.querySelectorAll('.fit-address').forEach(element => { element.style.fontSize = next + 'pt'; });
-            if (next === addressMin) break;
+          const body = Array.from(label.querySelectorAll('.fit-body'));
+          if (!title || !body.length) return;
+          const titleSize = fitText(title, Number(title.dataset.maxSize) || 16, Number(title.dataset.minSize) || 11);
+          const bodyMin = Number(body[0].dataset.minSize) || 8;
+          let bodySize = Math.max(bodyMin, Math.min(...body.map(element => Number(element.dataset.maxSize) || 13), titleSize - 3));
+          body.forEach(element => { element.style.fontSize = bodySize + 'pt'; });
+          while (body.some(overflows) && bodySize > bodyMin) {
+            bodySize = Math.max(bodyMin, bodySize - .5);
+            body.forEach(element => { element.style.fontSize = bodySize + 'pt'; });
           }
         });
-        document.querySelectorAll('.fit-inline').forEach(element => fitText(element, Number(element.dataset.maxSize) || 12, Number(element.dataset.minSize) || 7));
       };
       window.addEventListener('load', fitPrintContent);window.addEventListener('beforeprint', fitPrintContent);window.addEventListener('resize', fitPrintContent);
       document.getElementById('print-now').addEventListener('click', () => { fitPrintContent(); window.print(); });
@@ -360,3 +391,4 @@ export const AccountingCustomerManagementPage: React.FC = () => {
     </section>
   );
 };
+
