@@ -263,6 +263,11 @@ export const AccountingCustomerManagementPage: React.FC = () => {
     };
   };
 
+  const handlePrintLayoutChange = (layout: PrintLayout) => {
+    setPrintLayout(layout);
+    setBulkPrintQueue(queue => queue.map(entry => ({ ...entry, layout })));
+  };
+
   const addSelectedAddressToBulk = () => {
     const entry = getSelectedPrintEntry();
     if (!entry) return;
@@ -276,7 +281,9 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   };
 
   const printBulkAddresses = () => {
-    if (bulkPrintQueue.length) printAddressLabels(bulkPrintQueue);
+    if (bulkPrintQueue.length) {
+      printAddressLabels(bulkPrintQueue.map(entry => ({ ...entry, layout: printLayout })));
+    }
   };
 
   const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
@@ -364,7 +371,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
               {selectedPrintAddress && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"><p className="font-black text-slate-900">To: {selectedPrintAddress.shopName}</p><p>{selectedPrintAddress.address}{selectedPrintAddress.area ? `, ${selectedPrintAddress.area}` : ''}</p><p>{[selectedPrintAddress.city, selectedPrintAddress.state, selectedPrintAddress.pincode].filter(Boolean).join(', ')}</p><p className="mt-2">{selectedPrintAddress.contactPerson || ''} · {selectedPrintAddress.mobile || printCustomer?.mobile}</p></div>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div><label className={labelClass} htmlFor="address-print-quantity">Number of prints</label><input id="address-print-quantity" type="number" min="1" max="500" step="1" value={printQuantity} onChange={event => setPrintQuantity(event.target.value)} className={inputClass} /></div>
-                <div><label className={labelClass} htmlFor="address-print-layout">A4 layout</label><select id="address-print-layout" value={printLayout} onChange={event => setPrintLayout(event.target.value as PrintLayout)} className={inputClass}><option value="ten">A4 · 10 labels per page</option><option value="six">A4 landscape · 6 labels per page</option></select></div>
+                <div><label className={labelClass} htmlFor="address-print-layout">A4 layout</label><select id="address-print-layout" value={printLayout} onChange={event => handlePrintLayoutChange(event.target.value as PrintLayout)} className={inputClass}><option value="ten">A4 · 10 labels per page</option><option value="six">A4 landscape · 6 labels per page</option></select></div>
               </div>
               {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">{error}</div>}
               <div className="rounded-xl border border-slate-200 bg-white p-3">
