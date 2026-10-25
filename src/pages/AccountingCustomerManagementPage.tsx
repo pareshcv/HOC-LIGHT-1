@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Customer } from '../types';
+import { AddCustomerModal } from '../components/admin/AddCustomerModal';
+import { CustomerAssignmentOption, CustomerEditModal } from '../components/dashboard/CustomerEditModal';
 import { Building2, Search, Plus, Pencil, X, Save, Users, RefreshCw } from 'lucide-react';
 
 type CustomerEntry = {
@@ -19,43 +22,18 @@ type CustomerEntry = {
   assignedSalesRepName?: string;
   assignedSalesRepRole?: 'SALES_HEAD' | 'SALES_REPRESENTATIVE';
 };
-type SalesPerson = { id: string; name: string; mobile?: string; role: 'SALES_HEAD' | 'SALES_REPRESENTATIVE' };
-type CustomerForm = {
-  id: string;
-  fullName: string;
-  shopName: string;
-  mobile: string;
-  email: string;
-  address: string;
-  area: string;
-  city: string;
-  state: string;
-  pincode: string;
-  gstNumber: string;
-  businessType: string;
-  salesRepId: string;
-  password: string;
-};
-const emptyForm: CustomerForm = {
-  id: '', fullName: '', shopName: '', mobile: '', email: '', address: '', area: '',
-  city: '', state: 'Gujarat', pincode: '', gstNumber: '', businessType: 'Retailer / Dealer',
-  salesRepId: '', password: ''
-};
-const businessTypes = [
-  'Retailer / Dealer', 'Electrical Contractor', 'Architect / Interior Designer',
-  'Wholesaler / Distributor', 'Corporate / Project Client'
-];
+type SalesPerson = CustomerAssignmentOption;
 
 export const AccountingCustomerManagementPage: React.FC = () => {
   const [customers, setCustomers] = useState<CustomerEntry[]>([]);
   const [salesReps, setSalesReps] = useState<SalesPerson[]>([]);
   const [query, setQuery] = useState('');
+  const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState<CustomerEntry | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [form, setForm] = useState<CustomerForm | null>(null);
-  const [editingId, setEditingId] = useState('');
   const [showInactive, setShowInactive] = useState(false);
 
   const loadDirectory = async () => {
@@ -85,60 +63,19 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   }, [customers, query, showInactive]);
 
   const beginAdd = () => {
-    setEditingId('');
-    setForm({ ...emptyForm, salesRepId: salesReps[0]?.id || '' });
     setError('');
     setNotice('');
+    setIsAddCustomerOpen(true);
   };
   const beginEdit = (customer: CustomerEntry) => {
-    setEditingId(customer.id);
-    setForm({
-      id: customer.id, fullName: customer.fullName || '', shopName: customer.shopName || '',
-      mobile: customer.mobile || '', email: customer.email || '', address: customer.address || '',
-      area: customer.area || '', city: customer.city || '', state: customer.state || 'Gujarat',
-      pincode: customer.pincode || '', gstNumber: customer.gstNumber || '',
-      businessType: customer.businessType || 'Retailer / Dealer',
-      salesRepId: customer.assignedSalesRepId || '',
-      password: ''
-    });
     setError('');
     setNotice('');
+    setEditingCustomer(customer);
   };
-  const updateField = (key: keyof CustomerForm, value: string) => {
-    setForm(current => {
-      if (!current) return current;
-      return { ...current, [key]: value };
-    });
-  };
-
-  const saveCustomer = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!form) return;
-    setSaving(true);
-    setError('');
-    setNotice('');
-    try {
-      const isEditing = Boolean(editingId);
-      const response = await fetch(isEditing
-        ? `/api/accounting/customers/${encodeURIComponent(editingId)}`
-        : '/api/accounting/customers', {
-        method: isEditing ? 'PUT' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...form,
-          salesRepId: form.salesRepId
-        })
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Customer could not be saved.');
-      setForm(null);
-      setNotice(payload.message || 'Customer saved.');
-      await loadDirectory();
-    } catch (saveError: any) {
-      setError(saveError?.message || 'Customer could not be saved.');
-    } finally {
-      setSaving(false);
-    }
+  const handleCustomerSaved = () => {
+    setEditingCustomer(null);
+    setNotice('Customer account updated.');
+    void loadDirectory();
   };
 
   const inputClass = 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100';
@@ -187,37 +124,6 @@ export const AccountingCustomerManagementPage: React.FC = () => {
         </label>
       </div>
 
-      {form && (
-        <div className="fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/60 p-0 backdrop-blur-sm sm:items-center sm:p-4">
-          <form onSubmit={saveCustomer} className="max-h-[94dvh] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-white p-4 shadow-2xl sm:rounded-3xl sm:p-6">
-            <div className="mb-5 flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-              <div><p className="text-xs font-bold uppercase tracking-wide text-amber-700">Customer Account</p><h2 className="text-xl font-black text-slate-900">{editingId ? 'Edit Customer' : 'Add New Customer'}</h2></div>
-              <button type="button" onClick={() => setForm(null)} aria-label="Close form" className="rounded-xl bg-slate-100 p-2 text-slate-600"><X className="h-5 w-5" /></button>
-            </div>
-            {error && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800">{error}</div>}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label><span className={labelClass}>Shop / Firm name *</span><input required value={form.shopName} onChange={event => updateField('shopName', event.target.value)} className={inputClass} /></label>
-              <label><span className={labelClass}>Contact person</span><input value={form.fullName} onChange={event => updateField('fullName', event.target.value)} className={inputClass} /></label>
-              <label><span className={labelClass}>Mobile / login ID *</span><input required inputMode="numeric" maxLength={10} pattern="[0-9]{10}" value={form.mobile} onChange={event => updateField('mobile', event.target.value.replace(/\D/g, '').slice(0, 10))} className={inputClass} /></label>
-              <label><span className={labelClass}>Email</span><input type="email" value={form.email} onChange={event => updateField('email', event.target.value)} className={inputClass} /></label>
-              <label className="sm:col-span-2"><span className={labelClass}>Address *</span><input required value={form.address} onChange={event => updateField('address', event.target.value)} className={inputClass} /></label>
-              <label><span className={labelClass}>Area</span><input value={form.area} onChange={event => updateField('area', event.target.value)} className={inputClass} /></label>
-              <label><span className={labelClass}>City *</span><input required value={form.city} onChange={event => updateField('city', event.target.value)} className={inputClass} /></label>
-              <label><span className={labelClass}>State</span><input value={form.state} onChange={event => updateField('state', event.target.value)} className={inputClass} /></label>
-              <label><span className={labelClass}>PIN code</span><input inputMode="numeric" value={form.pincode} onChange={event => updateField('pincode', event.target.value)} className={inputClass} /></label>
-              <label><span className={labelClass}>GST number</span><input value={form.gstNumber} onChange={event => updateField('gstNumber', event.target.value)} className={inputClass} /></label>
-              <label><span className={labelClass}>Business type *</span><select required value={form.businessType} onChange={event => updateField('businessType', event.target.value)} className={inputClass}>{businessTypes.map(type => <option key={type}>{type}</option>)}</select></label>
-              <label className="sm:col-span-2"><span className={labelClass}>Sales Representative *</span><select required value={form.salesRepId} onChange={event => updateField('salesRepId', event.target.value)} className={inputClass}><option value="">Select Sales Representative</option>{salesReps.map(rep => <option key={rep.id} value={rep.id}>{rep.name} — {rep.role === 'SALES_HEAD' ? 'Sales Head' : 'Sales Representative'}{rep.mobile ? ` · ${rep.mobile}` : ''}</option>)}</select></label>
-              <label className="sm:col-span-2"><span className={labelClass}>Login password {editingId ? '(leave blank to keep current)' : '(optional; defaults to mobile number)'}</span><input type="password" autoComplete="new-password" value={form.password} onChange={event => updateField('password', event.target.value)} className={inputClass} /></label>
-            </div>
-            <div className="mt-5 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
-              <button type="button" onClick={() => setForm(null)} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600">Cancel</button>
-              <button type="submit" disabled={saving} className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-black text-slate-950 disabled:opacity-60"><Save className="h-4 w-4" />{saving ? 'Saving…' : editingId ? 'Save Changes' : 'Create Customer'}</button>
-            </div>
-          </form>
-        </div>
-      )}
-
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><h2 className="font-black text-slate-900">Customer Directory</h2><span className="text-xs font-bold text-slate-500">{visibleCustomers.length} accounts</span></div>
         {loading ? <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading customer accounts…</div>
@@ -239,6 +145,27 @@ export const AccountingCustomerManagementPage: React.FC = () => {
             ))}
           </div>}
       </div>
+
+      <AddCustomerModal
+        isOpen={isAddCustomerOpen}
+        onClose={() => setIsAddCustomerOpen(false)}
+        onCustomerAdded={() => { void loadDirectory(); setNotice('Customer account created.'); }}
+        currentRep={null}
+        assignmentOptions={salesReps}
+        submitEndpoint="/api/accounting/customers"
+      />
+
+      {editingCustomer && (
+        <CustomerEditModal
+          customer={editingCustomer as unknown as Customer}
+          onClose={() => setEditingCustomer(null)}
+          onSaved={handleCustomerSaved}
+          assignmentOptions={salesReps}
+          saveEndpoint="/api/accounting/customers"
+          editorName="Accounting Department"
+          editorRole="accounting"
+        />
+      )}
     </section>
   );
 };

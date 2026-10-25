@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Customer, SalesRepresentative } from '../../types';
 import { 
   X, 
@@ -19,19 +19,24 @@ import {
 } from 'lucide-react';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
+import { CustomerAssignmentOption } from '../dashboard/CustomerEditModal';
 
 interface AddCustomerModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCustomerAdded: (newCustomer: Customer) => void;
   currentRep?: SalesRepresentative | null;
+  assignmentOptions?: CustomerAssignmentOption[];
+  submitEndpoint?: string;
 }
 
 export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
   isOpen,
   onClose,
   onCustomerAdded,
-  currentRep
+  currentRep,
+  assignmentOptions,
+  submitEndpoint = '/api/customers'
 }) => {
   const [formData, setFormData] = useState({
     fullName: '',
@@ -50,6 +55,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     photoUrl: ''
   });
 
+  const [assignedSalesRepId, setAssignedSalesRepId] = useState(currentRep?.id || assignmentOptions?.[0]?.id || '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [createdData, setCreatedData] = useState<{
@@ -58,6 +64,11 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
     whatsappShareUrl: string;
   } | null>(null);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setAssignedSalesRepId(currentRep?.id || assignmentOptions?.[0]?.id || '');
+  }, [isOpen, currentRep?.id, assignmentOptions]);
 
   if (!isOpen) return null;
 
@@ -71,17 +82,23 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
       return;
     }
 
+    if (assignmentOptions && !assignedSalesRepId) {
+      setError('Select a Sales Representative or Sales Head.');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      const response = await fetch('/api/customers', {
+      const selectedAssignee = assignmentOptions?.find(option => option.id === assignedSalesRepId);
+      const response = await fetch(submitEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formData,
           mobile: cleanMobile,
-          salesRepId: currentRep?.id,
-          referenceId: currentRep?.mobile || formData.referenceId
+          salesRepId: assignmentOptions ? assignedSalesRepId : currentRep?.id,
+          referenceId: currentRep?.mobile || selectedAssignee?.mobile || formData.referenceId
         })
       });
 
@@ -269,6 +286,7 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                       referenceId: currentRep?.mobile || '',
                       photoUrl: ''
                     });
+                    setAssignedSalesRepId(currentRep?.id || assignmentOptions?.[0]?.id || '');
                   }}
                   className="text-xs text-amber-700 hover:text-amber-800 font-bold"
                 >
@@ -290,13 +308,31 @@ export const AddCustomerModal: React.FC<AddCustomerModalProps> = ({
                 <div className="flex items-center gap-2">
                   <Briefcase className="w-4 h-4 text-amber-700" />
                   <span className="text-slate-800 font-bold">
-                    Assigned Representative: {currentRep ? currentRep.name : 'Sales Desk'}
+                    Assigned Representative: {assignmentOptions?.find(option => option.id === assignedSalesRepId)?.name || currentRep?.name || 'Sales Desk'}
                   </span>
                 </div>
                 <span className="font-mono text-amber-900 font-bold">
-                  Ref ID: +91 {currentRep?.mobile || 'Admin'}
+                  Ref ID: +91 {assignmentOptions?.find(option => option.id === assignedSalesRepId)?.mobile || currentRep?.mobile || 'Admin'}
                 </span>
               </div>
+              {assignmentOptions && (
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1">Assign Sales Representative *</label>
+                  <select
+                    required
+                    value={assignedSalesRepId}
+                    onChange={event => setAssignedSalesRepId(event.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg outline-none bg-white font-medium"
+                  >
+                    <option value="">Select Sales Representative</option>
+                    {assignmentOptions.map(option => (
+                      <option key={option.id} value={option.id}>
+                        {option.name} — {option.role === 'SALES_HEAD' ? 'Sales Head' : 'Sales Representative'}{option.mobile ? ` · ${option.mobile}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* Photo / Shop Logo Upload (Optional) */}
               <PhotoUploadInput

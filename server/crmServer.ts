@@ -9837,6 +9837,17 @@ export function createCrmRouter(
     saved.assignedSalesRepWhatsApp = String(salesRep.whatsappNumber || salesRepMember?.mobile || salesRep.mobile || '');
     saved.assignedSalesHeadId = assignedSalesHead ? String(assignedSalesHead.id) : '';
     saved.assignedSalesHeadName = assignedSalesHead ? String(assignedSalesHead.name || 'Sales Head') : '';
+    if (body.photoUrl !== undefined) {
+      saved.photoUrl = body.photoUrl ? String(body.photoUrl).trim() : undefined;
+    }
+    if (body.shopLogoUrl !== undefined) {
+      saved.shopLogoUrl = body.shopLogoUrl ? String(body.shopLogoUrl).trim() : undefined;
+    } else if (body.photoUrl !== undefined) {
+      saved.shopLogoUrl = body.photoUrl ? String(body.photoUrl).trim() : undefined;
+    }
+    if (body.avatarUrl !== undefined) {
+      saved.avatarUrl = body.avatarUrl ? String(body.avatarUrl).trim() : undefined;
+    }
     if (password) {
       saved.passwordHash = hashPassword(password);
       saved.plainPassword = password;
