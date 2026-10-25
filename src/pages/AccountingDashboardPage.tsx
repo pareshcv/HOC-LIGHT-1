@@ -15,7 +15,7 @@ import {
   sortByOldestFirst,
   sortByNewestFirst 
 } from '../utils/pipelineDateUtils';
-import { formatOrderItemLine, getCleanOrderInstructionEntries, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
+import { formatOrderItemLine, getCleanOrderInstructionEntries, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled, isStockPlanningActiveOrder } from '../utils/universalOrderItemUtils';
 import { 
   FileText, 
   Receipt, 
@@ -29,6 +29,7 @@ import {
   RefreshCw, 
   Layers, 
   DollarSign, 
+  Package, 
   Send, 
   Eye, 
   ShieldCheck, 
@@ -55,6 +56,7 @@ import {
   ArrowUpDown
 } from 'lucide-react';
 import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
+import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
@@ -136,7 +138,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const { memberUser, logout } = useCustomerAuth();
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['order_search', 'inquiry_pi', 'order_pi', 'stock_jv', 'billing', 'pi_revisions', 'jv_history', 'billing_history', 'delivery_dispatch'] as const));
+  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['order_search', 'inquiry_pi', 'order_pi', 'stock_jv', 'billing', 'pi_revisions', 'jv_history', 'billing_history', 'delivery_dispatch', 'factory_running', 'profile_settings'] as const));
   useNotificationCategoryRead('ACCOUNTING', getNotificationCategoryForTab('ACCOUNTING', activeNavTab));
   useNotificationTargetListener(['accounting-dashboard'], target => {
     const category = getNotificationCategory({ ...target, role: 'ACCOUNTING' });
@@ -537,6 +539,18 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
   );
 
+  const factoryRunningOrders = orders.filter(order => {
+    if (isOrderCancelled(order)) return false;
+
+    const isCompleted = order.factoryStage === 'completed' || order.orderStatus === 'completed';
+    if (isCompleted) {
+      const completedAt = new Date(order.completedAt || order.updatedAt || order.createdAt || 0).getTime();
+      return Number.isFinite(completedAt) && completedAt >= Date.now() - 12 * 60 * 60 * 1000;
+    }
+
+    return isStockPlanningActiveOrder(order);
+  });
+
   // Distribution KPI Cards
   const distributionCards: DistributionCardItem[] = [
     { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length, colorClass: 'text-amber-600' },
@@ -563,6 +577,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
+    { id: 'factory_running', label: 'Factory Running Orders (Read-Only)', icon: Package, badge: factoryRunningOrders.length || undefined },
     { id: 'inquiry_pi', label: 'Inquiry PI Pending', icon: FileText, badge: pendingInquiryPis.length || undefined },
     { id: 'order_pi', label: 'Order PI Pending', icon: Receipt, badge: orderPiPendingOrders.length || undefined },
     { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: (stockJvPendingOrders.length + finishedStockChangePendingOrders.length) || undefined },
@@ -986,7 +1001,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       syncing={syncing}
       embeddedInAdmin={embeddedInAdmin}
       onScanClick={() => setIsScannerOpen(true)}
-      profileCardClickable={false}
     >
       {incomingBanner && (
         <div className="mb-4 bg-emerald-600 text-white font-bold px-4 py-3 rounded-xl shadow-lg flex items-center justify-between animate-bounce">
@@ -1006,7 +1020,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       ) : (
       <div className="space-y-3 sm:space-y-6">
         {/* 1. Colorful Metric Distribution Cards */}
-        <div>
+        <div className={['factory_running', 'profile_settings'].includes(activeNavTab) ? 'hidden' : ''}>
           <PipelineDistributionCards
             cards={distributionCards}
             compactDesktop
@@ -1018,9 +1032,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         </div>
 
         {/* 2. Main Action Card with Horizontal Pipeline Tabs */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div className={['factory_running', 'profile_settings'].includes(activeNavTab) ? '' : 'bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden'}>
           {/* Pipeline Stage Bar */}
-          <div className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
+          <div className={`p-2 sm:p-5 border-b border-slate-100 space-y-3 ${['factory_running', 'profile_settings'].includes(activeNavTab) ? 'hidden' : ''}`}>
             <PipelineStageTabs
               title="Accounting & Commercial Billing Pipelines"
               totalCount={orders.length}
@@ -1989,6 +2003,130 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             </div>
           )}
 
+          {/* Menu: Factory Running Orders (Read-Only) */}
+          {activeNavTab === 'factory_running' && (
+            <div className="p-2 sm:p-4 md:p-6 space-y-4">
+              <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                <div>
+                  <h2 className="font-bold text-sm text-slate-900">Factory Running Orders (Read-Only Reference)</h2>
+                  <p className="text-xs text-slate-500">Live running orders plus orders completed within the last 12 hours. Read-only view with complete item and instruction details.</p>
+                </div>
+                <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-xs font-bold font-mono">
+                  {factoryRunningOrders.length} Running / Recent Completed
+                </span>
+              </div>
+
+              {factoryRunningOrders.length === 0 ? (
+                <div className="p-12 text-center text-slate-400 text-sm">
+                  <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+                  No running orders or orders completed in the last 12 hours.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {sortOrdersUniversally(factoryRunningOrders, orderSortOption)
+                    .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName) || matchesSearch(o.customerCity) || matchesSearch(o.salesRepName))
+                    .map((order, idx) => {
+                      const instructionParts: string[] = [];
+                      const seenInstructionTexts = new Set<string>();
+                      const addInstruction = (value: unknown, context = '') => {
+                        if (Array.isArray(value)) {
+                          value.forEach(entry => addInstruction(entry, context));
+                          return;
+                        }
+                        const text = String(value || '').trim();
+                        const key = text.replace(/\s+/g, ' ').toLocaleLowerCase();
+                        if (!text || seenInstructionTexts.has(key)) return;
+                        seenInstructionTexts.add(key);
+                        instructionParts.push(context ? `${context}: ${text}` : text);
+                      };
+
+                      (order.instructionHistory || []).forEach(entry => {
+                        const text = String(entry.instruction || '').trim();
+                        if (!text) return;
+                        const timestamp = entry.createdAt && Number.isFinite(new Date(entry.createdAt).getTime())
+                          ? new Date(entry.createdAt).toLocaleString()
+                          : '';
+                        const context = [entry.createdBy, entry.stageLabel || entry.stage, timestamp].filter(Boolean).join(' · ');
+                        addInstruction(text, context);
+                      });
+                      getCleanOrderInstructionEntries(order).forEach(entry =>
+                        addInstruction(entry.text, entry.label ? `Order · ${entry.label}` : 'Order')
+                      );
+                      const additionalInstructionSources: Array<[string, unknown]> = [
+                        ['Factory', order.factoryInstructions],
+                        ['Delivery', (order as any).deliveryInstructions],
+                        ['Party delivery', (order as any).partyDeliveryInstructions],
+                        ['Party', (order as any).partyInstructions],
+                        ['PI', order.piInstructions],
+                        ['Inquiry PI', (order as any).inquiryPiInstructions],
+                        ['Inquiry PI notes', (order as any).inquiryPiNotes],
+                        ['Production / stock', order.productionRequisitionNotes],
+                        ['Assembly', order.assemblyNotes],
+                        ['Party delivery', (order as any).partyDeliveryNote],
+                        ['Delivery', (order as any).deliveryNote],
+                        ['Order', (order as any).orderInstructions],
+                        ['Shared', order.shareInstructions],
+                        ['Instruction', (order as any).instructions]
+                      ];
+                      additionalInstructionSources.forEach(([label, value]) => addInstruction(value, label));
+                      const instr = instructionParts.join('\n');
+                      const cardBg = getAlternatingOrderCardClass(idx);
+                      return (
+                        <div key={order.id || idx} className={`p-4 rounded-2xl border border-black ${cardBg} space-y-3`}>
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-mono font-extrabold text-sm text-slate-950">
+                                  Order #{order.masterOrderId || order.id}
+                                </span>
+                                <ShopCardTitle shopName={order.customerShopName || order.customerName} city={order.customerCity} />
+                                <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                                  Stage: {order.factoryStage || 'In Pipeline'}
+                                </span>
+                              </div>
+                              <div className="text-xs text-slate-500 flex items-center gap-3 flex-wrap font-medium">
+                                <span>Sales Rep: <strong className="text-slate-800">{order.salesRepName || 'Direct'}</strong></span>
+                                <span>Order Date: {order.date || order.createdAt}</span>
+                                {order.dueDate && <span className="text-rose-700 font-bold">Due: {order.dueDate}</span>}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="px-2.5 py-1 bg-slate-900 text-amber-400 font-mono text-xs font-black rounded-lg">
+                                READ-ONLY
+                              </span>
+                            </div>
+                          </div>
+
+                          {instr && (
+                            <div className="bg-amber-50/90 border border-amber-200/80 rounded-xl p-2.5 text-xs text-amber-950 leading-relaxed font-semibold">
+                              <span className="font-black text-amber-900 uppercase tracking-wide mr-1">📝 Instructions:</span>
+                              <span className="whitespace-pre-wrap break-words">{instr}</span>
+                            </div>
+                          )}
+
+                          <OrderItemMatrixTable
+                            items={order.items || []}
+                            isSkdOrder={(order as any).supplyMode === 'skd' || order.factoryDivision === 'RAW_MATERIAL'}
+                            factoryDivision={order.factoryDivision}
+                            isAllocated={true}
+                            title={`Order #${order.masterOrderId || order.id} Complete Item Matrix`}
+                            showQuotedPrice={true}
+                            showTitleHeader={true}
+                          />
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Menu: Profile & Password Settings */}
+          {activeNavTab === 'profile_settings' && (
+            <div className="p-2 sm:p-4 md:p-6">
+              <StaffProfileSettingsSection roleName="Accounting Department" />
+            </div>
+          )}
         </div>
       </div>
 
