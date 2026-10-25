@@ -48,6 +48,9 @@ export const AdminSettingsPage: React.FC = () => {
   // Branding & Logos
   const [hocLogoUrl, setHocLogoUrl] = useState(settings.hocLogoUrl || '');
   const [lactoLogoUrl, setLactoLogoUrl] = useState(settings.lactoLogoUrl || '');
+  const [addressLabelHandleWithCareUrl, setAddressLabelHandleWithCareUrl] = useState(settings.addressLabelHandleWithCareUrl || '');
+  const [addressLabelKeepDryUrl, setAddressLabelKeepDryUrl] = useState(settings.addressLabelKeepDryUrl || '');
+  const [addressLabelFragileUrl, setAddressLabelFragileUrl] = useState(settings.addressLabelFragileUrl || '');
   const [companyName, setCompanyName] = useState(settings.companyName || '');
   const [tagline, setTagline] = useState(settings.tagline || '');
   const [subTagline, setSubTagline] = useState(settings.subTagline || '');
@@ -230,6 +233,9 @@ export const AdminSettingsPage: React.FC = () => {
   useEffect(() => {
     setHocLogoUrl(settings.hocLogoUrl || '');
     setLactoLogoUrl(settings.lactoLogoUrl || '');
+    setAddressLabelHandleWithCareUrl(settings.addressLabelHandleWithCareUrl || '');
+    setAddressLabelKeepDryUrl(settings.addressLabelKeepDryUrl || '');
+    setAddressLabelFragileUrl(settings.addressLabelFragileUrl || '');
     setCompanyName(settings.companyName || '');
     setTagline(settings.tagline || '');
     if (settings.pwaAppName) setPwaAppName(settings.pwaAppName);
@@ -540,6 +546,60 @@ export const AdminSettingsPage: React.FC = () => {
     }
   };
 
+  const handleAddressSymbolUpload = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+    setter: React.Dispatch<React.SetStateAction<string>>,
+    name: string
+  ) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    try {
+      if (!file.type.startsWith('image/')) throw new Error('Choose a PNG, JPG, or WebP image.');
+      if (file.size > 5 * 1024 * 1024) throw new Error('Symbol image must be under 5MB.');
+
+      const ratio = await new Promise<number>((resolve, reject) => {
+        const image = new Image();
+        const objectUrl = URL.createObjectURL(file);
+        image.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(image.naturalWidth / image.naturalHeight);
+        };
+        image.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('Could not read the symbol image.'));
+        };
+        image.src = objectUrl;
+      });
+      if (!Number.isFinite(ratio) || ratio < 0.9 || ratio > 1.1) {
+        throw new Error('Use a square-like image with an aspect ratio from 0.90:1 to 1.10:1.');
+      }
+
+      const fileData = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the symbol image.'));
+        reader.onerror = () => reject(new Error('Could not read the symbol image.'));
+        reader.readAsDataURL(file);
+      });
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file: fileData, name })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success || !result.isPersistent || !result.url) {
+        throw new Error(result.message || result.error || 'Persistent symbol storage is unavailable.');
+      }
+      setter(result.url);
+      triggerToast('Transport symbol uploaded. Click Save All Changes to apply it to address prints.');
+    } catch (error: any) {
+      alert(error?.message || 'Symbol image upload failed.');
+    } finally {
+      input.value = '';
+    }
+  };
+
   // Helper for direct PDF brochure upload from mobile gallery, phone storage, or computer
   const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -670,6 +730,33 @@ export const AdminSettingsPage: React.FC = () => {
     }
   };
 
+  const renderAddressSymbolCard = (
+    title: string,
+    value: string,
+    setter: React.Dispatch<React.SetStateAction<string>>,
+    uploadName: string,
+    defaultUrl: string
+  ) => (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h4 className="text-sm font-bold text-slate-900">{title}</h4>
+          <p className="mt-1 text-[11px] text-slate-500">Shared by both print layouts · target ratio 1:1</p>
+        </div>
+        {value && <button type="button" onClick={() => setter('')} className="text-xs font-bold text-rose-700 underline">Use default</button>}
+      </div>
+      <div className="mx-auto mt-3 w-full max-w-[220px] overflow-hidden rounded-xl border border-slate-300 bg-white" style={{ aspectRatio: '1 / 1' }}>
+        <img src={value || defaultUrl} alt={title} className="h-full w-full" style={{ objectFit: 'fill' }} />
+      </div>
+      <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:border-amber-500 hover:bg-amber-50">
+        <Upload className="h-4 w-4" />
+        <span>{value ? 'Replace symbol image' : 'Upload symbol image'}</span>
+        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={event => handleAddressSymbolUpload(event, setter, uploadName)} className="hidden" />
+      </label>
+      <p className="mt-2 text-[10px] leading-relaxed text-slate-500">Image is scaled to the complete box without cropping. Save All Changes to apply it to address prints.</p>
+    </div>
+  );
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
@@ -677,6 +764,9 @@ export const AdminSettingsPage: React.FC = () => {
       await updateSettings({
         hocLogoUrl: safeSettingsValue(hocLogoUrl),
         lactoLogoUrl: safeSettingsValue(lactoLogoUrl),
+        addressLabelHandleWithCareUrl: safeSettingsValue(addressLabelHandleWithCareUrl),
+        addressLabelKeepDryUrl: safeSettingsValue(addressLabelKeepDryUrl),
+        addressLabelFragileUrl: safeSettingsValue(addressLabelFragileUrl),
         companyName: safeSettingsValue(companyName),
         tagline: safeSettingsValue(tagline),
         subTagline: safeSettingsValue(subTagline),
@@ -912,6 +1002,13 @@ export const AdminSettingsPage: React.FC = () => {
             <span>1. Brand Logos</span>
           </a>
           <a 
+            href="#address-label-symbol-settings" 
+            className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 rounded-xl font-semibold border border-slate-300 transition-colors flex items-center gap-1"
+          >
+            <ImageIcon className="w-3.5 h-3.5 text-amber-600" />
+            <span>Address Print Symbols</span>
+          </a>
+          <a 
             href="#pwa-mobile-app-settings" 
             className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-bold flex items-center gap-1 shadow-xs transition-colors"
           >
@@ -1134,6 +1231,19 @@ export const AdminSettingsPage: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {/* Address print symbol assets shared by both A4 layouts */}
+        <section className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-2xs sm:p-8" id="address-label-symbol-settings">
+          <div className="border-b border-slate-100 pb-4">
+            <h3 className="flex items-center gap-2 text-base font-extrabold text-slate-900"><ImageIcon className="h-5 w-5 text-amber-600" />Address Print Symbols</h3>
+            <p className="mt-2 text-xs leading-relaxed text-slate-600">Upload Handle with care, Keep dry, and Fragile artwork here. Both print layouts use square 1:1 symbol slots. Images with width-to-height ratios from 0.90:1 to 1.10:1 are accepted. Recommended canvas: 458 × 458 px (600 DPI) or 229 × 229 px (300 DPI); images are scaled without cropping.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {renderAddressSymbolCard('Handle with care', addressLabelHandleWithCareUrl, setAddressLabelHandleWithCareUrl, 'address_label_handle_with_care', '/images/address-labels/handle-with-care.jpg')}
+            {renderAddressSymbolCard('Keep dry', addressLabelKeepDryUrl, setAddressLabelKeepDryUrl, 'address_label_keep_dry', '/images/address-labels/keep-dry.jpg')}
+            {renderAddressSymbolCard('Fragile', addressLabelFragileUrl, setAddressLabelFragileUrl, 'address_label_fragile', '/images/address-labels/fragile.jpg')}
+          </div>
+        </section>
 
         {/* Section 1B: Progressive Web App (PWA) & Mobile Installation Icon Customization */}
         <div className="bg-gradient-to-br from-slate-900 to-slate-950 text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl space-y-6" id="pwa-mobile-app-settings">
