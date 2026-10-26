@@ -6483,7 +6483,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json(canViewFinancialDetails
       ? filtered
       : filtered.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-          includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+          includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
         })));
   });
 
