@@ -1,4 +1,5 @@
 import { orderAuditContext, resolveOrderAuditIdentity } from '../server/orderAuditContext';
+import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
 import { auditDateTime, auditDepartment, formatAuditTimestamp } from '../src/utils/orderAuditUtils';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -21,6 +22,13 @@ import { canGoBackFromAppState, createAppNavigationState } from '../src/utils/ap
 import { createCrmReportPdf } from '../server/crmReportPdf';
 
 export const developmentTests = [
+  { name: 'QC-or-later orders remain in Accounting billing pending until invoiced', run: () => {
+    assert.equal(isAccountingBillingPendingOrder({ factoryStage: 'qc_inspection' }), true, 'QC entry must queue billing');
+    assert.equal(isAccountingBillingPendingOrder({ factoryStage: 'completed', orderStatus: 'completed' }), true, 'completed orders without invoices remain visible for reconciliation');
+    assert.equal(isAccountingBillingPendingOrder({ billingStatus: 'BILLING_PENDING', orderStatus: 'completed' }), true, 'pending status survives dispatch');
+    assert.equal(isAccountingBillingPendingOrder({ factoryStage: 'completed', invoiceNumber: 'INV-1' }), false, 'invoiced orders leave the pending queue');
+    assert.equal(isAccountingBillingPendingOrder({ factoryStage: 'qc_inspection', orderStatus: 'cancelled' }), false, 'cancelled orders stay out of the queue');
+  }},
   { name: 'order edit editor matches the compact order-entry field sequence', run: () => {
     const html = renderToStaticMarkup(React.createElement(OrderEditItemsEditor, {
       items: [{ id: 'line-1', itemType: 'Finish', productName: 'Testing order 102 12W BK 4K', variant: 'Finish · Testing order 102 12W BK 4K', quantity: 50, unit: 'PCS', quotedPrice: 230 }],

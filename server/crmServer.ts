@@ -1889,6 +1889,36 @@ export function createCrmRouter(
       });
     }
   };
+  const queueOrderForAccountingBilling = (db: ExtendedDatabase, order: any, reason: string) => {
+    if (!order) return;
+    const status = String(order.orderStatus || '').toLowerCase();
+    if (status === 'cancelled' || order.isCancelled || order.billingStatus === 'BILLING_COMPLETED' || order.invoiceNumber) return;
+    if (!db.notifications) db.notifications = [];
+
+    const wasPending = order.billingStatus === 'BILLING_PENDING';
+    order.billingStatus = 'BILLING_PENDING';
+    if (wasPending) return;
+
+    const orderId = String(order.masterOrderId || order.id);
+    const customerLabel = order.customerShopName || order.customerName || 'Customer';
+    const message = `Order #${orderId} for ${customerLabel} ${reason}. Billing is pending.`;
+    for (const member of (db.members || []).filter((m: any) =>
+      m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'ACCOUNTING'
+    )) {
+      const alreadyNotified = db.notifications.some((notification: any) =>
+        String(notification.recipientId) === String(member.id) &&
+        String(notification.masterOrderId || '') === orderId &&
+        notification.title === 'Billing and QC pending'
+      );
+      if (!alreadyNotified) {
+        addUserNotification(db, String(member.id), member.role, 'Billing and QC pending', message, {
+          type: 'billing', masterOrderId: orderId,
+          customerShopName: order.customerShopName, customerName: order.customerName
+        });
+      }
+    }
+  };
+
   // Option B: consistent informational source metadata. Does not move the
   // order between PI / Factory stages or replace existing role notifications.
   const recordOrderEntryContext = (
@@ -7036,10 +7066,8 @@ export function createCrmRouter(
     }
 
     order.factoryStage = stage;
-    if (stage === 'dispatch' || stage === 'completed') {
-      if (order.billingStatus !== 'BILLING_COMPLETED') {
-        order.billingStatus = 'BILLING_PENDING';
-      }
+    if (['qc', 'qc_inspection', 'billing', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(stage)) {
+      queueOrderForAccountingBilling(db, order, `entered factory stage ${stage}`);
     }
 
     appendOrderAudit(
@@ -7189,6 +7217,7 @@ export function createCrmRouter(
       order.factoryDivision = 'PRODUCTION_LINE';
       order.orderSource = 'PRODUCTION';
       order.factoryStage = 'qc_inspection';
+      queueOrderForAccountingBilling(db, order, 'entered Quality Control with ready stock');
       order.productionStatus = 'STARTED';
       order.materialStatus = 'FULL_ISSUED';
       order.toManufactureQty = 0;
@@ -7394,6 +7423,7 @@ export function createCrmRouter(
       order.factoryDivision = 'PRODUCTION_LINE';
       order.orderSource = 'PRODUCTION';
       order.factoryStage = 'qc_inspection';
+      queueOrderForAccountingBilling(db, order, 'entered Quality Control with ready stock');
       order.productionStatus = 'STARTED';
       // Ready stock goes directly to QC and never represents material issued from Store.
       order.materialStatus = 'NOT_APPLICABLE';
@@ -7829,10 +7859,8 @@ export function createCrmRouter(
     order.totalDeliverableQty = (order.readyStockQty || 0) + pQty;
     order.totalQuantity = `${order.totalDeliverableQty} Units`;
 
-    // AUTOMATIC BILLING TRIGGER: Total deliverable quantity queued for Accounting Billing
-    if (order.billingStatus !== 'BILLING_COMPLETED') {
-      order.billingStatus = 'BILLING_PENDING';
-    }
+    // Queue billing as soon as the completed order enters QC.
+    queueOrderForAccountingBilling(db, order, 'completed production and entered Quality Control');
 
     appendOrderAudit(
       order,
@@ -7843,12 +7871,6 @@ export function createCrmRouter(
       'PRODUCTION_TEAM',
       { producedQuantity: pQty, reportedProducedQuantity: reportedQty, totalDeliverableQty: order.totalDeliverableQty, assemblyNotes: order.assemblyNotes }
     );
-
-    const completedProductionOrderId = order.masterOrderId || order.id;
-    const customerLabel = order.customerShopName || order.customerName || 'Customer';
-    for (const member of (db.members || []).filter((m: any) => m.status !== 'inactive' && String(m.role || '').toUpperCase() === 'ACCOUNTING')) {
-      addUserNotification(db, String(member.id), member.role, 'Billing and QC pending', `Order #${completedProductionOrderId} for ${customerLabel} completed production and entered QC. Billing is pending.`, { type: 'billing', masterOrderId: completedProductionOrderId, customerShopName: order.customerShopName, customerName: order.customerName });
-    }
 
     appendWorkflowInstruction(order, notes, 'PRODUCTION_TO_QC', 'Production to QC', updatedBy || 'System', 'PRODUCTION_TEAM');
     saveDatabase(db);
@@ -7882,12 +7904,7 @@ export function createCrmRouter(
     order.packingPhotoUrls = allPackingPhotos;
     order.factoryStage = 'dispatch';
 
-    // If SKD line, ensure billing is pending if not billed
-    if (order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD') {
-      if (order.billingStatus !== 'BILLING_COMPLETED') {
-        order.billingStatus = 'BILLING_PENDING';
-      }
-    }
+    queueOrderForAccountingBilling(db, order, 'entered dispatch after packing');
 
     if (!order.factoryPhotos) order.factoryPhotos = [];
     allPackingPhotos.forEach((pUrl, idx) => {
@@ -7964,6 +7981,7 @@ export function createCrmRouter(
     order.biltyNumber = order.lrNumber;
     order.factoryStage = 'completed';
     order.orderStatus = 'completed';
+    queueOrderForAccountingBilling(db, order, 'was dispatched and completed');
 
     if (!order.factoryPhotos) order.factoryPhotos = [];
     const existingPhotoUrls = new Set(order.factoryPhotos.map(p => p.photoUrl));
@@ -8435,7 +8453,7 @@ export function createCrmRouter(
       order.factoryStage = 'qc_inspection'; // Routes to QC!
       order.qcStatus = 'PENDING';
       order.assemblyNotes = String(notes || '').trim();
-      if (order.billingStatus !== 'BILLING_COMPLETED') order.billingStatus = 'BILLING_PENDING';
+      queueOrderForAccountingBilling(db, order, 'entered Quality Control after production');
       appendOrderAudit(
         order,
         'PRODUCTION_COMPLETED',
@@ -8473,6 +8491,7 @@ export function createCrmRouter(
     }
 
     if (status === 'MATCH') {
+      queueOrderForAccountingBilling(db, order, 'passed Quality Control');
       order.qcStatus = 'PASSED';
       order.factoryStage = 'packing';
       appendOrderAudit(
