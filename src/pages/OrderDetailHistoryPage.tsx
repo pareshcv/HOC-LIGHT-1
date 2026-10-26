@@ -91,20 +91,9 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const isSalesRep = memberRole === 'SALES_REPRESENTATIVE' || Boolean(salesRepUser);
   const canHoldOrCancel = Boolean(isMainAdmin || isSalesRep);
 
-  // Order History & Timeline Access Permission:
-  // Enabled by default for Admin, Sales Representatives, and Accounting;
-  // Disabled by default for Factory Head, Production Manager, and Storekeeper.
-  const hasExplicitTimelineRight = memberUser?.canViewOrderHistoryTimeline;
-  let canViewFullHistoryAndFinancials = false;
-  if (isMainAdmin) {
-    canViewFullHistoryAndFinancials = true;
-  } else if (hasExplicitTimelineRight !== undefined) {
-    canViewFullHistoryAndFinancials = Boolean(hasExplicitTimelineRight);
-  } else if (memberRole === 'SALES_REPRESENTATIVE' || memberRole === 'ACCOUNTING' || Boolean(salesRepUser)) {
-    canViewFullHistoryAndFinancials = true;
-  } else {
-    canViewFullHistoryAndFinancials = false;
-  }
+  // Full order history and financial details require the explicit Admin-granted member permission.
+  const hasExplicitTimelineRight = memberUser?.canViewOrderHistoryTimeline ?? salesRepUser?.canViewOrderHistoryTimeline;
+  const canViewFullHistoryAndFinancials = Boolean(isMainAdmin || hasExplicitTimelineRight);
 
   const currentActorName = memberUser?.name || salesRepUser?.name || (isMainAdmin ? 'Main Admin' : 'Staff');
   const currentActorRole = memberRole || (isMainAdmin ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
