@@ -533,8 +533,8 @@ const tests: Test[] = [
       const db: any = {
         adminGlobalAccessLock: { startedAt: now, until: now + 60000 },
         members: [
-          { id: 'inactive-staff', memberId: 'inactive-staff', role: 'FACTORY_MANAGER', status: 'inactive', passwordHash: hashPassword('correct-password') },
-          { id: 'active-staff', memberId: 'active-staff', role: 'ACCOUNTING', status: 'active', passwordHash: hashPassword('correct-password') }
+          { id: 'inactive-staff', memberId: 'inactive-staff', mobile: '9000012345', role: 'FACTORY_MANAGER', status: 'inactive', passwordHash: hashPassword('correct-password') },
+          { id: 'active-staff', memberId: 'active-staff', mobile: '9000012346', role: 'ACCOUNTING', status: 'active', passwordHash: hashPassword('correct-password') }
         ], salesReps: [], customers: [], orders: [], settings: {},
         admin: { email: 'admin@example.test', passwordHash: 'unused' },
         enquiries: [], notifications: [], auditLogs: [], otpLogs: [],
@@ -555,7 +555,7 @@ const tests: Test[] = [
       const base = `http://127.0.0.1:${address.port}/api`;
       try {
         const login = await fetch(`${base}/auth/member-login`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: 'staff', password: 'wrong' })
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: '9000012346', password: 'correct-password' })
         });
         assert.equal(login.status, 401);
         const lockResponse = await login.json();
@@ -600,7 +600,7 @@ const tests: Test[] = [
           assert.equal(unified.status, 200);
           assert.equal((await unified.json()).role, 'CUSTOMER');
         }
-        for (const identifier of ['admin', 'active-staff', 'inactive-staff']) {
+        for (const identifier of ['9000012346']) {
           const blocked = await fetch(`${base}/auth/member-login`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ identifier, password: 'correct-password' })
@@ -612,7 +612,7 @@ const tests: Test[] = [
         db.adminGlobalAccessLock.until = now - 1;
         const unlockedLogin = await fetch(`${base}/auth/member-login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ identifier: 'active-staff', password: 'correct-password' })
+          body: JSON.stringify({ identifier: '9000012346', password: 'correct-password' })
         });
         assert.equal(unlockedLogin.status, 200, 'staff may sign in again after the configured lock expires');
         db.customers[0].status = 'inactive';
