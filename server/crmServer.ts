@@ -5,6 +5,7 @@ import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContex
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
+import { getInquiryPiHistory } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
 import { createCrmReportPdf } from './crmReportPdf';
 import { canAccessSalesRecord, salesScopeIds, publicCustomer, sessionDisplayName } from './crmScope';
@@ -1800,6 +1801,20 @@ export function createCrmRouter(
   // write is allowed, otherwise defaults can replace the persisted snapshot.
 
   const router = Router();
+function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title: string, description: string, actorName?: string, actorRole?: string, metadata?: Record<string, unknown>, timestamp = new Date().toISOString()) {
+  if (!Array.isArray(enquiry.timelineEvents)) enquiry.timelineEvents = [];
+  enquiry.timelineEvents.push({
+    id: `inq-event-${enquiry.id}-${Date.now()}-${enquiry.timelineEvents.length + 1}`,
+    stage,
+    title,
+    description,
+    timestamp,
+    actorName,
+    actorRole,
+    metadata
+  });
+}
+
   const wrapRoute = (handler: any) => (req: Request, res: Response, next: any) => {
     try { Promise.resolve(handler(req, res, next)).catch(next); } catch (error) { next(error); }
   };
@@ -4275,6 +4290,7 @@ export function createCrmRouter(
     appendWorkflowInstruction(newEnquiry, newEnquiry.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', newEnquiry.createdByName || assignedRep.name, newEnquiry.createdByRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
 
     if (!db.enquiries) db.enquiries = [];
+    appendInquiryTimelineEvent(newEnquiry, 'INQUIRY_CREATED', 'Inquiry created', 'Inquiry was submitted and routed for follow-up.', newEnquiry.createdByName || 'System', newEnquiry.createdByRole || 'SYSTEM', { source: newEnquiry.source });
     db.enquiries.unshift(newEnquiry);
     addUserNotification(db, assignedRep.id, 'SALES_REPRESENTATIVE', 'New customer inquiry', `New inquiry for ${newEnquiry.productModel || newEnquiry.productName || 'a lighting product'} from ${newEnquiry.customerShopName || newEnquiry.customerName}.`, { type: 'order', enquiryId: newEnquiry.id, customerShopName: newEnquiry.customerShopName, customerName: newEnquiry.customerName });
 
@@ -4479,7 +4495,9 @@ export function createCrmRouter(
       }
     }
 
+    const previousStatus = item.status;
     item.status = status as any;
+    if (previousStatus !== status) appendInquiryTimelineEvent(item, 'INQUIRY_STAGE_CHANGED', 'Inquiry stage updated', `Inquiry moved from ${previousStatus || 'unset'} to ${status}.`, (req as any).user?.name || 'Sales Representative', (req as any).user?.role || 'SALES_REPRESENTATIVE', { previousStatus, status });
     // Auto-complete previous follow-up round reminder when advancing stage
     if (item.reminderStatus === 'pending') {
       item.reminderStatus = 'completed';
@@ -4519,6 +4537,10 @@ export function createCrmRouter(
 
     if (decision === 'ACCEPT' || decision === 'VERIFY') {
       enquiry.inquiryPiStatus = 'VERIFIED';
+      const verifiedAt = new Date().toISOString();
+      const piHistory = getInquiryPiHistory(enquiry);
+      if (piHistory.length) { const latest = piHistory[piHistory.length - 1]; latest.status = 'VERIFIED'; latest.verifiedAt = verifiedAt; latest.verifiedBy = repName; enquiry.inquiryPiHistory = piHistory; }
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_PI_VERIFIED', 'Inquiry Estimate PI verified', `Inquiry Estimate PI accepted by ${repName}.`, repName, 'SALES_REPRESENTATIVE');
       enquiry.inquiryPiVerifiedAt = new Date().toISOString();
       enquiry.inquiryPiVerifiedBy = repName;
       enquiry.inquiryPiRejectionReason = undefined;
@@ -4543,6 +4565,9 @@ export function createCrmRouter(
     } else if (decision === 'REJECT') {
       const cleanReason = String(reason || '').trim() || 'Terms or pricing modification required';
       enquiry.inquiryPiStatus = 'REJECTED';
+      const piHistory = getInquiryPiHistory(enquiry);
+      if (piHistory.length) { const latest = piHistory[piHistory.length - 1]; latest.status = 'REJECTED'; latest.rejectedAt = enquiry.inquiryPiRejectedAt; latest.rejectedBy = repName; latest.rejectionReason = cleanReason; enquiry.inquiryPiHistory = piHistory; }
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_PI_REJECTED', 'Inquiry Estimate PI returned for revision', cleanReason, repName, 'SALES_REPRESENTATIVE');
       enquiry.inquiryPiRejectionReason = cleanReason;
       enquiry.inquiryPiRejectedAt = new Date().toISOString();
       enquiry.inquiryPiRejectedBy = repName;
@@ -4791,17 +4816,20 @@ export function createCrmRouter(
     newOrder.instructionHistory = (enquiry.instructionHistory || []).map(entry => ({ ...entry, sourceId: enquiry.id, sourceType: 'ENQUIRY' as const }));
     appendWorkflowInstruction(newOrder, piInstructions || enquiry.inquiryPiInstructions, 'ORDER_PI', 'Order PI instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
     appendWorkflowInstruction(newOrder, newOrder.factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', convertedBy || assignedRep.name, convertedRole === 'admin' ? 'MAIN_ADMIN' : 'SALES_REPRESENTATIVE');
+    // Snapshot the original inquiry context onto the order for its History view.
+    newOrder.sourceInquiryItems = Array.isArray(enquiry.inquiryItems) ? JSON.parse(JSON.stringify(enquiry.inquiryItems)) : [];
+    newOrder.sourceInquiryPiHistory = getInquiryPiHistory(enquiry);
+    newOrder.sourceInquiryTimeline = Array.isArray(enquiry.timelineEvents) ? JSON.parse(JSON.stringify(enquiry.timelineEvents)) : [];
     db.orders.unshift(newOrder);
 
     // Update enquiry record and save linked order ID
     enquiry.status = 'converted';
     enquiry.wonOrderId = orderId;
-    enquiry.inquiryItems = orderItems;
-    if (isPiRequired) {
-      enquiry.inquiryPiRequired = true;
-      enquiry.inquiryPiStatus = 'ACCEPTED';
-      enquiry.inquiryPiInstructions = piInstructions;
-    }
+    enquiry.convertedAt = now.toISOString();
+    enquiry.convertedBy = convertedBy || assignedRep.name;
+    enquiry.convertedOrderItems = orderItems;
+    appendInquiryTimelineEvent(enquiry, 'INQUIRY_CONVERTED_TO_ORDER', 'Inquiry converted to order', `Inquiry #${id} converted to Order #${orderId}.`, enquiry.convertedBy, convertedRole, { orderId });
+    newOrder.sourceInquiryTimeline = JSON.parse(JSON.stringify(enquiry.timelineEvents || []));
 
     logAudit(
       db,
@@ -5084,11 +5112,11 @@ export function createCrmRouter(
   router.get('/crm/inquiry-pis', (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { status } = req.query;
-    let pis = (db.enquiries || []).filter(e => e.inquiryPiRequired && e.status !== 'converted' && !e.wonOrderId);
+    let pis = (db.enquiries || []).filter(e => e.inquiryPiRequired);
     if (status === 'pending') {
-      pis = pis.filter(e => e.inquiryPiStatus === 'PENDING' || !e.inquiryPiStatus);
+      pis = pis.filter(e => e.status !== 'converted' && !e.wonOrderId && (e.inquiryPiStatus === 'PENDING' || !e.inquiryPiStatus || e.inquiryPiStatus === 'REJECTED'));
     } else if (status === 'done') {
-      pis = pis.filter(e => e.inquiryPiStatus === 'GENERATED' || e.inquiryPiStatus === 'VERIFIED');
+      pis = pis.filter(e => ['GENERATED', 'VERIFIED', 'ACCEPTED'].includes(String(e.inquiryPiStatus || '').toUpperCase()) || getInquiryPiHistory(e).length > 0);
     }
     return res.json(pis);
   });
@@ -5106,6 +5134,12 @@ export function createCrmRouter(
 
     enquiry.inquiryPiRequired = true;
     enquiry.inquiryPiStatus = 'GENERATED';
+    const issuedAt = new Date().toISOString();
+    const history = getInquiryPiHistory(enquiry);
+    const revision: any = { id: `inquiry-pi-${enquiry.id}-${Date.now()}`, fileUrl: fileUrl || '', fileName: fileName || 'Proforma_Invoice_Estimate.pdf', notes: notes || '', issuedAt, issuedBy: accountantName, status: 'GENERATED' };
+    history.push(revision);
+    enquiry.inquiryPiHistory = history;
+    appendInquiryTimelineEvent(enquiry, 'INQUIRY_PI_GENERATED', 'Inquiry Estimate PI issued', `Estimate PI ${revision.fileName} uploaded by ${accountantName}.`, accountantName, 'ACCOUNTING', { inquiryPiId: revision.id, fileUrl: revision.fileUrl });
     enquiry.inquiryPiFileUrl = fileUrl || enquiry.inquiryPiFileUrl;
     enquiry.inquiryPiFileName = fileName || 'Proforma_Invoice_Estimate.pdf';
     enquiry.inquiryPiDate = getIndianDateTime().dateStr;
@@ -5618,6 +5652,7 @@ export function createCrmRouter(
     appendWorkflowInstruction(newEnquiry, newEnquiry.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
 
     if (!db.enquiries) db.enquiries = [];
+    appendInquiryTimelineEvent(newEnquiry, 'INQUIRY_CREATED', 'Inquiry created', 'Inquiry was submitted from the order request flow.', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', { source: newEnquiry.source });
     db.enquiries.unshift(newEnquiry);
     // Match the regular CRM enquiry path: the assigned representative must
     // receive a new-inquiry notice without changing the inquiry or factory stage.
@@ -6318,6 +6353,51 @@ export function createCrmRouter(
       filtered = filtered.filter(o => o.customerId === customerId);
     }
 
+    if (authRole !== 'CUSTOMER') {
+      filtered = filtered.map((order: any) => {
+        if (!order.inquiryId || (order.sourceInquiryTimeline && order.sourceInquiryPiHistory)) return order;
+        const inquiry = (db.enquiries || []).find((entry: any) => entry.id === order.inquiryId || entry.wonOrderId === order.id);
+        if (!inquiry) return order;
+        const sourceTimeline = Array.isArray(inquiry.timelineEvents) ? [...inquiry.timelineEvents] : [];
+        if (!sourceTimeline.length) {
+          if (inquiry.createdAt) sourceTimeline.push({
+            id: `legacy-inquiry-created-${inquiry.id}`,
+            stage: 'INQUIRY_CREATED',
+            title: 'Inquiry created (legacy record)',
+            description: 'Original inquiry stage events were not retained in this legacy record.',
+            timestamp: inquiry.createdAt,
+            actorName: inquiry.createdByName || 'Not recorded',
+            actorRole: inquiry.createdByRole || 'INQUIRY'
+          });
+          const piHistory = getInquiryPiHistory(inquiry);
+          piHistory.forEach((pi: any) => sourceTimeline.push({
+            id: `legacy-inquiry-pi-${pi.id}`,
+            stage: 'INQUIRY_PI_GENERATED',
+            title: 'Inquiry Estimate PI issued (legacy record)',
+            description: pi.fileName || 'Estimate PI file',
+            timestamp: pi.issuedAt || inquiry.createdAt || order.createdAt || '',
+            actorName: pi.issuedBy || 'Not recorded',
+            actorRole: 'ACCOUNTING'
+          }));
+          sourceTimeline.push({
+            id: `legacy-inquiry-converted-${inquiry.id}`,
+            stage: 'INQUIRY_CONVERTED_TO_ORDER',
+            title: 'Inquiry converted to order (legacy record)',
+            description: `Inquiry #${inquiry.id} linked to Order #${order.id}.`,
+            timestamp: inquiry.convertedAt || order.createdAt || '',
+            actorName: inquiry.convertedBy || 'Not recorded',
+            actorRole: 'INQUIRY'
+          });
+        }
+        return {
+          ...order,
+          sourceInquiryTimeline: sourceTimeline,
+          sourceInquiryPiHistory: getInquiryPiHistory(inquiry),
+          sourceInquiryItems: order.sourceInquiryItems || []
+        };
+      });
+    }
+
     if (authRole === 'CUSTOMER') {
       const customerFinancialMaster = db.settings?.customerFinancialDataEnabled !== false;
       const sanitized = filtered.map((order: any) => {
@@ -6328,7 +6408,7 @@ export function createCrmRouter(
           amount, invoiceAmount, finalInvoiceAmount, billedAmount, totalAmount, invoicePdfUrl, invoiceNumber, invoiceDate,
           invoiceTotal, totalBilledAmount, taxableAmount, gstAmount, cgstAmount, sgstAmount, paymentTerms,
           deliveryParts, piRevisions, currentApprovedPi, approvedPi, customerVisiblePi, piFileUrl, piFileName, inquiryPiFileUrl,
-          inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, piRequired, piInstructions,
+          inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, sourceInquiryTimeline, sourceInquiryPiHistory, sourceInquiryItems, piRequired, piInstructions,
           piStatus, billingStatus, billingNotes, billingNotesForAccounting, accountingMessage, ...customerOrder
         } = order;
         customerOrder.items = (order.items || []).map((item: any) => {
@@ -6524,7 +6604,7 @@ export function createCrmRouter(
         amount, invoiceAmount, finalInvoiceAmount, billedAmount, totalAmount, invoicePdfUrl, invoiceNumber, invoiceDate,
         invoiceTotal, totalBilledAmount, taxableAmount, gstAmount, cgstAmount, sgstAmount, paymentTerms,
         deliveryParts, piRevisions, currentApprovedPi, approvedPi, customerVisiblePi, piFileUrl, piFileName, inquiryPiFileUrl,
-        inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, piRequired, piInstructions,
+        inquiryPiFileName, inquiryPiRequired, inquiryPiStatus, inquiryPiInstructions, sourceInquiryTimeline, sourceInquiryPiHistory, sourceInquiryItems, piRequired, piInstructions,
         piStatus, billingStatus, billingNotes, billingNotesForAccounting, accountingMessage, ...customerOrder
       } = order as any;
       customerOrder.items = (order.items || []).map((item: any) => {
