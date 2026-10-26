@@ -5208,7 +5208,11 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     if (customerEmail !== undefined) enquiry.customerEmail = customerEmail;
     if (city !== undefined) enquiry.city = city;
     if (message !== undefined) enquiry.message = message;
-    if (status !== undefined) enquiry.status = status;
+    if (status !== undefined && status !== enquiry.status) {
+      const previousStatus = enquiry.status;
+      enquiry.status = status;
+      appendInquiryTimelineEvent(enquiry, 'INQUIRY_STAGE_CHANGED', 'Inquiry stage updated', `Inquiry moved from ${previousStatus || 'unset'} to ${status}.`, 'Main Admin', 'MAIN_ADMIN', { previousStatus, status });
+    }
     if (orderInstructions !== undefined) enquiry.orderInstructions = orderInstructions;
     if (shareInstructions !== undefined) enquiry.shareInstructions = shareInstructions;
 
