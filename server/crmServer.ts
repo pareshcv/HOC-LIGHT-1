@@ -8956,7 +8956,11 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const notes = String(req.body?.notes || '').trim();
     const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
     if (!['OUTWARD', 'INWARD'].includes(direction)) return res.status(400).json({ error: 'Select Outward or Inward.' });
-    if (!/^[a-zA-Z0-9-]{1,100}$/.test(date) || Number.isNaN(Date.parse(date)) || new Date(date + 'T00:00:00').toISOString().slice(0, 10) !== date) {
+    const dateParts = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(date);
+    const normalizedDate = dateParts
+      ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10)
+      : '';
+    if (!dateParts || normalizedDate !== date) {
       return res.status(400).json({ error: 'Enter a valid voucher date.' });
     }
     const party = (db as any).mountingPcbParties.find((record: any) => record.id === partyId && record.active !== false);
