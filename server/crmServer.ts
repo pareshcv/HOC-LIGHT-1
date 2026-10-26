@@ -8916,7 +8916,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const name = String(req.body?.name || '').trim();
     const names = Array.from(new Set((Array.isArray(req.body?.finishedItems) ? req.body.finishedItems : [])
       .map((value: unknown) => String(value || '').trim()).filter(Boolean)));
-    if (!name || !names.length) return res.status(400).json({ error: 'Enter a Bare PCB name and at least one mapped Finish PCB variant.' });
+    if (!name) return res.status(400).json({ error: 'Enter a Bare PCB name.' });
     if (db.mountingPcbItems.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
       return res.status(409).json({ error: 'A Bare PCB with this name already exists.' });
     }
@@ -8947,6 +8947,91 @@ const oldName = order.responsibleMemberName || 'unassigned';
     item.finishedItems.push(finish);
     saveDatabase(db);
     return res.json({ success: true, item, finish });
+  });
+
+  router.put('/accounting/mounting-pcb/parties/:id', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const parties = ((db as any).mountingPcbParties || []) as any[];
+    const party = parties.find(record => record.id === req.params.id && record.active !== false);
+    if (!party) return res.status(404).json({ error: 'Job-work party not found.' });
+    const name = String(req.body?.name || '').trim();
+    const phone = String(req.body?.phone || '').trim();
+    if (!name) return res.status(400).json({ error: 'Enter a job-work party name.' });
+    if (parties.some(record => record.id !== party.id && record.active !== false && String(record.name).toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      return res.status(409).json({ error: 'A job-work party with this name already exists.' });
+    }
+    party.name = name; party.phone = phone;
+    saveDatabase(db);
+    return res.json({ success: true, party });
+  });
+
+  router.delete('/accounting/mounting-pcb/parties/:id', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const parties = ((db as any).mountingPcbParties || []) as any[];
+    const party = parties.find(record => record.id === req.params.id && record.active !== false);
+    if (!party) return res.status(404).json({ error: 'Job-work party not found.' });
+    const used = ((db as any).mountingPcbJobWorkTransactions || []).some((tx: any) => tx.partyId === party.id);
+    if (used) return res.status(409).json({ error: 'This party is referenced by PCB vouchers and cannot be deleted.' });
+    (db as any).mountingPcbParties = parties.filter(record => record.id !== party.id);
+    saveDatabase(db);
+    return res.json({ success: true });
+  });
+
+  router.put('/accounting/mounting-pcb/items/:id', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    const item = db.mountingPcbItems.find(record => record.id === req.params.id);
+    const name = String(req.body?.name || '').trim();
+    if (!item) return res.status(404).json({ error: 'Bare PCB item not found.' });
+    if (!name) return res.status(400).json({ error: 'Enter a Bare PCB name.' });
+    if (db.mountingPcbItems.some(record => record.id !== item.id && record.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      return res.status(409).json({ error: 'A Bare PCB with this name already exists.' });
+    }
+    item.name = name;
+    saveDatabase(db);
+    return res.json({ success: true, item });
+  });
+
+  router.delete('/accounting/mounting-pcb/items/:id', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    const item = db.mountingPcbItems.find(record => record.id === req.params.id);
+    if (!item) return res.status(404).json({ error: 'Bare PCB item not found.' });
+    const finishIds = new Set((item.finishedItems || []).map((finish: any) => finish.id));
+    const used = ((db as any).mountingPcbJobWorkTransactions || []).some((tx: any) =>
+      tx.bareItemId === item.id || (tx.finishedItemId && finishIds.has(tx.finishedItemId))
+    );
+    if (used) return res.status(409).json({ error: 'This Bare PCB or one of its variants is referenced by PCB vouchers and cannot be deleted.' });
+    db.mountingPcbItems = db.mountingPcbItems.filter(record => record.id !== item.id);
+    saveDatabase(db);
+    return res.json({ success: true });
+  });
+
+  router.put('/accounting/mounting-pcb/items/:id/finished-items/:finishId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const item = (db.mountingPcbItems || []).find(record => record.id === req.params.id);
+    const finish = item?.finishedItems?.find(record => record.id === req.params.finishId);
+    const name = String(req.body?.name || '').trim();
+    if (!item || !finish) return res.status(404).json({ error: 'Finish PCB variant not found.' });
+    if (!name) return res.status(400).json({ error: 'Enter a Finish PCB variant name.' });
+    if (item.finishedItems.some(record => record.id !== finish.id && record.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      return res.status(409).json({ error: 'This Finish PCB variant name already exists on the Bare PCB.' });
+    }
+    finish.name = name;
+    saveDatabase(db);
+    return res.json({ success: true, item, finish });
+  });
+
+  router.delete('/accounting/mounting-pcb/items/:id/finished-items/:finishId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const item = (db.mountingPcbItems || []).find(record => record.id === req.params.id);
+    const finish = item?.finishedItems?.find(record => record.id === req.params.finishId);
+    if (!item || !finish) return res.status(404).json({ error: 'Finish PCB variant not found.' });
+    const used = ((db as any).mountingPcbJobWorkTransactions || []).some((tx: any) => tx.finishedItemId === finish.id);
+    if (used) return res.status(409).json({ error: 'This Finish PCB variant is referenced by PCB vouchers and cannot be deleted.' });
+    item.finishedItems = item.finishedItems.filter(record => record.id !== finish.id);
+    saveDatabase(db);
+    return res.json({ success: true, item });
   });
 
   router.post('/accounting/mounting-pcb/transactions', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {

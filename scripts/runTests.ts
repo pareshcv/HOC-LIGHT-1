@@ -64,6 +64,19 @@ const tests: Test[] = [
         assert.equal(mapping3in1.status, 200);
         const model3in1 = (await mapping3in1.json() as any).item;
 
+        const emptyBare = await post('/accounting/mounting-pcb/items', { name: 'Temporary unused Bare PCB', finishedItems: [] });
+        assert.equal(emptyBare.status, 200, 'Bare PCB can be created before its variants are mapped');
+        const emptyBareData = (await emptyBare.json() as any).item;
+        const unusedVariant = await post('/accounting/mounting-pcb/items/' + emptyBareData.id + '/finished-items', { name: 'Temporary variant' });
+        assert.equal(unusedVariant.status, 200);
+        const unusedVariantData = (await unusedVariant.json() as any).finish;
+        const renameBare = await put('/accounting/mounting-pcb/items/' + emptyBareData.id, { name: 'Renamed temporary Bare PCB' });
+        assert.equal(renameBare.status, 200, 'Bare PCB master can be renamed');
+        const renameVariant = await put('/accounting/mounting-pcb/items/' + emptyBareData.id + '/finished-items/' + unusedVariantData.id, { name: 'Renamed temporary variant' });
+        assert.equal(renameVariant.status, 200, 'unused Finish variant can be renamed');
+        const deleteUnusedBare = await remove('/accounting/mounting-pcb/items/' + emptyBareData.id);
+        assert.equal(deleteUnusedBare.status, 200, 'unused Bare PCB and its unused variants can be deleted');
+
         const outward = await post('/accounting/mounting-pcb/transactions', {
           direction: 'OUTWARD', partyId: party.id, date, notes: 'Job work batch 1',
           lines: [
@@ -153,6 +166,18 @@ const tests: Test[] = [
         assert.equal(afterEditBalances.find((row: any) => row.partyId === party.id && row.bareItemId === model102.id)?.pending, 75, 'removed voucher lines no longer affect pending');
         assert.equal(afterEditBalances.find((row: any) => row.partyId === party.id && row.bareItemId === model3in1.id)?.pending, 0, 'removed extra PCB line no longer affects pending');
         assert.equal(db.stockGeneral.length, 0, 'voucher edits and deletions never change inventory stock');
+
+        const renameUsedParty = await put('/accounting/mounting-pcb/parties/' + party.id, { name: 'Mounting Party A corrected', phone: '9876543211' });
+        assert.equal(renameUsedParty.status, 200, 'party masters remain editable after vouchers exist');
+        const deleteUsedParty = await remove('/accounting/mounting-pcb/parties/' + party.id);
+        assert.equal(deleteUsedParty.status, 409, 'party referenced by vouchers cannot be deleted');
+        const deleteUsedBare = await remove('/accounting/mounting-pcb/items/' + model102.id);
+        assert.equal(deleteUsedBare.status, 409, 'Bare PCB referenced by vouchers cannot be deleted');
+        const usedFinish = model102.finishedItems[0];
+        const renameUsedFinish = await put('/accounting/mounting-pcb/items/' + model102.id + '/finished-items/' + usedFinish.id, { name: usedFinish.name + ' renamed' });
+        assert.equal(renameUsedFinish.status, 200, 'Finish variants remain editable after voucher usage');
+        const deleteUsedFinish = await remove('/accounting/mounting-pcb/items/' + model102.id + '/finished-items/' + usedFinish.id);
+        assert.equal(deleteUsedFinish.status, 409, 'Finish variant referenced by voucher cannot be deleted');
 
         const transactionCountBeforeExcess = db.mountingPcbJobWorkTransactions.length;
         const excess = await post('/accounting/mounting-pcb/transactions', {
