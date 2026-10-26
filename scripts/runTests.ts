@@ -561,13 +561,19 @@ const tests: Test[] = [
         const lockResponse = await login.json();
         assert.deepEqual(lockResponse, { error: INVALID_LOGIN_MESSAGE });
 
+        const expectedLockLogout = {
+          error: 'INVALID_SESSION',
+          valid: false,
+          reason: 'global_access_lock',
+          deactivated: true
+        };
         const heartbeat = await fetch(`${base}/auth/validate-session?role=member&id=staff`);
-        assert.equal(heartbeat.status, 200);
-        assert.deepEqual(await heartbeat.json(), { valid: false, reason: 'global_access_lock' });
+        assert.equal(heartbeat.status, 401, 'a staff session heartbeat must trigger silent logout during the lock');
+        assert.deepEqual(await heartbeat.json(), expectedLockLogout);
 
         const protectedRequest = await fetch(`${base}/orders`, { headers: { 'x-auth-token': 'member-token-staff-123' } });
-        assert.equal(protectedRequest.status, 204);
-        assert.equal(await protectedRequest.text(), '');
+        assert.equal(protectedRequest.status, 401, 'protected API calls must also invalidate existing staff sessions during the lock');
+        assert.deepEqual(await protectedRequest.json(), expectedLockLogout);
 
         // Customer authentication and existing sessions survive the staff-only timer.
         const customerLogin = await fetch(`${base}/auth/customer/login`, {
@@ -602,6 +608,13 @@ const tests: Test[] = [
           assert.equal(blocked.status, 401);
           assert.deepEqual(await blocked.json(), { error: INVALID_LOGIN_MESSAGE });
         }
+
+        db.adminGlobalAccessLock.until = now - 1;
+        const unlockedLogin = await fetch(`${base}/auth/member-login`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: 'active-staff', password: 'correct-password' })
+        });
+        assert.equal(unlockedLogin.status, 200, 'staff may sign in again after the configured lock expires');
         db.customers[0].status = 'inactive';
         const manualInactive = await fetch(`${base}/auth/customer/login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
