@@ -295,8 +295,8 @@ const tests: Test[] = [
         });
         assert.equal(packingDone.status, 200);
         activeSessions.set('factory-ready-billing', {
-          token: 'factory-ready-billing', userId: 'factory-ready', role: 'FACTORY_MANAGER',
-          name: 'Factory Manager', createdAt: Date.now()
+          token: 'factory-ready-billing', userId: 'prod-work', role: 'PRODUCTION_TEAM',
+          name: 'Production', createdAt: Date.now()
         });
         const dispatchDone = await post('/orders/order-ready-billing/dispatch-done', {
           parcelPhotoUrl: 'https://example.test/ready-parcel.jpg', isLocalDelivery: true, updatedBy: 'Dispatch'
