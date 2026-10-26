@@ -72,7 +72,7 @@ export const AdminMemberManagementTab: React.FC = () => {
     monthlyAmountTarget: 500000,
     canPlaceDirectFactoryOrder: false,
     canPlaceCustomOrder: false,
-    canViewOrderHistoryTimeline: true,
+    canViewOrderHistoryTimeline: false,
     canEditOrders: false
   });
   const [newPassword, setNewPassword] = useState('');
@@ -171,7 +171,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       monthlyAmountTarget: 500000,
       canPlaceDirectFactoryOrder: false,
       canPlaceCustomOrder: false,
-      canViewOrderHistoryTimeline: true,
+      canViewOrderHistoryTimeline: false,
       canEditOrders: false
     });
     setFormError('');
@@ -247,7 +247,7 @@ export const AdminMemberManagementTab: React.FC = () => {
     setEditingMember(member);
     setEditCurrentPassword('');
     setEditNewPassword('');
-    const defaultHistoryAccess = (member.role === 'MAIN_ADMIN' || member.role === 'SALES_REPRESENTATIVE' || member.role === 'SALES_HEAD' || member.role === 'ACCOUNTING');
+    const defaultHistoryAccess = member.role === 'MAIN_ADMIN' || member.memberId === 'admin';
     const isMainAdmin = member.role === 'MAIN_ADMIN' || member.memberId === 'admin';
     const mobDigits = (member.mobile || '').replace(/[^0-9]/g, '').slice(-10);
 
@@ -994,7 +994,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                       />
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900">Order History & Timeline Access</div>
-                        <div className="text-[10px] text-slate-500">Allow staff member to view full Order History, Timeline audit, attachments & billing details</div>
+                        <div className="text-[10px] text-slate-500">Allow full order history, timeline, attachments, and billing/financial details in Universal Order Search</div>
                       </div>
                     </label>
 
@@ -1401,7 +1401,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                       />
                       <div className="min-w-0">
                         <div className="font-bold text-slate-900">Order History & Timeline Access</div>
-                        <div className="text-[10px] text-slate-500">Allow staff member to view full Order History, Timeline audit, attachments & billing details</div>
+                        <div className="text-[10px] text-slate-500">Allow full order history, timeline, attachments, and billing/financial details in Universal Order Search</div>
                       </div>
                     </label>
 

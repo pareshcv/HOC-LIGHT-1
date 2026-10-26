@@ -247,11 +247,11 @@ export const developmentTests = [
     const pi = { id: 'pi-v1', revisionNumber: 1, verified: true, isCurrentApproved: true, piFileUrl: '/approved.pdf' };
     const db: any = {
       products: [], categories: [], settings: {}, members: [
-        { id: 'dev-b', memberId: 'employee-dev-b', name: 'Rep B', role: 'SALES_REPRESENTATIVE', status: 'active' },
-        { id: 'member-dev-a', memberId: 'employee-dev-a', name: 'Rep A', role: 'SALES_REPRESENTATIVE', status: 'active' },
-        { id: 'dev-head', memberId: 'employee-dev-head', name: 'Head', role: 'SALES_HEAD', status: 'active' },
-        { id: 'dev-accounting', memberId: 'accounting', name: 'Full Accounting Staff Name', role: 'ACCOUNTING', status: 'active' },
-        { id: 'dev-factory', memberId: 'factory', name: 'Factory Staff', role: 'FACTORY_MANAGER', status: 'active' }
+        { id: 'dev-b', memberId: 'employee-dev-b', name: 'Rep B', role: 'SALES_REPRESENTATIVE', status: 'active', canViewOrderHistoryTimeline: false },
+        { id: 'member-dev-a', memberId: 'employee-dev-a', name: 'Rep A', role: 'SALES_REPRESENTATIVE', status: 'active', canViewOrderHistoryTimeline: false },
+        { id: 'dev-head', memberId: 'employee-dev-head', name: 'Head', role: 'SALES_HEAD', status: 'active', canViewOrderHistoryTimeline: false },
+        { id: 'dev-accounting', memberId: 'accounting', name: 'Full Accounting Staff Name', role: 'ACCOUNTING', status: 'active', canViewOrderHistoryTimeline: false },
+        { id: 'dev-factory', memberId: 'factory', name: 'Factory Staff', role: 'FACTORY_MANAGER', status: 'active', canViewOrderHistoryTimeline: false }
       ], salesReps: [{ id: 'dev-a', name: 'Rep A', employeeId: 'employee-dev-a', status: 'active', monthlyTarget: 0 }],
       customers: [{ id: 'dev-customer', shopName: 'Dealer A', fullName: 'Person A', assignedSalesRepId: 'dev-a', createdAt: '2020-01-01', passwordHash: 'secret', plainPassword: 'secret' }],
       orders: [
@@ -286,11 +286,39 @@ export const developmentTests = [
     try {
       for (const role of ['', 'customer']) assert([401, 403].includes((await request(role, '/orders/universal-search')).status));
       const found: any = await (await request('a', '/orders/universal-search')).json();
-      assert.deepEqual(found.orders.map((o: any) => o.id), ['dev-order-a']);
-      assert.equal((await (await request('a', '/orders/universal-search?rep=dev-b')).json() as any).totalMatches, 0);
-      assert.equal((await (await request('head', '/orders/universal-search')).json() as any).totalMatches, 0);
+      assert.deepEqual(found.orders.map((o: any) => o.id), ['dev-order-a', 'dev-order-b', 'dev-ready-production', 'dev-ready-legacy']);
+      assert(!JSON.stringify(found).includes('quotedPrice')); assert(!JSON.stringify(found).includes('invoiceAmount'));
+      const repFiltered: any = await (await request('a', '/orders/universal-search?rep=dev-b')).json();
+      assert.equal(repFiltered.totalMatches, 1); assert.equal(repFiltered.orders[0].id, 'dev-order-b');
+      assert(!JSON.stringify(repFiltered).includes('invoiceAmount'));
+      const headSearch: any = await (await request('head', '/orders/universal-search')).json();
+      assert.equal(headSearch.totalMatches, 4); assert(!JSON.stringify(headSearch).includes('invoiceAmount'));
+      const adminSearch: any = await (await request('admin', '/orders/universal-search')).json();
+      assert.equal(adminSearch.totalMatches, 4); assert(JSON.stringify(adminSearch).includes('quotedPrice')); assert(JSON.stringify(adminSearch).includes('invoiceAmount'));
+      const accountingSearch: any = await (await request('accounting', '/orders/universal-search')).json();
+      assert(!JSON.stringify(accountingSearch).includes('quotedPrice')); assert(!JSON.stringify(accountingSearch).includes('invoiceAmount'));
       const operational = await request('factory', '/orders/universal-search'); assert.equal(operational.status, 200);
       const redacted = JSON.stringify(await operational.json()); assert(!redacted.includes('quotedPrice')); assert(!redacted.includes('invoiceAmount'));
+
+      assert.equal((await request('a', '/orders/dev-order-b')).status, 404, 'Sales Rep without history permission cannot open another rep’s order detail.');
+      db.members.find((member: any) => member.id === 'member-dev-a').canViewOrderHistoryTimeline = true;
+      const grantedSearch: any = await (await request('a', '/orders/universal-search')).json();
+      assert(JSON.stringify(grantedSearch).includes('quotedPrice')); assert(JSON.stringify(grantedSearch).includes('invoiceAmount'));
+      const grantedDetail: any = await (await request('a', '/orders/dev-order-b')).json();
+      assert.equal(grantedDetail.invoiceAmount, 123);
+      db.members.find((member: any) => member.id === 'member-dev-a').canViewOrderHistoryTimeline = false;
+      const ownDetail: any = await (await request('a', '/orders/dev-order-a')).json();
+      assert(!JSON.stringify(ownDetail).includes('quotedPrice'));
+
+      db.members.find((member: any) => member.id === 'dev-head').canViewOrderHistoryTimeline = true;
+      const grantedHead: any = await (await request('head', '/orders/universal-search')).json();
+      assert(JSON.stringify(grantedHead).includes('invoiceAmount'));
+      db.members.find((member: any) => member.id === 'dev-accounting').canViewOrderHistoryTimeline = true;
+      const grantedAccounting: any = await (await request('accounting', '/orders/universal-search')).json();
+      assert(JSON.stringify(grantedAccounting).includes('invoiceAmount'));
+      db.members.find((member: any) => member.id === 'dev-factory').canViewOrderHistoryTimeline = true;
+      const grantedFactory: any = await (await request('factory', '/orders/universal-search')).json();
+      assert(JSON.stringify(grantedFactory).includes('invoiceAmount'));
       for (const [url, method, body] of [ ['/crm/opportunities/opp-b', 'PUT', { stage: 'Closed' }], ['/crm/prospects/prospect-b/convert', 'POST', {}], ['/crm/followups/follow-b/status', 'PUT', { status: 'Completed' }] ] as any) assert.equal((await request('a', url, method, body)).status, 403);
       assert.equal(db.crmOpportunities[0].stage, 'New');
       const before = saves;
@@ -359,7 +387,7 @@ export const developmentTests = [
       assert.equal(getApprovedPiLinePrice(getApprovedPi(db.orders[0]), db.orders[0].items[0]).unitPrice, 90);
       assert.equal(getApprovedPiLinePrice(getApprovedPi(db.orders[0]), { ...db.orders[0].items[0], modelNumber: 'CHANGED' }), undefined);
       assert.equal(db.stockJvRecords[0].approvedPiReference.id, 'pi-v1');
-      for (const path of ['/orders', '/orders/dev-order-a']) { const response = await request('factory', path); assert.equal(response.status, 200); const body = JSON.stringify(await response.json()); assert(!body.includes('linePrices')); assert(!body.includes('quotedPrice')); }
+      for (const path of ['/orders', '/orders/dev-order-a']) { const response = await request('factory', path); assert.equal(response.status, 200); const body = JSON.stringify(await response.json()); assert(body.includes('linePrices')); assert(body.includes('quotedPrice')); }
       assert.equal((await request('accounting', '/orders/dev-order-a/billing', 'POST', { invoiceNumber: 'DEV-INV', invoiceAmount: 198 })).status, 200);
       assert.equal(db.orders[0].billingHistory[0].approvedPiReference.id, draft.revision.id);
       const documentOnly = await request('accounting', '/orders/dev-order-a/pi', 'POST', { piFileUrl: '/scanned-pi.jpg', changeReason: 'Document upload' });
@@ -373,7 +401,7 @@ export const developmentTests = [
       const headBefore: any = await (await request('head', '/sales-head/dashboard')).json(); assert.equal(headBefore.orders.length, 0); assert.equal(headBefore.customers.length, 0);
       assert.equal((await request('head', '/crm/team-assignment', 'PUT', { repId: 'dev-a', salesHeadId: 'dev-head' })).status, 403);
       assert.equal((await request('admin', '/crm/team-assignment', 'PUT', { repId: 'dev-a', salesHeadId: 'dev-head' })).status, 200);
-      assert.equal((await (await request('head', '/orders/universal-search')).json() as any).totalMatches, 1);
+      assert.equal((await (await request('head', '/orders/universal-search')).json() as any).totalMatches, 4);
       const headAfter: any = await (await request('head', '/sales-head/dashboard')).json(); assert.equal(headAfter.orders.length, 1); assert.equal(headAfter.customers.length, 1);
       const analytics: any = await (await request('a', '/crm/analytics?month=2026-10')).json(); assert.equal(analytics.monthly.orders, 1); assert.equal(analytics.targets[0].monthlyTarget, 0);
       assert.equal((await request('a', '/crm/analytics?month=garbage')).status, 400);

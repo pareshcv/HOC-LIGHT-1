@@ -252,7 +252,7 @@ export const defaultMembers: (MemberUser & { encryptedPassword?: string; passwor
     passwordHash: hashPassword('pcv770'),
     encryptedPassword: encryptPasswordForReveal('pcv770'),
     passwordVersion: 1,
-    canViewOrderHistoryTimeline: true,
+    canViewOrderHistoryTimeline: false,
     createdAt: new Date().toISOString()
   },
   {
@@ -267,7 +267,7 @@ export const defaultMembers: (MemberUser & { encryptedPassword?: string; passwor
     passwordHash: hashPassword('dishant123'),
     encryptedPassword: encryptPasswordForReveal('dishant123'),
     passwordVersion: 1,
-    canViewOrderHistoryTimeline: true,
+    canViewOrderHistoryTimeline: false,
     createdAt: new Date().toISOString()
   },
   {
@@ -282,7 +282,7 @@ export const defaultMembers: (MemberUser & { encryptedPassword?: string; passwor
     passwordHash: hashPassword('piyush123'),
     encryptedPassword: encryptPasswordForReveal('piyush123'),
     passwordVersion: 1,
-    canViewOrderHistoryTimeline: true,
+    canViewOrderHistoryTimeline: false,
     createdAt: new Date().toISOString()
   },
   {
@@ -297,7 +297,7 @@ export const defaultMembers: (MemberUser & { encryptedPassword?: string; passwor
     passwordHash: hashPassword('supriya123'),
     encryptedPassword: encryptPasswordForReveal('supriya123'),
     passwordVersion: 1,
-    canViewOrderHistoryTimeline: true,
+    canViewOrderHistoryTimeline: false,
     createdAt: new Date().toISOString()
   },
   {
@@ -342,7 +342,7 @@ export const defaultMembers: (MemberUser & { encryptedPassword?: string; passwor
     passwordHash: hashPassword('account123'),
     encryptedPassword: encryptPasswordForReveal('account123'),
     passwordVersion: 1,
-    canViewOrderHistoryTimeline: true,
+    canViewOrderHistoryTimeline: false,
     createdAt: new Date().toISOString()
   }
 ];
@@ -1162,6 +1162,30 @@ function findSalesRepForMember(db: any, member: any): any | undefined {
     (mobile && mobile.length === 10 && normalizeMobile(String(rep.mobile || '')) === mobile)
   ));
 }
+function hasOrderHistoryTimelinePermission(db: any, user: any): boolean {
+  const role = String(user?.role || '').toUpperCase();
+  if (role === 'MAIN_ADMIN' || role === 'ADMIN') return true;
+
+  const rawUserId = String(user?.userId || user?.id || '');
+  const userId = rawUserId.replace(/^member-/, '');
+  const identifier = String(user?.identifier || user?.memberId || '').trim().toLowerCase();
+  const mobile = normalizeMobile(String(user?.mobile || ''));
+  const member = (db.members || []).find((candidate: any) =>
+    candidate.id === rawUserId || candidate.id === userId || candidate.id === `member-${userId}` ||
+    (identifier && String(candidate.memberId || '').trim().toLowerCase() === identifier) ||
+    (mobile && normalizeMobile(String(candidate.mobile || '')) === mobile)
+  );
+  const rep = (db.salesReps || []).find((candidate: any) =>
+    candidate.id === rawUserId || candidate.id === userId ||
+    (identifier && [candidate.employeeId, candidate.id].some((value: any) => String(value || '').trim().toLowerCase() === identifier)) ||
+    (mobile && normalizeMobile(String(candidate.mobile || '')) === mobile)
+  );
+
+  if (typeof member?.canViewOrderHistoryTimeline === 'boolean') return member.canViewOrderHistoryTimeline;
+  const linkedRep = rep || (member ? findSalesRepForMember(db, member) : undefined);
+  return linkedRep?.canViewOrderHistoryTimeline === true;
+}
+
 
 function syncSalesRepNameReferences(db: any, rep: any): void {
   const repId = String(rep?.id || '');
@@ -3661,7 +3685,7 @@ identifier, password } = req.body;
       role: member?.role || rep?.role || authUser.role,
       canPlaceCustomOrder: Boolean(canCustom),
       canPlaceDirectFactoryOrder: Boolean(canDirect),
-      canViewOrderHistoryTimeline: Boolean(member?.canViewOrderHistoryTimeline ?? rep?.canViewOrderHistoryTimeline ?? true),
+      canViewOrderHistoryTimeline: hasOrderHistoryTimelinePermission(db, authUser),
       canEditOrders: Boolean(member?.canEditOrders ?? rep?.canEditOrders ?? false)
     });
   });
@@ -6455,9 +6479,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
       return res.json(sanitized);
     }
-    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
-      ? filtered.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, { includeInstructionHistory: true }))
-      : filtered);
+    const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
+    return res.json(canViewFinancialDetails
+      ? filtered
+      : filtered.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
+          includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+        })));
   });
 
   router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
@@ -6542,11 +6569,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const statusFilter = String(req.query.status || 'ALL').toUpperCase();
       const repFilter = String(req.query.rep || 'ALL');
 
+      // Universal Order Search is a read-only cross-department lookup. Every authorized staff member sees all factory orders;
+      // write APIs and the dedicated CRM dashboards continue to enforce their existing role and ownership scopes.
       let allOrders = db.orders || [];
-      // A representative must not bypass order ownership using search terms or rep filters.
-      if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole)) {
-        allOrders = allOrders.filter((ord: any) => canAccessSalesRecord(db, actor, ord, ['salesRepId', 'assignedSalesRepId']));
-      }
 
       if (query) {
         allOrders = allOrders.filter((ord: any) => {
@@ -6602,9 +6627,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
         allOrders = allOrders.filter((ord: any) => ord.salesRepId === repFilter || ord.salesRepName === repFilter);
       }
 
+      const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, actor);
       return res.json({
         totalMatches: allOrders.length,
-        orders: ['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole)
+        orders: canViewFinancialDetails
           ? allOrders
           : allOrders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
               includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
@@ -6650,9 +6676,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
         : safeOrder);
     }
 
-    if (authRole === 'SALES_HEAD' && !canAccessSalesRecord(db, authUser, order, ['salesRepId'])) return res.status(404).json({ error: 'Order not found.' });
+    const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
+    if (!canViewFinancialDetails && authRole === 'SALES_HEAD' && !canAccessSalesRecord(db, authUser, order, ['salesRepId'])) return res.status(404).json({ error: 'Order not found.' });
 
-    if (authRole === 'SALES_REPRESENTATIVE') {
+    if (!canViewFinancialDetails && authRole === 'SALES_REPRESENTATIVE') {
       const rep = db.salesReps.find((r: any) => r.id === authUser.userId || (authUser.identifier && (r.id === authUser.identifier || r.employeeId === authUser.identifier || r.mobile === authUser.identifier)));
       const repMobile = rep ? normalizeMobile(rep.mobile) : '';
       const repId = rep?.id || authUser.userId;
@@ -6665,9 +6692,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     }
 
-    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
-      ? sanitizeCustomerOrderNestedFinancials(order, { includeInstructionHistory: true })
-      : order);
+    return res.json(canViewFinancialDetails
+      ? order
+      : sanitizeCustomerOrderNestedFinancials(order, { includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole) }));
   });
 
   // Update Order Status
@@ -9739,7 +9766,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const orderVal = isSalesRole ? (Number(monthlyOrderTarget) || 20) : 0;
     const amountVal = isSalesRole ? (Number(monthlyAmountTarget) || 500000) : 0;
 
-    const defaultHistoryAccess = (role === 'MAIN_ADMIN' || isSalesRole || role === 'ACCOUNTING');
+    const defaultHistoryAccess = role === 'MAIN_ADMIN' || role === 'ADMIN';
     const rawPassword = String(password).trim();
     const newHash = hashPassword(rawPassword);
     const encryptedPass = encryptPasswordForReveal(rawPassword);
