@@ -145,10 +145,6 @@ export interface ExtendedDatabase {
   adminGlobalAccessLock?: {
     startedAt: number;
     until: number;
-    restoreStatuses?: {
-      members: { id: string; status: string | null }[];
-      salesReps: { id: string; status: string | null }[];
-    };
   };
   crmCalls?: any[];
   crmVisits?: any[];
@@ -1608,26 +1604,10 @@ export function isGlobalAccessLockActive(db: any, now = Date.now()): boolean {
   return Number.isFinite(until) && until > now;
 }
 
-export function restoreExpiredGlobalAccessLock(db: any, now = Date.now()): boolean {
-  const lock = db?.adminGlobalAccessLock;
-  if (!lock || isGlobalAccessLockActive(db, now)) return false;
-
-  const restoreStatuses = lock.restoreStatuses;
-  if (restoreStatuses) {
-    for (const [collectionName, statuses] of [
-      ['members', restoreStatuses.members],
-      ['salesReps', restoreStatuses.salesReps]
-    ] as const) {
-      const records = Array.isArray(db[collectionName]) ? db[collectionName] : [];
-      for (const snapshot of Array.isArray(statuses) ? statuses : []) {
-        const record = records.find((item: any) => String(item.id) === String(snapshot.id));
-        if (!record) continue;
-        if (snapshot.status === null) delete record.status;
-        else record.status = snapshot.status;
-      }
-    }
-  }
-
+export function clearExpiredGlobalAccessLock(db: any, now = Date.now()): boolean {
+  if (!db?.adminGlobalAccessLock || isGlobalAccessLockActive(db, now)) return false;
+  // Staff account statuses deliberately remain inactive after the timer. Admins
+  // must reactivate each staff account explicitly after the lock has ended.
   delete db.adminGlobalAccessLock;
   return true;
 }
@@ -1729,7 +1709,7 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   const requiresLockCheck = credentialLoginRoute || isCustomerVerificationRoute || req.path === '/auth/validate-session' || Boolean(token);
   const getDb = globalGetDatabase;
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
-  if (currentDb && restoreExpiredGlobalAccessLock(currentDb) && globalSaveDatabase) {
+  if (currentDb && clearExpiredGlobalAccessLock(currentDb) && globalSaveDatabase) {
     await globalSaveDatabase(currentDb);
   }
   const loginLocked = isGlobalAccessLockActive(currentDb);

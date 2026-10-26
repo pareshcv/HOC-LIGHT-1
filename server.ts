@@ -1197,10 +1197,6 @@ interface DatabaseSchema {
   adminGlobalAccessLock?: {
     startedAt: number;
     until: number;
-    restoreStatuses?: {
-      members: { id: string; status: string | null }[];
-      salesReps: { id: string; status: string | null }[];
-    };
   };
 }
 
@@ -2339,14 +2335,7 @@ app.post('/api/admin/quick-controls/inactivate-all', requireMainAdminAuth, async
   const startedAt = Date.now();
   const until = startedAt + durationMs;
 
-  db.adminGlobalAccessLock = {
-    startedAt,
-    until,
-    restoreStatuses: {
-      members: ((db as any).members || []).map((member: any) => ({ id: String(member.id), status: member.status ?? null })),
-      salesReps: ((db as any).salesReps || []).map((rep: any) => ({ id: String(rep.id), status: rep.status ?? null }))
-    }
-  };
+  db.adminGlobalAccessLock = { startedAt, until };
   ((db as any).members || []).forEach((member: any) => {
     if (!['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(String(member.role || '').toUpperCase())) member.status = 'inactive';
   });

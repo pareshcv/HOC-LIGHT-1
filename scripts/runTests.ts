@@ -531,16 +531,11 @@ const tests: Test[] = [
     run: async () => {
       const now = Date.now();
       const db: any = {
-        adminGlobalAccessLock: {
-          startedAt: now, until: now + 3600000,
-          restoreStatuses: {
-            members: [{ id: 'inactive-staff', status: 'inactive' }, { id: 'active-staff', status: 'active' }],
-            salesReps: []
-          }
-        },
+        adminGlobalAccessLock: { startedAt: now, until: now + 3600000 },
         members: [
           { id: 'inactive-staff', memberId: 'inactive-staff', mobile: '9000012347', role: 'FACTORY_MANAGER', status: 'inactive', passwordHash: hashPassword('correct-password') },
-          { id: 'active-staff', memberId: 'active-staff', mobile: '9000012346', role: 'ACCOUNTING', status: 'active', passwordHash: hashPassword('correct-password') }
+          { id: 'active-staff', memberId: 'active-staff', mobile: '9000012346', role: 'ACCOUNTING', status: 'active', passwordHash: hashPassword('correct-password') },
+          { id: 'main-admin', memberId: 'main-admin', mobile: '9000012348', role: 'MAIN_ADMIN', status: 'active', passwordHash: hashPassword('correct-password') }
         ], salesReps: [], customers: [], orders: [], settings: {},
         admin: { email: 'admin@example.test', passwordHash: 'unused' },
         enquiries: [], notifications: [], auditLogs: [], otpLogs: [],
@@ -616,20 +611,18 @@ const tests: Test[] = [
         }
 
         db.members.forEach((member: any) => { if (member.id === 'active-staff') member.status = 'inactive'; });
-        db.adminGlobalAccessLock = {
-          startedAt: now, until: now - 1,
-          restoreStatuses: {
-            members: [{ id: 'inactive-staff', status: 'inactive' }, { id: 'active-staff', status: 'active' }],
-            salesReps: []
-          }
-        };
-        const unlockedLogin = await fetch(`${base}/auth/member-login`, {
+        db.adminGlobalAccessLock = { startedAt: now, until: now - 1 };
+        const lockedStaffAfterExpiry = await fetch(`${base}/auth/member-login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ identifier: '9000012346', password: 'correct-password' })
         });
-        assert.equal(unlockedLogin.status, 200, 'staff may sign in again after the configured lock expires');
-        assert.equal(db.members.find((member: any) => member.id === 'active-staff').status, 'active', 'an account active before the lock is restored');
-        assert.equal(db.members.find((member: any) => member.id === 'inactive-staff').status, 'inactive', 'an account already inactive before the lock stays inactive');
+        assert.equal(lockedStaffAfterExpiry.status, 401, 'staff stay inactive after the global lock expires');
+        assert.deepEqual(await lockedStaffAfterExpiry.json(), { error: INVALID_LOGIN_MESSAGE });
+        assert.equal(db.adminGlobalAccessLock, undefined, 'the timed login lock clears after expiry');
+        assert.equal(db.members.find((member: any) => member.id === 'active-staff').status, 'inactive', 'previously active staff remain inactive until an admin reactivates them');
+        assert.equal(db.members.find((member: any) => member.id === 'inactive-staff').status, 'inactive', 'previously inactive staff stay inactive');
+        assert.equal(db.members.find((member: any) => member.id === 'main-admin').status, 'active', 'the main admin remains active after expiry');
+        assert.equal(db.customers[0].status, 'active', 'customers remain active through the lock and after expiry');
         db.customers[0].status = 'inactive';
         const manualInactive = await fetch(`${base}/auth/customer/login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
