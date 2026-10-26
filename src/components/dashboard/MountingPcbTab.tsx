@@ -349,7 +349,7 @@ export const MountingPcbTab: React.FC = () => {
   ];
 
   return (
-    <div className="space-y-4 p-3 sm:p-5">
+    <div className="space-y-4 p-3 sm:p-5 text-black">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-xl font-black text-black">Mounting PCB Records</h2><p className="mt-1 text-sm text-black">Track only PCB issued for job-work and PCB returned by each party. This tracking does not change inventory stock.</p></div>
         <button type="button" onClick={() => void loadData()} disabled={loading || saving} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-black disabled:opacity-50"><RefreshCw className={'h-4 w-4 ' + (loading ? 'animate-spin' : '')} />Refresh</button>
