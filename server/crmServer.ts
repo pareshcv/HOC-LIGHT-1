@@ -6479,9 +6479,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
       return res.json(sanitized);
     }
-    return res.json(['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
-      ? filtered.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, { includeInstructionHistory: true }))
-      : filtered);
+    const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
+    return res.json(canViewFinancialDetails
+      ? filtered
+      : filtered.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
+          includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+        })));
   });
 
   router.get('/orders/master-tracking', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
