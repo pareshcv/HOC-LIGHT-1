@@ -531,10 +531,11 @@ const tests: Test[] = [
     run: async () => {
       const now = Date.now();
       const db: any = {
-        adminGlobalAccessLock: { startedAt: now, until: now + 60000 },
+        adminGlobalAccessLock: { startedAt: now, until: now + 3600000 },
         members: [
-          { id: 'inactive-staff', memberId: 'inactive-staff', role: 'FACTORY_MANAGER', status: 'inactive', passwordHash: hashPassword('correct-password') },
-          { id: 'active-staff', memberId: 'active-staff', role: 'ACCOUNTING', status: 'active', passwordHash: hashPassword('correct-password') }
+          { id: 'inactive-staff', memberId: 'inactive-staff', mobile: '9000012347', role: 'FACTORY_MANAGER', status: 'inactive', passwordHash: hashPassword('correct-password') },
+          { id: 'active-staff', memberId: 'active-staff', mobile: '9000012346', role: 'ACCOUNTING', status: 'active', passwordHash: hashPassword('correct-password') },
+          { id: 'main-admin', memberId: 'main-admin', mobile: '9000012348', role: 'MAIN_ADMIN', status: 'active', passwordHash: hashPassword('correct-password') }
         ], salesReps: [], customers: [], orders: [], settings: {},
         admin: { email: 'admin@example.test', passwordHash: 'unused' },
         enquiries: [], notifications: [], auditLogs: [], otpLogs: [],
@@ -542,7 +543,7 @@ const tests: Test[] = [
       };
       db.customers.push({ id: 'customer-lock-test', username: 'customer-lock-test', fullName: 'Customer', shopName: 'Test shop', mobile: '9000012345', email: '', status: 'active', isVerified: true, passwordHash: hashPassword('customer-password') });
       assert.equal(isGlobalAccessLockActive(db, now), true);
-      assert.equal(isGlobalAccessLockActive(db, now + 60000), false);
+      assert.equal(isGlobalAccessLockActive(db, now + 3600000), false);
       assert.equal(isGlobalAccessLockActive({}, now), false);
 
       const app = express();
@@ -555,19 +556,25 @@ const tests: Test[] = [
       const base = `http://127.0.0.1:${address.port}/api`;
       try {
         const login = await fetch(`${base}/auth/member-login`, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: 'staff', password: 'wrong' })
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: '9000012346', password: 'correct-password' })
         });
         assert.equal(login.status, 401);
         const lockResponse = await login.json();
         assert.deepEqual(lockResponse, { error: INVALID_LOGIN_MESSAGE });
 
+        const expectedLockLogout = {
+          error: 'INVALID_SESSION',
+          valid: false,
+          reason: 'global_access_lock',
+          deactivated: true
+        };
         const heartbeat = await fetch(`${base}/auth/validate-session?role=member&id=staff`);
-        assert.equal(heartbeat.status, 200);
-        assert.deepEqual(await heartbeat.json(), { valid: false, reason: 'global_access_lock' });
+        assert.equal(heartbeat.status, 401, 'a staff session heartbeat must trigger silent logout during the lock');
+        assert.deepEqual(await heartbeat.json(), expectedLockLogout);
 
         const protectedRequest = await fetch(`${base}/orders`, { headers: { 'x-auth-token': 'member-token-staff-123' } });
-        assert.equal(protectedRequest.status, 204);
-        assert.equal(await protectedRequest.text(), '');
+        assert.equal(protectedRequest.status, 401, 'protected API calls must also invalidate existing staff sessions during the lock');
+        assert.deepEqual(await protectedRequest.json(), expectedLockLogout);
 
         // Customer authentication and existing sessions survive the staff-only timer.
         const customerLogin = await fetch(`${base}/auth/customer/login`, {
@@ -594,7 +601,7 @@ const tests: Test[] = [
           assert.equal(unified.status, 200);
           assert.equal((await unified.json()).role, 'CUSTOMER');
         }
-        for (const identifier of ['admin', 'active-staff', 'inactive-staff']) {
+        for (const identifier of ['9000012346']) {
           const blocked = await fetch(`${base}/auth/member-login`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ identifier, password: 'correct-password' })
@@ -602,6 +609,20 @@ const tests: Test[] = [
           assert.equal(blocked.status, 401);
           assert.deepEqual(await blocked.json(), { error: INVALID_LOGIN_MESSAGE });
         }
+
+        db.members.forEach((member: any) => { if (member.id === 'active-staff') member.status = 'inactive'; });
+        db.adminGlobalAccessLock = { startedAt: now, until: now - 1 };
+        const lockedStaffAfterExpiry = await fetch(`${base}/auth/member-login`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ identifier: '9000012346', password: 'correct-password' })
+        });
+        assert.equal(lockedStaffAfterExpiry.status, 401, 'staff stay inactive after the global lock expires');
+        assert.deepEqual(await lockedStaffAfterExpiry.json(), { error: INVALID_LOGIN_MESSAGE });
+        assert.equal(db.adminGlobalAccessLock, undefined, 'the timed login lock clears after expiry');
+        assert.equal(db.members.find((member: any) => member.id === 'active-staff').status, 'inactive', 'previously active staff remain inactive until an admin reactivates them');
+        assert.equal(db.members.find((member: any) => member.id === 'inactive-staff').status, 'inactive', 'previously inactive staff stay inactive');
+        assert.equal(db.members.find((member: any) => member.id === 'main-admin').status, 'active', 'the main admin remains active after expiry');
+        assert.equal(db.customers[0].status, 'active', 'customers remain active through the lock and after expiry');
         db.customers[0].status = 'inactive';
         const manualInactive = await fetch(`${base}/auth/customer/login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -618,7 +639,6 @@ const tests: Test[] = [
         const inactiveSession = await fetch(`${base}/orders`, { headers: customerHeaders });
         assert.equal(inactiveSession.status, 401);
 
-        db.adminGlobalAccessLock.until = Date.now() - 1;
         const attempt = (identifier: string, password: string) => fetch(`${base}/auth/member-login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, password })
         });

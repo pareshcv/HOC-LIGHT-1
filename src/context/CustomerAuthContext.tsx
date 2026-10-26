@@ -743,7 +743,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
           if (!invalidLogoutStarted.current) { invalidLogoutStarted.current = true; silentLogout(); }
           return false;
         }
-        // Temporary server downtime / lock — do not clear authenticated state
+        // Temporary server/database downtime — retain the current authenticated state
         return true;
       }
       if (!res.ok) {
@@ -755,7 +755,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       if (res.ok) {
         setSessionReconnecting(false);
         const data = await res.json();
-        if (data && data.valid === false && data.reason !== 'global_access_lock') {
+        if (data && data.valid === false) {
           if (!invalidLogoutStarted.current) { invalidLogoutStarted.current = true; silentLogout(); }
           return false;
         }
@@ -899,7 +899,7 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
     // 3-second heartbeat to detect deletion/deactivation while user is browsing
-    const interval = setInterval(validateCurrentSession, 60000);
+    const interval = setInterval(validateCurrentSession, 3000);
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);

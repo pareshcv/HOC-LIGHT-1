@@ -1604,6 +1604,14 @@ export function isGlobalAccessLockActive(db: any, now = Date.now()): boolean {
   return Number.isFinite(until) && until > now;
 }
 
+export function clearExpiredGlobalAccessLock(db: any, now = Date.now()): boolean {
+  if (!db?.adminGlobalAccessLock || isGlobalAccessLockActive(db, now)) return false;
+  // Staff account statuses deliberately remain inactive after the timer. Admins
+  // must reactivate each staff account explicitly after the lock has ended.
+  delete db.adminGlobalAccessLock;
+  return true;
+}
+
 function getLegacySessionFilePath(): string | null {
   const explicitDir = process.env.HOC_DATA_DIR || process.env.DATA_DIR;
   if (explicitDir) {
@@ -1630,6 +1638,7 @@ function getLegacySessionFilePath(): string | null {
 }
 
 export let globalGetDatabase: (() => any) | null = null;
+let globalSaveDatabase: ((db: any) => void | Promise<unknown>) | null = null;
 
 // Compatibility export for callers; MySQL is written explicitly and awaited.
 export function saveSessionsToDisk() {}
@@ -1700,6 +1709,9 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   const requiresLockCheck = credentialLoginRoute || isCustomerVerificationRoute || req.path === '/auth/validate-session' || Boolean(token);
   const getDb = globalGetDatabase;
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
+  if (currentDb && clearExpiredGlobalAccessLock(currentDb) && globalSaveDatabase) {
+    await globalSaveDatabase(currentDb);
+  }
   const loginLocked = isGlobalAccessLockActive(currentDb);
   const customerEntryRoute = req.path === '/auth/customer/login' || isCustomerVerificationRoute;
   // Unified login resolves the account role in its handler; customers must bypass the staff lock.
@@ -1714,10 +1726,17 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   const customerHeartbeat = req.path === '/auth/validate-session' && !token &&
     String(req.query.role || '').toUpperCase() === 'CUSTOMER';
   if (loginLocked && !customerEntryRoute && !sessionIsCustomer && !customerHeartbeat && !isLogoutRoute) {
-    if (req.path === '/auth/validate-session') {
-      return res.json({ valid: false, reason: 'global_access_lock' });
+    // The lock is an explicit sign-out action. Return INVALID_SESSION so the
+    // browser clears its local auth state instead of treating the lock as a
+    // retryable outage while leaving the dashboard open.
+    if (req.path === '/auth/validate-session' || token) {
+      return res.status(401).json({
+        error: 'INVALID_SESSION',
+        valid: false,
+        reason: 'global_access_lock',
+        deactivated: true
+      });
     }
-    if (token) return res.status(204).end();
   }
 
   if (token && !userPayload && !credentialLoginRoute && !isCustomerVerificationRoute && !req.path.endsWith('/logout')) {
@@ -1796,6 +1815,7 @@ export function createCrmRouter(
   saveDatabase: (db: ExtendedDatabase) => void
 ): Router {
   globalGetDatabase = getDatabase;
+  globalSaveDatabase = saveDatabase;
   // Do not initialize and save application defaults while the server is being
   // constructed. Hostinger's MySQL snapshot must be loaded before any boot-time
   // write is allowed, otherwise defaults can replace the persisted snapshot.
