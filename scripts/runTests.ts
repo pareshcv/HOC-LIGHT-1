@@ -21,12 +21,12 @@ import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSa
 import { FileSessionRepository, MySQLSessionRepository, SessionStoreUnavailable } from '../server/sessionStore';
 import { classifySessionResponse } from '../src/security/secureFetchInterceptor';
 import { getNotificationCategory } from '../src/utils/notificationNavigation';
-import { summarizeMountingPcbStock } from '../src/utils/mountingPcbUtils';
+import { summarizeMountingPcbJobWork } from '../src/utils/mountingPcbUtils';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
   {
-    name: 'mounting PCB API records mappings, consumes bare stock, and rejects insufficient stock',
+    name: 'PCB job-work vouchers track party and model balances without changing inventory stock',
     run: async () => {
       const db: any = {
         products: [], categories: [], settings: {}, customers: [], salesReps: [], orders: [],
@@ -45,27 +45,69 @@ const tests: Test[] = [
       activeSessions.set(token, { token, userId: 'acct-mounting-test', role: 'ACCOUNTING', name: 'Accounting Tester', createdAt: Date.now() });
       const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
       const post = (path: string, body: any) => fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) });
+      const date = new Date().toISOString().slice(0, 10);
       try {
-        const mappingResponse = await post('/accounting/mounting-pcb/items', { name: 'Bare PCB Test', finishedItems: ['PCB Test 3K', 'PCB Test 4K'] });
-        assert.equal(mappingResponse.status, 200);
-        const mapping = await mappingResponse.json() as any;
-        const bareItemId = mapping.item.id;
-        const finishItemId = mapping.item.finishedItems[0].id;
-        const date = new Date().toISOString().slice(0, 10);
+        const partyResponse = await post('/accounting/mounting-pcb/parties', { name: 'Mounting Party A', phone: '9876543210' });
+        assert.equal(partyResponse.status, 200);
+        const party = (await partyResponse.json() as any).party;
 
-        const bareReceipt = await post('/accounting/mounting-pcb/transactions', { type: 'BARE_RECEIPT', bareItemId, quantity: 10, date });
-        assert.equal(bareReceipt.status, 200);
-        const finishReceipt = await post('/accounting/mounting-pcb/transactions', { type: 'FINISHED_RECEIPT', bareItemId, finishedItemId: finishItemId, quantity: 4, date });
+        const mappingResponse = await post('/accounting/mounting-pcb/items', {
+          name: 'PCB 102 12V', finishedItems: ['PCB 102 12V 3K', 'PCB 102 12V 4K', 'PCB 102 12V 5K', 'PCB 102 12V 6K']
+        });
+        assert.equal(mappingResponse.status, 200);
+        const model102 = (await mappingResponse.json() as any).item;
+        const mapping3in1 = await post('/accounting/mounting-pcb/items', {
+          name: 'PCB 102 12V 3-in-1 Bare', finishedItems: ['PCB 102 12V 3-in-1']
+        });
+        assert.equal(mapping3in1.status, 200);
+        const model3in1 = (await mapping3in1.json() as any).item;
+
+        const outward = await post('/accounting/mounting-pcb/transactions', {
+          direction: 'OUTWARD', partyId: party.id, date, notes: 'Job work batch 1',
+          lines: [
+            { type: 'BARE_ISSUE', bareItemId: model102.id, quantity: 500 },
+            { type: 'BARE_ISSUE', bareItemId: model3in1.id, quantity: 20 }
+          ]
+        });
+        assert.equal(outward.status, 200);
+        const outwardData = await outward.json() as any;
+        assert(outwardData.voucherNo.startsWith('PCB-OUT-'));
+
+        const finishReceipt = await post('/accounting/mounting-pcb/transactions', {
+          direction: 'INWARD', partyId: party.id, date, notes: 'Four finish variants',
+          lines: model102.finishedItems.map((finish: any) => ({ type: 'FINISHED_RETURN', finishedItemId: finish.id, bareItemId: model102.id, quantity: 100 }))
+        });
         assert.equal(finishReceipt.status, 200);
+
+        const mixedReceipt = await post('/accounting/mounting-pcb/transactions', {
+          direction: 'INWARD', partyId: party.id, date,
+          lines: [
+            { type: 'BARE_RETURN', bareItemId: model102.id, quantity: 30 },
+            { type: 'FINISHED_RETURN', finishedItemId: model3in1.finishedItems[0].id, bareItemId: model3in1.id, quantity: 20 }
+          ]
+        });
+        assert.equal(mixedReceipt.status, 200);
 
         const snapshotResponse = await fetch(base + '/accounting/mounting-pcb', { headers });
         assert.equal(snapshotResponse.status, 200);
         const snapshot = await snapshotResponse.json() as any;
-        assert.equal(snapshot.items[0].bareBalance, 6);
-        assert.equal(snapshot.items[0].finishedItems[0].stock, 4);
+        const balances = summarizeMountingPcbJobWork(snapshot.items, snapshot.parties, snapshot.transactions);
+        assert.equal(balances.find((row: any) => row.partyId === party.id && row.bareItemId === model102.id)?.issued, 500);
+        assert.equal(balances.find((row: any) => row.partyId === party.id && row.bareItemId === model102.id)?.finishedReturned, 400);
+        assert.equal(balances.find((row: any) => row.partyId === party.id && row.bareItemId === model102.id)?.bareReturned, 30);
+        assert.equal(balances.find((row: any) => row.partyId === party.id && row.bareItemId === model102.id)?.pending, 70);
+        assert.equal(balances.find((row: any) => row.partyId === party.id && row.bareItemId === model3in1.id)?.pending, 0);
+        assert.equal(snapshot.transactions.length, 8, 'each voucher line remains in job-work history');
+        assert.equal(db.mountingPcbTransactions, undefined, 'job-work tracking does not write the old stock ledger');
+        assert.equal(db.stockGeneral.length, 0, 'job-work tracking does not add inventory stock');
 
-        const excessReceipt = await post('/accounting/mounting-pcb/transactions', { type: 'FINISHED_RECEIPT', bareItemId, finishedItemId: finishItemId, quantity: 7, date });
-        assert.equal(excessReceipt.status, 409);
+        const excess = await post('/accounting/mounting-pcb/transactions', {
+          direction: 'INWARD', partyId: party.id, date,
+          lines: [{ type: 'FINISHED_RETURN', finishedItemId: model102.finishedItems[0].id, quantity: 71 }]
+        });
+        assert.equal(excess.status, 409, 'returns cannot exceed the party/model pending amount');
+        assert.equal(db.mountingPcbJobWorkTransactions.length, 8, 'a rejected voucher cannot partially write lines');
+
         const unauthorized = await fetch(base + '/accounting/mounting-pcb');
         assert.equal(unauthorized.status, 401);
       } finally {
@@ -75,19 +117,27 @@ const tests: Test[] = [
     }
   },
   {
-    name: 'mounting PCB receipts reduce bare balance and increase mapped finished stock',
+    name: 'PCB job-work statement summarizes both party-wise and bare-model-wise pending quantities',
     run: () => {
-      const stock = summarizeMountingPcbStock(
-        [{ id: 'bare-1', name: 'Bare 12W', finishedItems: [{ id: 'finish-3k', name: '12W 3K' }, { id: 'finish-4k', name: '12W 4K' }] }],
-        [
-          { id: 't1', type: 'BARE_RECEIPT', bareItemId: 'bare-1', quantity: 25 },
-          { id: 't2', type: 'FINISHED_RECEIPT', bareItemId: 'bare-1', finishedItemId: 'finish-3k', quantity: 8 },
-          { id: 't3', type: 'FINISHED_RECEIPT', bareItemId: 'bare-1', finishedItemId: 'finish-4k', quantity: 4 }
-        ]
-      );
-      assert.equal(stock.bareBalances['bare-1'], 13);
-      assert.equal(stock.finishedBalances['finish-3k'], 8);
-      assert.equal(stock.finishedBalances['finish-4k'], 4);
+      const items = [
+        { id: 'bare-102', name: 'PCB 102 12V', finishedItems: [{ id: 'finish-3k', name: 'PCB 102 12V 3K' }] },
+        { id: 'bare-103', name: 'PCB 103 24V', finishedItems: [{ id: 'finish-5k', name: 'PCB 103 24V 5K' }] }
+      ];
+      const parties = [{ id: 'party-a', name: 'Party A' }, { id: 'party-b', name: 'Party B' }];
+      const transactions = [
+        { id: '1', voucherId: 'v1', voucherNo: 'OUT-1', partyId: 'party-a', type: 'BARE_ISSUE' as const, bareItemId: 'bare-102', quantity: 500, date: '2026-10-01', createdAt: '2026-10-01T09:00:00Z' },
+        { id: '2', voucherId: 'v2', voucherNo: 'IN-1', partyId: 'party-a', type: 'FINISHED_RETURN' as const, bareItemId: 'bare-102', finishedItemId: 'finish-3k', quantity: 100, date: '2026-10-02', createdAt: '2026-10-02T09:00:00Z' },
+        { id: '3', voucherId: 'v3', voucherNo: 'OUT-2', partyId: 'party-b', type: 'BARE_ISSUE' as const, bareItemId: 'bare-102', quantity: 200, date: '2026-10-01', createdAt: '2026-10-01T10:00:00Z' },
+        { id: '4', voucherId: 'v4', voucherNo: 'IN-2', partyId: 'party-b', type: 'BARE_RETURN' as const, bareItemId: 'bare-102', quantity: 50, date: '2026-10-03', createdAt: '2026-10-03T09:00:00Z' },
+        { id: '5', voucherId: 'v5', voucherNo: 'OUT-3', partyId: 'party-a', type: 'BARE_ISSUE' as const, bareItemId: 'bare-103', quantity: 75, date: '2026-10-04', createdAt: '2026-10-04T09:00:00Z' }
+      ];
+      const balances = summarizeMountingPcbJobWork(items, parties, transactions);
+      const partyA102 = balances.find(row => row.partyId === 'party-a' && row.bareItemId === 'bare-102');
+      const model102 = balances.filter(row => row.bareItemId === 'bare-102');
+      assert.equal(partyA102?.pending, 400, 'Party A statement shows its pending model quantity');
+      assert.equal(partyA102?.finishReturns['finish-3k'], 100, 'party statement retains variant-wise receipt totals');
+      assert.equal(model102.find(row => row.partyId === 'party-a')?.pending, 400);
+      assert.equal(model102.find(row => row.partyId === 'party-b')?.pending, 150, 'Bare PCB statement shows each party separately');
     }
   },
   ...developmentTests,
