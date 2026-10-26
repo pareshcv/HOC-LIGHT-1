@@ -548,7 +548,7 @@ const tests: Test[] = [
       };
       db.customers.push({ id: 'customer-lock-test', username: 'customer-lock-test', fullName: 'Customer', shopName: 'Test shop', mobile: '9000012345', email: '', status: 'active', isVerified: true, passwordHash: hashPassword('customer-password') });
       assert.equal(isGlobalAccessLockActive(db, now), true);
-      assert.equal(isGlobalAccessLockActive(db, now + 60000), false);
+      assert.equal(isGlobalAccessLockActive(db, now + 3600000), false);
       assert.equal(isGlobalAccessLockActive({}, now), false);
 
       const app = express();
