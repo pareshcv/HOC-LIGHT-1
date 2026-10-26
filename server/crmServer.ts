@@ -8956,7 +8956,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const notes = String(req.body?.notes || '').trim();
     const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
     if (!['OUTWARD', 'INWARD'].includes(direction)) return res.status(400).json({ error: 'Select Outward or Inward.' });
-    const dateParts = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(date);
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
     const normalizedDate = dateParts
       ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10)
       : '';
