@@ -3,6 +3,7 @@ import { getApprovedPi } from '../utils/accountingProvenance';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
+import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue } from '../utils/appNavigationHistory';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -489,45 +490,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   const finishedStockChangePendingOrders = monthFilteredOrders.filter(o => !isOrderCancelled(o) && o.finishedStockChangeRequest?.status === 'PENDING');
 
-  const billingPendingOrders = monthFilteredOrders.filter(o => {
-    if (isOrderCancelled(o)) return false;
-    // 1. Must not be already billed or have an invoice number
-    if (o.billingStatus === 'BILLING_COMPLETED' || o.invoiceNumber) {
-      return false;
-    }
-
-    // 2. If it is in QC inspection, packing, dispatch, or has billingStatus set as BILLING_PENDING, show immediately!
-    const isBilledReadyStage = 
-      o.factoryStage === 'qc_inspection' ||
-      o.factoryStage === 'packing' ||
-      o.factoryStage === 'dispatch' ||
-      o.orderStatus === 'dispatched' ||
-      o.billingStatus === 'BILLING_PENDING';
-
-    if (isBilledReadyStage) {
-      return true;
-    }
-
-    // 3. Standard fallback: Check if PI is required and approved
-    if (o.piRequired && o.piStatus !== 'PI_APPROVED') {
-      return false;
-    }
-
-    // 4. If in early stages, do not show in billing yet
-    if (
-      !o.factoryStage || 
-      o.factoryStage === 'new_order' || 
-      o.factoryStage === 'order_confirmed' || 
-      (o.factoryStage as string) === 'in_production' || 
-      (o.factoryStage as string) === 'production_in_progress' || 
-      (o.factoryStage as string) === 'ready_stock' || 
-      o.orderStatus === 'pending'
-    ) {
-      return false;
-    }
-
-    return o.billingStatus === 'BILLING_PENDING';
-  });
+  const billingPendingOrders = monthFilteredOrders.filter(o => !isOrderCancelled(o) && isAccountingBillingPendingOrder(o));
 
   const completedBillingOrders = monthFilteredOrders.filter(o => 
     o.billingStatus === 'BILLING_COMPLETED' || Boolean(o.invoiceNumber)

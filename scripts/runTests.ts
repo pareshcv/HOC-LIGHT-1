@@ -271,6 +271,39 @@ const tests: Test[] = [
           'stock-check instructions must remain available after reload even without a manufacturing request');
         assert(stockOrder.instructionHistory?.some((entry: any) => entry.stage === 'PRODUCTION_STOCK_CHECK' && entry.instruction === stockOrder.productionRequisitionNotes && entry.createdBy === 'Production'),
           'production requisition must be recorded with stage and actor in central instruction history');
+        db.orders.push({
+          id: 'order-ready-billing', masterOrderId: 'order-ready-billing',
+          orderStatus: 'pending', factoryStage: 'order_confirmed', factoryDivision: 'PRODUCTION_LINE',
+          customerShopName: 'Ready stock billing test', totalOrderedQty: 4, orderAuditTrail: [],
+          items: [{ id: 'ready-item', productName: 'Finished lamp', modelNumber: 'LED-READY', quantity: 4 }]
+        } as any);
+        const readyStockCheck = await post('/orders/order-ready-billing/production-stock-check', {
+          readyStockQty: 4, manufacturingQty: 0,
+          itemStockSplits: [{ id: 'ready-item', readyStockQty: 4, toManufactureQty: 0 }],
+          updatedBy: 'Production'
+        });
+        assert.equal(readyStockCheck.status, 200);
+        const readyOrder: any = db.orders.find((o: any) => o.id === 'order-ready-billing');
+        assert.equal(readyOrder.factoryStage, 'qc_inspection');
+        assert.equal(readyOrder.billingStatus, 'BILLING_PENDING', '100% ready stock entering QC must immediately queue Accounting billing');
+        assert(db.notifications.some((n: any) => n.recipientId === 'acct-work' && n.masterOrderId === 'order-ready-billing'),
+          'ready-stock QC entry must notify Accounting');
+        const qcPass = await post('/orders/order-ready-billing/qc-verify', { status: 'MATCH', updatedBy: 'QC' });
+        assert.equal(qcPass.status, 200);
+        const packingDone = await post('/orders/order-ready-billing/packing-done', {
+          photoUrl: 'https://example.test/ready-packed.jpg', updatedBy: 'Packing'
+        });
+        assert.equal(packingDone.status, 200);
+        activeSessions.set('factory-ready-billing', {
+          token: 'factory-ready-billing', userId: 'prod-work', role: 'PRODUCTION_TEAM',
+          name: 'Production', createdAt: Date.now()
+        });
+        const dispatchDone = await post('/orders/order-ready-billing/dispatch-done', {
+          parcelPhotoUrl: 'https://example.test/ready-parcel.jpg', isLocalDelivery: true, updatedBy: 'Dispatch'
+        }, 'factory-ready-billing');
+        assert.equal(dispatchDone.status, 200);
+        assert.equal(readyOrder.orderStatus, 'completed');
+        assert.equal(readyOrder.billingStatus, 'BILLING_PENDING', 'dispatch without an invoice must not remove the order from Accounting billing pending');
         const stockRequest: any = db.materialRequests.find((r: any) => r.masterOrderId === 'order-stock');
         assert.equal(stockRequest.productionRequisitionNotes, stockOrder.productionRequisitionNotes, 'Store Keeper requisition must retain Production instructions');
         assert(db.notifications.some((n: any) => n.recipientId === 'store-work' && n.masterOrderId === 'order-stock'),
@@ -446,6 +479,7 @@ const tests: Test[] = [
         assert.equal(badIssue.status, 409, 'cancelled order issue must be blocked');
         assert.equal(db.materialRequests.find((r: any) => r.id === 'mat-work').issuedQuantity, 3);
       } finally {
+        activeSessions.delete('factory-ready-billing');
         await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       }
     }
