@@ -616,7 +616,13 @@ const tests: Test[] = [
         }
 
         db.members.forEach((member: any) => { if (member.id === 'active-staff') member.status = 'inactive'; });
-        db.adminGlobalAccessLock.until = now - 1;
+        db.adminGlobalAccessLock = {
+          startedAt: now, until: now - 1,
+          restoreStatuses: {
+            members: [{ id: 'inactive-staff', status: 'inactive' }, { id: 'active-staff', status: 'active' }],
+            salesReps: []
+          }
+        };
         const unlockedLogin = await fetch(`${base}/auth/member-login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ identifier: '9000012346', password: 'correct-password' })
