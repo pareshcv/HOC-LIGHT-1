@@ -28,6 +28,10 @@ export interface MountingPcbTransaction {
   createdById?: string;
   createdByName?: string;
   createdByRole?: string;
+  updatedAt?: string;
+  updatedByName?: string;
+  deletedAt?: string;
+  deletedByName?: string;
 }
 
 export interface MountingPcbPartyBalance {
@@ -67,6 +71,7 @@ export function summarizeMountingPcbJobWork(
     const dateOrder = String(a.date || '').localeCompare(String(b.date || ''));
     return dateOrder || String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
   })) {
+    if (tx.deletedAt) continue;
     const qty = Number(tx.quantity);
     if (!Number.isSafeInteger(qty) || qty <= 0 || !partyIds.has(tx.partyId)) continue;
     let bareItemId = tx.bareItemId;
@@ -89,3 +94,4 @@ export function summarizeMountingPcbJobWork(
   }
   return Array.from(balances.values()).map(row => ({ ...row, pending: Math.max(0, row.pending) }));
 }
+

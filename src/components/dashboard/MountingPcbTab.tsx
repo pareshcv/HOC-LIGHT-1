@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, ClipboardList, Plus, RefreshCw, Send, Users } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ClipboardList, Pencil, Plus, RefreshCw, Send, Trash2, Users } from 'lucide-react';
 import { MountingPcbMovementType, MountingPcbParty, MountingPcbStockItem, MountingPcbTransaction, summarizeMountingPcbJobWork } from '../../utils/mountingPcbUtils';
 
-type MovementLine = { type: MountingPcbMovementType; bareItemId: string; finishedItemId: string; quantity: string };
+type MovementLine = { id?: string; type: MountingPcbMovementType; bareItemId: string; finishedItemId: string; quantity: string };
 type PcbJobWorkData = { items: MountingPcbStockItem[]; parties: MountingPcbParty[]; transactions: MountingPcbTransaction[] };
+type VoucherDraft = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MovementLine[] };
+type VoucherGroup = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MountingPcbTransaction[] };
 const today = () => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'); };
 const newLine = (direction: 'OUTWARD' | 'INWARD'): MovementLine => ({
   type: direction === 'OUTWARD' ? 'BARE_ISSUE' : 'FINISHED_RETURN',
@@ -37,6 +39,8 @@ export const MountingPcbTab: React.FC = () => {
   const [reportMode, setReportMode] = useState<'PARTY' | 'PCB'>('PARTY');
   const [reportPartyId, setReportPartyId] = useState('');
   const [reportBareId, setReportBareId] = useState('');
+  const [editingVoucher, setEditingVoucher] = useState<VoucherDraft | null>(null);
+  const [showDeletedHistory, setShowDeletedHistory] = useState(false);
 
   const loadData = useCallback(async () => {
     setError('');
@@ -75,10 +79,10 @@ export const MountingPcbTab: React.FC = () => {
     })));
   };
 
-  const submit = async (url: string, body: Record<string, unknown>, message: string, reset: () => void) => {
+  const submit = async (url: string, body: Record<string, unknown>, message: string, reset: () => void, method = 'POST') => {
     setSaving(true); setError(''); setSuccess('');
     try {
-      await requestJson(url, { method: 'POST', body: JSON.stringify(body) });
+      await requestJson(url, { method, body: JSON.stringify(body) });
       reset();
       await loadData();
       setSuccess(message);
@@ -138,9 +142,73 @@ export const MountingPcbTab: React.FC = () => {
     });
   };
 
+  const openVoucherEditor = (voucher: VoucherGroup) => {
+    const activeLines = voucher.lines.filter(line => !line.deletedAt);
+    if (!activeLines.length) return;
+    setEditingVoucher({
+      voucherId: voucher.voucherId, voucherNo: voucher.voucherNo, direction: voucher.direction,
+      partyId: voucher.partyId, date: voucher.date, notes: voucher.notes,
+      lines: activeLines.map(line => ({ id: line.id, type: line.type, bareItemId: line.bareItemId, finishedItemId: line.finishedItemId || '', quantity: String(line.quantity) }))
+    });
+  };
+
+  const setEditingLine = (index: number, patch: Partial<MovementLine>) => {
+    setEditingVoucher(current => current ? ({ ...current, lines: current.lines.map((line, lineIndex) => lineIndex === index ? { ...line, ...patch } : line) }) : current);
+  };
+
+  const saveEditedVoucher = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!editingVoucher) return;
+    if (!editingVoucher.partyId || !editingVoucher.lines.length || editingVoucher.lines.some(line => !Number.isSafeInteger(Number(line.quantity)) || Number(line.quantity) <= 0)) {
+      setError('Select a party and enter a positive whole-number quantity for every line.'); return;
+    }
+    if (editingVoucher.direction === 'OUTWARD' && editingVoucher.lines.some(line => !line.bareItemId)) {
+      setError('Select a Bare PCB model for every outward line.'); return;
+    }
+    if (editingVoucher.direction === 'INWARD' && editingVoucher.lines.some(line => line.type === 'BARE_RETURN' ? !line.bareItemId : !line.finishedItemId)) {
+      setError('Select a Bare PCB or Finish PCB variant for every inward line.'); return;
+    }
+    const draft = editingVoucher;
+    void submit('/api/accounting/mounting-pcb/vouchers/' + encodeURIComponent(draft.voucherId), {
+      partyId: draft.partyId, date: draft.date, notes: draft.notes,
+      lines: draft.lines.map(line => ({
+        id: line.id, type: draft.direction === 'OUTWARD' ? 'BARE_ISSUE' : line.type,
+        bareItemId: line.bareItemId || finishLookup.get(line.finishedItemId)?.bareItemId,
+        finishedItemId: line.type === 'FINISHED_RETURN' ? line.finishedItemId : undefined,
+        quantity: Number(line.quantity)
+      }))
+    }, 'Voucher updated. Pending balances recalculated.', () => setEditingVoucher(null), 'PUT');
+  };
+
+  const deleteVoucher = async (voucher: VoucherGroup) => {
+    if (!window.confirm('Delete voucher ' + voucher.voucherNo + '? Its lines will be removed from pending totals and retained in deleted history.')) return;
+    setSaving(true); setError(''); setSuccess('');
+    try {
+      await requestJson('/api/accounting/mounting-pcb/vouchers/' + encodeURIComponent(voucher.voucherId), { method: 'DELETE' });
+      await loadData();
+      setSuccess('Voucher deleted and removed from active pending totals.');
+    } catch (err: any) {
+      setError(err?.message || 'Could not delete this voucher.');
+    } finally { setSaving(false); }
+  };
+
   const selectedPartyRows = balances.filter(row => row.partyId === reportPartyId).sort((a, b) => (itemLookup.get(a.bareItemId) || '').localeCompare(itemLookup.get(b.bareItemId) || ''));
   const selectedPcbRows = balances.filter(row => row.bareItemId === reportBareId).sort((a, b) => (partyLookup.get(a.partyId) || '').localeCompare(partyLookup.get(b.partyId) || ''));
-  const recentTransactions = [...data.transactions].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(0, 200);
+  const voucherGroups = useMemo(() => {
+    const grouped = new Map<string, VoucherGroup>();
+    for (const tx of data.transactions) {
+      const group = grouped.get(tx.voucherId) || {
+        voucherId: tx.voucherId, voucherNo: tx.voucherNo,
+        direction: tx.type === 'BARE_ISSUE' ? 'OUTWARD' as const : 'INWARD' as const,
+        partyId: tx.partyId, date: tx.date, notes: tx.notes || '', lines: []
+      };
+      group.lines.push(tx);
+      if (!group.notes && tx.notes) group.notes = tx.notes;
+      grouped.set(tx.voucherId, group);
+    }
+    return Array.from(grouped.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.lines[0]?.createdAt || '').localeCompare(String(a.lines[0]?.createdAt || '')));
+  }, [data.transactions]);
+  const visibleVouchers = voucherGroups.filter(voucher => showDeletedHistory || voucher.lines.some(line => !line.deletedAt));
   const fieldClass = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
   const cardClass = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm';
 
@@ -158,6 +226,28 @@ export const MountingPcbTab: React.FC = () => {
 
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{success}</div>}
+
+      {editingVoucher && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-3" role="presentation">
+        <form onSubmit={saveEditedVoucher} className="my-auto max-h-[95vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="edit-pcb-voucher-title">
+          <div className="flex items-start justify-between gap-3"><div><h3 id="edit-pcb-voucher-title" className="text-lg font-black text-slate-900">Edit voucher {editingVoucher.voucherNo}</h3><p className="text-xs text-slate-500">Every line remains linked to this challan. Pending totals are revalidated before saving.</p></div><button type="button" onClick={() => setEditingVoucher(null)} className="rounded border px-3 py-1 text-sm font-bold">Close</button></div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-xs font-bold text-slate-700">Party<select required value={editingVoucher.partyId} onChange={e => setEditingVoucher({ ...editingVoucher, partyId: e.target.value })} className={fieldClass + ' mt-1'}>{data.parties.map(party => <option key={party.id} value={party.id}>{party.name}</option>)}</select></label>
+            <label className="text-xs font-bold text-slate-700">Voucher date<input required type="date" value={editingVoucher.date} onChange={e => setEditingVoucher({ ...editingVoucher, date: e.target.value })} className={fieldClass + ' mt-1'} /></label>
+            <label className="text-xs font-bold text-slate-700">Reference / notes<input value={editingVoucher.notes} onChange={e => setEditingVoucher({ ...editingVoucher, notes: e.target.value })} className={fieldClass + ' mt-1'} /></label>
+          </div>
+          <div className="space-y-2">
+            {editingVoucher.lines.map((line, index) => <div key={line.id || index} className="grid items-end gap-2 rounded-lg border bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_120px_auto]">
+              {editingVoucher.direction === 'OUTWARD' ? <label className="text-xs font-bold text-slate-700">Bare PCB<select required value={line.bareItemId} onChange={e => setEditingLine(index, { bareItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select Bare PCB</option>{data.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> : <>
+                <label className="text-xs font-bold text-slate-700">Received as<select value={line.type} onChange={e => setEditingLine(index, { type: e.target.value as 'FINISHED_RETURN' | 'BARE_RETURN', bareItemId: '', finishedItemId: '' })} className={fieldClass + ' mt-1'}><option value="FINISHED_RETURN">Finish PCB variant</option><option value="BARE_RETURN">Bare PCB returned</option></select></label>
+                {line.type === 'BARE_RETURN' ? <label className="text-xs font-bold text-slate-700">Bare PCB<select required value={line.bareItemId} onChange={e => setEditingLine(index, { bareItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select Bare PCB</option>{data.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> : <label className="text-xs font-bold text-slate-700">Finish variant<select required value={line.finishedItemId} onChange={e => { const option = finishLookup.get(e.target.value); setEditingLine(index, { finishedItemId: e.target.value, bareItemId: option?.bareItemId || '' }); }} className={fieldClass + ' mt-1'}><option value="">Select mapped variant</option>{data.items.flatMap(item => item.finishedItems.map(finish => <option key={finish.id} value={finish.id}>{item.name} → {finish.name}</option>))}</select></label>}
+              </>}
+              <label className="text-xs font-bold text-slate-700">Quantity<input required type="number" min="1" step="1" inputMode="numeric" value={line.quantity} onChange={e => setEditingLine(index, { quantity: e.target.value })} className={fieldClass + ' mt-1'} /></label>
+              <button type="button" disabled={editingVoucher.lines.length <= 1} onClick={() => setEditingVoucher({ ...editingVoucher, lines: editingVoucher.lines.filter((_, lineIndex) => lineIndex !== index) })} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Remove line</button>
+            </div>)}
+          </div>
+          <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setEditingVoucher({ ...editingVoucher, lines: [...editingVoucher.lines, newLine(editingVoucher.direction)] })} className="rounded-lg border px-3 py-2 text-sm font-bold text-slate-700"><Plus className="mr-1 inline h-4 w-4" />Add line</button><button disabled={saving} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Save voucher changes'}</button></div>
+        </form>
+      </div>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <div className={cardClass}><div className="text-xs font-bold uppercase text-slate-500">Total PCB pending with parties</div><div className="mt-1 text-2xl font-black text-slate-900">{totalPending.toLocaleString('en-IN')}</div><div className="text-xs text-slate-500">tracking balance only</div></div>
@@ -252,20 +342,31 @@ export const MountingPcbTab: React.FC = () => {
         {reportMode === 'PARTY' ? (
           !reportPartyId ? <p className="mt-3 text-sm text-slate-500">Select a party to see pending quantities across its Bare PCB models.</p> :
           !selectedPartyRows.length ? <p className="mt-3 text-sm text-slate-500">No job-work entries for this party yet.</p> :
-          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Finish returned</th><th className="py-2 pr-3">Bare returned</th><th className="py-2 text-right">Pending with party</th></tr></thead><tbody>{selectedPartyRows.map(row => <tr key={row.bareItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{itemLookup.get(row.bareItemId) || row.bareItemId}<div className="text-xs font-normal text-slate-500">{Object.entries(row.finishReturns).map(([id, qty]) => (finishLookup.get(id)?.name || 'Variant') + ': ' + qty).join(' • ') || 'No Finish PCB received yet'}</div></td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.finishedReturned.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.bareReturned.toLocaleString('en-IN')}</td><td className="py-2 text-right font-black">{row.pending.toLocaleString('en-IN')}</td></tr>)}</tbody><tfoot><tr className="font-black"><td className="py-2 pr-3">Total</td><td className="py-2 pr-3">{selectedPartyRows.reduce((sum, row) => sum + row.issued, 0).toLocaleString('en-IN')}</td><td className="py-2 pr-3">{selectedPartyRows.reduce((sum, row) => sum + row.finishedReturned, 0).toLocaleString('en-IN')}</td><td className="py-2 pr-3">{selectedPartyRows.reduce((sum, row) => sum + row.bareReturned, 0).toLocaleString('en-IN')}</td><td className="py-2 text-right">{selectedPartyRows.reduce((sum, row) => sum + row.pending, 0).toLocaleString('en-IN')}</td></tr></tfoot></table></div>
+          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Finish returned</th><th className="py-2 pr-3">Bare returned</th><th className="py-2 text-right">Pending with party</th></tr></thead><tbody>{selectedPartyRows.map(row => <tr key={row.bareItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{itemLookup.get(row.bareItemId) || row.bareItemId}<div className="my-1 inline-flex rounded bg-amber-100 px-2 py-1 text-xs font-black text-amber-950">Bare PCB pending: {row.pending.toLocaleString('en-IN')} pcs</div><div className="text-xs font-normal text-slate-500">{Object.entries(row.finishReturns).map(([id, qty]) => (finishLookup.get(id)?.name || 'Variant') + ': ' + qty).join(' • ') || 'No Finish PCB received yet'}</div></td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.finishedReturned.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.bareReturned.toLocaleString('en-IN')}</td><td className="py-2 text-right font-black">{row.pending.toLocaleString('en-IN')}</td></tr>)}</tbody><tfoot><tr className="font-black"><td className="py-2 pr-3">Total</td><td className="py-2 pr-3">{selectedPartyRows.reduce((sum, row) => sum + row.issued, 0).toLocaleString('en-IN')}</td><td className="py-2 pr-3">{selectedPartyRows.reduce((sum, row) => sum + row.finishedReturned, 0).toLocaleString('en-IN')}</td><td className="py-2 pr-3">{selectedPartyRows.reduce((sum, row) => sum + row.bareReturned, 0).toLocaleString('en-IN')}</td><td className="py-2 text-right">{selectedPartyRows.reduce((sum, row) => sum + row.pending, 0).toLocaleString('en-IN')}</td></tr></tfoot></table></div>
         ) : (
           !reportBareId ? <p className="mt-3 text-sm text-slate-500">Select a Bare PCB model to see each party’s pending quantity.</p> :
           !selectedPcbRows.length ? <p className="mt-3 text-sm text-slate-500">No job-work entries for this Bare PCB model yet.</p> :
-          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Finish returned</th><th className="py-2 pr-3">Bare returned</th><th className="py-2 text-right">Pending with party</th></tr></thead><tbody>{selectedPcbRows.map(row => <tr key={row.partyId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{partyLookup.get(row.partyId) || row.partyId}<div className="text-xs font-normal text-slate-500">{Object.entries(row.finishReturns).map(([id, qty]) => (finishLookup.get(id)?.name || 'Variant') + ': ' + qty).join(' • ') || 'No Finish PCB received yet'}</div></td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.finishedReturned.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.bareReturned.toLocaleString('en-IN')}</td><td className="py-2 text-right font-black">{row.pending.toLocaleString('en-IN')}</td></tr>)}</tbody><tfoot><tr className="font-black"><td className="py-2 pr-3">Total</td><td className="py-2 pr-3">{selectedPcbRows.reduce((sum, row) => sum + row.issued, 0).toLocaleString('en-IN')}</td><td className="py-2 pr-3">{selectedPcbRows.reduce((sum, row) => sum + row.finishedReturned, 0).toLocaleString('en-IN')}</td><td className="py-2 pr-3">{selectedPcbRows.reduce((sum, row) => sum + row.bareReturned, 0).toLocaleString('en-IN')}</td><td className="py-2 text-right">{selectedPcbRows.reduce((sum, row) => sum + row.pending, 0).toLocaleString('en-IN')}</td></tr></tfoot></table></div>
+          <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Finish returned</th><th className="py-2 pr-3">Bare returned</th><th className="py-2 text-right">Pending with party</th></tr></thead><tbody>{selectedPcbRows.map(row => <tr key={row.partyId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{partyLookup.get(row.partyId) || row.partyId}<div className="my-1 inline-flex rounded bg-amber-100 px-2 py-1 text-xs font-black text-amber-950">Bare PCB pending: {row.pending.toLocaleString('en-IN')} pcs</div><div className="text-xs font-normal text-slate-500">{Object.entries(row.finishReturns).map(([id, qty]) => (finishLookup.get(id)?.name || 'Variant') + ': ' + qty).join(' • ') || 'No Finish PCB received yet'}</div></td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.finishedReturned.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.bareReturned.toLocaleString('en-IN')}</td><td className="py-2 text-right font-black">{row.pending.toLocaleString('en-IN')}</td></tr>)}</tbody><tfo
+ot><tr className="font-black"><td className="py-2 pr-3">Total</td><td className="py-2 pr-3">{selectedPcbRows.reduce((sum, row) => sum + row.issued, 0).toLocaleString('en-IN')}</td><td className="py-2 pr-3">{selectedPcbRows.reduce((sum, row) => sum + row.finishedReturned, 0).toLocaleString('en-IN')}</td><td className="py-2 pr-3">{selectedPcbRows.reduce((sum, row) => sum + row.bareReturned, 0).toLocaleString('en-IN')}</td><td className="py-2 text-right">{selectedPcbRows.reduce((sum, row) => sum + row.pending, 0).toLocaleString('en-IN')}</td></tr></tfoot></table></div>
         )}
       </section>
 
       <section className={cardClass}>
-        <h3 className="mb-3 font-black text-slate-900">Outward and inward history</h3>
-        {loading ? <p className="text-sm text-slate-500">Loading vouchers…</p> : !recentTransactions.length ? <p className="text-sm text-slate-500">No job-work vouchers recorded yet.</p> :
-          <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead><tr className="border-b border-slate-200 text-xs uppercase text-slate-500"><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Voucher</th><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Movement</th><th className="py-2 pr-3">PCB item</th><th className="py-2 text-right">Qty</th><th className="py-2 pl-3">Recorded by</th></tr></thead><tbody>{recentTransactions.map(tx => <tr key={tx.id} className="border-b border-slate-100"><td className="py-2 pr-3 whitespace-nowrap">{tx.date}</td><td className="py-2 pr-3">{tx.voucherNo}</td><td className="py-2 pr-3">{partyLookup.get(tx.partyId) || 'Party'}</td><td className="py-2 pr-3">{tx.type === 'BARE_ISSUE' ? 'Bare issued' : tx.type === 'BARE_RETURN' ? 'Bare returned' : 'Finish returned'}</td><td className="py-2 pr-3">{tx.type === 'FINISHED_RETURN' ? finishLookup.get(tx.finishedItemId || '')?.name || 'Finish PCB' : itemLookup.get(tx.bareItemId) || 'Bare PCB'}</td><td className="py-2 text-right font-bold">{tx.quantity.toLocaleString('en-IN')}</td><td className="py-2 pl-3">{tx.createdByName || 'Accounting'}</td></tr>)}</tbody></table></div>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-black text-slate-900">Outward and inward challan history</h3><p className="text-xs text-slate-500">All vouchers and their PCB lines are listed, newest first.</p></div><label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={showDeletedHistory} onChange={e => setShowDeletedHistory(e.target.checked)} />Show deleted records</label></div>
+        {loading ? <p className="text-sm text-slate-500">Loading vouchers…</p> : !visibleVouchers.length ? <p className="text-sm text-slate-500">No job-work vouchers recorded yet.</p> :
+          <div className="space-y-3">{visibleVouchers.map(voucher => {
+            const activeLines = voucher.lines.filter(line => !line.deletedAt);
+            const deletedLines = voucher.lines.filter(line => !!line.deletedAt);
+            const visibleLines = showDeletedHistory ? voucher.lines : activeLines;
+            return <article key={voucher.voucherId} className="rounded-lg border border-slate-200 bg-white p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2"><div><div className="font-black text-slate-900">{voucher.voucherNo} <span className={'ml-1 rounded px-2 py-0.5 text-[11px] ' + (voucher.direction === 'OUTWARD' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800')}>{voucher.direction === 'OUTWARD' ? 'OUTWARD' : 'INWARD'}</span></div><div className="mt-1 text-xs text-slate-600">{voucher.date} · {partyLookup.get(voucher.partyId) || 'Party'}{voucher.notes ? ' · ' + voucher.notes : ''}</div></div><div className="flex gap-2">{activeLines.length > 0 && <><button type="button" disabled={saving} onClick={() => openVoucherEditor(voucher)} className="rounded-lg border border-indigo-300 px-3 py-1.5 text-xs font-bold text-indigo-800 disabled:opacity-50"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit voucher</button><button type="button" disabled={saving} onClick={() => void deleteVoucher(voucher)} className="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-bold text-rose-800 disabled:opacity-50"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete voucher</button></>}</div></div>
+              <div className="mt-3 space-y-2">{visibleLines.map(line => <div key={line.id} className={'flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-sm ' + (line.deletedAt ? 'border-rose-200 bg-rose-50 text-slate-500' : 'border-slate-100 bg-slate-50 text-slate-800')}><div><span className="font-semibold">{line.type === 'BARE_ISSUE' ? 'Bare PCB issued' : line.type === 'BARE_RETURN' ? 'Bare PCB returned' : 'Finish PCB returned'}</span><span className="ml-2">{line.type === 'FINISHED_RETURN' ? (itemLookup.get(line.bareItemId) || 'Bare PCB') + ' → ' + (finishLookup.get(line.finishedItemId || '')?.name || 'Finish variant') : itemLookup.get(line.bareItemId) || 'Bare PCB'}</span>{line.deletedAt && <span className="ml-2 rounded bg-rose-200 px-2 py-0.5 text-[11px] font-bold text-rose-900">DELETED · {line.deletedByName || 'Accounting'}</span>}<div className="mt-0.5 text-[11px] text-slate-500">Recorded by {line.createdByName || 'Accounting'} · {line.createdAt ? new Date(line.createdAt).toLocaleString('en-IN') : line.date}{line.updatedAt ? ' · Edited by ' + (line.updatedByName || 'Accounting') : ''}</div></div><div className="text-right font-black">{line.quantity.toLocaleString('en-IN')} pcs</div></div>)}</div>
+              {deletedLines.length > 0 && !showDeletedHistory && <p className="mt-2 text-xs font-semibold text-rose-700">{deletedLines.length} removed line(s) are kept in audit history.</p>}
+            </article>;
+          })}</div>
         }
       </section>
     </div>
   );
 };
+

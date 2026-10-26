@@ -45,6 +45,8 @@ const tests: Test[] = [
       activeSessions.set(token, { token, userId: 'acct-mounting-test', role: 'ACCOUNTING', name: 'Accounting Tester', createdAt: Date.now() });
       const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
       const post = (path: string, body: any) => fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) });
+      const put = (path: string, body: any) => fetch(base + path, { method: 'PUT', headers, body: JSON.stringify(body) });
+      const remove = (path: string) => fetch(base + path, { method: 'DELETE', headers });
       const date = new Date().toISOString().slice(0, 10);
       try {
         const partyResponse = await post('/accounting/mounting-pcb/parties', { name: 'Mounting Party A', phone: '9876543210' });
@@ -101,12 +103,64 @@ const tests: Test[] = [
         assert.equal(db.mountingPcbTransactions, undefined, 'job-work tracking does not write the old stock ledger');
         assert.equal(db.stockGeneral.length, 0, 'job-work tracking does not add inventory stock');
 
+        const originalOutwardLines = outwardData.transactions;
+        const editOutward = await put('/accounting/mounting-pcb/vouchers/' + outwardData.voucherId, {
+          partyId: party.id, date, notes: 'Corrected challan notes',
+          lines: originalOutwardLines.map((line: any) => ({ id: line.id, type: line.type, bareItemId: line.bareItemId, quantity: line.quantity }))
+        });
+        assert.equal(editOutward.status, 200, 'an existing challan can be edited');
+        assert.equal(db.mountingPcbJobWorkTransactions.find((tx: any) => tx.id === originalOutwardLines[0].id)?.notes, 'Corrected challan notes');
+        assert(db.mountingPcbJobWorkTransactions.find((tx: any) => tx.id === originalOutwardLines[0].id)?.updatedAt, 'edited lines retain who/when audit metadata');
+
+        const invalidEdit = await put('/accounting/mounting-pcb/vouchers/' + outwardData.voucherId, {
+          partyId: party.id, date, notes: 'Would under-issue',
+          lines: [
+            { id: originalOutwardLines[0].id, type: 'BARE_ISSUE', bareItemId: model102.id, quantity: 300 },
+            { id: originalOutwardLines[1].id, type: 'BARE_ISSUE', bareItemId: model3in1.id, quantity: 20 }
+          ]
+        });
+        assert.equal(invalidEdit.status, 409, 'editing an issue cannot make prior returns exceed issued quantity');
+        assert.equal(db.mountingPcbJobWorkTransactions.find((tx: any) => tx.id === originalOutwardLines[0].id)?.quantity, 500, 'rejected edits do not partially change a challan');
+
+        const extraLineVoucher = await post('/accounting/mounting-pcb/transactions', {
+          direction: 'OUTWARD', partyId: party.id, date,
+          lines: [
+            { type: 'BARE_ISSUE', bareItemId: model102.id, quantity: 5 },
+            { type: 'BARE_ISSUE', bareItemId: model3in1.id, quantity: 5 }
+          ]
+        });
+        assert.equal(extraLineVoucher.status, 200);
+        const extraLineData = await extraLineVoucher.json() as any;
+        const removeExtraLine = await put('/accounting/mounting-pcb/vouchers/' + extraLineData.voucherId, {
+          partyId: party.id, date, notes: '',
+          lines: [{ id: extraLineData.transactions[0].id, type: 'BARE_ISSUE', bareItemId: model102.id, quantity: 5 }]
+        });
+        assert.equal(removeExtraLine.status, 200, 'a mistaken line can be removed while retaining the rest of its voucher');
+        assert(db.mountingPcbJobWorkTransactions.find((tx: any) => tx.id === extraLineData.transactions[1].id)?.deletedAt, 'removed lines remain as deleted audit history');
+
+        const deleteVoucher = await post('/accounting/mounting-pcb/transactions', {
+          direction: 'OUTWARD', partyId: party.id, date,
+          lines: [{ type: 'BARE_ISSUE', bareItemId: model102.id, quantity: 1 }]
+        });
+        assert.equal(deleteVoucher.status, 200);
+        const deleteVoucherData = await deleteVoucher.json() as any;
+        const deleteResponse = await remove('/accounting/mounting-pcb/vouchers/' + deleteVoucherData.voucherId);
+        assert.equal(deleteResponse.status, 200, 'an entire mistaken voucher can be deleted');
+        assert(db.mountingPcbJobWorkTransactions.find((tx: any) => tx.voucherId === deleteVoucherData.voucherId)?.deletedAt);
+        const afterEditsResponse = await fetch(base + '/accounting/mounting-pcb', { headers });
+        const afterEdits = await afterEditsResponse.json() as any;
+        const afterEditBalances = summarizeMountingPcbJobWork(afterEdits.items, afterEdits.parties, afterEdits.transactions);
+        assert.equal(afterEditBalances.find((row: any) => row.partyId === party.id && row.bareItemId === model102.id)?.pending, 75, 'removed voucher lines no longer affect pending');
+        assert.equal(afterEditBalances.find((row: any) => row.partyId === party.id && row.bareItemId === model3in1.id)?.pending, 0, 'removed extra PCB line no longer affects pending');
+        assert.equal(db.stockGeneral.length, 0, 'voucher edits and deletions never change inventory stock');
+
+        const transactionCountBeforeExcess = db.mountingPcbJobWorkTransactions.length;
         const excess = await post('/accounting/mounting-pcb/transactions', {
           direction: 'INWARD', partyId: party.id, date,
-          lines: [{ type: 'FINISHED_RETURN', finishedItemId: model102.finishedItems[0].id, quantity: 71 }]
+          lines: [{ type: 'FINISHED_RETURN', finishedItemId: model102.finishedItems[0].id, quantity: 76 }]
         });
         assert.equal(excess.status, 409, 'returns cannot exceed the party/model pending amount');
-        assert.equal(db.mountingPcbJobWorkTransactions.length, 8, 'a rejected voucher cannot partially write lines');
+        assert.equal(db.mountingPcbJobWorkTransactions.length, transactionCountBeforeExcess, 'a rejected voucher cannot partially write lines');
 
         const unauthorized = await fetch(base + '/accounting/mounting-pcb');
         assert.equal(unauthorized.status, 401);
@@ -129,7 +183,8 @@ const tests: Test[] = [
         { id: '2', voucherId: 'v2', voucherNo: 'IN-1', partyId: 'party-a', type: 'FINISHED_RETURN' as const, bareItemId: 'bare-102', finishedItemId: 'finish-3k', quantity: 100, date: '2026-10-02', createdAt: '2026-10-02T09:00:00Z' },
         { id: '3', voucherId: 'v3', voucherNo: 'OUT-2', partyId: 'party-b', type: 'BARE_ISSUE' as const, bareItemId: 'bare-102', quantity: 200, date: '2026-10-01', createdAt: '2026-10-01T10:00:00Z' },
         { id: '4', voucherId: 'v4', voucherNo: 'IN-2', partyId: 'party-b', type: 'BARE_RETURN' as const, bareItemId: 'bare-102', quantity: 50, date: '2026-10-03', createdAt: '2026-10-03T09:00:00Z' },
-        { id: '5', voucherId: 'v5', voucherNo: 'OUT-3', partyId: 'party-a', type: 'BARE_ISSUE' as const, bareItemId: 'bare-103', quantity: 75, date: '2026-10-04', createdAt: '2026-10-04T09:00:00Z' }
+        { id: '5', voucherId: 'v5', voucherNo: 'OUT-3', partyId: 'party-a', type: 'BARE_ISSUE' as const, bareItemId: 'bare-103', quantity: 75, date: '2026-10-04', createdAt: '2026-10-04T09:00:00Z' },
+        { id: '6', voucherId: 'v6', voucherNo: 'OUT-4', partyId: 'party-a', type: 'BARE_ISSUE' as const, bareItemId: 'bare-102', quantity: 999, date: '2026-10-05', createdAt: '2026-10-05T09:00:00Z', deletedAt: '2026-10-06T09:00:00Z' }
       ];
       const balances = summarizeMountingPcbJobWork(items, parties, transactions);
       const partyA102 = balances.find(row => row.partyId === 'party-a' && row.bareItemId === 'bare-102');
@@ -379,7 +434,8 @@ const tests: Test[] = [
           customerShopName: 'Stock Test', items: [{ id: 'stock-item', productName: 'Light', modelNumber: 'LED', quantity: 6 }],
           totalOrderedQty: 6, orderAuditTrail: []
         } as any);
-        const stockCheck = await post('/orders/order-stock/production-stock-check', { readyStockQty: 0, manufacturingQty: 6, notes: 'Use the revised cool-white driver and keep the housing batch separate.', updatedBy: 'Production' });
+        const stockCheck = await post('/orders/order-stock/production-stock-check', { readyStockQty: 0, manufacturingQty: 6, notes: 'Use the revised cool-white driver and keep the housing batch separate.', updatedB
+y: 'Production' });
         assert.equal(stockCheck.status, 200);
         const stockOrder: any = db.orders.find((o: any) => o.id === 'order-stock');
         assert.equal(stockOrder.productionRequisitionNotes, 'Use the revised cool-white driver and keep the housing batch separate.');
@@ -708,6 +764,7 @@ const tests: Test[] = [
         assert.equal((await staffSpoof.json()).valid, false);
         const adminHeartbeat = await fetch(`${base}/auth/validate-session?role=customer&id=customer-lock-test`, { headers: { Authorization: 'Bearer admin-token-test' } });
         assert.equal((await adminHeartbeat.json()).valid, false);
+
         // The real login form uses member-login, including on a device with an old staff token.
         for (const identifier of ['customer-lock-test', '9000012345']) {
           const unified = await fetch(`${base}/auth/member-login`, {
@@ -1140,7 +1197,8 @@ const tests: Test[] = [
         // 8. Dispatch-done with Factory Manager succeeds
         const factoryDispatch = await fetch(base + '/orders/order-1/dispatch-done', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-factory' },
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok
+en-factory' },
           body: JSON.stringify({ parcelPhotoUrl: 'https://example.test/parcel.jpg', biltyPhotoUrl: 'https://example.test/bilty.jpg' })
         });
         assert.equal(factoryDispatch.status, 200, 'Factory Manager dispatch succeeds');
@@ -1552,5 +1610,6 @@ void runAllTests().catch(error => {
   console.error('Fatal test runner error:', error);
   process.exitCode = 1;
 });
+
 
 

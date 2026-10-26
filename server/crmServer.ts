@@ -135,7 +135,7 @@ export interface ExtendedDatabase {
   mountingPcbItems?: { id: string; name: string; finishedItems: { id: string; name: string }[] }[];
   mountingPcbTransactions?: { id: string; type: 'BARE_RECEIPT' | 'FINISHED_RECEIPT'; bareItemId: string; finishedItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string }[];
   mountingPcbParties?: { id: string; name: string; phone?: string; active: boolean; createdAt: string }[];
-  mountingPcbJobWorkTransactions?: { id: string; voucherId: string; voucherNo: string; partyId: string; type: 'BARE_ISSUE' | 'FINISHED_RETURN' | 'BARE_RETURN'; bareItemId: string; finishedItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string }[];
+  mountingPcbJobWorkTransactions?: { id: string; voucherId: string; voucherNo: string; partyId: string; type: 'BARE_ISSUE' | 'FINISHED_RETURN' | 'BARE_RETURN'; bareItemId: string; finishedItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string; updatedAt?: string; updatedById?: string; updatedByName?: string; updatedByRole?: string; deletedAt?: string; deletedById?: string; deletedByName?: string; deletedByRole?: string }[];
   approvalRequests?: OrderApprovalRequest[];
   orderCounters?: Record<string, number>;
   inquiryCounters?: Record<string, number>;
@@ -713,7 +713,8 @@ export const defaultTestCustomers: Customer[] = [
     isVerified: true,
     status: 'active',
     isTestAccount: true,
-    createdAt: new Date().toISOString()
+    crea
+tedAt: new Date().toISOString()
   },
   {
     id: 'test_supriya3',
@@ -1354,7 +1355,8 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   };
 
   const mainAdminMember = (db.members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
-  if (mainAdminMember) canonicalizeCredential(mainAdminMember);
+  
+if (mainAdminMember) canonicalizeCredential(mainAdminMember);
 
   if (!db.admin) {
     if (mainAdminMember && mainAdminMember.passwordHash) {
@@ -1895,7 +1897,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
             STORE_KEEPER_WAREHOUSE: 'store-keeper', FACTORY_MANAGER: 'factory-manager', MAIN_ADMIN: 'admin', ADMIN: 'admin', SUPER_ADMIN: 'admin'
           };
           const roleKey = String(recipientRole || '').toUpperCase();
-          const titleText = String(title || '').toLowerCase();
+          const titleText = String(title || '').to
+LowerCase();
           const kind = String(options.type || 'order').toLowerCase();
           let category = 'other';
           if (roleKey === 'ACCOUNTING') {
@@ -2341,7 +2344,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       sessionCount: acc.sessionCount,
       createdAt: new Date(acc.earliestCreated).toISOString(),
       ipAddresses: Array.from(acc.ipAddresses),
-      userAgents: Array.from(acc.userAgents)
+      userAgents: Array.from(acc
+.userAgents)
     }));
 
     return res.json({
@@ -2947,7 +2951,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
   router.post('/auth/customer/login', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const { identifier, password } = req.body;
+    const { 
+identifier, password } = req.body;
 
     if (!identifier || !password) {
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
@@ -3537,7 +3542,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
     if (role === 'CUSTOMER') {
       const assignedRep = db.salesReps.find(r => r.id === user.assignedSalesRepId) ||
-        db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(user.referenceId)) ||
+        db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(user.referen
+ceId)) ||
         null;
       return res.json({
         success: true,
@@ -4060,7 +4066,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     // Parse each line looking for numbered order lines (e.g. "1. Finish 17mm...", "2. SKD 205...", "1. Model 101...")
     const lines = rawMsg.split(/\r?\n/);
     lines.forEach((rawLine, idx) => {
-      const line = rawLine.trim();
+      co
+nst line = rawLine.trim();
       if (!line || line.startsWith('*') || line.startsWith('http') || line.startsWith('📝') || line.startsWith('📍') || line.startsWith('🏬') || line.startsWith('🏢') || line.startsWith('📊') || line.startsWith('📋') || line.startsWith('---')) return;
 
       let rest = line;
@@ -4586,7 +4593,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       logAudit(db, repName, 'sales_rep', 'PI_VERIFIED', `Sales Rep accepted Inquiry PI #${id}. Ahead stages unlocked.`, getClientIp(req));
       saveDatabase(db);
 
-      return res.json({ success: true, enquiry, message: 'Inquiry PI accepted! Ahead stages unlocked.' });
+      return res.json({ success: true, enquiry, message: 'Inquiry PI accepted! Ahead stages unlo
+cked.' });
     } else if (decision === 'REJECT') {
       const cleanReason = String(reason || '').trim() || 'Terms or pricing modification required';
       enquiry.inquiryPiStatus = 'REJECTED';
@@ -5046,7 +5054,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       createdRole === 'admin' ? 'super_admin' : 'sales_rep',
       'ORDER_PLACED',
       `Direct Factory Order ${orderId} placed for ${newOrder.customerShopName} (${totalQty} units)`,
-      getClientIp(req)
+      getClien
+tIp(req)
     );
 
     // Notifications
@@ -5543,7 +5552,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const authRole = String(authUser?.role || '').toUpperCase();
     if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
       const staffId = String(authUser?.userId || authUser?.id || '').replace(/^member-/, '');
-      const member = db.members.find(m => m.id === staffId || m.id === `member-${staffId}` || m.memberId === authUser.identifier || m.mobile === authUser.mobile);
+      const member = db.members.find(m => m.id === staffId || m.id === `member-${sta
+ffId}` || m.memberId === authUser.identifier || m.mobile === authUser.mobile);
       const rep = db.salesReps.find(r => r.id === staffId || r.employeeId === authUser.identifier || r.mobile === authUser.mobile);
       const canCustom = member?.canPlaceCustomOrder ?? rep?.canPlaceCustomOrder ?? false;
       if (!canCustom) {
@@ -6023,7 +6033,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       return res.status(400).json({ error: 'Store Keeper cannot be assigned a Production Line task.' });
     }
     if (String(order.responsibleMemberId || '') === targetId) return res.json({ success: true, order, unchanged: true });
-    const oldName = order.responsibleMemberName || 'unassigned';
+    
+const oldName = order.responsibleMemberName || 'unassigned';
     order.responsibleMemberId = member ? String(member.id) : undefined;
     order.responsibleMemberName = member ? String(member.name) : undefined;
     order.responsibleDepartment = member ? String(member.role) : undefined;
@@ -6502,7 +6513,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
         slaStatus,
         isHold: Boolean(o.isHold),
         holdReason: o.holdReason,
-        piStatus: o.piRequired ? (o.piStatus || 'PI_PENDING') : 'PI_NOT_REQUIRED',
+        piStatus: o.piRequired ? (o.piStatus || 'PI_PE
+NDING') : 'PI_NOT_REQUIRED',
         hasApprovedPi: Boolean(approvedPi && (approvedPi.isCurrentApproved || approvedPi.verified)),
         piFileUrl: approvedPi ? approvedPi.piFileUrl : undefined,
         materialStatus: o.materialStatus || 'PENDING',
@@ -6982,7 +6994,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       order.piRejectionReason = cleanReason;
       
       if (order.piRevisions && order.piRevisions.length > 0) {
-        const latestRev = order.piRevisions[order.piRevisions.length - 1];
+        const latestRev = order.piRevisions[order.piRevisions.len
+gth - 1];
         latestRev.changeReason = `Sales Rep Rejection: ${cleanReason}`;
       }
 
@@ -7472,7 +7485,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
     const rQty = calculatedReady;
     const mQty = calculatedManufacture;
-    const totalOrderedSum = activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0);
+    const totalOrderedSum = activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0
+), 0);
     const delivQty = totalOrderedSum || (rQty + mQty);
 
     order.readyStockQty = rQty;
@@ -7913,7 +7927,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     return res.json({
       success: true,
       order,
-      message: 'Materials accepted! Order moved into active Production.'
+      message: 'Materials accep
+ted! Order moved into active Production.'
     });
   });
 
@@ -8408,7 +8423,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       getClientIp(req)
     );
     if (String(notes || '').trim()) (order as any).factoryAcceptanceInstructions = String(notes).trim();
-    appendWorkflowInstruction(order, notes, 'FACTORY_ACCEPTANCE', 'Factory acceptance', updatedBy || 'System', 'FACTORY_MANAGER');
+    appendWorkflowInstruction(order, notes, 'FACTORY_ACCEPTANCE', 'Factory acceptance
+', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
 
     return res.json({
@@ -8861,7 +8877,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       order,
       'STOCK_JV_NOT_REQUIRED',
       'Stock Journal marked not required',
-      `Pending Stock Journal closed because the order was fulfilled from ready stock. Reason: ${cleanReason}`,
+      `Pending Stock Journal closed because the orde
+r was fulfilled from ready stock. Reason: ${cleanReason}`,
       updatedBy || 'Accounting',
       'ACCOUNTING',
       { reason: cleanReason, readyStockQty: readyQty, materialIssuedQty: 0, status: 'NOT_APPLICABLE' }
@@ -9033,6 +9050,134 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     (db as any).mountingPcbJobWorkTransactions.unshift(...transactions);
     saveDatabase(db);
     return res.json({ success: true, voucherId, voucherNo, transactions });
+  });
+
+  // Edit an entire voucher atomically. Removed lines are retained as deleted
+  // history, but are excluded from pending job-work balances.
+  router.put('/accounting/mounting-pcb/vouchers/:voucherId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const records = ((db as any).mountingPcbJobWorkTransactions || []) as any[];
+    const voucherId = String(req.params.voucherId || '');
+    const existing = records.filter(tx => tx.voucherId === voucherId && !tx.deletedAt);
+    if (!existing.length) return res.status(404).json({ error: 'Active PCB voucher not found.' });
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
+
+    const partyId = String(req.body?.partyId || '');
+    const date = String(req.body?.date || '');
+    const notes = String(req.body?.notes || '').trim();
+    const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+    const party = (db as any).mountingPcbParties.find((record: any) => record.id === partyId && record.active !== false);
+    if (!party) return res.status(404).json({ error: 'Select an active job-work party.' });
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const normalizedDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
+    if (!dateParts || normalizedDate !== date) return res.status(400).json({ error: 'Enter a valid voucher date.' });
+    if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Keep between 1 and 100 PCB lines in the voucher.' });
+
+    const isOutward = existing.every(tx => tx.type === 'BARE_ISSUE');
+    const isInward = existing.every(tx => tx.type !== 'BARE_ISSUE');
+    if (!isOutward && !isInward) return res.status(409).json({ error: 'This voucher contains mixed movement types and cannot be edited as one challan.' });
+    const expectedDirection = isOutward ? 'OUTWARD' : 'INWARD';
+    const variantParent = new Map<string, string>();
+    for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
+    const normalizedLines: any[] = [];
+    const seenIds = new Set<string>();
+    const existingById = new Map(existing.map(tx => [String(tx.id), tx]));
+    for (const line of inputLines) {
+      const type = String(line?.type || '');
+      const quantity = Number(line?.quantity);
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Each PCB quantity must be a positive whole number.' });
+      const requestedId = String(line?.id || '');
+      if (requestedId && (!existingById.has(requestedId) || seenIds.has(requestedId))) return res.status(400).json({ error: 'A voucher line is invalid or duplicated.' });
+      if (requestedId) seenIds.add(requestedId);
+
+      if (expectedDirection === 'OUTWARD') {
+        const item = db.mountingPcbItems.find(candidate => candidate.id === String(line?.bareItemId || ''));
+        if (type !== 'BARE_ISSUE' || !item) return res.status(400).json({ error: 'Outward lines must select a valid Bare PCB model.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId: item.id, quantity });
+      } else if (type === 'FINISHED_RETURN') {
+        const finishedItemId = String(line?.finishedItemId || '');
+        const bareItemId = variantParent.get(finishedItemId);
+        if (!bareItemId || (line?.bareItemId && String(line.bareItemId) !== bareItemId)) return res.status(400).json({ error: 'Select a Finish variant linked to its correct Bare PCB model.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId, finishedItemId, quantity });
+      } else if (type === 'BARE_RETURN') {
+        const bareItemId = String(line?.bareItemId || '');
+        if (!db.mountingPcbItems.some(candidate => candidate.id === bareItemId)) return res.status(400).json({ error: 'Select a valid Bare PCB model for the return.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId, quantity });
+      } else {
+        return res.status(400).json({ error: 'Inward lines must be Finish PCB or Bare PCB returns.' });
+      }
+    }
+
+    const otherTransactions = records.filter(tx => tx.voucherId !== voucherId && !tx.deletedAt);
+    const signedBalances = new Map<string, { partyId: string; bareItemId: string; pending: number }>();
+    for (const tx of [...otherTransactions, ...normalizedLines.map(line => ({ ...line, partyId }))]) {
+      const key = String(tx.partyId) + '\u0000' + String(tx.bareItemId);
+      const balance = signedBalances.get(key) || { partyId: String(tx.partyId), bareItemId: String(tx.bareItemId), pending: 0 };
+      const quantity = Number(tx.quantity);
+      balance.pending += tx.type === 'BARE_ISSUE' ? quantity : -quantity;
+      signedBalances.set(key, balance);
+    }
+    for (const balance of signedBalances.values()) {
+      if (balance.pending < 0) {
+        const item = db.mountingPcbItems.find(candidate => candidate.id === balance.bareItemId);
+        return res.status(409).json({ error: 'This edit would make returns exceed the issued quantity for ' + (item?.name || 'the Bare PCB') + '.' });
+      }
+    }
+
+    const actor = (req as any).user || {};
+    const now = new Date().toISOString();
+    const updatedById = String(actor.userId || actor.id || '');
+    const updatedByName = String(actor.name || actor.identifier || 'Accounting');
+    const updatedByRole = String(actor.role || 'ACCOUNTING');
+    const nextLines = normalizedLines.map(line => {
+      const old = line.id ? existingById.get(line.id) : undefined;
+      return {
+        ...(old || {}),
+        id: old?.id || 'mpbt-' + crypto.randomBytes(8).toString('hex'),
+        voucherId, voucherNo: existing[0].voucherNo, partyId, type: line.type,
+        bareItemId: line.bareItemId, finishedItemId: line.finishedItemId,
+        quantity: line.quantity, date, notes,
+        createdAt: old?.createdAt || now,
+        createdById: old?.createdById || updatedById,
+        createdByName: old?.createdByName || updatedByName,
+        createdByRole: old?.createdByRole || updatedByRole,
+        updatedAt: old ? now : undefined,
+        updatedById: old ? updatedById : undefined,
+        updatedByName: old ? updatedByName : undefined,
+        updatedByRole: old ? updatedByRole : undefined,
+        deletedAt: undefined, deletedById: undefined, deletedByName: undefined, deletedByRole: undefined
+      };
+    });
+    const removedIds = new Set(existing.filter(tx => !seenIds.has(String(tx.id))).map(tx => String(tx.id)));
+    const deletedLines = records.filter(tx => removedIds.has(String(tx.id))).map(tx => ({
+      ...tx, deletedAt: now, deletedById: updatedById, deletedByName: updatedByName, deletedByRole: updatedByRole
+    }));
+    (db as any).mountingPcbJobWorkTransactions = [
+      ...nextLines,
+      ...deletedLines,
+      ...records.filter(tx => tx.voucherId !== voucherId || tx.deletedAt)
+    ];
+    saveDatabase(db);
+    return res.json({ success: true, voucherId, voucherNo: existing[0].voucherNo, transactions: nextLines, deletedLineCount: deletedLines.length });
+  });
+
+  router.delete('/accounting/mounting-pcb/vouchers/:voucherId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const records = ((db as any).mountingPcbJobWorkTransactions || []) as any[];
+    const voucherId = String(req.params.voucherId || '');
+    const active = records.filter(tx => tx.voucherId === voucherId && !tx.deletedAt);
+    if (!active.length) return res.status(404).json({ error: 'Active PCB voucher not found.' });
+    const actor = (req as any).user || {};
+    const deletedAt = new Date().toISOString();
+    (db as any).mountingPcbJobWorkTransactions = records.map(tx => tx.voucherId === voucherId && !tx.deletedAt ? {
+      ...tx, deletedAt,
+      deletedById: String(actor.userId || actor.id || ''),
+      deletedByName: String(actor.name || actor.identifier || 'Accounting'),
+      deletedByRole: String(actor.role || 'ACCOUNTING')
+    } : tx);
+    saveDatabase(db);
+    return res.json({ success: true, voucherId, deletedLineCount: active.length });
   });
 
   // Accounting Stock Journal (JV) History
@@ -9330,7 +9475,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
         if (order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_CREATED' || order.piStatus === 'PI_VERIFICATION_PENDING') {
           order.piStatus = 'PI_REVISION_REQUIRED';
           if (!db.notifications) db.notifications = [];
-          db.notifications.unshift({
+          db.notific
+ations.unshift({
             id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
             recipientRole: 'ACCOUNTING',
             title: 'PI Revision Required (Order Modified)',
@@ -9863,7 +10009,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       switch (category) {
         case 'inquiry_pi': return role === 'ACCOUNTING' && type === 'pi' && hasEnquiry;
         case 'order_pi': return role === 'ACCOUNTING' && type === 'pi' && hasOrder;
-        case 'stock_jv': return role === 'ACCOUNTING' && type === 'billing' && /stock\s*(journal|jv)|journal pending/.test(title);
+        case 'stock_jv': return role === 'ACCOUNTING' && type === 'billing' && /stock\s*(journal|jv)|journal pending/.tes
+t(title);
         case 'billing': return role === 'ACCOUNTING' && type === 'billing' && !/stock\s*(journal|jv)|journal pending/.test(title);
         case 'inquiries': return hasEnquiry && (type === 'order' || type === 'pi');
         case 'orders': return hasOrder && (type === 'order' || type === 'modification' || type === 'cancellation');
@@ -10326,7 +10473,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       `----------------------------------------\n` +
       `Hello *${newCustomer.shopName}* (${newCustomer.fullName}),\n` +
       `Your official B2B trade account has been activated.\n\n` +
-      `👤 *Login ID / Mobile:* ${newCustomer.mobile}\n` +
+      `👤 *Login ID / Mobile:* ${newCustomer.m
+obile}\n` +
       `🔑 *Login Password:* ${finalPassword}\n` +
       `🆔 *Customer ID:* ${newCustomer.id}\n` +
       `👨‍💼 *Assigned Sales Rep:* ${newCustomer.assignedSalesRepName} (${newCustomer.assignedSalesRepMobile})\n` +
@@ -10891,7 +11039,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
     const member = (db.members || []).find(m => m.id === id || m.memberId === id || (m.role === 'MAIN_ADMIN' && id === 'admin'));
     if (!member) {
-      return res.status(404).json({ error: 'Member not found.' });
+     
+ return res.status(404).json({ error: 'Member not found.' });
     }
 
     // Resolve the linked rep before mutable login identifiers such as member ID or mobile change.
@@ -11413,7 +11562,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
         );
         const now = new Date().toISOString();
         const currentStage = activeStageBeforeDecision;
-        const currentDivision = activeDivisionBeforeDecision;
+        const currentDi
+vision = activeDivisionBeforeDecision;
         // Only notify the actual order owner and departments that had this order in
         // an active queue. Never broadcast cancellation notices to all staff, Admin, or customers.
         const activeRoles = new Set<string>();
@@ -11892,7 +12042,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
       return res.json(activeAlerts);
     } catch (error: any) {
-      console.error('[API Error] /admin/alerts failed:', error);
+ 
+     console.error('[API Error] /admin/alerts failed:', error);
       return res.status(500).json({ error: 'Failed to retrieve active alerts', details: error.message });
     }
   });
@@ -12399,7 +12550,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
   // Follow-up Center
   router.get('/crm/followups', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
+    const db = ensureCrmDataIn
+itialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let followups = db.crmFollowUps || [];
@@ -12606,5 +12758,6 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   });
   return router;
 }
+
 
 
