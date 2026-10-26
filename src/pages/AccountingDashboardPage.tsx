@@ -1,5 +1,6 @@
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import { getApprovedPi } from '../utils/accountingProvenance';
+import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
 import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
@@ -450,11 +451,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     !i.wonOrderId &&
     (i.inquiryPiStatus === 'PENDING' || !i.inquiryPiStatus || i.inquiryPiStatus === 'NONE' || i.inquiryPiStatus === 'REJECTED')
   );
-  const doneInquiryPis = monthFilteredInquiryPis.filter(i => 
-    i.inquiryPiRequired && 
-    i.status !== 'converted' &&
-    !i.wonOrderId &&
-    (i.inquiryPiStatus === 'GENERATED' || i.inquiryPiStatus === 'VERIFIED')
+  const doneInquiryPis = monthFilteredInquiryPis.filter(i =>
+    i.inquiryPiRequired && getInquiryPiHistory(i).length > 0
   );
   
   const orderPiPendingOrders = monthFilteredOrders.filter(o => {
@@ -1499,8 +1497,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                   #{inq.id}
                                 </span>
                                 <span className="text-xs font-bold text-slate-900">{inq.customerShopName || inq.customerName || 'B2B Client'}</span>
+                                {inq.wonOrderId && <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5">Converted to #{inq.wonOrderId}</span>}
                                 <span className="text-[11px] text-slate-500">📍 {inq.city || 'Surat'}</span>
-                                {isVerified ? (
+                                {isVerified || inq.inquiryPiStatus === 'ACCEPTED' ? (
                                   <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
                                     <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                                     <span>✓ Accepted by Sales Rep</span>
@@ -1519,22 +1518,23 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             </div>
 
                             <div className="flex items-center gap-2 flex-wrap">
-                              {inq.inquiryPiFileUrl && (
+                              {getInquiryPiHistory(inq).filter(pi => pi.fileUrl).map((pi, piIndex) => (
                                 <button
+                                  key={pi.id}
                                   type="button"
                                   onClick={() => openDocumentViewer({
-                                    url: inq.inquiryPiFileUrl!,
-                                    title: `Estimate Proforma Invoice - ${inq.customerShopName || inq.customerName}`,
-                                    subtitle: `Inquiry #${inq.id} • Issued: ${inq.inquiryPiDate || inq.date}`,
+                                    url: pi.fileUrl,
+                                    title: `Inquiry Estimate PI ${piIndex + 1} - ${inq.customerShopName || inq.customerName}`,
+                                    subtitle: `Inquiry #${inq.id} • Issued: ${pi.issuedAt || inq.inquiryPiDate || inq.date}`,
                                     customerName: inq.customerShopName || inq.customerName,
                                     documentType: 'PI'
                                   })}
                                   className="px-3 py-1.5 text-xs font-bold bg-white hover:bg-slate-50 text-blue-700 border border-blue-300 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
-                                  <span>View Issued PI</span>
+                                  <span>View PI {piIndex + 1}</span>
                                 </button>
-                              )}
+                              ))}
                               <button
                                 type="button"
                                 onClick={() => {
