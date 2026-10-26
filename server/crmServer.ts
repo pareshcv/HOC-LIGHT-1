@@ -6542,11 +6542,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const statusFilter = String(req.query.status || 'ALL').toUpperCase();
       const repFilter = String(req.query.rep || 'ALL');
 
+      // Universal Order Search is a read-only cross-department lookup. Every authorized staff member sees all factory orders;
+      // write APIs and the dedicated CRM dashboards continue to enforce their existing role and ownership scopes.
       let allOrders = db.orders || [];
-      // A representative must not bypass order ownership using search terms or rep filters.
-      if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole)) {
-        allOrders = allOrders.filter((ord: any) => canAccessSalesRecord(db, actor, ord, ['salesRepId', 'assignedSalesRepId']));
-      }
 
       if (query) {
         allOrders = allOrders.filter((ord: any) => {
@@ -6604,7 +6602,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
       return res.json({
         totalMatches: allOrders.length,
-        orders: ['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(actorRole)
+        orders: ['MAIN_ADMIN', 'ADMIN', 'ACCOUNTING'].includes(actorRole)
           ? allOrders
           : allOrders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
               includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
