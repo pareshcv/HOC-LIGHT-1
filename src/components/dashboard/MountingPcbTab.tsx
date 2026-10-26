@@ -6,7 +6,7 @@ type MovementLine = { id?: string; type: MountingPcbMovementType; bareItemId: st
 type PcbJobWorkData = { items: MountingPcbStockItem[]; parties: MountingPcbParty[]; transactions: MountingPcbTransaction[] };
 type VoucherDraft = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MovementLine[] };
 type VoucherGroup = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MountingPcbTransaction[] };
-type TabId = 'OVERVIEW' | 'OUTWARD' | 'INWARD' | 'STATISTICS' | 'BARE' | 'PARTIES';
+type TabId = 'OVERVIEW' | 'OUTWARD' | 'INWARD' | 'BARE' | 'PARTIES';
 type MasterDraft = { kind: 'party' | 'bare' | 'variant'; id: string; parentId?: string; name: string; phone?: string };
 const today = () => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'); };
 const newLine = (direction: 'OUTWARD' | 'INWARD'): MovementLine => ({ type: direction === 'OUTWARD' ? 'BARE_ISSUE' : 'FINISHED_RETURN', bareItemId: '', finishedItemId: '', quantity: '' });
@@ -345,7 +345,7 @@ export const MountingPcbTab: React.FC = () => {
 
   const tabs: { id: TabId; label: string }[] = [
     { id: 'OVERVIEW', label: 'Overview' }, { id: 'OUTWARD', label: 'Outward' }, { id: 'INWARD', label: 'Inward' },
-    { id: 'STATISTICS', label: 'Statistics' }, { id: 'BARE', label: 'Bare PCB & Variants' }, { id: 'PARTIES', label: 'Parties' }
+    { id: 'BARE', label: 'Bare PCB & Variants' }, { id: 'PARTIES', label: 'Parties' }
   ];
 
   return (
@@ -410,13 +410,6 @@ export const MountingPcbTab: React.FC = () => {
           {!balances.filter(row => row.pending > 0).length ? <p className="text-sm text-slate-500">No Bare PCB is currently pending with any party.</p> :
             <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Returned</th><th className="py-2 text-right">Pending</th></tr></thead><tbody>{balances.filter(row => row.pending > 0).sort((a, b) => (partyLookup.get(a.partyId) || '').localeCompare(partyLookup.get(b.partyId) || '') || (itemLookup.get(a.bareItemId) || '').localeCompare(itemLookup.get(b.bareItemId) || '')).map(row => <tr key={row.partyId + row.bareItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{partyLookup.get(row.partyId) || row.partyId}</td><td className="py-2 pr-3">{itemLookup.get(row.bareItemId) || row.bareItemId}</td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{(row.finishedReturned + row.bareReturned).toLocaleString('en-IN')}</td><td className="py-2 text-right font-black text-amber-800">{row.pending.toLocaleString('en-IN')} pcs</td></tr>)}</tbody></table></div>}
         </section>
-      </div>}
-
-      {activeTab === 'OUTWARD' && <div className="space-y-4">{renderVoucherEntry('OUTWARD')}{renderVoucherList('OUTWARD')}</div>}
-      {activeTab === 'INWARD' && <div className="space-y-4">{renderVoucherEntry('INWARD')}{renderVoucherList('INWARD')}</div>}
-
-      {activeTab === 'STATISTICS' && <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3"><div className={cardClass}><div className="text-xs font-bold uppercase text-slate-500">Total pending across parties</div><div className="mt-1 text-2xl font-black">{totalPending.toLocaleString('en-IN')} pcs</div></div><div className={cardClass}><div className="text-xs font-bold uppercase text-slate-500">Parties with balance</div><div className="mt-1 text-2xl font-black">{partySummaries.length}</div></div><div className={cardClass}><div className="text-xs font-bold uppercase text-slate-500">Bare models with balance</div><div className="mt-1 text-2xl font-black">{modelSummaries.length}</div></div></div>
         <div className="grid gap-4 xl:grid-cols-2">
           <section className={cardClass}><h3 className="mb-3 font-black">Party-wise pending summary</h3>{!partySummaries.length ? <p className="text-sm text-slate-500">No pending PCB.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Pending models</th><th className="py-2 text-right">Pending pcs</th></tr></thead><tbody>{partySummaries.map(row => <tr key={row.partyId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{row.name}</td><td className="py-2 pr-3">{row.models}</td><td className="py-2 text-right font-black">{row.pending.toLocaleString('en-IN')}</td></tr>)}</tbody></table></div>}</section>
           <section className={cardClass}><h3 className="mb-3 font-black">Bare PCB model-wise pending summary</h3>{!modelSummaries.length ? <p className="text-sm text-slate-500">No pending PCB.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 pr-3">Parties holding</th><th className="py-2 text-right">Pending pcs</th></tr></thead><tbody>{modelSummaries.map(row => <tr key={row.bareItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{row.name}</td><td className="py-2 pr-3">{row.parties}</td><td className="py-2 text-right font-black">{row.pending.toLocaleString('en-IN')}</td></tr>)}</tbody></table></div>}</section>
@@ -426,6 +419,9 @@ export const MountingPcbTab: React.FC = () => {
           <section className={cardClass}><h3 className="mb-3 font-black">Bare PCB ledger by party</h3>{data.items.map(item => { const rows = modelRows(item.id); return <div key={item.id} className="mb-3 rounded-lg border border-slate-200 p-3 last:mb-0"><h4 className="mb-2 font-bold">{item.name}</h4>{!rows.length ? <p className="text-xs text-slate-500">No entries yet.</p> : <ul className="space-y-1 text-sm">{rows.map(row => <li key={row.partyId} className="flex justify-between gap-3"><span>{partyLookup.get(row.partyId) || row.partyId}</span><strong>{row.pending.toLocaleString('en-IN')} pending</strong></li>)}</ul>}</div>; })}</section>
         </div>
       </div>}
+
+      {activeTab === 'OUTWARD' && <div className="space-y-4">{renderVoucherEntry('OUTWARD')}{renderVoucherList('OUTWARD')}</div>}
+      {activeTab === 'INWARD' && <div className="space-y-4">{renderVoucherEntry('INWARD')}{renderVoucherList('INWARD')}</div>}
 
       {activeTab === 'BARE' && renderMasters()}
       {activeTab === 'PARTIES' && renderParties()}
