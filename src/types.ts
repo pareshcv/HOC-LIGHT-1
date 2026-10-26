@@ -553,6 +553,32 @@ export interface InstructionHistoryEntry {
   createdAt: string;
 }
 
+export interface InquiryPiHistoryRecord {
+  id: string;
+  fileUrl: string;
+  fileName: string;
+  notes?: string;
+  issuedAt: string;
+  issuedBy?: string;
+  status: 'GENERATED' | 'VERIFIED' | 'ACCEPTED' | 'REJECTED';
+  verifiedAt?: string;
+  verifiedBy?: string;
+  rejectedAt?: string;
+  rejectedBy?: string;
+  rejectionReason?: string;
+}
+
+export interface InquiryTimelineEvent {
+  id: string;
+  stage: string;
+  title: string;
+  description: string;
+  timestamp: string;
+  actorName?: string;
+  actorRole?: string;
+  metadata?: Record<string, unknown>;
+}
+
 export interface EnquiryRecord {
   id: string;
   productId?: string;
@@ -592,6 +618,11 @@ export interface EnquiryRecord {
   inquiryPiRequired?: boolean;
   inquiryPiInstructions?: string;
   inquiryPiStatus?: 'NONE' | 'PENDING' | 'GENERATED' | 'VERIFIED' | 'ACCEPTED' | 'REJECTED';
+  inquiryPiHistory?: InquiryPiHistoryRecord[];
+  timelineEvents?: InquiryTimelineEvent[];
+  convertedAt?: string;
+  convertedBy?: string;
+  convertedOrderItems?: (OrderItem | InquiryItemRow)[];
   inquiryPiFileUrl?: string;
   inquiryPiFileName?: string;
   inquiryPiDate?: string;
@@ -868,6 +899,10 @@ export interface OrderRecord {
   // Enterprise Workflow Extensions
   masterOrderId?: string;
   inquiryId?: string;
+  /** Read-only snapshot of the source inquiry lifecycle and estimate PI versions. */
+  sourceInquiryTimeline?: InquiryTimelineEvent[];
+  sourceInquiryPiHistory?: InquiryPiHistoryRecord[];
+  sourceInquiryItems?: (OrderItem | InquiryItemRow)[];
   orderType?: OrderType;
   amount?: number;
   piRequired?: boolean;
