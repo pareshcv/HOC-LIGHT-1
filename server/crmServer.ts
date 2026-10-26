@@ -1714,10 +1714,17 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   const customerHeartbeat = req.path === '/auth/validate-session' && !token &&
     String(req.query.role || '').toUpperCase() === 'CUSTOMER';
   if (loginLocked && !customerEntryRoute && !sessionIsCustomer && !customerHeartbeat && !isLogoutRoute) {
-    if (req.path === '/auth/validate-session') {
-      return res.json({ valid: false, reason: 'global_access_lock' });
+    // The lock is an explicit sign-out action. Return INVALID_SESSION so the
+    // browser clears its local auth state instead of treating the lock as a
+    // retryable outage while leaving the dashboard open.
+    if (req.path === '/auth/validate-session' || token) {
+      return res.status(401).json({
+        error: 'INVALID_SESSION',
+        valid: false,
+        reason: 'global_access_lock',
+        deactivated: true
+      });
     }
-    if (token) return res.status(204).end();
   }
 
   if (token && !userPayload && !credentialLoginRoute && !isCustomerVerificationRoute && !req.path.endsWith('/logout')) {
