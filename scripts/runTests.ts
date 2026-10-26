@@ -64,7 +64,7 @@ const tests: Test[] = [
         assert.equal(snapshot.items[0].bareBalance, 6);
         assert.equal(snapshot.items[0].finishedItems[0].stock, 4);
 
-        const excessReceipt = await post('/accounting/mounting-pcb/transactions', { type: 'FINISHED_RECEIPT', bareItemId, finishedItemId, quantity: 7, date });
+        const excessReceipt = await post('/accounting/mounting-pcb/transactions', { type: 'FINISHED_RECEIPT', bareItemId, finishedItemId: finishItemId, quantity: 7, date });
         assert.equal(excessReceipt.status, 409);
         const unauthorized = await fetch(base + '/accounting/mounting-pcb');
         assert.equal(unauthorized.status, 401);
