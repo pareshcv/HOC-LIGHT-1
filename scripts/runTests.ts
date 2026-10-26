@@ -646,7 +646,6 @@ const tests: Test[] = [
         const inactiveSession = await fetch(`${base}/orders`, { headers: customerHeaders });
         assert.equal(inactiveSession.status, 401);
 
-        db.adminGlobalAccessLock.until = Date.now() - 1;
         const attempt = (identifier: string, password: string) => fetch(`${base}/auth/member-login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier, password })
         });
