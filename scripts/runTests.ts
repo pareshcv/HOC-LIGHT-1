@@ -539,7 +539,7 @@ const tests: Test[] = [
           }
         },
         members: [
-          { id: 'inactive-staff', memberId: 'inactive-staff', mobile: '9000012345', role: 'FACTORY_MANAGER', status: 'inactive', passwordHash: hashPassword('correct-password') },
+          { id: 'inactive-staff', memberId: 'inactive-staff', mobile: '9000012347', role: 'FACTORY_MANAGER', status: 'inactive', passwordHash: hashPassword('correct-password') },
           { id: 'active-staff', memberId: 'active-staff', mobile: '9000012346', role: 'ACCOUNTING', status: 'active', passwordHash: hashPassword('correct-password') }
         ], salesReps: [], customers: [], orders: [], settings: {},
         admin: { email: 'admin@example.test', passwordHash: 'unused' },
