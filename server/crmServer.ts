@@ -135,7 +135,7 @@ export interface ExtendedDatabase {
   mountingPcbItems?: { id: string; name: string; finishedItems: { id: string; name: string }[] }[];
   mountingPcbTransactions?: { id: string; type: 'BARE_RECEIPT' | 'FINISHED_RECEIPT'; bareItemId: string; finishedItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string }[];
   mountingPcbParties?: { id: string; name: string; phone?: string; active: boolean; createdAt: string }[];
-  mountingPcbJobWorkTransactions?: { id: string; voucherId: string; voucherNo: string; partyId: string; type: 'BARE_ISSUE' | 'FINISHED_RETURN' | 'BARE_RETURN'; bareItemId: string; finishedItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string }[];
+  mountingPcbJobWorkTransactions?: { id: string; voucherId: string; voucherNo: string; partyId: string; type: 'BARE_ISSUE' | 'FINISHED_RETURN' | 'BARE_RETURN'; bareItemId: string; finishedItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string; updatedAt?: string; updatedById?: string; updatedByName?: string; updatedByRole?: string; deletedAt?: string; deletedById?: string; deletedByName?: string; deletedByRole?: string }[];
   approvalRequests?: OrderApprovalRequest[];
   orderCounters?: Record<string, number>;
   inquiryCounters?: Record<string, number>;
@@ -1354,7 +1354,8 @@ export function ensureCrmDataInitialized(db: any): ExtendedDatabase {
   };
 
   const mainAdminMember = (db.members || []).find((m: any) => m.role === 'MAIN_ADMIN' || m.memberId === 'admin');
-  if (mainAdminMember) canonicalizeCredential(mainAdminMember);
+  
+if (mainAdminMember) canonicalizeCredential(mainAdminMember);
 
   if (!db.admin) {
     if (mainAdminMember && mainAdminMember.passwordHash) {
@@ -2341,7 +2342,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       sessionCount: acc.sessionCount,
       createdAt: new Date(acc.earliestCreated).toISOString(),
       ipAddresses: Array.from(acc.ipAddresses),
-      userAgents: Array.from(acc.userAgents)
+      userAgents: Array.from(acc
+.userAgents)
     }));
 
     return res.json({
@@ -2947,7 +2949,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
   router.post('/auth/customer/login', async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const { identifier, password } = req.body;
+    const { 
+identifier, password } = req.body;
 
     if (!identifier || !password) {
       return res.status(401).json({ error: INVALID_LOGIN_MESSAGE });
@@ -6023,7 +6026,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       return res.status(400).json({ error: 'Store Keeper cannot be assigned a Production Line task.' });
     }
     if (String(order.responsibleMemberId || '') === targetId) return res.json({ success: true, order, unchanged: true });
-    const oldName = order.responsibleMemberName || 'unassigned';
+    
+const oldName = order.responsibleMemberName || 'unassigned';
     order.responsibleMemberId = member ? String(member.id) : undefined;
     order.responsibleMemberName = member ? String(member.name) : undefined;
     order.responsibleDepartment = member ? String(member.role) : undefined;
@@ -7472,7 +7476,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
     const rQty = calculatedReady;
     const mQty = calculatedManufacture;
-    const totalOrderedSum = activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0), 0);
+    const totalOrderedSum = activeItems.reduce((sum: number, it: any) => sum + (Number(it.quantity) || 0
+), 0);
     const delivQty = totalOrderedSum || (rQty + mQty);
 
     order.readyStockQty = rQty;
@@ -9033,6 +9038,134 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     (db as any).mountingPcbJobWorkTransactions.unshift(...transactions);
     saveDatabase(db);
     return res.json({ success: true, voucherId, voucherNo, transactions });
+  });
+
+  // Edit an entire voucher atomically. Removed lines are retained as deleted
+  // history, but are excluded from pending job-work balances.
+  router.put('/accounting/mounting-pcb/vouchers/:voucherId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const records = ((db as any).mountingPcbJobWorkTransactions || []) as any[];
+    const voucherId = String(req.params.voucherId || '');
+    const existing = records.filter(tx => tx.voucherId === voucherId && !tx.deletedAt);
+    if (!existing.length) return res.status(404).json({ error: 'Active PCB voucher not found.' });
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
+
+    const partyId = String(req.body?.partyId || '');
+    const date = String(req.body?.date || '');
+    const notes = String(req.body?.notes || '').trim();
+    const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+    const party = (db as any).mountingPcbParties.find((record: any) => record.id === partyId && record.active !== false);
+    if (!party) return res.status(404).json({ error: 'Select an active job-work party.' });
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const normalizedDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
+    if (!dateParts || normalizedDate !== date) return res.status(400).json({ error: 'Enter a valid voucher date.' });
+    if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Keep between 1 and 100 PCB lines in the voucher.' });
+
+    const isOutward = existing.every(tx => tx.type === 'BARE_ISSUE');
+    const isInward = existing.every(tx => tx.type !== 'BARE_ISSUE');
+    if (!isOutward && !isInward) return res.status(409).json({ error: 'This voucher contains mixed movement types and cannot be edited as one challan.' });
+    const expectedDirection = isOutward ? 'OUTWARD' : 'INWARD';
+    const variantParent = new Map<string, string>();
+    for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
+    const normalizedLines: any[] = [];
+    const seenIds = new Set<string>();
+    const existingById = new Map(existing.map(tx => [String(tx.id), tx]));
+    for (const line of inputLines) {
+      const type = String(line?.type || '');
+      const quantity = Number(line?.quantity);
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Each PCB quantity must be a positive whole number.' });
+      const requestedId = String(line?.id || '');
+      if (requestedId && (!existingById.has(requestedId) || seenIds.has(requestedId))) return res.status(400).json({ error: 'A voucher line is invalid or duplicated.' });
+      if (requestedId) seenIds.add(requestedId);
+
+      if (expectedDirection === 'OUTWARD') {
+        const item = db.mountingPcbItems.find(candidate => candidate.id === String(line?.bareItemId || ''));
+        if (type !== 'BARE_ISSUE' || !item) return res.status(400).json({ error: 'Outward lines must select a valid Bare PCB model.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId: item.id, quantity });
+      } else if (type === 'FINISHED_RETURN') {
+        const finishedItemId = String(line?.finishedItemId || '');
+        const bareItemId = variantParent.get(finishedItemId);
+        if (!bareItemId || (line?.bareItemId && String(line.bareItemId) !== bareItemId)) return res.status(400).json({ error: 'Select a Finish variant linked to its correct Bare PCB model.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId, finishedItemId, quantity });
+      } else if (type === 'BARE_RETURN') {
+        const bareItemId = String(line?.bareItemId || '');
+        if (!db.mountingPcbItems.some(candidate => candidate.id === bareItemId)) return res.status(400).json({ error: 'Select a valid Bare PCB model for the return.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId, quantity });
+      } else {
+        return res.status(400).json({ error: 'Inward lines must be Finish PCB or Bare PCB returns.' });
+      }
+    }
+
+    const otherTransactions = records.filter(tx => tx.voucherId !== voucherId && !tx.deletedAt);
+    const signedBalances = new Map<string, { partyId: string; bareItemId: string; pending: number }>();
+    for (const tx of [...otherTransactions, ...normalizedLines.map(line => ({ ...line, partyId }))]) {
+      const key = String(tx.partyId) + '\u0000' + String(tx.bareItemId);
+      const balance = signedBalances.get(key) || { partyId: String(tx.partyId), bareItemId: String(tx.bareItemId), pending: 0 };
+      const quantity = Number(tx.quantity);
+      balance.pending += tx.type === 'BARE_ISSUE' ? quantity : -quantity;
+      signedBalances.set(key, balance);
+    }
+    for (const balance of signedBalances.values()) {
+      if (balance.pending < 0) {
+        const item = db.mountingPcbItems.find(candidate => candidate.id === balance.bareItemId);
+        return res.status(409).json({ error: 'This edit would make returns exceed the issued quantity for ' + (item?.name || 'the Bare PCB') + '.' });
+      }
+    }
+
+    const actor = (req as any).user || {};
+    const now = new Date().toISOString();
+    const updatedById = String(actor.userId || actor.id || '');
+    const updatedByName = String(actor.name || actor.identifier || 'Accounting');
+    const updatedByRole = String(actor.role || 'ACCOUNTING');
+    const nextLines = normalizedLines.map(line => {
+      const old = line.id ? existingById.get(line.id) : undefined;
+      return {
+        ...(old || {}),
+        id: old?.id || 'mpbt-' + crypto.randomBytes(8).toString('hex'),
+        voucherId, voucherNo: existing[0].voucherNo, partyId, type: line.type,
+        bareItemId: line.bareItemId, finishedItemId: line.finishedItemId,
+        quantity: line.quantity, date, notes,
+        createdAt: old?.createdAt || now,
+        createdById: old?.createdById || updatedById,
+        createdByName: old?.createdByName || updatedByName,
+        createdByRole: old?.createdByRole || updatedByRole,
+        updatedAt: old ? now : undefined,
+        updatedById: old ? updatedById : undefined,
+        updatedByName: old ? updatedByName : undefined,
+        updatedByRole: old ? updatedByRole : undefined,
+        deletedAt: undefined, deletedById: undefined, deletedByName: undefined, deletedByRole: undefined
+      };
+    });
+    const removedIds = new Set(existing.filter(tx => !seenIds.has(String(tx.id))).map(tx => String(tx.id)));
+    const deletedLines = records.filter(tx => removedIds.has(String(tx.id))).map(tx => ({
+      ...tx, deletedAt: now, deletedById: updatedById, deletedByName: updatedByName, deletedByRole: updatedByRole
+    }));
+    (db as any).mountingPcbJobWorkTransactions = [
+      ...nextLines,
+      ...deletedLines,
+      ...records.filter(tx => tx.voucherId !== voucherId || tx.deletedAt)
+    ];
+    saveDatabase(db);
+    return res.json({ success: true, voucherId, voucherNo: existing[0].voucherNo, transactions: nextLines, deletedLineCount: deletedLines.length });
+  });
+
+  router.delete('/accounting/mounting-pcb/vouchers/:voucherId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const records = ((db as any).mountingPcbJobWorkTransactions || []) as any[];
+    const voucherId = String(req.params.voucherId || '');
+    const active = records.filter(tx => tx.voucherId === voucherId && !tx.deletedAt);
+    if (!active.length) return res.status(404).json({ error: 'Active PCB voucher not found.' });
+    const actor = (req as any).user || {};
+    const deletedAt = new Date().toISOString();
+    (db as any).mountingPcbJobWorkTransactions = records.map(tx => tx.voucherId === voucherId && !tx.deletedAt ? {
+      ...tx, deletedAt,
+      deletedById: String(actor.userId || actor.id || ''),
+      deletedByName: String(actor.name || actor.identifier || 'Accounting'),
+      deletedByRole: String(actor.role || 'ACCOUNTING')
+    } : tx);
+    saveDatabase(db);
+    return res.json({ success: true, voucherId, deletedLineCount: active.length });
   });
 
   // Accounting Stock Journal (JV) History
@@ -10891,7 +11024,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
     const member = (db.members || []).find(m => m.id === id || m.memberId === id || (m.role === 'MAIN_ADMIN' && id === 'admin'));
     if (!member) {
-      return res.status(404).json({ error: 'Member not found.' });
+     
+ return res.status(404).json({ error: 'Member not found.' });
     }
 
     // Resolve the linked rep before mutable login identifiers such as member ID or mobile change.
@@ -11892,7 +12026,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
       return res.json(activeAlerts);
     } catch (error: any) {
-      console.error('[API Error] /admin/alerts failed:', error);
+ 
+     console.error('[API Error] /admin/alerts failed:', error);
       return res.status(500).json({ error: 'Failed to retrieve active alerts', details: error.message });
     }
   });
@@ -12606,5 +12741,6 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   });
   return router;
 }
+
 
 
