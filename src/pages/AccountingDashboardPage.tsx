@@ -1488,7 +1488,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     {doneInquiryPis
                       .filter(i => matchesSearch(i.id) || matchesSearch(i.customerShopName) || matchesSearch(i.customerName) || matchesSearch(i.city))
                       .map((inq) => {
-                        const isVerified = inq.inquiryPiStatus === 'VERIFIED';
+                        const isVerified = inq.inquiryPiStatus === 'VERIFIED' || inq.inquiryPiStatus === 'ACCEPTED';
+                        const isRejected = inq.inquiryPiStatus === 'REJECTED';
                         return (
                           <div key={inq.id} className="pt-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div className="space-y-1">
@@ -1499,10 +1500,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 <span className="text-xs font-bold text-slate-900">{inq.customerShopName || inq.customerName || 'B2B Client'}</span>
                                 {inq.wonOrderId && <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5">Converted to #{inq.wonOrderId}</span>}
                                 <span className="text-[11px] text-slate-500">📍 {inq.city || 'Surat'}</span>
-                                {isVerified || inq.inquiryPiStatus === 'ACCEPTED' ? (
+                                {isVerified ? (
                                   <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1">
                                     <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                                     <span>✓ Accepted by Sales Rep</span>
+                                  </span>
+                                ) : isRejected ? (
+                                  <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1">
+                                    <AlertCircle className="w-3 h-3 text-rose-600" />
+                                    <span>Returned for revision</span>
                                   </span>
                                 ) : (
                                   <span className="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-100 text-blue-800 border border-blue-300 flex items-center gap-1">
