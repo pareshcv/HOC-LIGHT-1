@@ -286,9 +286,13 @@ export const developmentTests = [
     try {
       for (const role of ['', 'customer']) assert([401, 403].includes((await request(role, '/orders/universal-search')).status));
       const found: any = await (await request('a', '/orders/universal-search')).json();
-      assert.deepEqual(found.orders.map((o: any) => o.id), ['dev-order-a']);
-      assert.equal((await (await request('a', '/orders/universal-search?rep=dev-b')).json() as any).totalMatches, 0);
-      assert.equal((await (await request('head', '/orders/universal-search')).json() as any).totalMatches, 0);
+      assert.deepEqual(found.orders.map((o: any) => o.id), ['dev-order-a', 'dev-order-b']);
+      assert(!JSON.stringify(found).includes('quotedPrice')); assert(!JSON.stringify(found).includes('invoiceAmount'));
+      const repFiltered: any = await (await request('a', '/orders/universal-search?rep=dev-b')).json();
+      assert.equal(repFiltered.totalMatches, 1); assert.equal(repFiltered.orders[0].id, 'dev-order-b');
+      assert(!JSON.stringify(repFiltered).includes('invoiceAmount'));
+      assert.equal((await (await request('head', '/orders/universal-search')).json() as any).totalMatches, 2);
+      assert.equal((await (await request('admin', '/orders/universal-search')).json() as any).totalMatches, 2);
       const operational = await request('factory', '/orders/universal-search'); assert.equal(operational.status, 200);
       const redacted = JSON.stringify(await operational.json()); assert(!redacted.includes('quotedPrice')); assert(!redacted.includes('invoiceAmount'));
       for (const [url, method, body] of [ ['/crm/opportunities/opp-b', 'PUT', { stage: 'Closed' }], ['/crm/prospects/prospect-b/convert', 'POST', {}], ['/crm/followups/follow-b/status', 'PUT', { status: 'Completed' }] ] as any) assert.equal((await request('a', url, method, body)).status, 403);
@@ -373,7 +377,7 @@ export const developmentTests = [
       const headBefore: any = await (await request('head', '/sales-head/dashboard')).json(); assert.equal(headBefore.orders.length, 0); assert.equal(headBefore.customers.length, 0);
       assert.equal((await request('head', '/crm/team-assignment', 'PUT', { repId: 'dev-a', salesHeadId: 'dev-head' })).status, 403);
       assert.equal((await request('admin', '/crm/team-assignment', 'PUT', { repId: 'dev-a', salesHeadId: 'dev-head' })).status, 200);
-      assert.equal((await (await request('head', '/orders/universal-search')).json() as any).totalMatches, 1);
+      assert.equal((await (await request('head', '/orders/universal-search')).json() as any).totalMatches, 2);
       const headAfter: any = await (await request('head', '/sales-head/dashboard')).json(); assert.equal(headAfter.orders.length, 1); assert.equal(headAfter.customers.length, 1);
       const analytics: any = await (await request('a', '/crm/analytics?month=2026-10')).json(); assert.equal(analytics.monthly.orders, 1); assert.equal(analytics.targets[0].monthlyTarget, 0);
       assert.equal((await request('a', '/crm/analytics?month=garbage')).status, 400);
