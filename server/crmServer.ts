@@ -4,6 +4,7 @@ export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
+import { summarizeMountingPcbStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { getInquiryPiHistory } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
@@ -131,6 +132,8 @@ export interface ExtendedDatabase {
   materialRequests: MaterialRequest[];
   stockGeneral: StockGeneralItem[];
   stockJvRecords?: StockJvRecord[];
+  mountingPcbItems?: { id: string; name: string; finishedItems: { id: string; name: string }[] }[];
+  mountingPcbTransactions?: { id: string; type: 'BARE_RECEIPT' | 'FINISHED_RECEIPT'; bareItemId: string; finishedItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string }[];
   approvalRequests?: OrderApprovalRequest[];
   orderCounters?: Record<string, number>;
   inquiryCounters?: Record<string, number>;
@@ -8867,6 +8870,102 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     );
     saveDatabase(db);
     return res.json({ success: true, order, message: 'Pending Stock Journal marked not required.' });
+  });
+
+  // Mounting PCB Inventory. This ledger is isolated from order Stock JV records.
+  router.get('/accounting/mounting-pcb', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray(db.mountingPcbTransactions)) db.mountingPcbTransactions = [];
+    const stock = summarizeMountingPcbStock(db.mountingPcbItems, db.mountingPcbTransactions);
+    const items = db.mountingPcbItems.map(item => ({
+      ...item,
+      bareBalance: stock.bareBalances[item.id] || 0,
+      finishedItems: (item.finishedItems || []).map(finish => ({
+        ...finish,
+        stock: stock.finishedBalances[finish.id] || 0
+      }))
+    }));
+    return res.json({ items, transactions: db.mountingPcbTransactions.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
+  });
+
+  router.post('/accounting/mounting-pcb/items', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray(db.mountingPcbTransactions)) db.mountingPcbTransactions = [];
+    const name = String(req.body?.name || '').trim();
+    const names = Array.from(new Set((Array.isArray(req.body?.finishedItems) ? req.body.finishedItems : []).map((value: unknown) => String(value || '').trim()).filter(Boolean)));
+    if (!name || !names.length) return res.status(400).json({ error: 'Enter a Bare PCB name and at least one Finish PCB type.' });
+    if (db.mountingPcbItems.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      return res.status(409).json({ error: 'A Bare PCB with this name already exists.' });
+    }
+    const item = {
+      id: 'mpb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10),
+      name,
+      finishedItems: names.map((finishName: string, index: number) => ({
+        id: 'mpf-' + Date.now().toString(36) + '-' + index.toString(36) + '-' + Math.random().toString(36).slice(2, 7),
+        name: finishName
+      }))
+    };
+    db.mountingPcbItems.push(item);
+    saveDatabase(db);
+    return res.json({ success: true, item });
+  });
+
+  router.post('/accounting/mounting-pcb/items/:id/finished-items', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray(db.mountingPcbTransactions)) db.mountingPcbTransactions = [];
+    const item = db.mountingPcbItems.find(candidate => candidate.id === req.params.id);
+    const name = String(req.body?.name || '').trim();
+    if (!item) return res.status(404).json({ error: 'Bare PCB item not found.' });
+    if (!name) return res.status(400).json({ error: 'Enter a Finish PCB type.' });
+    if (item.finishedItems.some(finish => finish.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      return res.status(409).json({ error: 'This Finish PCB type is already mapped to the Bare PCB.' });
+    }
+    const finish = { id: 'mpf-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10), name };
+    item.finishedItems.push(finish);
+    saveDatabase(db);
+    return res.json({ success: true, item, finish });
+  });
+
+  router.post('/accounting/mounting-pcb/transactions', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray(db.mountingPcbTransactions)) db.mountingPcbTransactions = [];
+    const { type, bareItemId, finishedItemId } = req.body || {};
+    const quantity = Number(req.body?.quantity);
+    const date = String(req.body?.date || '');
+    const notes = String(req.body?.notes || '').trim();
+    if (!['BARE_RECEIPT', 'FINISHED_RECEIPT'].includes(type)) return res.status(400).json({ error: 'Select a valid PCB movement type.' });
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Quantity must be a positive whole number.' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return res.status(400).json({ error: 'Enter a valid transaction date.' });
+    const item = db.mountingPcbItems.find(candidate => candidate.id === String(bareItemId || ''));
+    if (!item) return res.status(404).json({ error: 'Bare PCB item not found.' });
+    const finish = type === 'FINISHED_RECEIPT' ? item.finishedItems.find(candidate => candidate.id === String(finishedItemId || '')) : undefined;
+    if (type === 'FINISHED_RECEIPT' && !finish) return res.status(400).json({ error: 'Select a Finish PCB type mapped to this Bare PCB.' });
+    if (type === 'FINISHED_RECEIPT') {
+        const stock = summarizeMountingPcbStock(db.mountingPcbItems, db.mountingPcbTransactions);
+      const available = stock.bareBalances[item.id] || 0;
+      if (quantity > available) return res.status(409).json({ error: 'Not enough Bare PCB stock. Available quantity: ' + available + '.' });
+    }
+    const actor = (req as any).user || {};
+    const transaction = {
+      id: 'mpbt-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10),
+      type,
+      bareItemId: item.id,
+      finishedItemId: finish?.id,
+      quantity,
+      date,
+      notes,
+      createdAt: new Date().toISOString(),
+      createdById: String(actor.userId || actor.id || ''),
+      createdByName: String(actor.name || actor.identifier || 'Accounting'),
+      createdByRole: String(actor.role || 'ACCOUNTING')
+    };
+    db.mountingPcbTransactions.unshift(transaction);
+    saveDatabase(db);
+    return res.json({ success: true, transaction });
   });
 
   // Accounting Stock Journal (JV) History
