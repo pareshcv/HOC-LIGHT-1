@@ -247,11 +247,11 @@ export const developmentTests = [
     const pi = { id: 'pi-v1', revisionNumber: 1, verified: true, isCurrentApproved: true, piFileUrl: '/approved.pdf' };
     const db: any = {
       products: [], categories: [], settings: {}, members: [
-        { id: 'dev-b', memberId: 'employee-dev-b', name: 'Rep B', role: 'SALES_REPRESENTATIVE', status: 'active' },
-        { id: 'member-dev-a', memberId: 'employee-dev-a', name: 'Rep A', role: 'SALES_REPRESENTATIVE', status: 'active' },
-        { id: 'dev-head', memberId: 'employee-dev-head', name: 'Head', role: 'SALES_HEAD', status: 'active' },
-        { id: 'dev-accounting', memberId: 'accounting', name: 'Full Accounting Staff Name', role: 'ACCOUNTING', status: 'active' },
-        { id: 'dev-factory', memberId: 'factory', name: 'Factory Staff', role: 'FACTORY_MANAGER', status: 'active' }
+        { id: 'dev-b', memberId: 'employee-dev-b', name: 'Rep B', role: 'SALES_REPRESENTATIVE', status: 'active', canViewOrderHistoryTimeline: false },
+        { id: 'member-dev-a', memberId: 'employee-dev-a', name: 'Rep A', role: 'SALES_REPRESENTATIVE', status: 'active', canViewOrderHistoryTimeline: false },
+        { id: 'dev-head', memberId: 'employee-dev-head', name: 'Head', role: 'SALES_HEAD', status: 'active', canViewOrderHistoryTimeline: false },
+        { id: 'dev-accounting', memberId: 'accounting', name: 'Full Accounting Staff Name', role: 'ACCOUNTING', status: 'active', canViewOrderHistoryTimeline: false },
+        { id: 'dev-factory', memberId: 'factory', name: 'Factory Staff', role: 'FACTORY_MANAGER', status: 'active', canViewOrderHistoryTimeline: false }
       ], salesReps: [{ id: 'dev-a', name: 'Rep A', employeeId: 'employee-dev-a', status: 'active', monthlyTarget: 0 }],
       customers: [{ id: 'dev-customer', shopName: 'Dealer A', fullName: 'Person A', assignedSalesRepId: 'dev-a', createdAt: '2020-01-01', passwordHash: 'secret', plainPassword: 'secret' }],
       orders: [
@@ -291,10 +291,34 @@ export const developmentTests = [
       const repFiltered: any = await (await request('a', '/orders/universal-search?rep=dev-b')).json();
       assert.equal(repFiltered.totalMatches, 1); assert.equal(repFiltered.orders[0].id, 'dev-order-b');
       assert(!JSON.stringify(repFiltered).includes('invoiceAmount'));
-      assert.equal((await (await request('head', '/orders/universal-search')).json() as any).totalMatches, 4);
-      assert.equal((await (await request('admin', '/orders/universal-search')).json() as any).totalMatches, 4);
+      const headSearch: any = await (await request('head', '/orders/universal-search')).json();
+      assert.equal(headSearch.totalMatches, 4); assert(!JSON.stringify(headSearch).includes('invoiceAmount'));
+      const adminSearch: any = await (await request('admin', '/orders/universal-search')).json();
+      assert.equal(adminSearch.totalMatches, 4); assert(JSON.stringify(adminSearch).includes('quotedPrice')); assert(JSON.stringify(adminSearch).includes('invoiceAmount'));
+      const accountingSearch: any = await (await request('accounting', '/orders/universal-search')).json();
+      assert(!JSON.stringify(accountingSearch).includes('quotedPrice')); assert(!JSON.stringify(accountingSearch).includes('invoiceAmount'));
       const operational = await request('factory', '/orders/universal-search'); assert.equal(operational.status, 200);
       const redacted = JSON.stringify(await operational.json()); assert(!redacted.includes('quotedPrice')); assert(!redacted.includes('invoiceAmount'));
+
+      assert.equal((await request('a', '/orders/dev-order-b')).status, 404, 'Sales Rep without history permission cannot open another rep’s order detail.');
+      db.members.find((member: any) => member.id === 'member-dev-a').canViewOrderHistoryTimeline = true;
+      const grantedSearch: any = await (await request('a', '/orders/universal-search')).json();
+      assert(JSON.stringify(grantedSearch).includes('quotedPrice')); assert(JSON.stringify(grantedSearch).includes('invoiceAmount'));
+      const grantedDetail: any = await (await request('a', '/orders/dev-order-b')).json();
+      assert.equal(grantedDetail.invoiceAmount, 123);
+      db.members.find((member: any) => member.id === 'member-dev-a').canViewOrderHistoryTimeline = false;
+      const ownDetail: any = await (await request('a', '/orders/dev-order-a')).json();
+      assert(!JSON.stringify(ownDetail).includes('quotedPrice'));
+
+      db.members.find((member: any) => member.id === 'dev-head').canViewOrderHistoryTimeline = true;
+      const grantedHead: any = await (await request('head', '/orders/universal-search')).json();
+      assert(JSON.stringify(grantedHead).includes('invoiceAmount'));
+      db.members.find((member: any) => member.id === 'dev-accounting').canViewOrderHistoryTimeline = true;
+      const grantedAccounting: any = await (await request('accounting', '/orders/universal-search')).json();
+      assert(JSON.stringify(grantedAccounting).includes('invoiceAmount'));
+      db.members.find((member: any) => member.id === 'dev-factory').canViewOrderHistoryTimeline = true;
+      const grantedFactory: any = await (await request('factory', '/orders/universal-search')).json();
+      assert(JSON.stringify(grantedFactory).includes('invoiceAmount'));
       for (const [url, method, body] of [ ['/crm/opportunities/opp-b', 'PUT', { stage: 'Closed' }], ['/crm/prospects/prospect-b/convert', 'POST', {}], ['/crm/followups/follow-b/status', 'PUT', { status: 'Completed' }] ] as any) assert.equal((await request('a', url, method, body)).status, 403);
       assert.equal(db.crmOpportunities[0].stage, 'New');
       const before = saves;
