@@ -75,6 +75,7 @@ import { RichWhatsAppPasteBox } from '../components/common/RichWhatsAppPasteBox'
 import { getRecordedStorekeeperName } from '../utils/storekeeperName';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 import { AccountingCustomerManagementPage } from './AccountingCustomerManagementPage';
+import { MountingPcbTab } from '../components/dashboard/MountingPcbTab';
 
 class AccountingDashboardPageBoundary extends React.Component<
   { children: React.ReactNode },
@@ -140,7 +141,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const { memberUser, logout } = useCustomerAuth();
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['order_search', 'inquiry_pi', 'order_pi', 'stock_jv', 'billing', 'pi_revisions', 'jv_history', 'billing_history', 'delivery_dispatch', 'factory_running', 'profile_settings'] as const));
+  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['order_search', 'inquiry_pi', 'order_pi', 'stock_jv', 'mounting_pcb', 'billing', 'pi_revisions', 'jv_history', 'billing_history', 'delivery_dispatch', 'factory_running', 'profile_settings'] as const));
   useNotificationCategoryRead('ACCOUNTING', getNotificationCategoryForTab('ACCOUNTING', activeNavTab));
   useNotificationTargetListener(['accounting-dashboard'], target => {
     const category = getNotificationCategory({ ...target, role: 'ACCOUNTING' });
@@ -542,6 +543,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     { id: 'inquiry_pi', label: 'Inquiry PI Pending', icon: FileText, badge: pendingInquiryPis.length || undefined },
     { id: 'order_pi', label: 'Order PI Pending', icon: Receipt, badge: orderPiPendingOrders.length || undefined },
     { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: (stockJvPendingOrders.length + finishedStockChangePendingOrders.length) || undefined },
+    { id: 'mounting_pcb', label: 'Mounting PCB Records', icon: Layers },
     { id: 'billing', label: 'Billing Pending', icon: DollarSign, badge: billingPendingOrders.length || undefined },
     { id: 'pi_revisions', label: 'PI Revision Chains', icon: Layers, badge: ordersWithRevisions.length || undefined },
     { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: jvHistoryList.length || undefined },
@@ -978,6 +980,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         />
       ) : activeNavTab === 'manage_customers' ? (
         <AccountingCustomerManagementPage />
+      ) : activeNavTab === 'mounting_pcb' ? (
+        <MountingPcbTab />
       ) : (
       <div className="space-y-3 sm:space-y-6">
         {/* 1. Colorful Metric Distribution Cards */}

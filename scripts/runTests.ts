@@ -21,9 +21,75 @@ import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSa
 import { FileSessionRepository, MySQLSessionRepository, SessionStoreUnavailable } from '../server/sessionStore';
 import { classifySessionResponse } from '../src/security/secureFetchInterceptor';
 import { getNotificationCategory } from '../src/utils/notificationNavigation';
+import { summarizeMountingPcbStock } from '../src/utils/mountingPcbUtils';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
+  {
+    name: 'mounting PCB API records mappings, consumes bare stock, and rejects insufficient stock',
+    run: async () => {
+      const db: any = {
+        products: [], categories: [], settings: {}, customers: [], salesReps: [], orders: [],
+        enquiries: [], members: [{ id: 'acct-mounting-test', name: 'Accounting Tester', role: 'ACCOUNTING', status: 'active' }],
+        auditLogs: [], otpLogs: [], orderRequests: [], notifications: [], materialRequests: [], stockGeneral: [], stockJvRecords: []
+      };
+      const app = express();
+      app.use(express.json());
+      app.use('/api', createCrmRouter(() => db, () => {}));
+      const server = app.listen(0, '127.0.0.1');
+      await new Promise<void>(resolve => server.once('listening', resolve));
+      const address = server.address();
+      assert(address && typeof address === 'object');
+      const base = 'http://127.0.0.1:' + address.port + '/api';
+      const token = 'accounting-mounting-test-token';
+      activeSessions.set(token, { token, userId: 'acct-mounting-test', role: 'ACCOUNTING', name: 'Accounting Tester', createdAt: Date.now() });
+      const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+      const post = (path: string, body: any) => fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) });
+      try {
+        const mappingResponse = await post('/accounting/mounting-pcb/items', { name: 'Bare PCB Test', finishedItems: ['PCB Test 3K', 'PCB Test 4K'] });
+        assert.equal(mappingResponse.status, 200);
+        const mapping = await mappingResponse.json() as any;
+        const bareItemId = mapping.item.id;
+        const finishItemId = mapping.item.finishedItems[0].id;
+        const date = new Date().toISOString().slice(0, 10);
+
+        const bareReceipt = await post('/accounting/mounting-pcb/transactions', { type: 'BARE_RECEIPT', bareItemId, quantity: 10, date });
+        assert.equal(bareReceipt.status, 200);
+        const finishReceipt = await post('/accounting/mounting-pcb/transactions', { type: 'FINISHED_RECEIPT', bareItemId, finishedItemId: finishItemId, quantity: 4, date });
+        assert.equal(finishReceipt.status, 200);
+
+        const snapshotResponse = await fetch(base + '/accounting/mounting-pcb', { headers });
+        assert.equal(snapshotResponse.status, 200);
+        const snapshot = await snapshotResponse.json() as any;
+        assert.equal(snapshot.items[0].bareBalance, 6);
+        assert.equal(snapshot.items[0].finishedItems[0].stock, 4);
+
+        const excessReceipt = await post('/accounting/mounting-pcb/transactions', { type: 'FINISHED_RECEIPT', bareItemId, finishedItemId, quantity: 7, date });
+        assert.equal(excessReceipt.status, 409);
+        const unauthorized = await fetch(base + '/accounting/mounting-pcb');
+        assert.equal(unauthorized.status, 401);
+      } finally {
+        activeSessions.delete(token);
+        await new Promise<void>(resolve => server.close(() => resolve()));
+      }
+    }
+  },
+  {
+    name: 'mounting PCB receipts reduce bare balance and increase mapped finished stock',
+    run: () => {
+      const stock = summarizeMountingPcbStock(
+        [{ id: 'bare-1', name: 'Bare 12W', finishedItems: [{ id: 'finish-3k', name: '12W 3K' }, { id: 'finish-4k', name: '12W 4K' }] }],
+        [
+          { id: 't1', type: 'BARE_RECEIPT', bareItemId: 'bare-1', quantity: 25 },
+          { id: 't2', type: 'FINISHED_RECEIPT', bareItemId: 'bare-1', finishedItemId: 'finish-3k', quantity: 8 },
+          { id: 't3', type: 'FINISHED_RECEIPT', bareItemId: 'bare-1', finishedItemId: 'finish-4k', quantity: 4 }
+        ]
+      );
+      assert.equal(stock.bareBalances['bare-1'], 13);
+      assert.equal(stock.finishedBalances['finish-3k'], 8);
+      assert.equal(stock.finishedBalances['finish-4k'], 4);
+    }
+  },
   ...developmentTests,
   {
     name: 'Option B preserves historical stages while supporting optional staff, archive and delivery metadata',
