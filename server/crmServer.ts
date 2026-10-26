@@ -8413,8 +8413,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       getClientIp(req)
     );
     if (String(notes || '').trim()) (order as any).factoryAcceptanceInstructions = String(notes).trim();
-    appendWorkflowInstruction(order, notes, 'FACTORY_ACCEPTANCE', 'Factory acceptance
-', updatedBy || 'System', 'FACTORY_MANAGER');
+    appendWorkflowInstruction(order, notes, 'FACTORY_ACCEPTANCE', 'Factory acceptance', updatedBy || 'System', 'FACTORY_MANAGER');
     saveDatabase(db);
 
     return res.json({
