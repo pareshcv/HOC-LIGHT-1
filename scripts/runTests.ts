@@ -434,8 +434,7 @@ const tests: Test[] = [
           customerShopName: 'Stock Test', items: [{ id: 'stock-item', productName: 'Light', modelNumber: 'LED', quantity: 6 }],
           totalOrderedQty: 6, orderAuditTrail: []
         } as any);
-        const stockCheck = await post('/orders/order-stock/production-stock-check', { readyStockQty: 0, manufacturingQty: 6, notes: 'Use the revised cool-white driver and keep the housing batch separate.', updatedB
-y: 'Production' });
+        const stockCheck = await post('/orders/order-stock/production-stock-check', { readyStockQty: 0, manufacturingQty: 6, notes: 'Use the revised cool-white driver and keep the housing batch separate.', updatedBy: 'Production' });
         assert.equal(stockCheck.status, 200);
         const stockOrder: any = db.orders.find((o: any) => o.id === 'order-stock');
         assert.equal(stockOrder.productionRequisitionNotes, 'Use the revised cool-white driver and keep the housing batch separate.');
@@ -1197,8 +1196,7 @@ y: 'Production' });
         // 8. Dispatch-done with Factory Manager succeeds
         const factoryDispatch = await fetch(base + '/orders/order-1/dispatch-done', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer tok
-en-factory' },
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer token-factory' },
           body: JSON.stringify({ parcelPhotoUrl: 'https://example.test/parcel.jpg', biltyPhotoUrl: 'https://example.test/bilty.jpg' })
         });
         assert.equal(factoryDispatch.status, 200, 'Factory Manager dispatch succeeds');

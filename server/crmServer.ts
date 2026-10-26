@@ -713,8 +713,7 @@ export const defaultTestCustomers: Customer[] = [
     isVerified: true,
     status: 'active',
     isTestAccount: true,
-    crea
-tedAt: new Date().toISOString()
+    createdAt: new Date().toISOString()
   },
   {
     id: 'test_supriya3',
@@ -1897,8 +1896,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
             STORE_KEEPER_WAREHOUSE: 'store-keeper', FACTORY_MANAGER: 'factory-manager', MAIN_ADMIN: 'admin', ADMIN: 'admin', SUPER_ADMIN: 'admin'
           };
           const roleKey = String(recipientRole || '').toUpperCase();
-          const titleText = String(title || '').to
-LowerCase();
+          const titleText = String(title || '').toLowerCase();
           const kind = String(options.type || 'order').toLowerCase();
           let category = 'other';
           if (roleKey === 'ACCOUNTING') {
@@ -3542,8 +3540,7 @@ identifier, password } = req.body;
 
     if (role === 'CUSTOMER') {
       const assignedRep = db.salesReps.find(r => r.id === user.assignedSalesRepId) ||
-        db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(user.referen
-ceId)) ||
+        db.salesReps.find(r => normalizeMobile(r.mobile) === normalizeMobile(user.referenceId)) ||
         null;
       return res.json({
         success: true,
@@ -4066,8 +4063,7 @@ ceId)) ||
     // Parse each line looking for numbered order lines (e.g. "1. Finish 17mm...", "2. SKD 205...", "1. Model 101...")
     const lines = rawMsg.split(/\r?\n/);
     lines.forEach((rawLine, idx) => {
-      co
-nst line = rawLine.trim();
+      const line = rawLine.trim();
       if (!line || line.startsWith('*') || line.startsWith('http') || line.startsWith('📝') || line.startsWith('📍') || line.startsWith('🏬') || line.startsWith('🏢') || line.startsWith('📊') || line.startsWith('📋') || line.startsWith('---')) return;
 
       let rest = line;
@@ -4593,8 +4589,7 @@ nst line = rawLine.trim();
       logAudit(db, repName, 'sales_rep', 'PI_VERIFIED', `Sales Rep accepted Inquiry PI #${id}. Ahead stages unlocked.`, getClientIp(req));
       saveDatabase(db);
 
-      return res.json({ success: true, enquiry, message: 'Inquiry PI accepted! Ahead stages unlo
-cked.' });
+      return res.json({ success: true, enquiry, message: 'Inquiry PI accepted! Ahead stages unlocked.' });
     } else if (decision === 'REJECT') {
       const cleanReason = String(reason || '').trim() || 'Terms or pricing modification required';
       enquiry.inquiryPiStatus = 'REJECTED';
@@ -5054,8 +5049,7 @@ cked.' });
       createdRole === 'admin' ? 'super_admin' : 'sales_rep',
       'ORDER_PLACED',
       `Direct Factory Order ${orderId} placed for ${newOrder.customerShopName} (${totalQty} units)`,
-      getClien
-tIp(req)
+      getClientIp(req)
     );
 
     // Notifications
@@ -5552,8 +5546,7 @@ tIp(req)
     const authRole = String(authUser?.role || '').toUpperCase();
     if (['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole)) {
       const staffId = String(authUser?.userId || authUser?.id || '').replace(/^member-/, '');
-      const member = db.members.find(m => m.id === staffId || m.id === `member-${sta
-ffId}` || m.memberId === authUser.identifier || m.mobile === authUser.mobile);
+      const member = db.members.find(m => m.id === staffId || m.id === `member-${staffId}` || m.memberId === authUser.identifier || m.mobile === authUser.mobile);
       const rep = db.salesReps.find(r => r.id === staffId || r.employeeId === authUser.identifier || r.mobile === authUser.mobile);
       const canCustom = member?.canPlaceCustomOrder ?? rep?.canPlaceCustomOrder ?? false;
       if (!canCustom) {
@@ -6513,8 +6506,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         slaStatus,
         isHold: Boolean(o.isHold),
         holdReason: o.holdReason,
-        piStatus: o.piRequired ? (o.piStatus || 'PI_PE
-NDING') : 'PI_NOT_REQUIRED',
+        piStatus: o.piRequired ? (o.piStatus || 'PI_PENDING') : 'PI_NOT_REQUIRED',
         hasApprovedPi: Boolean(approvedPi && (approvedPi.isCurrentApproved || approvedPi.verified)),
         piFileUrl: approvedPi ? approvedPi.piFileUrl : undefined,
         materialStatus: o.materialStatus || 'PENDING',
@@ -6994,8 +6986,7 @@ NDING') : 'PI_NOT_REQUIRED',
       order.piRejectionReason = cleanReason;
       
       if (order.piRevisions && order.piRevisions.length > 0) {
-        const latestRev = order.piRevisions[order.piRevisions.len
-gth - 1];
+        const latestRev = order.piRevisions[order.piRevisions.length - 1];
         latestRev.changeReason = `Sales Rep Rejection: ${cleanReason}`;
       }
 
@@ -7927,8 +7918,7 @@ gth - 1];
     return res.json({
       success: true,
       order,
-      message: 'Materials accep
-ted! Order moved into active Production.'
+      message: 'Materials accepted! Order moved into active Production.'
     });
   });
 
@@ -8877,8 +8867,7 @@ ted! Order moved into active Production.'
       order,
       'STOCK_JV_NOT_REQUIRED',
       'Stock Journal marked not required',
-      `Pending Stock Journal closed because the orde
-r was fulfilled from ready stock. Reason: ${cleanReason}`,
+      `Pending Stock Journal closed because the order was fulfilled from ready stock. Reason: ${cleanReason}`,
       updatedBy || 'Accounting',
       'ACCOUNTING',
       { reason: cleanReason, readyStockQty: readyQty, materialIssuedQty: 0, status: 'NOT_APPLICABLE' }
@@ -9475,8 +9464,7 @@ r was fulfilled from ready stock. Reason: ${cleanReason}`,
         if (order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_CREATED' || order.piStatus === 'PI_VERIFICATION_PENDING') {
           order.piStatus = 'PI_REVISION_REQUIRED';
           if (!db.notifications) db.notifications = [];
-          db.notific
-ations.unshift({
+          db.notifications.unshift({
             id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
             recipientRole: 'ACCOUNTING',
             title: 'PI Revision Required (Order Modified)',
@@ -10009,8 +9997,7 @@ ations.unshift({
       switch (category) {
         case 'inquiry_pi': return role === 'ACCOUNTING' && type === 'pi' && hasEnquiry;
         case 'order_pi': return role === 'ACCOUNTING' && type === 'pi' && hasOrder;
-        case 'stock_jv': return role === 'ACCOUNTING' && type === 'billing' && /stock\s*(journal|jv)|journal pending/.tes
-t(title);
+        case 'stock_jv': return role === 'ACCOUNTING' && type === 'billing' && /stock\s*(journal|jv)|journal pending/.test(title);
         case 'billing': return role === 'ACCOUNTING' && type === 'billing' && !/stock\s*(journal|jv)|journal pending/.test(title);
         case 'inquiries': return hasEnquiry && (type === 'order' || type === 'pi');
         case 'orders': return hasOrder && (type === 'order' || type === 'modification' || type === 'cancellation');
@@ -10473,8 +10460,7 @@ t(title);
       `----------------------------------------\n` +
       `Hello *${newCustomer.shopName}* (${newCustomer.fullName}),\n` +
       `Your official B2B trade account has been activated.\n\n` +
-      `👤 *Login ID / Mobile:* ${newCustomer.m
-obile}\n` +
+      `👤 *Login ID / Mobile:* ${newCustomer.mobile}\n` +
       `🔑 *Login Password:* ${finalPassword}\n` +
       `🆔 *Customer ID:* ${newCustomer.id}\n` +
       `👨‍💼 *Assigned Sales Rep:* ${newCustomer.assignedSalesRepName} (${newCustomer.assignedSalesRepMobile})\n` +
@@ -11562,8 +11548,7 @@ obile}\n` +
         );
         const now = new Date().toISOString();
         const currentStage = activeStageBeforeDecision;
-        const currentDi
-vision = activeDivisionBeforeDecision;
+        const currentDivision = activeDivisionBeforeDecision;
         // Only notify the actual order owner and departments that had this order in
         // an active queue. Never broadcast cancellation notices to all staff, Admin, or customers.
         const activeRoles = new Set<string>();
@@ -12550,8 +12535,7 @@ vision = activeDivisionBeforeDecision;
 
   // Follow-up Center
   router.get('/crm/followups', requireRoles('SALES_REPRESENTATIVE', 'SALES_HEAD', 'MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
-    const db = ensureCrmDataIn
-itialized(getDatabase());
+    const db = ensureCrmDataInitialized(getDatabase());
     const user = (req as any).user || {};
     const role = String(user.role || '').toUpperCase();
     let followups = db.crmFollowUps || [];
