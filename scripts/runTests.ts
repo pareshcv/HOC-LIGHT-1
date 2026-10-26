@@ -531,7 +531,13 @@ const tests: Test[] = [
     run: async () => {
       const now = Date.now();
       const db: any = {
-        adminGlobalAccessLock: { startedAt: now, until: now + 60000 },
+        adminGlobalAccessLock: {
+          startedAt: now, until: now + 60000,
+          restoreStatuses: {
+            members: [{ id: 'inactive-staff', status: 'inactive' }, { id: 'active-staff', status: 'active' }],
+            salesReps: []
+          }
+        },
         members: [
           { id: 'inactive-staff', memberId: 'inactive-staff', mobile: '9000012345', role: 'FACTORY_MANAGER', status: 'inactive', passwordHash: hashPassword('correct-password') },
           { id: 'active-staff', memberId: 'active-staff', mobile: '9000012346', role: 'ACCOUNTING', status: 'active', passwordHash: hashPassword('correct-password') }
@@ -609,12 +615,15 @@ const tests: Test[] = [
           assert.deepEqual(await blocked.json(), { error: INVALID_LOGIN_MESSAGE });
         }
 
+        db.members.forEach((member: any) => { if (member.id === 'active-staff') member.status = 'inactive'; });
         db.adminGlobalAccessLock.until = now - 1;
         const unlockedLogin = await fetch(`${base}/auth/member-login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ identifier: '9000012346', password: 'correct-password' })
         });
         assert.equal(unlockedLogin.status, 200, 'staff may sign in again after the configured lock expires');
+        assert.equal(db.members.find((member: any) => member.id === 'active-staff').status, 'active', 'an account active before the lock is restored');
+        assert.equal(db.members.find((member: any) => member.id === 'inactive-staff').status, 'inactive', 'an account already inactive before the lock stays inactive');
         db.customers[0].status = 'inactive';
         const manualInactive = await fetch(`${base}/auth/customer/login`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },

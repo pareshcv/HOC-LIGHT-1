@@ -145,6 +145,10 @@ export interface ExtendedDatabase {
   adminGlobalAccessLock?: {
     startedAt: number;
     until: number;
+    restoreStatuses?: {
+      members: { id: string; status: string | null }[];
+      salesReps: { id: string; status: string | null }[];
+    };
   };
   crmCalls?: any[];
   crmVisits?: any[];
@@ -1604,6 +1608,30 @@ export function isGlobalAccessLockActive(db: any, now = Date.now()): boolean {
   return Number.isFinite(until) && until > now;
 }
 
+export function restoreExpiredGlobalAccessLock(db: any, now = Date.now()): boolean {
+  const lock = db?.adminGlobalAccessLock;
+  if (!lock || isGlobalAccessLockActive(db, now)) return false;
+
+  const restoreStatuses = lock.restoreStatuses;
+  if (restoreStatuses) {
+    for (const [collectionName, statuses] of [
+      ['members', restoreStatuses.members],
+      ['salesReps', restoreStatuses.salesReps]
+    ] as const) {
+      const records = Array.isArray(db[collectionName]) ? db[collectionName] : [];
+      for (const snapshot of Array.isArray(statuses) ? statuses : []) {
+        const record = records.find((item: any) => String(item.id) === String(snapshot.id));
+        if (!record) continue;
+        if (snapshot.status === null) delete record.status;
+        else record.status = snapshot.status;
+      }
+    }
+  }
+
+  delete db.adminGlobalAccessLock;
+  return true;
+}
+
 function getLegacySessionFilePath(): string | null {
   const explicitDir = process.env.HOC_DATA_DIR || process.env.DATA_DIR;
   if (explicitDir) {
@@ -1630,6 +1658,7 @@ function getLegacySessionFilePath(): string | null {
 }
 
 export let globalGetDatabase: (() => any) | null = null;
+let globalSaveDatabase: ((db: any) => void | Promise<unknown>) | null = null;
 
 // Compatibility export for callers; MySQL is written explicitly and awaited.
 export function saveSessionsToDisk() {}
@@ -1700,6 +1729,9 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   const requiresLockCheck = credentialLoginRoute || isCustomerVerificationRoute || req.path === '/auth/validate-session' || Boolean(token);
   const getDb = globalGetDatabase;
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
+  if (currentDb && restoreExpiredGlobalAccessLock(currentDb) && globalSaveDatabase) {
+    await globalSaveDatabase(currentDb);
+  }
   const loginLocked = isGlobalAccessLockActive(currentDb);
   const customerEntryRoute = req.path === '/auth/customer/login' || isCustomerVerificationRoute;
   // Unified login resolves the account role in its handler; customers must bypass the staff lock.
@@ -1803,6 +1835,7 @@ export function createCrmRouter(
   saveDatabase: (db: ExtendedDatabase) => void
 ): Router {
   globalGetDatabase = getDatabase;
+  globalSaveDatabase = saveDatabase;
   // Do not initialize and save application defaults while the server is being
   // constructed. Hostinger's MySQL snapshot must be loaded before any boot-time
   // write is allowed, otherwise defaults can replace the persisted snapshot.
