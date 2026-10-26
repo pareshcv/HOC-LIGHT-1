@@ -532,7 +532,7 @@ const tests: Test[] = [
       const now = Date.now();
       const db: any = {
         adminGlobalAccessLock: {
-          startedAt: now, until: now + 60000,
+          startedAt: now, until: now + 3600000,
           restoreStatuses: {
             members: [{ id: 'inactive-staff', status: 'inactive' }, { id: 'active-staff', status: 'active' }],
             salesReps: []
