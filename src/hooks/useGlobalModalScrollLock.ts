@@ -20,7 +20,7 @@ export function useGlobalModalScrollLock(): void {
         if (style.display === 'none' || style.visibility === 'hidden') return false;
         const rect = overlay.getBoundingClientRect();
         if (rect.width <= 0 || rect.height <= 0) return false;
-        if (overlay.matches('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return true;
+        if (overlay.matches('.fixed.inset-0, [role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return true;
 
         // Full-screen shades and large fixed popup panels may not declare dialog semantics.
         const viewportArea = Math.max(1, window.innerWidth * window.innerHeight);
