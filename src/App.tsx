@@ -270,8 +270,9 @@ function CatalogueAppContent() {
         const targetView = viewByDashboard[dashboard];
         if (targetView) {
           if (dashboard === 'admin') {
-            const category = new URLSearchParams(hash.split('?')[1] || '').get('category');
-            setAdminActiveTab(category === 'inquiries' ? 'enquiries' : 'dashboard');
+            const params = new URLSearchParams(hash.split('?')[1] || '');
+            const category = params.get('category');
+            setAdminActiveTab(params.has('orderId') ? 'crm' : category === 'inquiries' ? 'enquiries' : 'dashboard');
           }
           setCurrentView(targetView);
           return;
