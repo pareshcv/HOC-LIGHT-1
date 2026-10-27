@@ -53,7 +53,8 @@ import {
   deleteEnquiryFromMySQL,
   deleteOrderFromMySQL,
   searchOrderItemSuggestions,
-  saveOrderItemSuggestions
+  saveOrderItemSuggestions,
+  loadOrderListWindow
 } from './mysqlAdapter';
 import { normalizeOrderSuggestionType } from './orderItemSuggestionUtils';
 import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
@@ -6595,6 +6596,24 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
       // Universal Order Search is a read-only cross-department lookup. Every authorized staff member sees all factory orders;
       // write APIs and the dedicated CRM dashboards continue to enforce their existing role and ownership scopes.
+      const windowMode = String(req.query.window || '').toLowerCase();
+      const isWindowRequest = (windowMode === 'initial' || windowMode === 'older') && !query && statusFilter === 'ALL' && repFilter === 'ALL';
+      if (isWindowRequest) {
+        const sqlWindow = await loadOrderListWindow({
+          window: windowMode as 'initial' | 'older',
+          limit: Number(req.query.limit) || 50,
+          cursor: typeof req.query.cursor === 'string' ? req.query.cursor : null
+        });
+        if (sqlWindow) {
+          const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, actor);
+          const scopedOrders = canViewFinancialDetails
+            ? sqlWindow.orders
+            : sqlWindow.orders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
+                includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
+              }));
+          return res.json({ ...sqlWindow, orders: scopedOrders });
+        }
+      }
       let allOrders = db.orders || [];
 
       if (query) {
@@ -6652,6 +6671,58 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
 
       const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, actor);
+      if (isWindowRequest) {
+        const now = Date.now();
+        const cutoff = now - 48 * 60 * 60 * 1000;
+        const terminal = (order: any) => {
+          const status = String(order?.orderStatus || order?.status || '').toUpperCase();
+          const stage = String(order?.factoryStage || '').toUpperCase();
+          return status === 'COMPLETED' || status === 'CANCELLED' || status === 'REJECTED' ||
+            stage === 'COMPLETED' || stage === 'CANCELLED' || stage === 'REJECTED' ||
+            String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED' ||
+            String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED';
+        };
+        const terminalAt = (order: any) => {
+          const values = [order?.completedAt, order?.cancelledAt, order?.cancellationAt, order?.rejectedAt, order?.updatedAt];
+          for (const value of values) {
+            const timestamp = value ? new Date(value).getTime() : NaN;
+            if (Number.isFinite(timestamp)) return timestamp;
+          }
+          return 0;
+        };
+        const statusCounts: Record<string, number> = {};
+        for (const order of db.orders || []) {
+          const key = String(order?.orderStatus || order?.factoryStage || 'PENDING').toUpperCase();
+          statusCounts[key] = (statusCounts[key] || 0) + 1;
+        }
+        let selected = windowMode === 'initial'
+          ? allOrders.filter((order: any) => !terminal(order) || terminalAt(order) >= cutoff)
+          : allOrders.filter((order: any) => terminal(order) && terminalAt(order) > 0 && terminalAt(order) < cutoff);
+        selected.sort((a: any, b: any) => terminalAt(b) - terminalAt(a) || String(b.id).localeCompare(String(a.id)));
+        let cursorIndex = 0;
+        if (windowMode === 'older' && typeof req.query.cursor === 'string') {
+          const cursor = Number(req.query.cursor);
+          if (Number.isFinite(cursor) && cursor >= 0) cursorIndex = cursor;
+        }
+        const totalMatches = allOrders.length;
+        const pageSize = Math.max(1, Math.min(100, Number(req.query.limit) || 50));
+        const page = windowMode === 'older' ? selected.slice(cursorIndex, cursorIndex + pageSize) : selected;
+        const nextCursor = windowMode === 'older' && cursorIndex + pageSize < selected.length
+          ? String(cursorIndex + pageSize)
+          : windowMode === 'initial' && selected.length > 0 ? '0' : null;
+        const visible = canViewFinancialDetails
+          ? page
+          : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
+              includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
+            }));
+        return res.json({
+          totalMatches,
+          statusCounts,
+          orders: visible,
+          hasMore: windowMode === 'initial' || cursorIndex + pageSize < selected.length,
+          nextCursor
+        });
+      }
       return res.json({
         totalMatches: allOrders.length,
         orders: canViewFinancialDetails
