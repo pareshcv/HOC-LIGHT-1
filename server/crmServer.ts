@@ -6481,6 +6481,83 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
+    const orderWindowMode = String(req.query.window || '').toLowerCase();
+    if (orderWindowMode === 'initial' || orderWindowMode === 'older') {
+      const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
+      const canUseGlobalSqlWindow = !salesRepId && !customerId &&
+        !['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole);
+      if (canUseGlobalSqlWindow) {
+        await backfillOrderListColumns(db.orders || []);
+        const windowData = await loadOrderListWindow({
+          window: orderWindowMode as 'initial' | 'older',
+          limit: Number(req.query.limit) || 50,
+          cursor: typeof req.query.cursor === 'string' ? req.query.cursor : null
+        });
+        if (windowData) {
+          const scopedOrders = canViewFinancialDetails
+            ? windowData.orders
+            : windowData.orders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
+                includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+              }));
+          return res.json({ ...windowData, orders: scopedOrders });
+        }
+      }
+
+      const cutoff = Date.now() - 48 * 60 * 60 * 1000;
+      const isTerminal = (order: any) => {
+        const status = String(order?.orderStatus || order?.status || '').toUpperCase();
+        const stage = String(order?.factoryStage || '').toUpperCase();
+        return ['COMPLETED', 'CANCELLED', 'REJECTED'].includes(status) ||
+          ['COMPLETED', 'CANCELLED', 'REJECTED'].includes(stage) ||
+          String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED' ||
+          String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED';
+      };
+      const getTerminalAt = (order: any) => {
+        const events = Array.isArray(order?.orderAuditTrail) ? order.orderAuditTrail : [];
+        const matchingEvent = [...events].reverse().find((entry: any) => {
+          const stage = String(entry?.stage || '').toUpperCase();
+          return stage.includes('COMPLETED') || stage.includes('CANCELLED') || stage.includes('REJECTED');
+        });
+        const candidates = [
+          order?.completedAt, order?.cancelledAt, order?.cancellationAt, order?.rejectedAt,
+          matchingEvent?.timestamp, matchingEvent?.date, order?.updatedAt
+        ];
+        for (const candidate of candidates) {
+          const time = candidate ? new Date(candidate).getTime() : NaN;
+          if (Number.isFinite(time)) return time;
+        }
+        return 0;
+      };
+      const statusCounts: Record<string, number> = {};
+      for (const order of filtered) {
+        const key = String(order?.orderStatus || order?.factoryStage || 'PENDING').toUpperCase();
+        statusCounts[key] = (statusCounts[key] || 0) + 1;
+      }
+      const selected = orderWindowMode === 'initial'
+        ? filtered.filter((order: any) => !isTerminal(order) || getTerminalAt(order) >= cutoff)
+        : filtered.filter((order: any) => isTerminal(order) && getTerminalAt(order) > 0 && getTerminalAt(order) < cutoff);
+      selected.sort((a: any, b: any) => getTerminalAt(b) - getTerminalAt(a) || String(b.id).localeCompare(String(a.id)));
+      const cursor = Math.max(0, Number(req.query.cursor) || 0);
+      const pageSize = Math.max(1, Math.min(100, Number(req.query.limit) || 50));
+      const page = orderWindowMode === 'initial' ? selected : selected.slice(cursor, cursor + pageSize);
+      const hasMore = orderWindowMode === 'initial'
+        ? filtered.some((order: any) => isTerminal(order) && getTerminalAt(order) > 0 && getTerminalAt(order) < cutoff)
+        : cursor + pageSize < selected.length;
+      const nextCursor = hasMore && orderWindowMode === 'older' ? String(cursor + pageSize) : hasMore ? '0' : null;
+      const visibleOrders = canViewFinancialDetails
+        ? page
+        : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
+            includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+          }));
+      return res.json({
+        orders: visibleOrders,
+        totalMatches: filtered.length,
+        statusCounts,
+        hasMore,
+        nextCursor
+      });
+    }
+
     if (authRole === 'CUSTOMER') {
       const customerFinancialMaster = db.settings?.customerFinancialDataEnabled !== false;
       const sanitized = filtered.map((order: any) => {
