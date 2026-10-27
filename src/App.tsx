@@ -155,7 +155,7 @@ function CatalogueAppContent() {
 
       let element = target instanceof Element ? target : null;
       while (element && element !== document.documentElement) {
-        if (element.matches('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"], [aria-modal="true"], .fixed.inset-0')) return false;
+        if (element.matches('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"], [aria-modal="true"], .fixed')) return false;
         const style = window.getComputedStyle(element);
         const scrollable = /(auto|scroll)/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 2;
         if (scrollable && element.scrollTop > 2) return false;
