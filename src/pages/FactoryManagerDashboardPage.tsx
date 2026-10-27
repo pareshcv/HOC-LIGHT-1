@@ -348,7 +348,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
         setHasOlderOrders(Boolean(payload.hasMore));
         setOlderOrdersCursor(payload.nextCursor || null);
-        setTotalOrderCount(Number(payload.totalMatches) || list.length);
+        setTotalOrderCount(Number(payload.totalMatches ?? list.length));
         if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
         const newCount = list.filter(o => !o.factoryDivision || o.factoryStage === 'new_order').length;
         if (hasInitializedOrdersRef.current && prevNewOrderCountRef.current !== null && newCount > prevNewOrderCountRef.current) {
@@ -390,7 +390,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       });
       setHasOlderOrders(Boolean(payload.hasMore));
       setOlderOrdersCursor(payload.nextCursor || null);
-      setTotalOrderCount(Number(payload.totalMatches) || totalOrderCount);
+      setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
     } catch (error) {
       console.warn('Unable to load older factory order history:', error);
@@ -486,7 +486,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'new', label: '1. New Orders', count: newOrders.length, colorClass: 'text-amber-600' },
     { id: 'running', label: '2. Running Orders', count: runningOrders.length, colorClass: 'text-blue-600' },
     { id: 'completed', label: '3. Completed / Cancelled', count: completedOrders.length, colorClass: 'text-emerald-600' },
-    { id: 'total', label: '4. Total Orders', count: orders.length, colorClass: 'text-slate-800' }
+    { id: 'total', label: '4. Total Orders', count: totalOrderCount, colorClass: 'text-slate-800' }
   ];
 
   const navItems: NavItem[] = [
@@ -495,7 +495,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'production_line', label: '3. Production Line', icon: Factory, badge: productionLineOrders.length },
     { id: 'skd_line', label: '4. SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
     { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: completedOrders.length },
-    { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: orders.length },
+    { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: totalOrderCount },
     { id: 'order_search', label: 'Universal Order Search', icon: Search }
   ];
 
@@ -619,7 +619,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         {/* Top Factory Operations Pipeline Navigation Bar with Live Data Sync */}
         <PipelineStageTabs
           title="Factory Operations Pipeline"
-          totalCount={orders.length}
+          totalCount={totalOrderCount}
           stages={[
             { id: 'new_orders', label: '1. New Incoming Orders', count: newOrders.length },
             { id: 'running_orders', label: '2. Running Orders', count: runningOrders.length },
