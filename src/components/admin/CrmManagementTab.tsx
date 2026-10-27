@@ -43,6 +43,7 @@ import { EnquiryReminderModal } from '../EnquiryReminderModal';
 import { sortByOldestFirst, sortByNewestFirst, getItemTimestamp } from '../../utils/pipelineDateUtils';
 import { sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../../utils/crmOrderStatusUtils';
+import { highlightNotificationTarget, NotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { FollowupReminderBanner } from '../dashboard/FollowupReminderBanner';
 import { PhotoUploadInput } from '../common/PhotoUploadInput';
 import { UserAvatar } from '../common/UserAvatar';
@@ -437,11 +438,41 @@ export const CrmManagementTab: React.FC = () => {
   };
 
   // Order Filters, Sorting, Tabs & Search State
-  const [factoryOrderTab, setFactoryOrderTab] = useState<'running' | 'completed' | 'cancelled_rejected'>('running');
+  const [factoryOrderTab, setFactoryOrderTab] = useState<'running' | 'completed' | 'cancelled_rejected'>(() => {
+    try {
+      const saved = sessionStorage.getItem('hoc_crm_factory_order_tab');
+      if (saved === 'running' || saved === 'completed' || saved === 'cancelled_rejected') return saved;
+    } catch {}
+    return 'running';
+  });
+  useEffect(() => {
+    try { sessionStorage.setItem('hoc_crm_factory_order_tab', factoryOrderTab); } catch {}
+  }, [factoryOrderTab]);
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [orderRepFilter, setOrderRepFilter] = useState('ALL');
   const [orderCustomerFilter, setOrderCustomerFilter] = useState('ALL');
   const [orderStatusFilter, setOrderStatusFilter] = useState('ALL');
+  const [pendingNotificationOrder, setPendingNotificationOrder] = useState<NotificationTarget | null>(null);
+
+  useNotificationTargetListener(['admin'], target => {
+    if (!(target.masterOrderId || target.orderId)) return;
+    setSubTab('orders');
+    setOrderSearchQuery('');
+    setOrderRepFilter('ALL');
+    setOrderCustomerFilter('ALL');
+    setOrderStatusFilter('ALL');
+    setPendingNotificationOrder(target);
+  });
+
+  useEffect(() => {
+    if (!pendingNotificationOrder) return;
+    const identifiers = [pendingNotificationOrder.orderId, pendingNotificationOrder.masterOrderId].filter(Boolean).map(String);
+    const order = orders.find(item => identifiers.includes(String(item.id)) || identifiers.includes(String(item.masterOrderId || '')));
+    if (!order) return;
+    setFactoryOrderTab(classifyFactoryOrderTab(order));
+    setPendingNotificationOrder(null);
+    highlightNotificationTarget({ ...pendingNotificationOrder, orderId: order.id, masterOrderId: undefined });
+  }, [pendingNotificationOrder, orders]);
   const [orderSortBy, setOrderSortBy] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [selectedInquiryForMatrix, setSelectedInquiryForMatrix] = useState<EnquiryRecord | null>(null);
 
@@ -2166,7 +2197,7 @@ export const CrmManagementTab: React.FC = () => {
                     const statusPresentation = getOrderStatusPresentation(ord);
 
                     return (
-                      <tr key={ord.id} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))} hover:bg-slate-100 transition-colors`}>
+                      <tr key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.id} data-master-order-id={ord.masterOrderId || undefined} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))} hover:bg-slate-100 transition-colors`}>
                         <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 font-mono font-bold text-slate-900 whitespace-nowrap">
                           <a
                             href={`#order-detail/${ord.id}`}

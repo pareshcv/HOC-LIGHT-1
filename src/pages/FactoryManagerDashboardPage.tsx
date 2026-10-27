@@ -83,8 +83,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     const category = getNotificationCategory({ ...target, role: 'FACTORY_MANAGER' });
     const tab = category === 'production_orders' ? 'production_line' : category === 'factory_running' ? 'running_orders' : category === 'dispatch' ? 'completed' : 'new_orders';
     setActiveNavTab(tab);
-    const identifier = target.masterOrderId || target.orderId;
-    if (identifier) setSearchQuery(String(identifier));
+    setSearchQuery('');
+    setSelectedMonth('ALL');
+    setDueDaysFilter('ALL');
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);

@@ -6,7 +6,7 @@ import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
-import { getAppNavigationSnapshotValue } from '../utils/appNavigationHistory';
+import { getAppNavigationSnapshotValue, isAppNavigationState, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
@@ -139,14 +139,27 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const { memberUser, logout } = useCustomerAuth();
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['order_search', 'inquiry_pi', 'order_pi', 'stock_jv', 'mounting_pcb', 'billing', 'pi_revisions', 'jv_history', 'billing_history', 'delivery_dispatch'] as const));
+  const [activeNavTab, setActiveNavTabState] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['order_search', 'inquiry_pi', 'order_pi', 'stock_jv', 'mounting_pcb', 'billing', 'pi_revisions', 'jv_history', 'billing_history', 'delivery_dispatch'] as const));
+  const setActiveNavTab = (tab: string) => {
+    setActiveNavTabState(tab);
+    replaceAppNavigationSnapshot({ hocDashboardTab: tab });
+  };
+  useEffect(() => {
+    const restoreTab = (event: PopStateEvent) => {
+      if (!isAppNavigationState(event.state) || typeof event.state.hocDashboardTab !== 'string') return;
+      const allowed = ['order_search', 'inquiry_pi', 'order_pi', 'stock_jv', 'mounting_pcb', 'billing', 'pi_revisions', 'jv_history', 'billing_history', 'delivery_dispatch'];
+      if (allowed.includes(event.state.hocDashboardTab)) setActiveNavTabState(event.state.hocDashboardTab);
+    };
+    window.addEventListener('popstate', restoreTab);
+    return () => window.removeEventListener('popstate', restoreTab);
+  }, []);
   useNotificationCategoryRead('ACCOUNTING', getNotificationCategoryForTab('ACCOUNTING', activeNavTab));
   useNotificationTargetListener(['accounting-dashboard'], target => {
     const category = getNotificationCategory({ ...target, role: 'ACCOUNTING' });
     const targetTab = category === 'inquiry_pi' ? 'inquiry_pi' : category === 'stock_jv' ? 'stock_jv' : category === 'billing' ? 'billing' : 'order_pi';
     setActiveNavTab(targetTab);
-    const identifier = target.masterOrderId || target.orderId || target.enquiryId;
-    if (identifier) setSearchQuery(String(identifier));
+    setSearchQuery('');
+    setSelectedMonth('ALL');
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);

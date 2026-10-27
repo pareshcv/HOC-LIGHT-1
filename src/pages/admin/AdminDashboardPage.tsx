@@ -80,12 +80,10 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orderFilter, setOrderFilter] = useState<'ALL' | 'PI_PENDING' | 'IN_FACTORY' | 'DISPATCHED' | 'MODIFICATION_PENDING'>('ALL');
   useNotificationTargetListener(['admin'], target => {
-    const identifier = target.masterOrderId || target.orderId;
-    if (!identifier) return;
-    setSelectedMonth('ALL');
-    setOrderFilter('ALL');
-    setOrderSearch(String(identifier));
-    highlightNotificationTarget(target);
+    if (!(target.masterOrderId || target.orderId)) return;
+    // Admin order notifications belong in the CRM Orders table, where the
+    // order is selected and highlighted without changing the search field.
+    setActiveTab('crm');
   });
 
   const loadOrders = async (isSilent = false) => {
