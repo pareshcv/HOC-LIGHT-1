@@ -90,18 +90,44 @@ export function getNotificationCategoryForTab(roleName: string, tab: string): No
 }
 
 export function highlightNotificationTarget(target: NotificationTarget): void {
-  const orderId = String(target.masterOrderId || target.orderId || '');
+  const orderIds = Array.from(new Set([target.orderId, target.masterOrderId].filter(Boolean).map(String)));
   const enquiryId = String(target.enquiryId || '');
-  if (!orderId && !enquiryId) return;
-  window.setTimeout(() => {
-    const element = orderId
-      ? document.getElementById(`order-card-${orderId}`) || document.getElementById(`order-card-${encodeURIComponent(orderId)}`) || Array.from(document.querySelectorAll('[data-order-id]')).find(item => item.getAttribute('data-order-id') === orderId)
-      : document.getElementById(`enquiry-card-${enquiryId}`) || Array.from(document.querySelectorAll('[data-enquiry-id]')).find(item => item.getAttribute('data-enquiry-id') === enquiryId);
-    if (!element) return;
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    element.classList.add('ring-4', 'ring-amber-400', 'transition-all', 'duration-500');
-    window.setTimeout(() => element.classList.remove('ring-4', 'ring-amber-400'), 4000);
-  }, 450);
+  if (orderIds.length === 0 && !enquiryId) return;
+
+  const findTargetElement = (): Element | undefined => {
+    if (orderIds.length > 0) {
+      for (const orderId of orderIds) {
+        const byId = document.getElementById(`order-card-${orderId}`)
+          || document.getElementById(`order-card-${encodeURIComponent(orderId)}`);
+        if (byId) return byId;
+        const byDataId = Array.from(document.querySelectorAll('[data-order-id]'))
+          .find(item => item.getAttribute('data-order-id') === orderId);
+        if (byDataId) return byDataId;
+        const byMasterId = Array.from(document.querySelectorAll('[data-master-order-id]'))
+          .find(item => item.getAttribute('data-master-order-id') === orderId);
+        if (byMasterId) return byMasterId;
+      }
+      return undefined;
+    }
+    return document.getElementById(`enquiry-card-${enquiryId}`)
+      || Array.from(document.querySelectorAll('[data-enquiry-id]'))
+        .find(item => item.getAttribute('data-enquiry-id') === enquiryId);
+  };
+
+  const startedAt = Date.now();
+  const tryHighlight = () => {
+    const element = findTargetElement();
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      element.classList.add('ring-4', 'ring-amber-400', 'transition-all', 'duration-500');
+      window.setTimeout(() => element.classList.remove('ring-4', 'ring-amber-400'), 4000);
+      return;
+    }
+    // Dashboard data may arrive after the tab switch. Keep looking briefly so
+    // the selected card is highlighted after its list and filters have rendered.
+    if (Date.now() - startedAt < 6000) window.setTimeout(tryHighlight, 180);
+  };
+  window.setTimeout(tryHighlight, 0);
 }
 
 export function buildNotificationUrl(target: NotificationTarget): string {
