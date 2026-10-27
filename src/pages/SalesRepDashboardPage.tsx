@@ -80,7 +80,7 @@ import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoi
 import { EnquiryReminderModal } from '../components/EnquiryReminderModal';
 import { FollowupReminderBanner } from '../components/dashboard/FollowupReminderBanner';
 import { NotificationCenter } from '../components/dashboard/NotificationCenter';
-import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
+import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, NotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationSnapshot, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { UserAvatar } from '../components/common/UserAvatar';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
@@ -385,10 +385,19 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   useNotificationCategoryRead('SALES_REPRESENTATIVE', getNotificationCategoryForTab('SALES_REPRESENTATIVE', activeTab));
   useNotificationTargetListener(['rep-dashboard', 'sales-head-dashboard'], target => {
     const category = getNotificationCategory({ ...target, role: 'SALES_REPRESENTATIVE' });
-    setActiveTab(category === 'inquiries' ? 'inquiries' : 'orders');
-    const identifier = target.masterOrderId || target.orderId || target.enquiryId;
-    if (identifier) setSearchQuery(String(identifier));
-    highlightNotificationTarget(target);
+    setSearchQuery('');
+    if (category === 'inquiries') {
+      setActiveTab('inquiries');
+      setInquiryStatusFilter('all');
+      highlightNotificationTarget(target);
+      return;
+    }
+    setActiveTab('orders');
+    setOrderSearchQuery('');
+    setOrderStatusFilter('ALL');
+    setSelectedMonth('ALL');
+    setDueDaysFilter('ALL');
+    setPendingNotificationOrder(target);
   });
   const [factoryOrderSubTab, setFactoryOrderSubTab] = useState<'running' | 'completed' | 'cancelled_rejected'>(() => getAppNavigationSnapshotValue('hocSalesOrderSubTab', 'running', ['running', 'completed', 'cancelled_rejected'] as const));
   useEffect(() => {
@@ -400,7 +409,17 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', []);
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('sales-dashboard:orders', []);
+  const [pendingNotificationOrder, setPendingNotificationOrder] = useState<NotificationTarget | null>(null);
   const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!pendingNotificationOrder) return;
+    const identifiers = [pendingNotificationOrder.orderId, pendingNotificationOrder.masterOrderId].filter(Boolean).map(String);
+    const order = orders.find(item => identifiers.includes(String(item.id)) || identifiers.includes(String(item.masterOrderId || '')));
+    if (!order) return;
+    setFactoryOrderSubTab(classifyFactoryOrderTab(order));
+    setPendingNotificationOrder(null);
+    highlightNotificationTarget({ ...pendingNotificationOrder, orderId: order.id, masterOrderId: undefined });
+  }, [pendingNotificationOrder, orders]);
   // Month-Year Filter state (defaults dynamically to current running month, auto-updating on rollover)
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
