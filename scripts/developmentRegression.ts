@@ -42,7 +42,7 @@ export const developmentTests = [
       'Contact: Amit Patel',
       'Housing: Custom Downlight — 12 PCS — ₹85',
       'Instructions: Keep separate'
-    ].join('\\n'));
+    ].join('\n'));
     assert.equal(buildFactoryOrderWhatsAppUrl({ id: 'HOC-124', items: [] }, '123'), null, 'missing valid customer phone must not create a WhatsApp URL');
   }},
   { name: 'MySQL fallback order item IDs remain stable across full database syncs', run: () => {
