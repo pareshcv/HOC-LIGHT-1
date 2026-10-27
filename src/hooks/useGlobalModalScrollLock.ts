@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { lockBodyScroll } from './useBodyScrollLock';
 
-const MODAL_OVERLAY_SELECTOR = '.fixed.inset-0, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const MODAL_OVERLAY_SELECTOR = '.fixed, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
 
 /**
  * Lock the document whenever any visible app modal is mounted. This central
@@ -19,7 +19,13 @@ export function useGlobalModalScrollLock(): void {
         const style = window.getComputedStyle(overlay);
         if (style.display === 'none' || style.visibility === 'hidden') return false;
         const rect = overlay.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0;
+        if (rect.width <= 0 || rect.height <= 0) return false;
+        if (overlay.matches('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return true;
+
+        // Full-screen shades and large fixed popup panels may not declare dialog semantics.
+        const viewportArea = Math.max(1, window.innerWidth * window.innerHeight);
+        const overlayArea = rect.width * rect.height;
+        return overlayArea >= viewportArea * 0.12 && Number.parseInt(style.zIndex, 10) >= 40;
       });
     };
 
