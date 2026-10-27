@@ -99,7 +99,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     if (identifier) setSearchQuery(String(identifier));
     highlightNotificationTarget(target);
   });
-  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('store-keeper:orders', []);
+  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
   const [loading, setLoading] = useState(false);
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);

@@ -1400,7 +1400,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
           {/* 4. Factory Pipeline */}
           <div
-            onClick={() => setActiveTab('factory_hub')}
+            onClick={() => setActiveTab('factory_production_pipeline')}
             className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-indigo-500 hover:shadow-md transition-all cursor-pointer group flex flex-col justify-between"
           >
             <div className="space-y-2">
