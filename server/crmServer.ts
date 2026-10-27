@@ -54,7 +54,8 @@ import {
   deleteOrderFromMySQL,
   searchOrderItemSuggestions,
   saveOrderItemSuggestions,
-  loadOrderListWindow
+  loadOrderListWindow,
+  backfillOrderListColumns
 } from './mysqlAdapter';
 import { normalizeOrderSuggestionType } from './orderItemSuggestionUtils';
 import { addDeletedRecordIds, filterDeletedRecords, addDeletedCustomerIds } from './customerDeletionUtils';
@@ -6599,6 +6600,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const windowMode = String(req.query.window || '').toLowerCase();
       const isWindowRequest = (windowMode === 'initial' || windowMode === 'older') && !query;
       if (isWindowRequest && statusFilter === 'ALL' && repFilter === 'ALL') {
+        await backfillOrderListColumns(db.orders || []);
         const sqlWindow = await loadOrderListWindow({
           window: windowMode as 'initial' | 'older',
           limit: Number(req.query.limit) || 50,
