@@ -119,8 +119,20 @@ export function highlightNotificationTarget(target: NotificationTarget): void {
     const element = findTargetElement();
     if (element) {
       element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      element.classList.add('ring-4', 'ring-amber-400', 'transition-all', 'duration-500');
-      window.setTimeout(() => element.classList.remove('ring-4', 'ring-amber-400'), 4000);
+      const backgroundColor = window.getComputedStyle(element).backgroundColor;
+      try {
+        // Flash the whole card/row so the target is obvious across every dashboard.
+        element.animate(
+          [
+            { backgroundColor: '#fde047' },
+            { backgroundColor }
+          ],
+          { duration: 500, iterations: 6, easing: 'ease-in-out' }
+        );
+      } catch {
+        element.classList.add('bg-amber-200');
+        window.setTimeout(() => element.classList.remove('bg-amber-200'), 3000);
+      }
       return;
     }
     // Dashboard data may arrive after the tab switch. Keep looking briefly so

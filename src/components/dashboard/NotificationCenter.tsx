@@ -74,6 +74,7 @@ export const NotificationCenter: React.FC = () => {
     hasMoved: false,
     pointerId: null,
   });
+  const suppressBellClickRef = useRef(false);
 
   // Load saved position from localStorage
   useEffect(() => {
@@ -182,10 +183,12 @@ export const NotificationCenter: React.FC = () => {
       } catch {
         // Ignore storage errors
       }
-    } else {
-      setOpen(prev => !prev);
     }
 
+    if (drag.hasMoved) {
+      suppressBellClickRef.current = true;
+      window.setTimeout(() => { suppressBellClickRef.current = false; }, 0);
+    }
     setIsDragging(false);
     draggingRef.current = { startX: 0, startY: 0, startTop: 0, hasMoved: false, pointerId: null };
   };
@@ -563,9 +566,7 @@ export const NotificationCenter: React.FC = () => {
         const data = await response.json();
         const alert = data?.alert;
         if (alert?.orderId) {
-          window.dispatchEvent(new CustomEvent('hoc-navigate-order', {
-            detail: { orderId: String(alert.orderId), targetDepartment: alert.targetDepartment, targetStage: alert.targetStage, targetDivision: alert.targetDivision }
-          }));
+          openNotificationTarget({ ...alert, role: identity?.role });
         }
       }
       await load();
@@ -823,6 +824,14 @@ export const NotificationCenter: React.FC = () => {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onClick={event => {
+            if (suppressBellClickRef.current) {
+              event.preventDefault();
+              suppressBellClickRef.current = false;
+              return;
+            }
+            setOpen(true);
+          }}
           aria-label="Open notifications"
           title="Open notifications (Hold and drag along edge)"
           className={`pointer-events-auto touch-none relative flex items-center justify-center rounded-full
