@@ -6528,6 +6528,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
         }
         return 0;
       };
+      const factoryOrderCounts = { total: filtered.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
+      for (const order of filtered) {
+        const status = String(order?.orderStatus || order?.status || '').toUpperCase();
+        const stage = String(order?.factoryStage || '').toUpperCase();
+        if (status === 'CANCELLED' || stage === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') factoryOrderCounts.cancelled++;
+        else if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') factoryOrderCounts.rejected++;
+        else if (status === 'COMPLETED' || stage === 'COMPLETED') factoryOrderCounts.completed++;
+        else factoryOrderCounts.running++;
+      }
       const statusCounts: Record<string, number> = {};
       for (const order of filtered) {
         const key = String(order?.orderStatus || order?.factoryStage || 'PENDING').toUpperCase();
@@ -6553,6 +6562,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         orders: visibleOrders,
         totalMatches: filtered.length,
         statusCounts,
+        factoryOrderCounts,
         hasMore,
         nextCursor
       });
@@ -6769,6 +6779,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
           }
           return 0;
         };
+        const factoryOrderCounts = { total: allOrders.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
+        for (const order of allOrders) {
+          const status = String(order?.orderStatus || order?.status || '').toUpperCase();
+          const stage = String(order?.factoryStage || '').toUpperCase();
+          if (status === 'CANCELLED' || stage === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') factoryOrderCounts.cancelled++;
+          else if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') factoryOrderCounts.rejected++;
+          else if (status === 'COMPLETED' || stage === 'COMPLETED') factoryOrderCounts.completed++;
+          else factoryOrderCounts.running++;
+        }
         const statusCounts: Record<string, number> = {};
         for (const order of db.orders || []) {
           const key = String(order?.orderStatus || order?.factoryStage || 'PENDING').toUpperCase();
@@ -6800,6 +6819,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         return res.json({
           totalMatches,
           statusCounts,
+          factoryOrderCounts,
           orders: visible,
           hasMore: hasOlderHistory,
           nextCursor
