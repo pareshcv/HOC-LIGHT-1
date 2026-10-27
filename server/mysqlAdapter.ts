@@ -681,7 +681,7 @@ function getOrderTerminalAt(order: any, terminalStatus: string | null): Date | n
       .filter((entry: any) => String(entry?.stage || '').toUpperCase().includes(terminalStatus))
       .map((entry: any) => entry?.timestamp || entry?.date) : []),
     ...(Array.isArray(order?.approvalHistory) ? order.approvalHistory
-      .filter((entry: any) => String(entry?.status || '').toUpperCase() === 'APPROVED' || String(entry?.status || '').toUpperCase() === 'REJECTED')
+      .filter((entry: any) => String(entry?.type || '').toUpperCase() === (terminalStatus === 'CANCELLED' ? 'CANCEL' : 'REJECT'))
       .map((entry: any) => entry?.adminDecisionAt || entry?.requestedAt) : []),
     order?.updatedAt
   ];
@@ -795,7 +795,7 @@ export async function backfillOrderListColumns(orders: any[]): Promise<void> {
   if (orderWindowBackfillPromise) return orderWindowBackfillPromise;
   orderWindowBackfillPromise = (async () => {
     const currentPool = await initMySQLPool();
-    if (!currentPool) return;
+    if (!currentPool) { orderWindowBackfillPromise = null; return; }
     const validOrders = (Array.isArray(orders) ? orders : []).filter((order: any) => order?.id);
     for (let start = 0; start < validOrders.length; start += 40) {
       const batch = validOrders.slice(start, start + 40);
@@ -860,7 +860,11 @@ export async function loadOrderListWindow(options: {
         [cutoff, limit + 1]
       );
       const recent = Array.isArray(recentTerminalRows) ? recentTerminalRows : [];
-      hasMore = recent.length > limit;
+      const [olderCountRows]: any = await currentPool.execute(
+        "SELECT COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at < ?",
+        [cutoff]
+      );
+      hasMore = recent.length > limit || Number(olderCountRows?.[0]?.row_count || 0) > 0;
       rows = [...(Array.isArray(activeRows) ? activeRows : []), ...recent.slice(0, limit)];
       rows.sort((a: any, b: any) => {
         const aTime = new Date(a.terminal_at || '').getTime() || 0;
