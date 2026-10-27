@@ -29,7 +29,7 @@ type FactoryOrderWhatsAppDetails = {
 };
 
 function normalizeWhatsAppPhone(value: unknown): string {
-  const digits = String(value ?? '').replace(/\\D/g, '');
+  const digits = String(value ?? '').replace(/\D/g, '');
   if (digits.length === 10) return `91${digits}`;
   if (digits.length === 12 && digits.startsWith('91')) return digits;
   return digits.length >= 8 && digits.length <= 15 ? digits : '';
@@ -68,7 +68,7 @@ export function buildFactoryOrderWhatsAppUrl(order: FactoryOrderWhatsAppDetails,
     'Items:',
     ...(itemLines.length ? itemLines : ['Order items are being confirmed.']),
     order.dueDate ? `Expected delivery date: ${String(order.dueDate)}` : ''
-  ].filter(Boolean).join('\\n');
+  ].filter(Boolean).join('\n');
 
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
