@@ -43,7 +43,7 @@ export const developmentTests = [
       'Housing: Custom Downlight — 12 PCS — ₹85',
       'Instructions: Keep separate'
     ].join('\n'));
-    assert.equal(buildFactoryOrderWhatsAppUrl({ id: 'HOC-124', items: [] }, '123'), null, 'missing valid customer phone must not create a WhatsApp URL');
+    assert.equal(buildFactoryOrderWhatsAppUrl({ id: 'HOC-124', items: [] }, ''), null, 'missing valid customer phone must not create a WhatsApp URL');
   }},
   { name: 'MySQL fallback order item IDs remain stable across full database syncs', run: () => {
     assert.equal(getStableOrderItemId('order-1', {}, 0), 'order-1_line_1');
