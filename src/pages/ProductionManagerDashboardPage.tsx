@@ -83,8 +83,9 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     const tab = category === 'production_material' ? 'ready_stock' : category === 'production_qc' ? 'qc_queue' : 'new_orders';
     setActiveNavTab(tab);
     setActiveStage('all');
-    const identifier = target.masterOrderId || target.orderId;
-    if (identifier) setSearchQuery(String(identifier));
+    setSearchQuery('');
+    setSelectedMonth('ALL');
+    setDueDaysFilter('ALL');
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
