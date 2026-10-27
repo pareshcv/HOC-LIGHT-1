@@ -6530,7 +6530,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       };
       const factoryOrderCounts = { total: filtered.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
       for (const order of filtered) {
-        const status = String(order?.orderStatus || order?.status || '').toUpperCase();
+        const status = String(order?.orderStatus || (order as any)?.status || '').toUpperCase();
         const stage = String(order?.factoryStage || '').toUpperCase();
         if (status === 'CANCELLED' || stage === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') factoryOrderCounts.cancelled++;
         else if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') factoryOrderCounts.rejected++;
@@ -6764,7 +6764,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         const now = Date.now();
         const cutoff = now - 48 * 60 * 60 * 1000;
         const terminal = (order: any) => {
-          const status = String(order?.orderStatus || order?.status || '').toUpperCase();
+          const status = String(order?.orderStatus || (order as any)?.status || '').toUpperCase();
           const stage = String(order?.factoryStage || '').toUpperCase();
           return status === 'COMPLETED' || status === 'CANCELLED' || status === 'REJECTED' ||
             stage === 'COMPLETED' || stage === 'CANCELLED' || stage === 'REJECTED' ||
@@ -6781,7 +6781,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         };
         const factoryOrderCounts = { total: allOrders.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
         for (const order of allOrders) {
-          const status = String(order?.orderStatus || order?.status || '').toUpperCase();
+          const status = String(order?.orderStatus || (order as any)?.status || '').toUpperCase();
           const stage = String(order?.factoryStage || '').toUpperCase();
           if (status === 'CANCELLED' || stage === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') factoryOrderCounts.cancelled++;
           else if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') factoryOrderCounts.rejected++;
