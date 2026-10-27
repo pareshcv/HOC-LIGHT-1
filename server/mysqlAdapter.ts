@@ -664,7 +664,7 @@ async function executeBulkUpsert(
 function getOrderTerminalStatus(order: any): 'COMPLETED' | 'CANCELLED' | 'REJECTED' | null {
   const status = String(order?.orderStatus || order?.status || '').trim().toUpperCase();
   const stage = String(order?.factoryStage || '').trim().toUpperCase();
-  if (status === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') return 'CANCELLED';
+  if (status === 'CANCELLED' || stage === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') return 'CANCELLED';
   if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') return 'REJECTED';
   if (status === 'COMPLETED' || stage === 'COMPLETED') return 'COMPLETED';
   return null;
