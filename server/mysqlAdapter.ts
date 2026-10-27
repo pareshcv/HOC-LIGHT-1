@@ -856,23 +856,23 @@ export async function loadOrderListWindow(options: {
         "SELECT id, data_json FROM orders WHERE archived_at IS NULL AND order_status NOT IN ('COMPLETED', 'CANCELLED', 'REJECTED') ORDER BY created_at DESC, id DESC"
       );
       const [recentTerminalRows]: any = await currentPool.execute(
-        "SELECT id, data_json, terminal_at FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at >= ? ORDER BY terminal_at DESC, id DESC LIMIT ?",
-        [cutoff, limit + 1]
+        "SELECT id, data_json, terminal_at FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at >= ? ORDER BY terminal_at DESC, id DESC",
+        [cutoff]
       );
       const recent = Array.isArray(recentTerminalRows) ? recentTerminalRows : [];
       const [olderCountRows]: any = await currentPool.execute(
         "SELECT COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at < ?",
         [cutoff]
       );
-      hasMore = recent.length > limit || Number(olderCountRows?.[0]?.row_count || 0) > 0;
-      rows = [...(Array.isArray(activeRows) ? activeRows : []), ...recent.slice(0, limit)];
+      hasMore = Number(olderCountRows?.[0]?.row_count || 0) > 0;
+      rows = [...(Array.isArray(activeRows) ? activeRows : []), ...recent];
       rows.sort((a: any, b: any) => {
         const aTime = new Date(a.terminal_at || '').getTime() || 0;
         const bTime = new Date(b.terminal_at || '').getTime() || 0;
         if (aTime !== bTime) return bTime - aTime;
         return String(b.id).localeCompare(String(a.id));
       });
-      const last = recent.slice(0, limit)[Math.min(recent.length, limit) - 1];
+      const last = recent[recent.length - 1];
       return {
         orders: rows.map((row: any) => JSON.parse(row.data_json || '{}')),
         totalMatches,
