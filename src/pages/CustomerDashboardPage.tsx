@@ -810,10 +810,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                           {/* 5-Step Visual Stepper */}
                           {(() => {
                             const stage = ord.factoryStage || 'new_order';
-                            const status = ord.orderStatus || 'pending';
+                            const status = String(ord.orderStatus || 'pending').toUpperCase();
+                            const isOrderComplete = status === 'COMPLETED' || String(stage).toUpperCase() === 'COMPLETED' ||
+                              String(ord.deliveryStatus || '').toUpperCase() === 'DELIVERED';
                             let activeStep = 0; // 0: Placed
-                            if (status === 'completed' || stage === 'completed') activeStep = 4;
-                            else if (status === 'dispatched' || stage === 'dispatch' || stage === 'parcel_packed' || stage === 'packed') activeStep = 4;
+                            if (isOrderComplete) activeStep = 4;
+                            else if (status === 'DISPATCHED' || stage === 'dispatch' || stage === 'parcel_packed' || stage === 'packed') activeStep = 4;
                             else if (stage === 'qc' || stage === 'qc_inspection' || stage === 'packing') activeStep = 3;
                             else if (stage === 'in_production' || stage === 'material_skd' || stage === 'material_requested') activeStep = 2;
                             else if (ord.piStatus === 'PI_APPROVED' || ord.piStatus === 'PI_NOT_REQUIRED' || stage === 'order_confirmed') activeStep = 1;
@@ -830,8 +832,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                               <div className="py-1">
                                 <div className="grid grid-cols-5 gap-1 relative">
                                   {stepLabels.map((st, sIdx) => {
-                                    const isDone = sIdx < activeStep;
-                                    const isCurrent = sIdx === activeStep;
+                                    const isDone = isOrderComplete || sIdx < activeStep;
+                                    const isCurrent = !isOrderComplete && sIdx === activeStep;
                                     return (
                                       <div key={sIdx} className="flex flex-col items-center text-center">
                                         <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border transition-all ${
