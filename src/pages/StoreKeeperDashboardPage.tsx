@@ -95,8 +95,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     const tab = category === 'store_issued' ? 'issued' : 'new';
     setActiveNavTab(tab);
     setActiveStage(tab);
-    const identifier = target.masterOrderId || target.orderId;
-    if (identifier) setSearchQuery(String(identifier));
+    setSearchQuery('');
+    setSelectedMonth('ALL');
+    setDueDaysFilter('ALL');
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
