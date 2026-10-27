@@ -159,6 +159,7 @@ export const CrmManagementTab: React.FC = () => {
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
+  const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>(initialCrmData.auditLogs || []);
   const [loading, setLoading] = useState(false);
 
@@ -691,6 +692,7 @@ export const CrmManagementTab: React.FC = () => {
           setHasOlderOrders(Boolean(payload.hasMore));
           setOlderOrdersCursor(payload.nextCursor || null);
           setTotalOrderCount(Number(payload.totalMatches) || data.length);
+          if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
         }
       }
       if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
@@ -722,6 +724,7 @@ export const CrmManagementTab: React.FC = () => {
       setHasOlderOrders(Boolean(payload.hasMore));
       setOlderOrdersCursor(payload.nextCursor || null);
       setTotalOrderCount(Number(payload.totalMatches) || totalOrderCount);
+      if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
     } catch (error) {
       console.warn('Unable to load older CRM order history:', error);
     } finally {
@@ -1736,7 +1739,7 @@ export const CrmManagementTab: React.FC = () => {
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'running' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {runningOrders.length}
+                {factoryOrderCounts.running || runningOrders.length}
               </span>
             </button>
 
@@ -1753,7 +1756,7 @@ export const CrmManagementTab: React.FC = () => {
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'completed' ? 'bg-emerald-400/20 text-emerald-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {completedOrders.length}
+                {factoryOrderCounts.completed || completedOrders.length}
               </span>
             </button>
 
@@ -2023,7 +2026,7 @@ export const CrmManagementTab: React.FC = () => {
             <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-100 flex-wrap gap-2">
               <div className="flex items-center gap-2 flex-wrap font-semibold">
                 <span className="font-bold text-slate-900">
-                  Showing {filteredOrders.length} of {orders.length} Total Orders
+                  Showing {filteredOrders.length} loaded of {totalOrderCount || orders.length} Total Orders
                 </span>
                 {orderRepFilter !== 'ALL' && (
                   <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-bold text-[10px]">
