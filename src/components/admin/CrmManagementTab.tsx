@@ -1,3 +1,4 @@
+import { useOrderWindowAutoLoad } from '../../hooks/useOrderWindowAutoLoad';
 import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
 import React, { useState, useEffect } from 'react';
@@ -154,6 +155,11 @@ export const CrmManagementTab: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>(initialCrmData.customers || []);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>(initialCrmData.inquiries || []);
   const [orders, setOrders] = useState<OrderRecord[]>(initialCrmData.orders || []);
+  const [hasOlderOrders, setHasOlderOrders] = useState(false);
+  const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
+  const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
+  const [totalOrderCount, setTotalOrderCount] = useState(0);
+  const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>(initialCrmData.auditLogs || []);
   const [loading, setLoading] = useState(false);
 
@@ -657,7 +663,7 @@ export const CrmManagementTab: React.FC = () => {
         fetch('/api/sales-reps?all=true').catch(() => null),
         fetch('/api/customers').catch(() => null),
         fetch('/api/crm/enquiries').catch(() => null),
-        fetch('/api/orders').catch(() => null),
+        fetch('/api/orders?window=initial').catch(() => null),
         fetch('/api/crm/audit-logs').catch(() => null),
         fetch('/api/members').catch(() => null)
       ]);
@@ -679,8 +685,15 @@ export const CrmManagementTab: React.FC = () => {
         if (data) setInquiries(data);
       }
       if (ordRes) {
-        const data = await safeJson(ordRes);
-        if (data) setOrders(data);
+        const payload = await safeJson(ordRes);
+        if (payload) {
+          const data = Array.isArray(payload) ? payload : payload.orders || [];
+          setOrders(data);
+          setHasOlderOrders(Boolean(payload.hasMore));
+          setOlderOrdersCursor(payload.nextCursor || null);
+          setTotalOrderCount(Number(payload.totalMatches) || data.length);
+          if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+        }
       }
       if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
       if (auditRes) {
@@ -693,6 +706,33 @@ export const CrmManagementTab: React.FC = () => {
       if (showSyncIndicator) setLoading(false);
     }
   };
+
+  const loadOlderOrders = async () => {
+    if (!hasOlderOrders || loadingOlderOrders) return;
+    setLoadingOlderOrders(true);
+    try {
+      const params = new URLSearchParams({ window: 'older', limit: '50' });
+      if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
+      const res = await fetch(`/api/orders?${params.toString()}`);
+      if (!res.ok) return;
+      const payload = await res.json();
+      const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
+      setOrders(current => {
+        const ids = new Set(current.map(order => order.id));
+        return [...current, ...page.filter(order => !ids.has(order.id))];
+      });
+      setHasOlderOrders(Boolean(payload.hasMore));
+      setOlderOrdersCursor(payload.nextCursor || null);
+      setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
+      if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+    } catch (error) {
+      console.warn('Unable to load older CRM order history:', error);
+    } finally {
+      setLoadingOlderOrders(false);
+    }
+  };
+
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
 
   const handleOpenAddRep = () => {
     setEditingRep(null);
@@ -1699,7 +1739,7 @@ export const CrmManagementTab: React.FC = () => {
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'running' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {runningOrders.length}
+                {factoryOrderCounts.running}
               </span>
             </button>
 
@@ -1716,7 +1756,7 @@ export const CrmManagementTab: React.FC = () => {
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'completed' ? 'bg-emerald-400/20 text-emerald-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {completedOrders.length}
+                {factoryOrderCounts.completed}
               </span>
             </button>
 
@@ -1986,7 +2026,7 @@ export const CrmManagementTab: React.FC = () => {
             <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-100 flex-wrap gap-2">
               <div className="flex items-center gap-2 flex-wrap font-semibold">
                 <span className="font-bold text-slate-900">
-                  Showing {filteredOrders.length} of {orders.length} Total Orders
+                  Showing {filteredOrders.length} loaded of {totalOrderCount || orders.length} Total Orders
                 </span>
                 {orderRepFilter !== 'ALL' && (
                   <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-bold text-[10px]">

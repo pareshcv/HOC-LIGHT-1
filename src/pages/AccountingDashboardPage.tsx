@@ -1,3 +1,4 @@
+import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import { getApprovedPi } from '../utils/accountingProvenance';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
@@ -163,6 +164,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
+  const [hasOlderOrders, setHasOlderOrders] = useState(false);
+  const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
+  const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
+  const [totalOrderCount, setTotalOrderCount] = useState(0);
+  const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [inquiryPis, setInquiryPis] = useDashboardSnapshotState<EnquiryRecord[]>('accounting:inquiry-pis', []);
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
@@ -336,9 +342,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       // 1. Fetch Orders
       let fetchedOrders: OrderRecord[] = [];
       try {
-        const ordersRes = await fetch('/api/orders');
+        const ordersRes = await fetch('/api/orders?window=initial');
         if (ordersRes.ok) {
-          const oData = await ordersRes.json();
+          const payload = await ordersRes.json();
+          const oData = Array.isArray(payload) ? payload : payload.orders || [];
+          setHasOlderOrders(Boolean(payload.hasMore));
+          setOlderOrdersCursor(payload.nextCursor || null);
+          setTotalOrderCount(Number(payload.totalMatches ?? oData.length));
+          if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
           if (Array.isArray(oData)) {
             fetchedOrders = oData;
             setOrders(oData);
@@ -388,6 +399,33 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       if (!isSilent) setLoading(false);
     }
   };
+
+  const loadOlderOrders = async () => {
+    if (!hasOlderOrders || loadingOlderOrders) return;
+    setLoadingOlderOrders(true);
+    try {
+      const params = new URLSearchParams({ window: 'older', limit: '50' });
+      if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
+      const res = await fetch(`/api/orders?${params.toString()}`);
+      if (!res.ok) return;
+      const payload = await res.json();
+      const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
+      setOrders(current => {
+        const ids = new Set(current.map(order => order.id));
+        return [...current, ...page.filter(order => !ids.has(order.id))];
+      });
+      setHasOlderOrders(Boolean(payload.hasMore));
+      setOlderOrdersCursor(payload.nextCursor || null);
+      setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
+      if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+    } catch (error) {
+      console.warn('Unable to load older accounting order history:', error);
+    } finally {
+      setLoadingOlderOrders(false);
+    }
+  };
+
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
 
   useEffect(() => {
     void loadData();

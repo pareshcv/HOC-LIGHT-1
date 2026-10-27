@@ -1,3 +1,4 @@
+import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
@@ -409,6 +410,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', []);
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('sales-dashboard:orders', []);
+  const [hasOlderOrders, setHasOlderOrders] = useState(false);
+  const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
+  const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
+  const [totalOrderCount, setTotalOrderCount] = useState(0);
+  const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [pendingNotificationOrder, setPendingNotificationOrder] = useState<NotificationTarget | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -939,7 +945,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const [custRes, inqRes, ordRes] = await Promise.all([
         fetch(`/api/customers?salesRepId=${salesRepUser.id}`).catch(() => null),
         fetch(`/api/crm/enquiries?salesRepId=${salesRepUser.id}`).catch(() => null),
-        fetch(`/api/orders?salesRepId=${salesRepUser.id}`).catch(() => null)
+        fetch(`/api/orders?salesRepId=${salesRepUser.id}&window=initial`).catch(() => null)
       ]);
 
       if (custRes) {
@@ -968,7 +974,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       }
 
       if (ordRes) {
-        const ordData: OrderRecord[] = await safeJson(ordRes);
+        const orderPayload = await safeJson(ordRes);
+        const ordData: OrderRecord[] = Array.isArray(orderPayload) ? orderPayload : orderPayload?.orders || [];
+        setHasOlderOrders(Boolean(orderPayload?.hasMore));
+        setOlderOrdersCursor(orderPayload?.nextCursor || null);
+        setTotalOrderCount(Number(orderPayload?.totalMatches ?? ordData.length));
+        if (orderPayload?.factoryOrderCounts) setFactoryOrderCounts(orderPayload.factoryOrderCounts);
         if (ordData) {
           // Detect new incoming orders
           if (hasInitializedRef.current && prevOrderCountRef.current !== null && ordData.length > prevOrderCountRef.current) {
@@ -994,6 +1005,33 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       if (isInitial) setLoading(false);
     }
   };
+
+  const loadOlderOrders = async () => {
+    if (!hasOlderOrders || loadingOlderOrders || !salesRepUser?.id) return;
+    setLoadingOlderOrders(true);
+    try {
+      const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '50' });
+      if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
+      const res = await fetch(`/api/orders?${params.toString()}`);
+      if (!res.ok) return;
+      const payload = await res.json();
+      const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
+      setOrders(current => {
+        const ids = new Set(current.map(order => order.id));
+        return [...current, ...page.filter(order => !ids.has(order.id))];
+      });
+      setHasOlderOrders(Boolean(payload.hasMore));
+      setOlderOrdersCursor(payload.nextCursor || null);
+      setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
+      if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+    } catch (error) {
+      console.warn('Unable to load older sales order history:', error);
+    } finally {
+      setLoadingOlderOrders(false);
+    }
+  };
+
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
 
   const updateInquiryStatus = async (
     inquiryId: string, 
@@ -1504,7 +1542,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     { id: 'overview', label: 'Overview & Target', icon: LayoutDashboard, badge: `${targetProgress}%` },
     { id: 'crm', label: 'Sales CRM Master', icon: Phone, badge: 'New' },
     { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
-    { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
+    { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: totalOrderCount > 0 ? totalOrderCount : undefined },
     { id: 'company_running_orders', label: 'Company Running Orders', icon: Boxes, badge: 'Stock Planning' },
     { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
     ...(isSalesHead ? [

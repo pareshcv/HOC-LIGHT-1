@@ -284,13 +284,41 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         shop_name VARCHAR(255),
         mobile VARCHAR(100),
         status VARCHAR(100),
+        order_status VARCHAR(100) NOT NULL DEFAULT 'PENDING',
+        terminal_at DATETIME NULL,
+        archived_at DATETIME NULL,
         total_amount DECIMAL(12,2) DEFAULT 0,
         total_items INT DEFAULT 0,
         data_json LONGTEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_orders_status_created (order_status, created_at, id),
+        INDEX idx_orders_terminal_at (terminal_at, id),
+        INDEX idx_orders_archived (archived_at)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+
+    // Upgrade existing installations without assuming the orders table is new.
+    for (const [column, definition] of [
+      ['order_status', "VARCHAR(100) NOT NULL DEFAULT 'PENDING'"],
+      ['terminal_at', 'DATETIME NULL'],
+      ['archived_at', 'DATETIME NULL']
+    ] as const) {
+      const [columnRows]: any = await connection.query('SHOW COLUMNS FROM orders LIKE ?', [column]);
+      if (!Array.isArray(columnRows) || columnRows.length === 0) {
+        await connection.query(`ALTER TABLE orders ADD COLUMN ${column} ${definition}`);
+      }
+    }
+    for (const [indexName, indexSql] of [
+      ['idx_orders_status_created', 'CREATE INDEX idx_orders_status_created ON orders (order_status, created_at, id)'],
+      ['idx_orders_terminal_at', 'CREATE INDEX idx_orders_terminal_at ON orders (terminal_at, id)'],
+      ['idx_orders_archived', 'CREATE INDEX idx_orders_archived ON orders (archived_at)']
+    ] as const) {
+      const [indexRows]: any = await connection.query('SHOW INDEX FROM orders WHERE Key_name = ?', [indexName]);
+      if (!Array.isArray(indexRows) || indexRows.length === 0) {
+        await connection.query(indexSql);
+      }
+    }
 
     await connection.query(`
       CREATE TABLE IF NOT EXISTS order_items (
@@ -633,6 +661,37 @@ async function executeBulkUpsert(
   }
 }
 
+function getOrderTerminalStatus(order: any): 'COMPLETED' | 'CANCELLED' | 'REJECTED' | null {
+  const status = String(order?.orderStatus || order?.status || '').trim().toUpperCase();
+  const stage = String(order?.factoryStage || '').trim().toUpperCase();
+  if (status === 'CANCELLED' || stage === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') return 'CANCELLED';
+  if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') return 'REJECTED';
+  if (status === 'COMPLETED' || stage === 'COMPLETED') return 'COMPLETED';
+  return null;
+}
+
+function getOrderTerminalAt(order: any, terminalStatus: string | null): Date | null {
+  if (!terminalStatus) return null;
+  const candidates = [
+    order?.terminalAt,
+    terminalStatus === 'COMPLETED' ? order?.completedAt : undefined,
+    terminalStatus === 'CANCELLED' ? order?.cancelledAt || order?.cancellationAt : undefined,
+    terminalStatus === 'REJECTED' ? order?.rejectedAt : undefined,
+    ...(Array.isArray(order?.orderAuditTrail) ? order.orderAuditTrail
+      .filter((entry: any) => String(entry?.stage || '').toUpperCase().includes(terminalStatus))
+      .map((entry: any) => entry?.timestamp || entry?.date) : []),
+    ...(Array.isArray(order?.approvalHistory) ? order.approvalHistory
+      .filter((entry: any) => String(entry?.type || '').toUpperCase() === (terminalStatus === 'CANCELLED' ? 'CANCEL' : 'REJECT'))
+      .map((entry: any) => entry?.adminDecisionAt || entry?.requestedAt) : []),
+    order?.updatedAt
+  ];
+  for (const candidate of candidates) {
+    const date = candidate ? new Date(candidate) : null;
+    if (date && Number.isFinite(date.getTime())) return date;
+  }
+  return null;
+}
+
 async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
   try {
     if (Array.isArray(db.products)) {
@@ -659,9 +718,13 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
       const orderItemRows: any[][] = [];
       for (const order of db.orders) {
         if (!order?.id) continue;
+        const terminalStatus = getOrderTerminalStatus(order);
+        const terminalAt = getOrderTerminalAt(order, terminalStatus);
+        const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
         orderRows.push([
           String(order.id), order.customerId || '', order.shopName || '', order.mobile || '',
-          order.status || 'PENDING', Number(order.totalAmount || 0),
+          orderStatus, orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null,
+          Number(order.totalAmount || 0),
           Number(order.totalItems || (order.items ? order.items.length : 0)), JSON.stringify(order)
         ]);
         if (Array.isArray(order.items)) {
@@ -676,8 +739,8 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
         }
       }
       await executeBulkUpsert(currentPool, 'orders',
-        ['id', 'customer_id', 'shop_name', 'mobile', 'status', 'total_amount', 'total_items', 'data_json'],
-        orderRows, ['customer_id', 'shop_name', 'mobile', 'status', 'total_amount', 'total_items', 'data_json']);
+        ['id', 'customer_id', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json'],
+        orderRows, ['customer_id', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json']);
       await executeBulkUpsert(currentPool, 'order_items',
         ['id', 'order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json'],
         orderItemRows, ['order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json']);
@@ -722,6 +785,150 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
     }
   } catch (err) {
     console.error('[Hostinger MySQL] Error synchronizing relational tables:', err);
+  }
+}
+
+let orderWindowBackfillPromise: Promise<void> | null = null;
+
+/** One-time indexed-column backfill for existing JSON snapshot orders. */
+export async function backfillOrderListColumns(orders: any[]): Promise<void> {
+  if (orderWindowBackfillPromise) return orderWindowBackfillPromise;
+  orderWindowBackfillPromise = (async () => {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) { orderWindowBackfillPromise = null; return; }
+    const validOrders = (Array.isArray(orders) ? orders : []).filter((order: any) => order?.id);
+    for (let start = 0; start < validOrders.length; start += 40) {
+      const batch = validOrders.slice(start, start + 40);
+      await Promise.all(batch.map(async (order: any) => {
+        const terminalStatus = getOrderTerminalStatus(order);
+        const terminalAt = getOrderTerminalAt(order, terminalStatus);
+        const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
+        await currentPool.execute(
+          'UPDATE orders SET order_status = ?, terminal_at = ?, archived_at = ? WHERE id = ?',
+          [orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null, String(order.id)]
+        );
+      }));
+    }
+  })().catch(error => {
+    orderWindowBackfillPromise = null;
+    console.error('[Hostinger MySQL] Failed backfilling order list indexes:', error);
+  });
+  return orderWindowBackfillPromise;
+}
+
+export interface OrderListWindowResult {
+  orders: any[];
+  totalMatches: number;
+  statusCounts: Record<string, number>;
+  factoryOrderCounts: { total: number; running: number; completed: number; cancelled: number; rejected: number };
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+/** Load a small terminal-history window directly from the indexed relational table. */
+export async function loadOrderListWindow(options: {
+  window: 'initial' | 'older';
+  limit?: number;
+  cursor?: string | null;
+  now?: Date;
+}): Promise<OrderListWindowResult | null> {
+  const currentPool = await initMySQLPool();
+  if (!currentPool) return null;
+  const limit = Math.max(1, Math.min(100, Math.floor(options.limit || 50)));
+  const cutoff = new Date((options.now || new Date()).getTime() - 48 * 60 * 60 * 1000);
+
+  try {
+    const [summaryRows]: any = await currentPool.execute(
+      'SELECT order_status, COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL GROUP BY order_status'
+    );
+    const statusCounts: Record<string, number> = {};
+    let totalMatches = 0;
+    for (const row of Array.isArray(summaryRows) ? summaryRows : []) {
+      const status = String(row.order_status || 'PENDING').toUpperCase();
+      const count = Number(row.row_count) || 0;
+      statusCounts[status] = count;
+      totalMatches += count;
+    }
+
+    const factoryOrderCounts = {
+      total: totalMatches,
+      completed: statusCounts.COMPLETED || 0,
+      cancelled: statusCounts.CANCELLED || 0,
+      rejected: statusCounts.REJECTED || 0,
+      running: 0
+    };
+    factoryOrderCounts.running = Math.max(0, factoryOrderCounts.total - factoryOrderCounts.completed - factoryOrderCounts.cancelled - factoryOrderCounts.rejected);
+
+    let rows: any[] = [];
+    let hasMore = false;
+    if (options.window === 'initial') {
+      const [activeRows]: any = await currentPool.execute(
+        "SELECT id, data_json, created_at FROM orders WHERE archived_at IS NULL AND order_status NOT IN ('COMPLETED', 'CANCELLED', 'REJECTED') ORDER BY created_at DESC, id DESC"
+      );
+      const [recentTerminalRows]: any = await currentPool.execute(
+        "SELECT id, data_json, terminal_at, created_at FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at >= ? ORDER BY terminal_at DESC, id DESC",
+        [cutoff]
+      );
+      const recent = Array.isArray(recentTerminalRows) ? recentTerminalRows : [];
+      const [olderCountRows]: any = await currentPool.execute(
+        "SELECT COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at < ?",
+        [cutoff]
+      );
+      hasMore = Number(olderCountRows?.[0]?.row_count || 0) > 0;
+      rows = [...(Array.isArray(activeRows) ? activeRows : []), ...recent];
+      rows.sort((a: any, b: any) => {
+        const aTime = new Date(a.terminal_at || a.created_at || '').getTime() || 0;
+        const bTime = new Date(b.terminal_at || b.created_at || '').getTime() || 0;
+        if (aTime !== bTime) return bTime - aTime;
+        return String(b.id).localeCompare(String(a.id));
+      });
+      const last = recent[recent.length - 1];
+      return {
+        orders: rows.map((row: any) => JSON.parse(row.data_json || '{}')),
+        totalMatches,
+        statusCounts,
+        factoryOrderCounts,
+        hasMore,
+        nextCursor: last?.terminal_at ? encodeURIComponent(JSON.stringify({ at: new Date(last.terminal_at).toISOString(), id: last.id })) : null
+      };
+    }
+
+    let cursorAt: Date | null = null;
+    let cursorId = '';
+    if (options.cursor) {
+      try {
+        const cursor = JSON.parse(decodeURIComponent(options.cursor));
+        const parsed = new Date(cursor.at);
+        if (cursor.id && Number.isFinite(parsed.getTime())) {
+          cursorAt = parsed;
+          cursorId = String(cursor.id);
+        }
+      } catch {}
+    }
+    const [terminalRows]: any = cursorAt
+      ? await currentPool.execute(
+          "SELECT id, data_json, terminal_at FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at < ? AND (terminal_at < ? OR (terminal_at = ? AND id < ?)) ORDER BY terminal_at DESC, id DESC LIMIT ?",
+          [cutoff, cursorAt, cursorAt, cursorId, limit + 1]
+        )
+      : await currentPool.execute(
+          "SELECT id, data_json, terminal_at FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at < ? ORDER BY terminal_at DESC, id DESC LIMIT ?",
+          [cutoff, limit + 1]
+        );
+    rows = Array.isArray(terminalRows) ? terminalRows : [];
+    hasMore = rows.length > limit;
+    const pageRows = rows.slice(0, limit);
+    const last = pageRows[pageRows.length - 1];
+    return {
+      orders: pageRows.map((row: any) => JSON.parse(row.data_json || '{}')),
+      totalMatches,
+      statusCounts,
+      factoryOrderCounts,
+      hasMore,
+      nextCursor: hasMore && last?.terminal_at ? encodeURIComponent(JSON.stringify({ at: new Date(last.terminal_at).toISOString(), id: last.id })) : null
+    };
+  } catch (error) {
+    console.error('[Hostinger MySQL] Failed loading paginated order window:', error);
+    return null;
   }
 }
 
