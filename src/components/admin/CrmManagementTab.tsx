@@ -1,4 +1,4 @@
-import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
+import { useOrderWindowAutoLoad } from '../../hooks/useOrderWindowAutoLoad';
 import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
 import React, { useState, useEffect } from 'react';
