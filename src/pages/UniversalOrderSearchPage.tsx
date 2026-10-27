@@ -95,7 +95,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   // Search/filter requests intentionally query the full history so older records remain discoverable.
   const fetchAllOrders = async (isSilent = false) => {
     if (!isSilent) setLoading(true);
-    const isDefaultWindow = !searchQuery.trim() && repFilter === 'ALL';
+    const isDefaultWindow = !searchQuery.trim();
     const params = new URLSearchParams({ status: statusFilter });
     if (repFilter !== 'ALL') params.set('rep', repFilter);
     if (searchQuery.trim()) params.set('q', searchQuery.trim());
