@@ -348,7 +348,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           const oData = Array.isArray(payload) ? payload : payload.orders || [];
           setHasOlderOrders(Boolean(payload.hasMore));
           setOlderOrdersCursor(payload.nextCursor || null);
-          setTotalOrderCount(Number(payload.totalMatches) || oData.length);
+          setTotalOrderCount(Number(payload.totalMatches ?? oData.length));
           if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
           if (Array.isArray(oData)) {
             fetchedOrders = oData;
@@ -416,7 +416,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       });
       setHasOlderOrders(Boolean(payload.hasMore));
       setOlderOrdersCursor(payload.nextCursor || null);
-      setTotalOrderCount(Number(payload.totalMatches) || totalOrderCount);
+      setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
     } catch (error) {
       console.warn('Unable to load older accounting order history:', error);
