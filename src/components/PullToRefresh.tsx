@@ -77,7 +77,11 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       }
     };
 
-    const onTouchEnd = () => {
+    const onTouchEnd = (event: TouchEvent) => {
+      if (event.changedTouches.length !== 1) {
+        resetPull();
+        return;
+      }
       const distance = pullDistanceRef.current;
       const shouldRefresh = pullClaimedRef.current && distance >= REFRESH_THRESHOLD &&
         Date.now() - lastRefreshAtRef.current >= 2500;
