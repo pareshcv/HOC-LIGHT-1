@@ -459,8 +459,8 @@ export const developmentTests = [
         request('a', '/crm/direct-factory-order', 'POST', directFactoryPayload),
         request('a', '/crm/direct-factory-order', 'POST', directFactoryPayload)
       ]);
-      assert.equal(firstCreateResponse.status, 200);
-      assert.equal(retryCreateResponse.status, 200);
+      assert.equal(firstCreateResponse.status, 201, 'first request creates the order');
+      assert.equal(retryCreateResponse.status, 200, 'idempotent retry returns the existing order');
       const firstCreatedOrder: any = await firstCreateResponse.json();
       const retriedCreatedOrder: any = await retryCreateResponse.json();
       assert.equal(firstCreatedOrder.order.id, retriedCreatedOrder.order.id, 'same submission key returns the original order');
