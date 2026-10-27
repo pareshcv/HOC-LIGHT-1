@@ -297,7 +297,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
         setHasOlderOrders(Boolean(payload.hasMore));
         setOlderOrdersCursor(payload.nextCursor || null);
-        setTotalOrderCount(Number(payload.totalMatches) || list.length);
+        setTotalOrderCount(Number(payload.totalMatches ?? list.length));
         if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
         const incomingCount = list.filter(o => o.factoryDivision === 'PRODUCTION_LINE' && o.factoryStage === 'order_confirmed').length;
         if (hasInitializedRef.current && prevIncomingCountRef.current !== null && incomingCount > prevIncomingCountRef.current) {
@@ -341,7 +341,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       });
       setHasOlderOrders(Boolean(payload.hasMore));
       setOlderOrdersCursor(payload.nextCursor || null);
-      setTotalOrderCount(Number(payload.totalMatches) || totalOrderCount);
+      setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
     } catch (error) {
       console.warn('Unable to load older factory order history:', error);
