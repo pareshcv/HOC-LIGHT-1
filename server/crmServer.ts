@@ -6709,9 +6709,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
         const totalMatches = allOrders.length;
         const pageSize = Math.max(1, Math.min(100, Number(req.query.limit) || 50));
         const page = windowMode === 'older' ? selected.slice(cursorIndex, cursorIndex + pageSize) : selected;
-        const nextCursor = windowMode === 'older' && cursorIndex + pageSize < selected.length
+        const hasOlderHistory = windowMode === 'initial'
+          ? allOrders.some((order: any) => terminal(order) && terminalAt(order) > 0 && terminalAt(order) < cutoff)
+          : cursorIndex + pageSize < selected.length;
+        const nextCursor = windowMode === 'older' && hasOlderHistory
           ? String(cursorIndex + pageSize)
-          : windowMode === 'initial' && selected.length > 0 ? '0' : null;
+          : windowMode === 'initial' && hasOlderHistory ? '0' : null;
         const visible = canViewFinancialDetails
           ? page
           : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
@@ -6721,7 +6724,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           totalMatches,
           statusCounts,
           orders: visible,
-          hasMore: windowMode === 'initial' || cursorIndex + pageSize < selected.length,
+          hasMore: hasOlderHistory,
           nextCursor
         });
       }
