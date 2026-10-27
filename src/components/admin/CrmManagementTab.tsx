@@ -657,7 +657,7 @@ export const CrmManagementTab: React.FC = () => {
         fetch('/api/sales-reps?all=true').catch(() => null),
         fetch('/api/customers').catch(() => null),
         fetch('/api/crm/enquiries').catch(() => null),
-        fetch('/api/orders').catch(() => null),
+        fetch('/api/orders?window=initial').catch(() => null),
         fetch('/api/crm/audit-logs').catch(() => null),
         fetch('/api/members').catch(() => null)
       ]);
