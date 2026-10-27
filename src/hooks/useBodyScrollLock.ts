@@ -12,7 +12,7 @@ let savedStyles: {
   scrollY: number;
 } | null = null;
 
-function acquireBodyScrollLock() {
+export function lockBodyScroll() {
   if (activeLocks === 0) {
     const html = document.documentElement;
     const body = document.body;
@@ -64,6 +64,6 @@ function acquireBodyScrollLock() {
 export function useBodyScrollLock(active: boolean) {
   useEffect(() => {
     if (!active) return;
-    return acquireBodyScrollLock();
+    return lockBodyScroll();
   }, [active]);
 }

@@ -15,6 +15,7 @@ import { ProductGalleryModal } from './components/ProductGalleryModal';
 import { WishlistDrawer } from './components/WishlistDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { LOGIN_SUCCESS_MESSAGE } from './utils/authMessages';
+import { useGlobalModalScrollLock } from './hooks/useGlobalModalScrollLock';
 
 // Public & Catalogue Pages
 import { HomePage } from './pages/HomePage';
@@ -105,6 +106,7 @@ function getInitialViewFromHash(): string {
 }
 
 function CatalogueAppContent() {
+  useGlobalModalScrollLock();
   const { 
     products, 
     settings, 
@@ -153,7 +155,7 @@ function CatalogueAppContent() {
 
       let element = target instanceof Element ? target : null;
       while (element && element !== document.documentElement) {
-        if (element.matches('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return false;
+        if (element.matches('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"], [aria-modal="true"], .fixed')) return false;
         const style = window.getComputedStyle(element);
         const scrollable = /(auto|scroll)/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 2;
         if (scrollable && element.scrollTop > 2) return false;
