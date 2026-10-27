@@ -4940,6 +4940,24 @@ identifier, password } = req.body;
       }
     }
 
+    const clientSubmissionId = String(req.body?.clientSubmissionId || '').trim();
+    const submissionOwnerId = String(
+      authSession?.userId || authSession?.id || authSession?.identifier || authSession?.memberId ||
+      authSession?.mobile || `anonymous:${getClientIp(req)}`
+    ).trim().toLowerCase();
+    if (clientSubmissionId) {
+      const existingOrder = (db.orders || []).find((order: any) =>
+        order.clientSubmissionId === clientSubmissionId &&
+        order.clientSubmissionOwnerId === submissionOwnerId
+      );
+      if (existingOrder) {
+        // Re-confirm persistence on a retry: the original response may have been
+        // lost after local state was updated but before MySQL acknowledged it.
+        saveDatabase(db);
+        return res.json({ success: true, order: existingOrder, idempotentReplay: true });
+      }
+    }
+
     const {
       customerId,
       customerName,
@@ -4970,7 +4988,8 @@ identifier, password } = req.body;
     const orderId = generateEnterpriseOrderId(db, now);
 
     let orderItems = Array.isArray(items) && items.length > 0 ? items : [];
-    orderItems = orderItems.map((it: any) => ({
+    orderItems = orderItems.map((it: any, itemIndex: number) => ({
+      id: String(it.id || `${orderId}_line_${itemIndex + 1}`),
       productName: String(it.productName || it.description || 'Custom LED Fitting').trim(),
       modelNumber: String(it.modelNumber || 'HOC-CUSTOM').trim(),
       variant: String(it.variant || it.itemType || 'Finished').trim(),
@@ -5064,6 +5083,9 @@ identifier, password } = req.body;
       { isPiRequired, piInstructions, factoryInstructions, readyQty, prodQty, totalQty, client: finalShopName }
     );
 
+    if (clientSubmissionId) {
+      Object.assign(newOrder as any, { clientSubmissionId, clientSubmissionOwnerId: submissionOwnerId });
+    }
     if (!db.orders) db.orders = [];
     db.orders.unshift(newOrder);
 
