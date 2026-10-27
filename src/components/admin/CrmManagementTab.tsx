@@ -723,7 +723,7 @@ export const CrmManagementTab: React.FC = () => {
       });
       setHasOlderOrders(Boolean(payload.hasMore));
       setOlderOrdersCursor(payload.nextCursor || null);
-      setTotalOrderCount(Number(payload.totalMatches) || totalOrderCount);
+      setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
     } catch (error) {
       console.warn('Unable to load older CRM order history:', error);
@@ -1739,7 +1739,7 @@ export const CrmManagementTab: React.FC = () => {
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'running' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {factoryOrderCounts.running || runningOrders.length}
+                {factoryOrderCounts.running}
               </span>
             </button>
 
@@ -1756,7 +1756,7 @@ export const CrmManagementTab: React.FC = () => {
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
                 factoryOrderTab === 'completed' ? 'bg-emerald-400/20 text-emerald-300' : 'bg-slate-100 text-slate-700'
               }`}>
-                {factoryOrderCounts.completed || completedOrders.length}
+                {factoryOrderCounts.completed}
               </span>
             </button>
 
