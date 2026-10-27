@@ -1,3 +1,4 @@
+import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
 import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
 import React, { useState, useEffect } from 'react';
@@ -154,6 +155,10 @@ export const CrmManagementTab: React.FC = () => {
   const [customers, setCustomers] = useState<Customer[]>(initialCrmData.customers || []);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>(initialCrmData.inquiries || []);
   const [orders, setOrders] = useState<OrderRecord[]>(initialCrmData.orders || []);
+  const [hasOlderOrders, setHasOlderOrders] = useState(false);
+  const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
+  const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
+  const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>(initialCrmData.auditLogs || []);
   const [loading, setLoading] = useState(false);
 
@@ -679,8 +684,14 @@ export const CrmManagementTab: React.FC = () => {
         if (data) setInquiries(data);
       }
       if (ordRes) {
-        const data = await safeJson(ordRes);
-        if (data) setOrders(data);
+        const payload = await safeJson(ordRes);
+        if (payload) {
+          const data = Array.isArray(payload) ? payload : payload.orders || [];
+          setOrders(data);
+          setHasOlderOrders(Boolean(payload.hasMore));
+          setOlderOrdersCursor(payload.nextCursor || null);
+          setTotalOrderCount(Number(payload.totalMatches) || data.length);
+        }
       }
       if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
       if (auditRes) {
@@ -693,6 +704,32 @@ export const CrmManagementTab: React.FC = () => {
       if (showSyncIndicator) setLoading(false);
     }
   };
+
+  const loadOlderOrders = async () => {
+    if (!hasOlderOrders || loadingOlderOrders) return;
+    setLoadingOlderOrders(true);
+    try {
+      const params = new URLSearchParams({ window: 'older', limit: '50' });
+      if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
+      const res = await fetch(`/api/orders?${params.toString()}`);
+      if (!res.ok) return;
+      const payload = await res.json();
+      const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
+      setOrders(current => {
+        const ids = new Set(current.map(order => order.id));
+        return [...current, ...page.filter(order => !ids.has(order.id))];
+      });
+      setHasOlderOrders(Boolean(payload.hasMore));
+      setOlderOrdersCursor(payload.nextCursor || null);
+      setTotalOrderCount(Number(payload.totalMatches) || totalOrderCount);
+    } catch (error) {
+      console.warn('Unable to load older CRM order history:', error);
+    } finally {
+      setLoadingOlderOrders(false);
+    }
+  };
+
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
 
   const handleOpenAddRep = () => {
     setEditingRep(null);
