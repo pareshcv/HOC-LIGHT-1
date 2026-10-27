@@ -56,6 +56,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const [hasOlderOrders, setHasOlderOrders] = useState<boolean>(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [totalOrderCount, setTotalOrderCount] = useState<number>(0);
+  const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const olderOrdersSentinelRef = useRef<HTMLDivElement | null>(null);
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
@@ -106,6 +107,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
         const data = await res.json();
         setOrders(data.orders || []);
         setTotalOrderCount(Number(data.totalMatches) || 0);
+        if (data.factoryOrderCounts) setFactoryOrderCounts(data.factoryOrderCounts);
         setHasOlderOrders(Boolean(data.hasMore));
         setOlderOrdersCursor(data.nextCursor || null);
       } else {
@@ -141,6 +143,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
         return [...current, ...newOrders.filter((order: OrderRecord) => !ids.has(order.id))];
       });
       setTotalOrderCount(Number(data.totalMatches) || totalOrderCount);
+      if (data.factoryOrderCounts) setFactoryOrderCounts(data.factoryOrderCounts);
       setOlderOrdersCursor(data.nextCursor || null);
       setHasOlderOrders(Boolean(data.hasMore));
     } catch (err) {
