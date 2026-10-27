@@ -142,7 +142,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
         const ids = new Set(current.map(order => order.id));
         return [...current, ...newOrders.filter((order: OrderRecord) => !ids.has(order.id))];
       });
-      setTotalOrderCount(Number(data.totalMatches) || totalOrderCount);
+      setTotalOrderCount(Number(data.totalMatches ?? totalOrderCount));
       if (data.factoryOrderCounts) setFactoryOrderCounts(data.factoryOrderCounts);
       setOlderOrdersCursor(data.nextCursor || null);
       setHasOlderOrders(Boolean(data.hasMore));
@@ -451,7 +451,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               )}
 
               <span className="text-xs font-black text-slate-900 bg-amber-100/80 px-2.5 py-1 rounded-lg border border-amber-300">
-                {filteredOrders.length} loaded · {totalOrderCount || filteredOrders.length} total
+                {filteredOrders.length} loaded · {totalOrderCount} total
               </span>
             </div>
 
