@@ -21,8 +21,29 @@ import { appendInstructionHistory, formatInstructionByline, getInstructionAuthor
 import { canGoBackFromAppState, createAppNavigationState } from '../src/utils/appNavigationHistory';
 import { createCrmReportPdf } from '../server/crmReportPdf';
 import { getStableOrderItemId } from '../server/persistenceUtils';
+import { buildFactoryOrderWhatsAppUrl } from '../src/utils/factoryOrderWhatsApp';
 
 export const developmentTests = [
+  { name: 'Factory order WhatsApp link targets the customer and includes order details', run: () => {
+    const url = buildFactoryOrderWhatsAppUrl({
+      id: 'HOC-123',
+      customerName: 'Amit Patel',
+      customerShopName: 'Amit Electricals',
+      customerCity: 'Surat',
+      date: '27 Oct 2026',
+      items: [{ productName: 'Custom Downlight', supplyType: 'Housing', quantity: 12, unit: 'PCS', quotedPrice: '85' }]
+    }, '+91 98765 43210');
+    assert(url);
+    const parsed = new URL(url);
+    assert.equal(parsed.hostname, 'wa.me');
+    assert.equal(parsed.pathname, '/919876543210');
+    const message = parsed.searchParams.get('text') || '';
+    assert(message.includes('Order ID: #HOC-123'));
+    assert(message.includes('Amit Electricals'));
+    assert(message.includes('Custom Downlight (Housing) — 12 PCS'));
+    assert(message.includes('₹85'));
+    assert.equal(buildFactoryOrderWhatsAppUrl({ id: 'HOC-124', items: [] }, '123'), null, 'invalid customer phone must not create a WhatsApp URL');
+  }},
   { name: 'MySQL fallback order item IDs remain stable across full database syncs', run: () => {
     assert.equal(getStableOrderItemId('order-1', {}, 0), 'order-1_line_1');
     assert.equal(getStableOrderItemId('order-1', {}, 0), getStableOrderItemId('order-1', {}, 0));
