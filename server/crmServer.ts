@@ -6597,8 +6597,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       // Universal Order Search is a read-only cross-department lookup. Every authorized staff member sees all factory orders;
       // write APIs and the dedicated CRM dashboards continue to enforce their existing role and ownership scopes.
       const windowMode = String(req.query.window || '').toLowerCase();
-      const isWindowRequest = (windowMode === 'initial' || windowMode === 'older') && !query && statusFilter === 'ALL' && repFilter === 'ALL';
-      if (isWindowRequest) {
+      const isWindowRequest = (windowMode === 'initial' || windowMode === 'older') && !query && repFilter === 'ALL';
+      if (isWindowRequest && statusFilter === 'ALL') {
         const sqlWindow = await loadOrderListWindow({
           window: windowMode as 'initial' | 'older',
           limit: Number(req.query.limit) || 50,
