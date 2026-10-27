@@ -682,7 +682,8 @@ function getOrderTerminalAt(order: any, terminalStatus: string | null): Date | n
       .map((entry: any) => entry?.timestamp || entry?.date) : []),
     ...(Array.isArray(order?.approvalHistory) ? order.approvalHistory
       .filter((entry: any) => String(entry?.status || '').toUpperCase() === 'APPROVED' || String(entry?.status || '').toUpperCase() === 'REJECTED')
-      .map((entry: any) => entry?.adminDecisionAt || entry?.requestedAt) : [])
+      .map((entry: any) => entry?.adminDecisionAt || entry?.requestedAt) : []),
+    order?.updatedAt
   ];
   for (const candidate of candidates) {
     const date = candidate ? new Date(candidate) : null;
@@ -785,6 +786,34 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
   } catch (err) {
     console.error('[Hostinger MySQL] Error synchronizing relational tables:', err);
   }
+}
+
+let orderWindowBackfillPromise: Promise<void> | null = null;
+
+/** One-time indexed-column backfill for existing JSON snapshot orders. */
+export async function backfillOrderListColumns(orders: any[]): Promise<void> {
+  if (orderWindowBackfillPromise) return orderWindowBackfillPromise;
+  orderWindowBackfillPromise = (async () => {
+    const currentPool = await initMySQLPool();
+    if (!currentPool) return;
+    const validOrders = (Array.isArray(orders) ? orders : []).filter((order: any) => order?.id);
+    for (let start = 0; start < validOrders.length; start += 40) {
+      const batch = validOrders.slice(start, start + 40);
+      await Promise.all(batch.map(async (order: any) => {
+        const terminalStatus = getOrderTerminalStatus(order);
+        const terminalAt = getOrderTerminalAt(order, terminalStatus);
+        const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
+        await currentPool.execute(
+          'UPDATE orders SET order_status = ?, terminal_at = ?, archived_at = ? WHERE id = ?',
+          [orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null, String(order.id)]
+        );
+      }));
+    }
+  })().catch(error => {
+    orderWindowBackfillPromise = null;
+    console.error('[Hostinger MySQL] Failed backfilling order list indexes:', error);
+  });
+  return orderWindowBackfillPromise;
 }
 
 export interface OrderListWindowResult {
