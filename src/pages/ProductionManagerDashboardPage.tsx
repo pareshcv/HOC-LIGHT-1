@@ -94,6 +94,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
+  const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
@@ -297,6 +298,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         setHasOlderOrders(Boolean(payload.hasMore));
         setOlderOrdersCursor(payload.nextCursor || null);
         setTotalOrderCount(Number(payload.totalMatches) || list.length);
+        if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
         const incomingCount = list.filter(o => o.factoryDivision === 'PRODUCTION_LINE' && o.factoryStage === 'order_confirmed').length;
         if (hasInitializedRef.current && prevIncomingCountRef.current !== null && incomingCount > prevIncomingCountRef.current) {
           playIncomingChime();
@@ -340,6 +342,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       setHasOlderOrders(Boolean(payload.hasMore));
       setOlderOrdersCursor(payload.nextCursor || null);
       setTotalOrderCount(Number(payload.totalMatches) || totalOrderCount);
+      if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
     } catch (error) {
       console.warn('Unable to load older factory order history:', error);
     } finally {
