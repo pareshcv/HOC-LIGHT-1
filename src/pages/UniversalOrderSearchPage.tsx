@@ -95,7 +95,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   // Search/filter requests intentionally query the full history so older records remain discoverable.
   const fetchAllOrders = async (isSilent = false) => {
     if (!isSilent) setLoading(true);
-    const isDefaultWindow = !searchQuery.trim() && statusFilter === 'ALL' && repFilter === 'ALL';
+    const isDefaultWindow = !searchQuery.trim() && repFilter === 'ALL';
     const params = new URLSearchParams({ status: statusFilter });
     if (repFilter !== 'ALL') params.set('rep', repFilter);
     if (searchQuery.trim()) params.set('q', searchQuery.trim());
@@ -129,7 +129,8 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
     if (loadingOlder || !hasOlderOrders) return;
     setLoadingOlder(true);
     try {
-      const params = new URLSearchParams({ status: 'ALL', window: 'older', limit: '50' });
+      const params = new URLSearchParams({ status: statusFilter, window: 'older', limit: '50' });
+      if (repFilter !== 'ALL') params.set('rep', repFilter);
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders/universal-search?${params.toString()}`);
       if (!res.ok) return;
@@ -174,10 +175,14 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   };
 
   useEffect(() => {
-    void fetchAllOrders();
     void fetchSalesReps();
     return onAppDataRefresh(() => { void fetchAllOrders(true); });
   }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void fetchAllOrders(); }, searchQuery.trim() ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, statusFilter, repFilter]);
 
   const handleCopy = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -633,7 +638,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                 </div>
               );
             })}
-            {hasOlderOrders && !searchQuery.trim() && statusFilter === 'ALL' && repFilter === 'ALL' && (
+            {hasOlderOrders && !searchQuery.trim() && (
               <div ref={olderOrdersSentinelRef} className="py-4 text-center text-xs font-semibold text-slate-500">
                 {loadingOlder ? 'Loading older completed orders…' : 'Scroll to load older completed orders'}
               </div>
