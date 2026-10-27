@@ -471,7 +471,7 @@ export const developmentTests = [
         ...directFactoryPayload,
         clientSubmissionId: 'regression-direct-order-submit-002'
       });
-      assert.equal(intentionalSecondOrderResponse.status, 200);
+      assert.equal(intentionalSecondOrderResponse.status, 201, 'a different submission key creates a new order');
       assert.equal(db.orders.length, orderCountBeforeIdempotencyCheck + 2, 'a new submission key can create a deliberate second order');
     } finally {
       tokens.forEach(token => activeSessions.delete(token));
