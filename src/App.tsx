@@ -196,7 +196,9 @@ function CatalogueAppContent() {
       }
       pullClaimed = false;
       lastRefreshAt = Date.now();
-      window.dispatchEvent(new CustomEvent('hoc-manual-app-refresh', { detail: { source: 'pull-to-refresh' } }));
+      // Reload the current document URL. The hash route and app navigation history
+      // restore the exact dashboard and inner tab after refresh, including in Chrome PWA.
+      window.location.reload();
     };
 
     const onTouchCancel = () => {
