@@ -168,6 +168,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
+  const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [inquiryPis, setInquiryPis] = useDashboardSnapshotState<EnquiryRecord[]>('accounting:inquiry-pis', []);
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
@@ -348,6 +349,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setHasOlderOrders(Boolean(payload.hasMore));
           setOlderOrdersCursor(payload.nextCursor || null);
           setTotalOrderCount(Number(payload.totalMatches) || oData.length);
+          if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
           if (Array.isArray(oData)) {
             fetchedOrders = oData;
             setOrders(oData);
@@ -415,6 +417,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       setHasOlderOrders(Boolean(payload.hasMore));
       setOlderOrdersCursor(payload.nextCursor || null);
       setTotalOrderCount(Number(payload.totalMatches) || totalOrderCount);
+      if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
     } catch (error) {
       console.warn('Unable to load older accounting order history:', error);
     } finally {
