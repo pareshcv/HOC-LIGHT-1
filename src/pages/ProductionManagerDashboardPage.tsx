@@ -282,13 +282,13 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetch('/api/orders', {
+      const res = await fetch('/api/orders?window=initial', {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
       if (res.ok) {
-        const data: OrderRecord[] = await res.json();
-        const list = data || [];
+        const payload = await res.json();
+        const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
         const incomingCount = list.filter(o => o.factoryDivision === 'PRODUCTION_LINE' && o.factoryStage === 'order_confirmed').length;
         if (hasInitializedRef.current && prevIncomingCountRef.current !== null && incomingCount > prevIncomingCountRef.current) {
           playIncomingChime();
