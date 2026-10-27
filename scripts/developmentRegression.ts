@@ -20,8 +20,36 @@ import { formatOrderItemLine, formatUniversalItemLine, getCleanOrderInstructionE
 import { appendInstructionHistory, formatInstructionByline, getInstructionAuthor, getInstructionStageShortLabel, getOrderInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { canGoBackFromAppState, createAppNavigationState } from '../src/utils/appNavigationHistory';
 import { createCrmReportPdf } from '../server/crmReportPdf';
+import { getStableOrderItemId } from '../server/persistenceUtils';
+import { buildFactoryOrderWhatsAppUrl } from '../src/utils/factoryOrderWhatsApp';
 
 export const developmentTests = [
+  { name: 'Factory order WhatsApp message exactly matches the direct order form format', run: () => {
+    const url = buildFactoryOrderWhatsAppUrl({
+      id: 'HOC-123',
+      customerName: 'Amit Patel',
+      customerShopName: 'Amit Electricals',
+      shareInstructions: 'Keep separate',
+      items: [{ productName: 'Custom Downlight', supplyType: 'Housing', quantity: 12, unit: 'PCS', quotedPrice: '85' }]
+    }, '+91 98765 43210');
+    assert(url);
+    const parsed = new URL(url);
+    assert.equal(parsed.hostname, 'wa.me');
+    assert.equal(parsed.pathname, '/919876543210');
+    assert.equal(parsed.searchParams.get('text'), [
+      'Direct Factory Order #HOC-123',
+      'Shop: Amit Electricals',
+      'Contact: Amit Patel',
+      'Housing: Custom Downlight — 12 PCS — ₹85',
+      'Instructions: Keep separate'
+    ].join('\n'));
+    assert.equal(buildFactoryOrderWhatsAppUrl({ id: 'HOC-124', items: [] }, ''), null, 'missing valid customer phone must not create a WhatsApp URL');
+  }},
+  { name: 'MySQL fallback order item IDs remain stable across full database syncs', run: () => {
+    assert.equal(getStableOrderItemId('order-1', {}, 0), 'order-1_line_1');
+    assert.equal(getStableOrderItemId('order-1', {}, 0), getStableOrderItemId('order-1', {}, 0));
+    assert.equal(getStableOrderItemId('order-1', { id: 'custom-line' }, 3), 'custom-line');
+  }},
   { name: 'QC-or-later orders remain in Accounting billing pending until invoiced', run: () => {
     assert.equal(isAccountingBillingPendingOrder({ factoryStage: 'qc_inspection' }), true, 'QC entry must queue billing');
     assert.equal(isAccountingBillingPendingOrder({ factoryStage: 'completed', orderStatus: 'completed' }), true, 'completed orders without invoices remain visible for reconciliation');
@@ -438,6 +466,35 @@ export const developmentTests = [
         assert.equal(updated.items[0].issuedQuantity, 2);
       }
       const names: any = await (await request('admin', '/admin/active-sessions')).json(); assert(JSON.stringify(names).includes('Dealer A'));
+      const orderCountBeforeIdempotencyCheck = db.orders.length;
+      const directFactoryPayload = {
+        clientSubmissionId: 'regression-direct-order-submit-001',
+        customerName: 'Idempotency Test Customer',
+        customerShopName: 'Idempotency Test Shop',
+        customerCity: 'Surat',
+        salesRepId: 'dev-a',
+        salesRepName: 'Rep A',
+        createdBy: 'Rep A',
+        items: [{ productName: 'Test model', modelNumber: 'TEST', quantity: 2, unit: 'PCS', status: 'active' }]
+      };
+      const [firstCreateResponse, retryCreateResponse] = await Promise.all([
+        request('a', '/crm/direct-factory-order', 'POST', directFactoryPayload),
+        request('a', '/crm/direct-factory-order', 'POST', directFactoryPayload)
+      ]);
+      assert.equal(firstCreateResponse.status, 201, 'first request creates the order');
+      assert.equal(retryCreateResponse.status, 200, 'idempotent retry returns the existing order');
+      const firstCreatedOrder: any = await firstCreateResponse.json();
+      const retriedCreatedOrder: any = await retryCreateResponse.json();
+      assert.equal(firstCreatedOrder.order.id, retriedCreatedOrder.order.id, 'same submission key returns the original order');
+      assert.equal(db.orders.length, orderCountBeforeIdempotencyCheck + 1, 'retry must not add another order');
+      assert.equal(db.orders[0].items[0].id, `${db.orders[0].id}_line_1`, 'new order lines receive stable IDs');
+
+      const intentionalSecondOrderResponse = await request('a', '/crm/direct-factory-order', 'POST', {
+        ...directFactoryPayload,
+        clientSubmissionId: 'regression-direct-order-submit-002'
+      });
+      assert.equal(intentionalSecondOrderResponse.status, 201, 'a different submission key creates a new order');
+      assert.equal(db.orders.length, orderCountBeforeIdempotencyCheck + 2, 'a new submission key can create a deliberate second order');
     } finally {
       tokens.forEach(token => activeSessions.delete(token));
       await new Promise<void>((resolve, reject) => server.close(e => e ? reject(e) : resolve()));

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useWishlist } from '../context/WishlistContext';
@@ -209,6 +209,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isCartMode, setIsCartMode] = useState(false);
   const [loading, setLoading] = useState(false);
+  const directOrderSubmitLockRef = useRef(false);
+  const directOrderSubmissionRef = useRef<{ fingerprint: string; key: string } | null>(null);
   const [submittingAction, setSubmittingAction] = useState<'crm' | 'factory' | 'cart' | null>(null);
   const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -594,9 +596,14 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   // 2. Submit Option B: Place Direct Factory Order (Factory Head Dashboard)
   const handlePlaceDirectFactoryOrder = async () => {
+    if (directOrderSubmitLockRef.current) return;
+    directOrderSubmitLockRef.current = true;
     setErrorMessage(null);
     setSuccessMessage(null);
-    if (!validateInputs()) return;
+    if (!validateInputs()) {
+      directOrderSubmitLockRef.current = false;
+      return;
+    }
 
     setLoading(true);
     setSubmittingAction('factory');
@@ -669,10 +676,22 @@ export const CustomOrderFloatingModal: React.FC = () => {
         createdRole: isAdminLoggedIn ? 'admin' : 'sales_rep'
       };
 
+      const payloadFingerprint = JSON.stringify(payload);
+      if (!directOrderSubmissionRef.current || directOrderSubmissionRef.current.fingerprint !== payloadFingerprint) {
+        const key = typeof window !== 'undefined' && window.crypto?.randomUUID
+          ? window.crypto.randomUUID()
+          : `order-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        directOrderSubmissionRef.current = { fingerprint: payloadFingerprint, key };
+      }
+      const requestPayload = {
+        ...payload,
+        clientSubmissionId: directOrderSubmissionRef.current.key
+      };
+
       const res = await fetch('/api/crm/direct-factory-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(requestPayload)
       });
 
       const data = await res.json();
@@ -684,12 +703,15 @@ export const CustomOrderFloatingModal: React.FC = () => {
         return;
       }
 
-      await rememberOrderSuggestions(validRows);
+      directOrderSubmissionRef.current = null;
+      if (!data.idempotentReplay) {
+        await rememberOrderSuggestions(validRows);
+        window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
+      }
 
       setSuccessMessage(`Direct Factory Order #${data.order?.id || 'Created'} successfully placed directly to Factory Head Dashboard!`);
-      window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
 
-      if (sendDirectWhatsapp && targetMobile) {
+      if (!data.idempotentReplay && sendDirectWhatsapp && targetMobile) {
         const digits = targetMobile.replace(/\D/g, '');
         const whatsappNumber = digits.length > 10 ? digits : `91${digits}`;
         const orderId = data.order?.id || 'Created';
@@ -710,6 +732,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       console.error('Error placing direct factory order:', e);
       setErrorMessage(e.message || 'Network error occurred while placing direct factory order.');
     } finally {
+      directOrderSubmitLockRef.current = false;
       setLoading(false);
       setSubmittingAction(null);
     }

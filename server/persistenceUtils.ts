@@ -11,6 +11,12 @@ export function flushMySQLWriteQueue(): Promise<void> {
   return mysqlWriteTail;
 }
 
+/** Stable fallback key for order lines without an application-assigned ID. */
+export function getStableOrderItemId(orderId: string, item: any, index: number): string {
+  const itemId = String(item?.id || '').trim();
+  return itemId || `${String(orderId)}_line_${index + 1}`;
+}
+
 /** Captures the request-time database state before an asynchronous save starts. */
 export function cloneSnapshotForPersistence<T>(value: T): T {
   return value === undefined ? value : JSON.parse(JSON.stringify(value));

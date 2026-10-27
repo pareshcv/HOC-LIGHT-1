@@ -89,6 +89,7 @@ import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
+import { buildFactoryOrderWhatsAppUrl } from '../utils/factoryOrderWhatsApp';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { SalesHeadTeamOverview } from './SalesHeadTeamOverview';
@@ -1216,6 +1217,20 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       setInquiryPiRejectSubmitting(false);
       setInquiryPiRejectError('Network error rejecting Inquiry PI');
     }
+  };
+
+  const handleOpenFactoryOrderWhatsApp = (order: OrderRecord) => {
+    const linkedCustomer = customers.find(customer => customer.id === order.customerId);
+    const url = buildFactoryOrderWhatsAppUrl(
+      order,
+      order.customerMobile || (order as any).mobile || linkedCustomer?.mobile
+    );
+    if (!url) {
+      setCopyToast('Customer mobile number is missing or invalid for this order.');
+      window.setTimeout(() => setCopyToast(''), 3000);
+      return;
+    }
+    window.open(url, '_blank', 'noopener,noreferrer');
   };
 
   const handleShareApprovedPiWhatsApp = async (order: OrderRecord) => {
@@ -3305,6 +3320,20 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 className={`font-mono font-bold text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded cursor-pointer transition-colors ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
                               >
                                 Order #{ord.id}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenFactoryOrderWhatsApp(ord);
+                                }}
+                                title="Share this order with the customer on WhatsApp"
+                                aria-label={`Share order ${ord.id} on WhatsApp`}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
+                              >
+                                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#25D366]">
+                                  <Phone className="h-3 w-3 text-white" />
+                                </span>
                               </button>
                               {ord.masterOrderId && ord.masterOrderId !== ord.id && (
                                 <button
