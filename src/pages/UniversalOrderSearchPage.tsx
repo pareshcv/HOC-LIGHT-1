@@ -1,5 +1,5 @@
 import { onAppDataRefresh } from '../utils/appDataRefresh';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { 
   Search, 
@@ -52,6 +52,11 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('universal-order-search:orders', []);
   const [loading, setLoading] = useState<boolean>(true);
+  const [loadingOlder, setLoadingOlder] = useState<boolean>(false);
+  const [hasOlderOrders, setHasOlderOrders] = useState<boolean>(false);
+  const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
+  const [totalOrderCount, setTotalOrderCount] = useState<number>(0);
+  const olderOrdersSentinelRef = useRef<HTMLDivElement | null>(null);
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
   const [salesRepsList, setSalesRepsList] = useDashboardSnapshotState<{ id: string; name: string }[]>('universal-order-search:sales-reps', []);
@@ -86,20 +91,31 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
 
   const roleInfo = getRoleInfo();
 
-  // Load all orders for searching
+  // Initial load is bounded to actionable orders plus terminal orders from the last 48 hours.
+  // Search/filter requests intentionally query the full history so older records remain discoverable.
   const fetchAllOrders = async (isSilent = false) => {
     if (!isSilent) setLoading(true);
+    const isDefaultWindow = !searchQuery.trim() && statusFilter === 'ALL' && repFilter === 'ALL';
+    const params = new URLSearchParams({ status: statusFilter });
+    if (repFilter !== 'ALL') params.set('rep', repFilter);
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    if (isDefaultWindow) params.set('window', 'initial');
     try {
-      const res = await fetch('/api/orders/universal-search?status=ALL');
+      const res = await fetch(`/api/orders/universal-search?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
         setOrders(data.orders || []);
+        setTotalOrderCount(Number(data.totalMatches) || 0);
+        setHasOlderOrders(Boolean(data.hasMore));
+        setOlderOrdersCursor(data.nextCursor || null);
       } else {
-        // Fallback to standard orders endpoint
         const fallbackRes = await fetch('/api/orders');
         if (fallbackRes.ok) {
           const fallbackData = await fallbackRes.json();
-          setOrders(Array.isArray(fallbackData) ? fallbackData : fallbackData.orders || []);
+          const fallbackOrders = Array.isArray(fallbackData) ? fallbackData : fallbackData.orders || [];
+          setOrders(fallbackOrders);
+          setTotalOrderCount(fallbackOrders.length);
+          setHasOlderOrders(false);
         }
       }
     } catch (err) {
@@ -108,6 +124,40 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
       if (!isSilent) setLoading(false);
     }
   };
+
+  const loadOlderOrders = async () => {
+    if (loadingOlder || !hasOlderOrders) return;
+    setLoadingOlder(true);
+    try {
+      const params = new URLSearchParams({ status: 'ALL', window: 'older', limit: '50' });
+      if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
+      const res = await fetch(`/api/orders/universal-search?${params.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const newOrders = (data.orders || []).filter((order: OrderRecord) => !orders.some(current => current.id === order.id));
+      setOrders(current => {
+        const ids = new Set(current.map(order => order.id));
+        return [...current, ...newOrders.filter((order: OrderRecord) => !ids.has(order.id))];
+      });
+      setTotalOrderCount(Number(data.totalMatches) || totalOrderCount);
+      setOlderOrdersCursor(data.nextCursor || null);
+      setHasOlderOrders(Boolean(data.hasMore));
+    } catch (err) {
+      console.error('Failed to load older orders:', err);
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
+
+  useEffect(() => {
+    const sentinel = olderOrdersSentinelRef.current;
+    if (!sentinel || !hasOlderOrders || loadingOlder) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) void loadOlderOrders();
+    }, { rootMargin: '500px' });
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasOlderOrders, loadingOlder, olderOrdersCursor, orders]);
 
   // Load Sales Rep list for filter
   const fetchSalesReps = async () => {
@@ -393,7 +443,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               )}
 
               <span className="text-xs font-black text-slate-900 bg-amber-100/80 px-2.5 py-1 rounded-lg border border-amber-300">
-                {filteredOrders.length} {filteredOrders.length === 1 ? 'Order' : 'Orders'} Found
+                {filteredOrders.length} loaded · {totalOrderCount || filteredOrders.length} total
               </span>
             </div>
 
@@ -583,6 +633,11 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                 </div>
               );
             })}
+            {hasOlderOrders && !searchQuery.trim() && statusFilter === 'ALL' && repFilter === 'ALL' && (
+              <div ref={olderOrdersSentinelRef} className="py-4 text-center text-xs font-semibold text-slate-500">
+                {loadingOlder ? 'Loading older completed orders…' : 'Scroll to load older completed orders'}
+              </div>
+            )}
           </div>
         )}
 
