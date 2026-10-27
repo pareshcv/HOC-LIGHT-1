@@ -3152,7 +3152,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
                       factoryOrderSubTab === 'running' ? 'bg-amber-400/20 text-amber-300' : 'bg-slate-200 text-slate-700'
                     }`}>
-                      {monthOrders.filter(o => classifyFactoryOrderTab(o) === 'running').length}
+                      {factoryOrderCounts.running}
                     </span>
                   </button>
 
@@ -3172,7 +3172,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
                       factoryOrderSubTab === 'completed' ? 'bg-emerald-950 text-emerald-200' : 'bg-slate-200 text-slate-700'
                     }`}>
-                      {monthOrders.filter(o => classifyFactoryOrderTab(o) === 'completed').length}
+                      {factoryOrderCounts.completed}
                     </span>
                   </button>
 
@@ -3192,7 +3192,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     <span className={`px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-mono font-bold ${
                       factoryOrderSubTab === 'cancelled_rejected' ? 'bg-rose-950 text-rose-200' : 'bg-slate-200 text-slate-700'
                     }`}>
-                      {monthOrders.filter(o => classifyFactoryOrderTab(o) === 'cancelled_rejected').length}
+                      {factoryOrderCounts.cancelled + factoryOrderCounts.rejected}
                     </span>
                   </button>
                 </div>
