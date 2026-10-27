@@ -939,7 +939,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const [custRes, inqRes, ordRes] = await Promise.all([
         fetch(`/api/customers?salesRepId=${salesRepUser.id}`).catch(() => null),
         fetch(`/api/crm/enquiries?salesRepId=${salesRepUser.id}`).catch(() => null),
-        fetch(`/api/orders?salesRepId=${salesRepUser.id}`).catch(() => null)
+        fetch(`/api/orders?salesRepId=${salesRepUser.id}&window=initial`).catch(() => null)
       ]);
 
       if (custRes) {
@@ -968,7 +968,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       }
 
       if (ordRes) {
-        const ordData: OrderRecord[] = await safeJson(ordRes);
+        const orderPayload = await safeJson(ordRes);
+        const ordData: OrderRecord[] = Array.isArray(orderPayload) ? orderPayload : orderPayload?.orders || [];
         if (ordData) {
           // Detect new incoming orders
           if (hasInitializedRef.current && prevOrderCountRef.current !== null && ordData.length > prevOrderCountRef.current) {
