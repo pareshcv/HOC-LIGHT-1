@@ -414,6 +414,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
+  const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [pendingNotificationOrder, setPendingNotificationOrder] = useState<NotificationTarget | null>(null);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -978,6 +979,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         setHasOlderOrders(Boolean(orderPayload?.hasMore));
         setOlderOrdersCursor(orderPayload?.nextCursor || null);
         setTotalOrderCount(Number(orderPayload?.totalMatches) || ordData.length);
+        if (orderPayload?.factoryOrderCounts) setFactoryOrderCounts(orderPayload.factoryOrderCounts);
         if (ordData) {
           // Detect new incoming orders
           if (hasInitializedRef.current && prevOrderCountRef.current !== null && ordData.length > prevOrderCountRef.current) {
@@ -1021,6 +1023,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       setHasOlderOrders(Boolean(payload.hasMore));
       setOlderOrdersCursor(payload.nextCursor || null);
       setTotalOrderCount(Number(payload.totalMatches) || totalOrderCount);
+      if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
     } catch (error) {
       console.warn('Unable to load older sales order history:', error);
     } finally {
