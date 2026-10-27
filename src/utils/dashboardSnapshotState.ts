@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 const DASHBOARD_SNAPSHOT_PREFIX = 'hoc_dashboard_snapshot_v1:';
+const FACTORY_OPERATIONS_ORDERS_CACHE_KEY = 'factory-operations:orders';
+const memorySnapshots = new Map<string, { savedAt: number; value: unknown }>();
 const DASHBOARD_SNAPSHOT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 const DASHBOARD_SNAPSHOT_MAX_CHARS = 1_500_000;
 
@@ -59,13 +61,24 @@ function readSnapshot<T>(key: string, fallback: T): T {
   if (typeof window === 'undefined') return fallback;
   const scope = getDashboardSessionScope();
   if (!scope) return fallback;
+
+  const storageKey = `${DASHBOARD_SNAPSHOT_PREFIX}${scope}:${key}`;
+  const memorySnapshot = memorySnapshots.get(storageKey);
+  if (memorySnapshot) {
+    if (Date.now() - memorySnapshot.savedAt <= DASHBOARD_SNAPSHOT_MAX_AGE_MS) {
+      return memorySnapshot.value as T;
+    }
+    memorySnapshots.delete(storageKey);
+  }
+
   try {
-    const raw = sessionStorage.getItem(`${DASHBOARD_SNAPSHOT_PREFIX}${scope}:${key}`);
+    const raw = sessionStorage.getItem(storageKey);
     if (!raw) return fallback;
     const snapshot = JSON.parse(raw);
     if (snapshot?.version !== 1 || !Number.isFinite(snapshot.savedAt)
       || Date.now() - snapshot.savedAt > DASHBOARD_SNAPSHOT_MAX_AGE_MS
       || !('value' in snapshot)) return fallback;
+    memorySnapshots.set(storageKey, { savedAt: snapshot.savedAt, value: snapshot.value });
     return snapshot.value as T;
   } catch {
     return fallback;
@@ -76,11 +89,24 @@ function writeSnapshot<T>(key: string, value: T): void {
   if (typeof window === 'undefined') return;
   const scope = getDashboardSessionScope();
   if (!scope) return;
+
+  const storageKey = `${DASHBOARD_SNAPSHOT_PREFIX}${scope}:${key}`;
+  const savedAt = Date.now();
+
+  // Pipeline dashboards share this in-memory snapshot so moving between Factory,
+  // Production, and Store Keeper shows the last loaded orders immediately. The
+  // normal dashboard fetch then refreshes it silently in the background.
+  if (key === FACTORY_OPERATIONS_ORDERS_CACHE_KEY) {
+    memorySnapshots.set(storageKey, { savedAt, value });
+    return;
+  }
+
   try {
     const cleaned = removeInlineImagePayloads(value);
-    const serialized = JSON.stringify({ version: 1, savedAt: Date.now(), value: cleaned });
+    const serialized = JSON.stringify({ version: 1, savedAt, value: cleaned });
     if (serialized.length <= DASHBOARD_SNAPSHOT_MAX_CHARS) {
-      sessionStorage.setItem(`${DASHBOARD_SNAPSHOT_PREFIX}${scope}:${key}`, serialized);
+      sessionStorage.setItem(storageKey, serialized);
+      memorySnapshots.set(storageKey, { savedAt, value: cleaned });
     }
   } catch {
     // Storage quota or privacy-mode errors must not interrupt the dashboard.
