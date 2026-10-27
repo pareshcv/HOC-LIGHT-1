@@ -336,9 +336,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       // 1. Fetch Orders
       let fetchedOrders: OrderRecord[] = [];
       try {
-        const ordersRes = await fetch('/api/orders');
+        const ordersRes = await fetch('/api/orders?window=initial');
         if (ordersRes.ok) {
-          const oData = await ordersRes.json();
+          const payload = await ordersRes.json();
+          const oData = Array.isArray(payload) ? payload : payload.orders || [];
           if (Array.isArray(oData)) {
             fetchedOrders = oData;
             setOrders(oData);
