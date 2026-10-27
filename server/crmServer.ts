@@ -6357,7 +6357,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
   );
 
   // Get Orders
-  router.get('/orders', (req: Request, res: Response) => {
+  router.get('/orders', async (req: Request, res: Response) => {
     const authUser = (req as any).user;
     if (!authUser) {
       return res.status(401).json({ error: 'Authentication required. Please log in.' });
@@ -6505,7 +6505,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
       const cutoff = Date.now() - 48 * 60 * 60 * 1000;
       const isTerminal = (order: any) => {
-        const status = String(order?.orderStatus || order?.status || '').toUpperCase();
+        const status = String(order?.orderStatus || (order as any)?.status || '').toUpperCase();
         const stage = String(order?.factoryStage || '').toUpperCase();
         return ['COMPLETED', 'CANCELLED', 'REJECTED'].includes(status) ||
           ['COMPLETED', 'CANCELLED', 'REJECTED'].includes(stage) ||
@@ -6669,7 +6669,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
 
   // Static search must precede the /orders/:id route.
-  router.get('/orders/universal-search', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'), (req: Request, res: Response) => {
+  router.get('/orders/universal-search', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE', 'ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'), async (req: Request, res: Response) => {
     try {
       const db = ensureCrmDataInitialized(getDatabase());
       const actor = (req as any).user || {};
