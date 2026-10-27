@@ -6,6 +6,7 @@ import {
   cloneSnapshotForPersistence,
   enqueueMySQLWrite,
   flushMySQLWriteQueue,
+  getStableOrderItemId,
   mergeRecordWithSnapshot,
   mergeRelationalRecords,
   mergeRelationalSettings
@@ -14,6 +15,7 @@ export {
   cloneSnapshotForPersistence,
   enqueueMySQLWrite,
   flushMySQLWriteQueue,
+  getStableOrderItemId,
   mergeRecordWithSnapshot,
   mergeRelationalRecords,
   mergeRelationalSettings
@@ -610,216 +612,113 @@ export async function logAdminAuditAction(
 }
 
 // Sync relational tables for products, categories, orders, enquiries, members, customers, settings
+async function executeBulkUpsert(
+  currentPool: mysql.Pool,
+  table: string,
+  columns: string[],
+  rows: any[][],
+  updateColumns: string[],
+  batchSize = 100
+): Promise<void> {
+  const rowPlaceholder = `(${columns.map(() => '?').join(', ')})`;
+  const updateClause = updateColumns.map(column => `${column} = VALUES(${column})`).join(', ');
+  for (let offset = 0; offset < rows.length; offset += batchSize) {
+    const batch = rows.slice(offset, offset + batchSize);
+    if (batch.length === 0) continue;
+    const placeholders = batch.map(() => rowPlaceholder).join(', ');
+    await currentPool.execute(
+      `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${placeholders} ON DUPLICATE KEY UPDATE ${updateClause}`,
+      batch.flat()
+    );
+  }
+}
+
 async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
   try {
-    // 1. Sync Products
     if (Array.isArray(db.products)) {
-      for (const p of db.products) {
-        if (!p.id) continue;
-        await currentPool.execute(
-          `INSERT INTO products (id, model_number, name, category_id, category_name, wattage, price, status, main_image, data_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON DUPLICATE KEY UPDATE
-             model_number = VALUES(model_number),
-             name = VALUES(name),
-             category_id = VALUES(category_id),
-             category_name = VALUES(category_name),
-             wattage = VALUES(wattage),
-             price = VALUES(price),
-             status = VALUES(status),
-             main_image = VALUES(main_image),
-             data_json = VALUES(data_json)`,
-          [
-            String(p.id),
-            p.modelNumber || '',
-            p.name || '',
-            p.categoryId || '',
-            p.categoryName || '',
-            p.wattage || '',
-            Number(p.price || p.mrpPrice || 0),
-            p.status || 'active',
-            p.mainImage || '',
-            JSON.stringify(p)
-          ]
-        );
-      }
+      const rows = db.products.filter((p: any) => p?.id).map((p: any) => [
+        String(p.id), p.modelNumber || '', p.name || '', p.categoryId || '', p.categoryName || '',
+        p.wattage || '', Number(p.price || p.mrpPrice || 0), p.status || 'active', p.mainImage || '', JSON.stringify(p)
+      ]);
+      await executeBulkUpsert(currentPool, 'products',
+        ['id', 'model_number', 'name', 'category_id', 'category_name', 'wattage', 'price', 'status', 'main_image', 'data_json'],
+        rows, ['model_number', 'name', 'category_id', 'category_name', 'wattage', 'price', 'status', 'main_image', 'data_json']);
     }
 
-    // 2. Sync Categories
     if (Array.isArray(db.categories)) {
-      for (const c of db.categories) {
-        if (!c.id) continue;
-        await currentPool.execute(
-          `INSERT INTO categories (id, name, slug, description, data_json)
-           VALUES (?, ?, ?, ?, ?)
-           ON DUPLICATE KEY UPDATE
-             name = VALUES(name),
-             slug = VALUES(slug),
-             description = VALUES(description),
-             data_json = VALUES(data_json)`,
-          [
-            String(c.id),
-            c.name || '',
-            c.slug || '',
-            c.description || '',
-            JSON.stringify(c)
-          ]
-        );
-      }
+      const rows = db.categories.filter((c: any) => c?.id).map((c: any) => [
+        String(c.id), c.name || '', c.slug || '', c.description || '', JSON.stringify(c)
+      ]);
+      await executeBulkUpsert(currentPool, 'categories',
+        ['id', 'name', 'slug', 'description', 'data_json'],
+        rows, ['name', 'slug', 'description', 'data_json']);
     }
 
-    // 3. Sync Orders
     if (Array.isArray(db.orders)) {
-      for (const o of db.orders) {
-        if (!o.id) continue;
-        await currentPool.execute(
-          `INSERT INTO orders (id, customer_id, shop_name, mobile, status, total_amount, total_items, data_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-           ON DUPLICATE KEY UPDATE
-             customer_id = VALUES(customer_id),
-             shop_name = VALUES(shop_name),
-             mobile = VALUES(mobile),
-             status = VALUES(status),
-             total_amount = VALUES(total_amount),
-             total_items = VALUES(total_items),
-             data_json = VALUES(data_json)`,
-          [
-            String(o.id),
-            o.customerId || '',
-            o.shopName || '',
-            o.mobile || '',
-            o.status || 'PENDING',
-            Number(o.totalAmount || 0),
-            Number(o.totalItems || (o.items ? o.items.length : 0)),
-            JSON.stringify(o)
-          ]
-        );
-
-        if (Array.isArray(o.items)) {
-          for (const item of o.items) {
-            const itemId = item.id || `${o.id}_${item.productId || Math.random().toString(36).substring(2, 7)}`;
-            await currentPool.execute(
-              `INSERT INTO order_items (id, order_id, product_id, model_number, item_name, quantity, unit_price, wattage, data_json)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-               ON DUPLICATE KEY UPDATE
-                 product_id = VALUES(product_id),
-                 model_number = VALUES(model_number),
-                 item_name = VALUES(item_name),
-                 quantity = VALUES(quantity),
-                 unit_price = VALUES(unit_price),
-                 wattage = VALUES(wattage),
-                 data_json = VALUES(data_json)`,
-              [
-                String(itemId),
-                String(o.id),
-                item.productId || '',
-                item.modelNumber || '',
-                item.name || item.itemName || '',
-                Number(item.quantity || 1),
-                Number(item.unitPrice || item.price || 0),
-                item.wattage || '',
-                JSON.stringify(item)
-              ]
-            );
-          }
+      const orderRows: any[][] = [];
+      const orderItemRows: any[][] = [];
+      for (const order of db.orders) {
+        if (!order?.id) continue;
+        orderRows.push([
+          String(order.id), order.customerId || '', order.shopName || '', order.mobile || '',
+          order.status || 'PENDING', Number(order.totalAmount || 0),
+          Number(order.totalItems || (order.items ? order.items.length : 0)), JSON.stringify(order)
+        ]);
+        if (Array.isArray(order.items)) {
+          order.items.forEach((item: any, itemIndex: number) => {
+            orderItemRows.push([
+              getStableOrderItemId(String(order.id), item, itemIndex),
+              String(order.id), item.productId || '', item.modelNumber || '',
+              item.name || item.itemName || '', Number(item.quantity || 1),
+              Number(item.unitPrice || item.price || 0), item.wattage || '', JSON.stringify(item)
+            ]);
+          });
         }
       }
+      await executeBulkUpsert(currentPool, 'orders',
+        ['id', 'customer_id', 'shop_name', 'mobile', 'status', 'total_amount', 'total_items', 'data_json'],
+        orderRows, ['customer_id', 'shop_name', 'mobile', 'status', 'total_amount', 'total_items', 'data_json']);
+      await executeBulkUpsert(currentPool, 'order_items',
+        ['id', 'order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json'],
+        orderItemRows, ['order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json']);
     }
 
-    // 4. Sync Enquiries
     if (Array.isArray(db.enquiries)) {
-      for (const e of db.enquiries) {
-        if (!e.id) continue;
-        await currentPool.execute(
-          `INSERT INTO enquiries (id, customer_name, mobile, email, shop_name, status, data_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?)
-           ON DUPLICATE KEY UPDATE
-             customer_name = VALUES(customer_name),
-             mobile = VALUES(mobile),
-             email = VALUES(email),
-             shop_name = VALUES(shop_name),
-             status = VALUES(status),
-             data_json = VALUES(data_json)`,
-          [
-            String(e.id),
-            e.customerName || e.name || '',
-            e.mobile || '',
-            e.email || '',
-            e.shopName || '',
-            e.status || 'new',
-            JSON.stringify(e)
-          ]
-        );
-      }
+      const rows = db.enquiries.filter((e: any) => e?.id).map((e: any) => [
+        String(e.id), e.customerName || e.name || '', e.mobile || '', e.email || '',
+        e.shopName || '', e.status || 'new', JSON.stringify(e)
+      ]);
+      await executeBulkUpsert(currentPool, 'enquiries',
+        ['id', 'customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json'],
+        rows, ['customer_name', 'mobile', 'email', 'shop_name', 'status', 'data_json']);
     }
 
-    // 5. Sync Members
     if (Array.isArray(db.members)) {
-      for (const m of db.members) {
-        if (!m.id) continue;
-        await currentPool.execute(
-          `INSERT INTO members (id, member_id, name, role, mobile, email, status, data_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-           ON DUPLICATE KEY UPDATE
-             member_id = VALUES(member_id),
-             name = VALUES(name),
-             role = VALUES(role),
-             mobile = VALUES(mobile),
-             email = VALUES(email),
-             status = VALUES(status),
-             data_json = VALUES(data_json)`,
-          [
-            String(m.id),
-            m.memberId || '',
-            m.name || '',
-            m.role || '',
-            m.mobile || '',
-            m.email || '',
-            m.status || 'ACTIVE',
-            JSON.stringify(m)
-          ]
-        );
-      }
+      const rows = db.members.filter((member: any) => member?.id).map((member: any) => [
+        String(member.id), member.memberId || '', member.name || '', member.role || '',
+        member.mobile || '', member.email || '', member.status || 'ACTIVE', JSON.stringify(member)
+      ]);
+      await executeBulkUpsert(currentPool, 'members',
+        ['id', 'member_id', 'name', 'role', 'mobile', 'email', 'status', 'data_json'],
+        rows, ['member_id', 'name', 'role', 'mobile', 'email', 'status', 'data_json']);
     }
 
-    // 6. Sync Customers
     if (Array.isArray(db.customers)) {
-      for (const cust of db.customers) {
-        if (!cust.id) continue;
-        await currentPool.execute(
-          `INSERT INTO customers (id, shop_name, owner_name, mobile, email, status, data_json)
-           VALUES (?, ?, ?, ?, ?, ?, ?)
-           ON DUPLICATE KEY UPDATE
-             shop_name = VALUES(shop_name),
-             owner_name = VALUES(owner_name),
-             mobile = VALUES(mobile),
-             email = VALUES(email),
-             status = VALUES(status),
-             data_json = VALUES(data_json)`,
-          [
-            String(cust.id),
-            cust.shopName || '',
-            cust.ownerName || cust.name || '',
-            cust.mobile || '',
-            cust.email || '',
-            cust.status || 'approved',
-            JSON.stringify(cust)
-          ]
-        );
-      }
+      const rows = db.customers.filter((customer: any) => customer?.id).map((customer: any) => [
+        String(customer.id), customer.shopName || '', customer.ownerName || customer.name || '',
+        customer.mobile || '', customer.email || '', customer.status || 'approved', JSON.stringify(customer)
+      ]);
+      await executeBulkUpsert(currentPool, 'customers',
+        ['id', 'shop_name', 'owner_name', 'mobile', 'email', 'status', 'data_json'],
+        rows, ['shop_name', 'owner_name', 'mobile', 'email', 'status', 'data_json']);
     }
 
-    // 7. Sync Settings
     if (db.settings && typeof db.settings === 'object') {
-      for (const [sKey, sVal] of Object.entries(db.settings)) {
-        const valStr = typeof sVal === 'string' ? sVal : JSON.stringify(sVal);
-        await currentPool.execute(
-          `INSERT INTO settings (setting_key, setting_value)
-           VALUES (?, ?)
-           ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)`,
-          [sKey, valStr]
-        );
-      }
+      const rows = Object.entries(db.settings).map(([key, value]) => [
+        key, typeof value === 'string' ? value : JSON.stringify(value)
+      ]);
+      await executeBulkUpsert(currentPool, 'settings',
+        ['setting_key', 'setting_value'], rows, ['setting_value']);
     }
   } catch (err) {
     console.error('[Hostinger MySQL] Error synchronizing relational tables:', err);
