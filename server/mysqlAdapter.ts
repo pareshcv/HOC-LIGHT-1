@@ -853,10 +853,10 @@ export async function loadOrderListWindow(options: {
     let hasMore = false;
     if (options.window === 'initial') {
       const [activeRows]: any = await currentPool.execute(
-        "SELECT id, data_json FROM orders WHERE archived_at IS NULL AND order_status NOT IN ('COMPLETED', 'CANCELLED', 'REJECTED') ORDER BY created_at DESC, id DESC"
+        "SELECT id, data_json, created_at FROM orders WHERE archived_at IS NULL AND order_status NOT IN ('COMPLETED', 'CANCELLED', 'REJECTED') ORDER BY created_at DESC, id DESC"
       );
       const [recentTerminalRows]: any = await currentPool.execute(
-        "SELECT id, data_json, terminal_at FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at >= ? ORDER BY terminal_at DESC, id DESC",
+        "SELECT id, data_json, terminal_at, created_at FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at >= ? ORDER BY terminal_at DESC, id DESC",
         [cutoff]
       );
       const recent = Array.isArray(recentTerminalRows) ? recentTerminalRows : [];
@@ -867,8 +867,8 @@ export async function loadOrderListWindow(options: {
       hasMore = Number(olderCountRows?.[0]?.row_count || 0) > 0;
       rows = [...(Array.isArray(activeRows) ? activeRows : []), ...recent];
       rows.sort((a: any, b: any) => {
-        const aTime = new Date(a.terminal_at || '').getTime() || 0;
-        const bTime = new Date(b.terminal_at || '').getTime() || 0;
+        const aTime = new Date(a.terminal_at || a.created_at || '').getTime() || 0;
+        const bTime = new Date(b.terminal_at || b.created_at || '').getTime() || 0;
         if (aTime !== bTime) return bTime - aTime;
         return String(b.id).localeCompare(String(a.id));
       });
