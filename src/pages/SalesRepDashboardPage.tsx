@@ -978,7 +978,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         const ordData: OrderRecord[] = Array.isArray(orderPayload) ? orderPayload : orderPayload?.orders || [];
         setHasOlderOrders(Boolean(orderPayload?.hasMore));
         setOlderOrdersCursor(orderPayload?.nextCursor || null);
-        setTotalOrderCount(Number(orderPayload?.totalMatches) || ordData.length);
+        setTotalOrderCount(Number(orderPayload?.totalMatches ?? ordData.length));
         if (orderPayload?.factoryOrderCounts) setFactoryOrderCounts(orderPayload.factoryOrderCounts);
         if (ordData) {
           // Detect new incoming orders
@@ -1022,7 +1022,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       });
       setHasOlderOrders(Boolean(payload.hasMore));
       setOlderOrdersCursor(payload.nextCursor || null);
-      setTotalOrderCount(Number(payload.totalMatches) || totalOrderCount);
+      setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
     } catch (error) {
       console.warn('Unable to load older sales order history:', error);
@@ -1542,7 +1542,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     { id: 'overview', label: 'Overview & Target', icon: LayoutDashboard, badge: `${targetProgress}%` },
     { id: 'crm', label: 'Sales CRM Master', icon: Phone, badge: 'New' },
     { id: 'inquiries', label: 'CRM Pipeline', icon: MessageSquare, badge: pendingInquiries > 0 ? `${pendingInquiries} new` : undefined },
-    { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: orders.length > 0 ? orders.length : undefined },
+    { id: 'orders', label: 'Factory Orders', icon: ShoppingBag, badge: totalOrderCount > 0 ? totalOrderCount : undefined },
     { id: 'company_running_orders', label: 'Company Running Orders', icon: Boxes, badge: 'Stock Planning' },
     { id: 'customers', label: 'Retailers & Passwords', icon: Users, badge: totalCustomers },
     ...(isSalesHead ? [
