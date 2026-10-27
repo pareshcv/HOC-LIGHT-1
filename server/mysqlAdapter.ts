@@ -284,13 +284,41 @@ export async function initMySQLPool(force = false): Promise<mysql.Pool | null> {
         shop_name VARCHAR(255),
         mobile VARCHAR(100),
         status VARCHAR(100),
+        order_status VARCHAR(100) NOT NULL DEFAULT 'PENDING',
+        terminal_at DATETIME NULL,
+        archived_at DATETIME NULL,
         total_amount DECIMAL(12,2) DEFAULT 0,
         total_items INT DEFAULT 0,
         data_json LONGTEXT,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_orders_status_created (order_status, created_at, id),
+        INDEX idx_orders_terminal_at (terminal_at, id),
+        INDEX idx_orders_archived (archived_at)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
     `);
+
+    // Upgrade existing installations without assuming the orders table is new.
+    for (const [column, definition] of [
+      ['order_status', "VARCHAR(100) NOT NULL DEFAULT 'PENDING'"],
+      ['terminal_at', 'DATETIME NULL'],
+      ['archived_at', 'DATETIME NULL']
+    ] as const) {
+      const [columnRows]: any = await connection.query('SHOW COLUMNS FROM orders LIKE ?', [column]);
+      if (!Array.isArray(columnRows) || columnRows.length === 0) {
+        await connection.query(`ALTER TABLE orders ADD COLUMN ${column} ${definition}`);
+      }
+    }
+    for (const [indexName, indexSql] of [
+      ['idx_orders_status_created', 'CREATE INDEX idx_orders_status_created ON orders (order_status, created_at, id)'],
+      ['idx_orders_terminal_at', 'CREATE INDEX idx_orders_terminal_at ON orders (terminal_at, id)'],
+      ['idx_orders_archived', 'CREATE INDEX idx_orders_archived ON orders (archived_at)']
+    ] as const) {
+      const [indexRows]: any = await connection.query('SHOW INDEX FROM orders WHERE Key_name = ?', [indexName]);
+      if (!Array.isArray(indexRows) || indexRows.length === 0) {
+        await connection.query(indexSql);
+      }
+    }
 
     await connection.query(`
       CREATE TABLE IF NOT EXISTS order_items (
@@ -633,6 +661,36 @@ async function executeBulkUpsert(
   }
 }
 
+function getOrderTerminalStatus(order: any): 'COMPLETED' | 'CANCELLED' | 'REJECTED' | null {
+  const status = String(order?.orderStatus || order?.status || '').trim().toUpperCase();
+  const stage = String(order?.factoryStage || '').trim().toUpperCase();
+  if (status === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') return 'CANCELLED';
+  if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') return 'REJECTED';
+  if (status === 'COMPLETED' || stage === 'COMPLETED') return 'COMPLETED';
+  return null;
+}
+
+function getOrderTerminalAt(order: any, terminalStatus: string | null): Date | null {
+  if (!terminalStatus) return null;
+  const candidates = [
+    order?.terminalAt,
+    terminalStatus === 'COMPLETED' ? order?.completedAt : undefined,
+    terminalStatus === 'CANCELLED' ? order?.cancelledAt || order?.cancellationAt : undefined,
+    terminalStatus === 'REJECTED' ? order?.rejectedAt : undefined,
+    ...(Array.isArray(order?.orderAuditTrail) ? order.orderAuditTrail
+      .filter((entry: any) => String(entry?.stage || '').toUpperCase().includes(terminalStatus))
+      .map((entry: any) => entry?.timestamp || entry?.date) : []),
+    ...(Array.isArray(order?.approvalHistory) ? order.approvalHistory
+      .filter((entry: any) => String(entry?.status || '').toUpperCase() === 'APPROVED' || String(entry?.status || '').toUpperCase() === 'REJECTED')
+      .map((entry: any) => entry?.adminDecisionAt || entry?.requestedAt) : [])
+  ];
+  for (const candidate of candidates) {
+    const date = candidate ? new Date(candidate) : null;
+    if (date && Number.isFinite(date.getTime())) return date;
+  }
+  return null;
+}
+
 async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
   try {
     if (Array.isArray(db.products)) {
@@ -659,9 +717,13 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
       const orderItemRows: any[][] = [];
       for (const order of db.orders) {
         if (!order?.id) continue;
+        const terminalStatus = getOrderTerminalStatus(order);
+        const terminalAt = getOrderTerminalAt(order, terminalStatus);
+        const orderStatus = terminalStatus || String(order.orderStatus || order.status || order.factoryStage || 'PENDING').toUpperCase();
         orderRows.push([
           String(order.id), order.customerId || '', order.shopName || '', order.mobile || '',
-          order.status || 'PENDING', Number(order.totalAmount || 0),
+          orderStatus, orderStatus, terminalAt, order.archivedAt ? new Date(order.archivedAt) : null,
+          Number(order.totalAmount || 0),
           Number(order.totalItems || (order.items ? order.items.length : 0)), JSON.stringify(order)
         ]);
         if (Array.isArray(order.items)) {
@@ -676,8 +738,8 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
         }
       }
       await executeBulkUpsert(currentPool, 'orders',
-        ['id', 'customer_id', 'shop_name', 'mobile', 'status', 'total_amount', 'total_items', 'data_json'],
-        orderRows, ['customer_id', 'shop_name', 'mobile', 'status', 'total_amount', 'total_items', 'data_json']);
+        ['id', 'customer_id', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json'],
+        orderRows, ['customer_id', 'shop_name', 'mobile', 'status', 'order_status', 'terminal_at', 'archived_at', 'total_amount', 'total_items', 'data_json']);
       await executeBulkUpsert(currentPool, 'order_items',
         ['id', 'order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json'],
         orderItemRows, ['order_id', 'product_id', 'model_number', 'item_name', 'quantity', 'unit_price', 'wattage', 'data_json']);
