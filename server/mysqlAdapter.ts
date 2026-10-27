@@ -820,6 +820,7 @@ export interface OrderListWindowResult {
   orders: any[];
   totalMatches: number;
   statusCounts: Record<string, number>;
+  factoryOrderCounts: { total: number; running: number; completed: number; cancelled: number; rejected: number };
   hasMore: boolean;
   nextCursor: string | null;
 }
@@ -849,6 +850,15 @@ export async function loadOrderListWindow(options: {
       totalMatches += count;
     }
 
+    const factoryOrderCounts = {
+      total: totalMatches,
+      completed: statusCounts.COMPLETED || 0,
+      cancelled: statusCounts.CANCELLED || 0,
+      rejected: statusCounts.REJECTED || 0,
+      running: 0
+    };
+    factoryOrderCounts.running = Math.max(0, factoryOrderCounts.total - factoryOrderCounts.completed - factoryOrderCounts.cancelled - factoryOrderCounts.rejected);
+
     let rows: any[] = [];
     let hasMore = false;
     if (options.window === 'initial') {
@@ -877,6 +887,7 @@ export async function loadOrderListWindow(options: {
         orders: rows.map((row: any) => JSON.parse(row.data_json || '{}')),
         totalMatches,
         statusCounts,
+        factoryOrderCounts,
         hasMore,
         nextCursor: last?.terminal_at ? encodeURIComponent(JSON.stringify({ at: new Date(last.terminal_at).toISOString(), id: last.id })) : null
       };
@@ -911,6 +922,7 @@ export async function loadOrderListWindow(options: {
       orders: pageRows.map((row: any) => JSON.parse(row.data_json || '{}')),
       totalMatches,
       statusCounts,
+      factoryOrderCounts,
       hasMore,
       nextCursor: hasMore && last?.terminal_at ? encodeURIComponent(JSON.stringify({ at: new Date(last.terminal_at).toISOString(), id: last.id })) : null
     };
