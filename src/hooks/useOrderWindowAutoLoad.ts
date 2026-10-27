@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
  */
 export function useOrderWindowAutoLoad(loadOlder: () => void, enabled: boolean): void {
   const loadOlderRef = useRef(loadOlder);
+  const loadingRef = useRef(false);
   loadOlderRef.current = loadOlder;
 
   useEffect(() => {
@@ -17,7 +18,11 @@ export function useOrderWindowAutoLoad(loadOlder: () => void, enabled: boolean):
         document.body?.scrollHeight || 0
       );
       if (window.innerHeight + window.scrollY >= documentHeight - 700) {
-        loadOlderRef.current();
+        if (loadingRef.current) return;
+        loadingRef.current = true;
+        Promise.resolve(loadOlderRef.current())
+          .catch(() => {})
+          .finally(() => { loadingRef.current = false; });
       }
     };
 
