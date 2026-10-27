@@ -4945,10 +4945,12 @@ identifier, password } = req.body;
       authSession?.userId || authSession?.id || authSession?.identifier || authSession?.memberId ||
       authSession?.mobile || `anonymous:${getClientIp(req)}`
     ).trim().toLowerCase();
-    if (clientSubmissionId) {
+    const submissionKeyHash = clientSubmissionId
+      ? crypto.createHash('sha256').update(JSON.stringify([submissionOwnerId, clientSubmissionId])).digest('hex')
+      : '';
+    if (submissionKeyHash) {
       const existingOrder = (db.orders || []).find((order: any) =>
-        order.clientSubmissionId === clientSubmissionId &&
-        order.clientSubmissionOwnerId === submissionOwnerId
+        order.submissionKeyHash === submissionKeyHash
       );
       if (existingOrder) {
         // Re-confirm persistence on a retry: the original response may have been
@@ -5083,8 +5085,8 @@ identifier, password } = req.body;
       { isPiRequired, piInstructions, factoryInstructions, readyQty, prodQty, totalQty, client: finalShopName }
     );
 
-    if (clientSubmissionId) {
-      Object.assign(newOrder as any, { clientSubmissionId, clientSubmissionOwnerId: submissionOwnerId });
+    if (submissionKeyHash) {
+      Object.assign(newOrder as any, { submissionKeyHash });
     }
     if (!db.orders) db.orders = [];
     db.orders.unshift(newOrder);
