@@ -87,7 +87,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (identifier) setSearchQuery(String(identifier));
     highlightNotificationTarget(target);
   });
-  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('production-manager:orders', []);
+  const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('factory-operations:orders', []);
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
