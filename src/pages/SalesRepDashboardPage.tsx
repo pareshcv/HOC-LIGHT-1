@@ -1006,26 +1006,29 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
 
-  const loadOlderOrders = async () => {
-    if (!hasOlderOrders || loadingOlderOrders || !salesRepUser?.id) return;
+  const loadOlderOrders = async (): Promise<boolean> => {
+    if (!hasOlderOrders || loadingOlderOrders || !salesRepUser?.id) return false;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '50' });
+      const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '100' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`);
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const payload = await res.json();
       const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
       setOrders(current => {
         const ids = new Set(current.map(order => order.id));
         return [...current, ...page.filter(order => !ids.has(order.id))];
       });
-      setHasOlderOrders(Boolean(payload.hasMore));
+      const hasMore = Boolean(payload.hasMore);
+      setHasOlderOrders(hasMore);
       setOlderOrdersCursor(payload.nextCursor || null);
       setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+      return hasMore;
     } catch (error) {
       console.warn('Unable to load older sales order history:', error);
+      return false;
     } finally {
       setLoadingOlderOrders(false);
     }
