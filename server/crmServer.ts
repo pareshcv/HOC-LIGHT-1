@@ -5607,6 +5607,15 @@ identifier, password } = req.body;
       }
     }
 
+    const clientSubmissionId = String(req.body?.clientSubmissionId || '').trim();
+    const submissionOwnerId = String(
+      authUser?.userId || authUser?.id || authUser?.identifier || authUser?.memberId ||
+      authUser?.mobile || `anonymous:${getClientIp(req)}`
+    ).trim().toLowerCase();
+    const submissionKeyHash = clientSubmissionId
+      ? crypto.createHash('sha256').update(JSON.stringify([submissionOwnerId, clientSubmissionId])).digest('hex')
+      : '';
+
     const {
       customerId,
       customerName,
@@ -5733,6 +5742,62 @@ identifier, password } = req.body;
       salesRepWhatsApp: assignedRep.whatsappNumber,
       referenceId: assignedRep.mobile
     };
+    if (submissionKeyHash) Object.assign(newEnquiry as any, { submissionKeyHash });
+
+    // Match the requested 80mm printer flow. Keep this URL available for replay
+    // responses so a retried request can still launch WhatsApp without creating
+    // another inquiry.
+    let waLines: string;
+    if (isUnregistered) {
+      const parts: string[] = [`🏬 *Shop:* ${finalShopName}`];
+      if (finalCustomerName && finalCustomerName.trim()) parts.push(`👤 *Client Name:* ${finalCustomerName.trim()}`);
+      if (finalMobile && finalMobile.trim()) parts.push(`📱 *Mobile:* +91 ${finalMobile.trim()}`);
+      if (finalCity && finalCity.trim()) parts.push(`📍 *City:* ${finalCity.trim()}`);
+      if (address && address.trim()) parts.push(`🏢 *Address:* ${address.trim()}`);
+      parts.push('');
+      parts.push(String(orderItemsText).trim());
+      if (shareInstructions && String(shareInstructions).trim()) {
+        parts.push('');
+        parts.push(`📝 *Instructions / Notes:* ${String(shareInstructions).trim()}`);
+      }
+      waLines = parts.join('\\n');
+    } else {
+      const parts: string[] = [`🏬 *Shop:* ${finalShopName}`];
+      if (finalCity && finalCity.trim()) parts.push(`📍 *City:* ${finalCity.trim()}`);
+      parts.push('');
+      parts.push(String(orderItemsText).trim());
+      if (shareInstructions && String(shareInstructions).trim()) {
+        parts.push('');
+        parts.push(`📝 *Instructions / Notes:* ${String(shareInstructions).trim()}`);
+      }
+      waLines = parts.join('\\n');
+    }
+    const cleanCustomerDigits = finalMobile ? normalizeMobile(finalMobile) : '';
+    const targetWhatsApp = (creatorRole === 'sales_rep' || creatorRole === 'admin') && cleanCustomerDigits
+      ? `91${cleanCustomerDigits}`
+      : (assignedRep.whatsappNumber || `91${assignedRep.mobile}`);
+    const whatsappUrl = `https://wa.me/${targetWhatsApp}?text=${encodeURIComponent(waLines)}`;
+
+    const existingEnquiry = submissionKeyHash
+      ? (db.enquiries || []).find((enquiry: any) => enquiry.submissionKeyHash === submissionKeyHash)
+      : undefined;
+    if (existingEnquiry) {
+      saveDatabase(db);
+      return res.status(200).json({
+        success: true,
+        enquiry: existingEnquiry,
+        assignedRep: {
+          id: assignedRep.id,
+          name: assignedRep.name,
+          mobile: assignedRep.mobile,
+          whatsappNumber: assignedRep.whatsappNumber
+        },
+        whatsappUrl,
+        idempotentReplay: true,
+        message: 'This inquiry was already submitted; returning the existing record.'
+      });
+    }
+
     appendWorkflowInstruction(newEnquiry, shareInstructions, 'INQUIRY', 'Custom inquiry / delivery instructions', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
     appendWorkflowInstruction(newEnquiry, newEnquiry.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
 
@@ -5837,61 +5902,6 @@ identifier, password } = req.body;
       getClientIp(req)
     );
     saveDatabase(db);
-
-    // Formatting concise WhatsApp message:
-    // Format 6: Unregistered / Walk-in Client Custom Order
-    // Format 1 & 5: Registered Customer Custom Order (Customer or Sales Rep)
-    let waLines: string;
-    if (isUnregistered) {
-      const parts: string[] = [
-        `🏬 *Shop:* ${finalShopName}`
-      ];
-      if (finalCustomerName && finalCustomerName.trim()) {
-        parts.push(`👤 *Client Name:* ${finalCustomerName.trim()}`);
-      }
-      if (finalMobile && finalMobile.trim()) {
-        parts.push(`📱 *Mobile:* +91 ${finalMobile.trim()}`);
-      }
-      if (finalCity && finalCity.trim()) {
-        parts.push(`📍 *City:* ${finalCity.trim()}`);
-      }
-      if (address && address.trim()) {
-        parts.push(`🏢 *Address:* ${address.trim()}`);
-      }
-      parts.push(``); // Blank line separation
-      parts.push(String(orderItemsText).trim());
-      if (shareInstructions && String(shareInstructions).trim()) {
-        parts.push(``);
-        parts.push(`📝 *Instructions / Notes:* ${String(shareInstructions).trim()}`);
-      }
-      waLines = parts.join('\n');
-    } else {
-      const parts: string[] = [
-        `🏬 *Shop:* ${finalShopName}`
-      ];
-      if (finalCity && finalCity.trim()) {
-        parts.push(`📍 *City:* ${finalCity.trim()}`);
-      }
-      parts.push(``); // Blank line separation
-      parts.push(String(orderItemsText).trim());
-      if (shareInstructions && String(shareInstructions).trim()) {
-        parts.push(``);
-        parts.push(`📝 *Instructions / Notes:* ${String(shareInstructions).trim()}`);
-      }
-      waLines = parts.join('\n');
-    }
-
-    // Routing destination:
-    // When Sales Rep or Admin creates custom order -> forward WhatsApp message to customer's mobile
-    // When Customer creates custom order -> forward to assigned Sales Rep's WhatsApp
-    let targetWhatsApp = '';
-    const cleanCustomerDigits = finalMobile ? normalizeMobile(finalMobile) : '';
-    if ((creatorRole === 'sales_rep' || creatorRole === 'admin') && cleanCustomerDigits) {
-      targetWhatsApp = `91${cleanCustomerDigits}`;
-    } else {
-      targetWhatsApp = assignedRep.whatsappNumber || `91${assignedRep.mobile}`;
-    }
-    const whatsappUrl = `https://wa.me/${targetWhatsApp}?text=${encodeURIComponent(waLines)}`;
 
     return res.status(201).json({
       success: true,
