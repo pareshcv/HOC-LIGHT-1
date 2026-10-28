@@ -665,7 +665,9 @@ async function executeBulkUpsert(
         batch.flat()
       ));
     }
-    await Promise.all(writes);
+    const batchResults = await Promise.allSettled(writes);
+    const failedBatch = batchResults.find(result => result.status === 'rejected');
+    if (failedBatch?.status === 'rejected') throw failedBatch.reason;
   }
 }
 
