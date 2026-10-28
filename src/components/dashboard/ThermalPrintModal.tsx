@@ -44,39 +44,39 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
     setPrinting(true);
 
     try {
-    const pageRules: string[] = [];
-    const pageHeights: number[] = [];
-    slips.forEach((slip, index) => {
-      // CSS uses 96px per inch. Round up to 0.1mm so the final line is not clipped.
-      const heightMm = Math.ceil((slip.getBoundingClientRect().height * 25.4 / 96) * 10) / 10;
-      pageHeights.push(heightMm);
-      if (slips.length > 1) {
-        const pageName = `thermalSlip${index + 1}`;
-        slip.style.setProperty('page', pageName);
-        pageRules.push(`@page ${pageName} { size: 80mm ${heightMm}mm; margin: 0; }`);
-      } else {
-        // A global page rule is more consistently honored by browser print dialogs
-        // than a named page for a single receipt.
-        slip.style.removeProperty('page');
+      const pageRules: string[] = [];
+      const pageHeights: number[] = [];
+      slips.forEach((slip, index) => {
+        // CSS uses 96px per inch. Round up to 0.1mm so the final line is not clipped.
+        const heightMm = Math.ceil((slip.getBoundingClientRect().height * 25.4 / 96) * 10) / 10;
+        pageHeights.push(heightMm);
+        if (slips.length > 1) {
+          const pageName = `thermalSlip${index + 1}`;
+          slip.style.setProperty('page', pageName);
+          pageRules.push(`@page ${pageName} { size: 80mm ${heightMm}mm; margin: 0; }`);
+        } else {
+          // A global page rule is more consistently honored by browser print dialogs
+          // than a named page for a single receipt.
+          slip.style.removeProperty('page');
+        }
+      });
+
+      let pageStyle = document.getElementById('thermal-slip-page-sizes') as HTMLStyleElement | null;
+      if (!pageStyle) {
+        pageStyle = document.createElement('style');
+        pageStyle.id = 'thermal-slip-page-sizes';
+        document.head.appendChild(pageStyle);
       }
-    });
+      const singlePageRule = slips.length === 1
+        ? `@page { size: 80mm ${pageHeights[0]}mm; margin: 0; }`
+        : '';
+      pageStyle.textContent = `@media print { ${singlePageRule} ${pageRules.join(' ')} }`;
 
-    let pageStyle = document.getElementById('thermal-slip-page-sizes') as HTMLStyleElement | null;
-    if (!pageStyle) {
-      pageStyle = document.createElement('style');
-      pageStyle.id = 'thermal-slip-page-sizes';
-      document.head.appendChild(pageStyle);
-    }
-    const singlePageRule = slips.length === 1
-      ? `@page { size: 80mm ${pageHeights[0]}mm; margin: 0; }`
-      : '';
-    pageStyle.textContent = `@media print { ${singlePageRule} ${pageRules.join(' ')} }`;
-
-    // Let the browser reflow with the exact receipt page size before opening its
-    // native print dialog; otherwise some drivers retain the previous Letter layout.
-    await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
-    void document.documentElement.getBoundingClientRect();
-    window.print();
+      // Let the browser reflow with the exact receipt page size before opening its
+      // native print dialog; otherwise some drivers retain the previous Letter layout.
+      await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
+      void document.documentElement.getBoundingClientRect();
+      window.print();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not open the browser print dialog. Please try again.');
     } finally {
