@@ -64,6 +64,26 @@ function buildRelationalSnapshotSignatures(db: any): RelationalSnapshotSignature
   return signatures;
 }
 
+function hasRelationalCollectionChanged(
+  db: any,
+  collection: typeof RELATIONAL_COLLECTIONS[number],
+  previousSignatures: RelationalSnapshotSignatures | null
+): boolean {
+  const previous = previousSignatures?.get(collection);
+  if (!previous) return true;
+  const records = Array.isArray(db?.[collection]) ? db[collection] : [];
+  const current = new Map<string, string>();
+  for (const record of records) {
+    const id = String(record?.id || '').trim();
+    if (id) current.set(id, relationalRecordFingerprint(record));
+  }
+  if (current.size !== previous.size) return true;
+  for (const [id, fingerprint] of current) {
+    if (previous.get(id) !== fingerprint) return true;
+  }
+  return false;
+}
+
 function getChangedRelationalRecords(
   db: any,
   collection: typeof RELATIONAL_COLLECTIONS[number],
@@ -1015,7 +1035,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
     let payloadToStore = value;
 
     // Safety guard: prevent JSON/KV from overwriting or dropping newer relational records
-    if ((key === 'hoc_app_db' || key === 'database') && value && typeof value === 'object' && Array.isArray(value.products)) {
+    if ((key === 'hoc_app_db' || key === 'database') && value && typeof value === 'object' && Array.isArray(value.products) && hasRelationalCollectionChanged(value, 'products', lastRelationalSnapshotSignatures)) {
       try {
         const deletedIds = await getDeletedRecordIds('product');
         if (Array.isArray(value.deletedRecordIds)) {
