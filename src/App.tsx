@@ -107,6 +107,34 @@ function getInitialViewFromHash(): string {
   return hashRoutes[hash] || 'home';
 }
 
+const LIVE_SITE_ROUTE_STORAGE_KEY = 'hoc_live_site_return_route_v1';
+const LIVE_SITE_ROUTE_VIEWS = new Set(['home', 'products', 'categories', 'about', 'contact', 'privacy', 'terms', 'product-detail']);
+const DASHBOARD_ROUTE_VIEWS = new Set([
+  'admin-panel', 'customer-dashboard', 'sales-head-dashboard', 'rep-dashboard',
+  'accounting-dashboard', 'factory-manager', 'store-keeper', 'production-manager', 'factory-dashboard'
+]);
+
+function readSavedLiveSiteRoute(): { view: string; slug?: string } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(LIVE_SITE_ROUTE_STORAGE_KEY) || 'null');
+    if (!saved || !LIVE_SITE_ROUTE_VIEWS.has(saved.view) || !Number.isFinite(saved.savedAt)) return null;
+    if (Date.now() - saved.savedAt > 12 * 60 * 60 * 1000) return null;
+    return { view: saved.view, slug: typeof saved.slug === 'string' ? saved.slug : undefined };
+  } catch {
+    return null;
+  }
+}
+
+function saveLiveSiteRoute(view: string, slug?: string): void {
+  if (typeof window === 'undefined' || !LIVE_SITE_ROUTE_VIEWS.has(view)) return;
+  try {
+    sessionStorage.setItem(LIVE_SITE_ROUTE_STORAGE_KEY, JSON.stringify({ view, slug, savedAt: Date.now() }));
+  } catch {
+    // Navigation should still work when browser storage is unavailable.
+  }
+}
+
 function CatalogueAppContent() {
   useGlobalModalScrollLock();
   const { 
@@ -363,6 +391,19 @@ function CatalogueAppContent() {
 
   // Record each in-app route in browser history so Back restores the previous app screen.
   const navigateTo = (view: string, slug?: string) => {
+    // Remember the current public route when entering any dashboard. Returning
+    // to the live site restores that route instead of rebuilding the homepage
+    // on every dashboard/live-site transfer.
+    if (DASHBOARD_ROUTE_VIEWS.has(view) && LIVE_SITE_ROUTE_VIEWS.has(currentView)) {
+      saveLiveSiteRoute(currentView, currentView === 'product-detail' ? activeProductSlug : undefined);
+    }
+    if (view === 'home' && DASHBOARD_ROUTE_VIEWS.has(currentView)) {
+      const savedRoute = readSavedLiveSiteRoute();
+      if (savedRoute) {
+        view = savedRoute.view;
+        slug = savedRoute.slug;
+      }
+    }
     if ((view === 'order-detail' || view === 'order-search') && currentView !== 'order-detail' && currentView !== 'order-search') {
       try {
         sessionStorage.setItem('hoc_prev_return_view', currentView);
