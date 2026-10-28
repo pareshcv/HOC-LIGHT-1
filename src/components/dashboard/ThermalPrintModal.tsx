@@ -5,6 +5,8 @@ import { OrderRecord } from '../../types';
 import { ThermalPackingSlip } from './ThermalPackingSlip';
 import { generateThermalPackingSlipPdf, downloadPdfBlob } from '../../utils/thermalPdfGenerator';
 
+let thermalPrintSessionActive = false;
+
 interface ThermalPrintModalProps {
   orders: OrderRecord[];
   overrideRoute?: 'SKD' | 'FINISH';
@@ -23,6 +25,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
   const printUnlockTimerRef = useRef<number | null>(null);
   const releasePrintLockRef = useRef<() => void>(() => {});
   const [printing, setPrinting] = useState(false);
+  const printPortalRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const releasePrintLock = () => releasePrintLockRef.current();
@@ -35,6 +38,10 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
       window.removeEventListener('afterprint', releasePrintLock);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (printUnlockTimerRef.current !== null) window.clearTimeout(printUnlockTimerRef.current);
+      if (printInProgressRef.current) {
+        thermalPrintSessionActive = false;
+        printInProgressRef.current = false;
+      }
     };
   }, []);
 
@@ -47,16 +54,23 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
   const [excludeRejected, setExcludeRejected] = useState(true);
 
   const handleBrowserPrint = async () => {
+    if (thermalPrintSessionActive || printInProgressRef.current) return;
+    const printPortal = printPortalRef.current;
     const slips = Array.from(
-      document.querySelectorAll<HTMLElement>('#thermal-print-portal .thermal-packing-slip')
+      printPortal?.querySelectorAll<HTMLElement>('.thermal-packing-slip') || []
     );
 
     if (slips.length === 0) {
       setErrorMsg('The packing slip is not ready to print. Please close and reopen the preview.');
       return;
     }
-    if (printInProgressRef.current) return;
+    if (!printPortal) return;
+    thermalPrintSessionActive = true;
     printInProgressRef.current = true;
+    document.querySelectorAll<HTMLElement>('#thermal-print-portal').forEach((portal) => {
+      portal.removeAttribute('data-thermal-print-active');
+    });
+    printPortal.setAttribute('data-thermal-print-active', 'true');
     setPrinting(true);
     const releasePrintLock = () => {
       if (printUnlockTimerRef.current !== null) {
@@ -64,6 +78,8 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
         printUnlockTimerRef.current = null;
       }
       printInProgressRef.current = false;
+      thermalPrintSessionActive = false;
+      printPortal.removeAttribute('data-thermal-print-active');
       setPrinting(false);
     };
     releasePrintLockRef.current = releasePrintLock;
@@ -150,10 +166,13 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             print-color-adjust: exact !important;
           }
           /* Hide all application elements except thermal slips */
-          body > *:not(#thermal-print-portal) {
+          body > *:not(#thermal-print-portal[data-thermal-print-active="true"]) {
             display: none !important;
           }
-          #thermal-print-portal {
+          #thermal-print-portal:not([data-thermal-print-active="true"]) {
+            display: none !important;
+          }
+          #thermal-print-portal[data-thermal-print-active="true"] {
             display: block !important;
             position: absolute !important;
             top: 0 !important;
@@ -192,10 +211,10 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             display: none !important;
           }
           .thermal-packing-slip {
-            width: 76mm !important;
-            max-width: 76mm !important;
+            width: 75mm !important;
+            max-width: 75mm !important;
             margin: 0 !important;
-            padding: 4mm 1.5mm 4mm 2mm !important;
+            padding: 4mm 0.5mm !important;
             box-sizing: border-box !important;
             border: 2px solid #000000 !important;
             color: #000000 !important;
@@ -205,8 +224,6 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             break-inside: avoid !important;
             page-break-before: avoid !important;
             break-before: avoid-page !important;
-            page-break-after: avoid !important;
-            break-after: avoid-page !important;
             white-space: nowrap !important;
             page-break-after: auto !important;
             break-after: auto !important;
@@ -240,6 +257,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
 
       <div
         id="thermal-print-portal"
+        ref={printPortalRef}
         className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto"
       >
         <div className="bg-white w-full max-w-2xl my-auto sm:my-0 max-h-[calc(100dvh-4.5rem)] sm:max-h-[calc(100dvh-1.5rem)] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
@@ -271,7 +289,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             <div className="flex items-center gap-3 text-xs font-semibold text-slate-700">
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Packing Slip (80mm paper • 76mm print width • 0mm left margin)</span>
+                <span>Packing Slip (80mm paper • 75mm print width • 0mm outer margin)</span>
               </div>
 
               {/* Rejected Items Display Option */}
