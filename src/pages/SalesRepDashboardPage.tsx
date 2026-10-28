@@ -1007,13 +1007,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   const loadOlderOrders = async (): Promise<boolean> => {
-    if (!hasOlderOrders || loadingOlderOrders || !salesRepUser?.id) return false;
+    if (!hasOlderOrders) return false;
+    if (loadingOlderOrders || !salesRepUser?.id) return null;
     setLoadingOlderOrders(true);
     try {
       const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '100' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`);
-      if (!res.ok) return false;
+      if (!res.ok) return res.status >= 500 ? null : false;
       const payload = await res.json();
       const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
       setOrders(current => {
@@ -1028,7 +1029,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       return hasMore;
     } catch (error) {
       console.warn('Unable to load older sales order history:', error);
-      return false;
+      return null;
     } finally {
       setLoadingOlderOrders(false);
     }
