@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { OrderRecord, OrderItem } from '../../types';
 import { formatOrderItemLine } from '../../utils/universalOrderItemUtils';
@@ -19,6 +19,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
   excludeRejected = true,
 }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const slipRef = useRef<HTMLDivElement>(null);
 
   const route: 'SKD' | 'FINISH' = overrideRoute || (
     order.factoryDivision === 'RAW_MATERIAL' ||
@@ -51,6 +52,28 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
       isMounted = false;
     };
   }, [orderId]);
+
+  useLayoutEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      const slip = slipRef.current;
+      if (!slip) return;
+      slip.querySelectorAll<HTMLElement>('[data-fit-print-line]').forEach((line) => {
+        const parentWidth = line.parentElement?.clientWidth || 0;
+        if (parentWidth <= 0) return;
+        line.style.whiteSpace = 'nowrap';
+        if (getComputedStyle(line).display === 'inline') line.style.display = 'inline-block';
+        line.style.maxWidth = '100%';
+        line.style.overflow = 'visible';
+        line.style.fontSize = '';
+        const naturalWidth = line.scrollWidth;
+        if (naturalWidth > parentWidth) {
+          const baseFontSize = Number.parseFloat(getComputedStyle(line).fontSize) || 8;
+          line.style.fontSize = `${Math.max(5, baseFontSize * parentWidth / naturalWidth)}px`;
+        }
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [order.id, excludeRejected]);
 
   const rawItems: OrderItem[] = order.items && order.items.length > 0 ? order.items : [];
 
@@ -96,6 +119,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
 
   return (
     <div
+      ref={slipRef}
       id={`thermal-slip-${order.id}`}
       data-order-id={order.id}
       className={`thermal-packing-slip bg-white text-black font-sans w-full max-w-[302px] mx-auto border-2 border-black rounded-none shadow-none leading-normal text-left ${
@@ -105,10 +129,9 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
         width: '80mm',
         maxWidth: '80mm',
         boxSizing: 'border-box',
-        paddingLeft: '0.5mm',
-        paddingRight: '0.5mm',
-        paddingTop: '2mm',
-        paddingBottom: '2mm',
+        padding: '4mm',
+        border: 'none',
+        whiteSpace: 'nowrap',
         backgroundColor: '#ffffff',
         color: '#000000',
       }}
@@ -130,11 +153,11 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
       {/* 2. MANDATORY ON TOP: ORDER ID + LINE (SKD OR FINISH LINE - ONLY FINISH LINE OR SKD, NO ROUTE WORD) */}
       <div className="border-b-2 border-black py-1.5">
         <div className="flex items-center justify-between gap-1">
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="text-[8px] font-black uppercase tracking-widest text-black">
               ORDER ID:
             </div>
-            <div className="text-xl sm:text-2xl font-black font-mono tracking-tight text-black leading-none mt-0.5">
+            <div data-fit-print-line className="text-xl sm:text-2xl font-black font-mono tracking-tight text-black leading-none mt-0.5">
               #{orderId}
             </div>
           </div>
@@ -153,11 +176,11 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
             <div className="text-[8px] font-black uppercase tracking-wider text-black">
               PARTY / SHOP NAME:
             </div>
-            <div className="text-sm font-black uppercase text-black leading-tight break-words mt-0.5">
+            <div data-fit-print-line className="text-sm font-black uppercase text-black leading-tight break-words mt-0.5">
               {shopName}
             </div>
             {order.customerName && order.customerName.toUpperCase() !== shopName && (
-              <div className="text-[10px] font-bold text-gray-900 mt-0.5">
+              <div data-fit-print-line className="text-[10px] font-bold text-gray-900 mt-0.5">
                 Contact: {order.customerName}
               </div>
             )}
@@ -165,11 +188,11 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
             <div className="text-[8px] font-black uppercase tracking-wider text-black mt-1.5">
               CITY & DESTINATION:
             </div>
-            <div className="text-xs font-black uppercase text-black leading-tight mt-0.5">
+            <div data-fit-print-line className="text-xs font-black uppercase text-black leading-tight mt-0.5">
               📍 {cityName}
             </div>
             {order.customerMobile && (
-              <div className="text-[10px] font-mono font-bold text-black mt-0.5">
+              <div data-fit-print-line className="text-[10px] font-mono font-bold text-black mt-0.5">
                 Ph: +91 {order.customerMobile}
               </div>
             )}
@@ -283,7 +306,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
                       }`}
                       style={isRej ? { textDecoration: 'line-through', textDecorationThickness: '2.5px', textDecorationColor: '#000000', color: '#4b5563' } : undefined}
                     >
-                      <span style={isRej ? { textDecoration: 'line-through', textDecorationThickness: '2.5px', textDecorationColor: '#000000' } : undefined}>
+                      <span data-fit-print-line style={isRej ? { textDecoration: 'line-through', textDecorationThickness: '2.5px', textDecorationColor: '#000000' } : undefined}>
                         {universalLine || item.modelNumber || `Item #${idx + 1}`}
                       </span>
                       {isRej && (
@@ -356,7 +379,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
         <div className="text-[9px] font-black uppercase tracking-wider text-black">
           SPECIAL INSTRUCTIONS / FACTORY REMARKS:
         </div>
-        <div className="text-[10px] font-medium text-black mt-0.5 p-1 bg-gray-50 border border-black/30 break-words leading-tight min-h-[24px]">
+        <div data-fit-print-line className="text-[9px] font-medium text-black mt-0.5 p-1 bg-gray-50 border border-black/30 break-words leading-tight min-h-[24px]">
           {order.factoryInstructions || order.notes || (
             <span className="text-gray-500 italic">Standard assembly, QC, and packaging workflow.</span>
           )}

@@ -158,9 +158,10 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             width: 80mm !important;
             max-width: 80mm !important;
             margin: 0 !important;
-            padding: 2mm 0.5mm !important;
+            padding: 4mm !important;
             box-sizing: border-box !important;
-            border: 2px solid #000000 !important;
+            border: none !important;
+            white-space: nowrap !important;
             page-break-after: auto !important;
             break-after: auto !important;
             display: block !important;
@@ -224,7 +225,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             <div className="flex items-center gap-3 text-xs font-semibold text-slate-700">
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Packing Slip (80mm • 1mm content inset)</span>
+                <span>Packing Slip (80mm page • 72mm print area • 4mm safe edges)</span>
               </div>
 
               {/* Rejected Items Display Option */}
