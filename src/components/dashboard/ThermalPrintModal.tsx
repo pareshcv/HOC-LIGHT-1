@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Printer, Download, CheckCircle, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { OrderRecord } from '../../types';
@@ -19,6 +19,8 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
   const [downloading, setDownloading] = useState(false);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const printInProgressRef = useRef(false);
+  const [printing, setPrinting] = useState(false);
 
   // Check if any order has rejected items
   const hasRejectedItems = orders.some(o => 
@@ -37,7 +39,11 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
       setErrorMsg('The packing slip is not ready to print. Please close and reopen the preview.');
       return;
     }
+    if (printInProgressRef.current) return;
+    printInProgressRef.current = true;
+    setPrinting(true);
 
+    try {
     const pageRules: string[] = [];
     const pageHeights: number[] = [];
     slips.forEach((slip, index) => {
@@ -71,6 +77,15 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
     await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
     void document.documentElement.getBoundingClientRect();
     window.print();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not open the browser print dialog. Please try again.');
+    } finally {
+      // Keep the synchronous lock through native print preview and a short tap cooldown.
+      window.setTimeout(() => {
+        printInProgressRef.current = false;
+        setPrinting(false);
+      }, 1000);
+    }
   };
 
   const handleDownloadPdf = async () => {
@@ -155,12 +170,12 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             display: none !important;
           }
           .thermal-packing-slip {
-            width: 80mm !important;
-            max-width: 80mm !important;
+            width: 72mm !important;
+            max-width: 72mm !important;
             margin: 0 !important;
-            padding: 4mm !important;
+            padding: 4mm 0 !important;
             box-sizing: border-box !important;
-            border: none !important;
+            border: 1px solid #000000 !important;
             white-space: nowrap !important;
             page-break-after: auto !important;
             break-after: auto !important;
@@ -225,7 +240,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             <div className="flex items-center gap-3 text-xs font-semibold text-slate-700">
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Packing Slip (80mm page • 72mm print area • 4mm safe edges)</span>
+                <span>Packing Slip (80mm paper • 72mm print area • 0mm left margin)</span>
               </div>
 
               {/* Rejected Items Display Option */}
@@ -269,10 +284,11 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
               <button
                 type="button"
                 onClick={handleBrowserPrint}
-                className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-98 transition-all"
+                disabled={printing}
+                className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-98 transition-all disabled:cursor-wait disabled:opacity-60"
               >
                 <Printer className="w-4 h-4 text-slate-950" />
-                <span>Print Packing Slip</span>
+                <span>{printing ? 'Opening print dialog…' : 'Print Packing Slip'}</span>
               </button>
             </div>
           </div>
