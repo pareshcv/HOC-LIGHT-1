@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-type OlderOrderPageLoader = () => Promise<boolean | void>;
+type OlderOrderPageLoader = () => Promise<boolean | null | void>;
 
 /**
  * Continue fetching cursor pages in the background after the initial order
@@ -17,9 +17,17 @@ export function useOrderWindowAutoLoad(loadOlder: OlderOrderPageLoader, enabled:
 
     let cancelled = false;
     const loadRemainingPages = async () => {
+      let retryCount = 0;
       while (!cancelled) {
         const hasMore = await loaderRef.current();
-        if (hasMore !== true) return;
+        if (hasMore === false || hasMore === undefined) return;
+        if (hasMore === null) {
+          if (retryCount >= 3) return;
+          await new Promise<void>(resolve => window.setTimeout(resolve, 500 * (2 ** retryCount)));
+          retryCount += 1;
+          continue;
+        }
+        retryCount = 0;
         // Give React time to publish the new cursor/loading state before the
         // next callback reads it, and keep requests from hammering the API.
         await new Promise<void>(resolve => window.setTimeout(resolve, 200));
