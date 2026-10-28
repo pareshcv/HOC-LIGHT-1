@@ -3,6 +3,9 @@ export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
+import { isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
+import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
+import { isOrderCancelled } from '../src/utils/universalOrderItemUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
 import { summarizeMountingPcbJobWork } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
@@ -6482,6 +6485,44 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const orderWindowMode = String(req.query.window || '').toLowerCase();
+    if (orderWindowMode === 'summary') {
+      if (!['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole)) {
+        return res.status(403).json({ error: 'Accounting summary access required.' });
+      }
+      const selectedMonth = String(req.query.month || 'ALL');
+      const monthOrders = filtered.filter((order: any) => isItemInSelectedMonth(order, selectedMonth));
+      const orderPiPending = monthOrders.filter((order: any) => {
+        if (isOrderCancelled(order) || !order.piRequired) return false;
+        if (order.piStatus === 'PI_APPROVED' || order.piStatus === 'PI_NOT_REQUIRED') return false;
+        const hasPi = Boolean(order.piFileUrl) || (Array.isArray(order.piRevisions) && order.piRevisions.length > 0);
+        return hasPi
+          ? order.piStatus === 'PI_REVISION_REQUIRED' || order.piStatus === 'PI_REJECTED'
+          : order.piStatus === 'PI_PENDING' || order.piStatus === 'PENDING' || !order.piStatus;
+      }).length;
+      const accountingOrderCounts = {
+        orderPiPending,
+        stockJvPending: monthOrders.filter((order: any) =>
+          !isOrderCancelled(order) &&
+          order.stockJournalStatus !== 'POSTED' &&
+          order.stockJournalStatus !== 'NOT_APPLICABLE' &&
+          order.factoryDivision !== 'RAW_MATERIAL' &&
+          order.orderSource !== 'DIRECT_SKD' &&
+          (order.stockJournalStatus === 'PENDING' || ['PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(order.materialStatus) || Boolean(order.materialIssuedQty))
+        ).length,
+        finishedStockChangePending: monthOrders.filter((order: any) =>
+          !isOrderCancelled(order) && order.finishedStockChangeRequest?.status === 'PENDING'
+        ).length,
+        billingPending: monthOrders.filter((order: any) => !isOrderCancelled(order) && isAccountingBillingPendingOrder(order)).length,
+        piRevisions: monthOrders.filter((order: any) =>
+          !isOrderCancelled(order) && order.piRequired && (Boolean(order.piFileUrl) || (Array.isArray(order.piRevisions) && order.piRevisions.length > 0))
+        ).length,
+        billingHistory: monthOrders.filter((order: any) => order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber)).length,
+        dispatch: monthOrders.filter((order: any) =>
+          !isOrderCancelled(order) && (order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed')
+        ).length
+      };
+      return res.json({ selectedMonth, accountingOrderCounts });
+    }
     if (orderWindowMode === 'initial' || orderWindowMode === 'older') {
       const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
       const canUseGlobalSqlWindow = !salesRepId && !customerId &&
