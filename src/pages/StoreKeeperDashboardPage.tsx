@@ -326,7 +326,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   };
 
 
-  const loadOlderOrders = async (): Promise<boolean> => {
+  const loadOlderOrders = async (): Promise<boolean | null> => {
     if (!hasOlderOrders) return false;
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
