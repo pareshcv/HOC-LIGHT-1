@@ -777,6 +777,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [approvingPiOrder, setApprovingPiOrder] = useState<OrderRecord | null>(null);
   const [shareApprovedPiWithCustomer, setShareApprovedPiWithCustomer] = useState(false);
   const [piApprovalSubmitting, setPiApprovalSubmitting] = useState(false);
+  const piApprovalInFlightRef = useRef<Set<string>>(new Set());
   const [piRejectReasonSelect, setPiRejectReasonSelect] = useState('Price Mismatch / Incorrect Rates');
   const [piRejectCustomNotes, setPiRejectCustomNotes] = useState('');
   const [piRejectSubmitting, setPiRejectSubmitting] = useState(false);
@@ -1158,6 +1159,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   const handleVerifyPi = async (orderId: string, visibleToCustomer: boolean) => {
+    if (piApprovalInFlightRef.current.has(orderId)) return;
+    piApprovalInFlightRef.current.add(orderId);
+    setPiApprovalSubmitting(true);
+
     try {
       const authToken = localStorage.getItem('hoc_member_token') || localStorage.getItem('hoc_rep_token') || '';
       const res = await fetch(`/api/orders/${orderId}/pi-decision`, {
@@ -1186,6 +1191,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       }
     } catch {
       alert('Network error approving PI');
+    } finally {
+      piApprovalInFlightRef.current.delete(orderId);
+      setPiApprovalSubmitting(false);
     }
   };
 
@@ -3969,9 +3977,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
           <form
             onSubmit={async event => {
               event.preventDefault();
-              setPiApprovalSubmitting(true);
               await handleVerifyPi(approvingPiOrder.id, shareApprovedPiWithCustomer);
-              setPiApprovalSubmitting(false);
             }}
             className="w-full max-w-lg my-auto sm:my-0 space-y-4 rounded-2xl border border-emerald-200 bg-white p-5 text-slate-900 shadow-2xl"
           >

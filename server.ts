@@ -99,7 +99,18 @@ app.use((req: Request, res: Response, next: NextFunction) => {
       return originalJson(body);
     }
 
+    const confirmationStartedAt = Date.now();
+    const logSlowPersistenceConfirmation = (outcome: 'confirmed' | 'failed') => {
+      const durationMs = Date.now() - confirmationStartedAt;
+      if (durationMs >= 1000) {
+        console.warn(
+          `[Database API] Persistence confirmation ${outcome} for ${req.method} ${req.path} took ${durationMs}ms`
+        );
+      }
+    };
+
     void Promise.all(pendingWrites).then((results) => {
+      logSlowPersistenceConfirmation(results.every(Boolean) ? 'confirmed' : 'failed');
       if (results.every(Boolean)) {
         originalJson(body);
         return;
@@ -111,6 +122,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
         message: 'MySQL did not confirm saving this change. The request was not reported as successful.'
       });
     }).catch((error) => {
+      logSlowPersistenceConfirmation('failed');
       console.error('[Database API] Save confirmation failed:', error);
       originalStatus(503);
       originalJson({
