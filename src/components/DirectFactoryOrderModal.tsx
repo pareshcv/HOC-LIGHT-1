@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Customer, SalesRepresentative, OrderItem } from '../types';
+import { buildFactoryOrderWhatsAppUrl } from '../utils/factoryOrderWhatsApp';
 import { formatUniversalItemLine } from '../utils/universalOrderItemUtils';
 import { 
   Factory, 
@@ -41,6 +42,9 @@ const DEFAULT_UNITS = [
   'BOX'
 ];
 
+const DIRECT_ORDER_CUSTOMER_CACHE_MS = 5 * 60 * 1000;
+const directOrderCustomerCache = new Map<string, { savedAt: number; customers: Customer[] }>();
+
 interface DirectFactoryOrderModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -56,6 +60,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
 }) => {
   // WhatsApp Notification Toggle State
   const [sendWhatsapp, setSendWhatsapp] = useState(true);
+  const [whatsappFallbackUrl, setWhatsappFallbackUrl] = useState('');
 
   // Client selection mode
   const [clientMode, setClientMode] = useState<'existing' | 'manual'>('existing');
@@ -99,15 +104,25 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
     setErrorMessage(null);
 
     const loadCustomers = async () => {
-      setLoadingCustomers(true);
+      const repId = salesRepUser?.id;
+      const cacheKey = isAdmin ? 'admin:all' : repId ? `rep:${repId}` : 'all';
+      const cached = directOrderCustomerCache.get(cacheKey);
+      if (cached) setCustomers(cached.customers);
+      const cacheIsFresh = Boolean(cached && Date.now() - cached.savedAt < DIRECT_ORDER_CUSTOMER_CACHE_MS);
+      setLoadingCustomers(!cacheIsFresh);
+      if (cacheIsFresh) {
+        setLoadingCustomers(false);
+        return;
+      }
+
       try {
-        const repId = salesRepUser?.id;
         const url = repId && !isAdmin ? `/api/customers?salesRepId=${repId}` : '/api/customers';
         const res = await fetch(url);
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data)) {
             setCustomers(data);
+            directOrderCustomerCache.set(cacheKey, { savedAt: Date.now(), customers: data });
           }
         }
       } catch (e) {
@@ -206,6 +221,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
     e.preventDefault();
     setErrorMessage(null);
     setSuccessMessage(null);
+    setWhatsappFallbackUrl('');
 
     // Validate Client
     let finalShopName = '';
@@ -256,6 +272,9 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
       }
     }
 
+    // Reserve the WhatsApp tab directly in this user gesture. Mobile browsers
+    // often block window.open after the order request has awaited the network.
+    const whatsappPopup = sendWhatsapp ? window.open('about:blank', '_blank') : null;
     setSubmitting(true);
 
     try {
@@ -304,12 +323,27 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
       setSubmitting(false);
 
       if (!res.ok || !data.success) {
+        whatsappPopup?.close();
         setErrorMessage(data.error || 'Failed to place direct factory order.');
       } else {
         setSuccessMessage(`Order #${data.order?.id || 'Created'} successfully placed!`);
-        // If sendWhatsapp is checked and whatsappUrl is provided by server, open it
-        if (sendWhatsapp && data.whatsappUrl) {
-          window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer');
+        const whatsappUrl = sendWhatsapp
+          ? data.whatsappUrl || buildFactoryOrderWhatsAppUrl(data.order || {
+              id: data.order?.id,
+              customerName: finalCustomerName,
+              customerShopName: finalShopName,
+              customerMobile: finalMobile,
+              shareInstructions: factoryInstructions.trim(),
+              items: payload.items
+            }, finalMobile)
+          : null;
+        if (whatsappUrl && whatsappPopup) {
+          whatsappPopup.opener = null;
+          whatsappPopup.location.replace(whatsappUrl);
+        } else if (whatsappUrl) {
+          setWhatsappFallbackUrl(whatsappUrl);
+        } else {
+          whatsappPopup?.close();
         }
         // Notify pipeline components
         window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
@@ -318,6 +352,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         }, 1500);
       }
     } catch {
+      whatsappPopup?.close();
       setSubmitting(false);
       setErrorMessage('Network error while creating direct factory order.');
     }
@@ -369,6 +404,16 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
             <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs rounded-2xl flex items-center gap-2 animate-in fade-in">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span className="font-bold">{successMessage}</span>
+              {whatsappFallbackUrl && (
+                <a
+                  href={whatsappFallbackUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="ml-auto whitespace-nowrap font-black underline underline-offset-2"
+                >
+                  Open WhatsApp
+                </a>
+              )}
             </div>
           )}
 
@@ -445,13 +490,14 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                           <div className="p-3 text-center text-slate-400 text-xs">No matching customers found</div>
                         ) : (
                           filteredCustomers.map(c => (
-                            <div
+                            <button
+                              type="button"
                               key={c.id}
                               onClick={() => {
                                 setSelectedCustomerId(c.id);
                                 setIsCustomerDropdownOpen(false);
                               }}
-                              className={`p-2.5 hover:bg-blue-50/60 cursor-pointer flex items-center justify-between transition-colors ${
+                              className={`w-full p-2.5 text-left hover:bg-blue-50/60 cursor-pointer flex items-center justify-between transition-colors ${
                                 selectedCustomerId === c.id ? 'bg-blue-50 text-blue-900 font-bold' : 'text-slate-700'
                               }`}
                             >
@@ -462,7 +508,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                               {selectedCustomerId === c.id && (
                                 <Check className="w-4 h-4 text-blue-600 shrink-0" />
                               )}
-                            </div>
+                            </button>
                           ))
                         )}
                       </div>

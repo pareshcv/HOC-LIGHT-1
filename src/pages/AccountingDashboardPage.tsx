@@ -1,5 +1,5 @@
 import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
-import { onAppDataRefresh } from '../utils/appDataRefresh';
+import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { getApprovedPi } from '../utils/accountingProvenance';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
 import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHistory } from '../utils/instructionHistoryUtils';
@@ -435,17 +435,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       } catch { /* Summary counts refresh silently with the order list. */ }
     };
     void loadCounts();
-    const interval = window.setInterval(() => { void loadCounts(); }, 15000);
-    return () => { active = false; window.clearInterval(interval); };
+    const stopCountsRefresh = registerBackgroundRefresh(() => loadCounts(), 30000);
+    return () => { active = false; stopCountsRefresh(); };
   }, [selectedMonth]);
 
   useEffect(() => {
     void loadData();
     const stopRefreshListener = onAppDataRefresh(() => { void loadData(true); });
-    const interval = window.setInterval(() => { void loadData(true); }, 15000);
+    const stopBackgroundRefresh = registerBackgroundRefresh(() => loadData(true), 30000);
     return () => {
       stopRefreshListener();
-      window.clearInterval(interval);
+      stopBackgroundRefresh();
     };
   }, []);
 

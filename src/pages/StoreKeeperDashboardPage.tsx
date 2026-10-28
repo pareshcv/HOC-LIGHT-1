@@ -1,5 +1,5 @@
 import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
-import { onAppDataRefresh } from '../utils/appDataRefresh';
+import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
@@ -359,13 +359,13 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   useEffect(() => {
     fetchOrders(false);
     fetchActiveAlerts();
-    const alertInterval = setInterval(fetchActiveAlerts, 10000);
+    const stopAlertRefresh = registerBackgroundRefresh(() => fetchActiveAlerts(), 15000);
     const stopRefreshListener = onAppDataRefresh(() => { void fetchOrders(true); });
-    const orderInterval = window.setInterval(() => { void fetchOrders(true); }, 12000);
+    const stopOrderRefresh = registerBackgroundRefresh(() => fetchOrders(true), 30000);
     return () => {
       stopRefreshListener();
-      clearInterval(alertInterval);
-      clearInterval(orderInterval);
+      stopAlertRefresh();
+      stopOrderRefresh();
     };
   }, []);
 
@@ -1815,7 +1815,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                 <button
                   type="button"
                   onClick={() => {
-                    window.location.hash = `order-detail/${inspectingOrder.id}`;
+                    window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
                   }}
                   className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
                   title="Open full timeline history page"
@@ -2056,7 +2056,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
               <button
                 type="button"
                 onClick={() => {
-                  window.location.hash = `order-detail/${inspectingOrder.id}`;
+                  window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
                 }}
                 className="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer transition-all"
               >

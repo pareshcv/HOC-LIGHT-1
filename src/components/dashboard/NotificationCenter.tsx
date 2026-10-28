@@ -4,6 +4,7 @@ import { Bell, Check, Clock3, X, Volume2, Monitor, ChevronDown, ChevronRight, Al
 import { useCustomerAuth } from '../../context/CustomerAuthContext';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { buildNotificationUrl, getNotificationCategory, openNotificationTarget } from '../../utils/notificationNavigation';
+import { registerBackgroundRefresh } from '../../utils/appDataRefresh';
 
 interface DashboardNotification {
   id: string;
@@ -282,13 +283,7 @@ export const NotificationCenter: React.FC = () => {
       return;
     }
     void load();
-    const interval = window.setInterval(() => void load(), 10000);
-    const onFocus = () => void load();
-    window.addEventListener('focus', onFocus);
-    return () => {
-      window.clearInterval(interval);
-      window.removeEventListener('focus', onFocus);
-    };
+    return registerBackgroundRefresh(() => load(), 15000);
   }, [identity, load]);
 
   useEffect(() => {

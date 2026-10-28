@@ -97,7 +97,18 @@ function writeSnapshot<T>(key: string, value: T): void {
   // Production, and Store Keeper shows the last loaded orders immediately. The
   // normal dashboard fetch then refreshes it silently in the background.
   if (key === FACTORY_OPERATIONS_ORDERS_CACHE_KEY) {
+    // Keep full records, including in-memory photo data, for dashboard switches
+    // while storing a compact image-free snapshot for reloads.
     memorySnapshots.set(storageKey, { savedAt, value });
+    try {
+      const cleaned = removeInlineImagePayloads(value);
+      const serialized = JSON.stringify({ version: 1, savedAt, value: cleaned });
+      if (serialized.length <= DASHBOARD_SNAPSHOT_MAX_CHARS) {
+        sessionStorage.setItem(storageKey, serialized);
+      }
+    } catch {
+      // Storage quota or privacy-mode errors must not interrupt the dashboard.
+    }
     return;
   }
 
