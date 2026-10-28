@@ -949,7 +949,15 @@ export function saveToMySQL(key: string, value: any): Promise<boolean> {
     console.error(`[Hostinger MySQL] Refusing to queue unserializable snapshot for key "${key}".`, error);
     return Promise.resolve(false);
   }
-  return enqueueMySQLWrite(() => saveToMySQLNow(key, stableValue));
+  const queuedAt = Date.now();
+  return enqueueMySQLWrite(async () => {
+    const queueWaitMs = Date.now() - queuedAt;
+    const saved = await saveToMySQLNow(key, stableValue);
+    if (queueWaitMs >= 1000) {
+      console.warn('[Hostinger MySQL Perf] Snapshot write queue wait', JSON.stringify({ key, queueWaitMs }));
+    }
+    return saved;
+  });
 }
 
 async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise<boolean> {
