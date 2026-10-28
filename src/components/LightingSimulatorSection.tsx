@@ -7,8 +7,6 @@ type PublicSimulatorData = { visible: boolean; simulators: LightingSimulatorReco
 let cachedPublicSimulatorData: PublicSimulatorData | null = null;
 let publicSimulatorRequest: Promise<PublicSimulatorData> | null = null;
 
-export const hasCachedPublicSimulatorData = () => cachedPublicSimulatorData !== null;
-
 const fetchPublicSimulators = async (): Promise<PublicSimulatorData> => {
   if (!publicSimulatorRequest) {
     publicSimulatorRequest = (async () => {
@@ -28,11 +26,7 @@ const fetchPublicSimulators = async (): Promise<PublicSimulatorData> => {
   return publicSimulatorRequest;
 };
 
-interface LightingSimulatorSectionProps {
-  onReady?: () => void;
-}
-
-export const LightingSimulatorSection: React.FC<LightingSimulatorSectionProps> = ({ onReady }) => {
+export const LightingSimulatorSection: React.FC = () => {
   const [simulators, setSimulators] = useState<LightingSimulatorRecord[]>(() => cachedPublicSimulatorData?.simulators || []);
   const [visible, setVisible] = useState(() => cachedPublicSimulatorData?.visible || false);
   const [selectedId, setSelectedId] = useState(() => cachedPublicSimulatorData?.simulators[0]?.id || '');
@@ -44,13 +38,6 @@ export const LightingSimulatorSection: React.FC<LightingSimulatorSectionProps> =
   const sectionRef = useRef<HTMLElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const sceneFrameRef = useRef<HTMLDivElement>(null);
-  const initialLoadNotifiedRef = useRef(false);
-
-  const notifyInitialLoadComplete = () => {
-    if (initialLoadNotifiedRef.current) return;
-    initialLoadNotifiedRef.current = true;
-    onReady?.();
-  };
   const touchDevice = typeof window !== 'undefined' &&
     (window.matchMedia('(hover: none) and (pointer: coarse)').matches || navigator.maxTouchPoints > 0);
 
@@ -63,18 +50,15 @@ export const LightingSimulatorSection: React.FC<LightingSimulatorSectionProps> =
         setVisible(data.visible && data.simulators.length > 0);
         setSimulators(data.simulators);
         setSelectedId(current => data.simulators.some(item => item.id === current) ? current : (data.simulators[0]?.id || ''));
-        notifyInitialLoadComplete();
       } catch {
         if (active) {
           cachedPublicSimulatorData = { visible: false, simulators: [] };
           setVisible(false);
           setSimulators([]);
           setSelectedId('');
-          notifyInitialLoadComplete();
         }
       }
     };
-    if (cachedPublicSimulatorData) notifyInitialLoadComplete();
     void refresh();
     const timer = window.setInterval(refresh, 20000);
     return () => { active = false; window.clearInterval(timer); };
