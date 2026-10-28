@@ -1,6 +1,6 @@
 import React from 'react';
-import { formatOrderItemLine } from '../../utils/universalOrderItemUtils';
-import { getCleanOrderInstructionEntries, getInstructionStageShortLabel, getOrderInstructionHistory } from '../../utils/instructionHistoryUtils';
+import { formatOrderItemLine, getCleanOrderInstructionEntries } from '../../utils/universalOrderItemUtils';
+import { getInstructionStageShortLabel, getOrderInstructionHistory } from '../../utils/instructionHistoryUtils';
 
 export interface OrderCardItemMatrixProps {
   order: any;
