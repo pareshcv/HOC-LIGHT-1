@@ -57,10 +57,10 @@ function buildRelationalSnapshotSignatures(db: any): RelationalSnapshotSignature
     const records = Array.isArray(db?.[collection]) ? db[collection] : [];
     signatures.set(collection, new Map(records
       .filter((record: any) => record?.id)
-      .map((record: any) => [String(record.id).trim(), relationalRecordFingerprint(record)])));
+      .map((record: any) => [String(record.id).trim(), relationalRecordFingerprint(record)] as [string, string])));
   }
   const settings = db?.settings && typeof db.settings === 'object' ? Object.entries(db.settings) : [];
-  signatures.set('settings', new Map(settings.map(([key, value]) => [String(key), relationalRecordFingerprint(value)])));
+  signatures.set('settings', new Map(settings.map(([key, value]) => [String(key), relationalRecordFingerprint(value)] as [string, string])));
   return signatures;
 }
 
