@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
 import { ProductCard } from '../components/ProductCard';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { WhyChooseUsSection } from '../components/WhyChooseUsSection';
 import { HeroProductHighlightCarousel } from '../components/HeroProductHighlightCarousel';
-import { hasCachedPublicSimulatorData, LightingSimulatorSection } from '../components/LightingSimulatorSection';
+import { LightingSimulatorSection } from '../components/LightingSimulatorSection';
 import { 
   Zap, 
   ShieldCheck, 
@@ -28,7 +28,6 @@ interface HomePageProps {
 }
 
 export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduct }) => {
-  const [simulatorReady, setSimulatorReady] = useState(hasCachedPublicSimulatorData);
   const { 
     products, 
     categories, 
@@ -50,15 +49,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
 
   return (
     <>
-      <LightingSimulatorSection onReady={() => setSimulatorReady(true)} />
-      {!simulatorReady ? (
-        <div className="fixed inset-0 z-[9999] flex min-h-screen items-center justify-center bg-white" role="status" aria-label="Loading homepage">
-          <div className="flex items-center gap-3 text-sm font-medium text-slate-500">
-            <span className="h-5 w-5 animate-spin rounded-full border-2 border-amber-500 border-t-transparent" aria-hidden="true" />
-            <span>Loading homepage...</span>
-          </div>
-        </div>
-      ) : (
+      <LightingSimulatorSection />
       <div className="space-y-10 sm:space-y-14 pb-14" id="home-page">
 
       {/* 1. Hero Section: Top Highlight Product Carousel */}
@@ -399,7 +390,6 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
         </section>
       )}
       </div>
-      )}
     </>
   );
 };
