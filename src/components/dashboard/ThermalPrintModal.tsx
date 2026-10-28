@@ -74,8 +74,8 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
       const pageHeights: number[] = [];
       slips.forEach((slip, index) => {
         // CSS uses 96px per inch. Round up to 0.1mm so the final line is not clipped.
-        // Give the dynamic label a small bottom safety allowance so rounding and driver font metrics cannot spill onto page two.
-        const heightMm = Math.ceil((slip.getBoundingClientRect().height * 25.4 / 96) * 10) / 10 + 2;
+        // Reserve 8mm below the rendered slip so browser and printer rounding cannot push the slip onto a second page.
+        const heightMm = Math.ceil((slip.getBoundingClientRect().height * 25.4 / 96) * 10) / 10 + 8;
         pageHeights.push(heightMm);
         if (slips.length > 1) {
           const pageName = `thermalSlip${index + 1}`;
@@ -192,8 +192,8 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             display: none !important;
           }
           .thermal-packing-slip {
-            width: 72mm !important;
-            max-width: 72mm !important;
+            width: 76mm !important;
+            max-width: 76mm !important;
             margin: 0 !important;
             padding: 4mm 1.5mm 4mm 2mm !important;
             box-sizing: border-box !important;
@@ -203,6 +203,10 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             print-color-adjust: exact !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
+            page-break-before: avoid !important;
+            break-before: avoid-page !important;
+            page-break-after: avoid !important;
+            break-after: avoid-page !important;
             white-space: nowrap !important;
             page-break-after: auto !important;
             break-after: auto !important;
@@ -267,7 +271,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             <div className="flex items-center gap-3 text-xs font-semibold text-slate-700">
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Packing Slip (80mm paper • 72mm print area • 0mm left margin)</span>
+                <span>Packing Slip (80mm paper • 76mm print width • 0mm left margin)</span>
               </div>
 
               {/* Rejected Items Display Option */}
