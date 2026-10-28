@@ -322,29 +322,32 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   };
 
 
-  const loadOlderOrders = async () => {
-    if (!hasOlderOrders || loadingOlderOrders) return;
+  const loadOlderOrders = async (): Promise<boolean> => {
+    if (!hasOlderOrders || loadingOlderOrders) return false;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50' });
+      const params = new URLSearchParams({ window: 'older', limit: '100' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const payload = await res.json();
       const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
       setOrders(current => {
         const ids = new Set(current.map(order => order.id));
         return [...current, ...page.filter(order => !ids.has(order.id))];
       });
-      setHasOlderOrders(Boolean(payload.hasMore));
+      const hasMore = Boolean(payload.hasMore);
+      setHasOlderOrders(hasMore);
       setOlderOrdersCursor(payload.nextCursor || null);
       setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+      return hasMore;
     } catch (error) {
       console.warn('Unable to load older factory order history:', error);
+      return false;
     } finally {
       setLoadingOlderOrders(false);
     }
