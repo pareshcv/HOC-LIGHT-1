@@ -114,8 +114,6 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
 
   const shopName = (order.customerShopName || order.shopName || order.customerName || 'DIRECT CUSTOMER').toUpperCase();
   const cityName = (order.customerCity || order.city || 'GUJARAT').toUpperCase();
-  const currentDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  const currentTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
   return (
     <div
@@ -156,7 +154,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
       </div>
 
       {/* 3. BIG & BOLD PARTY NAME & CITY WITH SCANNABLE QR CODE */}
-      <div className="border-b-2 border-black py-2">
+      <div className="py-2">
         <div className="flex items-start justify-between gap-1.5">
           <div className="flex-1 min-w-0 pr-0.5">
             <div className="text-[8px] font-black uppercase tracking-wider text-black">
