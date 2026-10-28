@@ -3375,9 +3375,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
 
                     return (
-                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`space-y-3 rounded-xl border border-slate-200 p-3 shadow-sm relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
+                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`space-y-1.5 rounded-xl border border-slate-200 p-2.5 shadow-sm relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
                         {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-slate-100 pb-1.5">
                           <div>
                             <div className="flex items-center gap-2 flex-wrap">
                               <button
@@ -3487,9 +3487,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           </div>
                         </div>
 
-                        <OrderCardItemMatrix order={ord} showTotalQuantity />
+                        <OrderCardItemMatrix order={ord} compact showTotalQuantity />
 
                         {/* COMMERCIAL DECISION / PI WORKFLOW PANEL */}
+                        <details className="rounded-lg border border-slate-200 bg-slate-50">
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2 py-1.5 text-[10px] font-bold text-slate-700">
+                            <span>Commercial / PI Actions</span>
+                            <span className="truncate text-right font-mono text-[9px] text-slate-500">{ord.piStatus || (ord.piRequired ? 'PI required' : 'Not required')}</span>
+                          </summary>
                         <div className="pt-2">
                           {/* 1. Unassigned / Needs WON Decision */}
                           {(!ord.piRequired && ord.piStatus !== 'PI_NOT_REQUIRED') ? (
@@ -3696,6 +3701,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             </div>
                           )}
                         </div>
+                        </details>
 
                         {/* FACTORY STAGE PROGRESS & PHOTO ASSETS */}
                         <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
