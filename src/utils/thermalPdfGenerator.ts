@@ -73,7 +73,7 @@ async function renderSlipOffscreen(
  * Fully supports modern CSS (including Tailwind v4 OKLCH colors) without parsing errors.
  */
 async function captureSlipCanvas(slipEl: HTMLElement): Promise<HTMLCanvasElement> {
-  const width = Math.max(slipEl.offsetWidth || 302, 302);
+  const width = Math.max(slipEl.offsetWidth || 1, 1);
   const height = Math.max(slipEl.offsetHeight || 600, 300);
 
   try {
@@ -127,8 +127,8 @@ export async function generateThermalPackingSlipPdf(
   options?: PrintSlipOptions
 ): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
-  const PAGE_WIDTH = 226.8; // 80mm = 3.15 inches = 226.8 points in standard PDF (72 points / inch)
-  const SLIP_WIDTH = 204.1; // 72mm printable width, left aligned with no extra margin
+  const PAGE_WIDTH = 226.8; // 80mm paper width in PDF points (72 points / inch)
+  const SLIP_WIDTH = 212.6; // 75mm slip width, left aligned with no extra margin
 
   for (const order of orders) {
     // 1. Check if the slip is already rendered and visible in DOM (e.g. inside ThermalPrintModal)
