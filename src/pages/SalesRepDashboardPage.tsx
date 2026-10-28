@@ -1,7 +1,7 @@
 import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, startTransition } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
@@ -1174,10 +1174,13 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       });
       const data = await res.json();
       if (res.ok && data.success) {
-        setOrders(prev => prev.map(o => o.id === orderId ? (data.order || o) : o));
         setApprovingPiOrder(null);
         setShareApprovedPiWithCustomer(false);
-        alert('PI approved.');
+        startTransition(() => {
+          setOrders(prev => prev.map(o => o.id === orderId ? (data.order || o) : o));
+        });
+        setCopyToast('PI approved successfully.');
+        window.setTimeout(() => setCopyToast(''), 3500);
       } else {
         alert(data.error || 'Failed to approve PI');
       }

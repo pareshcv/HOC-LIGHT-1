@@ -2,21 +2,34 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Lightbulb } from 'lucide-react';
 import { getLightingSceneNumber, LightingSimulatorRecord } from '../utils/lightingSimulator';
 
-const fetchPublicSimulators = async (): Promise<{ visible: boolean; simulators: LightingSimulatorRecord[] }> => {
-  const response = await fetch('/api/lighting-simulators', { cache: 'no-store' });
-  if (!response.ok) throw new Error('Simulator unavailable');
-  const data = await response.json();
-  return { visible: data.visible === true, simulators: Array.isArray(data.simulators) ? data.simulators : [] };
+type PublicSimulatorData = { visible: boolean; simulators: LightingSimulatorRecord[] };
+
+let cachedPublicSimulatorData: PublicSimulatorData | null = null;
+let publicSimulatorRequest: Promise<PublicSimulatorData> | null = null;
+
+const fetchPublicSimulators = async (): Promise<PublicSimulatorData> => {
+  if (!publicSimulatorRequest) {
+    publicSimulatorRequest = (async () => {
+      const response = await fetch('/api/lighting-simulators', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Simulator unavailable');
+      const data = await response.json();
+      const result = {
+        visible: data.visible === true,
+        simulators: Array.isArray(data.simulators) ? data.simulators : []
+      };
+      cachedPublicSimulatorData = result;
+      return result;
+    })().finally(() => {
+      publicSimulatorRequest = null;
+    });
+  }
+  return publicSimulatorRequest;
 };
 
-interface LightingSimulatorSectionProps {
-  onReady?: () => void;
-}
-
-export const LightingSimulatorSection: React.FC<LightingSimulatorSectionProps> = ({ onReady }) => {
-  const [simulators, setSimulators] = useState<LightingSimulatorRecord[]>([]);
-  const [visible, setVisible] = useState(false);
-  const [selectedId, setSelectedId] = useState('');
+export const LightingSimulatorSection: React.FC = () => {
+  const [simulators, setSimulators] = useState<LightingSimulatorRecord[]>(() => cachedPublicSimulatorData?.simulators || []);
+  const [visible, setVisible] = useState(() => cachedPublicSimulatorData?.visible || false);
+  const [selectedId, setSelectedId] = useState(() => cachedPublicSimulatorData?.simulators[0]?.id || '');
   const [lights, setLights] = useState({ track: true, cob: true, strip: true });
   const [shownScene, setShownScene] = useState(1);
   const [incomingScene, setIncomingScene] = useState<number | null>(null);
@@ -25,13 +38,6 @@ export const LightingSimulatorSection: React.FC<LightingSimulatorSectionProps> =
   const sectionRef = useRef<HTMLElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const sceneFrameRef = useRef<HTMLDivElement>(null);
-  const initialLoadNotifiedRef = useRef(false);
-
-  const notifyInitialLoadComplete = () => {
-    if (initialLoadNotifiedRef.current) return;
-    initialLoadNotifiedRef.current = true;
-    onReady?.();
-  };
   const touchDevice = typeof window !== 'undefined' &&
     (window.matchMedia('(hover: none) and (pointer: coarse)').matches || navigator.maxTouchPoints > 0);
 
@@ -44,12 +50,12 @@ export const LightingSimulatorSection: React.FC<LightingSimulatorSectionProps> =
         setVisible(data.visible && data.simulators.length > 0);
         setSimulators(data.simulators);
         setSelectedId(current => data.simulators.some(item => item.id === current) ? current : (data.simulators[0]?.id || ''));
-        notifyInitialLoadComplete();
       } catch {
         if (active) {
+          cachedPublicSimulatorData = { visible: false, simulators: [] };
           setVisible(false);
           setSimulators([]);
-          notifyInitialLoadComplete();
+          setSelectedId('');
         }
       }
     };

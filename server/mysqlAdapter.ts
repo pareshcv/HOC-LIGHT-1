@@ -1,4 +1,5 @@
 import mysql from 'mysql2/promise';
+import { createHash } from 'node:crypto';
 import { ORDER_ITEM_SUGGESTION_SEED } from './orderItemSuggestionSeed';
 import { normalizeOrderSuggestionType, normalizeOrderSuggestionValue, OrderSuggestionType } from './orderItemSuggestionUtils';
 import { filterDeletedCustomerRecords, filterDeletedRecords } from './customerDeletionUtils';
@@ -41,6 +42,61 @@ let lastFailedAttempt = 0;
 let lastErrorMsg: string | null = null;
 let lastAccessDeniedIp: string | null = null;
 const RETRY_COOLDOWN_MS = 15000;
+
+type RelationalSnapshotSignatures = Map<string, Map<string, string>>;
+const RELATIONAL_COLLECTIONS = ['products', 'categories', 'orders', 'enquiries', 'members', 'customers'] as const;
+let lastRelationalSnapshotSignatures: RelationalSnapshotSignatures | null = null;
+
+function relationalRecordFingerprint(value: unknown): string {
+  return createHash('sha256').update(JSON.stringify(value) || 'null').digest('hex');
+}
+
+function buildRelationalSnapshotSignatures(db: any): RelationalSnapshotSignatures {
+  const signatures: RelationalSnapshotSignatures = new Map();
+  for (const collection of RELATIONAL_COLLECTIONS) {
+    const records = Array.isArray(db?.[collection]) ? db[collection] : [];
+    signatures.set(collection, new Map(records
+      .filter((record: any) => record?.id)
+      .map((record: any) => [String(record.id).trim(), relationalRecordFingerprint(record)] as [string, string])));
+  }
+  const settings = db?.settings && typeof db.settings === 'object' ? Object.entries(db.settings) : [];
+  signatures.set('settings', new Map(settings.map(([key, value]) => [String(key), relationalRecordFingerprint(value)] as [string, string])));
+  return signatures;
+}
+
+function hasRelationalCollectionChanged(
+  db: any,
+  collection: typeof RELATIONAL_COLLECTIONS[number],
+  previousSignatures: RelationalSnapshotSignatures | null
+): boolean {
+  const previous = previousSignatures?.get(collection);
+  if (!previous) return true;
+  const records = Array.isArray(db?.[collection]) ? db[collection] : [];
+  const current = new Map<string, string>();
+  for (const record of records) {
+    const id = String(record?.id || '').trim();
+    if (id) current.set(id, relationalRecordFingerprint(record));
+  }
+  if (current.size !== previous.size) return true;
+  for (const [id, fingerprint] of current) {
+    if (previous.get(id) !== fingerprint) return true;
+  }
+  return false;
+}
+
+function getChangedRelationalRecords(
+  db: any,
+  collection: typeof RELATIONAL_COLLECTIONS[number],
+  previousSignatures: RelationalSnapshotSignatures | null
+): any[] {
+  const records = Array.isArray(db?.[collection]) ? db[collection] : [];
+  const previous = previousSignatures?.get(collection);
+  if (!previous) return records;
+  return records.filter((record: any) => {
+    const id = String(record?.id || '').trim();
+    return !id || previous.get(id) !== relationalRecordFingerprint(record);
+  });
+}
 
 /** Recover legacy order deletions recorded in the durable audit snapshot. */
 export function collectDeletedOrderIdsFromAuditLogs(auditLogs: any[]): Set<string> {
@@ -702,10 +758,14 @@ function getOrderTerminalAt(order: any, terminalStatus: string | null): Date | n
   return null;
 }
 
-async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
+async function syncRelationalTables(
+  db: any,
+  currentPool: mysql.Pool,
+  previousSignatures: RelationalSnapshotSignatures | null
+): Promise<boolean> {
   try {
     if (Array.isArray(db.products)) {
-      const rows = db.products.filter((p: any) => p?.id).map((p: any) => [
+      const rows = getChangedRelationalRecords(db, 'products', previousSignatures).filter((p: any) => p?.id).map((p: any) => [
         String(p.id), p.modelNumber || '', p.name || '', p.categoryId || '', p.categoryName || '',
         p.wattage || '', Number(p.price || p.mrpPrice || 0), p.status || 'active', p.mainImage || '', JSON.stringify(p)
       ]);
@@ -715,7 +775,7 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
     }
 
     if (Array.isArray(db.categories)) {
-      const rows = db.categories.filter((c: any) => c?.id).map((c: any) => [
+      const rows = getChangedRelationalRecords(db, 'categories', previousSignatures).filter((c: any) => c?.id).map((c: any) => [
         String(c.id), c.name || '', c.slug || '', c.description || '', JSON.stringify(c)
       ]);
       await executeBulkUpsert(currentPool, 'categories',
@@ -726,7 +786,8 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
     if (Array.isArray(db.orders)) {
       const orderRows: any[][] = [];
       const orderItemRows: any[][] = [];
-      for (const order of db.orders) {
+      const changedOrders = getChangedRelationalRecords(db, 'orders', previousSignatures);
+      for (const order of changedOrders) {
         if (!order?.id) continue;
         const terminalStatus = getOrderTerminalStatus(order);
         const terminalAt = getOrderTerminalAt(order, terminalStatus);
@@ -757,7 +818,7 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
     }
 
     if (Array.isArray(db.enquiries)) {
-      const rows = db.enquiries.filter((e: any) => e?.id).map((e: any) => [
+      const rows = getChangedRelationalRecords(db, 'enquiries', previousSignatures).filter((e: any) => e?.id).map((e: any) => [
         String(e.id), e.customerName || e.name || '', e.mobile || '', e.email || '',
         e.shopName || '', e.status || 'new', JSON.stringify(e)
       ]);
@@ -767,7 +828,7 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
     }
 
     if (Array.isArray(db.members)) {
-      const rows = db.members.filter((member: any) => member?.id).map((member: any) => [
+      const rows = getChangedRelationalRecords(db, 'members', previousSignatures).filter((member: any) => member?.id).map((member: any) => [
         String(member.id), member.memberId || '', member.name || '', member.role || '',
         member.mobile || '', member.email || '', member.status || 'ACTIVE', JSON.stringify(member)
       ]);
@@ -777,7 +838,7 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
     }
 
     if (Array.isArray(db.customers)) {
-      const rows = db.customers.filter((customer: any) => customer?.id).map((customer: any) => [
+      const rows = getChangedRelationalRecords(db, 'customers', previousSignatures).filter((customer: any) => customer?.id).map((customer: any) => [
         String(customer.id), customer.shopName || '', customer.ownerName || customer.name || '',
         customer.mobile || '', customer.email || '', customer.status || 'approved', JSON.stringify(customer)
       ]);
@@ -787,14 +848,17 @@ async function syncRelationalTables(db: any, currentPool: mysql.Pool) {
     }
 
     if (db.settings && typeof db.settings === 'object') {
-      const rows = Object.entries(db.settings).map(([key, value]) => [
-        key, typeof value === 'string' ? value : JSON.stringify(value)
-      ]);
+      const previousSettings = previousSignatures?.get('settings');
+      const rows = Object.entries(db.settings)
+        .filter(([key, value]) => !previousSettings || previousSettings.get(String(key)) !== relationalRecordFingerprint(value))
+        .map(([key, value]) => [key, typeof value === 'string' ? value : JSON.stringify(value)]);
       await executeBulkUpsert(currentPool, 'settings',
         ['setting_key', 'setting_value'], rows, ['setting_value']);
     }
+    return true;
   } catch (err) {
     console.error('[Hostinger MySQL] Error synchronizing relational tables:', err);
+    return false;
   }
 }
 
@@ -971,7 +1035,7 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
     let payloadToStore = value;
 
     // Safety guard: prevent JSON/KV from overwriting or dropping newer relational records
-    if ((key === 'hoc_app_db' || key === 'database') && value && typeof value === 'object' && Array.isArray(value.products)) {
+    if ((key === 'hoc_app_db' || key === 'database') && value && typeof value === 'object' && Array.isArray(value.products) && hasRelationalCollectionChanged(value, 'products', lastRelationalSnapshotSignatures)) {
       try {
         const deletedIds = await getDeletedRecordIds('product');
         if (Array.isArray(value.deletedRecordIds)) {
@@ -1114,8 +1178,10 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
     let relationalSyncMs = 0;
     if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
       const relationalStartedAt = Date.now();
-      await syncRelationalTables(payloadToStore, currentPool);
+      const synced = await syncRelationalTables(payloadToStore, currentPool, lastRelationalSnapshotSignatures);
       relationalSyncMs = Date.now() - relationalStartedAt;
+      if (!synced) throw new Error('Relational database synchronization failed');
+      lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(payloadToStore);
     }
 
     const persistenceMs = Date.now() - persistenceStartedAt;
@@ -1388,8 +1454,13 @@ export async function loadFromMySQL<T>(key: string): Promise<T | null> {
       [key]
     );
     if (rows && rows.length > 0) {
-      return JSON.parse(rows[0].v) as T;
+      const loaded = JSON.parse(rows[0].v) as T;
+      if ((key === 'hoc_app_db' || key === 'database') && loaded && typeof loaded === 'object') {
+        lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(loaded);
+      }
+      return loaded;
     }
+    if (key === 'hoc_app_db' || key === 'database') lastRelationalSnapshotSignatures = null;
     return null;
   } catch (error) {
     console.error(`[Hostinger MySQL] Error loading key "${key}":`, error);
