@@ -53,7 +53,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
       pageStyle.id = 'thermal-slip-page-sizes';
       document.head.appendChild(pageStyle);
     }
-    pageStyle.textContent = `@media print { ${pageRules.join('\\n')} }`;
+    pageStyle.textContent = `@media print { ${pageRules.join(' ')} }`;
 
     window.print();
   };
