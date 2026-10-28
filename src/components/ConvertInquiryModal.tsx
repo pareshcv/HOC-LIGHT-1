@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { EnquiryRecord, OrderItem } from '../types';
 import { getCleanOrderInstructions, SupplyType, normalizeSupplyType, DEFAULT_UNITS } from '../utils/universalOrderItemUtils';
 import { 
@@ -124,6 +124,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
   const [deliveryTimeline, setDeliveryTimeline] = useState<number>(4);
   const [emergencyProduction, setEmergencyProduction] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
+  const submitLockRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   // Active items calculation (excluding rejected items from manufacturing count)
@@ -176,11 +177,13 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     if (activeItems.length === 0) {
       setError('At least one active item is required to convert to order.');
       return;
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
     setError(null);
 
@@ -231,6 +234,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
     } catch (err: any) {
       setError(err.message || 'Error converting inquiry');
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
