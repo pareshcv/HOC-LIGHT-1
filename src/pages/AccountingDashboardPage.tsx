@@ -397,13 +397,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   };
 
   const loadOlderOrders = async (): Promise<boolean> => {
-    if (!hasOlderOrders || loadingOlderOrders) return false;
+    if (!hasOlderOrders) return false;
+    if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
       const params = new URLSearchParams({ window: 'older', limit: '100' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`);
-      if (!res.ok) return false;
+      if (!res.ok) return res.status >= 500 ? null : false;
       const payload = await res.json();
       const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
       setOrders(current => {
@@ -418,7 +419,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       return hasMore;
     } catch (error) {
       console.warn('Unable to load older accounting order history:', error);
-      return false;
+      return null;
     } finally {
       setLoadingOlderOrders(false);
     }
