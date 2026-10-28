@@ -1,6 +1,7 @@
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
+import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
 import { 
   Search, 
   ShoppingBag, 
@@ -126,31 +127,37 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
     }
   };
 
-  const loadOlderOrders = async () => {
-    if (loadingOlder || !hasOlderOrders) return;
+  const loadOlderOrders = async (): Promise<boolean | null> => {
+    if (!hasOlderOrders) return false;
+    if (loadingOlder) return null;
     setLoadingOlder(true);
     try {
-      const params = new URLSearchParams({ status: statusFilter, window: 'older', limit: '50' });
+      const params = new URLSearchParams({ status: statusFilter, window: 'older', limit: '100' });
       if (repFilter !== 'ALL') params.set('rep', repFilter);
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders/universal-search?${params.toString()}`);
-      if (!res.ok) return;
+      if (!res.ok) return res.status >= 500 ? null : false;
       const data = await res.json();
-      const newOrders = (data.orders || []).filter((order: OrderRecord) => !orders.some(current => current.id === order.id));
+      const page: OrderRecord[] = data.orders || [];
       setOrders(current => {
         const ids = new Set(current.map(order => order.id));
-        return [...current, ...newOrders.filter((order: OrderRecord) => !ids.has(order.id))];
+        return [...current, ...page.filter(order => !ids.has(order.id))];
       });
       setTotalOrderCount(Number(data.totalMatches ?? totalOrderCount));
       if (data.factoryOrderCounts) setFactoryOrderCounts(data.factoryOrderCounts);
       setOlderOrdersCursor(data.nextCursor || null);
-      setHasOlderOrders(Boolean(data.hasMore));
+      const hasMore = Boolean(data.hasMore);
+      setHasOlderOrders(hasMore);
+      return hasMore;
     } catch (err) {
       console.error('Failed to load older orders:', err);
+      return null;
     } finally {
       setLoadingOlder(false);
     }
   };
+
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders && !searchQuery.trim());
 
   // Load Sales Rep list for filter
   const fetchSalesReps = async () => {
