@@ -89,6 +89,26 @@ export function getNotificationCategoryForTab(roleName: string, tab: string): No
   return byTab[tab] || null;
 }
 
+function scrollNotificationTargetIntoView(element: Element): void {
+  const target = element as HTMLElement;
+  let parent = target.parentElement;
+  while (parent && parent !== document.body && parent !== document.documentElement) {
+    const style = window.getComputedStyle(parent);
+    const overflow = style.overflowY + ' ' + style.overflow;
+    if (/(auto|scroll|overlay)/.test(overflow) && parent.scrollHeight > parent.clientHeight + 8) {
+      const parentRect = parent.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      parent.scrollTo({
+        top: parent.scrollTop + targetRect.top - parentRect.top - Math.max(0, (parent.clientHeight - target.clientHeight) / 2),
+        behavior: 'smooth'
+      });
+      return;
+    }
+    parent = parent.parentElement;
+  }
+  target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 export function highlightNotificationTarget(target: NotificationTarget): void {
   const orderIds = Array.from(new Set([target.orderId, target.masterOrderId].filter(Boolean).map(String)));
   const enquiryId = String(target.enquiryId || '');
@@ -118,16 +138,17 @@ export function highlightNotificationTarget(target: NotificationTarget): void {
   const tryHighlight = () => {
     const element = findTargetElement();
     if (element) {
-      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      scrollNotificationTargetIntoView(element);
       const backgroundColor = window.getComputedStyle(element).backgroundColor;
       try {
         // Flash the whole card/row so the target is obvious across every dashboard.
         element.animate(
           [
             { backgroundColor: '#fde047' },
+            { backgroundColor: '#fde047', offset: 0.8 },
             { backgroundColor }
           ],
-          { duration: 500, iterations: 6, easing: 'ease-in-out' }
+          { duration: 3000, easing: 'ease-in-out' }
         );
       } catch {
         element.classList.add('bg-amber-200');
@@ -176,6 +197,15 @@ export function readNotificationTargetFromHash(): (NotificationTarget & { dashbo
   };
 }
 
+function consumeNotificationHash(dashboard: string): void {
+  if (typeof window === 'undefined') return;
+  const current = readNotificationTargetFromHash();
+  if (!current || current.dashboard !== dashboard) return;
+  const url = new URL(window.location.href);
+  url.hash = dashboard;
+  window.history.replaceState(window.history.state, '', url.href);
+}
+
 export function openNotificationTarget(target: NotificationTarget): void {
   if (typeof window === 'undefined') return;
   const url = new URL(buildNotificationUrl(target));
@@ -215,7 +245,10 @@ export function useNotificationTargetListener(
   const dashboardKey = dashboards.join('|');
   useEffect(() => {
     const accept = (target: NotificationTarget & { dashboard?: string }) => {
-      if (target.dashboard && dashboardKey.split('|').includes(target.dashboard)) onTargetRef.current(target);
+      if (target.dashboard && dashboardKey.split('|').includes(target.dashboard)) {
+        onTargetRef.current(target);
+        consumeNotificationHash(target.dashboard);
+      }
     };
     const fromHash = () => {
       const target = readNotificationTargetFromHash();
