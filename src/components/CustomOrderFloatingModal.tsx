@@ -211,6 +211,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const directOrderSubmitLockRef = useRef(false);
   const directOrderSubmissionRef = useRef<{ fingerprint: string; key: string } | null>(null);
+  const crmSubmitLockRef = useRef(false);
+  const crmSubmissionRef = useRef<{ fingerprint: string; key: string } | null>(null);
   const [submittingAction, setSubmittingAction] = useState<'crm' | 'factory' | 'cart' | null>(null);
   const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -480,10 +482,18 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   // 1. Submit Option A: Send to CRM Dashboard (New Inquiry)
   const handleSubmitToCrm = async (openWhatsApp = true) => {
+    if (crmSubmitLockRef.current) return;
+    crmSubmitLockRef.current = true;
     setErrorMessage(null);
     setSuccessMessage(null);
-    if (!validateInputs()) return;
+    setWhatsappFallbackUrl(null);
+    if (!validateInputs()) {
+      crmSubmitLockRef.current = false;
+      return;
+    }
 
+    // Reserve the WhatsApp window during the user tap; opening it after fetch is blocked by mobile browsers.
+    const whatsappPopup = openWhatsApp ? window.open('about:blank', '_blank') : null;
     setLoading(true);
     setSubmittingAction('crm');
 
@@ -560,6 +570,19 @@ export const CustomOrderFloatingModal: React.FC = () => {
         }
       }
 
+      const payloadFingerprint = JSON.stringify({
+        ...payload,
+        items: structuredItems.map(({ id: _id, ...item }) => item),
+        inquiryItems: structuredItems.map(({ id: _id, ...item }) => item)
+      });
+      if (!crmSubmissionRef.current || crmSubmissionRef.current.fingerprint !== payloadFingerprint) {
+        const key = typeof window !== 'undefined' && window.crypto?.randomUUID
+          ? window.crypto.randomUUID()
+          : `crm-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        crmSubmissionRef.current = { fingerprint: payloadFingerprint, key };
+      }
+      payload.clientSubmissionId = crmSubmissionRef.current.key;
+
       const res = await fetch('/api/crm/custom-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -569,27 +592,44 @@ export const CustomOrderFloatingModal: React.FC = () => {
       const data = await res.json();
 
       if (!res.ok) {
+        whatsappPopup?.close();
         setErrorMessage(data.error || 'Failed to submit order. Please check inputs and try again.');
         setLoading(false);
         setSubmittingAction(null);
         return;
       }
 
+      crmSubmissionRef.current = null;
       await rememberOrderSuggestions(validRows);
 
       setSuccessMessage('Order successfully sent to CRM Dashboard as New Inquiry!');
 
       if (openWhatsApp && data.whatsappUrl) {
-        window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer');
+        if (whatsappPopup) {
+          try {
+            whatsappPopup.opener = null;
+            whatsappPopup.location.replace(data.whatsappUrl);
+          } catch {
+            setWhatsappFallbackUrl(data.whatsappUrl);
+          }
+        } else {
+          setWhatsappFallbackUrl(data.whatsappUrl);
+        }
+      } else {
+        whatsappPopup?.close();
       }
 
-      setTimeout(() => {
-        handleClose();
-      }, 1500);
+      if (!openWhatsApp || !data.whatsappUrl || whatsappPopup) {
+        setTimeout(() => {
+          handleClose();
+        }, 1500);
+      }
     } catch (e: any) {
+      whatsappPopup?.close();
       console.error('Error submitting order to CRM:', e);
       setErrorMessage(e.message || 'Network error occurred while submitting order.');
     } finally {
+      crmSubmitLockRef.current = false;
       setLoading(false);
       setSubmittingAction(null);
     }
