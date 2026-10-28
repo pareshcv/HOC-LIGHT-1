@@ -599,7 +599,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
         return;
       }
 
-      crmSubmissionRef.current = null;
       await rememberOrderSuggestions(validRows);
 
       setSuccessMessage('Order successfully sent to CRM Dashboard as New Inquiry!');
