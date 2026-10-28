@@ -5607,6 +5607,27 @@ identifier, password } = req.body;
       }
     }
 
+    const clientSubmissionId = String(req.body?.clientSubmissionId || '').trim();
+    const submissionOwnerId = String(
+      authUser?.userId || authUser?.id || authUser?.identifier || authUser?.memberId || authUser?.mobile ||
+      `anonymous:${getClientIp(req)}`
+    ).trim().toLowerCase();
+    const submissionKeyHash = clientSubmissionId
+      ? crypto.createHash('sha256').update(JSON.stringify([submissionOwnerId, clientSubmissionId])).digest('hex')
+      : '';
+    if (submissionKeyHash) {
+      const existingEnquiry = (db.enquiries || []).find((enquiry: any) => enquiry.submissionKeyHash === submissionKeyHash);
+      if (existingEnquiry) {
+        saveDatabase(db);
+        const whatsappNumber = String(existingEnquiry.salesRepWhatsApp || existingEnquiry.salesRepMobile || '').replace(/\D/g, '');
+        const normalizedWhatsappNumber = whatsappNumber.length === 10 ? `91${whatsappNumber}` : whatsappNumber;
+        const whatsappUrl = normalizedWhatsappNumber
+          ? `https://wa.me/${normalizedWhatsappNumber}?text=${encodeURIComponent(`Inquiry #${existingEnquiry.id} from ${existingEnquiry.customerShopName || existingEnquiry.customerName || 'customer'}. Please follow up.`)}`
+          : undefined;
+        return res.json({ success: true, enquiry: existingEnquiry, whatsappUrl, idempotentReplay: true });
+      }
+    }
+
     const {
       customerId,
       customerName,
@@ -5733,6 +5754,7 @@ identifier, password } = req.body;
       salesRepWhatsApp: assignedRep.whatsappNumber,
       referenceId: assignedRep.mobile
     };
+    if (submissionKeyHash) (newEnquiry as any).submissionKeyHash = submissionKeyHash;
     appendWorkflowInstruction(newEnquiry, shareInstructions, 'INQUIRY', 'Custom inquiry / delivery instructions', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
     appendWorkflowInstruction(newEnquiry, newEnquiry.inquiryPiInstructions, 'INQUIRY_PI', 'Inquiry PI', creatorName || assignedRep.name, creatorRole || 'SALES_REPRESENTATIVE', 'ENQUIRY', newEnquiry.id);
 
