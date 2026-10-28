@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Printer, Download, CheckCircle, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { OrderRecord } from '../../types';
 import { ThermalPackingSlip } from './ThermalPackingSlip';
@@ -53,7 +54,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <>
       {/* Global Print Style for 80mm Thermal Printers */}
       <style>{`
@@ -79,17 +80,35 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             position: absolute !important;
             top: 0 !important;
             left: 0 !important;
-            width: 100% !important;
+            width: 80mm !important;
             background: #ffffff !important;
             padding: 0 !important;
             margin: 0 !important;
           }
           #thermal-print-portal > div {
+            display: block !important;
+            width: 80mm !important;
+            max-width: 80mm !important;
+            max-height: none !important;
+            height: auto !important;
+            overflow: visible !important;
             box-shadow: none !important;
             border: none !important;
-            max-width: 100% !important;
+            border-radius: 0 !important;
             margin: 0 !important;
             padding: 0 !important;
+          }
+          .thermal-slip-list {
+            display: block !important;
+            flex: none !important;
+            min-height: 0 !important;
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+            gap: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
           }
           .no-print {
             display: none !important;
@@ -244,7 +263,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
           )}
 
           {/* Slip Content Viewport */}
-          <div className="p-3 sm:p-5 overflow-y-auto min-h-0 flex-1 bg-slate-200/70 flex flex-col items-center gap-4">
+          <div className="thermal-slip-list p-3 sm:p-5 overflow-y-auto min-h-0 flex-1 bg-slate-200/70 flex flex-col items-center gap-4">
             {orders.map((ord, idx) => (
               <ThermalPackingSlip
                 key={ord.id || idx}
@@ -270,6 +289,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
           </div>
         </div>
       </div>
-    </>
+    </>,
+    document.body
   );
 };
