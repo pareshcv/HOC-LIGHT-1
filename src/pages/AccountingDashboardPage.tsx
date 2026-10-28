@@ -396,7 +396,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     }
   };
 
-  const loadOlderOrders = async (): Promise<boolean> => {
+  const loadOlderOrders = async (): Promise<boolean | null> => {
     if (!hasOlderOrders) return false;
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
