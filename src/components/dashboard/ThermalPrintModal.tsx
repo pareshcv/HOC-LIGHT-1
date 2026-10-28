@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Printer, Download, CheckCircle, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { OrderRecord } from '../../types';
 import { ThermalPackingSlip } from './ThermalPackingSlip';
@@ -28,6 +29,32 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
   const [excludeRejected, setExcludeRejected] = useState(true);
 
   const handleBrowserPrint = () => {
+    const slips = Array.from(
+      document.querySelectorAll<HTMLElement>('#thermal-print-portal .thermal-packing-slip')
+    );
+
+    if (slips.length === 0) {
+      setErrorMsg('The packing slip is not ready to print. Please close and reopen the preview.');
+      return;
+    }
+
+    const pageRules: string[] = [];
+    slips.forEach((slip, index) => {
+      const pageName = `thermalSlip${index + 1}`;
+      // CSS uses 96px per inch. Round up to 0.1mm so the final line is not clipped.
+      const heightMm = Math.ceil((slip.getBoundingClientRect().height * 25.4 / 96) * 10) / 10;
+      slip.style.setProperty('page', pageName);
+      pageRules.push(`@page ${pageName} { size: 80mm ${heightMm}mm; margin: 0; }`);
+    });
+
+    let pageStyle = document.getElementById('thermal-slip-page-sizes') as HTMLStyleElement | null;
+    if (!pageStyle) {
+      pageStyle = document.createElement('style');
+      pageStyle.id = 'thermal-slip-page-sizes';
+      document.head.appendChild(pageStyle);
+    }
+    pageStyle.textContent = `@media print { ${pageRules.join(' ')} }`;
+
     window.print();
   };
 
@@ -53,13 +80,13 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <>
       {/* Global Print Style for 80mm Thermal Printers */}
       <style>{`
         @media print {
           @page {
-            size: 80mm auto;
+            /* Each slip gets its exact page size in #thermal-slip-page-sizes. */
             margin: 0mm;
           }
           html, body {
@@ -79,17 +106,35 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             position: absolute !important;
             top: 0 !important;
             left: 0 !important;
-            width: 100% !important;
+            width: 80mm !important;
             background: #ffffff !important;
             padding: 0 !important;
             margin: 0 !important;
           }
           #thermal-print-portal > div {
+            display: block !important;
+            width: 80mm !important;
+            max-width: 80mm !important;
+            max-height: none !important;
+            height: auto !important;
+            overflow: visible !important;
             box-shadow: none !important;
             border: none !important;
-            max-width: 100% !important;
+            border-radius: 0 !important;
             margin: 0 !important;
             padding: 0 !important;
+          }
+          .thermal-slip-list {
+            display: block !important;
+            flex: none !important;
+            min-height: 0 !important;
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+            gap: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
           }
           .no-print {
             display: none !important;
@@ -101,8 +146,8 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             padding: 2mm 1.5mm !important;
             box-sizing: border-box !important;
             border: 2px solid #000000 !important;
-            page-break-after: always !important;
-            break-after: page !important;
+            page-break-after: auto !important;
+            break-after: auto !important;
             display: block !important;
           }
           .thermal-packing-slip table {
@@ -114,6 +159,10 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
           }
           .thermal-packing-slip tbody {
             display: table-row-group !important;
+          }
+          .thermal-packing-slip:not(:last-child) {
+            page-break-after: always !important;
+            break-after: page !important;
           }
           .thermal-packing-slip tfoot {
             display: table-footer-group !important;
@@ -244,7 +293,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
           )}
 
           {/* Slip Content Viewport */}
-          <div className="p-3 sm:p-5 overflow-y-auto min-h-0 flex-1 bg-slate-200/70 flex flex-col items-center gap-4">
+          <div className="thermal-slip-list p-3 sm:p-5 overflow-y-auto min-h-0 flex-1 bg-slate-200/70 flex flex-col items-center gap-4">
             {orders.map((ord, idx) => (
               <ThermalPackingSlip
                 key={ord.id || idx}
@@ -270,6 +319,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
           </div>
         </div>
       </div>
-    </>
+    </>,
+    document.body
   );
 };
