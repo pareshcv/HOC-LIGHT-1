@@ -114,13 +114,13 @@ const DASHBOARD_ROUTE_VIEWS = new Set([
   'accounting-dashboard', 'factory-manager', 'store-keeper', 'production-manager', 'factory-dashboard'
 ]);
 
-function readSavedLiveSiteRoute(): { view: string; slug?: string } | null {
+function readSavedLiveSiteRoute(): { view: string; slug?: string; scrollY: number } | null {
   if (typeof window === 'undefined') return null;
   try {
     const saved = JSON.parse(sessionStorage.getItem(LIVE_SITE_ROUTE_STORAGE_KEY) || 'null');
     if (!saved || !LIVE_SITE_ROUTE_VIEWS.has(saved.view) || !Number.isFinite(saved.savedAt)) return null;
     if (Date.now() - saved.savedAt > 12 * 60 * 60 * 1000) return null;
-    return { view: saved.view, slug: typeof saved.slug === 'string' ? saved.slug : undefined };
+    return { view: saved.view, slug: typeof saved.slug === 'string' ? saved.slug : undefined, scrollY: Number.isFinite(saved.scrollY) ? Math.max(0, saved.scrollY) : 0 };
   } catch {
     return null;
   }
@@ -129,7 +129,7 @@ function readSavedLiveSiteRoute(): { view: string; slug?: string } | null {
 function saveLiveSiteRoute(view: string, slug?: string): void {
   if (typeof window === 'undefined' || !LIVE_SITE_ROUTE_VIEWS.has(view)) return;
   try {
-    sessionStorage.setItem(LIVE_SITE_ROUTE_STORAGE_KEY, JSON.stringify({ view, slug, savedAt: Date.now() }));
+    sessionStorage.setItem(LIVE_SITE_ROUTE_STORAGE_KEY, JSON.stringify({ view, slug, scrollY: window.scrollY, savedAt: Date.now() }));
   } catch {
     // Navigation should still work when browser storage is unavailable.
   }
@@ -391,9 +391,9 @@ function CatalogueAppContent() {
 
   // Record each in-app route in browser history so Back restores the previous app screen.
   const navigateTo = (view: string, slug?: string) => {
-    // Remember the current public route when entering any dashboard. Returning
-    // to the live site restores that route instead of rebuilding the homepage
-    // on every dashboard/live-site transfer.
+    let restoreLiveScrollY: number | null = null;
+    // Remember the current public route and scroll position when entering a
+    // dashboard so returning to the live site does not always start at Home.
     if (DASHBOARD_ROUTE_VIEWS.has(view) && LIVE_SITE_ROUTE_VIEWS.has(currentView)) {
       saveLiveSiteRoute(currentView, currentView === 'product-detail' ? activeProductSlug : undefined);
     }
@@ -402,6 +402,7 @@ function CatalogueAppContent() {
       if (savedRoute) {
         view = savedRoute.view;
         slug = savedRoute.slug;
+        restoreLiveScrollY = savedRoute.scrollY;
       }
     }
     if ((view === 'order-detail' || view === 'order-search') && currentView !== 'order-detail' && currentView !== 'order-search') {
@@ -427,7 +428,11 @@ function CatalogueAppContent() {
       navigationDepthRef.current = pushAppNavigation(view, destination.href, view === 'order-detail' ? { hocOrderId: slug } : {});
     }
     setCurrentView(view);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (restoreLiveScrollY !== null) {
+      window.requestAnimationFrame(() => window.scrollTo({ top: restoreLiveScrollY!, behavior: 'auto' }));
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleOpenProduct = (slugOrId: string) => {
