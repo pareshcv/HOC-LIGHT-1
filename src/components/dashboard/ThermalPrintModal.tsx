@@ -28,7 +28,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
   // Preference: Whether to omit rejected items from the printed slip (default true for clean factory floor routing)
   const [excludeRejected, setExcludeRejected] = useState(true);
 
-  const handleBrowserPrint = () => {
+  const handleBrowserPrint = async () => {
     const slips = Array.from(
       document.querySelectorAll<HTMLElement>('#thermal-print-portal .thermal-packing-slip')
     );
@@ -39,12 +39,20 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
     }
 
     const pageRules: string[] = [];
+    const pageHeights: number[] = [];
     slips.forEach((slip, index) => {
-      const pageName = `thermalSlip${index + 1}`;
       // CSS uses 96px per inch. Round up to 0.1mm so the final line is not clipped.
       const heightMm = Math.ceil((slip.getBoundingClientRect().height * 25.4 / 96) * 10) / 10;
-      slip.style.setProperty('page', pageName);
-      pageRules.push(`@page ${pageName} { size: 80mm ${heightMm}mm; margin: 0; }`);
+      pageHeights.push(heightMm);
+      if (slips.length > 1) {
+        const pageName = `thermalSlip${index + 1}`;
+        slip.style.setProperty('page', pageName);
+        pageRules.push(`@page ${pageName} { size: 80mm ${heightMm}mm; margin: 0; }`);
+      } else {
+        // A global page rule is more consistently honored by browser print dialogs
+        // than a named page for a single receipt.
+        slip.style.removeProperty('page');
+      }
     });
 
     let pageStyle = document.getElementById('thermal-slip-page-sizes') as HTMLStyleElement | null;
@@ -53,8 +61,15 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
       pageStyle.id = 'thermal-slip-page-sizes';
       document.head.appendChild(pageStyle);
     }
-    pageStyle.textContent = `@media print { ${pageRules.join(' ')} }`;
+    const singlePageRule = slips.length === 1
+      ? `@page { size: 80mm ${pageHeights[0]}mm; margin: 0; }`
+      : '';
+    pageStyle.textContent = `@media print { ${singlePageRule} ${pageRules.join(' ')} }`;
 
+    // Let the browser reflow with the exact receipt page size before opening its
+    // native print dialog; otherwise some drivers retain the previous Letter layout.
+    await new Promise<void>(resolve => window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve())));
+    void document.documentElement.getBoundingClientRect();
     window.print();
   };
 
@@ -142,8 +157,8 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
           .thermal-packing-slip {
             width: 80mm !important;
             max-width: 80mm !important;
-            margin: 0 auto !important;
-            padding: 2mm 1.5mm !important;
+            margin: 0 !important;
+            padding: 2mm 0.5mm !important;
             box-sizing: border-box !important;
             border: 2px solid #000000 !important;
             page-break-after: auto !important;
@@ -209,7 +224,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             <div className="flex items-center gap-3 text-xs font-semibold text-slate-700">
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Packing Slip (80mm / 3.15" • 1.5mm Margins)</span>
+                <span>Packing Slip (80mm • 1mm content inset)</span>
               </div>
 
               {/* Rejected Items Display Option */}
