@@ -89,6 +89,16 @@ export function getNotificationCategoryForTab(roleName: string, tab: string): No
   return byTab[tab] || null;
 }
 
+function clearHandledNotificationHash(target: NotificationTarget): void {
+  const current = readNotificationTargetFromHash();
+  if (!current) return;
+  const matchesOrder = (current.masterOrderId || current.orderId || '') === (target.masterOrderId || target.orderId || '');
+  const matchesEnquiry = (current.enquiryId || '') === (target.enquiryId || '');
+  if (!matchesOrder && !matchesEnquiry) return;
+  const route = current.dashboard || getNotificationDashboard(target);
+  window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}#${route}`);
+}
+
 export function highlightNotificationTarget(target: NotificationTarget): void {
   const orderIds = Array.from(new Set([target.orderId, target.masterOrderId].filter(Boolean).map(String)));
   const enquiryId = String(target.enquiryId || '');
@@ -133,11 +143,13 @@ export function highlightNotificationTarget(target: NotificationTarget): void {
         element.classList.add('bg-amber-200');
         window.setTimeout(() => element.classList.remove('bg-amber-200'), 3000);
       }
+      clearHandledNotificationHash(target);
       return;
     }
     // Dashboard data may arrive after the tab switch. Keep looking briefly so
     // the selected card is highlighted after its list and filters have rendered.
     if (Date.now() - startedAt < 6000) window.setTimeout(tryHighlight, 180);
+    else clearHandledNotificationHash(target);
   };
   window.setTimeout(tryHighlight, 0);
 }
