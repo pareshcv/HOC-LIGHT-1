@@ -7231,6 +7231,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(403).json({ error: 'This order is assigned to a different Sales Representative.' });
     }
 
+    if (decision === 'APPROVE' && order.piStatus === 'PI_APPROVED') {
+      // A retry after a successful approval is already complete. Avoid repeating
+      // notifications, audit entries, and a full database snapshot write.
+      return res.json({
+        success: true,
+        order,
+        message: 'PI was already approved.'
+      });
+    }
+
     const repName = actingUser?.name || actorName || order.salesRepName || 'Sales Representative';
 
     if (decision === 'APPROVE') {

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect, ReactNode } from 'react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { 
   X, 
   Download, 
@@ -147,15 +148,10 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     resetView();
   }, [resetView]);
 
-  // Lock body scroll when modal is active
-  useEffect(() => {
-    if (currentDocument) {
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [currentDocument]);
+  // Share the reference-counted scroll lock with every other modal.
+  // Directly writing body overflow here can race the global modal lock and
+  // restore a stale "hidden" value when the viewer closes.
+  useBodyScrollLock(Boolean(currentDocument));
 
   // Navigate images smoothly
   const goToNext = useCallback(() => {
