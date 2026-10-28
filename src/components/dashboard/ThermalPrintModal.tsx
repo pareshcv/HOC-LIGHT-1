@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Printer, Download, CheckCircle, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { OrderRecord } from '../../types';
@@ -20,7 +20,23 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
   const [downloadSuccess, setDownloadSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const printInProgressRef = useRef(false);
+  const printUnlockTimerRef = useRef<number | null>(null);
+  const releasePrintLockRef = useRef<() => void>(() => {});
   const [printing, setPrinting] = useState(false);
+
+  useEffect(() => {
+    const releasePrintLock = () => releasePrintLockRef.current();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') releasePrintLockRef.current();
+    };
+    window.addEventListener('afterprint', releasePrintLock);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('afterprint', releasePrintLock);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (printUnlockTimerRef.current !== null) window.clearTimeout(printUnlockTimerRef.current);
+    };
+  }, []);
 
   // Check if any order has rejected items
   const hasRejectedItems = orders.some(o => 
@@ -42,13 +58,24 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
     if (printInProgressRef.current) return;
     printInProgressRef.current = true;
     setPrinting(true);
+    const releasePrintLock = () => {
+      if (printUnlockTimerRef.current !== null) {
+        window.clearTimeout(printUnlockTimerRef.current);
+        printUnlockTimerRef.current = null;
+      }
+      printInProgressRef.current = false;
+      setPrinting(false);
+    };
+    releasePrintLockRef.current = releasePrintLock;
+    printUnlockTimerRef.current = window.setTimeout(() => releasePrintLockRef.current(), 60_000);
 
     try {
       const pageRules: string[] = [];
       const pageHeights: number[] = [];
       slips.forEach((slip, index) => {
         // CSS uses 96px per inch. Round up to 0.1mm so the final line is not clipped.
-        const heightMm = Math.ceil((slip.getBoundingClientRect().height * 25.4 / 96) * 10) / 10;
+        // Give the dynamic label a small bottom safety allowance so rounding and driver font metrics cannot spill onto page two.
+        const heightMm = Math.ceil((slip.getBoundingClientRect().height * 25.4 / 96) * 10) / 10 + 2;
         pageHeights.push(heightMm);
         if (slips.length > 1) {
           const pageName = `thermalSlip${index + 1}`;
@@ -79,12 +106,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
       window.print();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Could not open the browser print dialog. Please try again.');
-    } finally {
-      // Keep the synchronous lock through native print preview and a short tap cooldown.
-      window.setTimeout(() => {
-        printInProgressRef.current = false;
-        setPrinting(false);
-      }, 1000);
+      releasePrintLockRef.current();
     }
   };
 
@@ -173,9 +195,14 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             width: 72mm !important;
             max-width: 72mm !important;
             margin: 0 !important;
-            padding: 4mm 0 !important;
+            padding: 4mm 1.5mm 4mm 2mm !important;
             box-sizing: border-box !important;
-            border: 1px solid #000000 !important;
+            border: 2px solid #000000 !important;
+            color: #000000 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
             white-space: nowrap !important;
             page-break-after: auto !important;
             break-after: auto !important;
