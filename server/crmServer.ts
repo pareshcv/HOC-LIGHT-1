@@ -6517,6 +6517,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
           !isOrderCancelled(order) && order.piRequired && (Boolean(order.piFileUrl) || (Array.isArray(order.piRevisions) && order.piRevisions.length > 0))
         ).length,
         billingHistory: monthOrders.filter((order: any) => order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber)).length,
+        billingTotalAmount: monthOrders
+          .filter((order: any) => order.billingStatus === 'BILLING_COMPLETED' || Boolean(order.invoiceNumber))
+          .reduce((total: number, order: any) => total + (Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount || order.totalAmount) || 0), 0),
         dispatch: monthOrders.filter((order: any) =>
           !isOrderCancelled(order) && (order.factoryStage === 'dispatch' || order.factoryStage === 'completed' || order.orderStatus === 'dispatched' || order.orderStatus === 'completed')
         ).length
