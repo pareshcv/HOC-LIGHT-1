@@ -214,6 +214,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [submittingAction, setSubmittingAction] = useState<'crm' | 'factory' | 'cart' | null>(null);
   const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [whatsappFallbackUrl, setWhatsappFallbackUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useBodyScrollLock(isOpen || showSlaPriorityPopup);
@@ -600,11 +601,14 @@ export const CustomOrderFloatingModal: React.FC = () => {
     directOrderSubmitLockRef.current = true;
     setErrorMessage(null);
     setSuccessMessage(null);
+    setWhatsappFallbackUrl(null);
     if (!validateInputs()) {
       directOrderSubmitLockRef.current = false;
       return;
     }
 
+    // Reserve the WhatsApp tab from this trusted tap before waiting on the order API.
+    const whatsappPopup = sendDirectWhatsapp ? window.open('about:blank', '_blank') : null;
     setLoading(true);
     setSubmittingAction('factory');
 
@@ -697,6 +701,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
+        whatsappPopup?.close();
         setErrorMessage(data.error || 'Failed to place direct factory order.');
         setLoading(false);
         setSubmittingAction(null);
@@ -711,7 +716,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       setSuccessMessage(`Direct Factory Order #${data.order?.id || 'Created'} successfully placed directly to Factory Head Dashboard!`);
 
-      if (!data.idempotentReplay && sendDirectWhatsapp && targetMobile) {
+      let whatsappUrl: string | null = null;
+      let whatsappOpened = false;
+      if (sendDirectWhatsapp && targetMobile) {
         const digits = targetMobile.replace(/\D/g, '');
         const whatsappNumber = digits.length > 10 ? digits : `91${digits}`;
         const orderId = data.order?.id || 'Created';
@@ -722,13 +729,31 @@ export const CustomOrderFloatingModal: React.FC = () => {
           ...orderItems.map(item => `${item.supplyType}: ${item.productName} — ${item.quantity} ${item.unit}${item.quotedPrice ? ` — ₹${item.quotedPrice}` : ''}`),
           shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
         ].filter(Boolean).join('\n');
-        window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer');
+        whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+        if (whatsappPopup) {
+          try {
+            whatsappPopup.opener = null;
+            whatsappPopup.location.replace(whatsappUrl);
+            whatsappOpened = true;
+          } catch {
+            setWhatsappFallbackUrl(whatsappUrl);
+          }
+        } else {
+          setWhatsappFallbackUrl(whatsappUrl);
+        }
+      } else {
+        whatsappPopup?.close();
       }
 
-      setTimeout(() => {
-        handleClose();
-      }, 1500);
+      // Keep the emergency/order result open when the popup was blocked so
+      // the user can tap the explicit WhatsApp fallback link.
+      if (!whatsappUrl || whatsappOpened) {
+        setTimeout(() => {
+          handleClose();
+        }, 1500);
+      }
     } catch (e: any) {
+      whatsappPopup?.close();
       console.error('Error placing direct factory order:', e);
       setErrorMessage(e.message || 'Network error occurred while placing direct factory order.');
     } finally {
@@ -865,6 +890,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl flex items-center gap-2.5 text-xs font-bold animate-in fade-in">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>{successMessage}</span>
+                  {whatsappFallbackUrl && (
+                    <a href={whatsappFallbackUrl} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-black text-white">
+                      <WhatsAppBrandIcon className="h-3.5 w-3.5" />
+                      Open WhatsApp
+                    </a>
+                  )}
                 </div>
               )}
 
