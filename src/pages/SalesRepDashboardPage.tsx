@@ -3499,7 +3499,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                         <details className="rounded-lg border border-slate-200 bg-slate-50">
                           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2 py-1 text-[12px] font-bold text-slate-700">
                             <span>Commercial / PI Actions</span>
-                            <span className="truncate text-right font-mono text-[13px] text-slate-500">{ord.piStatus || (ord.piRequired ? 'PI required' : 'Not required')}</span>
+                            <span className="min-w-0 max-w-[45%] truncate text-right font-mono text-[11px] text-slate-500">{ord.piStatus || (ord.piRequired ? 'PI required' : 'Not required')}</span>
                           </summary>
                         <div className="px-1 pb-1 pt-1">
                           {/* 1. Unassigned / Needs WON Decision */}
