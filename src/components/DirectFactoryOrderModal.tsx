@@ -347,9 +347,13 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
         }
         // Notify pipeline components
         window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
-        setTimeout(() => {
-          onClose();
-        }, 1500);
+        // Keep the order result and manual WhatsApp link visible if the
+        // browser blocked the pre-opened tab; otherwise close after success.
+        if (!whatsappUrl || whatsappPopup) {
+          setTimeout(() => {
+            onClose();
+          }, 1500);
+        }
       }
     } catch {
       whatsappPopup?.close();
