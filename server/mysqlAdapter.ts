@@ -650,14 +650,24 @@ async function executeBulkUpsert(
 ): Promise<void> {
   const rowPlaceholder = `(${columns.map(() => '?').join(', ')})`;
   const updateClause = updateColumns.map(column => `${column} = VALUES(${column})`).join(', ');
-  for (let offset = 0; offset < rows.length; offset += batchSize) {
-    const batch = rows.slice(offset, offset + batchSize);
-    if (batch.length === 0) continue;
-    const placeholders = batch.map(() => rowPlaceholder).join(', ');
-    await currentPool.execute(
-      `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${placeholders} ON DUPLICATE KEY UPDATE ${updateClause}`,
-      batch.flat()
-    );
+  // Upserts for distinct primary keys are independent. Keep a small fixed
+  // concurrency so large whole-database syncs do not issue hundreds of
+  // sequential round trips, while staying within the configured pool budget.
+  const concurrentBatches = 4;
+  for (let offset = 0; offset < rows.length; offset += batchSize * concurrentBatches) {
+    const writes: Promise<unknown>[] = [];
+    for (let batchOffset = offset; batchOffset < Math.min(rows.length, offset + batchSize * concurrentBatches); batchOffset += batchSize) {
+      const batch = rows.slice(batchOffset, batchOffset + batchSize);
+      if (batch.length === 0) continue;
+      const placeholders = batch.map(() => rowPlaceholder).join(', ');
+      writes.push(currentPool.execute(
+        `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${placeholders} ON DUPLICATE KEY UPDATE ${updateClause}`,
+        batch.flat()
+      ));
+    }
+    const batchResults = await Promise.allSettled(writes);
+    const failedBatch = batchResults.find(result => result.status === 'rejected');
+    if (failedBatch?.status === 'rejected') throw failedBatch.reason;
   }
 }
 
@@ -941,12 +951,21 @@ export function saveToMySQL(key: string, value: any): Promise<boolean> {
     console.error(`[Hostinger MySQL] Refusing to queue unserializable snapshot for key "${key}".`, error);
     return Promise.resolve(false);
   }
-  return enqueueMySQLWrite(() => saveToMySQLNow(key, stableValue));
+  const queuedAt = Date.now();
+  return enqueueMySQLWrite(async () => {
+    const queueWaitMs = Date.now() - queuedAt;
+    const saved = await saveToMySQLNow(key, stableValue);
+    if (queueWaitMs >= 1000) {
+      console.warn('[Hostinger MySQL Perf] Snapshot write queue wait', JSON.stringify({ key, queueWaitMs }));
+    }
+    return saved;
+  });
 }
 
 async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise<boolean> {
   const currentPool = await initMySQLPool(isRetry);
   if (!currentPool) return false;
+  const persistenceStartedAt = Date.now();
 
   try {
     let payloadToStore = value;
@@ -1089,11 +1108,28 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
       [key, jsonStr]
     );
 
-    // If saving the main app database, sync relational tables automatically
+    // If saving the main app database, sync relational tables automatically.
+    // Keep the durable write order intact and record slow persistence timings so
+    // production diagnostics can separate MySQL sync delays from UI/network wait.
+    let relationalSyncMs = 0;
     if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
+      const relationalStartedAt = Date.now();
       await syncRelationalTables(payloadToStore, currentPool);
+      relationalSyncMs = Date.now() - relationalStartedAt;
     }
 
+    const persistenceMs = Date.now() - persistenceStartedAt;
+    if (persistenceMs >= 1000) {
+      const savedDb = payloadToStore && typeof payloadToStore === 'object' ? payloadToStore as any : {};
+      console.warn('[Hostinger MySQL Perf] Slow snapshot persistence', JSON.stringify({
+        key,
+        persistenceMs,
+        relationalSyncMs,
+        snapshotBytes: Buffer.byteLength(jsonStr),
+        orders: Array.isArray(savedDb.orders) ? savedDb.orders.length : 0,
+        products: Array.isArray(savedDb.products) ? savedDb.products.length : 0
+      }));
+    }
     return true;
   } catch (error: any) {
     console.error(`[Hostinger MySQL] Error saving key "${key}":`, error);

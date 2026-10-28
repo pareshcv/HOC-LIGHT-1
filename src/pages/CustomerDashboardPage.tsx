@@ -261,6 +261,9 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       alert(`Ordering is temporarily paused because your assigned sales representative (${assignedRep?.name || 'Representative'}) is currently inactive. Please contact administration.`);
       return;
     }
+    // Reserve the WhatsApp tab while the submit tap is still a trusted user
+    // gesture; mobile browsers may block opening it after the API response.
+    const whatsappPopup = sendWhatsapp ? window.open('about:blank', '_blank') : null;
     setOrderSubmitting(true);
 
     const product = products.find(p => p.id === selectedProductId) || products[0];
@@ -291,13 +294,18 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       if (res.ok) {
         setOrderSuccess(data.whatsappUrl || null);
         fetchUserData();
-        if (sendWhatsapp && data.whatsappUrl) {
-          window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer');
+        if (sendWhatsapp && data.whatsappUrl && whatsappPopup) {
+          whatsappPopup.opener = null;
+          whatsappPopup.location.replace(data.whatsappUrl);
+        } else if (!data.whatsappUrl) {
+          whatsappPopup?.close();
         }
       } else {
+        whatsappPopup?.close();
         alert(data.error || 'Failed to submit order');
       }
     } catch (err) {
+      whatsappPopup?.close();
       setOrderSubmitting(false);
       alert('Network error submitting order');
     }
