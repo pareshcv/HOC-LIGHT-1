@@ -4,7 +4,7 @@ import { ProductCard } from '../components/ProductCard';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { WhyChooseUsSection } from '../components/WhyChooseUsSection';
 import { HeroProductHighlightCarousel } from '../components/HeroProductHighlightCarousel';
-import { LightingSimulatorSection } from '../components/LightingSimulatorSection';
+import { hasCachedPublicSimulatorData, LightingSimulatorSection } from '../components/LightingSimulatorSection';
 import { 
   Zap, 
   ShieldCheck, 
@@ -28,7 +28,7 @@ interface HomePageProps {
 }
 
 export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduct }) => {
-  const [simulatorReady, setSimulatorReady] = useState(false);
+  const [simulatorReady, setSimulatorReady] = useState(hasCachedPublicSimulatorData);
   const { 
     products, 
     categories, 
