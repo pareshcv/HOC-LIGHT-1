@@ -645,6 +645,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
     const whatsappPopup = sendDirectWhatsapp ? window.open('about:blank', '_blank') : null;
     setLoading(true);
     setSubmittingAction('factory');
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
 
     try {
       const validRows = orderRows.filter(r => r.description.trim().length > 0);
@@ -729,7 +731,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
       const res = await fetch('/api/crm/direct-factory-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(requestPayload)
+        body: JSON.stringify(requestPayload),
+        signal: controller.signal
       });
 
       const data = await res.json();
@@ -789,8 +792,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
     } catch (e: any) {
       whatsappPopup?.close();
       console.error('Error placing direct factory order:', e);
-      setErrorMessage(e.message || 'Network error occurred while placing direct factory order.');
+      setErrorMessage(e?.name === 'AbortError'
+        ? 'The request is taking too long. It is safe to retry; duplicate orders are protected.'
+        : (e.message || 'Network error occurred while placing direct factory order.'));
     } finally {
+      window.clearTimeout(timeoutId);
       directOrderSubmitLockRef.current = false;
       setLoading(false);
       setSubmittingAction(null);
