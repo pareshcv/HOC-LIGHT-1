@@ -46,8 +46,8 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
   return (
     <section className={`mt-1.5 min-w-0 border-t border-slate-200 ${compact ? 'pt-1' : 'pt-2'}`} aria-label="Itemized order matrix">
       <div className="mb-1 flex items-center justify-between gap-2">
-        <h4 className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Itemized Matrix</h4>
-        <span className="shrink-0 text-[9px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
+        <h4 className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Itemized Matrix</h4>
+        <span className="shrink-0 text-[12px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
       </div>
       <div
         className={`min-w-0 overflow-y-auto rounded-lg border border-slate-200 bg-white ${compact ? 'max-h-[5.75rem]' : 'max-h-56'}`}
@@ -55,7 +55,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
         aria-label="Scrollable item rows"
       >
         {items.length === 0 ? (
-          <div className="px-2 py-1.5 text-[10px] text-slate-400">No item details recorded.</div>
+          <div className="px-2 py-1.5 text-[13px] text-slate-400">No item details recorded.</div>
         ) : (
           <div className="divide-y divide-slate-100">
             {items.map((item: any, index: number) => {
@@ -70,18 +70,18 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
                 <div
                   key={item?.id || 'order-line-' + index}
                   title={fullLine}
-                  className={`flex min-w-0 items-center gap-1.5 px-2 py-1 text-[10px] leading-4 ${rejected ? 'bg-rose-50/70 text-slate-500' : 'text-slate-800'}`}
+                  className={`flex min-w-0 items-center gap-1.5 px-2 py-1 text-[13px] leading-5 ${rejected ? 'bg-rose-50/70 text-slate-500' : 'text-slate-800'}`}
                 >
-                  <span className="w-5 shrink-0 text-right font-mono text-[9px] font-bold text-slate-400">#{index + 1}</span>
+                  <span className="w-5 shrink-0 text-right font-mono text-[12px] font-bold text-slate-400">#{index + 1}</span>
                   <span className={`min-w-0 flex-1 truncate font-semibold ${rejected ? 'line-through decoration-rose-500' : 'text-slate-900'}`}>
-                    <span className={`mr-1 rounded px-1 py-0.5 text-[8px] font-black uppercase ${supplyType === 'SKD' ? 'bg-blue-100 text-blue-800' : supplyType === 'Housing' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'}`}>{supplyType}</span>
+                    <span className={`mr-1 rounded px-1 py-0.5 text-[11px] font-black uppercase ${supplyType === 'SKD' ? 'bg-blue-100 text-blue-800' : supplyType === 'Housing' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'}`}>{supplyType}</span>
                     {fullLine}
                   </span>
                   <span className="shrink-0 whitespace-nowrap font-mono font-bold text-slate-900">{item?.quantity ?? 0} {item?.unit || 'Pcs'}</span>
                   {item?.quotedPrice !== undefined && item?.quotedPrice !== null && item?.quotedPrice !== '' && (
-                    <span className="shrink-0 rounded border border-indigo-200 bg-indigo-50 px-1 py-0.5 font-mono text-[9px] font-bold text-indigo-800">₹{item.quotedPrice}</span>
+                    <span className="shrink-0 rounded border border-indigo-200 bg-indigo-50 px-1 py-0.5 font-mono text-[12px] font-bold text-indigo-800">₹{item.quotedPrice}</span>
                   )}
-                  {rejected && <span className="shrink-0 rounded bg-rose-100 px-1 py-0.5 text-[8px] font-black uppercase text-rose-700">Rejected</span>}
+                  {rejected && <span className="shrink-0 rounded bg-rose-100 px-1 py-0.5 text-[11px] font-black uppercase text-rose-700">Rejected</span>}
                 </div>
               );
             })}
@@ -96,12 +96,12 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
           aria-expanded={instructionsExpanded}
           className="flex w-full min-w-0 items-center gap-2 px-2 py-1 text-left"
         >
-          <span className="shrink-0 text-[9px] font-extrabold uppercase tracking-wide text-amber-900">Recorded Instructions</span>
-          <span className="shrink-0 text-[9px] font-semibold text-amber-800">{instructions.length}</span>
-          <span className="min-w-0 flex-1 truncate text-[9px] text-slate-700">
+          <span className="shrink-0 text-[11px] font-extrabold uppercase tracking-wide text-amber-900">Recorded Instructions</span>
+          <span className="shrink-0 text-[11px] font-semibold text-amber-800">{instructions.length}</span>
+          <span className="min-w-0 flex-1 truncate text-[11px] text-slate-700">
             {firstInstruction?.instruction || 'No stage instructions recorded.'}
           </span>
-          <span className="shrink-0 text-[10px] font-bold text-amber-900">{instructionsExpanded ? '−' : '+'}</span>
+          <span className="shrink-0 text-[12px] font-bold text-amber-900">{instructionsExpanded ? '−' : '+'}</span>
         </button>
         {instructionsExpanded && instructions.length > 0 && (
           <div
@@ -111,13 +111,13 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
           >
             {instructions.map((entry: any, index: number) => (
               <div key={entry.id || 'instruction-' + index} className="px-2 py-1.5">
-                <div className="mb-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9px] leading-3">
+                <div className="mb-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] leading-4">
                   <span className="rounded bg-white px-1 py-0.5 font-bold text-amber-900">{entry.stageLabel || getInstructionStageShortLabel(entry.stage)}</span>
                   <span className="font-semibold text-slate-600">{entry.createdBy || 'Legacy record'}</span>
                   {entry.createdRole && <span className="text-slate-500">{entry.createdRole}</span>}
                   {entry.createdAt && <time className="text-slate-500">{formatInstructionTimestamp(entry.createdAt)}</time>}
                 </div>
-                <p className="whitespace-pre-line break-words text-[10px] leading-snug text-slate-800 [overflow-wrap:anywhere]">{entry.instruction}</p>
+                <p className="whitespace-pre-line break-words text-[12px] leading-snug text-slate-800 [overflow-wrap:anywhere]">{entry.instruction}</p>
               </div>
             ))}
           </div>

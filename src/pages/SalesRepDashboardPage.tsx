@@ -3376,86 +3376,93 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                     return (
                       <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`space-y-1.5 rounded-xl border border-slate-200 p-2.5 shadow-sm relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
-                        {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 border-b border-slate-100 pb-1.5">
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const oid = String(ord.masterOrderId || ord.id);
-                                  navigator.clipboard.writeText(oid);
-                                  setCopyToast(`✓ Order ID #${oid} copied to clipboard!`);
-                                  setTimeout(() => setCopyToast(''), 2500);
-                                }}
-                                title="Tap to copy Order ID"
-                                className={`font-mono font-bold text-sm text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded cursor-pointer transition-colors ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
-                              >
-                                Order #{ord.id}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenFactoryOrderWhatsApp(ord);
-                                }}
-                                title="Share this order with the customer on WhatsApp"
-                                aria-label={`Share order ${ord.id} on WhatsApp`}
-                                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
-                              >
-                                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#25D366]">
-                                  <Phone className="h-3 w-3 text-white" />
-                                </span>
-                              </button>
-                              {ord.masterOrderId && ord.masterOrderId !== ord.id && (
+                        <div className="flex flex-col gap-1.5 border-b border-slate-100 pb-1.5">
+                          <div className="flex min-w-0 items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex min-w-0 items-center gap-1.5">
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    const oid = String(ord.masterOrderId);
+                                    const oid = String(ord.masterOrderId || ord.id);
                                     navigator.clipboard.writeText(oid);
-                                    setCopyToast(`✓ Master Order ID #${oid} copied!`);
+                                    setCopyToast(`✓ Order ID #${oid} copied to clipboard!`);
                                     setTimeout(() => setCopyToast(''), 2500);
                                   }}
-                                  title="Tap to copy Master Order ID"
-                                  className={`text-[11px] font-mono text-slate-600 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
+                                  title="Tap to copy Order ID"
+                                  className={`shrink-0 font-mono text-[13px] font-extrabold text-amber-900 bg-amber-50 hover:bg-amber-100 active:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded cursor-pointer transition-colors ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
                                 >
-                                  Master #{ord.masterOrderId}
+                                  Order #{ord.id}
                                 </button>
-                              )}
-                              <span className="text-xs font-bold text-slate-800">
-                                • {ord.shopName || ord.customerShopName || (ord.customerName ? `${ord.customerName} (+91 ${ord.customerMobile})` : ord.customerMobile || 'Customer Shop')}
-                              </span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenFactoryOrderWhatsApp(ord);
+                                  }}
+                                  title="Share this order with the customer on WhatsApp"
+                                  aria-label={`Share order ${ord.id} on WhatsApp`}
+                                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
+                                >
+                                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#25D366]">
+                                    <Phone className="h-3 w-3 text-white" />
+                                  </span>
+                                </button>
+                                {ord.masterOrderId && ord.masterOrderId !== ord.id && (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      const oid = String(ord.masterOrderId);
+                                      navigator.clipboard.writeText(oid);
+                                      setCopyToast(`✓ Master Order ID #${oid} copied!`);
+                                      setTimeout(() => setCopyToast(''), 2500);
+                                    }}
+                                    title="Tap to copy Master Order ID"
+                                    className={`min-w-0 truncate text-[11px] font-mono text-slate-600 bg-slate-100 hover:bg-slate-200 px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
+                                  >
+                                    Master #{ord.masterOrderId}
+                                  </button>
+                                )}
+                              </div>
+                              <div className="mt-1 truncate text-[15px] font-bold leading-tight text-slate-900">
+                                {ord.shopName || ord.customerShopName || (ord.customerName ? `${ord.customerName} (+91 ${ord.customerMobile})` : ord.customerMobile || 'Customer Shop')}
+                              </div>
                               {(ord.holdStatus === 'ON_HOLD' || ord.orderStatus === 'HOLD') && (
-                                <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-900 border border-amber-300">
+                                <span className="mt-0.5 inline-flex max-w-full truncate rounded border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-900">
                                   HOLD: {ord.holdReason || 'Operations Paused'}
                                 </span>
                               )}
+                              <p className="text-[11px] text-slate-400 mt-0.5">
+                                Placed: {ord.date} {ord.time} {ord.customerCity ? `• ${ord.customerCity}` : ''}
+                              </p>
                             </div>
-                            <p className="text-[11px] text-slate-400 mt-0.5">
-                              Placed: {ord.date} {ord.time} {ord.customerCity ? `• ${ord.customerCity}` : ''}
-                            </p>
+                            {(() => {
+                              const status = getOrderStatusPresentation(ord);
+                              return <span
+                                className={`max-w-[44%] shrink-0 break-words rounded px-2 py-1 text-right text-[10px] font-bold uppercase leading-tight ${status.className}`}
+                                title={`Current order status: ${status.label}`}
+                              >
+                                {status.label}{status.key === 'completed' ? ' ✓' : ''}
+                              </span>;
+                            })()}
                           </div>
 
-                          {/* Order actions & status */}
-                          {/* Order actions & status */}
-                          <div className="flex items-center gap-2 flex-wrap">
-                            {/* Pre-Factory Edit Button OR Locked Badge */}
+                          <div className="flex min-w-0 items-center gap-1.5 flex-nowrap overflow-x-auto">
                             {!isOrderCancelled(ord) && (isPendingFactoryAcceptance(ord) || salesRepUser?.canEditOrders) ? (
                               <button
                                 type="button"
                                 onClick={() => handleStartEditOrder(ord)}
-                                className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer transition-colors active:scale-95"
+                                className="shrink-0 whitespace-nowrap px-2 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer transition-colors active:scale-95"
                                 title={isPendingFactoryAcceptance(ord) ? "Edit Order items & instructions before Factory Acceptance" : "Edit running order items (Admin Rights)"}
                               >
                                 <Pencil className="w-3.5 h-3.5" />
-                                <span>{isPendingFactoryAcceptance(ord) ? 'Edit Order' : 'Edit Running Order'}</span>
+                                <span>Edit Order</span>
                               </button>
                             ) : (
-                              <span className="px-2 py-1 text-[11px] font-bold text-slate-500 bg-slate-100 rounded-lg border border-slate-200 flex items-center gap-1">
+                              <span className="shrink-0 whitespace-nowrap px-2 py-1 text-[10px] font-bold text-slate-500 bg-slate-100 rounded-lg border border-slate-200 flex items-center gap-1">
                                 <Lock className="w-3 h-3 text-slate-400" />
-                                <span>{isOrderCancelled(ord) ? 'Cancelled — editing disabled' : 'Locked (Factory Accepted)'}</span>
+                                <span>{isOrderCancelled(ord) ? 'Cancelled' : 'Locked'}</span>
                               </span>
                             )}
 
@@ -3468,25 +3475,24 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   window.location.hash = `order-detail/${encodeURIComponent(String(ord.id))}`;
                                 }
                               }}
-                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1 cursor-pointer transition-colors"
+                              className="shrink-0 whitespace-nowrap px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg border border-slate-300 flex items-center gap-1 cursor-pointer transition-colors"
                               title="View Full Lifecycle & Audit Timestamps"
                             >
                               <Clock className="w-3.5 h-3.5 text-amber-600" />
-                              <span>Timeline & Audit</span>
+                              <span>Timeline</span>
                             </button>
 
-                            <div className="flex items-center gap-1.5">
-                              <label className="text-xs text-slate-500 font-semibold">Status:</label>
-                              {(() => {
-                                const status = getOrderStatusPresentation(ord);
-                                return <span className={`text-xs font-extrabold px-2.5 py-1 rounded-lg border shadow-2xs ${status.className}`}>
-                                  {status.label}{status.key === 'completed' ? ' ✓' : ''}
-                                </span>;
-                              })()}
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setViewingPiOrder(ord)}
+                              className="shrink-0 whitespace-nowrap px-2 py-1.5 bg-white hover:bg-amber-50 text-amber-800 text-[11px] font-bold rounded-lg border border-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
+                              title="View itemized order matrix"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>Item Matrix</span>
+                            </button>
                           </div>
                         </div>
-
                         <OrderCardItemMatrix order={ord} compact showTotalQuantity />
 
                         {/* COMMERCIAL DECISION / PI WORKFLOW PANEL */}
@@ -3545,15 +3551,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     <Clock className="w-4 h-4 text-amber-600 animate-spin" />
                                     <span className="font-semibold">Queued in Accounting: Waiting for PI document generation & payment terms.</span>
                                   </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => setViewingPiOrder(ord)}
-                                    className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
-                                    title="View Itemized Matrix"
-                                  >
-                                    <FileText className="w-3.5 h-3.5" />
-                                    <span>Itemized Matrix</span>
-                                  </button>
                                 </div>
                               )}
 
@@ -3609,15 +3606,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   </div>
 
                                   <div className="flex justify-between items-center gap-2 pt-1 flex-wrap">
-                                    <button
-                                      type="button"
-                                      onClick={() => setViewingPiOrder(ord)}
-                                      className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
-                                      title="View Itemized Matrix"
-                                    >
-                                      <FileText className="w-3.5 h-3.5" />
-                                      <span>Itemized Matrix</span>
-                                    </button>
 
                                     <div className="flex items-center gap-2 flex-wrap">
                                       <button
@@ -3673,15 +3661,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     <div className="flex items-center gap-2">
                                       <button
                                         type="button"
-                                        onClick={() => setViewingPiOrder(ord)}
-                                        className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
-                                        title="View Itemized Matrix"
-                                      >
-                                        <FileText className="w-3.5 h-3.5" />
-                                        <span>Itemized Matrix</span>
-                                      </button>
-                                      <button
-                                        type="button"
                                         onClick={() => openDocumentViewer({
                                           url: latestRevision.piFileUrl,
                                           title: `Approved Proforma Invoice (Rev #${latestRevision.revisionNumber})`,
@@ -3706,21 +3685,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                         {/* FACTORY STAGE PROGRESS & PHOTO ASSETS */}
                         <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                              Factory Stage:
-                            </span>
-                            <span className={`px-2 py-0.5 rounded font-bold uppercase text-[10px] ${
-                              ord.factoryStage === 'completed'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : ord.factoryStage === 'dispatch'
-                                ? 'bg-indigo-100 text-indigo-800'
-                                : ord.factoryStage === 'packing' || ord.factoryStage === 'packed'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}>
-                              {getOrderStatusPresentation(ord).label}
-                            </span>
-
                             {/* Stage Photos Grid (Packing, Parcel, Bilty, Material) */}
                             <OrderStagePhotosGrid 
                               order={ord} 
