@@ -16,6 +16,7 @@ import { WishlistDrawer } from './components/WishlistDrawer';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { LOGIN_SUCCESS_MESSAGE } from './utils/authMessages';
 import { useGlobalModalScrollLock } from './hooks/useGlobalModalScrollLock';
+import { PullToRefresh } from './components/PullToRefresh';
 
 // Public & Catalogue Pages
 import { HomePage } from './pages/HomePage';
@@ -141,84 +142,6 @@ function CatalogueAppContent() {
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
   const navigationDepthRef = useRef(0);
   const isPopstateRef = useRef(false);
-
-  // Only recognize a refresh gesture when the document and the touched scroll area are at the top.
-  // Let ordinary vertical scrolling remain native; consume only a downward pull from the top.
-  useEffect(() => {
-    let startY: number | null = null;
-    let lastRefreshAt = 0;
-    let pullClaimed = false;
-
-    const canStartAtTop = (target: EventTarget | null) => {
-      const pageScroller = document.scrollingElement;
-      if ((pageScroller?.scrollTop || window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) > 2) return false;
-
-      let element = target instanceof Element ? target : null;
-      while (element && element !== document.documentElement) {
-        if (element.matches('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="alertdialog"], [aria-modal="true"], .fixed')) return false;
-        const style = window.getComputedStyle(element);
-        const scrollable = /(auto|scroll)/.test(style.overflowY) && element.scrollHeight > element.clientHeight + 2;
-        if (scrollable && element.scrollTop > 2) return false;
-        element = element.parentElement;
-      }
-      return true;
-    };
-
-    const onTouchStart = (event: TouchEvent) => {
-      pullClaimed = false;
-      if (event.touches.length !== 1 || !canStartAtTop(event.target)) {
-        startY = null;
-        return;
-      }
-      startY = event.touches[0].clientY;
-    };
-
-    const onTouchMove = (event: TouchEvent) => {
-      if (startY === null || event.touches.length !== 1) return;
-      const pullDistance = event.touches[0].clientY - startY;
-      if (pullDistance < 0) {
-        startY = null;
-        return;
-      }
-      if (pullDistance >= 12 && canStartAtTop(event.target)) {
-        pullClaimed = true;
-        // At the top, a downward drag cannot reveal more page content. Prevent only
-        // this gesture so the browser does not cancel it for its own pull-to-refresh.
-        event.preventDefault();
-      }
-    };
-
-    const onTouchEnd = (event: TouchEvent) => {
-      if (startY === null || event.changedTouches.length !== 1) return;
-      const pullDistance = event.changedTouches[0].clientY - startY;
-      startY = null;
-      if (!pullClaimed || pullDistance < 64 || Date.now() - lastRefreshAt < 2500) {
-        pullClaimed = false;
-        return;
-      }
-      pullClaimed = false;
-      lastRefreshAt = Date.now();
-      // Reload the current document URL. The hash route and app navigation history
-      // restore the exact dashboard and inner tab after refresh, including in Chrome PWA.
-      window.location.reload();
-    };
-
-    const onTouchCancel = () => {
-      startY = null;
-      pullClaimed = false;
-    };
-
-    document.addEventListener('touchstart', onTouchStart, { passive: true });
-    document.addEventListener('touchmove', onTouchMove, { passive: false });
-    document.addEventListener('touchend', onTouchEnd, { passive: true });
-    document.addEventListener('touchcancel', onTouchCancel, { passive: true });
-    return () => {
-      document.removeEventListener('touchstart', onTouchStart);
-      document.removeEventListener('touchmove', onTouchMove);
-      document.removeEventListener('touchend', onTouchEnd);
-      document.removeEventListener('touchcancel', onTouchCancel);
-    };
-  }, []);
 
   useEffect(() => {
     navigationDepthRef.current = ensureAppNavigationRoot(currentView);
@@ -1133,7 +1056,9 @@ export default function App() {
         <WishlistProvider>
           <DocumentViewerProvider>
             <AlertsOverlayWrapper>
-              <CatalogueAppContent />
+              <PullToRefresh>
+                <CatalogueAppContent />
+              </PullToRefresh>
             </AlertsOverlayWrapper>
           </DocumentViewerProvider>
         </WishlistProvider>
