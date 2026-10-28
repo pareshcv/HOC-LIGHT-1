@@ -1234,7 +1234,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                               </span>
                             </div>
 
-                            {(order.piStatus === 'PI_REVISION_REQUIRED' || order.piStatus === 'PI_REJECTED') && order.piRejectionReason && (
+                            {(['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(String(order.piStatus))) && order.piRejectionReason && (
                               <div role="note" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
                                 <span className="font-black">Sales Representative rejection:</span> {order.piRejectionReason}
                               </div>
