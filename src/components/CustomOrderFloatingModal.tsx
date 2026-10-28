@@ -1450,7 +1450,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       {/* 3. SLA & EMERGENCY PRIORITY POPUP MODAL (Triggers when clicking 'Place Direct Factory Order') */}
       {showSlaPriorityPopup && (
-        <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-3 pt-14 sm:pt-3 bg-slate-950/85 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
+        <div role="dialog" aria-modal="true" aria-labelledby="factory-sla-priority-title" className="fixed inset-0 z-[70] flex items-start sm:items-center justify-center p-2 sm:p-3 pt-14 sm:pt-3 bg-slate-950/85 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
           <div 
             className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-amber-300 flex flex-col my-auto sm:my-0"
             onClick={(e) => e.stopPropagation()}
@@ -1462,7 +1462,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                   <Factory className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="font-black text-sm text-white tracking-tight">
+                  <h3 id="factory-sla-priority-title" className="font-black text-sm text-white tracking-tight">
                     Select Delivery Timeline & Emergency Priority
                   </h3>
                   <p className="text-[11px] text-amber-400 font-semibold">
