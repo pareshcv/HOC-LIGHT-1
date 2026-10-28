@@ -372,7 +372,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
 
   const loadOlderOrders = async (): Promise<boolean> => {
-    if (!hasOlderOrders || loadingOlderOrders) return false;
+    if (!hasOlderOrders) return false;
+    if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
       const params = new URLSearchParams({ window: 'older', limit: '100' });
@@ -381,7 +382,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         headers: getAuthHeaders(),
         credentials: 'same-origin'
       });
-      if (!res.ok) return false;
+      if (!res.ok) return res.status >= 500 ? null : false;
       const payload = await res.json();
       const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
       setOrders(current => {
@@ -396,7 +397,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       return hasMore;
     } catch (error) {
       console.warn('Unable to load older factory order history:', error);
-      return false;
+      return null;
     } finally {
       setLoadingOlderOrders(false);
     }
