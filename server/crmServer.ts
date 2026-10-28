@@ -5760,7 +5760,7 @@ identifier, password } = req.body;
         parts.push('');
         parts.push(`📝 *Instructions / Notes:* ${String(shareInstructions).trim()}`);
       }
-      waLines = parts.join('\\n');
+      waLines = parts.join('\n');
     } else {
       const parts: string[] = [`🏬 *Shop:* ${finalShopName}`];
       if (finalCity && finalCity.trim()) parts.push(`📍 *City:* ${finalCity.trim()}`);
@@ -5770,7 +5770,7 @@ identifier, password } = req.body;
         parts.push('');
         parts.push(`📝 *Instructions / Notes:* ${String(shareInstructions).trim()}`);
       }
-      waLines = parts.join('\\n');
+      waLines = parts.join('\n');
     }
     const cleanCustomerDigits = finalMobile ? normalizeMobile(finalMobile) : '';
     const targetWhatsApp = (creatorRole === 'sales_rep' || creatorRole === 'admin') && cleanCustomerDigits
