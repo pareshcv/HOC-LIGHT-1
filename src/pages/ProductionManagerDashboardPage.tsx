@@ -322,7 +322,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   };
 
 
-  const loadOlderOrders = async (): Promise<boolean> => {
+  const loadOlderOrders = async (): Promise<boolean | null> => {
     if (!hasOlderOrders) return false;
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
