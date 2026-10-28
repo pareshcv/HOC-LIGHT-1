@@ -114,42 +114,26 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
 
   const shopName = (order.customerShopName || order.shopName || order.customerName || 'DIRECT CUSTOMER').toUpperCase();
   const cityName = (order.customerCity || order.city || 'GUJARAT').toUpperCase();
-  const currentDate = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  const currentTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
   return (
     <div
       ref={slipRef}
       id={`thermal-slip-${order.id}`}
       data-order-id={order.id}
-      className={`thermal-packing-slip bg-white text-black font-sans w-full max-w-[287px] mx-auto border-2 border-black rounded-none shadow-none leading-normal text-left ${
-        isBatch ? 'break-after-page mb-6' : ''
+      className={`thermal-packing-slip bg-white text-black font-sans w-full max-w-[283px] mx-auto border-2 border-black rounded-none shadow-none leading-normal text-left ${
+        isBatch ? 'mb-6' : ''
       } ${className}`}
       style={{
-        width: '76mm',
-        maxWidth: '76mm',
+        width: '75mm',
+        maxWidth: '75mm',
         boxSizing: 'border-box',
-        padding: '4mm 1.5mm 4mm 2mm',
+        padding: '4mm 0.5mm',
         border: '2px solid #000000',
         whiteSpace: 'nowrap',
         backgroundColor: '#ffffff',
         color: '#000000',
       }}
     >
-      {/* 1. Header Banner */}
-      <div className="border-b-2 border-black pb-1 text-center">
-        <div className="text-[11px] font-black tracking-wider uppercase text-black">
-          HOC LIGHTING SOLUTIONS
-        </div>
-        <div className="text-[9px] font-bold text-black uppercase tracking-tight">
-          FACTORY PACKING SLIP & JOB CARD
-        </div>
-        <div className="flex items-center justify-between text-[8px] font-mono text-gray-800 mt-0.5 px-0.5">
-          <span>Date: {currentDate} {currentTime}</span>
-          <span>Printed By: Factory Head</span>
-        </div>
-      </div>
-
       {/* 2. MANDATORY ON TOP: ORDER ID + LINE (SKD OR FINISH LINE - ONLY FINISH LINE OR SKD, NO ROUTE WORD) */}
       <div className="border-b-2 border-black py-1.5">
         <div className="flex items-center justify-between gap-1">
@@ -170,7 +154,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
       </div>
 
       {/* 3. BIG & BOLD PARTY NAME & CITY WITH SCANNABLE QR CODE */}
-      <div className="border-b-2 border-black py-2">
+      <div className="py-2">
         <div className="flex items-start justify-between gap-1.5">
           <div className="flex-1 min-w-0 pr-0.5">
             <div className="text-[8px] font-black uppercase tracking-wider text-black">
@@ -411,10 +395,6 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
         </div>
       </div>
 
-      {/* 9. PERFORATION CUT LINE */}
-      <div className="pt-2 text-center text-[9px] font-mono text-gray-500 tracking-widest uppercase">
-        - - - - - - - - - - - - - - CUT HERE - - - - - - - - - - - - - -
-      </div>
     </div>
   );
 };
