@@ -1,6 +1,7 @@
 import { useOrderWindowAutoLoad } from '../../hooks/useOrderWindowAutoLoad';
 import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
+import { OrderCardItemMatrix } from '../dashboard/OrderCardItemMatrix';
 import React, { useState, useEffect } from 'react';
 import { Customer, SalesRepresentative, EnquiryRecord, OrderRecord, AuditLogRecord, CrmStats } from '../../types';
 import { getAlternatingOrderCardClass, isOrderCancelled } from '../../utils/universalOrderItemUtils';
@@ -2066,15 +2067,7 @@ export const CrmManagementTab: React.FC = () => {
                 const customerMatch = customers.find(c => (c.mobile && c.mobile === ord.customerMobile) || ((ord as any).customerId && c.id === (ord as any).customerId));
                 const orderShopName = ord.shopName || ord.customerShopName || customerMatch?.shopName;
                 const statusPresentation = getOrderStatusPresentation(ord);
-                const itemSummary = ord.items.map(i => {
-                  const isCust = Boolean(i.isCustom || i.itemType || i.modelNumber === 'Finish' || i.modelNumber === 'SKD');
-                  if (isCust) {
-                    const t = i.itemType || (i.modelNumber === 'SKD' ? 'SKD' : 'Finish');
-                    const d = (i.productName || i.description || 'Custom Item').replace(/^(?:Finish|SKD)\s*/i, '');
-                    return `[${t}] ${d} (${i.quantity} ${i.unit || 'Pcs'})${i.quotedPrice ? ` — ₹${i.quotedPrice}` : ''}`;
-                  }
-                  return `Model ${i.modelNumber} (${i.quantity} ${i.unit || 'Pcs'})`;
-                }).join(', ');
+                
 
                 return (
                   <article
@@ -2108,12 +2101,7 @@ export const CrmManagementTab: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="mt-2 min-w-0 border-t border-slate-200 pt-2">
-                      <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Items Summary</div>
-                      <div className="whitespace-normal break-words text-xs leading-relaxed text-slate-700 [overflow-wrap:anywhere]">
-                        {itemSummary || 'No item details'}
-                      </div>
-                    </div>
+                    <OrderCardItemMatrix order={ord} />
 
                     <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-200 pt-2 text-xs">
                       <div className="min-w-0">
@@ -2213,7 +2201,7 @@ export const CrmManagementTab: React.FC = () => {
                 <tr>
                   <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[130px] lg:min-w-0 lg:w-[10%] whitespace-nowrap">Order ID</th>
                   <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[320px] lg:min-w-0 lg:w-[12%] whitespace-nowrap">Customer Shop</th>
-                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[360px] lg:min-w-0 lg:w-[23%] whitespace-nowrap">Items Summary</th>
+                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[360px] lg:min-w-0 lg:w-[23%] whitespace-nowrap">Itemized Matrix</th>
                   <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[110px] lg:min-w-0 lg:w-[7%] whitespace-nowrap">Total Qty</th>
                   <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[180px] lg:min-w-0 lg:w-[12%] whitespace-nowrap">Assigned Sales Rep</th>
                   <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[120px] lg:min-w-0 lg:w-[10%] whitespace-nowrap">Status</th>
@@ -2261,19 +2249,7 @@ export const CrmManagementTab: React.FC = () => {
                             )}
                           </div>
                         </td>
-                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 min-w-[360px]">
-                          <div className="text-slate-700 lg:block lg:max-w-full lg:truncate lg:whitespace-nowrap">
-                            {ord.items.map(i => {
-                              const isCust = Boolean(i.isCustom || i.itemType || i.modelNumber === 'Finish' || i.modelNumber === 'SKD');
-                              if (isCust) {
-                                const t = i.itemType || (i.modelNumber === 'SKD' ? 'SKD' : 'Finish');
-                                const d = (i.productName || i.description || 'Custom Item').replace(/^(?:Finish|SKD)\s*/i, '');
-                                return `[${t}] ${d} (${i.quantity} ${i.unit || 'Pcs'})${i.quotedPrice ? ` — ₹${i.quotedPrice}` : ''}`;
-                              }
-                              return `Model ${i.modelNumber} (${i.quantity} ${i.unit || 'Pcs'})`;
-                            }).join(', ')}
-                          </div>
-                        </td>
+                        <td className="p-2 align-top min-w-[360px]"><OrderCardItemMatrix order={ord} compact /></td>
                         <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 font-bold text-slate-900 whitespace-nowrap">
                           {ord.totalQuantity} Units
                         </td>
