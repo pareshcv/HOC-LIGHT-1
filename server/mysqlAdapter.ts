@@ -650,14 +650,22 @@ async function executeBulkUpsert(
 ): Promise<void> {
   const rowPlaceholder = `(${columns.map(() => '?').join(', ')})`;
   const updateClause = updateColumns.map(column => `${column} = VALUES(${column})`).join(', ');
-  for (let offset = 0; offset < rows.length; offset += batchSize) {
-    const batch = rows.slice(offset, offset + batchSize);
-    if (batch.length === 0) continue;
-    const placeholders = batch.map(() => rowPlaceholder).join(', ');
-    await currentPool.execute(
-      `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${placeholders} ON DUPLICATE KEY UPDATE ${updateClause}`,
-      batch.flat()
-    );
+  // Upserts for distinct primary keys are independent. Keep a small fixed
+  // concurrency so large whole-database syncs do not issue hundreds of
+  // sequential round trips, while staying within the configured pool budget.
+  const concurrentBatches = 4;
+  for (let offset = 0; offset < rows.length; offset += batchSize * concurrentBatches) {
+    const writes: Promise<unknown>[] = [];
+    for (let batchOffset = offset; batchOffset < Math.min(rows.length, offset + batchSize * concurrentBatches); batchOffset += batchSize) {
+      const batch = rows.slice(batchOffset, batchOffset + batchSize);
+      if (batch.length === 0) continue;
+      const placeholders = batch.map(() => rowPlaceholder).join(', ');
+      writes.push(currentPool.execute(
+        `INSERT INTO ${table} (${columns.join(', ')}) VALUES ${placeholders} ON DUPLICATE KEY UPDATE ${updateClause}`,
+        batch.flat()
+      ));
+    }
+    await Promise.all(writes);
   }
 }
 
