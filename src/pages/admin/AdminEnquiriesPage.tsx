@@ -1,4 +1,4 @@
-import { EnquiryItemTable } from '../../components/dashboard/EnquiryItemTable';
+import { OrderCardItemMatrix } from '../../components/dashboard/OrderCardItemMatrix';
 import React, { useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { EnquiryRecord } from '../../types';
@@ -206,7 +206,7 @@ export const AdminEnquiriesPage: React.FC = () => {
               id={`enquiry-card-${enq.id}`}
               data-enquiry-id={enq.id}
               aria-label={`WhatsApp enquiry ${enq.id}`}
-              className="w-full min-w-0 max-w-full bg-white rounded-2xl p-5 border border-slate-200 shadow-2xs hover:border-amber-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+              className="w-full min-w-0 max-w-full bg-white rounded-xl p-2.5 border border-slate-200 shadow-2xs hover:border-amber-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-2"
             >
               {/* Client and Product Info */}
               <div className="space-y-1.5 min-w-0 w-full max-w-full md:w-auto flex-1">
@@ -237,29 +237,24 @@ export const AdminEnquiriesPage: React.FC = () => {
                   </span>
                 </div>
 
-                {/* Only display summary text if structured item matrix is not available */}
-                {(!enq.inquiryItems || enq.inquiryItems.length === 0) && (
-                  <>
-                    <div className="text-xs font-medium text-slate-700 flex flex-wrap items-center gap-2 break-words">
-                      <span className="font-extrabold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded break-all">
-                        Model: {enq.modelNumber}
-                      </span>
-                      <span className="break-words">{enq.productName}</span>
-                    </div>
-
-                    {enq.selectedVariant && (
-                      <div className="text-[11px] text-slate-500 italic break-words">
-                        Selected Variant: {enq.selectedVariant}
-                      </div>
-                    )}
-                  </>
-                )}
-
-                {enq.inquiryItems && enq.inquiryItems.length > 0 ? (
-                  <EnquiryItemTable items={enq.inquiryItems} />
-                ) : enq.message && (
-                  <div className="text-xs text-slate-600 bg-slate-50 p-2 rounded-xl border border-slate-100 mt-1 leading-relaxed break-words">
-                    "{enq.message.replace(/Please share commercial B2B quotation and availability\.?/gi, '').replace(/Thank you!?/gi, '').trim()}"
+                <OrderCardItemMatrix
+                  order={enq}
+                  items={enq.inquiryItems?.length ? enq.inquiryItems : [{
+                    modelNumber: enq.modelNumber || enq.productModel,
+                    productName: enq.productName || enq.modelNumber || enq.productModel || 'Inquiry item',
+                    variant: enq.selectedVariant,
+                    quantity: enq.quantity || 1,
+                    unit: (enq as any).unit || 'Pcs',
+                    quotedPrice: (enq as any).quotedPrice || (enq as any).quotePrice
+                  }]}
+                  compact
+                />
+                {!enq.inquiryItems?.length && enq.message && (
+                  <div
+                    title={enq.message}
+                    className="mt-1 truncate text-[10px] text-slate-600"
+                  >
+                    {enq.message.replace(/Please share commercial B2B quotation and availability\.?/gi, '').replace(/Thank you!?/gi, '').trim()}
                   </div>
                 )}
 

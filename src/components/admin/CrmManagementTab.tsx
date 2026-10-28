@@ -2000,7 +2000,7 @@ export const CrmManagementTab: React.FC = () => {
                 return (
                   <article
                     key={`mobile-${ord.id}`}
-                    className={`rounded-xl border border-slate-200 p-3 shadow-sm ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
+                    className={`rounded-xl border border-slate-200 p-2.5 shadow-sm ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                   >
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <a
@@ -2029,7 +2029,7 @@ export const CrmManagementTab: React.FC = () => {
                       </div>
                     </div>
 
-                    <OrderCardItemMatrix order={ord} />
+                    <OrderCardItemMatrix order={ord} compact />
 
                     <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-200 pt-2 text-xs">
                       <div className="min-w-0">
