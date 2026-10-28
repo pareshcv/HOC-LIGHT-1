@@ -203,6 +203,10 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             print-color-adjust: exact !important;
             page-break-inside: avoid !important;
             break-inside: avoid !important;
+            page-break-before: avoid !important;
+            break-before: avoid-page !important;
+            page-break-after: avoid !important;
+            break-after: avoid-page !important;
             white-space: nowrap !important;
             page-break-after: auto !important;
             break-after: auto !important;
