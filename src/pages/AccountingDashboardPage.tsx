@@ -126,6 +126,9 @@ class AccountingDashboardPageBoundary extends React.Component<
   }
 }
 
+type AccountingMonthlyCount = { orderPiPending: number; stockJvPending: number; finishedStockChangePending: number; billingPending: number; billingHistory: number; piRevisions: number; dispatch: number };
+type AccountingMonthlyCountByMonth = Record<string, AccountingMonthlyCount>;
+
 export interface AccountingDashboardPageProps {
   setCurrentView?: (view: string, slug?: string) => void;
   embeddedInAdmin?: boolean;
@@ -169,6 +172,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
+  const [accountingMonthlyCounts, setAccountingMonthlyCounts] = useState<AccountingMonthlyCountByMonth>({});
   const [inquiryPis, setInquiryPis] = useDashboardSnapshotState<EnquiryRecord[]>('accounting:inquiry-pis', []);
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
@@ -350,6 +354,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setOlderOrdersCursor(payload.nextCursor || null);
           setTotalOrderCount(Number(payload.totalMatches ?? oData.length));
           if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+          if (payload.accountingMonthlyCounts) setAccountingMonthlyCounts(payload.accountingMonthlyCounts);
           if (Array.isArray(oData)) {
             fetchedOrders = oData;
             setOrders(oData);
@@ -418,6 +423,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       setOlderOrdersCursor(payload.nextCursor || null);
       setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+       if (payload.accountingMonthlyCounts) setAccountingMonthlyCounts(payload.accountingMonthlyCounts);
     } catch (error) {
       console.warn('Unable to load older accounting order history:', error);
     } finally {
@@ -550,40 +556,46 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
   );
 
+  const fullMonthCount = (key: keyof AccountingMonthlyCount, fallback: number) => {
+    if (!Object.keys(accountingMonthlyCounts).length) return fallback;
+    if (selectedMonth !== 'ALL') return accountingMonthlyCounts[selectedMonth]?.[key] ?? fallback;
+    return Object.values(accountingMonthlyCounts).reduce((sum, month) => sum + month[key], 0);
+  };
+
   // Distribution KPI Cards
   const distributionCards: DistributionCardItem[] = [
     { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length, colorClass: 'text-amber-600' },
-    { id: 'order_pi', label: '2. Order PI Pending', count: orderPiPendingOrders.length, colorClass: 'text-orange-600' },
+    { id: 'order_pi', label: '2. Order PI Pending', count: fullMonthCount('orderPiPending', orderPiPendingOrders.length), colorClass: 'text-orange-600' },
     { id: 'stock_jv', label: '3. Stock JV Pending', count: stockJvPendingOrders.length, colorClass: 'text-cyan-600' },
-    { id: 'billing', label: '4. Billing Pending', count: billingPendingOrders.length, colorClass: 'text-blue-600' },
-    { id: 'pi_revisions', label: '5. PI Revisions', count: ordersWithRevisions.length + doneInquiryPis.length, colorClass: 'text-indigo-600' },
+    { id: 'billing', label: '4. Billing Pending', count: fullMonthCount('billingPending', billingPendingOrders.length), colorClass: 'text-blue-600' },
+    { id: 'pi_revisions', label: '5. PI Revisions', count: fullMonthCount('piRevisions', ordersWithRevisions.length) + doneInquiryPis.length, colorClass: 'text-indigo-600' },
     { id: 'jv_history', label: '6. Stock JV History', count: jvHistoryList.length, colorClass: 'text-purple-600' },
-    { id: 'billing_history', label: '7. Billing History', count: completedBillingOrders.length, colorClass: 'text-emerald-600' },
-    { id: 'delivery_dispatch', label: '8. Dispatch Oversight', count: dispatchOrders.length, colorClass: 'text-rose-600' }
+    { id: 'billing_history', label: '7. Billing History', count: fullMonthCount('billingHistory', completedBillingOrders.length), colorClass: 'text-emerald-600' },
+    { id: 'delivery_dispatch', label: '8. Dispatch Oversight', count: fullMonthCount('dispatch', dispatchOrders.length), colorClass: 'text-rose-600' }
   ];
 
   // Pipeline Stage Tabs
   const stageTabs: PipelineStageTabItem[] = [
     { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length },
-    { id: 'order_pi', label: '2. Order PI Pending', count: orderPiPendingOrders.length },
-    { id: 'stock_jv', label: '3. Stock Journal Pending', count: stockJvPendingOrders.length + finishedStockChangePendingOrders.length },
-    { id: 'billing', label: '4. Billing Pending', count: billingPendingOrders.length },
-    { id: 'pi_revisions', label: '5. PI Revision History', count: ordersWithRevisions.length + doneInquiryPis.length },
+    { id: 'order_pi', label: '2. Order PI Pending', count: fullMonthCount('orderPiPending', orderPiPendingOrders.length) },
+    { id: 'stock_jv', label: '3. Stock Journal Pending', count: fullMonthCount('stockJvPending', stockJvPendingOrders.length) + fullMonthCount('finishedStockChangePending', finishedStockChangePendingOrders.length) },
+    { id: 'billing', label: '4. Billing Pending', count: fullMonthCount('billingPending', billingPendingOrders.length) },
+    { id: 'pi_revisions', label: '5. PI Revision History', count: fullMonthCount('piRevisions', ordersWithRevisions.length) + doneInquiryPis.length },
     { id: 'jv_history', label: '6. Stock Journal History', count: jvHistoryList.length },
-    { id: 'billing_history', label: '7. Billing Detail History', count: completedBillingOrders.length },
-    { id: 'delivery_dispatch', label: '8. Delivery & Dispatch', count: dispatchOrders.length }
+    { id: 'billing_history', label: '7. Billing Detail History', count: fullMonthCount('billingHistory', completedBillingOrders.length) },
+    { id: 'delivery_dispatch', label: '8. Delivery & Dispatch', count: fullMonthCount('dispatch', dispatchOrders.length) }
   ];
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'inquiry_pi', label: 'Inquiry PI Pending', icon: FileText, badge: pendingInquiryPis.length || undefined },
-    { id: 'order_pi', label: 'Order PI Pending', icon: Receipt, badge: orderPiPendingOrders.length || undefined },
-    { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: (stockJvPendingOrders.length + finishedStockChangePendingOrders.length) || undefined },
-    { id: 'billing', label: 'Billing Pending', icon: DollarSign, badge: billingPendingOrders.length || undefined },
+    { id: 'order_pi', label: 'Order PI Pending', icon: Receipt, badge: fullMonthCount('orderPiPending', orderPiPendingOrders.length) || undefined },
+    { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: (fullMonthCount('stockJvPending', stockJvPendingOrders.length) + fullMonthCount('finishedStockChangePending', finishedStockChangePendingOrders.length)) || undefined },
+    { id: 'billing', label: 'Billing Pending', icon: DollarSign, badge: fullMonthCount('billingPending', billingPendingOrders.length) || undefined },
     { id: 'pi_revisions', label: 'PI Revision Chains', icon: Layers, badge: ordersWithRevisions.length || undefined },
     { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: jvHistoryList.length || undefined },
-    { id: 'billing_history', label: 'Billing Detail History', icon: Receipt, badge: completedBillingOrders.length || undefined },
-    { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: dispatchOrders.length || undefined },
+    { id: 'billing_history', label: 'Billing Detail History', icon: Receipt, badge: fullMonthCount('billingHistory', completedBillingOrders.length) || undefined },
+    { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: fullMonthCount('dispatch', dispatchOrders.length) || undefined },
     { id: 'manage_customers', label: 'Manage Customers', icon: User },
     { id: 'mounting_pcb', label: 'Mounting PCB Records', icon: Layers }
   ];
@@ -1039,7 +1051,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           <div className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
             <PipelineStageTabs
               title="Accounting & Commercial Billing Pipelines"
-              totalCount={orders.length}
+              totalCount={totalOrderCount || orders.length}
               stages={stageTabs}
               compactDesktop
               activeStageId={activeNavTab}
@@ -1180,7 +1192,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <h2 className="font-bold text-sm text-slate-900">Official Master Orders Awaiting Initial / Revised PI</h2>
                 </div>
                 <span className="px-2.5 py-1 bg-orange-50 text-orange-800 border border-orange-200 rounded-full text-xs font-bold">
-                  {orderPiPendingOrders.length} Orders Pending
+                  {fullMonthCount('orderPiPending', orderPiPendingOrders.length)} Orders Pending
                 </span>
               </div>
 
@@ -1221,6 +1233,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 {order.piRevisions && order.piRevisions.length > 0 ? `Rev #${order.piRevisions.length}` : 'New PI Required'}
                               </span>
                             </div>
+
+                            {(order.piStatus === 'PI_REVISION_REQUIRED' || order.piStatus === 'PI_REJECTED') && order.piRejectionReason && (
+                              <div role="note" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+                                <span className="font-black">Sales Representative rejection:</span> {order.piRejectionReason}
+                              </div>
+                            )}
 
                             <div className="flex items-center gap-4 text-xs font-medium text-slate-500 flex-wrap">
                               <span>Deliverable Qty: <strong className="text-slate-900 font-mono font-bold">{totalQty} pcs</strong></span>
@@ -1275,7 +1293,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <h2 className="font-bold text-sm text-slate-900">Inventory Stock Journal (JV) Consumption Queue</h2>
                 </div>
                 <span className="px-2.5 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold">
-                  {stockJvPendingOrders.length + finishedStockChangePendingOrders.length} Postings Pending
+                  {fullMonthCount('stockJvPending', stockJvPendingOrders.length) + fullMonthCount('finishedStockChangePending', finishedStockChangePendingOrders.length)} Postings Pending
                 </span>
               </div>
 
@@ -1339,7 +1357,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
               {finishedStockChangePendingOrders.length > 0 && (
                 <section className="space-y-3 border-t-2 border-amber-300 pt-4" aria-label="Finished stock change journal queue">
-                  <h3 className="text-sm font-black text-amber-950">Finished Stock Change JVs ({finishedStockChangePendingOrders.length} Pending)</h3>
+                  <h3 className="text-sm font-black text-amber-950">Finished Stock Change JVs ({fullMonthCount('finishedStockChangePending', finishedStockChangePendingOrders.length)} Pending)</h3>
                   {finishedStockChangePendingOrders.filter(order => matchesSearch(order.masterOrderId) || matchesSearch(order.customerShopName) || matchesSearch(order.customerName)).map(order => {
                     const request = order.finishedStockChangeRequest!;
                     return (
@@ -1388,7 +1406,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <h2 className="font-bold text-sm text-slate-900">Commercial Tax Billing & Invoice Clearance Queue</h2>
                 </div>
                 <span className="px-2.5 py-1 bg-blue-50 text-blue-800 border border-blue-200 rounded-full text-xs font-bold">
-                  {billingPendingOrders.length} Invoices Pending
+                  {fullMonthCount('billingPending', billingPendingOrders.length)} Invoices Pending
                 </span>
               </div>
 
@@ -1500,7 +1518,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Order PIs ({ordersWithRevisions.length})
+                    Order PIs ({fullMonthCount('piRevisions', ordersWithRevisions.length)})
                   </button>
                   <button
                     type="button"
@@ -1609,7 +1627,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <div className="flex items-center justify-between pt-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
                       <Layers className="w-4 h-4 text-indigo-600" />
-                      Factory Order PI Revisions ({ordersWithRevisions.length})
+                      Factory Order PI Revisions ({fullMonthCount('piRevisions', ordersWithRevisions.length)})
                     </span>
                   </div>
 
@@ -1769,7 +1787,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2.5 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-xs font-bold font-mono">
-                    {completedBillingOrders.length} Invoices Billed
+                    {fullMonthCount('billingHistory', completedBillingOrders.length)} Invoices Billed
                   </span>
                   <span className="px-2.5 py-1 bg-blue-50 text-blue-900 border border-blue-200 rounded-full text-xs font-bold font-mono">
                     Total: ₹{completedBillingOrders.reduce((acc, o) => acc + (Number(o.invoiceAmount || o.finalInvoiceAmount || o.billedAmount || o.totalAmount) || 0), 0).toLocaleString('en-IN')}
@@ -1909,7 +1927,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <h2 className="font-bold text-sm text-slate-900">8. Commercial Transport & Dispatch Audit</h2>
                 </div>
                 <span className="px-2.5 py-1 bg-rose-50 text-rose-800 border border-rose-200 rounded-full text-xs font-bold">
-                  {dispatchOrders.length} Shipments Monitored
+                  {fullMonthCount('dispatch', dispatchOrders.length)} Shipments Monitored
                 </span>
               </div>
 
