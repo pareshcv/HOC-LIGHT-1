@@ -199,13 +199,11 @@ export function readNotificationTargetFromHash(): (NotificationTarget & { dashbo
 
 function consumeNotificationHash(dashboard: string): void {
   if (typeof window === 'undefined') return;
-  window.setTimeout(() => {
-    const current = readNotificationTargetFromHash();
-    if (!current || current.dashboard !== dashboard) return;
-    const url = new URL(window.location.href);
-    url.hash = dashboard;
-    window.history.replaceState(window.history.state, '', url.href);
-  }, 1000);
+  const current = readNotificationTargetFromHash();
+  if (!current || current.dashboard !== dashboard) return;
+  const url = new URL(window.location.href);
+  url.hash = dashboard;
+  window.history.replaceState(window.history.state, '', url.href);
 }
 
 export function openNotificationTarget(target: NotificationTarget): void {

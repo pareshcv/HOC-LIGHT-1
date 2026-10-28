@@ -245,7 +245,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     };
     window.addEventListener('hoc-navigate-order', handleOrderNavigation);
     return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
-  }, [orders]);
+  }, [orders, orderPiPendingOrders, stockJvPendingOrders, billingPendingOrders, completedBillingOrders, dispatchOrders]);
 
   // Tab 1: Inquiry PI State
   const [selectedInquiryForPi, setSelectedInquiryForPi] = useState<EnquiryRecord | null>(null);
