@@ -119,7 +119,7 @@ async function captureSlipCanvas(slipEl: HTMLElement): Promise<HTMLCanvasElement
 }
 
 /**
- * Generates an 80mm paper PDF with the 72mm packing slip aligned to the left edge,
+ * Generates an 80mm paper PDF with the 75mm packing slip aligned to the left edge,
  * matching the on-screen preview using high-resolution rasterization (300 DPI).
  */
 export async function generateThermalPackingSlipPdf(
