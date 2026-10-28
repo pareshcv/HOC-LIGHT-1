@@ -6,7 +6,6 @@ import { formatInstructionByline, getInstructionAuthor, getOrderInstructionHisto
 import { stockJvItems } from '../utils/stockJvUtils';
 import React, { useState, useEffect, useRef } from 'react';
 import { isAccountingBillingPendingOrder } from '../utils/accountingBillingQueue';
-import { highlightNotificationTarget } from '../utils/notificationNavigation';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, isAppNavigationState, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -228,24 +227,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     }
   };
 
-  useEffect(() => {
-    const handleOrderNavigation = (event: Event) => {
-      const orderId = (event as CustomEvent<{ orderId?: string }>).detail?.orderId;
-      if (!orderId) return;
-      const matched = orders.find(order => String(order.id) === String(orderId) || String(order.masterOrderId || '') === String(orderId));
-      if (!matched) return;
-      if (orderPiPendingOrders.some(order => order.id === matched.id)) setActiveNavTab('order_pi');
-      else if (stockJvPendingOrders.some(order => order.id === matched.id)) setActiveNavTab('stock_jv');
-      else if (billingPendingOrders.some(order => order.id === matched.id)) setActiveNavTab('billing');
-      else if (completedBillingOrders.some(order => order.id === matched.id)) setActiveNavTab('billing_history');
-      else if (dispatchOrders.some(order => order.id === matched.id)) setActiveNavTab('delivery_dispatch');
-      setSearchQuery('');
-      setSelectedMonth('ALL');
-      highlightNotificationTarget({ orderId: matched.id, masterOrderId: matched.masterOrderId });
-    };
-    window.addEventListener('hoc-navigate-order', handleOrderNavigation);
-    return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
-  }, [orders, orderPiPendingOrders, stockJvPendingOrders, billingPendingOrders, completedBillingOrders, dispatchOrders]);
 
   // Tab 1: Inquiry PI State
   const [selectedInquiryForPi, setSelectedInquiryForPi] = useState<EnquiryRecord | null>(null);
@@ -580,6 +561,25 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const dispatchOrders = monthFilteredOrders.filter(o => 
     !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
   );
+
+  useEffect(() => {
+    const handleOrderNavigation = (event: Event) => {
+      const orderId = (event as CustomEvent<{ orderId?: string }>).detail?.orderId;
+      if (!orderId) return;
+      const matched = orders.find(order => String(order.id) === String(orderId) || String(order.masterOrderId || '') === String(orderId));
+      if (!matched) return;
+      if (orderPiPendingOrders.some(order => order.id === matched.id)) setActiveNavTab('order_pi');
+      else if (stockJvPendingOrders.some(order => order.id === matched.id)) setActiveNavTab('stock_jv');
+      else if (billingPendingOrders.some(order => order.id === matched.id)) setActiveNavTab('billing');
+      else if (completedBillingOrders.some(order => order.id === matched.id)) setActiveNavTab('billing_history');
+      else if (dispatchOrders.some(order => order.id === matched.id)) setActiveNavTab('delivery_dispatch');
+      setSearchQuery('');
+      setSelectedMonth('ALL');
+      highlightNotificationTarget({ orderId: matched.id, masterOrderId: matched.masterOrderId });
+    };
+    window.addEventListener('hoc-navigate-order', handleOrderNavigation);
+    return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
+  }, [orders, orderPiPendingOrders, stockJvPendingOrders, billingPendingOrders, completedBillingOrders, dispatchOrders]);
 
   // Distribution KPI Cards
   const distributionCards: DistributionCardItem[] = [
