@@ -3438,24 +3438,21 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             </p>
                           </div>
 
-                          {/* Order actions & status */}
-                          {/* Order actions & status */}
-                          <div className="flex items-center gap-2 flex-wrap">
-                            {/* Pre-Factory Edit Button OR Locked Badge */}
+                          <div className="flex min-w-0 items-center gap-1.5 flex-nowrap overflow-x-auto">
                             {!isOrderCancelled(ord) && (isPendingFactoryAcceptance(ord) || salesRepUser?.canEditOrders) ? (
                               <button
                                 type="button"
                                 onClick={() => handleStartEditOrder(ord)}
-                                className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer transition-colors active:scale-95"
+                                className="shrink-0 whitespace-nowrap px-2 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-black rounded-lg shadow-2xs flex items-center gap-1 cursor-pointer transition-colors active:scale-95"
                                 title={isPendingFactoryAcceptance(ord) ? "Edit Order items & instructions before Factory Acceptance" : "Edit running order items (Admin Rights)"}
                               >
                                 <Pencil className="w-3.5 h-3.5" />
-                                <span>{isPendingFactoryAcceptance(ord) ? 'Edit Order' : 'Edit Running Order'}</span>
+                                <span>Edit Order</span>
                               </button>
                             ) : (
-                              <span className="px-2 py-1 text-[11px] font-bold text-slate-500 bg-slate-100 rounded-lg border border-slate-200 flex items-center gap-1">
+                              <span className="shrink-0 whitespace-nowrap px-2 py-1 text-[10px] font-bold text-slate-500 bg-slate-100 rounded-lg border border-slate-200 flex items-center gap-1">
                                 <Lock className="w-3 h-3 text-slate-400" />
-                                <span>{isOrderCancelled(ord) ? 'Cancelled — editing disabled' : 'Locked (Factory Accepted)'}</span>
+                                <span>{isOrderCancelled(ord) ? 'Cancelled' : 'Locked'}</span>
                               </span>
                             )}
 
@@ -3468,23 +3465,32 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   window.location.hash = `order-detail/${encodeURIComponent(String(ord.id))}`;
                                 }
                               }}
-                              className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1 cursor-pointer transition-colors"
+                              className="shrink-0 whitespace-nowrap px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg border border-slate-300 flex items-center gap-1 cursor-pointer transition-colors"
                               title="View Full Lifecycle & Audit Timestamps"
                             >
                               <Clock className="w-3.5 h-3.5 text-amber-600" />
-                              <span>Timeline & Audit</span>
+                              <span>Timeline</span>
                             </button>
 
-                            <div className="flex items-center gap-1.5">
-                              <label className="text-xs text-slate-500 font-semibold">Status:</label>
-                              {(() => {
-                                const status = getOrderStatusPresentation(ord);
-                                return <span className={`text-xs font-extrabold px-2.5 py-1 rounded-lg border shadow-2xs ${status.className}`}>
-                                  {status.label}{status.key === 'completed' ? ' ✓' : ''}
-                                </span>;
-                              })()}
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setViewingPiOrder(ord)}
+                              className="shrink-0 whitespace-nowrap px-2 py-1.5 bg-white hover:bg-amber-50 text-amber-800 text-[11px] font-bold rounded-lg border border-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
+                              title="View itemized order matrix"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>Item Matrix</span>
+                            </button>
                           </div>
+                        </div>
+                        <div className="-mt-1 flex items-center gap-1.5 text-[11px]">
+                          <span className="font-semibold text-slate-500">Status:</span>
+                          {(() => {
+                            const status = getOrderStatusPresentation(ord);
+                            return <span className={`rounded-lg border px-2 py-0.5 text-[11px] font-extrabold ${status.className}`}>
+                              {status.label}{status.key === 'completed' ? ' ✓' : ''}
+                            </span>;
+                          })()}
                         </div>
 
                         <OrderCardItemMatrix order={ord} compact showTotalQuantity />
@@ -3545,15 +3551,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     <Clock className="w-4 h-4 text-amber-600 animate-spin" />
                                     <span className="font-semibold">Queued in Accounting: Waiting for PI document generation & payment terms.</span>
                                   </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => setViewingPiOrder(ord)}
-                                    className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
-                                    title="View Itemized Matrix"
-                                  >
-                                    <FileText className="w-3.5 h-3.5" />
-                                    <span>Itemized Matrix</span>
-                                  </button>
                                 </div>
                               )}
 
@@ -3609,15 +3606,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                   </div>
 
                                   <div className="flex justify-between items-center gap-2 pt-1 flex-wrap">
-                                    <button
-                                      type="button"
-                                      onClick={() => setViewingPiOrder(ord)}
-                                      className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
-                                      title="View Itemized Matrix"
-                                    >
-                                      <FileText className="w-3.5 h-3.5" />
-                                      <span>Itemized Matrix</span>
-                                    </button>
 
                                     <div className="flex items-center gap-2 flex-wrap">
                                       <button
@@ -3673,15 +3661,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                     <div className="flex items-center gap-2">
                                       <button
                                         type="button"
-                                        onClick={() => setViewingPiOrder(ord)}
-                                        className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
-                                        title="View Itemized Matrix"
-                                      >
-                                        <FileText className="w-3.5 h-3.5" />
-                                        <span>Itemized Matrix</span>
-                                      </button>
-                                      <button
-                                        type="button"
                                         onClick={() => openDocumentViewer({
                                           url: latestRevision.piFileUrl,
                                           title: `Approved Proforma Invoice (Rev #${latestRevision.revisionNumber})`,
@@ -3706,21 +3685,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                         {/* FACTORY STAGE PROGRESS & PHOTO ASSETS */}
                         <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                              Factory Stage:
-                            </span>
-                            <span className={`px-2 py-0.5 rounded font-bold uppercase text-[10px] ${
-                              ord.factoryStage === 'completed'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : ord.factoryStage === 'dispatch'
-                                ? 'bg-indigo-100 text-indigo-800'
-                                : ord.factoryStage === 'packing' || ord.factoryStage === 'packed'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}>
-                              {getOrderStatusPresentation(ord).label}
-                            </span>
-
                             {/* Stage Photos Grid (Packing, Parcel, Bilty, Material) */}
                             <OrderStagePhotosGrid 
                               order={ord} 
