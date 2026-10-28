@@ -955,6 +955,7 @@ export function saveToMySQL(key: string, value: any): Promise<boolean> {
 async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise<boolean> {
   const currentPool = await initMySQLPool(isRetry);
   if (!currentPool) return false;
+  const persistenceStartedAt = Date.now();
 
   try {
     let payloadToStore = value;
@@ -1097,11 +1098,28 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
       [key, jsonStr]
     );
 
-    // If saving the main app database, sync relational tables automatically
+    // If saving the main app database, sync relational tables automatically.
+    // Keep the durable write order intact and record slow persistence timings so
+    // production diagnostics can separate MySQL sync delays from UI/network wait.
+    let relationalSyncMs = 0;
     if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
+      const relationalStartedAt = Date.now();
       await syncRelationalTables(payloadToStore, currentPool);
+      relationalSyncMs = Date.now() - relationalStartedAt;
     }
 
+    const persistenceMs = Date.now() - persistenceStartedAt;
+    if (persistenceMs >= 1000) {
+      const savedDb = payloadToStore && typeof payloadToStore === 'object' ? payloadToStore as any : {};
+      console.warn('[Hostinger MySQL Perf] Slow snapshot persistence', JSON.stringify({
+        key,
+        persistenceMs,
+        relationalSyncMs,
+        snapshotBytes: Buffer.byteLength(jsonStr),
+        orders: Array.isArray(savedDb.orders) ? savedDb.orders.length : 0,
+        products: Array.isArray(savedDb.products) ? savedDb.products.length : 0
+      }));
+    }
     return true;
   } catch (error: any) {
     console.error(`[Hostinger MySQL] Error saving key "${key}":`, error);
