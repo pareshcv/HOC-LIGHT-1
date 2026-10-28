@@ -6481,6 +6481,43 @@ const oldName = order.responsibleMemberName || 'unassigned';
       });
     }
 
+    const accountingMonthlyCounts: Record<string, { orderPiPending: number; stockJvPending: number; finishedStockChangePending: number; billingPending: number; billingHistory: number; piRevisions: number; dispatch: number }> = {};
+    const accountingMonthForOrder = (order: any): string => {
+      const identifier = String(order?.masterOrderId || order?.id || '');
+      const idDate = identifier.match(/^(?:OD|INQ)\d{4}(\d{2})(\d{2})(\d{2})/i);
+      if (idDate) return `20${idDate[3]}-${idDate[2]}`;
+      const rawDate = order?.createdAt || order?.date || order?.orderDate;
+      if (rawDate) {
+        const date = new Date(rawDate);
+        if (Number.isFinite(date.getTime())) return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+        const dmy = String(rawDate).match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})/);
+        if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}`;
+      }
+      return indianDateKey().slice(0, 7);
+    };
+    for (const order of filtered as any[]) {
+      const month = accountingMonthForOrder(order);
+      const counts = accountingMonthlyCounts[month] ||= { orderPiPending: 0, stockJvPending: 0, finishedStockChangePending: 0, billingPending: 0, billingHistory: 0, piRevisions: 0, dispatch: 0 };
+      const status = String(order?.orderStatus || order?.status || '').toUpperCase();
+      const cancelled = Boolean(order?.isCancelled || order?.cancelledAt) || status === 'CANCELLED' || ['CANCELLED', 'APPROVED'].includes(String(order?.cancellationStatus || '').toUpperCase());
+      if (cancelled) continue;
+      const piStatus = String(order?.piStatus || '').toUpperCase();
+      const piRequired = order?.piRequired !== false;
+      const hasPi = Boolean(order?.piFileUrl) || (Array.isArray(order?.piRevisions) && order.piRevisions.length > 0);
+      if (piRequired && !['PI_APPROVED', 'PI_NOT_REQUIRED'].includes(piStatus) &&
+        (hasPi ? ['PI_REVISION_REQUIRED', 'PI_REJECTED'].includes(piStatus) : ['PI_PENDING', 'PENDING', ''].includes(piStatus))) counts.orderPiPending++;
+      if (order?.stockJournalStatus !== 'POSTED' && order?.stockJournalStatus !== 'NOT_APPLICABLE' &&
+        order?.factoryDivision !== 'RAW_MATERIAL' && order?.orderSource !== 'DIRECT_SKD' &&
+        (order?.stockJournalStatus === 'PENDING' || ['PARTIAL_ISSUED', 'FULL_ISSUED', 'ISSUED'].includes(String(order?.materialStatus || '').toUpperCase()) || Boolean(order?.materialIssuedQty))) counts.stockJvPending++;
+      if (order?.finishedStockChangeRequest?.status === 'PENDING') counts.finishedStockChangePending++;
+      const factoryStage = String(order?.factoryStage || '').toLowerCase();
+      const billingStatus = String(order?.billingStatus || '').toUpperCase();
+      const orderStatus = String(order?.orderStatus || order?.status || '').toUpperCase();
+      if (billingStatus === 'BILLING_COMPLETED' || Boolean(order?.invoiceNumber)) counts.billingHistory++;
+      else if (billingStatus === 'BILLING_PENDING' || ['qc', 'qc_inspection', 'billing', 'packing', 'packed', 'parcel_packed', 'dispatch', 'completed'].includes(factoryStage) || ['DISPATCHED', 'COMPLETED'].includes(orderStatus)) counts.billingPending++;
+      if (piRequired && (Boolean(order?.piFileUrl) || (Array.isArray(order?.piRevisions) && order.piRevisions.length > 0))) counts.piRevisions++;
+      if (['dispatch', 'completed'].includes(factoryStage) || ['DISPATCHED', 'COMPLETED'].includes(orderStatus)) counts.dispatch++;
+    }
     const orderWindowMode = String(req.query.window || '').toLowerCase();
     if (orderWindowMode === 'initial' || orderWindowMode === 'older') {
       const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
@@ -6499,7 +6536,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
             : windowData.orders.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
                 includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
               }));
-          return res.json({ ...windowData, orders: scopedOrders });
+          return res.json({ ...windowData, orders: scopedOrders, accountingMonthlyCounts });
         }
       }
 
@@ -6563,6 +6600,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         totalMatches: filtered.length,
         statusCounts,
         factoryOrderCounts,
+        accountingMonthlyCounts,
         hasMore,
         nextCursor
       });
