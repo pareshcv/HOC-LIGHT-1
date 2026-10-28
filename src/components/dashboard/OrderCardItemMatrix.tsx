@@ -90,7 +90,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
                   <span className="rounded bg-white px-1.5 py-0.5 font-bold text-amber-900">{entry.stageLabel || getInstructionStageShortLabel(entry.stage)}</span>
                   <span className="font-semibold text-slate-600">{entry.createdBy || 'Legacy record'}</span>
                   {entry.createdRole && <span className="text-slate-500">{entry.createdRole}</span>}
-                  {entry.createdAt && <time className="text-slate-500">{formatInstructionTimestamp(entry.createdAt)}</time>
+                  {entry.createdAt && <time className="text-slate-500">{formatInstructionTimestamp(entry.createdAt)}</time>}
                 </div>
                 <p className="whitespace-pre-line break-words text-[10px] leading-relaxed text-slate-800 [overflow-wrap:anywhere]">{entry.instruction}</p>
               </div>
