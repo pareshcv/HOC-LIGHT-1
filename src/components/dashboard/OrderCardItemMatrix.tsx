@@ -1,11 +1,12 @@
 import React from 'react';
 import { formatOrderItemLine } from '../../utils/universalOrderItemUtils';
-import { getInstructionStageShortLabel, getOrderInstructionHistory } from '../../utils/instructionHistoryUtils';
+import { getCleanOrderInstructionEntries, getInstructionStageShortLabel, getOrderInstructionHistory } from '../../utils/instructionHistoryUtils';
 
 export interface OrderCardItemMatrixProps {
   order: any;
   compact?: boolean;
   showTotalQuantity?: boolean;
+  items?: any[];
 }
 
 const formatInstructionTimestamp = (value: unknown): string => {
@@ -20,10 +21,23 @@ const formatInstructionTimestamp = (value: unknown): string => {
 export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
   order,
   compact = false,
-  showTotalQuantity = false
+  showTotalQuantity = false,
+  items: itemsOverride
 }) => {
-  const items = Array.isArray(order?.items) ? order.items : [];
-  const instructions = getOrderInstructionHistory(order);
+  const items = Array.isArray(itemsOverride) ? itemsOverride : Array.isArray(order?.items) ? order.items : [];
+  const instructionHistory = getOrderInstructionHistory(order);
+  const historyKeys = new Set(instructionHistory.map((entry: any) => String(entry.instruction || '').trim().toLocaleLowerCase()));
+  const extraInstructions = getCleanOrderInstructionEntries(order)
+    .filter(entry => !historyKeys.has(entry.text.trim().toLocaleLowerCase()))
+    .map((entry, index) => ({
+      id: 'parsed-instruction-' + index,
+      stage: 'ORDER_CREATION',
+      stageLabel: 'Inquiry / order',
+      instruction: entry.text,
+      createdBy: entry.label,
+      createdRole: 'Recorded'
+    }));
+  const instructions = [...instructionHistory, ...extraInstructions];
   const totalQty = Number(order?.totalOrderedQty ?? order?.totalQuantity) ||
     items.reduce((sum: number, item: any) => sum + (Number(item?.quantity) || 0), 0);
 
