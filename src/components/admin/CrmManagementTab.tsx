@@ -2029,7 +2029,7 @@ export const CrmManagementTab: React.FC = () => {
                       </div>
                     </div>
 
-                    <OrderCardItemMatrix order={ord} compact showTotalQuantity />
+                    <OrderCardItemMatrix order={ord} compact />
 
                     <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-200 pt-2 text-xs">
                       <div className="min-w-0">
