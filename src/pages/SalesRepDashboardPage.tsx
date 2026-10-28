@@ -16,6 +16,7 @@ import {
   getItemTimestamp
 } from '../utils/pipelineDateUtils';
 import { UniversalOrderFilterBar } from '../components/dashboard/UniversalOrderFilterBar';
+import { OrderCardItemMatrix } from '../components/dashboard/OrderCardItemMatrix';
 import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
 import { UniversalOrderSortOption, sortOrdersUniversally } from '../utils/orderSortingUtils';
 import {
@@ -3374,7 +3375,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     const isPiApproved = ord.piRequired && ord.piStatus === 'PI_APPROVED';
 
                     return (
-                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`py-4 space-y-3 hover:bg-slate-100 p-3 sm:p-4 rounded-xl border transition-colors shadow-2xs relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
+                      <div key={ord.id} id={`order-card-${ord.id}`} data-order-id={ord.masterOrderId || ord.id} className={`space-y-3 rounded-xl border border-slate-200 p-3 shadow-sm relative overflow-hidden ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}>
                         {isOrderCancelled(ord) && <div className="absolute top-3 right-3 z-10 rotate-[-10deg] border-2 border-rose-600 bg-rose-50/95 px-2 py-1 rounded-lg text-[10px] font-black tracking-wider text-rose-800 pointer-events-none">CANCELLED</div>}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
                           <div>
@@ -3486,90 +3487,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           </div>
                         </div>
 
-                        {/* Items summary with strikethrough for rejected items */}
-                        <div className="bg-slate-50 p-3 rounded-lg text-xs space-y-1.5 border border-slate-200">
-                          {ord.items.map((it, idx) => {
-                            const isRej = Boolean(it.isRejected || it.status === 'rejected');
-                            return (
-                              <div 
-                                key={idx} 
-                                className={`flex justify-between items-center p-1.5 rounded transition-colors ${
-                                  isRej ? 'bg-rose-50/70 text-slate-400 line-through opacity-65' : 'text-slate-700'
-                                }`}
-                              >
-                                <span className="flex items-center gap-1.5 flex-wrap">
-                                  {(() => {
-                                    const isCustom = Boolean(
-                                      it.isCustom || 
-                                      it.itemType || 
-                                      it.modelNumber === 'Finish' || 
-                                      it.modelNumber === 'SKD' || 
-                                      it.modelNumber?.toUpperCase().startsWith('CUSTOM-')
-                                    );
-                                    const customType = it.itemType || (it.modelNumber === 'SKD' ? 'SKD' : 'Finish');
-                                    let displayDesc = it.productName || it.description || it.variant || '';
-                                    if (displayDesc === 'Finish' || displayDesc === 'SKD' || displayDesc === 'CUSTOM-FACTORY-ORDER' || displayDesc.startsWith('Model custom')) {
-                                      displayDesc = it.description || it.variant || '';
-                                    }
-                                    displayDesc = displayDesc.replace(/^(?:Finish|SKD)\s*[·•|-]?\s*/i, '').replace(/^Model\s+custom-\d+\s*[·•|-]?\s*/i, '').trim();
-                                    if (!displayDesc) displayDesc = 'Custom Item';
-
-                                    if (isCustom) {
-                                      return (
-                                        <>
-                                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase tracking-wider shrink-0 ${
-                                            customType === 'SKD'
-                                              ? 'bg-blue-100 text-blue-800 border border-blue-200'
-                                              : 'bg-amber-100 text-amber-900 border border-amber-300'
-                                          }`}>
-                                            {customType}
-                                          </span>
-                                          <strong className="text-slate-900">{displayDesc}</strong>
-                                        </>
-                                      );
-                                    }
-
-                                    return (
-                                      <>
-                                        <strong>Model {it.modelNumber}</strong> ({it.productName})
-                                        {it.variant && ` - ${it.variant}`}
-                                      </>
-                                    );
-                                  })()}
-                                </span>
-                                <div className="flex items-center gap-2">
-                                  <span className="font-bold text-slate-900 font-mono">
-                                    Qty: {it.quantity} {it.unit || 'Pcs'}
-                                  </span>
-                                  {it.quotedPrice && <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-800">Price: ₹{it.quotedPrice}</span>}
-                                  {isRej && (
-                                    <span className="no-underline px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-100 text-rose-700 border border-rose-200 uppercase tracking-wider">
-                                      REJECTED
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-
-                        {(() => {
-                          const cleanInst = getCleanOrderInstructions(ord);
-                          if (!cleanInst) return null;
-                          return (
-                            <div className="bg-amber-50/70 border border-amber-200/90 rounded-lg p-2.5 flex items-start gap-2 text-xs text-amber-950">
-                              <FileText className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                              <div className="flex-1 min-w-0">
-                                <span className="font-extrabold text-amber-900 block text-[10px] uppercase tracking-wide">
-                                  Production, Packaging & Dispatch Instructions:
-                                </span>
-                                <p className="whitespace-pre-line text-slate-800 font-medium">
-                                  {cleanInst}
-                                </p>
-                              </div>
-                            </div>
-                          );
-                        })()}
+                        <OrderCardItemMatrix order={ord} showTotalQuantity />
 
                         {/* COMMERCIAL DECISION / PI WORKFLOW PANEL */}
                         <div className="pt-2">
