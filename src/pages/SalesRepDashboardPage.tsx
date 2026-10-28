@@ -1006,7 +1006,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
 
-  const loadOlderOrders = async (): Promise<boolean> => {
+  const loadOlderOrders = async (): Promise<boolean | null> => {
     if (!hasOlderOrders) return false;
     if (loadingOlderOrders || !salesRepUser?.id) return null;
     setLoadingOlderOrders(true);
