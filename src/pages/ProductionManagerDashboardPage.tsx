@@ -1,5 +1,5 @@
 import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
-import { onAppDataRefresh } from '../utils/appDataRefresh';
+import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { getAppNavigationSnapshotValue, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
@@ -355,24 +355,22 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   useEffect(() => {
     fetchOrders(false);
     fetchActiveAlerts();
-    const alertInterval = setInterval(() => {
-      if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) {
-        return; // Pause alert polling while viewing or inspecting order modals
-      }
-      fetchActiveAlerts();
-    }, 10000);
+    const stopAlertRefresh = registerBackgroundRefresh(() => {
+      if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) return;
+      return fetchActiveAlerts();
+    }, 15000);
     const stopRefreshListener = onAppDataRefresh(() => {
       if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) return;
       void fetchOrders(true);
     });
-    const orderInterval = window.setInterval(() => {
+    const stopOrderRefresh = registerBackgroundRefresh(() => {
       if (inspectingOrderRef.current || packingOrderRef.current || dispatchOrderRef.current) return;
-      void fetchOrders(true);
-    }, 12000);
+      return fetchOrders(true);
+    }, 30000);
     return () => {
       stopRefreshListener();
-      clearInterval(alertInterval);
-      clearInterval(orderInterval);
+      stopAlertRefresh();
+      stopOrderRefresh();
     };
   }, []);
 
@@ -2223,7 +2221,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 <button
                   type="button"
                   onClick={() => {
-                    window.location.hash = `order-detail/${inspectingOrder.id}`;
+                    window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
                   }}
                   className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] rounded-lg transition-all hidden sm:flex items-center gap-1 cursor-pointer"
                   title="Open full timeline history page"
@@ -2451,7 +2449,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
               <button
                 type="button"
                 onClick={() => {
-                  window.location.hash = `order-detail/${inspectingOrder.id}`;
+                  window.location.hash = `order-detail/${encodeURIComponent(String(inspectingOrder.id))}`;
                 }}
                 className="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 cursor-pointer transition-all"
               >

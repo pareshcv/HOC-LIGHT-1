@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { RefreshCw } from 'lucide-react';
+import { requestManualAppRefresh } from '../utils/appDataRefresh';
 
 interface PullToRefreshProps {
   children: React.ReactNode;
@@ -8,9 +9,9 @@ interface PullToRefreshProps {
 
 const REFRESH_THRESHOLD = 76;
 const MAX_PULL_DISTANCE = 132;
-const REFRESH_ANIMATION_MS = 700;
+const REFRESH_INDICATOR_MS = 1100;
 
-/** App-wide mobile pull-to-refresh with a small pull indicator and branded reload screen. */
+/** App-wide pull-to-refresh that keeps the current page visible during background data refresh. */
 export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
   const [pullDistance, setPullDistance] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -19,7 +20,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
   const pullClaimedRef = useRef(false);
   const refreshingRef = useRef(false);
   const lastRefreshAtRef = useRef(0);
-  const reloadTimerRef = useRef<number | null>(null);
+  const refreshIndicatorTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     const canStartAtTop = (target: EventTarget | null) => {
@@ -72,7 +73,6 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       setPullDistance(boundedDistance);
       if (distance >= 12) {
         pullClaimedRef.current = true;
-        // Keep the gesture in the app so Chrome does not replace it with its native refresh UI.
         event.preventDefault();
       }
     };
@@ -96,9 +96,14 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
 
       refreshingRef.current = true;
       lastRefreshAtRef.current = Date.now();
+      pullDistanceRef.current = 0;
       setPullDistance(0);
       setRefreshing(true);
-      reloadTimerRef.current = window.setTimeout(() => window.location.reload(), REFRESH_ANIMATION_MS);
+      requestManualAppRefresh();
+      refreshIndicatorTimerRef.current = window.setTimeout(() => {
+        refreshingRef.current = false;
+        setRefreshing(false);
+      }, REFRESH_INDICATOR_MS);
     };
 
     const onTouchCancel = () => resetPull();
@@ -112,7 +117,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       document.removeEventListener('touchmove', onTouchMove);
       document.removeEventListener('touchend', onTouchEnd);
       document.removeEventListener('touchcancel', onTouchCancel);
-      if (reloadTimerRef.current !== null) window.clearTimeout(reloadTimerRef.current);
+      if (refreshIndicatorTimerRef.current !== null) window.clearTimeout(refreshIndicatorTimerRef.current);
     };
   }, []);
 
@@ -125,37 +130,19 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       {children}
       {typeof document !== 'undefined' && createPortal(
         <>
-          {showPullIndicator && (
+          {(showPullIndicator || refreshing) && (
             <div
-              aria-hidden="true"
+              role={refreshing ? 'status' : undefined}
+              aria-label={refreshing ? 'Refreshing data in background' : undefined}
+              aria-hidden={refreshing ? undefined : true}
               className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+8px)] z-[11000] grid h-11 w-11 place-items-center rounded-full bg-slate-950 text-white shadow-xl"
               style={{
-                opacity: indicatorOpacity,
-                transform: `translate(-50%, ${indicatorOffset}px) rotate(${Math.min(240, pullDistance * 2)}deg)`,
-                transition: 'opacity 100ms linear'
+                opacity: refreshing ? 1 : indicatorOpacity,
+                transform: `translate(-50%, ${refreshing ? 8 : indicatorOffset}px) rotate(${Math.min(240, pullDistance * 2)}deg)`,
+                transition: 'opacity 100ms linear, transform 160ms ease-out'
               }}
             >
-              <RefreshCw className="h-5 w-5" />
-            </div>
-          )}
-          {refreshing && (
-            <div
-              role="status"
-              aria-label="Refreshing page"
-              className="fixed inset-0 z-[12000] flex items-center justify-center bg-[#f3f4f6]"
-            >
-              <div className="relative grid h-40 w-40 place-items-center">
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-full border-2 border-violet-200 border-t-violet-700 motion-safe:animate-spin"
-                  style={{ animationDuration: '1.4s' }}
-                />
-                <img
-                  src="/icons/icon-192.png"
-                  alt="HOC"
-                  className="h-16 w-16 rounded-full object-contain"
-                />
-              </div>
+              <RefreshCw className={`h-5 w-5 ${refreshing ? 'animate-spin' : ''}`} />
             </div>
           )}
         </>,

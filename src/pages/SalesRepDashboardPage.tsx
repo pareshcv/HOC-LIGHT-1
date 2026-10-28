@@ -1,5 +1,5 @@
 import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
-import { onAppDataRefresh } from '../utils/appDataRefresh';
+import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -922,10 +922,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   useEffect(() => {
     if (!salesRepUser) return;
     const stopRefreshListener = onAppDataRefresh(() => { void loadRepData(false); });
-    const interval = window.setInterval(() => { void loadRepData(false); }, 15000);
+    const stopBackgroundRefresh = registerBackgroundRefresh(() => loadRepData(false), 30000);
     return () => {
       stopRefreshListener();
-      window.clearInterval(interval);
+      stopBackgroundRefresh();
     };
   }, [salesRepUser]);
 
@@ -3449,7 +3449,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 if (setCurrentView) {
                                   setCurrentView('order-detail', ord.id);
                                 } else {
-                                  window.location.hash = `order-detail/${ord.id}`;
+                                  window.location.hash = `order-detail/${encodeURIComponent(String(ord.id))}`;
                                 }
                               }}
                               className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg border border-slate-300 flex items-center gap-1 cursor-pointer transition-colors"

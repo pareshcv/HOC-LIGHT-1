@@ -1,5 +1,5 @@
 import { onAppDataRefresh } from '../utils/appDataRefresh';
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { 
   Search, 
@@ -57,7 +57,6 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
   const [totalOrderCount, setTotalOrderCount] = useState<number>(0);
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
-  const olderOrdersSentinelRef = useRef<HTMLDivElement | null>(null);
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
   const [salesRepsList, setSalesRepsList] = useDashboardSnapshotState<{ id: string; name: string }[]>('universal-order-search:sales-reps', []);
@@ -152,16 +151,6 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
       setLoadingOlder(false);
     }
   };
-
-  useEffect(() => {
-    const sentinel = olderOrdersSentinelRef.current;
-    if (!sentinel || !hasOlderOrders || loadingOlder) return;
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) void loadOlderOrders();
-    }, { rootMargin: '500px' });
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasOlderOrders, loadingOlder, olderOrdersCursor, orders]);
 
   // Load Sales Rep list for filter
   const fetchSalesReps = async () => {
@@ -642,9 +631,14 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               );
             })}
             {hasOlderOrders && !searchQuery.trim() && (
-              <div ref={olderOrdersSentinelRef} className="py-4 text-center text-xs font-semibold text-slate-500">
-                {loadingOlder ? 'Loading older completed orders…' : 'Scroll to load older completed orders'}
-              </div>
+              <button
+                type="button"
+                onClick={() => { void loadOlderOrders(); }}
+                disabled={loadingOlder}
+                className="mx-auto my-4 block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              >
+                {loadingOlder ? 'Loading older completed orders…' : 'Load older completed orders'}
+              </button>
             )}
           </div>
         )}

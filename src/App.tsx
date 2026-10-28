@@ -17,6 +17,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { LOGIN_SUCCESS_MESSAGE } from './utils/authMessages';
 import { useGlobalModalScrollLock } from './hooks/useGlobalModalScrollLock';
 import { PullToRefresh } from './components/PullToRefresh';
+import { registerBackgroundRefresh } from './utils/appDataRefresh';
 
 // Public & Catalogue Pages
 import { HomePage } from './pages/HomePage';
@@ -967,9 +968,8 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
     // Initial fetch
     fetchAlerts();
 
-    // Poll every 5 seconds for live real-time feel
-    const interval = setInterval(fetchAlerts, 5000);
-    return () => clearInterval(interval);
+    const stopAlertRefresh = registerBackgroundRefresh(() => fetchAlerts(), 15000);
+    return stopAlertRefresh;
   }, [memberRole, isAdminAuthenticated]);
 
   const handleAcknowledgeAlert = async (alertId: string, orderId: string) => {
