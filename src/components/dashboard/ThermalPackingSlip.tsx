@@ -153,7 +153,7 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
       {/* 2. MANDATORY ON TOP: ORDER ID + LINE (SKD OR FINISH LINE - ONLY FINISH LINE OR SKD, NO ROUTE WORD) */}
       <div className="border-b-2 border-black py-1.5">
         <div className="flex items-center justify-between gap-1">
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="text-[8px] font-black uppercase tracking-widest text-black">
               ORDER ID:
             </div>
