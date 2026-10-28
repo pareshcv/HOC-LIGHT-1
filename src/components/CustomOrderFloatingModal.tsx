@@ -211,6 +211,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const directOrderSubmitLockRef = useRef(false);
   const directOrderSubmissionRef = useRef<{ fingerprint: string; key: string } | null>(null);
+  const crmInquirySubmitLockRef = useRef(false);
+  const crmInquirySubmissionRef = useRef<{ fingerprint: string; key: string } | null>(null);
   const [submittingAction, setSubmittingAction] = useState<'crm' | 'factory' | 'cart' | null>(null);
   const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -480,32 +482,42 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   // 1. Submit Option A: Send to CRM Dashboard (New Inquiry)
   const handleSubmitToCrm = async (openWhatsApp = true) => {
+    if (crmInquirySubmitLockRef.current) return;
     setErrorMessage(null);
     setSuccessMessage(null);
+    setWhatsappFallbackUrl(null);
     if (!validateInputs()) return;
 
+    crmInquirySubmitLockRef.current = true;
+    // Reserve a tab synchronously in the button gesture. Mobile browsers block
+    // window.open when it is called only after the network request finishes.
+    const whatsappPopup = openWhatsApp ? window.open('about:blank', '_blank') : null;
     setLoading(true);
     setSubmittingAction('crm');
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
+
     try {
       const validRows = orderRows.filter(r => r.description.trim().length > 0);
-      const structuredItems = validRows.map((r, idx) => {
+      const structuredItems = validRows.map((r) => {
         const desc = r.description.trim();
         const rawQty = parseInt(r.quantity.replace(/[^0-9]/g, ''), 10);
         const parsedQty = !isNaN(rawQty) && rawQty > 0 ? rawQty : 1;
         const unit = r.unit?.trim() || 'PCS';
         const supplyType = r.supplyType || 'Finish';
         return {
-          id: `item-${Date.now()}-${idx + 1}`,
+          // Stable row IDs keep the same request fingerprint on safe retries.
+          id: `item-${r.id}`,
           isCustom: true,
           itemType: supplyType,
-          supplyType: supplyType,
+          supplyType,
           modelNumber: 'Custom',
           productName: desc,
           variant: `${supplyType} · ${desc}`,
           description: desc,
           quantity: parsedQty,
-          unit: unit,
+          unit,
           quotedPrice: showQuotedPrices && r.quotedPrice?.trim() ? r.quotedPrice.trim() : undefined,
           status: 'active'
         };
@@ -519,8 +531,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
         inquiryItems: structuredItems,
         quantity: totalOrderQty,
         creatorRole: isCustomerLoggedIn ? 'customer' : (isRepLoggedIn ? 'sales_rep' : 'admin'),
-        creatorName: isCustomerLoggedIn 
-          ? currentUser?.fullName 
+        creatorName: isCustomerLoggedIn
+          ? currentUser?.fullName
           : (isRepLoggedIn ? salesRepUser?.name : (adminUser?.name || 'Administrator')),
         status: 'pending',
         shareInstructions: shareInstructions.trim() || undefined,
@@ -537,59 +549,81 @@ export const CustomOrderFloatingModal: React.FC = () => {
         payload.customerMobile = currentUser?.mobile;
         payload.city = currentUser?.city;
         payload.salesRepId = currentUser?.assignedSalesRepId;
+      } else if (clientType === 'existing' && selectedCustomer) {
+        const assignedRep = salesReps.find(r => r.id === selectedCustomer.assignedSalesRepId);
+        payload.salesRepId = selectedCustomer.assignedSalesRepId;
+        payload.salesRepName = assignedRep?.name || selectedCustomer.assignedSalesRepName;
+        payload.salesRepMobile = assignedRep?.mobile || selectedCustomer.assignedSalesRepMobile;
+        payload.customerId = selectedCustomer.id;
+        payload.customerName = selectedCustomer.fullName;
+        payload.customerShopName = selectedCustomer.shopName;
+        payload.customerMobile = selectedCustomer.mobile;
+        payload.city = selectedCustomer.city;
+        payload.isUnregistered = false;
       } else {
-        if (clientType === 'existing' && selectedCustomer) {
-          const assignedRep = salesReps.find(r => r.id === selectedCustomer.assignedSalesRepId);
-          payload.salesRepId = selectedCustomer.assignedSalesRepId;
-          payload.salesRepName = assignedRep?.name || selectedCustomer.assignedSalesRepName;
-          payload.salesRepMobile = assignedRep?.mobile || selectedCustomer.assignedSalesRepMobile;
-          payload.customerId = selectedCustomer.id;
-          payload.customerName = selectedCustomer.fullName;
-          payload.customerShopName = selectedCustomer.shopName;
-          payload.customerMobile = selectedCustomer.mobile;
-          payload.city = selectedCustomer.city;
-          payload.isUnregistered = false;
-        } else {
-          payload.salesRepId = isRepLoggedIn ? effectiveSalesRepUser?.id : selectedRepId;
-          payload.isUnregistered = true;
-          payload.customerName = unregisteredName.trim();
-          payload.customerShopName = unregisteredShop.trim();
-          payload.customerMobile = unregisteredMobile.replace(/[^0-9]/g, '').slice(-10);
-          payload.city = unregisteredCity.trim() || 'Surat';
-          payload.address = unregisteredAddress.trim() || undefined;
-        }
+        payload.salesRepId = isRepLoggedIn ? effectiveSalesRepUser?.id : selectedRepId;
+        payload.isUnregistered = true;
+        payload.customerName = unregisteredName.trim();
+        payload.customerShopName = unregisteredShop.trim();
+        payload.customerMobile = unregisteredMobile.replace(/[^0-9]/g, '').slice(-10);
+        payload.city = unregisteredCity.trim() || 'Surat';
+        payload.address = unregisteredAddress.trim() || undefined;
       }
+
+      const payloadFingerprint = JSON.stringify(payload);
+      if (!crmInquirySubmissionRef.current || crmInquirySubmissionRef.current.fingerprint !== payloadFingerprint) {
+        const key = typeof window !== 'undefined' && window.crypto?.randomUUID
+          ? window.crypto.randomUUID()
+          : `crm-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        crmInquirySubmissionRef.current = { fingerprint: payloadFingerprint, key };
+      }
+      payload.clientSubmissionId = crmInquirySubmissionRef.current.key;
 
       const res = await fetch('/api/crm/custom-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
+        signal: controller.signal
       });
-
       const data = await res.json();
 
-      if (!res.ok) {
-        setErrorMessage(data.error || 'Failed to submit order. Please check inputs and try again.');
-        setLoading(false);
-        setSubmittingAction(null);
+      if (!res.ok || !data.success) {
+        whatsappPopup?.close();
+        setErrorMessage(data.error || 'Failed to submit inquiry. Please try again.');
         return;
       }
 
-      await rememberOrderSuggestions(validRows);
+      crmInquirySubmissionRef.current = null;
+      if (!data.idempotentReplay) void rememberOrderSuggestions(validRows);
+      setSuccessMessage('Inquiry successfully sent to the CRM Dashboard.');
 
-      setSuccessMessage('Order successfully sent to CRM Dashboard as New Inquiry!');
-
+      let whatsappOpened = false;
       if (openWhatsApp && data.whatsappUrl) {
-        window.open(data.whatsappUrl, '_blank', 'noopener,noreferrer');
+        if (whatsappPopup) {
+          whatsappPopup.opener = null;
+          whatsappPopup.location.replace(data.whatsappUrl);
+          whatsappOpened = true;
+        } else {
+          setWhatsappFallbackUrl(data.whatsappUrl);
+        }
+      } else {
+        whatsappPopup?.close();
       }
 
-      setTimeout(() => {
-        handleClose();
-      }, 1500);
+      // Leave the modal open when the popup was blocked so the user can use the
+      // explicit WhatsApp fallback link; otherwise close after the success toast.
+      if (!openWhatsApp || !data.whatsappUrl || whatsappOpened) {
+        window.setTimeout(() => handleClose(), 1500);
+      }
     } catch (e: any) {
-      console.error('Error submitting order to CRM:', e);
-      setErrorMessage(e.message || 'Network error occurred while submitting order.');
+      whatsappPopup?.close();
+      console.error('Error submitting inquiry to CRM:', e);
+      setErrorMessage(e?.name === 'AbortError'
+        ? 'The request is taking too long. It is safe to retry; duplicate submissions are protected.'
+        : (e.message || 'Network error occurred while submitting inquiry.'));
     } finally {
+      window.clearTimeout(timeoutId);
+      crmInquirySubmitLockRef.current = false;
       setLoading(false);
       setSubmittingAction(null);
     }
@@ -710,7 +744,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       directOrderSubmissionRef.current = null;
       if (!data.idempotentReplay) {
-        await rememberOrderSuggestions(validRows);
+        void rememberOrderSuggestions(validRows);
         window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
       }
 
