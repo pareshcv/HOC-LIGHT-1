@@ -599,7 +599,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
         return;
       }
 
-      await rememberOrderSuggestions(validRows);
+      void rememberOrderSuggestions(validRows);
 
       setSuccessMessage('Order successfully sent to CRM Dashboard as New Inquiry!');
 
@@ -749,7 +749,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       directOrderSubmissionRef.current = null;
       if (!data.idempotentReplay) {
-        await rememberOrderSuggestions(validRows);
+        void rememberOrderSuggestions(validRows);
         window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
       }
 
