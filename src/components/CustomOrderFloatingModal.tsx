@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useWishlist } from '../context/WishlistContext';
@@ -31,24 +32,6 @@ const WhatsAppBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-4 
     <path d="M20.52 3.48A11.82 11.82 0 0 0 12.07 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.14 1.59 5.95L.06 24l6.34-1.66a11.9 11.9 0 0 0 5.66 1.44h.01c6.56 0 11.9-5.34 11.9-11.9a11.82 11.82 0 0 0-3.45-8.4ZM12.07 21.8h-.01a9.88 9.88 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.87 9.87 0 0 1-1.51-5.27c0-5.45 4.44-9.89 9.89-9.89a9.83 9.83 0 0 1 6.99 2.9 9.82 9.82 0 0 1 2.89 6.99c0 5.45-4.44 9.89-9.88 9.89Zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.23-.65.08-.3-.15-1.25-.47-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51l-.57-.01c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.06 2.88 1.21 3.08c.15.2 2.09 3.2 5.08 4.49.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.42-.07-.12-.27-.2-.57-.35Z" />
   </svg>
 );
-
-const launchWhatsAppUrl = (url: string, popup: Window | null): boolean => {
-  if (popup && !popup.closed) {
-    try {
-      popup.opener = null;
-      popup.location.replace(url);
-      return true;
-    } catch {
-      // If the reserved tab is unavailable, navigate the current tab.
-    }
-  }
-  try {
-    window.location.assign(url);
-    return true;
-  } catch {
-    return false;
-  }
-};
 
 export interface OrderLineItem {
   id: string;
@@ -234,7 +217,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [submittingAction, setSubmittingAction] = useState<'crm' | 'factory' | 'cart' | null>(null);
   const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [whatsappFallbackUrl, setWhatsappFallbackUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useBodyScrollLock(isOpen || showSlaPriorityPopup);
@@ -504,14 +486,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
     crmSubmitLockRef.current = true;
     setErrorMessage(null);
     setSuccessMessage(null);
-    setWhatsappFallbackUrl(null);
     if (!validateInputs()) {
       crmSubmitLockRef.current = false;
       return;
     }
 
-    // Reserve the WhatsApp window during the user tap; opening it after fetch is blocked by mobile browsers.
-    const whatsappPopup = openWhatsApp ? window.open('about:blank', '_blank') : null;
     setLoading(true);
     setSubmittingAction('crm');
 
@@ -610,7 +589,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
       const data = await res.json();
 
       if (!res.ok) {
-        whatsappPopup?.close();
         setErrorMessage(data.error || 'Failed to submit order. Please check inputs and try again.');
         setLoading(false);
         setSubmittingAction(null);
@@ -637,18 +615,14 @@ export const CustomOrderFloatingModal: React.FC = () => {
         resolvedWhatsAppUrl = typeof data.whatsappUrl === 'string' && data.whatsappUrl.trim()
           ? data.whatsappUrl
           : `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(fallbackMessage)}`;
-        if (!launchWhatsAppUrl(resolvedWhatsAppUrl, whatsappPopup)) setWhatsappFallbackUrl(resolvedWhatsAppUrl);
+        void shareWhatsAppUrl(resolvedWhatsAppUrl, 'Share inquiry').then(shared => { if (shared) setTimeout(handleClose, 700); });
       } else {
-        whatsappPopup?.close();
       }
 
-      if (!openWhatsApp || !resolvedWhatsAppUrl || whatsappPopup) {
-        setTimeout(() => {
-          handleClose();
-        }, 1500);
+      if (!openWhatsApp) {
+        setTimeout(handleClose, 1500);
       }
     } catch (e: any) {
-      whatsappPopup?.close();
       console.error('Error submitting order to CRM:', e);
       setErrorMessage(e.message || 'Network error occurred while submitting order.');
     } finally {
@@ -664,14 +638,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
     directOrderSubmitLockRef.current = true;
     setErrorMessage(null);
     setSuccessMessage(null);
-    setWhatsappFallbackUrl(null);
     if (!validateInputs()) {
       directOrderSubmitLockRef.current = false;
       return;
     }
 
-    // Reserve the WhatsApp tab from this trusted tap before waiting on the order API.
-    const whatsappPopup = sendDirectWhatsapp ? window.open('about:blank', '_blank') : null;
     setLoading(true);
     setSubmittingAction('factory');
 
@@ -764,7 +735,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
-        whatsappPopup?.close();
         setErrorMessage(data.error || 'Failed to place direct factory order.');
         setLoading(false);
         setSubmittingAction(null);
@@ -780,7 +750,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
       setSuccessMessage(`Direct Factory Order #${data.order?.id || 'Created'} successfully placed directly to Factory Head Dashboard!`);
 
       let whatsappUrl: string | null = null;
-      let whatsappOpened = false;
       if (sendDirectWhatsapp) {
         const digits = targetMobile.replace(/\D/g, '');
         const whatsappNumber = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
@@ -793,20 +762,12 @@ export const CustomOrderFloatingModal: React.FC = () => {
           shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
         ].filter(Boolean).join('\n');
         whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
-        whatsappOpened = launchWhatsAppUrl(whatsappUrl, whatsappPopup);
-        if (!whatsappOpened) setWhatsappFallbackUrl(whatsappUrl);
+        void shareWhatsAppUrl(whatsappUrl, 'Share factory order').then(shared => { if (shared) setTimeout(handleClose, 700); });
       } else {
-        whatsappPopup?.close();
       }
 
-      // Keep the order result open only if WhatsApp could not be launched.
-      if (!whatsappUrl || whatsappOpened) {
-        setTimeout(() => {
-          handleClose();
-        }, 1500);
-      }
+      if (!whatsappUrl) setTimeout(handleClose, 1500);
     } catch (e: any) {
-      whatsappPopup?.close();
       console.error('Error placing direct factory order:', e);
       setErrorMessage(e.message || 'Network error occurred while placing direct factory order.');
     } finally {
@@ -943,12 +904,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl flex items-center gap-2.5 text-xs font-bold animate-in fade-in">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>{successMessage}</span>
-                  {whatsappFallbackUrl && (
-                    <a href={whatsappFallbackUrl} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-black text-white">
-                      <WhatsAppBrandIcon className="h-3.5 w-3.5" />
-                      Open WhatsApp
-                    </a>
-                  )}
+                  
                 </div>
               )}
 
