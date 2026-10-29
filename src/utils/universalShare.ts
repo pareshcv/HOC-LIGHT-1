@@ -98,7 +98,7 @@ export function shareWhatsAppUrl(rawUrl: string, fallbackTitle = 'Share via apps
     const text = parsed.searchParams.get('text') || parsed.searchParams.get('body') || '';
     const phone = parsed.searchParams.get('phone') || parsed.pathname.split('/').filter(Boolean).pop() || '';
     if (text) return shareContent({ title: fallbackTitle, text });
-    if (phone && /^\\d+$/.test(phone)) {
+    if (phone && /^\d+$/.test(phone)) {
       return shareContent({ title: fallbackTitle, url: `https://wa.me/${phone}` });
     }
     return shareContent({ title: fallbackTitle, url: parsed.href });
