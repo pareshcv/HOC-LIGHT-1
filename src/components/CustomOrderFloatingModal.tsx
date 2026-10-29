@@ -217,6 +217,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [submittingAction, setSubmittingAction] = useState<'crm' | 'factory' | 'cart' | null>(null);
   const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [whatsappShareUrl, setWhatsappShareUrl] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useBodyScrollLock(isOpen || showSlaPriorityPopup);
@@ -411,6 +412,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
     setIsSelectingCustomer(false);
     setShowSlaPriorityPopup(false);
     setSuccessMessage(null);
+    setWhatsappShareUrl(null);
     setErrorMessage(null);
     setSubmittingAction(null);
   };
@@ -486,6 +488,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
     crmSubmitLockRef.current = true;
     setErrorMessage(null);
     setSuccessMessage(null);
+    setWhatsappShareUrl(null);
     if (!validateInputs()) {
       crmSubmitLockRef.current = false;
       return;
@@ -615,8 +618,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
         resolvedWhatsAppUrl = typeof data.whatsappUrl === 'string' && data.whatsappUrl.trim()
           ? data.whatsappUrl
           : `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(fallbackMessage)}`;
-        void shareWhatsAppUrl(resolvedWhatsAppUrl, 'Share inquiry').then(shared => { if (shared) setTimeout(handleClose, 700); });
-      } else {
+        setWhatsappShareUrl(resolvedWhatsAppUrl);
       }
 
       if (!openWhatsApp) {
@@ -638,6 +640,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
     directOrderSubmitLockRef.current = true;
     setErrorMessage(null);
     setSuccessMessage(null);
+    setWhatsappShareUrl(null);
     if (!validateInputs()) {
       directOrderSubmitLockRef.current = false;
       return;
@@ -762,8 +765,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
           shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
         ].filter(Boolean).join('\n');
         whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
-        void shareWhatsAppUrl(whatsappUrl, 'Share factory order').then(shared => { if (shared) setTimeout(handleClose, 700); });
-      } else {
+        setWhatsappShareUrl(whatsappUrl);
       }
 
       if (!whatsappUrl) setTimeout(handleClose, 1500);
@@ -904,7 +906,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
                 <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl flex items-center gap-2.5 text-xs font-bold animate-in fade-in">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>{successMessage}</span>
-                  
+                  {whatsappShareUrl && (
+                    <button type="button" onClick={() => { void shareWhatsAppUrl(whatsappShareUrl, 'Share order or inquiry').then(shared => { if (shared) handleClose(); }); }} className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-black text-white">
+                      <WhatsAppBrandIcon className="h-3.5 w-3.5" /> Share
+                    </button>
+                  )}
                 </div>
               )}
 
