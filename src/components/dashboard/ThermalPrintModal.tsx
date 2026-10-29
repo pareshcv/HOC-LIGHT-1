@@ -27,6 +27,12 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
   const [printing, setPrinting] = useState(false);
   const printPortalRef = useRef<HTMLDivElement>(null);
 
+  // A source can contain repeated copies of the same order after refresh/merge.
+  // Print each persisted order once per dialog session.
+  const printableOrders = orders.filter((order, index, allOrders) =>
+    allOrders.findIndex(candidate => String(candidate.id) === String(order.id)) === index
+  );
+
   useEffect(() => {
     const releasePrintLock = () => releasePrintLockRef.current();
     const handleVisibilityChange = () => {
@@ -46,7 +52,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
   }, []);
 
   // Check if any order has rejected items
-  const hasRejectedItems = orders.some(o => 
+  const hasRejectedItems = printableOrders.some(o => 
     (o.items || []).some(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected))
   );
 
@@ -130,13 +136,13 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
     try {
       setDownloading(true);
       setErrorMsg('');
-      const pdfBytes = await generateThermalPackingSlipPdf(orders, { 
+      const pdfBytes = await generateThermalPackingSlipPdf(printableOrders, { 
         overrideRoute, 
         excludeRejected 
       });
-      const filename = orders.length === 1
-        ? `ThermalSlip_${orders[0].masterOrderId || orders[0].id}.pdf`
-        : `Batch_ThermalSlips_${orders.length}_Orders.pdf`;
+      const filename = printableOrders.length === 1
+        ? `ThermalSlip_${printableOrders[0].masterOrderId || printableOrders[0].id}.pdf`
+        : `Batch_ThermalSlips_${printableOrders.length}_Orders.pdf`;
       downloadPdfBlob(pdfBytes, filename);
       setDownloadSuccess(true);
       setTimeout(() => setDownloadSuccess(false), 3000);
@@ -158,6 +164,9 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             margin: 0mm;
           }
           html, body {
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
             margin: 0 !important;
             padding: 0 !important;
             background: #ffffff !important;
@@ -176,8 +185,13 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             display: block !important;
             position: absolute !important;
             top: 0 !important;
+            right: auto !important;
+            bottom: auto !important;
             left: 0 !important;
             width: 80mm !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
             background: #ffffff !important;
             padding: 0 !important;
             margin: 0 !important;
@@ -211,8 +225,8 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             display: none !important;
           }
           .thermal-packing-slip {
-            width: 75mm !important;
-            max-width: 75mm !important;
+            width: 74mm !important;
+            max-width: 74mm !important;
             margin: 0 !important;
             padding: 4mm 0.5mm !important;
             box-sizing: border-box !important;
@@ -270,9 +284,9 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
                   Packing Slip Print Preview
                 </h3>
                 <p className="text-[11px] text-slate-400">
-                  {orders.length === 1
-                    ? `Order #${orders[0].masterOrderId || orders[0].id} • Ready to print packing slip`
-                    : `Batch Print: ${orders.length} Orders Selected`}
+                  {printableOrders.length === 1
+                    ? `Order #${printableOrders[0].masterOrderId || printableOrders[0].id} • Ready to print packing slip`
+                    : `Batch Print: ${printableOrders.length} Orders Selected`}
                 </p>
               </div>
             </div>
@@ -289,7 +303,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             <div className="flex items-center gap-3 text-xs font-semibold text-slate-700">
               <div className="flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>Packing Slip (80mm paper • 75mm slip • flush left on 80mm paper)</span>
+                <span>Packing Slip (80mm paper • 74mm slip • flush left on 80mm paper)</span>
               </div>
 
               {/* Rejected Items Display Option */}
@@ -375,12 +389,12 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
 
           {/* Slip Content Viewport */}
           <div className="thermal-slip-list p-3 sm:p-5 overflow-y-auto min-h-0 flex-1 bg-slate-200/70 flex flex-col items-center gap-4">
-            {orders.map((ord, idx) => (
+            {printableOrders.map((ord, idx) => (
               <ThermalPackingSlip
                 key={ord.id || idx}
                 order={ord}
                 overrideRoute={overrideRoute}
-                isBatch={orders.length > 1}
+                isBatch={printableOrders.length > 1}
                 excludeRejected={excludeRejected}
               />
             ))}

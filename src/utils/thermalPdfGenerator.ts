@@ -119,7 +119,7 @@ async function captureSlipCanvas(slipEl: HTMLElement): Promise<HTMLCanvasElement
 }
 
 /**
- * Generates an 80mm paper PDF with the 75mm packing slip aligned to the left edge,
+ * Generates an 80mm paper PDF with the 74mm packing slip aligned to the left edge,
  * matching the on-screen preview using high-resolution rasterization (300 DPI).
  */
 export async function generateThermalPackingSlipPdf(
@@ -128,7 +128,7 @@ export async function generateThermalPackingSlipPdf(
 ): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const PAGE_WIDTH = 226.8; // 80mm paper width in PDF points (72 points / inch)
-  const SLIP_WIDTH = 212.6; // 75mm slip width, left aligned with no extra margin
+  const SLIP_WIDTH = 209.8; // 74mm slip width, left aligned with no extra margin
 
   for (const order of orders) {
     // 1. Check if the slip is already rendered and visible in DOM (e.g. inside ThermalPrintModal)
