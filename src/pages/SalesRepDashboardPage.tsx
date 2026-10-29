@@ -91,7 +91,8 @@ import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
-import { buildFactoryOrderWhatsAppLaunchUrl, buildFactoryOrderWhatsAppMessage } from '../utils/factoryOrderWhatsApp';
+import { buildFactoryOrderWhatsAppMessage } from '../utils/factoryOrderWhatsApp';
+import { shareContent } from '../utils/universalShare';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { SalesHeadTeamOverview } from './SalesHeadTeamOverview';
@@ -745,32 +746,24 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   const handleCopyPiPhotoAndOpenWhatsApp = async (inq: EnquiryRecord, photoUrl: string) => {
-    const rawMobile = inq.customerMobile || inq.customerPhone || '';
-    const cleanDigits = rawMobile.replace(/[^0-9]/g, '').slice(-10);
-    const waUrl = cleanDigits ? `https://wa.me/91${cleanDigits}` : `https://wa.me/`;
-
     try {
-      const res = await fetch(photoUrl);
-      const blob = await res.blob();
-      
-      if (navigator.clipboard && window.ClipboardItem) {
-        const itemType = blob.type.includes('png') ? 'image/png' : (blob.type.includes('jpeg') || blob.type.includes('jpg') ? 'image/jpeg' : blob.type);
-        await navigator.clipboard.write([
-          new ClipboardItem({ [itemType]: blob })
-        ]);
-        setCopyToast('✓ PI Photo copied to clipboard! Opening WhatsApp (Paste with Ctrl+V / Long-press)...');
-      } else {
-        setCopyToast('Opening WhatsApp to send PI...');
-      }
-    } catch (err) {
-      console.warn('Clipboard write prevented or unsupported, opening WhatsApp:', err);
-      setCopyToast('Opening WhatsApp...');
+      const response = await fetch(photoUrl);
+      if (!response.ok) throw new Error('Could not load the PI image.');
+      const blob = await response.blob();
+      const extension = blob.type.includes('png') ? 'png' : 'jpg';
+      const file = new File([blob], `PI-${inq.id || 'inquiry'}.${extension}`, { type: blob.type || 'image/jpeg' });
+      const inquiryNumber = inq.id || inq.referenceId || 'Inquiry';
+      const shared = await shareContent({
+        title: `PI photo for ${inquiryNumber}`,
+        text: `PI photo for inquiry #${inquiryNumber}${inq.customerShopName ? ` • ${inq.customerShopName}` : ''}`,
+        files: [file]
+      });
+      setCopyToast(shared ? 'PI photo shared through the app chooser.' : 'Choose Share to send the PI photo.');
+    } catch (error) {
+      console.warn('Could not share PI photo:', error);
+      setCopyToast('Could not prepare the PI photo for sharing.');
     }
-
-    setTimeout(() => {
-      window.open(waUrl, '_blank', 'noopener,noreferrer');
-      setTimeout(() => setCopyToast(''), 4500);
-    }, 600);
+    window.setTimeout(() => setCopyToast(''), 4500);
   };
 
   // PI Rejection Modal State
@@ -1294,8 +1287,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const handleOpenFactoryOrderWhatsApp = (order: OrderRecord) => {
     const message = buildFactoryOrderWhatsAppMessage(order);
-    const launchUrl = buildFactoryOrderWhatsAppLaunchUrl(message);
-    window.open(launchUrl, '_blank', 'noopener,noreferrer');
+    void shareContent({ title: `Factory order #${order.id}`, text: message });
   };
 
   const handleShareApprovedPiWhatsApp = async (order: OrderRecord) => {
@@ -1308,7 +1300,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         const cleanMobile = (data.customerMobile || order.customerMobile || '').replace(/[^0-9]/g, '');
         const targetNumber = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
         const waUrl = `https://wa.me/${targetNumber}?text=${encodeURIComponent(message)}`;
-        window.open(waUrl, '_blank');
+        void shareContent({ title: `Approved PI for order #${order.id}`, text: message });
       } else {
         alert(data.error || 'No approved PI available to share.');
       }
