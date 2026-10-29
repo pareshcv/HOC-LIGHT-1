@@ -715,6 +715,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                 <div className="space-y-4">
                   {orders.map((ord, orderIndex) => {
                     const approvedPi = ord.customerVisiblePi;
+                    const isCancelledOrRejected = classifyFactoryOrderTab(ord) === 'cancelled_rejected' ||
+                      String(ord.factoryStage || '').trim().toLowerCase() === 'rejected';
                     const pendingCancelReq = ord.modificationRequests?.find(r => r.requestType === 'CANCELLATION' && r.status === 'PENDING') || (ord.cancellationStatus === 'PENDING');
                     const biltyPhoto = ord.factoryPhotos?.find(p => p.stage === 'BILTY');
 
@@ -809,8 +811,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                           {(() => {
                             const stage = ord.factoryStage || 'new_order';
                             const status = String(ord.orderStatus || 'pending').toUpperCase();
-                            const isCancelledOrRejected = classifyFactoryOrderTab(ord) === 'cancelled_rejected' ||
-                              String(stage).trim().toLowerCase() === 'rejected';
                             const isOrderComplete = status === 'COMPLETED' || String(stage).toUpperCase() === 'COMPLETED' ||
                               String(ord.deliveryStatus || '').toUpperCase() === 'DELIVERED';
                             let activeStep = 0; // 0: Placed
