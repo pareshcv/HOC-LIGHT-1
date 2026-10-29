@@ -9273,6 +9273,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!party) return res.status(404).json({ error: 'Active job-work party not found.' });
     const mobile = normalizeMobileDigits(party.memberId || party.phone);
     if (mobile.length !== 10) return res.status(409).json({ error: 'Add a valid 10-digit mobile number before creating a party login.' });
+    const mobileUsedElsewhere =
+      (db.members || []).some(member => member.status !== 'inactive' && normalizeMobileDigits(member.mobile) === mobile) ||
+      (db.salesReps || []).some(rep => rep.status !== 'inactive' && normalizeMobileDigits(rep.mobile) === mobile) ||
+      (db.customers || []).some(customer => customer.status !== 'inactive' && normalizeMobileDigits(customer.mobile) === mobile) ||
+      (((db as any).mountingPcbParties || []) as any[]).some(record => record.id !== party.id && record.active !== false && normalizeMobileDigits(record.phone || record.mobile) === mobile);
+    if (mobileUsedElsewhere) return res.status(409).json({ error: 'This mobile number is already used by another login account.' });
     const credentialPassword = crypto.randomBytes(10).toString('base64url');
     party.phone = mobile; party.memberId = mobile; party.passwordHash = hashPassword(credentialPassword);
     delete party.encryptedPassword; delete party.plainPassword;
