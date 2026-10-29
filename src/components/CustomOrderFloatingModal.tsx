@@ -627,13 +627,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
         const rawTarget = isCustomerLoggedIn
           ? (data.assignedRep?.whatsappNumber || data.assignedRep?.mobile || '')
           : (payload.customerMobile || '');
-        const digits = String(rawTarget).replace(/\\D/g, '');
+        const digits = String(rawTarget).replace(/\D/g, '');
         const whatsappNumber = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
         const fallbackMessage = [
           `Inquiry #${enquiryId} from ${payload.customerShopName || payload.customerName || 'customer'}.`,
           compiledLines,
           shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
-        ].filter(Boolean).join('\\n');
+        ].filter(Boolean).join('\n');
         resolvedWhatsAppUrl = typeof data.whatsappUrl === 'string' && data.whatsappUrl.trim()
           ? data.whatsappUrl
           : `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(fallbackMessage)}`;
@@ -782,7 +782,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       let whatsappUrl: string | null = null;
       let whatsappOpened = false;
       if (sendDirectWhatsapp) {
-        const digits = targetMobile.replace(/\\D/g, '');
+        const digits = targetMobile.replace(/\D/g, '');
         const whatsappNumber = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
         const orderId = data.order?.id || 'Created';
         const message = [
@@ -791,7 +791,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
           `Contact: ${targetName}`,
           ...orderItems.map(item => `${item.supplyType}: ${item.productName} — ${item.quantity} ${item.unit}${item.quotedPrice ? ` — ₹${item.quotedPrice}` : ''}`),
           shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
-        ].filter(Boolean).join('\\n');
+        ].filter(Boolean).join('\n');
         whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
         whatsappOpened = launchWhatsAppUrl(whatsappUrl, whatsappPopup);
         if (!whatsappOpened) setWhatsappFallbackUrl(whatsappUrl);
