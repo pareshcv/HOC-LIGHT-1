@@ -41,7 +41,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
 
   const balances = useMemo(() => data ? summarizeMountingPcbJobWork(data.items, [data.party], data.transactions).filter(row => row.pending > 0) : [], [data]);
   const itemNames = useMemo(() => new Map((data?.items || []).map(item => [item.id, item.name])), [data]);
-  const finishNames = useMemo(() => new Map((data?.items || []).flatMap(item => (item.finishedItems || []).map(finish => [finish.id, finish.name] as const)), [data]);
+  const finishNames = useMemo(() => new Map((data?.items || []).flatMap(item => (item.finishedItems || []).map(finish => [finish.id, finish.name] as const))), [data]);
   const totals = useMemo(() => (data?.transactions || []).reduce((sum, tx) => {
     if (tx.type === 'BARE_ISSUE') sum.outward += Number(tx.quantity) || 0;
     else sum.inward += Number(tx.quantity) || 0;
