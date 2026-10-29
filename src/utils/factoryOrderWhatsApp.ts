@@ -44,3 +44,15 @@ export function buildFactoryOrderWhatsAppUrl(order: FactoryOrderWhatsAppDetails,
 
   return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 }
+
+/** Builds a platform link that hands order details to WhatsApp or WhatsApp Business. */
+export function buildFactoryOrderWhatsAppLaunchUrl(message: string, userAgent: string): string {
+  const encodedMessage = encodeURIComponent(message);
+
+  if (/Android/i.test(userAgent)) {
+    const appStoreFallback = encodeURIComponent('https://play.google.com/store/search?q=WhatsApp&c=apps');
+    return `intent://send?text=${encodedMessage}#Intent;scheme=whatsapp;action=android.intent.action.VIEW;S.browser_fallback_url=${appStoreFallback};end`;
+  }
+
+  return `whatsapp://send?text=${encodedMessage}`;
+}

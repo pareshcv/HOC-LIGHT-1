@@ -91,7 +91,7 @@ import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
-import { buildFactoryOrderWhatsAppMessage } from '../utils/factoryOrderWhatsApp';
+import { buildFactoryOrderWhatsAppLaunchUrl, buildFactoryOrderWhatsAppMessage } from '../utils/factoryOrderWhatsApp';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { SalesHeadTeamOverview } from './SalesHeadTeamOverview';
@@ -1292,29 +1292,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
 
-  const handleOpenFactoryOrderWhatsApp = async (order: OrderRecord) => {
+  const handleOpenFactoryOrderWhatsApp = (order: OrderRecord) => {
     const message = buildFactoryOrderWhatsAppMessage(order);
-    const showShareToast = (text: string) => {
-      setCopyToast(text);
-      window.setTimeout(() => setCopyToast(''), 3000);
-    };
-
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title: `Order ${order.id}`, text: message });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
-      }
-    }
-
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('Clipboard is unavailable');
-      await navigator.clipboard.writeText(message);
-      showShareToast('Order details copied. Open WhatsApp or another app to share.');
-    } catch {
-      showShareToast('Device sharing is unavailable in this browser.');
-    }
+    const launchUrl = buildFactoryOrderWhatsAppLaunchUrl(message, navigator.userAgent);
+    window.location.assign(launchUrl);
   };
 
   const handleShareApprovedPiWhatsApp = async (order: OrderRecord) => {
