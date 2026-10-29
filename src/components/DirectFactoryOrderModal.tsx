@@ -21,7 +21,8 @@ import {
   Sliders, 
   Check, 
   Search,
-  Building
+  Building,
+  MessageCircle
 } from 'lucide-react';
 
 import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
