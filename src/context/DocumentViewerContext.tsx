@@ -542,20 +542,21 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     const customer = currentDocument.customerName ? `\n👤 Party: *${currentDocument.customerName}*` : '';
     const noteText = customNote.trim() ? `\n\n📝 Note: _${customNote.trim()}_` : '';
     
-    const text = '';
+    const text = [docTitle, orderInfo, customer, noteText].filter(Boolean).join('');
 
     let cleanPhone = targetPhone.replace(/\D/g, '');
     if (cleanPhone.length === 10) {
       cleanPhone = `91${cleanPhone}`;
     }
 
-    if (cleanPhone) {
-      window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${text}`, '_blank');
-    } else {
-      window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
-    }
+    void shareContent({
+      title: `Share ${docTitle}`,
+      text: [text, cleanPhone ? `WhatsApp number: +${cleanPhone}` : ''].filter(Boolean).join('\\n'),
+      files: await getPhotocopyFile().then(file => file ? [file] : undefined),
+      url: activeUrl
+    });
 
-    setCopyFeedback('Opened in WhatsApp!');
+    setCopyFeedback('Share menu opened. Choose an app to continue.');
     setTimeout(() => setCopyFeedback(null), 3000);
   };
 
