@@ -533,7 +533,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   };
 
   // Destination Action 1: Send directly via WhatsApp to specific destination / party
-  const handleSendDestinationWhatsApp = () => {
+  const handleSendDestinationWhatsApp = async () => {
     if (!currentDocument) return;
     const docTitle = currentDocument.title || 'Photo / Document Photocopy';
     const orderInfo = currentDocument.orderNumber || currentDocument.orderId 
@@ -544,16 +544,12 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     
     const text = [docTitle, orderInfo, customer, noteText].filter(Boolean).join('');
 
-    let cleanPhone = targetPhone.replace(/\D/g, '');
-    if (cleanPhone.length === 10) {
-      cleanPhone = `91${cleanPhone}`;
-    }
-
-    void shareContent({
+    const file = await getPhotocopyFile();
+    await shareContent({
       title: `Share ${docTitle}`,
-      text: [text, cleanPhone ? `WhatsApp number: +${cleanPhone}` : ''].filter(Boolean).join('\\n'),
-      files: await getPhotocopyFile().then(file => file ? [file] : undefined),
-      url: activeUrl
+      text,
+      files: file ? [file] : undefined,
+      url: file ? undefined : activeUrl
     });
 
     setCopyFeedback('Share menu opened. Choose an app to continue.');
