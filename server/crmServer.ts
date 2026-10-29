@@ -2001,8 +2001,8 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     order.orderEntryAt = new Date().toISOString();
     const id = order.masterOrderId || order.id;
     const partyName = getOrderPartyDisplayName(order);
-    const msg = `Order #${id} · ${partyName}`;
-    appendOrderAudit(order, 'ORDER_ENTRY_CONTEXT', 'Order Entry Source Recorded', msg, 'System', 'MAIN_ADMIN',
+    const auditMessage = `Order #${id} entered via ${source.replace(/_/g, ' ')}; PI ${order.piRequired ? 'required' : 'not required'}; Customer ${order.customerShopName || order.customerName}; Assigned Rep ${order.salesRepName || 'unassigned'}. Existing factory routing policy remains unchanged.`;
+    appendOrderAudit(order, 'ORDER_ENTRY_CONTEXT', 'Order Entry Source Recorded', auditMessage, 'System', 'MAIN_ADMIN',
       { entrySource: source, piRequired: Boolean(order.piRequired), factoryStage: order.factoryStage });
     // The original WON path already notifies its owner, Admin and Factory.
     // Avoid a second notice for the same logical WON decision.
@@ -2013,7 +2013,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       recipients.set(String(member.id), 'SALES_HEAD');
     }
     for (const [userId, role] of recipients) {
-      addUserNotification(db, userId, role, '📦 New Order Received!', msg,
+      addUserNotification(db, userId, role, '📦 New Order Received!', `Order #${id} · ${partyName}`,
         { type: 'order', masterOrderId: id, customerShopName: order.customerShopName, customerName: order.customerName });
     }
   };
