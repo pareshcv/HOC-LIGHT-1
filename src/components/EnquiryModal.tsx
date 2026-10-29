@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { X, MessageSquare, Send, CheckCircle2, Phone, Mail, Building, MapPin, Hash, FileText, Box } from 'lucide-react';
@@ -164,7 +165,7 @@ export const EnquiryModal: React.FC = () => {
     setSubmitted(true);
 
     // Open WhatsApp in new tab
-    window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+    void shareWhatsAppUrl(whatsappUrl, 'Share inquiry');
     setTimeout(() => {
       closeEnquiryModal();
       setSubmitted(false);
