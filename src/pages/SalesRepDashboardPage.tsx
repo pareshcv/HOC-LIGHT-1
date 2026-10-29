@@ -2276,7 +2276,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       '',
                       `Regarding your inquiry #ENQ-${inq.id}:`,
                       inquiryDetails,
-                      inquiryNotes && !inquiryNotes.includes(inquiryDetails) ? `Customer notes: ${inquiryNotes}` : '',
+                      inquiryNotes && (!inquiryDetails || !inquiryNotes.includes(inquiryDetails)) ? `Customer notes: ${inquiryNotes}` : '',
                       inq.shareInstructions ? `Instructions: ${inq.shareInstructions}` : ''
                     ].filter(Boolean).join('\n');
                     const currentStatus = (inq.status || 'pending') as EnquiryStatus;
