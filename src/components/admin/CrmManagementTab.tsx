@@ -1818,6 +1818,7 @@ export const CrmManagementTab: React.FC = () => {
                 )}
               </tbody>
             </table>
+          </div>
         </div>
       )}
 
