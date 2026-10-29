@@ -34,6 +34,7 @@ import { AuthPortal } from './components/auth/AuthPortal';
 import { CustomerDashboardPage } from './pages/CustomerDashboardPage';
 import { SalesRepDashboardPage } from './pages/SalesRepDashboardPage';
 import { AccountingDashboardPage } from './pages/AccountingDashboardPage';
+import { MountingPcbPartyDashboardPage } from './pages/MountingPcbPartyDashboardPage';
 import { FactoryManagerDashboardPage } from './pages/FactoryManagerDashboardPage';
 import { StoreKeeperDashboardPage } from './pages/StoreKeeperDashboardPage';
 import { ProductionManagerDashboardPage } from './pages/ProductionManagerDashboardPage';
@@ -71,6 +72,7 @@ function getInitialViewFromHash(): string {
     if (dashboard === 'store-keeper') return 'store-keeper';
     if (dashboard === 'production-manager') return 'production-manager';
     if (dashboard === 'accounting-dashboard') return 'accounting-dashboard';
+    if (dashboard === 'mounting-pcb-party-dashboard') return 'mounting-pcb-party-dashboard';
     if (dashboard === 'admin') return 'admin-panel';
   }
   if (hash.startsWith('order-detail/')) return 'order-detail';
@@ -99,6 +101,7 @@ function getInitialViewFromHash(): string {
     'store-keeper': 'store-keeper',
     'production-manager': 'production-manager',
     'accounting-dashboard': 'accounting-dashboard',
+    'mounting-pcb-party-dashboard': 'mounting-pcb-party-dashboard',
     accounting: 'accounting-dashboard',
     'order-search': 'order-search',
     'search-orders': 'order-search',
@@ -112,7 +115,7 @@ const ORDER_DETAIL_RETURN_STORAGE_KEY = 'hoc_order_detail_return_scroll_v1';
 const LIVE_SITE_ROUTE_VIEWS = new Set(['home', 'products', 'categories', 'about', 'contact', 'privacy', 'terms', 'product-detail']);
 const DASHBOARD_ROUTE_VIEWS = new Set([
   'admin-panel', 'customer-dashboard', 'sales-head-dashboard', 'rep-dashboard',
-  'accounting-dashboard', 'factory-manager', 'store-keeper', 'production-manager', 'factory-dashboard'
+  'accounting-dashboard', 'mounting-pcb-party-dashboard', 'factory-manager', 'store-keeper', 'production-manager', 'factory-dashboard'
 ]);
 
 function readSavedLiveSiteRoute(): { view: string; slug?: string; scrollY: number } | null {
@@ -413,6 +416,11 @@ function CatalogueAppContent() {
         setCurrentView('accounting-dashboard');
         window.location.hash = 'accounting-dashboard';
       }
+    } else if (memberRole === 'PCB_JOB_WORK_PARTY') {
+      if (!hash || hash === 'home' || hash === 'auth' || hash === 'login') {
+        setCurrentView('mounting-pcb-party-dashboard');
+        window.location.hash = 'mounting-pcb-party-dashboard';
+      }
     }
   }, [isMemberAuthenticated, memberUser, isRepAuthenticated, role, memberRole]);
 
@@ -512,6 +520,9 @@ function CatalogueAppContent() {
     } else if (currentView === 'accounting-dashboard') {
       document.title = `Accounting & Billing Hub | ${settings.companyName}`;
       return;
+    } else if (currentView === 'mounting-pcb-party-dashboard') {
+      document.title = `PCB Job-work Dashboard | ${settings.companyName}`;
+      return;
     } else if (currentView === 'auth') {
       document.title = `Sign In | ${settings.companyName}`;
       return;
@@ -550,6 +561,8 @@ function CatalogueAppContent() {
               navigateTo('sales-head-dashboard');
             } else if (roleFromAuth === 'sales_rep' || roleFromAuth === 'SALES_REPRESENTATIVE') {
               navigateTo('rep-dashboard');
+            } else if (roleFromAuth === 'PCB_JOB_WORK_PARTY') {
+              navigateTo('mounting-pcb-party-dashboard');
             } else if (roleFromAuth === 'ACCOUNTING') {
               navigateTo('accounting-dashboard');
             } else if (roleFromAuth === 'FACTORY_MANAGER') {
@@ -608,7 +621,9 @@ function CatalogueAppContent() {
       <AuthPortal
         onClose={() => navigateTo('home')}
         onAuthSuccess={(roleFromAuth) => {
-          if (roleFromAuth === 'ACCOUNTING') {
+          if (roleFromAuth === 'PCB_JOB_WORK_PARTY') {
+            navigateTo('mounting-pcb-party-dashboard');
+          } else if (roleFromAuth === 'ACCOUNTING') {
             navigateTo('accounting-dashboard');
           } else if (roleFromAuth === 'FACTORY_MANAGER') {
             navigateTo('factory-manager');
@@ -684,6 +699,14 @@ function CatalogueAppContent() {
       );
     }
     return <AccountingDashboardPage setCurrentView={navigateTo} />;
+  }
+
+  // PCB job-work party dashboard (isolated from all staff and accounting dashboards).
+  if (currentView === 'mounting-pcb-party-dashboard') {
+    if (!isMemberAuthenticated || memberRole !== 'PCB_JOB_WORK_PARTY') {
+      return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={() => navigateTo('mounting-pcb-party-dashboard')} />;
+    }
+    return <MountingPcbPartyDashboardPage setCurrentView={navigateTo} />;
   }
 
   // 6. Factory Manager Operational Dashboard View (Strictly Gated)
