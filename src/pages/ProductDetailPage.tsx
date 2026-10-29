@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCatalogue } from '../context/CatalogueContext';
 import { Product, ProductCompatibilityRule, ComprehensiveCompatibilityLogic } from '../types';
 import { 
@@ -665,7 +666,7 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
 
     if (sendWhatsapp) {
       const url = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
-      window.open(url, '_blank', 'noopener,noreferrer');
+      void shareWhatsAppUrl(url, 'Share product inquiry');
     }
 
     // Auto-reset configuration after submission

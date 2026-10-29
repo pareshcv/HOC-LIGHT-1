@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { shareWhatsAppUrl } from '../utils/universalShare';
 import { Customer, SalesRepresentative, OrderItem } from '../types';
 import { buildFactoryOrderWhatsAppUrl } from '../utils/factoryOrderWhatsApp';
 import { formatUniversalItemLine } from '../utils/universalOrderItemUtils';
@@ -20,7 +21,8 @@ import {
   Sliders, 
   Check, 
   Search,
-  Building
+  Building,
+  MessageCircle
 } from 'lucide-react';
 
 import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
@@ -272,9 +274,6 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
       }
     }
 
-    // Reserve the WhatsApp tab directly in this user gesture. Mobile browsers
-    // often block window.open after the order request has awaited the network.
-    const whatsappPopup = sendWhatsapp ? window.open('about:blank', '_blank') : null;
     setSubmitting(true);
 
     try {
@@ -323,7 +322,6 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
       setSubmitting(false);
 
       if (!res.ok || !data.success) {
-        whatsappPopup?.close();
         setErrorMessage(data.error || 'Failed to place direct factory order.');
       } else {
         setSuccessMessage(`Order #${data.order?.id || 'Created'} successfully placed!`);
@@ -337,26 +335,17 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
               items: payload.items
             }, finalMobile)
           : null;
-        if (whatsappUrl && whatsappPopup) {
-          whatsappPopup.opener = null;
-          whatsappPopup.location.replace(whatsappUrl);
-        } else if (whatsappUrl) {
-          setWhatsappFallbackUrl(whatsappUrl);
-        } else {
-          whatsappPopup?.close();
-        }
+        if (whatsappUrl) setWhatsappFallbackUrl(whatsappUrl);
         // Notify pipeline components
         window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
-        // Keep the order result and manual WhatsApp link visible if the
-        // browser blocked the pre-opened tab; otherwise close after success.
-        if (!whatsappUrl || whatsappPopup) {
+        // Keep the successful order visible until the user shares or closes it.
+        if (!whatsappUrl) {
           setTimeout(() => {
             onClose();
           }, 1500);
         }
       }
     } catch {
-      whatsappPopup?.close();
       setSubmitting(false);
       setErrorMessage('Network error while creating direct factory order.');
     }
@@ -409,14 +398,9 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span className="font-bold">{successMessage}</span>
               {whatsappFallbackUrl && (
-                <a
-                  href={whatsappFallbackUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ml-auto whitespace-nowrap font-black underline underline-offset-2"
-                >
-                  Open WhatsApp
-                </a>
+                <button type="button" onClick={() => { void shareWhatsAppUrl(whatsappFallbackUrl, 'Share factory order').then(shared => { if (shared) onClose(); }); }} className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-black text-white">
+                  <MessageCircle className="h-3.5 w-3.5" /> Share
+                </button>
               )}
             </div>
           )}

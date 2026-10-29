@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { Customer } from '../types';
 import { useCatalogue } from '../context/CatalogueContext';
@@ -86,7 +87,7 @@ export const ShareBrochureModal: React.FC<ShareBrochureModalProps> = ({ isOpen, 
     const clean = customPhone.replace(/[^0-9]/g, '').slice(-10);
     if (clean.length < 10) return;
     const url = generateWhatsAppUrl(clean, customName.trim() || undefined);
-    window.open(url, '_blank');
+    void shareWhatsAppUrl(url, 'Share brochure');
   };
 
   const filteredCustomers = customers.filter(c => 

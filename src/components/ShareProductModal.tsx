@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { shareWhatsAppUrl } from '../utils/universalShare';
 import { Product, Customer } from '../types';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
@@ -163,7 +164,7 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
     }
 
     if (sendViaWhatsApp) {
-      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+      void shareWhatsAppUrl(whatsappUrl, 'Share product inquiry');
     } else {
       alert('✓ Product inquiry created directly in CRM Sales Dashboard!');
     }
@@ -216,7 +217,7 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
     }
 
     if (sendViaWhatsApp) {
-      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+      void shareWhatsAppUrl(whatsappUrl, 'Share product inquiry');
     } else {
       alert('✓ Product inquiry created directly in CRM Sales Dashboard!');
     }
@@ -266,7 +267,7 @@ export const ShareProductModal: React.FC<ShareProductModalProps> = ({
     ].join('\n');
 
     const waUrl = `https://wa.me/91${cleanRepDigits}?text=${encodeURIComponent(inquiryMsg)}`;
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    void shareWhatsAppUrl(waUrl, 'Share inquiry with sales representative');
   };
 
   const handleCopyText = () => {

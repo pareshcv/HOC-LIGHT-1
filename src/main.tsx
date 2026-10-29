@@ -3,10 +3,12 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { installSecureFetchInterceptor } from './security/secureFetchInterceptor';
+import { installUniversalWhatsAppShareInterceptor } from './utils/universalShare';
 import './index.css';
 
 // Initialize Secure Fetch Interceptor (attaches auth tokens to API requests)
 installSecureFetchInterceptor();
+installUniversalWhatsAppShareInterceptor();
 
 // Patch Node.prototype.removeChild and insertBefore to prevent crashes caused by Google Translate or browser translation extensions.
 // When browser auto-translation wraps or replaces text nodes with <font> tags, React reconciliation

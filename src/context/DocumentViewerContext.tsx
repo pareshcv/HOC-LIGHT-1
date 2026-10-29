@@ -72,7 +72,6 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   const [showSendCopyModal, setShowSendCopyModal] = useState(false);
   const [isPreparingCopy, setIsPreparingCopy] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
-  const [targetPhone, setTargetPhone] = useState('');
   const [customNote, setCustomNote] = useState('');
 
   // Swipe offset for smooth real-time touch drag between photos
@@ -132,7 +131,6 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     setRotation(0);
     setDownloaded(false);
     setShowSendCopyModal(false);
-    setTargetPhone(payload.customerPhone || '');
     setCustomNote('');
     setCopyFeedback(null);
     resetView();
@@ -533,7 +531,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   };
 
   // Destination Action 1: Send directly via WhatsApp to specific destination / party
-  const handleSendDestinationWhatsApp = () => {
+  const handleSendDestinationWhatsApp = async () => {
     if (!currentDocument) return;
     const docTitle = currentDocument.title || 'Photo / Document Photocopy';
     const orderInfo = currentDocument.orderNumber || currentDocument.orderId 
@@ -542,20 +540,17 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     const customer = currentDocument.customerName ? `\n👤 Party: *${currentDocument.customerName}*` : '';
     const noteText = customNote.trim() ? `\n\n📝 Note: _${customNote.trim()}_` : '';
     
-    const text = '';
+    const text = [docTitle, orderInfo, customer, noteText].filter(Boolean).join('');
 
-    let cleanPhone = targetPhone.replace(/\D/g, '');
-    if (cleanPhone.length === 10) {
-      cleanPhone = `91${cleanPhone}`;
-    }
+    const file = await getPhotocopyFile();
+    const shared = await shareContent({
+      title: `Share ${docTitle}`,
+      text,
+      files: file ? [file] : undefined,
+      url: file ? undefined : activeUrl
+    });
 
-    if (cleanPhone) {
-      window.open(`https://api.whatsapp.com/send?phone=${cleanPhone}&text=${text}`, '_blank');
-    } else {
-      window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
-    }
-
-    setCopyFeedback('Opened in WhatsApp!');
+    setCopyFeedback(shared ? 'Share menu opened. Choose an app to continue.' : 'Choose an app in the share prompt to continue.');
     setTimeout(() => setCopyFeedback(null), 3000);
   };
 
@@ -1069,17 +1064,10 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
                     <div className="space-y-2">
                       <div className="flex gap-2">
-                        <input
-                          type="text"
-                          placeholder="Party WhatsApp Number (e.g. 9876543210)"
-                          value={targetPhone}
-                          onChange={(e) => setTargetPhone(e.target.value)}
-                          className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-                        />
                         <button
                           type="button"
                           onClick={handleSendDestinationWhatsApp}
-                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md transition-all active:scale-95 shrink-0"
+                          className="w-full justify-center px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md transition-all active:scale-95 shrink-0"
                         >
                           <Send className="w-3.5 h-3.5" />
                           <span>Send</span>
