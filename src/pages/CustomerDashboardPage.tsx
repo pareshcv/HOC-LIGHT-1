@@ -261,9 +261,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       alert(`Ordering is temporarily paused because your assigned sales representative (${assignedRep?.name || 'Representative'}) is currently inactive. Please contact administration.`);
       return;
     }
-    // Reserve the WhatsApp tab while the submit tap is still a trusted user
-    // gesture; mobile browsers may block opening it after the API response.
-    const whatsappPopup = sendWhatsapp ? window.open('about:blank', '_blank') : null;
     setOrderSubmitting(true);
 
     const product = products.find(p => p.id === selectedProductId) || products[0];
@@ -292,17 +289,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       setOrderSubmitting(false);
 
       if (res.ok) {
-        setOrderSuccess(data.whatsappUrl || null);
+        setOrderSuccess(sendWhatsapp ? data.whatsappUrl || null : null);
         fetchUserData();
-        if (sendWhatsapp && data.whatsappUrl && whatsappPopup) {
-          whatsappPopup.opener = null;
-          whatsappPopup.location.replace(data.whatsappUrl);
-        } else if (!data.whatsappUrl) {
-          whatsappPopup?.close();
-        }
+ else if (!data.whatsappUrl) {
+          }
       } else {
-        whatsappPopup?.close();
-        alert(data.error || 'Failed to submit order');
+          alert(data.error || 'Failed to submit order');
       }
     } catch (err) {
       whatsappPopup?.close();
@@ -1081,7 +1073,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                     <span>Order Request Successfully Submitted to {assignedRep?.name || currentUser.assignedSalesRepName}!</span>
                   </div>
                   <p className="text-xs text-emerald-700">
-                    A WhatsApp window has been launched with your complete order message. You can also re-open the WhatsApp conversation below:
+                    Your order is submitted. Open the share menu below to choose an app and share the order details.
                   </p>
                   <a
                     href={orderSuccess}
@@ -1090,7 +1082,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow"
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
-                    <span>Open WhatsApp Chat</span>
+                    <span>Share Order</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 </div>
