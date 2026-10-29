@@ -488,7 +488,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   };
 
   // 1. Submit Option A: Send to CRM Dashboard (New Inquiry)
-  const handleSubmitToCrm = async () => {
+  const handleSubmitToCrm = async (openWhatsApp = true) => {
     if (crmSubmitLockRef.current) return;
     crmSubmitLockRef.current = true;
     setErrorMessage(null);
@@ -604,21 +604,25 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       void rememberOrderSuggestions(validRows);
 
-      const enquiryId = data.enquiry?.id || data.id || 'Created';
-      const rawTarget = isCustomerLoggedIn
-        ? (data.assignedRep?.whatsappNumber || data.assignedRep?.mobile || '')
-        : (payload.customerMobile || '');
-      const digits = String(rawTarget).replace(/\D/g, '');
-      const whatsappNumber = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
-      const fallbackMessage = [
-        `Inquiry #${enquiryId} from ${payload.customerShopName || payload.customerName || 'customer'}.`,
-        compiledLines,
-        shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
-      ].filter(Boolean).join('\n');
-      const resolvedWhatsAppUrl = typeof data.whatsappUrl === 'string' && data.whatsappUrl.trim()
-        ? data.whatsappUrl
-        : `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(fallbackMessage)}`;
-      closeOrderFormAndOpenShare(resolvedWhatsAppUrl);
+      if (openWhatsApp) {
+        const enquiryId = data.enquiry?.id || data.id || 'Created';
+        const rawTarget = isCustomerLoggedIn
+          ? (data.assignedRep?.whatsappNumber || data.assignedRep?.mobile || '')
+          : (payload.customerMobile || '');
+        const digits = String(rawTarget).replace(/\D/g, '');
+        const whatsappNumber = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
+        const fallbackMessage = [
+          `Inquiry #${enquiryId} from ${payload.customerShopName || payload.customerName || 'customer'}.`,
+          compiledLines,
+          shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
+        ].filter(Boolean).join('\n');
+        const resolvedWhatsAppUrl = typeof data.whatsappUrl === 'string' && data.whatsappUrl.trim()
+          ? data.whatsappUrl
+          : `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(fallbackMessage)}`;
+        closeOrderFormAndOpenShare(resolvedWhatsAppUrl);
+      } else {
+        window.setTimeout(handleClose, 1500);
+      }
     } catch (e: any) {
       console.error('Error submitting order to CRM:', e);
       setErrorMessage(e.message || 'Network error occurred while submitting order.');
