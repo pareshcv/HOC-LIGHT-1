@@ -545,14 +545,14 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     const text = [docTitle, orderInfo, customer, noteText].filter(Boolean).join('');
 
     const file = await getPhotocopyFile();
-    await shareContent({
+    const shared = await shareContent({
       title: `Share ${docTitle}`,
       text,
       files: file ? [file] : undefined,
       url: file ? undefined : activeUrl
     });
 
-    setCopyFeedback('Share menu opened. Choose an app to continue.');
+    setCopyFeedback(shared ? 'Share menu opened. Choose an app to continue.' : 'Choose an app in the share prompt to continue.');
     setTimeout(() => setCopyFeedback(null), 3000);
   };
 
