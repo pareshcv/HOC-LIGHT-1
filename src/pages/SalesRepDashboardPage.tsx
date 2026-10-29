@@ -3394,20 +3394,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 >
                                   Order #{ord.id}
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleOpenFactoryOrderWhatsApp(ord);
-                                  }}
-                                  title="Share this order with the customer on WhatsApp"
-                                  aria-label={`Share order ${ord.id} on WhatsApp`}
-                                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors cursor-pointer"
-                                >
-                                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#25D366]">
-                                    <Phone className="h-3 w-3 text-white" />
-                                  </span>
-                                </button>
                                 {ord.masterOrderId && ord.masterOrderId !== ord.id && (
                                   <button
                                     type="button"
@@ -3448,7 +3434,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             })()}
                           </div>
 
-                          <div className="flex min-w-0 items-center gap-1.5 flex-nowrap overflow-x-auto">
+                          <div className="flex min-w-0 items-center gap-1.5 flex-nowrap">
+                            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
                             {!isOrderCancelled(ord) && (isPendingFactoryAcceptance(ord) || salesRepUser?.canEditOrders) ? (
                               <button
                                 type="button"
@@ -3490,6 +3477,19 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                             >
                               <FileText className="w-3.5 h-3.5" />
                               <span>Item Matrix</span>
+                            </button>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenFactoryOrderWhatsApp(ord);
+                              }}
+                              title="Share this order with the customer on WhatsApp"
+                              aria-label={`Share order ${ord.id} on WhatsApp`}
+                              className="inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-md border border-emerald-300 bg-[#25D366] text-white transition-colors hover:bg-[#20bd5a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                            >
+                              <Phone className="h-4 w-4" />
                             </button>
                           </div>
                         </div>
