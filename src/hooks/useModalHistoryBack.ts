@@ -23,11 +23,15 @@ export function useModalHistoryBack(isOpen: boolean, onBack: () => void): () => 
       ? currentState[MODAL_HISTORY_STACK_KEY] as string[]
       : [];
 
-    window.history.pushState(
-      { ...currentState, [MODAL_HISTORY_STACK_KEY]: [...stack, entryId] },
-      '',
-      window.location.href
-    );
+    // React Strict Mode may set up this effect twice during development.
+    // Reuse its existing entry instead of leaving duplicate Back steps.
+    if (!stack.includes(entryId)) {
+      window.history.pushState(
+        { ...currentState, [MODAL_HISTORY_STACK_KEY]: [...stack, entryId] },
+        '',
+        window.location.href
+      );
+    }
 
     const handlePopState = (event: PopStateEvent) => {
       const nextState = event.state as Record<string, unknown> | null;
