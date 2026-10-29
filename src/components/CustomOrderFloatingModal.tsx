@@ -205,8 +205,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const isAnyUserLoggedIn = isCustomerLoggedIn || isRepLoggedIn || isAdminLoggedIn || Boolean(isAuthenticated) || Boolean(isMemberAuthenticated);
 
   const [sendWhatsapp, setSendWhatsapp] = useState(false);
-  const [sendCrmWhatsapp, setSendCrmWhatsapp] = useState(false);
-  const [sendDirectWhatsapp, setSendDirectWhatsapp] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [isCartMode, setIsCartMode] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -218,9 +216,10 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [whatsappShareUrl, setWhatsappShareUrl] = useState<string | null>(null);
+  const [showWhatsAppSharePopup, setShowWhatsAppSharePopup] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  useBodyScrollLock(isOpen || showSlaPriorityPopup);
+  useBodyScrollLock(isOpen || showSlaPriorityPopup || showWhatsAppSharePopup);
 
   // Helper to determine exact permission for staff / rep
   const [repPermissions, setRepPermissions] = useState<{ canPlaceDirectFactoryOrder: boolean; canPlaceCustomOrder: boolean }>({
@@ -422,6 +421,14 @@ export const CustomOrderFloatingModal: React.FC = () => {
     resetForm();
   };
 
+  const closeOrderFormAndOpenShare = (url: string) => {
+    setIsOpen(false);
+    setShowSlaPriorityPopup(false);
+    resetForm();
+    setWhatsappShareUrl(url);
+    setShowWhatsAppSharePopup(true);
+  };
+
   const selectedCustomer = customerList.find(c => c.id === selectedCustomerId);
 
   const filteredCustomers = customerList.filter(c => 
@@ -483,7 +490,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   };
 
   // 1. Submit Option A: Send to CRM Dashboard (New Inquiry)
-  const handleSubmitToCrm = async (openWhatsApp = true) => {
+  const handleSubmitToCrm = async () => {
     if (crmSubmitLockRef.current) return;
     crmSubmitLockRef.current = true;
     setErrorMessage(null);
@@ -600,30 +607,21 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       void rememberOrderSuggestions(validRows);
 
-      setSuccessMessage('Order successfully sent to CRM Dashboard as New Inquiry!');
-
-      let resolvedWhatsAppUrl: string | null = null;
-      if (openWhatsApp) {
-        const enquiryId = data.enquiry?.id || data.id || 'Created';
-        const rawTarget = isCustomerLoggedIn
-          ? (data.assignedRep?.whatsappNumber || data.assignedRep?.mobile || '')
-          : (payload.customerMobile || '');
-        const digits = String(rawTarget).replace(/\D/g, '');
-        const whatsappNumber = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
-        const fallbackMessage = [
-          `Inquiry #${enquiryId} from ${payload.customerShopName || payload.customerName || 'customer'}.`,
-          compiledLines,
-          shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
-        ].filter(Boolean).join('\n');
-        resolvedWhatsAppUrl = typeof data.whatsappUrl === 'string' && data.whatsappUrl.trim()
-          ? data.whatsappUrl
-          : `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(fallbackMessage)}`;
-        setWhatsappShareUrl(resolvedWhatsAppUrl);
-      }
-
-      if (!openWhatsApp) {
-        setTimeout(handleClose, 1500);
-      }
+      const enquiryId = data.enquiry?.id || data.id || 'Created';
+      const rawTarget = isCustomerLoggedIn
+        ? (data.assignedRep?.whatsappNumber || data.assignedRep?.mobile || '')
+        : (payload.customerMobile || '');
+      const digits = String(rawTarget).replace(/\D/g, '');
+      const whatsappNumber = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
+      const fallbackMessage = [
+        `Inquiry #${enquiryId} from ${payload.customerShopName || payload.customerName || 'customer'}.`,
+        compiledLines,
+        shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
+      ].filter(Boolean).join('\n');
+      const resolvedWhatsAppUrl = typeof data.whatsappUrl === 'string' && data.whatsappUrl.trim()
+        ? data.whatsappUrl
+        : `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(fallbackMessage)}`;
+      closeOrderFormAndOpenShare(resolvedWhatsAppUrl);
     } catch (e: any) {
       console.error('Error submitting order to CRM:', e);
       setErrorMessage(e.message || 'Network error occurred while submitting order.');
@@ -750,25 +748,18 @@ export const CustomOrderFloatingModal: React.FC = () => {
         window.dispatchEvent(new CustomEvent('order-created', { detail: data.order }));
       }
 
-      setSuccessMessage(`Direct Factory Order #${data.order?.id || 'Created'} successfully placed directly to Factory Head Dashboard!`);
-
-      let whatsappUrl: string | null = null;
-      if (sendDirectWhatsapp) {
-        const digits = targetMobile.replace(/\D/g, '');
-        const whatsappNumber = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
-        const orderId = data.order?.id || 'Created';
-        const message = [
-          `Direct Factory Order #${orderId}`,
-          `Shop: ${targetShop}`,
-          `Contact: ${targetName}`,
-          ...orderItems.map(item => `${item.supplyType}: ${item.productName} — ${item.quantity} ${item.unit}${item.quotedPrice ? ` — ₹${item.quotedPrice}` : ''}`),
-          shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
-        ].filter(Boolean).join('\n');
-        whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
-        setWhatsappShareUrl(whatsappUrl);
-      }
-
-      if (!whatsappUrl) setTimeout(handleClose, 1500);
+      const digits = targetMobile.replace(/\D/g, '');
+      const whatsappNumber = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
+      const orderId = data.order?.id || 'Created';
+      const message = [
+        `Direct Factory Order #${orderId}`,
+        `Shop: ${targetShop}`,
+        `Contact: ${targetName}`,
+        ...orderItems.map(item => `${item.supplyType}: ${item.productName} — ${item.quantity} ${item.unit}${item.quotedPrice ? ` — ₹${item.quotedPrice}` : ''}`),
+        shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
+      ].filter(Boolean).join('\n');
+      const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
+      closeOrderFormAndOpenShare(whatsappUrl);
     } catch (e: any) {
       console.error('Error placing direct factory order:', e);
       setErrorMessage(e.message || 'Network error occurred while placing direct factory order.');
@@ -901,19 +892,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
             {/* Modal Body */}
             <div className="p-2.5 sm:p-4 overflow-y-auto overscroll-contain space-y-2.5 sm:space-y-3 flex-1">
               
-              {/* Success Notification */}
-              {successMessage && (
-                <div className="p-3 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-2xl flex items-center gap-2.5 text-xs font-bold animate-in fade-in">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>{successMessage}</span>
-                  {whatsappShareUrl && (
-                    <button type="button" onClick={() => { void shareWhatsAppUrl(whatsappShareUrl, 'Share order or inquiry').then(shared => { if (shared) handleClose(); }); }} className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-black text-white">
-                      <WhatsAppBrandIcon className="h-3.5 w-3.5" /> Share
-                    </button>
-                  )}
-                </div>
-              )}
-
               {/* Error Notification */}
               {errorMessage && (
                 <div className="p-3 bg-red-50 border border-red-300 text-red-900 rounded-2xl flex items-center gap-2.5 text-xs font-bold animate-in fade-in">
@@ -1413,46 +1391,34 @@ export const CustomOrderFloatingModal: React.FC = () => {
                     <div className={`grid ${canPlaceCustomOrder && canShowDirectFactoryOrder ? 'grid-cols-2' : 'grid-cols-1'} gap-1.5 sm:gap-3`}>
                       {/* Option 1: Send to CRM */}
                       {canPlaceCustomOrder && (
-                        <div className="min-w-0 min-h-12 sm:min-h-14 flex items-stretch rounded-2xl overflow-hidden shadow-md border border-slate-700 bg-slate-900">
-                          <label className="w-11 md:w-16 shrink-0 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
-                            <input type="checkbox" checked={sendCrmWhatsapp} onChange={(e) => setSendCrmWhatsapp(e.target.checked)} aria-label="Send WhatsApp notification with CRM inquiry" className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
-                            <WhatsAppBrandIcon className="w-4 h-4 md:w-5 md:h-5 text-emerald-700" />
-                          </label>
-                          <button
-                            type="button"
-                            disabled={loading || orderRows.every(r => !r.description.trim())}
-                            onClick={() => handleSubmitToCrm(sendCrmWhatsapp)}
-                            className="min-w-0 min-h-12 sm:min-h-14 flex-1 py-2.5 px-2 sm:px-3 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:to-slate-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
-                            title="Send to CRM"
-                          >
-                            <Send className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                            <span className="font-black text-xs !text-white whitespace-normal break-words leading-tight">Send to CRM</span>
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          disabled={loading || orderRows.every(r => !r.description.trim())}
+                          onClick={handleSubmitToCrm}
+                          className="min-w-0 min-h-12 sm:min-h-14 rounded-2xl overflow-hidden shadow-md border border-slate-700 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:to-slate-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
+                          title="Send to CRM"
+                        >
+                          <Send className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                          <span className="font-black text-xs !text-white whitespace-normal break-words leading-tight">Send to CRM</span>
+                        </button>
                       )}
 
                       {/* Option 2: Place Direct Order */}
                       {canShowDirectFactoryOrder && (
-                        <div className="min-w-0 min-h-12 sm:min-h-14 flex items-stretch rounded-2xl overflow-hidden shadow-lg shadow-blue-900/30 border border-blue-500/40 bg-blue-700">
-                          <label className="w-11 md:w-16 shrink-0 flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 bg-emerald-50 cursor-pointer" title="Send WhatsApp notification">
-                            <input type="checkbox" checked={sendDirectWhatsapp} onChange={(e) => setSendDirectWhatsapp(e.target.checked)} aria-label="Send WhatsApp notification with direct factory order" className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer" />
-                            <WhatsAppBrandIcon className="w-4 h-4 md:w-5 md:h-5 text-emerald-700" />
-                          </label>
-                          <button
-                            type="button"
-                            disabled={loading || orderRows.every(r => !r.description.trim())}
-                            onClick={() => {
-                              if (validateInputs()) {
-                                setShowSlaPriorityPopup(true);
-                              }
-                            }}
-                            className="min-w-0 min-h-12 sm:min-h-14 flex-1 py-2.5 px-2 sm:px-3 bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-700 hover:from-blue-600 hover:to-indigo-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
-                            title="Place Direct Order"
-                          >
-                            <Factory className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
-                            <span className="font-black text-xs !text-white whitespace-normal break-words leading-tight">Place Direct Order</span>
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          disabled={loading || orderRows.every(r => !r.description.trim())}
+                          onClick={() => {
+                            if (validateInputs()) {
+                              setShowSlaPriorityPopup(true);
+                            }
+                          }}
+                          className="min-w-0 min-h-12 sm:min-h-14 rounded-2xl overflow-hidden shadow-lg shadow-blue-900/30 border border-blue-500/40 bg-gradient-to-r from-blue-700 via-indigo-600 to-blue-700 hover:from-blue-600 hover:to-indigo-500 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
+                          title="Place Direct Order"
+                        >
+                          <Factory className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                          <span className="font-black text-xs !text-white whitespace-normal break-words leading-tight">Place Direct Order</span>
+                        </button>
                       )}
                     </div>
                   </div>
