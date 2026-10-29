@@ -214,7 +214,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const crmSubmissionRef = useRef<{ fingerprint: string; key: string } | null>(null);
   const [submittingAction, setSubmittingAction] = useState<'crm' | 'factory' | 'cart' | null>(null);
   const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [whatsappShareUrl, setWhatsappShareUrl] = useState<string | null>(null);
   const [showWhatsAppSharePopup, setShowWhatsAppSharePopup] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -410,7 +409,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
     setCustomerSearchQuery('');
     setIsSelectingCustomer(false);
     setShowSlaPriorityPopup(false);
-    setSuccessMessage(null);
     setWhatsappShareUrl(null);
     setErrorMessage(null);
     setSubmittingAction(null);
@@ -494,7 +492,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
     if (crmSubmitLockRef.current) return;
     crmSubmitLockRef.current = true;
     setErrorMessage(null);
-    setSuccessMessage(null);
     setWhatsappShareUrl(null);
     if (!validateInputs()) {
       crmSubmitLockRef.current = false;
@@ -637,7 +634,6 @@ export const CustomOrderFloatingModal: React.FC = () => {
     if (directOrderSubmitLockRef.current) return;
     directOrderSubmitLockRef.current = true;
     setErrorMessage(null);
-    setSuccessMessage(null);
     setWhatsappShareUrl(null);
     if (!validateInputs()) {
       directOrderSubmitLockRef.current = false;
