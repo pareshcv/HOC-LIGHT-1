@@ -17,7 +17,6 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { UniversalOrderSortOption, UNIVERSAL_SORT_OPTIONS, sortOrdersUniversally } from '../../utils/orderSortingUtils';
-import { formatOrderItemLine } from '../../utils/universalOrderItemUtils';
 import { OrderCardItemMatrix } from './OrderCardItemMatrix';
 
 export interface CompanyRunningOrdersTabProps {
