@@ -1144,7 +1144,8 @@ export type MemberRole =
   | 'FACTORY_MANAGER' 
   | 'STORE_KEEPER_WAREHOUSE' 
   | 'PRODUCTION_TEAM' 
-  | 'ACCOUNTING';
+  | 'ACCOUNTING'
+  | 'PCB_JOB_WORK_PARTY';
 
 export interface MemberUser {
   id: string;
