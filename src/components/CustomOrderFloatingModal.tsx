@@ -1562,14 +1562,10 @@ export const CustomOrderFloatingModal: React.FC = () => {
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="order-whatsapp-share-title"
+          aria-label="Copy WhatsApp message"
           className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm"
         >
           <div className="w-full max-w-sm rounded-2xl border border-emerald-200 bg-white p-5 text-center shadow-2xl">
-            <div className="mb-4 flex items-center justify-center gap-2">
-              <WhatsAppBrandIcon className="h-5 w-5 text-emerald-700" />
-              <h3 id="order-whatsapp-share-title" className="text-sm font-black text-slate-900">WhatsApp message ready</h3>
-            </div>
             <button
               type="button"
               onClick={() => { void copyPreparedWhatsAppMessage(); }}
