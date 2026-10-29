@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { UniversalOrderSortOption, UNIVERSAL_SORT_OPTIONS, sortOrdersUniversally } from '../../utils/orderSortingUtils';
 import { formatOrderItemLine } from '../../utils/universalOrderItemUtils';
+import { OrderCardItemMatrix } from './OrderCardItemMatrix';
 
 export interface CompanyRunningOrdersTabProps {
   embedded?: boolean;
@@ -475,49 +476,8 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
 
                     {/* Expanded Items Table */}
                     {isExpanded && (
-                      <div className="mt-3 pt-3 border-t border-slate-100 overflow-x-auto">
-                        <table className="w-full min-w-[650px] text-left text-xs border-collapse">
-                          <thead>
-                            <tr className="bg-slate-100/70 text-slate-600 font-bold uppercase text-[9px]">
-                              <th className="py-1.5 px-2 w-8 text-center">#</th>
-                              <th className="py-1.5 px-2">Model & Product</th>
-                              <th className="py-1.5 px-2">Type</th>
-                              <th className="py-1.5 px-2">Specifications / Variant</th>
-                              <th className="py-1.5 px-2 text-right">Running Qty</th>
-                              <th className="py-1.5 px-2 text-right bg-indigo-50/60 text-indigo-900">Quoted Price</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {(ord.items || []).map((it: any, iIdx: number) => {
-                              const isRej = Boolean(it.isRejected);
-                              return (
-                                <tr key={it.id || iIdx} className={isRej ? 'line-through text-slate-400 bg-rose-50/40' : 'text-slate-800'}>
-                                  <td className="py-2 px-2 text-center font-mono text-slate-400">#{iIdx + 1}</td>
-                                  <td className="py-2 px-2">
-                                    <div className="font-bold text-slate-900">{formatOrderItemLine(it, { includeSupplyType: false })}</div>
-                                    <div className="text-[10px] font-mono text-slate-500">Model: {it.modelNumber}</div>
-                                  </td>
-                                  <td className="py-2 px-2">
-                                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
-                                      it.supplyType === 'SKD' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
-                                    }`}>
-                                      {it.supplyType || 'Finish'}
-                                    </span>
-                                  </td>
-                                  <td className="py-2 px-2 text-[11px] text-slate-600">
-                                    <div>{formatOrderItemLine(it, { includeSupplyType: false })}</div>
-                                  </td>
-                                  <td className="py-2 px-2 text-right font-mono font-bold text-slate-900">
-                                    {it.quantity} {it.unit || 'PCS'}
-                                  </td>
-                                  <td className="py-2 px-2 text-right font-mono font-bold text-indigo-700 bg-indigo-50/40">
-                                    {it.quotedPrice ? `₹${it.quotedPrice}` : '—'}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
+                      <div className="mt-3 border-t border-slate-100 pt-3">
+                        <OrderCardItemMatrix order={ord} compact showTotalQuantity />
                       </div>
                     )}
                   </div>
