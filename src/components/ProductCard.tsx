@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { shareWhatsAppUrl } from '../utils/universalShare';
 import { Product } from '../types';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -90,7 +91,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
     ].join('\n');
 
     const url = `https://wa.me/${targetPhone}?text=${encodeURIComponent(msg)}`;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    void shareWhatsAppUrl(url, 'Share product');
   };
 
   const photoCount = Math.max(1, (product.images?.length || 0) + (product.mainImage && !product.images?.includes(product.mainImage) ? 1 : 0));
