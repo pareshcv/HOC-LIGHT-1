@@ -120,12 +120,12 @@ export const ThermalPackingSlip: React.FC<ThermalPackingSlipProps> = ({
       ref={slipRef}
       id={`thermal-slip-${order.id}`}
       data-order-id={order.id}
-      className={`thermal-packing-slip bg-white text-black font-sans w-full max-w-[283px] mx-auto border-2 border-black rounded-none shadow-none leading-normal text-left ${
+      className={`thermal-packing-slip bg-white text-black font-sans w-full max-w-[279px] mx-auto border-2 border-black rounded-none shadow-none leading-normal text-left ${
         isBatch ? 'mb-6' : ''
       } ${className}`}
       style={{
-        width: '75mm',
-        maxWidth: '75mm',
+        width: '74mm',
+        maxWidth: '74mm',
         boxSizing: 'border-box',
         padding: '4mm 0.5mm',
         border: '2px solid #000000',
