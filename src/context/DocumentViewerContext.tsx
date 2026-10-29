@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useRef, useCallback, useEff
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
 import { shareContent } from '../utils/universalShare';
+import { loadAuthenticatedMedia } from '../utils/privateMedia';
 import { 
   X, 
   Download, 
@@ -109,9 +110,46 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   }, [currentDocument]);
 
   const activeUrl = imageList[currentIndex] || currentDocument?.url || '';
+  const [viewerUrl, setViewerUrl] = useState('');
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const [mediaError, setMediaError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let revoke: (() => void) | undefined;
+    const url = activeUrl.trim();
+    setViewerUrl('');
+    setMediaError(false);
+    if (!url) {
+      setMediaLoading(false);
+      return;
+    }
+
+    setMediaLoading(true);
+    loadAuthenticatedMedia(url)
+      .then((media) => {
+        if (cancelled) {
+          media.revoke?.();
+          return;
+        }
+        revoke = media.revoke;
+        setViewerUrl(media.src);
+      })
+      .catch(() => {
+        if (!cancelled) setMediaError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setMediaLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      revoke?.();
+    };
+  }, [activeUrl]);
 
   const isPdf = Boolean(
-    activeUrl?.toLowerCase().endsWith('.pdf') || 
+    activeUrl?.split(/[?#]/, 1)[0].toLowerCase().endsWith('.pdf') || 
     activeUrl?.includes('/pdf') ||
     activeUrl?.startsWith('data:application/pdf') ||
     currentDocument?.fileName?.toLowerCase().endsWith('.pdf')
@@ -803,16 +841,14 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
           >
             {isPdf ? (
               <div className="w-full h-full max-w-5xl bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col border border-slate-700">
-                {activeUrl && activeUrl.trim() ? (
-                  <iframe
-                    src={activeUrl.trim()}
-                    className="w-full h-full flex-1"
-                    title={currentDocument.title}
-                  />
+                {viewerUrl ? (
+                  <iframe src={viewerUrl} className="w-full h-full flex-1" title={currentDocument.title} />
+                ) : mediaLoading ? (
+                  <div className="w-full h-full flex items-center justify-center text-slate-400"><Loader2 className="w-8 h-8 animate-spin" /></div>
+                ) : mediaError ? (
+                  <div role="alert" className="w-full h-full flex items-center justify-center text-rose-600 text-sm font-semibold">Unable to load this document. Please try again.</div>
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-slate-400">
-                    <FileText className="w-16 h-16" />
-                  </div>
+                  <div className="w-full h-full flex items-center justify-center text-slate-400"><FileText className="w-16 h-16" /></div>
                 )}
               </div>
             ) : (
@@ -823,27 +859,24 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
                   cursor: isZoomed ? (isMouseDown || isPanning ? 'grabbing' : 'grab') : 'zoom-in'
                 }}
               >
-                {activeUrl && activeUrl.trim() ? (
+                {viewerUrl ? (
                   <img
-                    src={activeUrl.trim()}
+                    src={viewerUrl}
                     alt={currentDocument.title}
                     onLoad={(e) => {
                       const target = e.target as HTMLImageElement;
-                      setImgNaturalSize({
-                        width: target.naturalWidth || 800,
-                        height: target.naturalHeight || 800
-                      });
+                      setImgNaturalSize({ width: target.naturalWidth || 800, height: target.naturalHeight || 800 });
                     }}
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = 'https://placehold.co/800x600?text=Photo+Unavailable';
-                    }}
+                    onError={() => { setViewerUrl(''); setMediaError(true); }}
                     className="max-h-[72vh] sm:max-h-[78vh] max-w-full object-contain rounded-xl shadow-2xl pointer-events-none select-none"
                     draggable={false}
                   />
+                ) : mediaLoading ? (
+                  <div className="w-48 h-48 flex items-center justify-center text-slate-400"><Loader2 className="w-8 h-8 animate-spin" /></div>
+                ) : mediaError ? (
+                  <div role="alert" className="max-w-sm p-4 text-center text-rose-300 bg-slate-900/80 rounded-xl">Unable to load this document. Please try again.</div>
                 ) : (
-                  <div className="w-48 h-48 flex items-center justify-center text-slate-500">
-                    <FileText className="w-16 h-16" />
-                  </div>
+                  <div className="w-48 h-48 flex items-center justify-center text-slate-500"><FileText className="w-16 h-16" /></div>
                 )}
               </div>
             )}
