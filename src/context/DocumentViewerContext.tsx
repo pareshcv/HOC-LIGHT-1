@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect, ReactNode } from 'react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
 import { 
   X, 
   Download, 
@@ -139,7 +140,7 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
   const openGalleryViewer = openDocumentViewer;
 
-  const closeDocumentViewer = useCallback(() => {
+  const dismissDocumentViewer = useCallback(() => {
     setCurrentDocument(null);
     setCurrentIndex(0);
     setRotation(0);
@@ -147,6 +148,9 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     setCopyFeedback(null);
     resetView();
   }, [resetView]);
+
+  // Give the viewer its own browser-history entry so mobile Back closes the overlay first.
+  const closeDocumentViewer = useModalHistoryBack(Boolean(currentDocument), dismissDocumentViewer);
 
   // Share the reference-counted scroll lock with every other modal.
   // Directly writing body overflow here can race the global modal lock and
