@@ -30,7 +30,7 @@ export function buildFactoryOrderWhatsAppMessage(order: FactoryOrderWhatsAppDeta
     `Contact: ${targetName}`,
     ...orderItems.map(item => `${item.supplyType}: ${item.productName} — ${item.quantity} ${item.unit}${item.quotedPrice ? ` — ₹${item.quotedPrice}` : ''}`),
     shareInstructions ? `Instructions: ${shareInstructions}` : ''
-  ].filter(Boolean).join('\\n');
+  ].filter(Boolean).join('\n');
 }
 
 /** Builds a WhatsApp deep link for callers that explicitly need direct WhatsApp navigation. */
