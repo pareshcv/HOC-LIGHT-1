@@ -50,14 +50,14 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
         <span className="shrink-0 text-[12px] font-semibold text-slate-500">{items.length} {items.length === 1 ? 'line' : 'lines'}{showTotalQuantity ? ` · ${totalQty} pcs` : ''}</span>
       </div>
       <div
-        className={`min-w-0 overflow-y-auto rounded-lg border border-slate-200 bg-white ${compact ? 'max-h-[5.75rem]' : 'max-h-56'}`}
-        style={{ touchAction: 'pan-y', overscrollBehaviorY: 'auto', WebkitOverflowScrolling: 'touch' }}
+        className={`min-w-0 overflow-auto rounded-lg border border-slate-200 bg-white ${compact ? 'max-h-40' : 'max-h-64'}`}
+        style={{ touchAction: 'pan-x pan-y', overscrollBehavior: 'auto', WebkitOverflowScrolling: 'touch' }}
         aria-label="Scrollable item rows"
       >
         {items.length === 0 ? (
           <div className="px-2 py-1.5 text-[13px] text-slate-400">No item details recorded.</div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="min-w-max divide-y divide-slate-100">
             {items.map((item: any, index: number) => {
               const rejected = Boolean(item?.isRejected || item?.status === 'rejected' || item?.rejected);
               const supplyType = item?.itemType || item?.supplyType ||
@@ -70,18 +70,18 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
                 <div
                   key={item?.id || 'order-line-' + index}
                   title={fullLine}
-                  className={`flex min-w-0 items-center gap-1.5 px-2 py-1 text-[13px] leading-5 ${rejected ? 'bg-rose-50/70 text-slate-500' : 'text-slate-800'}`}
+                  className={`flex w-max min-w-full items-center gap-2 whitespace-nowrap px-2 py-1.5 text-[14px] leading-6 ${rejected ? 'bg-rose-50/70 text-slate-500' : 'text-slate-800'}`}
                 >
                   <span className="w-5 shrink-0 text-right font-mono text-[12px] font-bold text-slate-400">#{index + 1}</span>
-                  <span className={`min-w-0 flex-1 truncate font-semibold ${rejected ? 'line-through decoration-rose-500' : 'text-slate-900'}`}>
-                    <span className={`mr-1 rounded px-1 py-0.5 text-[11px] font-black uppercase ${supplyType === 'SKD' ? 'bg-blue-100 text-blue-800' : supplyType === 'Housing' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'}`}>{supplyType}</span>
+                  <span className={`min-w-max shrink-0 whitespace-nowrap font-semibold ${rejected ? 'line-through decoration-rose-500' : 'text-slate-900'}`}>
+                    <span className={`mr-1 rounded px-1 py-0.5 text-[12px] font-black uppercase ${supplyType === 'SKD' ? 'bg-blue-100 text-blue-800' : supplyType === 'Housing' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'}`}>{supplyType}</span>
                     {fullLine}
                   </span>
                   <span className="shrink-0 whitespace-nowrap font-mono font-bold text-slate-900">{item?.quantity ?? 0} {item?.unit || 'Pcs'}</span>
                   {item?.quotedPrice !== undefined && item?.quotedPrice !== null && item?.quotedPrice !== '' && (
                     <span className="shrink-0 rounded border border-indigo-200 bg-indigo-50 px-1 py-0.5 font-mono text-[12px] font-bold text-indigo-800">₹{item.quotedPrice}</span>
                   )}
-                  {rejected && <span className="shrink-0 rounded bg-rose-100 px-1 py-0.5 text-[11px] font-black uppercase text-rose-700">Rejected</span>}
+                  {rejected && <span className="shrink-0 rounded bg-rose-100 px-1 py-0.5 text-[12px] font-black uppercase text-rose-700">Rejected</span>}
                 </div>
               );
             })}
@@ -106,7 +106,7 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
         {instructionsExpanded && instructions.length > 0 && (
           <div
             className={`divide-y divide-amber-100 overflow-y-auto border-t border-amber-100 ${compact ? 'max-h-24' : 'max-h-36'}`}
-            style={{ touchAction: 'pan-y', overscrollBehaviorY: 'auto', WebkitOverflowScrolling: 'touch' }}
+            style={{ touchAction: 'pan-x pan-y', overscrollBehavior: 'auto', WebkitOverflowScrolling: 'touch' }}
             aria-label="Scrollable recorded instructions"
           >
             {instructions.map((entry: any, index: number) => (

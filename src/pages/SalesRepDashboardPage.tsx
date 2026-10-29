@@ -3497,25 +3497,25 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                         {/* COMMERCIAL DECISION / PI WORKFLOW PANEL */}
                         <details className="rounded-lg border border-slate-200 bg-slate-50">
-                          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2 py-1.5 text-[10px] font-bold text-slate-700">
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2 py-1 text-[12px] font-bold text-slate-700">
                             <span>Commercial / PI Actions</span>
-                            <span className="truncate text-right font-mono text-[9px] text-slate-500">{ord.piStatus || (ord.piRequired ? 'PI required' : 'Not required')}</span>
+                            <span className="min-w-0 max-w-[45%] truncate text-right font-mono text-[11px] text-slate-500">{ord.piStatus || (ord.piRequired ? 'PI required' : 'Not required')}</span>
                           </summary>
-                        <div className="pt-2">
+                        <div className="px-1 pb-1 pt-1">
                           {/* 1. Unassigned / Needs WON Decision */}
                           {(!ord.piRequired && ord.piStatus !== 'PI_NOT_REQUIRED') ? (
-                            <div className="bg-amber-50 border border-amber-200 p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div className="bg-amber-50 border border-amber-200 p-2 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                               <div>
-                                <span className="text-xs font-bold text-amber-950 flex items-center gap-1.5">
+                                <span className="text-[14px] font-bold text-amber-950 flex items-center gap-1.5">
                                   <FileText className="w-4 h-4 text-amber-600" />
                                   Mark WON & Route to Factory Floor
                                 </span>
-                                <p className="text-[11px] text-amber-800 mt-0.5">
+                                <p className="text-[13px] text-amber-800 mt-0.5">
                                   Factory dispatch is mandatory. Check "Make PI" if commercial payment milestones & accounting notice are required.
                                 </p>
                               </div>
-                              <div className="flex items-center gap-3 shrink-0 flex-wrap">
-                                <label className="flex items-center gap-1.5 cursor-pointer bg-white px-3 py-1.5 rounded-lg border border-amber-300 text-xs font-bold text-slate-800 shadow-2xs select-none">
+                              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                                <label className="flex items-center gap-1.5 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-amber-300 text-[14px] font-bold text-slate-800 shadow-2xs select-none">
                                   <input
                                     type="checkbox"
                                     checked={Boolean(makePiChoices[ord.id])}
@@ -3528,7 +3528,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleWonDecision(ord.id, Boolean(makePiChoices[ord.id]))}
-                                  className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-xs rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                  className="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-amber-400 font-bold text-[14px] rounded-lg shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
                                   <span>SEND TO FACTORY</span>
@@ -3536,7 +3536,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                               </div>
                             </div>
                           ) : ord.piStatus === 'PI_NOT_REQUIRED' ? (
-                            <div className="flex items-center gap-2 text-xs font-medium text-slate-600 bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200">
+                            <div className="flex items-center gap-2 text-[14px] font-medium text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200">
                               <Package className="w-3.5 h-3.5 text-slate-500" />
                               <span>Direct Factory Order — Dispatched to Factory floor (No PI Required)</span>
                             </div>
@@ -3544,9 +3544,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                           {/* 2. PI In Progress / Review States */}
                           {ord.piRequired && (
-                            <div className="mt-2 space-y-2">
+                            <div className="mt-1 space-y-1">
                               {isPiPending && (
-                                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-2 text-xs text-amber-800 flex-wrap">
+                                <div className="p-2 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between gap-2 text-[14px] text-amber-800 flex-wrap">
                                   <div className="flex items-center gap-2">
                                     <Clock className="w-4 h-4 text-amber-600 animate-spin" />
                                     <span className="font-semibold">Queued in Accounting: Waiting for PI document generation & payment terms.</span>
@@ -3555,31 +3555,31 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                               )}
 
                               {isPiRevisionRequired && (
-                                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl space-y-1 text-xs text-rose-800">
+                                <div className="p-2 bg-rose-50 border border-rose-200 rounded-xl space-y-1 text-[14px] text-rose-800">
                                   <div className="flex items-center gap-2 font-bold text-rose-900">
                                     <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
                                     <span>PI Revision Required by Accounting</span>
                                   </div>
-                                  <p className="text-slate-700 text-[11px] pl-6 italic">
+                                  <p className="text-slate-700 text-[13px] pl-6 italic">
                                     Reason: "{ord.piRejectionReason || (ord.piRevisions && ord.piRevisions[ord.piRevisions.length - 1]?.changeReason) || 'Order terms or pricing revision requested'}"
                                   </p>
                                 </div>
                               )}
 
                               {isPiNeedsVerification && latestRevision && (
-                                <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl space-y-2 text-xs">
+                                <div className="p-2 bg-blue-50 border border-blue-200 rounded-xl space-y-1 text-[14px]">
                                   <PiLinePriceTable revision={latestRevision} />
                                   <div className="flex items-center justify-between flex-wrap gap-2">
                                     <div className="flex items-center gap-1.5 font-bold text-blue-900">
                                       <FileText className="w-4 h-4 text-blue-600" />
                                       <span>New PI Revision #{latestRevision.revisionNumber} Ready for Verification</span>
                                     </div>
-                                    <span className="text-[10px] text-slate-500">
+                                    <span className="text-[12px] text-slate-500">
                                       By: {latestRevision.createdBy} • {new Date(latestRevision.createdAt).toLocaleDateString()}
                                     </span>
                                   </div>
 
-                                  <div className="bg-white p-2.5 rounded-lg border border-blue-100 space-y-1.5 text-slate-700">
+                                  <div className="bg-white p-1.5 rounded-lg border border-blue-100 space-y-1 text-slate-700">
                                     <div className="flex items-center justify-between">
                                       <span className="font-semibold">PI Document:</span>
                                       <button
@@ -3598,8 +3598,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                       </button>
                                     </div>
                                     <div>
-                                      <span className="font-semibold block text-[11px] text-slate-500">Accounting Terms / Notice:</span>
-                                      <p className="text-slate-800 italic bg-slate-50 p-2 rounded border border-slate-100 mt-0.5">
+                                      <span className="font-semibold block text-[13px] text-slate-500">Accounting Terms / Notice:</span>
+                                      <p className="text-slate-800 italic bg-slate-50 p-1.5 rounded border border-slate-100 mt-0.5">
                                         "{latestRevision.accountingMessage}"
                                       </p>
                                     </div>
@@ -3616,7 +3616,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                           setPiRejectCustomNotes('');
                                           setPiRejectError('');
                                         }}
-                                        className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
+                                        className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-300 font-bold text-[14px] rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
                                       >
                                         <X className="w-3.5 h-3.5 text-rose-600" />
                                         <span>PI Reject</span>
@@ -3628,7 +3628,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                           setShareApprovedPiWithCustomer(false);
                                           setApprovingPiOrder(ord);
                                         }}
-                                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 ring-2 ring-emerald-200"
+                                        className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[14px] rounded-xl shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95 ring-2 ring-emerald-200"
                                       >
                                         <CheckCircle2 className="w-3.5 h-3.5" />
                                         <span>PI Accept</span>
@@ -3639,20 +3639,20 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                               )}
 
                               {isPiApproved && latestRevision && (
-                                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2 text-xs">
+                                <div className="p-2 bg-emerald-50 border border-emerald-200 rounded-xl space-y-1 text-[14px]">
                                   <div className="flex items-center justify-between flex-wrap gap-2">
                                     <div className="flex items-center gap-1.5 font-bold text-emerald-900">
                                       <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                                       <span>PI Revision #{latestRevision.revisionNumber} Approved ✓</span>
                                     </div>
-                                    <span className="text-[10px] text-emerald-700 font-medium">
+                                    <span className="text-[12px] text-emerald-700 font-medium">
                                       Verified by {latestRevision.verifiedBy || 'Sales Rep'}
                                     </span>
                                   </div>
 
-                                  <div className="bg-white p-2.5 rounded-lg border border-emerald-100 text-slate-700 space-y-1">
-                                    <p className="text-[11px] text-slate-500 font-medium">Notice to customer:</p>
-                                    <p className="text-slate-800 italic bg-slate-50 p-2 rounded border border-slate-100">
+                                  <div className="bg-white p-1.5 rounded-lg border border-emerald-100 text-slate-700 space-y-1">
+                                    <p className="text-[13px] text-slate-500 font-medium">Notice to customer:</p>
+                                    <p className="text-slate-800 italic bg-slate-50 p-1.5 rounded border border-slate-100">
                                       "{latestRevision.accountingMessage}"
                                     </p>
                                   </div>
@@ -3668,7 +3668,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                                           customerName: ord.customerShopName || ord.customerName,
                                           documentType: 'PI'
                                         })}
-                                        className="text-xs text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 font-bold cursor-pointer"
+                                        className="text-[14px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 font-bold cursor-pointer"
                                       >
                                         <Eye className="w-3.5 h-3.5" />
                                         <span>View PI File</span>
