@@ -291,13 +291,10 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       if (res.ok) {
         setOrderSuccess(sendWhatsapp ? data.whatsappUrl || null : null);
         fetchUserData();
- else if (!data.whatsappUrl) {
-          }
       } else {
-          alert(data.error || 'Failed to submit order');
+        alert(data.error || 'Failed to submit order');
       }
     } catch (err) {
-      whatsappPopup?.close();
       setOrderSubmitting(false);
       alert('Network error submitting order');
     }
