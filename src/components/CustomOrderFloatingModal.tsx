@@ -216,6 +216,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   const [showSlaPriorityPopup, setShowSlaPriorityPopup] = useState(false);
   const [whatsappShareUrl, setWhatsappShareUrl] = useState<string | null>(null);
   const [showWhatsAppSharePopup, setShowWhatsAppSharePopup] = useState(false);
+  const [backgroundSubmissionMessage, setBackgroundSubmissionMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useBodyScrollLock(isOpen || showSlaPriorityPopup || showWhatsAppSharePopup);
@@ -420,6 +421,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
   };
 
   const closeOrderFormAndOpenShare = (url: string) => {
+    setBackgroundSubmissionMessage(null);
     setIsOpen(false);
     setShowSlaPriorityPopup(false);
     resetForm();
@@ -617,6 +619,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
       }
       payload.clientSubmissionId = crmSubmissionRef.current.key;
 
+      setBackgroundSubmissionMessage('Submitting inquiry in background…');
+      setIsOpen(false);
       const res = await fetch('/api/crm/custom-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -626,6 +630,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
       const data = await res.json();
 
       if (!res.ok) {
+        setBackgroundSubmissionMessage(null);
+        setIsOpen(true);
         setErrorMessage(data.error || 'Failed to submit order. Please check inputs and try again.');
         setLoading(false);
         setSubmittingAction(null);
@@ -651,10 +657,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
           : `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(fallbackMessage)}`;
         closeOrderFormAndOpenShare(resolvedWhatsAppUrl);
       } else {
-        window.setTimeout(handleClose, 1500);
+        setBackgroundSubmissionMessage(null);
+        handleClose();
       }
     } catch (e: any) {
       console.error('Error submitting order to CRM:', e);
+      setBackgroundSubmissionMessage(null);
+      setIsOpen(true);
       setErrorMessage(e.message || 'Network error occurred while submitting order.');
     } finally {
       crmSubmitLockRef.current = false;
@@ -757,6 +766,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
         clientSubmissionId: directOrderSubmissionRef.current.key
       };
 
+      setBackgroundSubmissionMessage('Placing order in background…');
+      setIsOpen(false);
       const res = await fetch('/api/crm/direct-factory-order', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -766,6 +777,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
       const data = await res.json();
 
       if (!res.ok || !data.success) {
+        setBackgroundSubmissionMessage(null);
+        setIsOpen(true);
         setErrorMessage(data.error || 'Failed to place direct factory order.');
         setLoading(false);
         setSubmittingAction(null);
@@ -792,6 +805,8 @@ export const CustomOrderFloatingModal: React.FC = () => {
       closeOrderFormAndOpenShare(whatsappUrl);
     } catch (e: any) {
       console.error('Error placing direct factory order:', e);
+      setBackgroundSubmissionMessage(null);
+      setIsOpen(true);
       setErrorMessage(e.message || 'Network error occurred while placing direct factory order.');
     } finally {
       directOrderSubmitLockRef.current = false;
@@ -864,6 +879,11 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
   return (
     <>
+      {backgroundSubmissionMessage && (
+        <div role="status" aria-live="polite" className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+1rem)] z-[100] -translate-x-1/2 rounded-xl border border-amber-200 bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-xl">
+          {backgroundSubmissionMessage}
+        </div>
+      )}
       {/* 1. SINGLE UNIFIED FLOATING ACTION BUTTON (BOTTOM RIGHT) */}
       {isAnyUserLoggedIn && (canPlaceCustomOrder || canShowDirectFactoryOrder) && (
         <div className="fixed bottom-20 sm:bottom-6 right-3 sm:right-6 z-40 flex items-center group">
@@ -1559,20 +1579,56 @@ export const CustomOrderFloatingModal: React.FC = () => {
         </div>
       )}
       {showWhatsAppSharePopup && whatsappShareUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Copy WhatsApp message"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm"
-        >
-          <div className="w-full max-w-sm rounded-2xl border border-emerald-200 bg-white p-5 text-center shadow-2xl">
-            <button
-              type="button"
-              onClick={() => { void copyPreparedWhatsAppMessage(); }}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-black text-white hover:bg-emerald-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-            >
-              Copy Text
-            </button>
+        <div role="dialog" aria-modal="true" aria-labelledby="order-whatsapp-share-title" className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm">
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <WhatsAppBrandIcon className="h-5 w-5 text-emerald-700" />
+                <h3 id="order-whatsapp-share-title" className="text-sm font-black text-slate-900">Send order to customer via WhatsApp</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setShowWhatsAppSharePopup(false); setWhatsappShareUrl(null); }}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-emerald-100 hover:text-slate-900"
+                aria-label="Close WhatsApp share"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-3 p-4">
+              <p className="text-xs text-slate-600">The order is saved. Copy the WhatsApp message, or open the app share menu to choose where to send it.</p>
+              <button
+                type="button"
+                onClick={() => { void copyPreparedWhatsAppMessage(); }}
+                className="block min-h-28 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm font-black text-emerald-700 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              >
+                Copy Text
+              </button>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setShowWhatsAppSharePopup(false); setWhatsappShareUrl(null); }}
+                  className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void shareWhatsAppUrl(whatsappShareUrl, 'Send order to customer via WhatsApp').then(shared => {
+                      if (shared) {
+                        setShowWhatsAppSharePopup(false);
+                        setWhatsappShareUrl(null);
+                      }
+                    });
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500"
+                >
+                  <WhatsAppBrandIcon className="h-4 w-4" />
+                  Share via apps
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

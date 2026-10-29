@@ -82,6 +82,7 @@ import { ProformaInvoiceMatrixView } from '../components/dashboard/ProformaInvoi
 import { EnquiryReminderModal } from '../components/EnquiryReminderModal';
 import { FollowupReminderBanner } from '../components/dashboard/FollowupReminderBanner';
 import { NotificationCenter } from '../components/dashboard/NotificationCenter';
+import { formatOrderReceivedSubtitle } from '../utils/orderNotificationUtils';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, NotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationSnapshot, replaceAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { UserAvatar } from '../components/common/UserAvatar';
@@ -984,7 +985,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               id: newestOrd.id,
               type: 'order',
               title: '📦 New Order Received!',
-              subtitle: `${newestOrd.shopName} (${newestOrd.customerName})`,
+              subtitle: formatOrderReceivedSubtitle(newestOrd),
               item: newestOrd
             });
           }
