@@ -51,7 +51,10 @@ export function buildFactoryOrderWhatsAppLaunchUrl(message: string, userAgent: s
 
   if (/Android/i.test(userAgent)) {
     const appStoreFallback = encodeURIComponent('https://play.google.com/store/search?q=WhatsApp&c=apps');
-    return `intent://send?text=${encodedMessage}#Intent;scheme=whatsapp;action=android.intent.action.VIEW;S.browser_fallback_url=${appStoreFallback};end`;
+    const whatsappFallback = encodeURIComponent(
+      `intent://send?text=${encodedMessage}#Intent;scheme=whatsapp;action=android.intent.action.VIEW;package=com.whatsapp;S.browser_fallback_url=${appStoreFallback};end`
+    );
+    return `intent://send?text=${encodedMessage}#Intent;scheme=whatsapp;action=android.intent.action.VIEW;package=com.whatsapp.w4b;S.browser_fallback_url=${whatsappFallback};end`;
   }
 
   return `whatsapp://send?text=${encodedMessage}`;

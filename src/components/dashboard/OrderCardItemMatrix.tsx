@@ -57,10 +57,10 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
         <table className="w-max min-w-full border-collapse text-left text-[14px]">
           <thead className="sticky top-0 z-10 bg-slate-100 text-[12px] font-bold uppercase tracking-wide text-slate-600 shadow-[0_1px_0_#e2e8f0]">
             <tr>
-              <th scope="col" className="w-12 px-2 py-1.5 text-right">#</th>
-              <th scope="col" className="min-w-[20rem] px-2 py-1.5">Item description</th>
-              <th scope="col" className="min-w-[8rem] px-3 py-1.5 text-right">Quantity</th>
-              <th scope="col" className="min-w-[6rem] px-3 py-1.5 text-right">Price</th>
+              <th scope="col" className="w-8 px-1 py-1.5 text-right">#</th>
+              <th scope="col" className="min-w-[12rem] px-1.5 py-1.5">Item description</th>
+              <th scope="col" className="min-w-[6rem] px-1.5 py-1.5 text-right">Quantity</th>
+              <th scope="col" className="min-w-[5rem] px-1.5 py-1.5 text-right">Price</th>
             </tr>
           </thead>
           <tbody>
@@ -76,20 +76,24 @@ export const OrderCardItemMatrix: React.FC<OrderCardItemMatrixProps> = ({
               const itemLine = formatOrderItemLine(item) || item?.productName || item?.description || item?.modelNumber || 'Order item';
               const note = String(item?.notes || item?.instructions || '').trim();
               const fullLine = note ? `${itemLine} · Note: ${note}` : itemLine;
+              const descriptionFontSize = fullLine.length > 76 ? 11 : fullLine.length > 52 ? 12 : 14;
               return (
                 <tr
                   key={item?.id || 'order-line-' + index}
                   title={fullLine}
                   className={`border-b border-slate-100 last:border-b-0 ${rejected ? 'bg-rose-50/70 text-slate-500' : 'text-slate-800'}`}
                 >
-                  <td className="whitespace-nowrap px-2 py-2 text-right font-mono text-[13px] font-bold text-slate-500">#{index + 1}</td>
-                  <td className="whitespace-nowrap px-2 py-2 font-semibold">
+                  <td className="whitespace-nowrap px-1 py-1.5 text-right font-mono text-[13px] font-bold text-slate-500">#{index + 1}</td>
+                  <td className="whitespace-nowrap px-1.5 py-1.5 font-semibold">
                     <span className={`mr-2 inline-block rounded px-1.5 py-0.5 align-middle text-[12px] font-black uppercase ${supplyType === 'SKD' ? 'bg-blue-100 text-blue-800' : supplyType === 'Housing' ? 'bg-purple-100 text-purple-800' : 'bg-amber-100 text-amber-900'}`}>{supplyType}</span>
-                    <span className={`align-middle ${rejected ? 'line-through decoration-rose-500' : 'text-slate-900'}`}>{fullLine}</span>
+                    <span
+                      className={`align-middle ${rejected ? 'line-through decoration-rose-500' : 'text-slate-900'}`}
+                      style={{ fontSize: `${descriptionFontSize}px` }}
+                    >{fullLine}</span>
                     {rejected && <span className="ml-2 rounded bg-rose-100 px-1.5 py-0.5 text-[12px] font-black uppercase text-rose-700">Rejected</span>}
                   </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-bold text-slate-900">{item?.quantity ?? 0} {item?.unit || 'Pcs'}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right font-mono font-bold text-indigo-800">
+                  <td className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold text-slate-900">{item?.quantity ?? 0} {item?.unit || 'Pcs'}</td>
+                  <td className="whitespace-nowrap px-1.5 py-1.5 text-right font-mono font-bold text-indigo-800">
                     {item?.quotedPrice !== undefined && item?.quotedPrice !== null && item?.quotedPrice !== '' ? `₹${item.quotedPrice}` : '—'}
                   </td>
                 </tr>
