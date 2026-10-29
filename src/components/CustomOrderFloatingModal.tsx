@@ -1579,7 +1579,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
             </button>
           </div>
         </div>
-      )}}
+      )}
     </>
   );
 };
