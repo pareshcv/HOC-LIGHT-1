@@ -1537,6 +1537,7 @@ export const CrmManagementTab: React.FC = () => {
             onCompleteReminder={handleCompleteReminder}
           />
 
+          <div className="lg:hidden">
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
             {inquiries.length === 0 ? (
               <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm font-semibold text-slate-400 shadow-sm xl:col-span-2">
@@ -1646,6 +1647,189 @@ export const CrmManagementTab: React.FC = () => {
                 );
               })
             )}
+          </div>
+          </div>
+          <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
+            <table className="w-full text-left text-xs min-w-[1380px]">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                <tr>
+                  <th className="p-3.5 min-w-[320px]">Customer Shop</th>
+                  <th className="p-3.5 min-w-[340px]">Product Model</th>
+                  <th className="p-3.5 min-w-[110px]">Quantity</th>
+                  <th className="p-3.5 min-w-[180px]">Routed To Sales Rep</th>
+                  <th className="p-3.5 min-w-[140px]">Reference ID</th>
+                  <th className="p-3.5 min-w-[120px]">Status</th>
+                  <th className="p-3.5 min-w-[160px]">Follow-up Alarm</th>
+                  <th className="p-3.5 min-w-[160px]">Date / Time</th>
+                  <th className="p-3.5 min-w-[80px] text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {inquiries.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="p-8 text-center text-slate-400 font-semibold">
+                      No inquiries recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  inquiries.slice().sort(sortByNewestFirst).map((inq) => {
+                    const customerMatch = customers.find(c => (c.mobile && (c.mobile === inq.phone || c.mobile === inq.customerMobile)) || (inq.customerId && c.id === inq.customerId));
+                    const shopDisplayName = inq.customerShopName || inq.shopName || customerMatch?.shopName || inq.companyName;
+                    const contactName = inq.customerName || inq.visitorName || customerMatch?.fullName;
+                    const showContact = contactName && contactName.trim().toLowerCase() !== (shopDisplayName || '').trim().toLowerCase();
+                    const creatorName = inq.createdByName;
+
+                    return (
+                      <tr key={inq.id} className="hover:bg-slate-50/60 transition-colors">
+                        <td className="p-3.5 min-w-[320px]">
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 text-sm whitespace-nowrap">
+                              {shopDisplayName || contactName || 'B2B Client'}
+                            </div>
+                            {showContact && (
+                              <div className="text-[11px] text-slate-500 whitespace-nowrap">
+                                Contact: {contactName}
+                              </div>
+                            )}
+                            {creatorName && (
+                              <div className="text-[10px] text-amber-800 font-semibold whitespace-nowrap">
+                                Created by: {creatorName}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-3.5 min-w-[340px]">
+                          {(() => {
+                            const isCustom = Boolean(
+                              inq.modelNumber === 'Finish' || 
+                              inq.modelNumber === 'SKD' || 
+                              inq.productModel === 'Finish' || 
+                              inq.productModel === 'SKD' || 
+                              inq.productModel?.startsWith('CUSTOM-') || 
+                              inq.modelNumber?.startsWith('CUSTOM-') ||
+                              (inq.inquiryItems && inq.inquiryItems.some(i => i.isCustom))
+                            );
+                            const firstType = (inq.inquiryItems?.[0]?.itemType) || (inq.modelNumber === 'SKD' ? 'SKD' : 'Finish');
+
+                            return (
+                              <div className="min-w-0 space-y-1">
+                                {isCustom ? (
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
+                                      firstType === 'SKD' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-amber-100 text-amber-900 border border-amber-300'
+                                    }`}>
+                                      {firstType}
+                                    </span>
+                                    <span className="font-bold text-slate-800 text-xs whitespace-nowrap">
+                                      {inq.inquiryItems?.[0]?.productName || inq.productName?.replace(/^(?:Finish|SKD)\s*/i, '') || 'Custom Factory Order'}
+                                      {inq.inquiryItems && inq.inquiryItems.length > 1 && ` (+${inq.inquiryItems.length - 1} more)`}
+                                    </span>
+                                    {inq.inquiryItems?.[0]?.quotedPrice && <span className="rounded-md border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">₹{inq.inquiryItems[0].quotedPrice}</span>}
+                                  </div>
+                                ) : (
+                                  <div>
+                                    <div className="font-bold text-slate-800 whitespace-nowrap">
+                                      Model {inq.modelNumber || inq.productModel}
+                                    </div>
+                                    {inq.productName && (
+                                      <div className="text-[11px] text-slate-500 whitespace-nowrap truncate max-w-xs">{inq.productName}</div>
+                                    )}
+                                  </div>
+                                )}
+                                <div>
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedInquiryForMatrix(inq)}
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10px] font-bold cursor-pointer transition-colors"
+                                    title="View full item-wise matrix for this inquiry"
+                                  >
+                                    <Eye className="w-3 h-3" />
+                                    <span>View Item Matrix ({inq.inquiryItems?.length || 1})</span>
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })()}
+                        </td>
+                        <td className="p-3.5 font-bold text-slate-700 whitespace-nowrap">
+                          {inq.quantity || '1 Project'}
+                        </td>
+                        <td className="p-3.5 whitespace-nowrap">
+                          <span className="font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded">
+                            {inq.salesRepName}
+                          </span>
+                        </td>
+                        <td className="p-3.5 font-mono text-amber-900 font-bold whitespace-nowrap">
+                          {inq.referenceId}
+                        </td>
+                        <td className="p-3.5 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                            inq.status === 'converted'
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : inq.status === 'contacted'
+                              ? 'bg-blue-100 text-blue-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}>
+                            {inq.status || 'pending'}
+                          </span>
+                        </td>
+                        <td className="p-3.5 whitespace-nowrap">
+                          {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(inq.status || '') ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReminderInquiry(inq);
+                                setIsReminderModalOpen(true);
+                              }}
+                              className={`inline-flex items-center gap-1.5 px-2 py-1 text-[11px] font-bold rounded-lg border shadow-2xs transition-all cursor-pointer ${
+                                inq.reminderDate && inq.reminderStatus !== 'completed'
+                                  ? inq.reminderDate <= todayStr
+                                    ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-700 animate-pulse'
+                                    : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-300'
+                                  : inq.reminderStatus === 'completed'
+                                  ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                                  : 'bg-slate-50 hover:bg-amber-50 text-slate-600 hover:text-amber-900 border-slate-200'
+                              }`}
+                              title={inq.reminderDescription ? `Note: ${inq.reminderDescription}` : 'Set Follow-up Alarm'}
+                            >
+                              <Bell className={`w-3.5 h-3.5 ${
+                                inq.reminderDate && inq.reminderStatus !== 'completed' && inq.reminderDate <= todayStr
+                                  ? 'text-white'
+                                  : 'text-amber-600'
+                              }`} />
+                              <span>
+                                {inq.reminderDate && inq.reminderStatus !== 'completed'
+                                  ? inq.reminderDate <= todayStr
+                                    ? `Due: ${inq.reminderDate.slice(5)}`
+                                    : `Alarm: ${inq.reminderDate.slice(5)}`
+                                  : inq.reminderStatus === 'completed'
+                                  ? `Done (${inq.reminderDate?.slice(5)})`
+                                  : 'Set Alarm'}
+                              </span>
+                            </button>
+                          ) : (
+                            <span className="text-slate-300 text-xs">—</span>
+                          )}
+                        </td>
+                        <td className="p-3.5 font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                          {inq.date || inq.createdAt?.slice(0, 10)} {inq.time}
+                        </td>
+                        <td className="p-3.5 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteInquiry(inq.id)}
+                            className="p-1 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded text-[11px] inline-flex items-center cursor-pointer transition-colors"
+                            title="Delete Inquiry"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
@@ -2129,7 +2313,7 @@ export const CrmManagementTab: React.FC = () => {
                 <tr>
                   <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[130px] lg:min-w-0 lg:w-[10%] whitespace-nowrap">Order ID</th>
                   <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[320px] lg:min-w-0 lg:w-[12%] whitespace-nowrap">Customer Shop</th>
-                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[360px] lg:min-w-0 lg:w-[23%] whitespace-nowrap">Itemized Matrix</th>
+                  <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[360px] lg:min-w-0 lg:w-[23%] whitespace-nowrap">Items Summary</th>
                   <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[110px] lg:min-w-0 lg:w-[7%] whitespace-nowrap">Total Qty</th>
                   <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[180px] lg:min-w-0 lg:w-[12%] whitespace-nowrap">Assigned Sales Rep</th>
                   <th className="p-3.5 lg:px-1.5 lg:py-2 min-w-[120px] lg:min-w-0 lg:w-[10%] whitespace-nowrap">Status</th>
@@ -2177,7 +2361,19 @@ export const CrmManagementTab: React.FC = () => {
                             )}
                           </div>
                         </td>
-                        <td className="p-2 align-top min-w-[360px]"><OrderCardItemMatrix order={ord} compact /></td>
+                        <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 min-w-[360px]">
+                          <div className="text-slate-700 lg:block lg:max-w-full lg:truncate lg:whitespace-nowrap">
+                            {ord.items.map(i => {
+                              const isCust = Boolean(i.isCustom || i.itemType || i.modelNumber === 'Finish' || i.modelNumber === 'SKD');
+                              if (isCust) {
+                                const t = i.itemType || (i.modelNumber === 'SKD' ? 'SKD' : 'Finish');
+                                const d = (i.productName || i.description || 'Custom Item').replace(/^(?:Finish|SKD)\s*/i, '');
+                                return `[${t}] ${d} (${i.quantity} ${i.unit || 'Pcs'})${i.quotedPrice ? ` — ₹${i.quotedPrice}` : ''}`;
+                              }
+                              return `Model ${i.modelNumber} (${i.quantity} ${i.unit || 'Pcs'})`;
+                            }).join(', ')}
+                          </div>
+                        </td>
                         <td className="lg:min-w-0 lg:overflow-hidden lg:text-ellipsis lg:whitespace-nowrap p-3.5 lg:px-1.5 lg:py-2 font-bold text-slate-900 whitespace-nowrap">
                           {ord.totalQuantity} Units
                         </td>
