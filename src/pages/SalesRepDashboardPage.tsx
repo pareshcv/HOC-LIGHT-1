@@ -2253,13 +2253,32 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                   {filteredInquiries.map((inq, inquiryIndex) => {
                     const custMobile = inq.phone || inq.customerMobile;
                     const cleanPhone = custMobile?.replace(/[^0-9]/g, '').slice(-10);
-                    const waText = encodeURIComponent(
-                      `Hello ${inq.shopName || inq.customerShopName || inq.name || 'Client'},\n\n` +
-                      `I am ${salesRepUser.name}, your assigned Sales Representative from Lacto Enterprise & HOC Lighting.\n\n` +
-                      `Regarding your inquiry for Model ${inq.modelNumber || inq.productModel}: ${inq.productName}${inq.selectedVariant ? ` (${inq.selectedVariant})` : ''}.\n\n` +
-                      `I am sharing the wholesale commercial rates and ready stock availability.`
-                    );
-                    const waLink = `https://wa.me/91${cleanPhone}?text=${waText}`;
+                    const inquiryItems = Array.isArray(inq.inquiryItems) ? inq.inquiryItems : [];
+                    const inquiryItemLines = inquiryItems.map((item: any) => {
+                      const supplyType = item.supplyType || item.itemType || item.modelNumber || 'Item';
+                      const productName = item.productName || item.description || item.modelNumber || 'Inquiry item';
+                      const variant = item.variant && item.variant !== productName ? ` · ${item.variant}` : '';
+                      const quantity = item.quantity !== undefined ? ` — ${item.quantity} ${item.unit || 'Pcs'}` : '';
+                      return `• ${supplyType}: ${productName}${variant}${quantity}`;
+                    });
+                    const inquiryDetails = inquiryItemLines.length
+                      ? inquiryItemLines.join('\n')
+                      : [
+                          inq.modelNumber || inq.productModel ? `Model: ${inq.modelNumber || inq.productModel}` : '',
+                          inq.productName || '',
+                          inq.selectedVariant || ''
+                        ].filter(Boolean).join('\n');
+                    const inquiryNotes = String(inq.message || '').trim();
+                    const waText = [
+                      `Hello ${inq.customerShopName || inq.shopName || inq.customerName || inq.name || 'Client'},`,
+                      '',
+                      `I am ${salesRepUser.name}, your assigned Sales Representative from Lacto Enterprise & HOC Lighting.`,
+                      '',
+                      `Regarding your inquiry #ENQ-${inq.id}:`,
+                      inquiryDetails,
+                      inquiryNotes && (!inquiryDetails || !inquiryNotes.includes(inquiryDetails)) ? `Customer notes: ${inquiryNotes}` : '',
+                      inq.shareInstructions ? `Instructions: ${inq.shareInstructions}` : ''
+                    ].filter(Boolean).join('\n');
                     const currentStatus = (inq.status || 'pending') as EnquiryStatus;
                     const isNewInquiry = currentStatus === 'pending' || !inq.status;
 
@@ -2300,20 +2319,23 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                           </div>
 
                           {/* WhatsApp Reply Icon Button */}
-                          <a
-                            href={waLink}
-                            target="_blank"
-                            rel="noreferrer"
+                          <button
+                            type="button"
                             onClick={() => {
+                              void shareContent({ title: `Inquiry #ENQ-${inq.id}`, text: waText });
                               if (currentStatus === 'pending') {
                                 updateInquiryStatus(inq.id, 'contacted');
                               }
                             }}
                             className="w-7 h-7 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center justify-center shadow-xs cursor-pointer transition-colors shrink-0"
-                            title="WhatsApp Reply"
+                            title="Share this inquiry on WhatsApp"
+                            aria-label={`Share inquiry ${inq.id} on WhatsApp`}
                           >
-                            <MessageSquare className="w-3.5 h-3.5 fill-white" />
-                          </a>
+                            <svg aria-hidden="true" viewBox="0 0 32 32" className="h-5 w-5">
+                              <circle cx="16" cy="16" r="15" fill="#25D366" />
+                              <path fill="#fff" d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.1.2 2 3 4.8 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
+                            </svg>
+                          </button>
 
                           {/* Call Icon Button */}
                           {cleanPhone && (

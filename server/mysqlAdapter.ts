@@ -1026,6 +1026,47 @@ export function saveToMySQL(key: string, value: any): Promise<boolean> {
   });
 }
 
+const TOMBSTONE_BATCH_SIZE = 250;
+
+async function persistDeletionTombstones(
+  currentPool: mysql.Pool,
+  ids: Iterable<string>,
+  entityType: 'customer' | 'member' | 'sales_rep' | 'order'
+): Promise<void> {
+  const cleanIds = Array.from(new Set(Array.from(ids, id => String(id || '').trim()).filter(Boolean)));
+  for (let offset = 0; offset < cleanIds.length; offset += TOMBSTONE_BATCH_SIZE) {
+    const batch = cleanIds.slice(offset, offset + TOMBSTONE_BATCH_SIZE);
+    if (entityType === 'customer') {
+      await currentPool.execute(
+        `DELETE FROM customers WHERE id IN (${batch.map(() => '?').join(', ')})`,
+        batch
+      );
+    } else if (entityType === 'member') {
+      await currentPool.execute(
+        `DELETE FROM members WHERE id IN (${batch.map(() => '?').join(', ')})`,
+        batch
+      );
+    } else if (entityType === 'order') {
+      await currentPool.execute(
+        `DELETE FROM order_items WHERE order_id IN (${batch.map(() => '?').join(', ')})`,
+        batch
+      );
+      await currentPool.execute(
+        `DELETE FROM orders WHERE id IN (${batch.map(() => '?').join(', ')})`,
+        batch
+      );
+    }
+
+    const values = batch.map(() => '(?, ?)').join(', ');
+    const parameters = batch.flatMap(id => [id, entityType]);
+    await currentPool.execute(
+      `INSERT INTO deleted_records (id, entity_type) VALUES ${values}
+       ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP`,
+      parameters
+    );
+  }
+}
+
 async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise<boolean> {
   const currentPool = await initMySQLPool(isRetry);
   if (!currentPool) return false;
@@ -1106,30 +1147,42 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
       }
     }
 
-    // Merge SQL tombstones before writing the snapshot or relational tables. A
-    // stale request payload can therefore never put a deleted account back.
+    // Merge SQL tombstones before writing the snapshot or relational tables.
+    // Read them once, then batch stale-row cleanup and tombstone upserts instead
+    // of issuing several sequential MySQL round trips for every deleted record.
     if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
       const db = payloadToStore as any;
-      const [sqlDeletedCustomers, sqlDeletedMembers, sqlDeletedSalesReps, sqlDeletedOrders] = await Promise.all([
-        getDeletedRecordIds('customer'),
-        getDeletedRecordIds('member'),
-        getDeletedRecordIds('sales_rep'),
-        getDeletedRecordIds('order')
-      ]);
+      const sqlDeletedIdsByType: Record<'customer' | 'member' | 'sales_rep' | 'order', Set<string>> = {
+        customer: new Set<string>(),
+        member: new Set<string>(),
+        sales_rep: new Set<string>(),
+        order: new Set<string>()
+      };
+      const [deletedRows]: any = await currentPool.execute(
+        "SELECT id, entity_type FROM deleted_records WHERE entity_type IN ('customer', 'member', 'sales_rep', 'order')"
+      );
+      if (Array.isArray(deletedRows)) {
+        for (const row of deletedRows) {
+          const entityType = String(row?.entity_type || '') as keyof typeof sqlDeletedIdsByType;
+          const id = String(row?.id || '').trim();
+          if (id && sqlDeletedIdsByType[entityType]) sqlDeletedIdsByType[entityType].add(id);
+        }
+      }
+
       const deletedCustomerIds = new Set<string>([
-        ...sqlDeletedCustomers,
+        ...sqlDeletedIdsByType.customer,
         ...(Array.isArray(db.deletedCustomerIds) ? db.deletedCustomerIds.map((id: unknown) => String(id).trim()).filter(Boolean) : [])
       ]);
       const deletedMemberIds = new Set<string>([
-        ...sqlDeletedMembers,
+        ...sqlDeletedIdsByType.member,
         ...(Array.isArray(db.deletedMemberIds) ? db.deletedMemberIds.map((id: unknown) => String(id).trim()).filter(Boolean) : [])
       ]);
       const deletedSalesRepIds = new Set<string>([
-        ...sqlDeletedSalesReps,
+        ...sqlDeletedIdsByType.sales_rep,
         ...(Array.isArray(db.deletedSalesRepIds) ? db.deletedSalesRepIds.map((id: unknown) => String(id).trim()).filter(Boolean) : [])
       ]);
       const deletedOrderIds = new Set<string>([
-        ...sqlDeletedOrders,
+        ...sqlDeletedIdsByType.order,
         ...(Array.isArray(db.deletedOrderIds) ? db.deletedOrderIds.map((id: unknown) => String(id).trim()).filter(Boolean) : []),
         ...collectDeletedOrderIdsFromAuditLogs(db.auditLogs)
       ]);
@@ -1146,23 +1199,22 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
         deletedOrderIds: Array.from(deletedOrderIds)
       };
 
-      // Persist account tombstones and remove stale relational rows before the
-      // normal upsert pass.
-      for (const id of deletedCustomerIds) {
-        await currentPool.execute('DELETE FROM customers WHERE id = ?', [id]);
-        await currentPool.execute("INSERT INTO deleted_records (id, entity_type) VALUES (?, 'customer') ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP", [id]);
-      }
-      for (const id of deletedMemberIds) {
-        await currentPool.execute('DELETE FROM members WHERE id = ?', [id]);
-        await currentPool.execute("INSERT INTO deleted_records (id, entity_type) VALUES (?, 'member') ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP", [id]);
-      }
-      for (const id of deletedSalesRepIds) {
-        await currentPool.execute("INSERT INTO deleted_records (id, entity_type) VALUES (?, 'sales_rep') ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP", [id]);
-      }
-      for (const id of deletedOrderIds) {
-        await currentPool.execute('DELETE FROM order_items WHERE order_id = ?', [id]);
-        await currentPool.execute('DELETE FROM orders WHERE id = ?', [id]);
-        await currentPool.execute("INSERT INTO deleted_records (id, entity_type) VALUES (?, 'order') ON DUPLICATE KEY UPDATE entity_type = VALUES(entity_type), deleted_at = CURRENT_TIMESTAMP", [id]);
+      const tombstoneStartedAt = Date.now();
+      await Promise.all([
+        persistDeletionTombstones(currentPool, deletedCustomerIds, 'customer'),
+        persistDeletionTombstones(currentPool, deletedMemberIds, 'member'),
+        persistDeletionTombstones(currentPool, deletedSalesRepIds, 'sales_rep'),
+        persistDeletionTombstones(currentPool, deletedOrderIds, 'order')
+      ]);
+      const tombstoneSyncMs = Date.now() - tombstoneStartedAt;
+      if (tombstoneSyncMs >= 1000) {
+        console.warn('[Hostinger MySQL Perf] Tombstone synchronization', JSON.stringify({
+          tombstoneSyncMs,
+          customers: deletedCustomerIds.size,
+          members: deletedMemberIds.size,
+          salesReps: deletedSalesRepIds.size,
+          orders: deletedOrderIds.size
+        }));
       }
     }
 
