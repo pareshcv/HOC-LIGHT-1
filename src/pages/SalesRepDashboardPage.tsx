@@ -1294,8 +1294,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   const handleOpenFactoryOrderWhatsApp = (order: OrderRecord) => {
     const message = buildFactoryOrderWhatsAppMessage(order);
-    const launchUrl = buildFactoryOrderWhatsAppLaunchUrl(message, navigator.userAgent);
-    window.location.assign(launchUrl);
+    const launchUrl = buildFactoryOrderWhatsAppLaunchUrl(message);
+    window.open(launchUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleShareApprovedPiWhatsApp = async (order: OrderRecord) => {
