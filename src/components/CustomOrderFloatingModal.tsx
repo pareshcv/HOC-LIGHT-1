@@ -32,6 +32,24 @@ const WhatsAppBrandIcon: React.FC<{ className?: string }> = ({ className = 'w-4 
   </svg>
 );
 
+const launchWhatsAppUrl = (url: string, popup: Window | null): boolean => {
+  if (popup && !popup.closed) {
+    try {
+      popup.opener = null;
+      popup.location.replace(url);
+      return true;
+    } catch {
+      // If the reserved tab is unavailable, navigate the current tab.
+    }
+  }
+  try {
+    window.location.assign(url);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export interface OrderLineItem {
   id: string;
   supplyType: SupplyType | '';
@@ -603,22 +621,28 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       setSuccessMessage('Order successfully sent to CRM Dashboard as New Inquiry!');
 
-      if (openWhatsApp && data.whatsappUrl) {
-        if (whatsappPopup) {
-          try {
-            whatsappPopup.opener = null;
-            whatsappPopup.location.replace(data.whatsappUrl);
-          } catch {
-            setWhatsappFallbackUrl(data.whatsappUrl);
-          }
-        } else {
-          setWhatsappFallbackUrl(data.whatsappUrl);
-        }
+      let resolvedWhatsAppUrl: string | null = null;
+      if (openWhatsApp) {
+        const enquiryId = data.enquiry?.id || data.id || 'Created';
+        const rawTarget = isCustomerLoggedIn
+          ? (data.assignedRep?.whatsappNumber || data.assignedRep?.mobile || '')
+          : (payload.customerMobile || '');
+        const digits = String(rawTarget).replace(/\D/g, '');
+        const whatsappNumber = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
+        const fallbackMessage = [
+          `Inquiry #${enquiryId} from ${payload.customerShopName || payload.customerName || 'customer'}.`,
+          compiledLines,
+          shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
+        ].filter(Boolean).join('\n');
+        resolvedWhatsAppUrl = typeof data.whatsappUrl === 'string' && data.whatsappUrl.trim()
+          ? data.whatsappUrl
+          : `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(fallbackMessage)}`;
+        if (!launchWhatsAppUrl(resolvedWhatsAppUrl, whatsappPopup)) setWhatsappFallbackUrl(resolvedWhatsAppUrl);
       } else {
         whatsappPopup?.close();
       }
 
-      if (!openWhatsApp || !data.whatsappUrl || whatsappPopup) {
+      if (!openWhatsApp || !resolvedWhatsAppUrl || whatsappPopup) {
         setTimeout(() => {
           handleClose();
         }, 1500);
@@ -757,9 +781,9 @@ export const CustomOrderFloatingModal: React.FC = () => {
 
       let whatsappUrl: string | null = null;
       let whatsappOpened = false;
-      if (sendDirectWhatsapp && targetMobile) {
+      if (sendDirectWhatsapp) {
         const digits = targetMobile.replace(/\D/g, '');
-        const whatsappNumber = digits.length > 10 ? digits : `91${digits}`;
+        const whatsappNumber = digits ? (digits.length > 10 ? digits : `91${digits}`) : '';
         const orderId = data.order?.id || 'Created';
         const message = [
           `Direct Factory Order #${orderId}`,
@@ -769,23 +793,13 @@ export const CustomOrderFloatingModal: React.FC = () => {
           shareInstructions.trim() ? `Instructions: ${shareInstructions.trim()}` : ''
         ].filter(Boolean).join('\n');
         whatsappUrl = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
-        if (whatsappPopup) {
-          try {
-            whatsappPopup.opener = null;
-            whatsappPopup.location.replace(whatsappUrl);
-            whatsappOpened = true;
-          } catch {
-            setWhatsappFallbackUrl(whatsappUrl);
-          }
-        } else {
-          setWhatsappFallbackUrl(whatsappUrl);
-        }
+        whatsappOpened = launchWhatsAppUrl(whatsappUrl, whatsappPopup);
+        if (!whatsappOpened) setWhatsappFallbackUrl(whatsappUrl);
       } else {
         whatsappPopup?.close();
       }
 
-      // Keep the emergency/order result open when the popup was blocked so
-      // the user can tap the explicit WhatsApp fallback link.
+      // Keep the order result open only if WhatsApp could not be launched.
       if (!whatsappUrl || whatsappOpened) {
         setTimeout(() => {
           handleClose();
