@@ -25,6 +25,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
   useEffect(() => {
     let restoreObserver: MutationObserver | null = null;
     let restoreInterval: number | null = null;
+    let restoreTimeout: number | null = null;
     let restoreDeadline: number | null = null;
 
     try {
@@ -39,13 +40,15 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
           sessionStorage.removeItem(PULL_REFRESH_RESTORE_KEY);
           restoreObserver?.disconnect();
           if (restoreInterval !== null) window.clearInterval(restoreInterval);
+          if (restoreTimeout !== null) window.clearTimeout(restoreTimeout);
           restoreInterval = null;
+          restoreTimeout = null;
         };
         restoreObserver = new MutationObserver(restorePosition);
         restoreObserver.observe(document.body, { childList: true, subtree: true, attributes: true });
         restoreInterval = window.setInterval(restorePosition, 120);
         window.requestAnimationFrame(() => window.requestAnimationFrame(restorePosition));
-        window.setTimeout(restorePosition, 5100);
+        restoreTimeout = window.setTimeout(restorePosition, 5100);
       } else if (saved) {
         sessionStorage.removeItem(PULL_REFRESH_RESTORE_KEY);
       }
@@ -155,6 +158,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       document.removeEventListener('touchcancel', onTouchCancel);
       restoreObserver?.disconnect();
       if (restoreInterval !== null) window.clearInterval(restoreInterval);
+      if (restoreTimeout !== null) window.clearTimeout(restoreTimeout);
       if (reloadTimerRef.current !== null) window.clearTimeout(reloadTimerRef.current);
     };
   }, []);
