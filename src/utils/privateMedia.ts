@@ -5,7 +5,9 @@ export function getStaffAuthHeaders(): Record<string, string> {
     localStorage.getItem('hoc_rep_token') ||
     sessionStorage.getItem('hoc_member_token') ||
     sessionStorage.getItem('hoc_admin_token') ||
-    sessionStorage.getItem('hoc_rep_token') || '';
+    sessionStorage.getItem('hoc_rep_token') ||
+    localStorage.getItem('hoc_customer_token') ||
+    sessionStorage.getItem('hoc_customer_token') || '';
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
@@ -23,7 +25,7 @@ export function isPrivateMediaUrl(url: string): boolean {
   }
 }
 
-/** Load protected order media with the signed-in staff token for browser image elements. */
+/** Load protected order media with the signed-in account token for browser image elements. */
 export async function loadAuthenticatedMedia(url: string): Promise<{ src: string; revoke?: () => void }> {
   if (!isPrivateMediaUrl(url)) return { src: url };
   const response = await fetch(url, { headers: getStaffAuthHeaders(), credentials: 'same-origin' });
