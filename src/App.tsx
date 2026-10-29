@@ -767,6 +767,10 @@ function CatalogueAppContent() {
       <OrderDetailHistoryPage
         orderId={activeOrderId}
         onBack={() => {
+          if (canGoBackInApp() && goBackInApp()) {
+            try { sessionStorage.removeItem('hoc_prev_return_view'); } catch {}
+            return;
+          }
           const prevView = typeof window !== 'undefined' ? sessionStorage.getItem('hoc_prev_return_view') : null;
           if (prevView && prevView !== 'order-detail' && prevView !== 'order-search') {
             sessionStorage.removeItem('hoc_prev_return_view');
