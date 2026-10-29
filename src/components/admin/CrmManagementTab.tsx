@@ -1689,12 +1689,12 @@ export const CrmManagementTab: React.FC = () => {
             <table className="w-full table-fixed text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
-                  <th className="px-2 py-2 w-[12%]">Reference ID</th>
-                  <th className="px-2 py-2 w-[18%]">Customer Shop</th>
-                  <th className="px-2 py-2 w-[30%]">Itemized Matrix</th>
-                  <th className="px-2 py-2 w-[7%] text-right">Quantity</th>
-                  <th className="px-2 py-2 w-[10%]">Routed To</th>
-                  <th className="px-2 py-2 w-[8%]">Status</th>
+                  <th className="px-2 py-2 w-[12%]">Inquiry No.</th>
+                  <th className="px-2 py-2 w-[15%]">Customer Shop</th>
+                  <th className="px-2 py-2 w-[23%]">Items Summary</th>
+                  <th className="px-2 py-2 w-[8%] text-right">Total Qty</th>
+                  <th className="px-2 py-2 w-[10%]">Assigned Sales Rep</th>
+                  <th className="px-2 py-2 w-[7%]">Status</th>
                   <th className="px-2 py-2 w-[9%]">Date / Time</th>
                   <th className="px-2 py-2 w-[16%] text-right">Actions</th>
                 </tr>
@@ -1709,8 +1709,7 @@ export const CrmManagementTab: React.FC = () => {
                 ) : (
                   inquiries.slice().sort(sortByNewestFirst).map((inq) => {
                     const customerMatch = customers.find(c => (c.mobile && (c.mobile === inq.phone || c.mobile === inq.customerMobile)) || (inq.customerId && c.id === inq.customerId));
-                    const shopDisplayName = inq.customerShopName || inq.shopName || customerMatch?.shopName || inq.companyName;
-                    const contactName = inq.customerName || inq.visitorName || customerMatch?.fullName;
+                    const shopDisplayName = inq.customerShopName || inq.shopName || customerMatch?.shopName || inq.companyName || inq.customerName || inq.visitorName || customerMatch?.fullName || 'B2B Client';
                     const inquiryItems = Array.isArray(inq.inquiryItems) && inq.inquiryItems.length
                       ? inq.inquiryItems
                       : [{
@@ -1721,6 +1720,17 @@ export const CrmManagementTab: React.FC = () => {
                           unit: (inq as any).unit || 'Pcs',
                           quotedPrice: (inq as any).quotedPrice ?? (inq as any).quotedAmount
                         }];
+                    const itemsSummary = inquiryItems.map((item: any) => {
+                      const modelNumber = String(item.modelNumber || '').trim();
+                      const isCustom = Boolean(item.isCustom || item.itemType || ['FINISH', 'SKD'].includes(modelNumber.toUpperCase()));
+                      if (isCustom) {
+                        const itemType = item.itemType || (modelNumber.toUpperCase() === 'SKD' ? 'SKD' : 'Finish');
+                        const description = (item.productName || item.description || modelNumber || 'Custom Item').replace(/^(?:Finish|SKD)\s*/i, '');
+                        return `[${itemType}] ${description} (${item.quantity ?? 0} ${item.unit || 'Pcs'})${item.quotedPrice ? ` — ₹${item.quotedPrice}` : ''}`;
+                      }
+                      const description = modelNumber || item.productName || item.description || 'Inquiry item';
+                      return `Model ${description} (${item.quantity ?? 0} ${item.unit || 'Pcs'})`;
+                    }).join(', ');
                     const statusClass = inq.status === 'converted'
                       ? 'bg-emerald-100 text-emerald-800'
                       : inq.status === 'contacted'
@@ -1728,22 +1738,19 @@ export const CrmManagementTab: React.FC = () => {
                       : 'bg-amber-100 text-amber-800';
 
                     return (
-                      <tr key={inq.id} className="align-middle hover:bg-slate-50/60 transition-colors">
-                        <td className="px-2 py-2 font-mono font-bold text-amber-900">
-                          <span className="block truncate" title={inq.referenceId || inq.id}>#{inq.referenceId || inq.id}</span>
-                          {contactName && contactName.trim().toLowerCase() !== (shopDisplayName || '').trim().toLowerCase() && (
-                            <span className="mt-0.5 block truncate text-[10px] font-normal text-slate-500" title={contactName}>{contactName}</span>
-                          )}
+                      <tr key={inq.id} className="h-12 hover:bg-slate-50/60 transition-colors">
+                        <td className="px-2 py-2 font-mono font-bold text-blue-700 whitespace-nowrap">
+                          <span className="block truncate" title={String(inq.id)}>#{inq.id}</span>
                         </td>
                         <td className="px-2 py-2">
-                          <span className="block truncate font-bold text-slate-900" title={shopDisplayName || contactName || 'B2B Client'}>
-                            {shopDisplayName || contactName || 'B2B Client'}
+                          <span className="block truncate font-bold text-slate-900" title={shopDisplayName}>
+                            {shopDisplayName}
                           </span>
-                          {inq.createdByName && <span className="block truncate text-[10px] font-semibold text-amber-800" title={inq.createdByName}>By {inq.createdByName}</span>}
-                          {inq.customerMobile && <span className="block truncate text-[10px] text-slate-500">+91 {inq.customerMobile}</span>}
                         </td>
-                        <td className="min-w-0 px-2 py-1">
-                          <OrderCardItemMatrix order={inq} items={inquiryItems} compact />
+                        <td className="px-2 py-2">
+                          <span className="block truncate text-slate-700" title={itemsSummary}>
+                            {itemsSummary || 'No item details'}
+                          </span>
                         </td>
                         <td className="px-2 py-2 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
                           {inq.quantity || '1 Project'}
@@ -1767,18 +1774,19 @@ export const CrmManagementTab: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => setSelectedInquiryForMatrix(inq)}
-                              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
-                              title="View item matrix"
-                              aria-label={"View item matrix for inquiry " + (inq.referenceId || inq.id)}
+                              className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100"
+                              title="Show full item matrix"
+                              aria-label={"Show item matrix for inquiry " + inq.id}
                             >
                               <Eye className="h-3.5 w-3.5" />
+                              <span>Show Matrix</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingInquiry({ ...inq })}
                               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
                               title="Edit inquiry"
-                              aria-label={"Edit inquiry " + (inq.referenceId || inq.id)}
+                              aria-label={"Edit inquiry " + inq.id}
                             >
                               <Edit className="h-3.5 w-3.5" />
                             </button>
@@ -1788,7 +1796,7 @@ export const CrmManagementTab: React.FC = () => {
                                 onClick={() => { setReminderInquiry(inq); setIsReminderModalOpen(true); }}
                                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-200 bg-slate-50 text-amber-700 hover:bg-amber-50"
                                 title={inq.reminderDescription ? 'Note: ' + inq.reminderDescription : 'Set follow-up alarm'}
-                                aria-label={"Set follow-up alarm for inquiry " + (inq.referenceId || inq.id)}
+                                aria-label={"Set follow-up alarm for inquiry " + inq.id}
                               >
                                 <Bell className="h-3.5 w-3.5" />
                               </button>
@@ -1798,7 +1806,7 @@ export const CrmManagementTab: React.FC = () => {
                               onClick={() => handleDeleteInquiry(inq.id)}
                               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
                               title="Delete inquiry"
-                              aria-label={"Delete inquiry " + (inq.referenceId || inq.id)}
+                              aria-label={"Delete inquiry " + inq.id}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
