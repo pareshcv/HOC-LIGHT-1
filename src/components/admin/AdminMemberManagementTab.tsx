@@ -41,6 +41,7 @@ const ROLE_INFO: Record<MemberRole, { label: string; icon: any; color: string; b
   STORE_KEEPER_WAREHOUSE: { label: 'Store Keeper / Warehouse', icon: Package, color: 'text-cyan-950', bg: 'bg-cyan-100 border-cyan-300' },
   PRODUCTION_TEAM: { label: 'Production Team', icon: Wrench, color: 'text-orange-950', bg: 'bg-orange-100 border-orange-300' },
   ACCOUNTING: { label: 'Accounting & Finance', icon: FileText, color: 'text-emerald-950', bg: 'bg-emerald-100 border-emerald-300' },
+  PCB_JOB_WORK_PARTY: { label: 'PCB Job-work Party', icon: Package, color: 'text-teal-950', bg: 'bg-teal-100 border-teal-300' },
 };
 
 export const AdminMemberManagementTab: React.FC = () => {
