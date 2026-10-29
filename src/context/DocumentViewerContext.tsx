@@ -72,7 +72,6 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
   const [showSendCopyModal, setShowSendCopyModal] = useState(false);
   const [isPreparingCopy, setIsPreparingCopy] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
-  const [targetPhone, setTargetPhone] = useState('');
   const [customNote, setCustomNote] = useState('');
 
   // Swipe offset for smooth real-time touch drag between photos
@@ -132,7 +131,6 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
     setRotation(0);
     setDownloaded(false);
     setShowSendCopyModal(false);
-    setTargetPhone(payload.customerPhone || '');
     setCustomNote('');
     setCopyFeedback(null);
     resetView();
@@ -1066,17 +1064,10 @@ export const DocumentViewerProvider: React.FC<{ children: ReactNode }> = ({ chil
 
                     <div className="space-y-2">
                       <div className="flex gap-2">
-                        <input
-                          type="text"
-                          placeholder="Party WhatsApp Number (e.g. 9876543210)"
-                          value={targetPhone}
-                          onChange={(e) => setTargetPhone(e.target.value)}
-                          className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500"
-                        />
                         <button
                           type="button"
                           onClick={handleSendDestinationWhatsApp}
-                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md transition-all active:scale-95 shrink-0"
+                          className="w-full justify-center px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md transition-all active:scale-95 shrink-0"
                         >
                           <Send className="w-3.5 h-3.5" />
                           <span>Send</span>
