@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useRef, useCallback, useEffect, ReactNode } from 'react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
+import { shareContent } from '../utils/universalShare';
 import { 
   X, 
   Download, 
