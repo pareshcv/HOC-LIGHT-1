@@ -11,6 +11,50 @@ type MasterDraft = { kind: 'party' | 'bare' | 'variant'; id: string; parentId?: 
 const today = () => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'); };
 const newLine = (direction: 'OUTWARD' | 'INWARD'): MovementLine => ({ type: direction === 'OUTWARD' ? 'BARE_ISSUE' : 'FINISHED_RETURN', bareItemId: '', finishedItemId: '', quantity: '' });
 
+type FinishVariantOption = { id: string; bareItemId: string; label: string };
+
+const SearchableFinishVariantPicker: React.FC<{
+  options: FinishVariantOption[];
+  value: string;
+  onChange: (value: string) => void;
+}> = ({ options, value, onChange }) => {
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState(false);
+  const selectedLabel = options.find(option => option.id === value)?.label || '';
+
+  useEffect(() => {
+    if (!open) setQuery(selectedLabel);
+  }, [open, value, selectedLabel]);
+
+  const matches = options.filter(option => option.label.toLowerCase().includes(query.trim().toLowerCase()));
+
+  return <div className="relative mt-1">
+    <input
+      required
+      role="combobox"
+      aria-autocomplete="list"
+      aria-expanded={open}
+      value={query}
+      onFocus={event => { event.currentTarget.select(); setOpen(true); }}
+      onChange={event => { setQuery(event.target.value); setOpen(true); if (value) onChange(''); }}
+      onBlur={() => { setOpen(false); setQuery(options.find(option => option.id === value)?.label || ''); }}
+      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-black placeholder:text-black outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+      placeholder="Type to search Finish PCB"
+    />
+    {open && <div role="listbox" className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-slate-300 bg-white py-1 shadow-xl">
+      {matches.length ? matches.map(option => <button
+        key={option.id}
+        type="button"
+        role="option"
+        aria-selected={option.id === value}
+        onPointerDown={event => event.preventDefault()}
+        onClick={() => { onChange(option.id); setQuery(option.label); setOpen(false); }}
+        className="block w-full px-3 py-2 text-left text-sm text-slate-900 hover:bg-indigo-50 focus:bg-indigo-50"
+      >{option.label}</button>) : <p className="px-3 py-2 text-sm text-slate-500">No matching Finish PCB in the added list.</p>}
+    </div>}
+  </div>;
+};
+
 async function requestJson(url: string, init?: RequestInit) {
   const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
   const data = await response.json().catch(() => ({}));
@@ -81,7 +125,7 @@ export const MountingPcbTab: React.FC = () => {
   const filteredFinishOptions = (partyId: string) => {
     const pendingBareIds = new Set(balances.filter(row => row.partyId === partyId && row.pending > 0).map(row => row.bareItemId));
     return data.items.filter(item => pendingBareIds.has(item.id)).flatMap(item => (item.finishedItems || []).map(finish => ({
-      id: finish.id, bareItemId: item.id, label: item.name + ' → ' + finish.name
+      id: finish.id, bareItemId: item.id, label: finish.name
     })));
   };
 
@@ -127,7 +171,11 @@ export const MountingPcbTab: React.FC = () => {
     }
     if (direction === 'OUTWARD' && lines.some(line => !line.bareItemId)) { setError('Select a Bare PCB for every outward line.'); return; }
     if (direction === 'INWARD' && lines.some(line => line.type === 'BARE_RETURN' ? !line.bareItemId : !line.finishedItemId)) {
-      setError('Select a Bare PCB or mapped Finish PCB variant for every inward line.'); return;
+      setError('Select a Bare PCB or Finish PCB variant for every inward line.'); return;
+    }
+    const allowedFinishIds = new Set(filteredFinishOptions(voucherPartyId).map(option => option.id));
+    if (direction === 'INWARD' && lines.some(line => line.type === 'FINISHED_RETURN' && !allowedFinishIds.has(line.finishedItemId))) {
+      setError('Select a Finish PCB from this party’s pending mapped variants.'); return;
     }
     void submit('/api/accounting/mounting-pcb/transactions', {
       direction, partyId: voucherPartyId, date: voucherDate, notes: voucherNotes,
@@ -166,6 +214,10 @@ export const MountingPcbTab: React.FC = () => {
     }
     if (editingVoucher.direction === 'INWARD' && editingVoucher.lines.some(line => line.type === 'BARE_RETURN' ? !line.bareItemId : !line.finishedItemId)) {
       setError('Select a Bare PCB or Finish PCB variant for every inward line.'); return;
+    }
+    const configuredFinishIds = new Set(data.items.flatMap(item => (item.finishedItems || []).map(finish => finish.id)));
+    if (editingVoucher.direction === 'INWARD' && editingVoucher.lines.some(line => line.type === 'FINISHED_RETURN' && !configuredFinishIds.has(line.finishedItemId))) {
+      setError('Select a Finish PCB variant from the configured list.'); return;
     }
     const draft = editingVoucher;
     void submit('/api/accounting/mounting-pcb/vouchers/' + encodeURIComponent(draft.voucherId), {
@@ -230,8 +282,6 @@ export const MountingPcbTab: React.FC = () => {
     return Array.from(grouped.values()).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.lines[0]?.createdAt || '').localeCompare(String(a.lines[0]?.createdAt || '')));
   }, [data.transactions]);
   const visibleVouchers = voucherGroups.filter(voucher => showDeletedHistory || voucher.lines.some(line => !line.deletedAt));
-  const partyRows = (partyId: string) => balances.filter(row => row.partyId === partyId).sort((a, b) => (itemLookup.get(a.bareItemId) || '').localeCompare(itemLookup.get(b.bareItemId) || ''));
-  const modelRows = (bareId: string) => balances.filter(row => row.bareItemId === bareId).sort((a, b) => (partyLookup.get(a.partyId) || '').localeCompare(partyLookup.get(b.partyId) || ''));
   const fieldClass = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-black placeholder:text-black outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
   const cardClass = 'rounded-xl border border-slate-200 bg-white p-4 shadow-sm';
 
@@ -242,7 +292,7 @@ export const MountingPcbTab: React.FC = () => {
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-black">{entryDirection}</span>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="text-xs font-bold text-black">Party<select required value={voucherPartyId} onChange={e => setVoucherPartyId(e.target.value)} className={fieldClass + ' mt-1'}><option value="">Select party</option>{data.parties.map(party => <option key={party.id} value={party.id}>{party.name}</option>)}</select></label>
+        <label className="text-xs font-bold text-black">Party<select required value={voucherPartyId} onChange={e => { setVoucherPartyId(e.target.value); setLines(current => current.map(line => ({ ...line, bareItemId: '', finishedItemId: '' }))); }} className={fieldClass + ' mt-1'}><option value="">Select party</option>{data.parties.map(party => <option key={party.id} value={party.id}>{party.name}</option>)}</select></label>
         <label className="text-xs font-bold text-black">Voucher date<input required type="date" value={voucherDate} onChange={e => setVoucherDate(e.target.value)} className={fieldClass + ' mt-1'} /></label>
         <label className="text-xs font-bold text-black">Reference / notes<input value={voucherNotes} onChange={e => setVoucherNotes(e.target.value)} className={fieldClass + ' mt-1'} placeholder="Optional challan reference" /></label>
       </div>
@@ -255,7 +305,7 @@ export const MountingPcbTab: React.FC = () => {
             {line.type === 'BARE_RETURN' ? (
               <label className="text-xs font-bold text-black">Bare PCB<select required value={line.bareItemId} onChange={e => setLineValue(index, { bareItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select Bare PCB</option>{data.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
             ) : (
-              <label className="text-xs font-bold text-black">Finish variant<select required value={line.finishedItemId} onChange={e => { const option = finishLookup.get(e.target.value); setLineValue(index, { finishedItemId: e.target.value, bareItemId: option?.bareItemId || '' }); }} className={fieldClass + ' mt-1'}><option value="">Select mapped variant</option>{filteredFinishOptions(voucherPartyId).map(option => <option key={option.id} value={option.id}>{option.label}</option>)}</select></label>
+              <label className="block text-xs font-bold text-black">Finish PCB<SearchableFinishVariantPicker options={filteredFinishOptions(voucherPartyId)} value={line.finishedItemId} onChange={value => { const option = finishLookup.get(value); setLineValue(index, { finishedItemId: value, bareItemId: option?.bareItemId || '' }); }} /></label>
             )}
           </>}
           <label className="text-xs font-bold text-black">Quantity<input required type="number" min="1" step="1" inputMode="numeric" value={line.quantity} onChange={e => setLineValue(index, { quantity: e.target.value })} className={fieldClass + ' mt-1'} /></label>
@@ -364,14 +414,14 @@ export const MountingPcbTab: React.FC = () => {
         <form onSubmit={saveEditedVoucher} className="my-auto max-h-[95vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="edit-pcb-voucher-title">
           <div className="flex items-start justify-between gap-3"><div><h3 id="edit-pcb-voucher-title" className="text-lg font-black text-black">Edit voucher {editingVoucher.voucherNo}</h3><p className="text-xs text-black">Pending balances are revalidated before saving.</p></div><button type="button" onClick={() => setEditingVoucher(null)} className="rounded border px-3 py-1 text-sm font-bold">Close</button></div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-xs font-bold text-black">Party<select required value={editingVoucher.partyId} onChange={e => setEditingVoucher({ ...editingVoucher, partyId: e.target.value })} className={fieldClass + ' mt-1'}>{data.parties.map(party => <option key={party.id} value={party.id}>{party.name}</option>)}</select></label>
+            <label className="text-xs font-bold text-black">Party<select required value={editingVoucher.partyId} onChange={e => setEditingVoucher({ ...editingVoucher, partyId: e.target.value, lines: editingVoucher.lines.map(line => ({ ...line, bareItemId: '', finishedItemId: '' })) })} className={fieldClass + ' mt-1'}>{data.parties.map(party => <option key={party.id} value={party.id}>{party.name}</option>)}</select></label>
             <label className="text-xs font-bold text-black">Voucher date<input required type="date" value={editingVoucher.date} onChange={e => setEditingVoucher({ ...editingVoucher, date: e.target.value })} className={fieldClass + ' mt-1'} /></label>
             <label className="text-xs font-bold text-black">Reference / notes<input value={editingVoucher.notes} onChange={e => setEditingVoucher({ ...editingVoucher, notes: e.target.value })} className={fieldClass + ' mt-1'} /></label>
           </div>
           <div className="space-y-2">{editingVoucher.lines.map((line, index) => <div key={line.id || index} className="grid items-end gap-2 rounded-lg border bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_120px_auto]">
             {editingVoucher.direction === 'OUTWARD' ? <label className="text-xs font-bold text-black">Bare PCB<select required value={line.bareItemId} onChange={e => setEditingLine(index, { bareItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select Bare PCB</option>{data.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> : <>
               <label className="text-xs font-bold text-black">Received as<select value={line.type} onChange={e => setEditingLine(index, { type: e.target.value as 'FINISHED_RETURN' | 'BARE_RETURN', bareItemId: '', finishedItemId: '' })} className={fieldClass + ' mt-1'}><option value="FINISHED_RETURN">Finish PCB variant</option><option value="BARE_RETURN">Bare PCB returned</option></select></label>
-              {line.type === 'BARE_RETURN' ? <label className="text-xs font-bold text-black">Bare PCB<select required value={line.bareItemId} onChange={e => setEditingLine(index, { bareItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select Bare PCB</option>{data.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> : <label className="text-xs font-bold text-black">Finish variant<select required value={line.finishedItemId} onChange={e => { const option = finishLookup.get(e.target.value); setEditingLine(index, { finishedItemId: e.target.value, bareItemId: option?.bareItemId || '' }); }} className={fieldClass + ' mt-1'}><option value="">Select mapped variant</option>{data.items.flatMap(item => item.finishedItems.map(finish => <option key={finish.id} value={finish.id}>{item.name} → {finish.name}</option>))}</select></label>}
+              {line.type === 'BARE_RETURN' ? <label className="text-xs font-bold text-black">Bare PCB<select required value={line.bareItemId} onChange={e => setEditingLine(index, { bareItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select Bare PCB</option>{data.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label> : <label className="block text-xs font-bold text-black">Finish PCB<SearchableFinishVariantPicker options={data.items.flatMap(item => (item.finishedItems || []).map(finish => ({ id: finish.id, bareItemId: item.id, label: finish.name })))} value={line.finishedItemId || ''} onChange={value => { const option = finishLookup.get(value); setEditingLine(index, { finishedItemId: value, bareItemId: option?.bareItemId || '' }); }} /></label>}
             </>}
             <label className="text-xs font-bold text-black">Quantity<input required type="number" min="1" step="1" inputMode="numeric" value={line.quantity} onChange={e => setEditingLine(index, { quantity: e.target.value })} className={fieldClass + ' mt-1'} /></label>
             <button type="button" disabled={editingVoucher.lines.length <= 1} onClick={() => setEditingVoucher({ ...editingVoucher, lines: editingVoucher.lines.filter((_, lineIndex) => lineIndex !== index) })} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Remove line</button>
@@ -410,14 +460,6 @@ export const MountingPcbTab: React.FC = () => {
           {!balances.filter(row => row.pending > 0).length ? <p className="text-sm text-black">No Bare PCB is currently pending with any party.</p> :
             <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Returned</th><th className="py-2 text-right">Pending</th></tr></thead><tbody>{balances.filter(row => row.pending > 0).sort((a, b) => (partyLookup.get(a.partyId) || '').localeCompare(partyLookup.get(b.partyId) || '') || (itemLookup.get(a.bareItemId) || '').localeCompare(itemLookup.get(b.bareItemId) || '')).map(row => <tr key={row.partyId + row.bareItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{partyLookup.get(row.partyId) || row.partyId}</td><td className="py-2 pr-3">{itemLookup.get(row.bareItemId) || row.bareItemId}</td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{(row.finishedReturned + row.bareReturned).toLocaleString('en-IN')}</td><td className="py-2 text-right font-black text-amber-800">{row.pending.toLocaleString('en-IN')} pcs</td></tr>)}</tbody></table></div>}
         </section>
-        <div className="grid gap-4 xl:grid-cols-2">
-          <section className={cardClass}><h3 className="mb-3 font-black">Party-wise pending summary</h3>{!partySummaries.length ? <p className="text-sm text-black">No pending PCB.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Pending models</th><th className="py-2 text-right">Pending pcs</th></tr></thead><tbody>{partySummaries.map(row => <tr key={row.partyId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{row.name}</td><td className="py-2 pr-3">{row.models}</td><td className="py-2 text-right font-black">{row.pending.toLocaleString('en-IN')}</td></tr>)}</tbody></table></div>}</section>
-          <section className={cardClass}><h3 className="mb-3 font-black">Bare PCB model-wise pending summary</h3>{!modelSummaries.length ? <p className="text-sm text-black">No pending PCB.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 pr-3">Parties holding</th><th className="py-2 text-right">Pending pcs</th></tr></thead><tbody>{modelSummaries.map(row => <tr key={row.bareItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{row.name}</td><td className="py-2 pr-3">{row.parties}</td><td className="py-2 text-right font-black">{row.pending.toLocaleString('en-IN')}</td></tr>)}</tbody></table></div>}</section>
-        </div>
-        <div className="grid gap-4 xl:grid-cols-2">
-          <section className={cardClass}><h3 className="mb-3 font-black">Party ledger by Bare PCB</h3>{data.parties.map(party => { const rows = partyRows(party.id); return <div key={party.id} className="mb-3 rounded-lg border border-slate-200 p-3 last:mb-0"><h4 className="mb-2 font-bold">{party.name}</h4>{!rows.length ? <p className="text-xs text-black">No entries yet.</p> : <ul className="space-y-1 text-sm">{rows.map(row => <li key={row.bareItemId} className="flex justify-between gap-3"><span>{itemLookup.get(row.bareItemId) || row.bareItemId}</span><strong>{row.pending.toLocaleString('en-IN')} pending</strong></li>)}</ul>}</div>; })}</section>
-          <section className={cardClass}><h3 className="mb-3 font-black">Bare PCB ledger by party</h3>{data.items.map(item => { const rows = modelRows(item.id); return <div key={item.id} className="mb-3 rounded-lg border border-slate-200 p-3 last:mb-0"><h4 className="mb-2 font-bold">{item.name}</h4>{!rows.length ? <p className="text-xs text-black">No entries yet.</p> : <ul className="space-y-1 text-sm">{rows.map(row => <li key={row.partyId} className="flex justify-between gap-3"><span>{partyLookup.get(row.partyId) || row.partyId}</span><strong>{row.pending.toLocaleString('en-IN')} pending</strong></li>)}</ul>}</div>; })}</section>
-        </div>
       </div>}
 
       {activeTab === 'OUTWARD' && <div className="space-y-4">{renderVoucherEntry('OUTWARD')}{renderVoucherList('OUTWARD')}</div>}
