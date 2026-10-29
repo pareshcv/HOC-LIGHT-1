@@ -91,7 +91,7 @@ import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { normalizeSupplyType, SupplyType, formatUniversalItemLine, parseUniversalItemLine, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getAlternatingOrderCardClass } from '../utils/universalOrderItemUtils';
-import { buildFactoryOrderWhatsAppUrl } from '../utils/factoryOrderWhatsApp';
+import { buildFactoryOrderWhatsAppMessage } from '../utils/factoryOrderWhatsApp';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { getOrderStatusDistribution, getOrderStatusPresentation, classifyFactoryOrderTab } from '../utils/crmOrderStatusUtils';
 import { SalesHeadTeamOverview } from './SalesHeadTeamOverview';
@@ -1292,18 +1292,29 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
 
-  const handleOpenFactoryOrderWhatsApp = (order: OrderRecord) => {
-    const linkedCustomer = customers.find(customer => customer.id === order.customerId);
-    const url = buildFactoryOrderWhatsAppUrl(
-      order,
-      order.customerMobile || (order as any).mobile || linkedCustomer?.mobile
-    );
-    if (!url) {
-      setCopyToast('Customer mobile number is missing or invalid for this order.');
+  const handleOpenFactoryOrderWhatsApp = async (order: OrderRecord) => {
+    const message = buildFactoryOrderWhatsAppMessage(order);
+    const showShareToast = (text: string) => {
+      setCopyToast(text);
       window.setTimeout(() => setCopyToast(''), 3000);
-      return;
+    };
+
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ title: `Order ${order.id}`, text: message });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      }
     }
-    window.open(url, '_blank', 'noopener,noreferrer');
+
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard is unavailable');
+      await navigator.clipboard.writeText(message);
+      showShareToast('Order details copied. Open WhatsApp or another app to share.');
+    } catch {
+      showShareToast('Device sharing is unavailable in this browser.');
+    }
   };
 
   const handleShareApprovedPiWhatsApp = async (order: OrderRecord) => {
@@ -3487,9 +3498,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                               }}
                               title="Share this order with the customer on WhatsApp"
                               aria-label={`Share order ${ord.id} on WhatsApp`}
-                              className="inline-flex h-8 w-9 shrink-0 items-center justify-center rounded-md border border-emerald-300 bg-[#25D366] text-white transition-colors hover:bg-[#20bd5a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-emerald-300 bg-white transition-colors hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
                             >
-                              <Phone className="h-4 w-4" />
+                              <svg aria-hidden="true" viewBox="0 0 32 32" className="h-7 w-7">
+                                <circle cx="16" cy="16" r="15" fill="#25D366" />
+                                <path fill="#fff" d="M23.4 8.6A10.4 10.4 0 0 0 6.9 21.1L5.5 26.5l5.5-1.4A10.4 10.4 0 0 0 23.4 8.6ZM16 24.7a8.6 8.6 0 0 1-4.4-1.2l-.3-.2-3.3.9.9-3.2-.2-.3A8.6 8.6 0 1 1 16 24.7Zm4.7-6.4c-.3-.1-1.6-.8-1.9-.9-.3-.1-.5-.1-.7.2l-.9 1.1c-.2.2-.3.2-.6.1a7 7 0 0 1-2.1-1.3 7.7 7.7 0 0 1-1.5-1.9c-.2-.3 0-.4.1-.6l.4-.5.3-.5c.1-.2 0-.4 0-.5l-.8-1.9c-.2-.5-.5-.4-.7-.4h-.6c-.2 0-.5.1-.8.4s-1 1-1 2.3 1 2.6 1.1 2.8c.1.2 2 3 4.8 4.2 1.8.8 2.5.9 3.4.8.5-.1 1.6-.7 1.8-1.3.2-.6.2-1.1.2-1.3-.1-.2-.3-.3-.5-.4Z" />
+                              </svg>
                             </button>
                           </div>
                         </div>
