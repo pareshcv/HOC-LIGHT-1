@@ -1649,7 +1649,7 @@ export const CrmManagementTab: React.FC = () => {
             )}
           </div>
           </div>
-          <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
+          <div className="hidden lg:block overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
             <table className="w-full text-left text-xs min-w-[1380px]">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
                 <tr>
