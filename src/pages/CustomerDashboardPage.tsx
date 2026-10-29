@@ -5,7 +5,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
 import { EnquiryRecord, OrderRecord, Product } from '../types';
-import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
+import { classifyFactoryOrderTab, getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { getAppNavigationSnapshotValue, isAppNavigationState, pushAppNavigationSnapshot } from '../utils/appNavigationHistory';
 import { getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { sortByNewestFirst } from '../utils/pipelineDateUtils';
@@ -40,6 +40,7 @@ import {
   EyeOff,
   Truck,
   Check,
+  X,
   Download,
   AlertTriangle,
   Bell
@@ -714,6 +715,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                 <div className="space-y-4">
                   {orders.map((ord, orderIndex) => {
                     const approvedPi = ord.customerVisiblePi;
+                    const isCancelledOrRejected = classifyFactoryOrderTab(ord) === 'cancelled_rejected' ||
+                      String(ord.factoryStage || '').trim().toLowerCase() === 'rejected';
                     const pendingCancelReq = ord.modificationRequests?.find(r => r.requestType === 'CANCELLATION' && r.status === 'PENDING') || (ord.cancellationStatus === 'PENDING');
                     const biltyPhoto = ord.factoryPhotos?.find(p => p.stage === 'BILTY');
 
@@ -799,8 +802,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                               <Package className="w-3.5 h-3.5 text-amber-600" />
                               Manufacturing & Delivery Pipeline:
                             </span>
-                            <span className="font-bold uppercase text-[10px] tracking-wide text-amber-800 bg-amber-100 border border-amber-200/70 px-2 py-0.5 rounded-md">
-                              {getOrderStatusPresentation(ord).label}
+                            <span className={`font-bold uppercase text-[10px] tracking-wide border px-2 py-0.5 rounded-md ${isCancelledOrRejected ? 'text-rose-800 bg-rose-100 border-rose-200' : 'text-amber-800 bg-amber-100 border-amber-200/70'}`}>
+                              {isCancelledOrRejected && !isOrderCancelled(ord) ? 'REJECTED' : getOrderStatusPresentation(ord).label}
                             </span>
                           </div>
 
@@ -829,21 +832,23 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                               <div className="py-1">
                                 <div className="grid grid-cols-5 gap-1 relative">
                                   {stepLabels.map((st, sIdx) => {
-                                    const isDone = isOrderComplete || sIdx < activeStep;
-                                    const isCurrent = !isOrderComplete && sIdx === activeStep;
+                                    const isDone = !isCancelledOrRejected && (isOrderComplete || sIdx < activeStep);
+                                    const isCurrent = !isCancelledOrRejected && !isOrderComplete && sIdx === activeStep;
                                     return (
                                       <div key={sIdx} className="flex flex-col items-center text-center">
                                         <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold border transition-all ${
-                                          isDone 
-                                            ? 'bg-emerald-600 border-emerald-600 text-white' 
-                                            : isCurrent 
-                                            ? 'bg-amber-500 border-amber-600 text-slate-950 ring-2 ring-amber-200 animate-pulse' 
+                                          isCancelledOrRejected
+                                            ? 'bg-rose-600 border-rose-700 text-white'
+                                            : isDone
+                                            ? 'bg-emerald-600 border-emerald-600 text-white'
+                                            : isCurrent
+                                            ? 'bg-amber-500 border-amber-600 text-slate-950 ring-2 ring-amber-200 animate-pulse'
                                             : 'bg-white border-slate-300 text-slate-400'
                                         }`}>
-                                          {isDone ? <Check className="w-3 h-3 stroke-[3]" /> : sIdx + 1}
+                                          {isCancelledOrRejected ? <X className="w-3.5 h-3.5 stroke-[3]" /> : isDone ? <Check className="w-3 h-3 stroke-[3]" /> : sIdx + 1}
                                         </div>
                                         <span className={`text-[10px] mt-1 font-bold truncate max-w-full ${
-                                          isCurrent ? 'text-amber-700' : isDone ? 'text-slate-800' : 'text-slate-400'
+                                          isCancelledOrRejected ? 'text-rose-700 line-through decoration-rose-600' : isCurrent ? 'text-amber-700' : isDone ? 'text-slate-800' : 'text-slate-400'
                                         }`}>
                                           {st.title}
                                         </span>
