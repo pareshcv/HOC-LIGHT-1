@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useWishlist } from '../context/WishlistContext';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
@@ -339,7 +340,7 @@ export const WishlistDrawer: React.FC<WishlistDrawerProps> = ({ onOpenProduct })
 
     if (shouldOpenWhatsApp && cleanTargetPhone) {
       const url = `https://wa.me/${cleanTargetPhone}?text=${encodeURIComponent(msg)}`;
-      window.open(url, '_blank', 'noopener,noreferrer');
+      void shareWhatsAppUrl(url, 'Share order inquiry');
     } else {
       alert('✓ Order Inquiry successfully created and dispatched directly to CRM Sales Dashboard!');
     }
