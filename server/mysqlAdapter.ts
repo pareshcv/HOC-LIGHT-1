@@ -1909,6 +1909,21 @@ export async function loadFullRelationalDatabase(fallbackLocalDb?: any): Promise
       }
     };
 
+    // Keep incremental relational writes aligned with the actual rows read from
+    // MySQL after startup reconciliation. The KV snapshot may contain merged
+    // fields, so using its signatures here would make the first order save
+    // rewrite every relational row after each server restart.
+    lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures({
+      ...consolidatedDb,
+      products: relationalProducts,
+      categories: relationalCategories,
+      orders: relationalOrders,
+      enquiries: relationalEnquiries,
+      members: relationalMembers,
+      customers: relationalCustomers,
+      settings: relationalSettings
+    });
+
     return {
       db: consolidatedDb,
       relationalProductsCount: relationalProducts.length,
