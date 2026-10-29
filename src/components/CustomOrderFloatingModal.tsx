@@ -799,8 +799,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
         whatsappPopup?.close();
       }
 
-      // Keep the emergency/order result open when the popup was blocked so
-      // the user can tap the explicit WhatsApp fallback link.
+      // Keep the order result open only if WhatsApp could not be launched.
       if (!whatsappUrl || whatsappOpened) {
         setTimeout(() => {
           handleClose();
