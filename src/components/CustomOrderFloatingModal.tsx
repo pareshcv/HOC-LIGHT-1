@@ -1528,6 +1528,59 @@ export const CustomOrderFloatingModal: React.FC = () => {
           </div>
         </div>
       )}
+      {showWhatsAppSharePopup && whatsappShareUrl && (
+        <div role="dialog" aria-modal="true" aria-labelledby="order-whatsapp-share-title" className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm">
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-emerald-100 bg-emerald-50 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <WhatsAppBrandIcon className="h-5 w-5 text-emerald-700" />
+                <h3 id="order-whatsapp-share-title" className="text-sm font-black text-slate-900">Send order to customer via WhatsApp</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setShowWhatsAppSharePopup(false); setWhatsappShareUrl(null); }}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-emerald-100 hover:text-slate-900"
+                aria-label="Close WhatsApp share"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-3 p-4">
+              <p className="text-xs text-slate-600">The order is saved. Review the WhatsApp link, then open the app share menu to choose where to send it.</p>
+              <a
+                href={whatsappShareUrl}
+                className="block max-h-28 overflow-auto break-all rounded-xl border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-blue-700 underline"
+              >
+                {whatsappShareUrl}
+              </a>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setShowWhatsAppSharePopup(false); setWhatsappShareUrl(null); }}
+                  className="rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void shareWhatsAppUrl(whatsappShareUrl, 'Send order to customer via WhatsApp').then(shared => {
+                      if (shared) {
+                        setShowWhatsAppSharePopup(false);
+                        setWhatsappShareUrl(null);
+                      }
+                    });
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-black text-white hover:bg-emerald-500"
+                >
+                  <WhatsAppBrandIcon className="h-4 w-4" />
+                  Share via apps
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };
