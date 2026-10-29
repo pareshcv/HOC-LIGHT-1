@@ -12,6 +12,7 @@ import {
   Box
 } from 'lucide-react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useModalHistoryBack } from '../hooks/useModalHistoryBack';
 
 interface ProductGalleryModalProps {
   product: (Product | { name?: string; modelNumber?: string; mainImage?: string; images?: string[]; [key: string]: any }) | null;
@@ -45,10 +46,8 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
   const [isSwiping, setIsSwiping] = useState(false);
   const [isPanning, setIsPanning] = useState(false);
   const [isMouseDown, setIsMouseDown] = useState(false);
-  const historyEntryRef = useRef<string | null>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
   const isOpen = Boolean(product);
+  const closePreview = useModalHistoryBack(isOpen, onClose);
 
   useBodyScrollLock(isOpen);
 
@@ -82,37 +81,6 @@ export const ProductGalleryModal: React.FC<ProductGalleryModalProps> = ({
     setCurrentIndex(Math.min(initialIndex, Math.max(0, images.length - 1)));
     resetView();
   }, [product, initialIndex, images.length, resetView]);
-
-  // Put the gallery above the product page in browser history so mobile Back
-  // closes the image preview before navigating away from the product.
-  useEffect(() => {
-    if (!isOpen) return;
-    const entryId = `hoc-gallery-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    const existingState = window.history.state && typeof window.history.state === 'object'
-      ? window.history.state
-      : {};
-    window.history.pushState({ ...existingState, hocGalleryPreviewId: entryId }, '', window.location.href);
-    historyEntryRef.current = entryId;
-
-    const handlePopState = () => {
-      if (historyEntryRef.current !== entryId) return;
-      historyEntryRef.current = null;
-      onCloseRef.current();
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => {
-      window.removeEventListener('popstate', handlePopState);
-    };
-  }, [isOpen]);
-
-  const closePreview = useCallback(() => {
-    const entryId = historyEntryRef.current;
-    if (entryId && window.history.state?.hocGalleryPreviewId === entryId) {
-      window.history.back();
-      return;
-    }
-    onClose();
-  }, [onClose]);
 
   // Navigate images smoothly
   const goToNext = useCallback(() => {
