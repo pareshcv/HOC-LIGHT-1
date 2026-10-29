@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { RefreshCw } from 'lucide-react';
-import { requestManualAppRefresh } from '../utils/appDataRefresh';
 
 interface PullToRefreshProps {
   children: React.ReactNode;
@@ -9,9 +8,10 @@ interface PullToRefreshProps {
 
 const REFRESH_THRESHOLD = 76;
 const MAX_PULL_DISTANCE = 132;
-const REFRESH_INDICATOR_MS = 1100;
+const RELOAD_DELAY_MS = 140;
+const PULL_REFRESH_RESTORE_KEY = 'hoc_pull_refresh_restore_v1';
 
-/** App-wide pull-to-refresh that keeps the current page visible during background data refresh. */
+/** App-wide pull-to-refresh that reloads the current route and restores its scroll position. */
 export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
   const [pullDistance, setPullDistance] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -20,9 +20,39 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
   const pullClaimedRef = useRef(false);
   const refreshingRef = useRef(false);
   const lastRefreshAtRef = useRef(0);
-  const refreshIndicatorTimerRef = useRef<number | null>(null);
+  const reloadTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    let restoreObserver: MutationObserver | null = null;
+    let restoreInterval: number | null = null;
+    let restoreDeadline: number | null = null;
+
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(PULL_REFRESH_RESTORE_KEY) || 'null');
+      const currentRoute = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (saved?.route === currentRoute && Number.isFinite(saved.scrollY) && Date.now() - saved.savedAt < 30_000) {
+        restoreDeadline = Date.now() + 5000;
+        const restorePosition = () => {
+          const maxScrollY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+          if (saved.scrollY > maxScrollY + 2 && Date.now() < (restoreDeadline || 0)) return;
+          window.scrollTo(0, Math.min(Math.max(0, saved.scrollY), maxScrollY));
+          sessionStorage.removeItem(PULL_REFRESH_RESTORE_KEY);
+          restoreObserver?.disconnect();
+          if (restoreInterval !== null) window.clearInterval(restoreInterval);
+          restoreInterval = null;
+        };
+        restoreObserver = new MutationObserver(restorePosition);
+        restoreObserver.observe(document.body, { childList: true, subtree: true, attributes: true });
+        restoreInterval = window.setInterval(restorePosition, 120);
+        window.requestAnimationFrame(() => window.requestAnimationFrame(restorePosition));
+        window.setTimeout(restorePosition, 5100);
+      } else if (saved) {
+        sessionStorage.removeItem(PULL_REFRESH_RESTORE_KEY);
+      }
+    } catch {
+      try { sessionStorage.removeItem(PULL_REFRESH_RESTORE_KEY); } catch {}
+    }
+
     const canStartAtTop = (target: EventTarget | null) => {
       const pageScroller = document.scrollingElement;
       if ((pageScroller?.scrollTop || window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) > 2) return false;
@@ -99,11 +129,17 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       pullDistanceRef.current = 0;
       setPullDistance(0);
       setRefreshing(true);
-      requestManualAppRefresh();
-      refreshIndicatorTimerRef.current = window.setTimeout(() => {
-        refreshingRef.current = false;
-        setRefreshing(false);
-      }, REFRESH_INDICATOR_MS);
+      try {
+        const route = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        sessionStorage.setItem(PULL_REFRESH_RESTORE_KEY, JSON.stringify({
+          route,
+          scrollY: window.scrollY,
+          savedAt: Date.now()
+        }));
+      } catch {
+        // The current hash route is still preserved by the browser if storage is unavailable.
+      }
+      reloadTimerRef.current = window.setTimeout(() => window.location.reload(), RELOAD_DELAY_MS);
     };
 
     const onTouchCancel = () => resetPull();
@@ -117,7 +153,9 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
       document.removeEventListener('touchmove', onTouchMove);
       document.removeEventListener('touchend', onTouchEnd);
       document.removeEventListener('touchcancel', onTouchCancel);
-      if (refreshIndicatorTimerRef.current !== null) window.clearTimeout(refreshIndicatorTimerRef.current);
+      restoreObserver?.disconnect();
+      if (restoreInterval !== null) window.clearInterval(restoreInterval);
+      if (reloadTimerRef.current !== null) window.clearTimeout(reloadTimerRef.current);
     };
   }, []);
 
@@ -133,7 +171,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({ children }) => {
           {(showPullIndicator || refreshing) && (
             <div
               role={refreshing ? 'status' : undefined}
-              aria-label={refreshing ? 'Refreshing data in background' : undefined}
+              aria-label={refreshing ? 'Refreshing page' : undefined}
               aria-hidden={refreshing ? undefined : true}
               className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+8px)] z-[11000] grid h-11 w-11 place-items-center rounded-full bg-slate-950 text-white shadow-xl"
               style={{
