@@ -45,17 +45,7 @@ export function buildFactoryOrderWhatsAppUrl(order: FactoryOrderWhatsAppDetails,
   return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
 }
 
-/** Builds a platform link that hands order details to WhatsApp or WhatsApp Business. */
-export function buildFactoryOrderWhatsAppLaunchUrl(message: string, userAgent: string): string {
-  const encodedMessage = encodeURIComponent(message);
-
-  if (/Android/i.test(userAgent)) {
-    const appStoreFallback = encodeURIComponent('https://play.google.com/store/search?q=WhatsApp&c=apps');
-    const whatsappFallback = encodeURIComponent(
-      `intent://send?text=${encodedMessage}#Intent;scheme=whatsapp;action=android.intent.action.VIEW;package=com.whatsapp;S.browser_fallback_url=${appStoreFallback};end`
-    );
-    return `intent://send?text=${encodedMessage}#Intent;scheme=whatsapp;action=android.intent.action.VIEW;package=com.whatsapp.w4b;S.browser_fallback_url=${whatsappFallback};end`;
-  }
-
-  return `whatsapp://send?text=${encodedMessage}`;
+/** Uses WhatsApp's universal link so Android/iOS can open the installed app association. */
+export function buildFactoryOrderWhatsAppLaunchUrl(message: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(message)}`;
 }
