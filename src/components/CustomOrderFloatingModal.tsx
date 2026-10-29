@@ -1394,7 +1394,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
                         <button
                           type="button"
                           disabled={loading || orderRows.every(r => !r.description.trim())}
-                          onClick={handleSubmitToCrm}
+                          onClick={() => handleSubmitToCrm(true)}
                           className="min-w-0 min-h-12 sm:min-h-14 rounded-2xl overflow-hidden shadow-md border border-slate-700 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 hover:from-slate-800 hover:to-slate-700 text-white font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 text-center"
                           title="Send to CRM"
                         >
