@@ -108,6 +108,7 @@ function getInitialViewFromHash(): string {
 }
 
 const LIVE_SITE_ROUTE_STORAGE_KEY = 'hoc_live_site_return_route_v1';
+const ORDER_DETAIL_RETURN_STORAGE_KEY = 'hoc_order_detail_return_scroll_v1';
 const LIVE_SITE_ROUTE_VIEWS = new Set(['home', 'products', 'categories', 'about', 'contact', 'privacy', 'terms', 'product-detail']);
 const DASHBOARD_ROUTE_VIEWS = new Set([
   'admin-panel', 'customer-dashboard', 'sales-head-dashboard', 'rep-dashboard',
@@ -179,6 +180,24 @@ function CatalogueAppContent() {
       window.history.replaceState({ ...state, hocAdminTab: adminActiveTab }, '', window.location.href);
     }
   }, [currentView, adminActiveTab]);
+
+  // Restore the dashboard scroll position after closing an order history page.
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(ORDER_DETAIL_RETURN_STORAGE_KEY) || 'null');
+      if (!saved || saved.view !== currentView || currentView === 'order-detail' || !Number.isFinite(saved.savedAt)) return;
+      if (Date.now() - saved.savedAt > 30 * 60 * 1000) {
+        sessionStorage.removeItem(ORDER_DETAIL_RETURN_STORAGE_KEY);
+        return;
+      }
+      sessionStorage.removeItem(ORDER_DETAIL_RETURN_STORAGE_KEY);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => window.scrollTo({ top: Math.max(0, Number(saved.scrollY) || 0), behavior: 'auto' }));
+      });
+    } catch {
+      sessionStorage.removeItem(ORDER_DETAIL_RETURN_STORAGE_KEY);
+    }
+  }, [currentView]);
 
   // Desktop gets an in-app Back control. Mobile uses the browser/device Back gesture.
   useEffect(() => {
@@ -329,9 +348,24 @@ function CatalogueAppContent() {
 
     const handleHashChangeEvent = () => {
       if (!isPopstateRef.current) {
+        const nextHash = window.location.hash.replace(/^#/, '').trim();
+        if (nextHash.startsWith('order-detail/')) {
+          const previousState = window.history.state;
+          const sourceView = isAppNavigationState(previousState) && typeof previousState.hocView === 'string'
+            ? previousState.hocView
+            : currentView;
+          try {
+            sessionStorage.setItem('hoc_prev_return_view', sourceView);
+            sessionStorage.setItem(ORDER_DETAIL_RETURN_STORAGE_KEY, JSON.stringify({
+              view: sourceView,
+              scrollY: window.scrollY,
+              savedAt: Date.now()
+            }));
+          } catch {}
+        }
         const currentDepth = getAppNavigationDepth(window.history.state);
         navigationDepthRef.current = markCurrentAppNavigation(
-          window.location.hash.replace(/^#/, '').trim() || 'home',
+          nextHash || 'home',
           Math.max(currentDepth, navigationDepthRef.current) + 1
         );
       }
@@ -408,6 +442,13 @@ function CatalogueAppContent() {
     if ((view === 'order-detail' || view === 'order-search') && currentView !== 'order-detail' && currentView !== 'order-search') {
       try {
         sessionStorage.setItem('hoc_prev_return_view', currentView);
+        if (view === 'order-detail') {
+          sessionStorage.setItem(ORDER_DETAIL_RETURN_STORAGE_KEY, JSON.stringify({
+            view: currentView,
+            scrollY: window.scrollY,
+            savedAt: Date.now()
+          }));
+        }
       } catch {}
     }
     let routeHash = '';
@@ -726,6 +767,10 @@ function CatalogueAppContent() {
       <OrderDetailHistoryPage
         orderId={activeOrderId}
         onBack={() => {
+          if (canGoBackInApp() && goBackInApp()) {
+            try { sessionStorage.removeItem('hoc_prev_return_view'); } catch {}
+            return;
+          }
           const prevView = typeof window !== 'undefined' ? sessionStorage.getItem('hoc_prev_return_view') : null;
           if (prevView && prevView !== 'order-detail' && prevView !== 'order-search') {
             sessionStorage.removeItem('hoc_prev_return_view');
