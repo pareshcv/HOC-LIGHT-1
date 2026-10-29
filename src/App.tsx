@@ -348,9 +348,24 @@ function CatalogueAppContent() {
 
     const handleHashChangeEvent = () => {
       if (!isPopstateRef.current) {
+        const nextHash = window.location.hash.replace(/^#/, '').trim();
+        if (nextHash.startsWith('order-detail/')) {
+          const previousState = window.history.state;
+          const sourceView = isAppNavigationState(previousState) && typeof previousState.hocView === 'string'
+            ? previousState.hocView
+            : currentView;
+          try {
+            sessionStorage.setItem('hoc_prev_return_view', sourceView);
+            sessionStorage.setItem(ORDER_DETAIL_RETURN_STORAGE_KEY, JSON.stringify({
+              view: sourceView,
+              scrollY: window.scrollY,
+              savedAt: Date.now()
+            }));
+          } catch {}
+        }
         const currentDepth = getAppNavigationDepth(window.history.state);
         navigationDepthRef.current = markCurrentAppNavigation(
-          window.location.hash.replace(/^#/, '').trim() || 'home',
+          nextHash || 'home',
           Math.max(currentDepth, navigationDepthRef.current) + 1
         );
       }
