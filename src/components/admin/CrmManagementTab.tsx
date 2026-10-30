@@ -684,6 +684,22 @@ export const CrmManagementTab: React.FC = () => {
     }
   }, [subTab]);
 
+  useEffect(() => {
+    if (subTab !== 'audit') return;
+    let cancelled = false;
+    fetch('/api/crm/audit-logs?limit=1500', { cache: 'no-store' })
+      .then(async response => response.ok ? response.json() : null)
+      .then(data => { if (!cancelled && Array.isArray(data)) setAuditLogs(data); })
+      .catch(error => console.error('Failed to refresh audit log:', error));
+    return () => { cancelled = true; };
+  }, [subTab]);
+
+  useEffect(() => {
+    if (subTab !== 'sessions') return;
+    const interval = window.setInterval(() => void fetchActiveSessions(), 30_000);
+    return () => window.clearInterval(interval);
+  }, [subTab]);
+
   const loadAllCrmData = async (showSyncIndicator = false) => {
     if (showSyncIndicator) setLoading(true);
     try {
@@ -1614,45 +1630,27 @@ export const CrmManagementTab: React.FC = () => {
                 return (
                   <article key={inq.id} className={"rounded-xl border border-slate-200 p-3 shadow-sm " + getAlternatingOrderCardClass(inquiryIndex)}>
                     <div className="flex min-w-0 items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="text-[9px] font-bold uppercase tracking-wide text-slate-500">WhatsApp / Quotation Inquiry</span>
-                        <div className="break-all font-mono text-xs font-bold text-blue-700">
-                          #{inq.referenceId || inq.id}
-                        </div>
+                      <div className="min-w-0 break-all font-mono text-sm font-bold text-blue-700">#{inq.id || inq.referenceId}</div>
+                      <div className="shrink-0 text-right">
+                        <span className={"inline-block rounded px-2 py-1 text-[9px] font-bold uppercase " + statusClass}>{inq.status || 'pending'}</span>
+                        <div className="mt-1 whitespace-nowrap font-mono text-[9px] text-slate-500">{inq.date || inq.createdAt?.slice(0, 10)}{inq.time ? ' · ' + inq.time : ''}</div>
                       </div>
-                      <span className={"shrink-0 rounded px-2 py-1 text-[9px] font-bold uppercase " + statusClass}>
-                        {inq.status || 'pending'}
-                      </span>
                     </div>
 
-                    <div className="mt-2 min-w-0">
-                      <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Customer / Shop</div>
+                    <div className="mt-1 min-w-0">
                       <div className="break-words text-sm font-bold leading-snug text-slate-900 [overflow-wrap:anywhere]">
-                        {shopDisplayName || contactName || 'B2B Client'}
+                        {shopDisplayName || contactName || 'B2B Client'}{((inq as any).city || (inq as any).customerCity || customerMatch?.city) ? <span className="font-medium text-slate-500"> — {(inq as any).city || (inq as any).customerCity || customerMatch?.city}</span> : null}
                       </div>
-                      {showContact && <div className="mt-0.5 break-words text-[11px] text-slate-600">Contact: {contactName}</div>}
-                      {contactMobile && <div className="text-[10px] text-slate-500">+91 {contactMobile}</div>}
-                      {inq.createdByName && <div className="text-[10px] font-semibold text-amber-800">Created by: {inq.createdByName}</div>}
+                      {showContact && <div className="mt-0.5 break-words text-xs text-slate-600">{contactName}{contactMobile ? <span className="text-blue-700"> — +91 {contactMobile}</span> : null}</div>}
                     </div>
 
                     <OrderCardItemMatrix order={inq} items={inquiryItems} compact />
 
-                    <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-200 pt-2 text-xs">
-                      <div className="min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Routed To</div>
-                        <div className="break-words font-semibold text-indigo-700 [overflow-wrap:anywhere]">{inq.salesRepName || 'Unassigned'}</div>
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Quantity</div>
-                        <div className="break-words font-bold text-slate-900">{inq.quantity || '1 Project'}</div>
-                      </div>
-                      <div className="col-span-2 min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Date / Time</div>
-                        <div className="break-words font-mono text-[10px] text-slate-600">{inq.date || inq.createdAt?.slice(0, 10)} {inq.time}</div>
-                      </div>
+                    <div className="mt-2 flex min-w-0 items-center border-t border-slate-200 pt-2 text-xs">
+                      <div className="min-w-0"><span className="text-[9px] font-bold uppercase text-slate-500">Routed to</span><span className="ml-1 break-words font-semibold text-indigo-700">{inq.salesRepName || 'Unassigned'}</span></div>
                     </div>
 
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
+                    <div className="mt-2 flex flex-nowrap items-center justify-between gap-2 border-t border-slate-200 pt-2">
                       {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(inq.status || '') ? (
                         <button
                           type="button"
@@ -2196,12 +2194,15 @@ export const CrmManagementTab: React.FC = () => {
                       >
                         #{ord.masterOrderId || ord.id}
                       </a>
-                      <span
-                        className={`max-w-[48%] shrink-0 break-words rounded px-2 py-1 text-right text-[9px] font-bold uppercase leading-tight ${statusPresentation.className}`}
-                        title={ord.factoryStage ? `Factory stage: ${ord.factoryStage.replace(/_/g, ' ')}` : `Order status: ${ord.orderStatus}`}
-                      >
-                        {statusPresentation.label}
-                      </span>
+                      <div className="max-w-[46%] shrink-0 text-right">
+                        <span
+                                                className={`max-w-full shrink-0 break-words rounded px-2 py-1 text-right text-[9px] font-bold uppercase leading-tight ${statusPresentation.className}`}
+                                                title={ord.factoryStage ? `Factory stage: ${ord.factoryStage.replace(/_/g, ' ')}` : `Order status: ${ord.orderStatus}`}
+                                              >
+                                                {statusPresentation.label}
+                                              </span>
+                        <div className="mt-1 whitespace-nowrap font-mono text-[9px] text-slate-500">{ord.date} · {ord.time}</div>
+                      </div>
                     </div>
 
                     <div className="mt-2 min-w-0">
@@ -2222,9 +2223,7 @@ export const CrmManagementTab: React.FC = () => {
                         <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Assigned Sales Rep</div>
                         <div className="break-words text-slate-800 [overflow-wrap:anywhere]">{ord.salesRepName || '—'}</div>
                       </div>
-                      <div className="col-span-2 min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Date &amp; Time</div>
-                        <div className="break-words font-mono text-[11px] text-slate-600">{ord.date} {ord.time}</div>
+                      
                       </div>
                     </div>
 
@@ -2500,36 +2499,42 @@ export const CrmManagementTab: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  auditLogs.slice(0, 100).map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/60 font-mono text-[11px]">
+                  auditLogs.slice(0, 1500).map((log) => {
+                    const row = log as any;
+                    const timestamp = row.timestamp || [row.date, row.time].filter(Boolean).join(' ') || row.createdAt || '—';
+                    const role = String(row.role || '—');
+                    const normalizedRole = role.toLowerCase();
+                    return (
+                    <tr key={row.id || timestamp} className="hover:bg-slate-50/60 font-mono text-[11px]">
                       <td className="p-3.5 text-slate-500 whitespace-nowrap">
-                        {log.timestamp}
+                        {timestamp}
                       </td>
                       <td className="p-3.5 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                          log.role === 'admin'
+                          normalizedRole === 'admin' || normalizedRole === 'main_admin' || normalizedRole === 'super_admin'
                             ? 'bg-purple-100 text-purple-800'
-                            : log.role === 'sales_rep'
+                            : normalizedRole === 'sales_rep' || normalizedRole === 'sales_representative'
                             ? 'bg-blue-100 text-blue-800'
                             : 'bg-slate-100 text-slate-700'
                         }`}>
-                          {log.role}
+                          {role}
                         </span>
                       </td>
                       <td className="p-3.5 font-semibold text-slate-800 whitespace-nowrap">
-                        {log.userName}
+                        {row.userName || row.user || row.actorName || row.identifier || '—'}
                       </td>
                       <td className="p-3.5 font-bold text-slate-900 whitespace-nowrap">
-                        {log.action}
+                        {row.action || '—'}
                       </td>
-                      <td className="p-3.5 text-slate-600 max-w-sm truncate" title={log.details}>
-                        {log.details}
+                      <td className="p-3.5 text-slate-600 max-w-sm truncate" title={row.details || row.description || ''}>
+                        {row.details || row.description || '—'}
                       </td>
                       <td className="p-3.5 text-slate-400 whitespace-nowrap">
-                        {log.ipAddress || '127.0.0.1'}
+                        {row.ipAddress || row.ip || '—'}
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -2571,7 +2576,7 @@ export const CrmManagementTab: React.FC = () => {
               <span className="text-2xl font-black text-slate-900 mt-1 block">
                 {activeSessionsData ? activeSessionsData.totalAccounts : 0}
               </span>
-              <span className="text-[10px] text-slate-400 mt-0.5 block">Unique users connected</span>
+              <span className="text-[10px] text-slate-400 mt-0.5 block">Accounts with a device active in the last 15 minutes</span>
             </div>
 
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
@@ -2579,7 +2584,7 @@ export const CrmManagementTab: React.FC = () => {
               <span className="text-2xl font-black text-emerald-600 mt-1 block">
                 {activeSessionsData ? activeSessionsData.totalActiveSessions : 0}
               </span>
-              <span className="text-[10px] text-emerald-600 font-medium mt-0.5 block">Live authorization tokens</span>
+              <span className="text-[10px] text-emerald-600 font-medium mt-0.5 block">Unique devices active in the last 15 minutes</span>
             </div>
 
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs col-span-2">
