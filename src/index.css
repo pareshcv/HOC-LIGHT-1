@@ -303,3 +303,40 @@ button, a, input, select, textarea {
 @media (max-width: 767px) {
   html, body { overscroll-behavior-y: contain; }
 }
+
+
+/* Mobile dashboard card audit: keep the border-to-border separation uniform. */
+@media (max-width: 767px) {
+  :where(#admin-layout main, #admin-dashboard, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) {
+    --mobile-dashboard-card-gap: 4px; /* 1.06mm at CSS reference pixels */
+  }
+
+  :where(#admin-layout main, #admin-dashboard, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard)
+  :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-xl"][class*="border"][class*="p-"], div[class*="rounded-2xl"][class*="border"], div[class*="rounded-3xl"][class*="border"]):not([class*="border-dashed"]) {
+    border: 2px solid #000 !important;
+    margin: 0 !important;
+  }
+
+  /* Card lists in flex/grid layouts use one 4px gap between their outer borders. */
+  :where(#admin-layout main, #admin-dashboard, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard)
+  :is(div, ul, ol, main, section, article)[class*="flex"]:has(> :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-xl"][class*="border"][class*="p-"], div[class*="rounded-2xl"][class*="border"], div[class*="rounded-3xl"][class*="border"]) + :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-xl"][class*="border"][class*="p-"], div[class*="rounded-2xl"][class*="border"], div[class*="rounded-3xl"][class*="border"])) {
+    gap: 4px !important;
+    row-gap: 4px !important;
+    column-gap: 4px !important;
+  }
+
+  :where(#admin-layout main, #admin-dashboard, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard)
+  :is(div, ul, ol, main, section, article)[class*="grid"]:has(> :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-xl"][class*="border"][class*="p-"], div[class*="rounded-2xl"][class*="border"], div[class*="rounded-3xl"][class*="border"]) + :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-xl"][class*="border"][class*="p-"], div[class*="rounded-2xl"][class*="border"], div[class*="rounded-3xl"][class*="border"])) {
+    gap: 4px !important;
+    row-gap: 4px !important;
+    column-gap: 4px !important;
+  }
+
+  /* Also normalize normal-flow lists, where spacing was previously uneven or zero. */
+  :where(#admin-layout main, #admin-dashboard, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard)
+  :is(div, ul, ol, main, section, article):not([class*="flex"]):not([class*="grid"]):has(> :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-xl"][class*="border"][class*="p-"], div[class*="rounded-2xl"][class*="border"], div[class*="rounded-3xl"][class*="border"]) + :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-xl"][class*="border"][class*="p-"], div[class*="rounded-2xl"][class*="border"], div[class*="rounded-3xl"][class*="border"))
+  > :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-xl"][class*="border"][class*="p-"], div[class*="rounded-2xl"][class*="border"], div[class*="rounded-3xl"][class*="border"])
+  + :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-xl"][class*="border"][class*="p-"], div[class*="rounded-2xl"][class*="border"], div[class*="rounded-3xl"][class*="border"]) {
+    margin-block-start: 4px !important;
+  }
+}
