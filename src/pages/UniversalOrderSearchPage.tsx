@@ -217,10 +217,20 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
 
       // Status filter
       if (statusFilter !== 'ALL') {
-        const s = String(ord.orderStatus || (ord as any).status || '').toUpperCase();
+        const statusKey = getOrderStatusPresentation(ord).key.toLowerCase();
         if (statusFilter === 'HOLD') {
-          if (s !== 'HOLD' && ord.holdStatus !== 'ON_HOLD') return false;
-        } else if (s !== statusFilter) {
+          if (statusKey !== 'hold') return false;
+        } else if (statusFilter === 'NEW_ORDER') {
+          if (statusKey !== 'new_order') return false;
+        } else if (statusFilter === 'CONFIRMED') {
+          if (statusKey !== 'confirmed' && statusKey !== 'new_order') return false;
+        } else if (statusFilter === 'IN_PRODUCTION') {
+          if (statusKey !== 'in_production') return false;
+        } else if (statusFilter === 'RAW_MATERIAL') {
+          if (!statusKey.startsWith('material_')) return false;
+        } else if (statusFilter === 'COMPLETED') {
+          if (statusKey !== 'dispatched' && statusKey !== 'completed') return false;
+        } else if (statusKey !== statusFilter.toLowerCase()) {
           return false;
         }
       }
@@ -381,15 +391,12 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
             )}
           </div>
 
-          {/* Quick Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            
-            {/* Status Pills */}
+          {/* Desktop quick filters */}
+          <div className="hidden sm:flex flex-wrap items-center justify-between gap-3 pt-1">
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
               <span className="text-[11px] font-bold text-slate-400 flex items-center gap-1 mr-1">
                 <Filter className="w-3 h-3" /> Status:
               </span>
-
               {[
                 { id: 'ALL', label: 'All Orders' },
                 { id: 'CONFIRMED', label: 'New / Confirmed' },
@@ -412,9 +419,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               ))}
             </div>
 
-            {/* Universal Sort, Sales Rep Filter & Results Count */}
             <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full sm:w-auto justify-between sm:justify-end">
-              {/* Universal Sort Selector */}
               <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 rounded-lg px-2.5 py-1 shadow-3xs">
                 <ArrowUpDown className="w-3 h-3 text-amber-700 shrink-0" />
                 <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
@@ -450,7 +455,61 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                 {filteredOrders.length} loaded · {totalOrderCount} total
               </span>
             </div>
+          </div>
 
+          {/* Three-row mobile filter layout: search, status/sort, then rep/count. */}
+          <div className="sm:hidden space-y-2 pt-1">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="sr-only" htmlFor="universal-order-status-filter">Order status</label>
+              <select
+                id="universal-order-status-filter"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full min-w-0 rounded-lg border border-slate-300 bg-slate-50 px-2 py-2 text-[11px] font-bold text-slate-800"
+              >
+                <option value="ALL">All Orders</option>
+                <option value="NEW_ORDER">New</option>
+                <option value="CONFIRMED">Confirmed</option>
+                <option value="IN_PRODUCTION">In Production</option>
+                <option value="RAW_MATERIAL">Material SKD</option>
+                <option value="COMPLETED">Dispatch</option>
+                <option value="HOLD">On Hold</option>
+              </select>
+
+              <label className="sr-only" htmlFor="universal-order-sort">Sort orders</label>
+              <select
+                id="universal-order-sort"
+                value={orderSortOption}
+                onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
+                className="w-full min-w-0 rounded-lg border border-amber-300 bg-amber-50 px-2 py-2 text-[11px] font-bold text-slate-800"
+              >
+                {UNIVERSAL_SORT_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+              {salesRepsList.length > 0 ? (
+                <>
+                  <label className="sr-only" htmlFor="universal-order-rep">Sales representative</label>
+                  <select
+                    id="universal-order-rep"
+                    value={repFilter}
+                    onChange={(e) => setRepFilter(e.target.value)}
+                    className="w-full min-w-0 rounded-lg border border-slate-300 bg-slate-50 px-2 py-2 text-[11px] font-bold text-slate-800"
+                  >
+                    <option value="ALL">All Sales Reps</option>
+                    {salesRepsList.map(r => (
+                      <option key={r.id} value={r.id}>{r.name}</option>
+                    ))}
+                  </select>
+                </>
+              ) : <span />}
+              <span className="whitespace-nowrap rounded-lg border border-amber-300 bg-amber-100/80 px-2 py-2 text-[10px] font-black text-slate-900">
+                {filteredOrders.length} loaded · {totalOrderCount} total
+              </span>
+            </div>
           </div>
 
         </div>
@@ -500,10 +559,30 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               return (
                 <div
                   key={ord.id}
-                  className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-4 sm:p-5 space-y-3.5 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
+                  className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-2.5 sm:p-5 space-y-2 sm:space-y-3.5 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                 >
+                  {/* Compact mobile header: order ID, current status, and small timestamp. */}
+                  <div className="flex sm:hidden min-w-0 items-center gap-1.5 border-b border-slate-100 pb-2">
+                    <button
+                      onClick={() => handleCopy(ord.masterOrderId || ord.id, 'Order ID')}
+                      className={`min-w-0 max-w-[46%] truncate rounded-lg bg-slate-950 px-2 py-1 font-mono text-[10px] font-black text-amber-400 ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
+                      title="Click to copy Master Order ID"
+                    >
+                      {ord.masterOrderId || `#${ord.id}`}
+                    </button>
+                    <span className={`max-w-[34%] truncate rounded-md border px-1.5 py-1 text-[9px] font-black uppercase ${badge.bg}`}>
+                      {badge.label}
+                    </span>
+                    {ord.holdStatus === 'ON_HOLD' && (
+                      <span className="shrink-0 rounded-md bg-rose-500 px-1.5 py-1 text-[9px] font-black text-white">HOLD</span>
+                    )}
+                    <span className="ml-auto min-w-0 truncate whitespace-nowrap text-right font-mono text-[9px] leading-tight text-slate-500" title={dateStr}>
+                      {dateStr}
+                    </span>
+                  </div>
+
                   {/* Top Line: Master ID, Status Badge & Actions */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
+                  <div className="hidden sm:flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
                     
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -544,7 +623,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   </div>
 
                   {/* Middle Line: Customer & Sales Rep Information */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                  <div className="hidden sm:grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
                     
                     {/* Customer Shop */}
                     <div className="space-y-0.5">
@@ -606,6 +685,41 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                       </span>
                     </div>
 
+                  </div>
+
+                  {/* Compact mobile customer, representative, quantity, and history action rows. */}
+                  <div className="sm:hidden space-y-1.5 text-[11px]">
+                    <ShopCardTitle
+                      shopName={shopDisplayName}
+                      city={ord.customerCity || (ord as any).city}
+                      className="!min-w-0 !gap-2"
+                    />
+                    <div className="flex min-w-0 items-center gap-1 border-t border-slate-100 pt-1">
+                      <span className="min-w-0 truncate font-semibold text-slate-800">{ord.customerName || 'Direct Retailer'}</span>
+                      {(ord.customerMobile || (ord as any).mobile) && (
+                        <a
+                          href={`tel:+91${ord.customerMobile || (ord as any).mobile}`}
+                          className="shrink-0 whitespace-nowrap font-mono text-[10px] text-blue-700"
+                        >
+                          +91 {ord.customerMobile || (ord as any).mobile}
+                        </a>
+                      )}
+                    </div>
+                    <div className="min-w-0 truncate text-[10px] text-slate-600">
+                      <span className="font-bold text-slate-400">Rep:</span>{' '}
+                      <span className="font-semibold text-slate-800">{ord.salesRepName || 'Head Office / Direct'}</span>
+                      {(ord as any).salesRepEmployeeId && <span className="ml-1 text-slate-500">· {(ord as any).salesRepEmployeeId}</span>}
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5">
+                      <span className="whitespace-nowrap font-mono text-xs font-black text-emerald-700">{totalPieces} Pcs Total</span>
+                      <button
+                        onClick={() => handleOpenOrderDetail(ord.id)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1.5 text-[10px] font-black text-slate-950 shadow-xs"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>Timeline & Details</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Items Preview Matrix (Hidden on Mobile view as requested, accessible via Timeline & Details) */}
