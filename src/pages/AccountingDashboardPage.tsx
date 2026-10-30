@@ -1560,7 +1560,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
           {/* Tab 5: PI Revision History */}
           {activeNavTab === 'pi_revisions' && (
-            <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+            <div className="p-1 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Proforma Invoice History & Version Chains</h2>
@@ -1612,21 +1612,20 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       Issued Inquiry Estimate PIs ({doneInquiryPis.length})
                     </span>
                   </div>
-                  <div className="divide-y divide-slate-100 bg-amber-50/30 rounded-2xl border border-amber-200/70 p-3 space-y-3">
+                  <div className="space-y-2">
                     {doneInquiryPis
                       .filter(i => matchesSearch(i.id) || matchesSearch(i.customerShopName) || matchesSearch(i.customerName) || matchesSearch(i.city))
                       .map((inq) => {
-                        const piHistory = getInquiryPiHistory(inq);
                         const isVerified = inq.inquiryPiStatus === 'VERIFIED' || inq.inquiryPiStatus === 'ACCEPTED';
                         const isRejected = inq.inquiryPiStatus === 'REJECTED';
                         return (
-                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} className="rounded-xl border border-amber-200 bg-white px-3 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2 flex-wrap">
+                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} className="rounded-xl border border-amber-300 bg-amber-50/70 px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-x-2 gap-y-1 flex-wrap sm:flex-nowrap min-w-0">
                                 <span className="text-xs font-mono font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
                                   #{inq.id}
                                 </span>
-                                <span className="text-xs font-bold text-slate-900">{inq.customerShopName || inq.customerName || 'B2B Client'}</span>
+                                <span className="text-xs font-bold text-slate-900 truncate">{inq.customerShopName || inq.customerName || 'B2B Client'}</span>
                                 {inq.wonOrderId && <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.5">Converted to #{inq.wonOrderId}</span>}
                                 <span className="text-[11px] text-slate-500">📍 {inq.city || 'Surat'}</span>
                                 {isVerified ? (
@@ -1646,14 +1645,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                   </span>
                                 )}
                               </div>
-                              <p className="text-xs text-slate-600">
-                                Model: <strong>{inq.modelNumber || inq.productModel}</strong> • Issued: {inq.inquiryPiDate || inq.date}
-                                {inq.inquiryPiNotes && ` • Terms: "${inq.inquiryPiNotes}"`}
-                              </p>
-                              <p className="text-xs text-slate-600">Current Active: <strong>Revision #{Math.max(1, piHistory.length)}</strong> | Total Chain: {Math.max(1, piHistory.length)} revisions</p>
-                            </div>
+                             </div>
 
-                            <div className="flex items-center gap-2 flex-wrap">
+                            <div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1662,16 +1656,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                   setInquiryPiFileName('');
                                   setInquiryPiNotes(inq.inquiryPiNotes || inq.inquiryPiInstructions || '');
                                 }}
-                                className="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                                className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg sm:rounded-xl shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 title="Upload a new Inquiry PI revision"
                               >
                                 <Plus className="w-3.5 h-3.5" />
-                                <span>+ Upload New Revision</span>
+                                <span>Upload New Revision</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setViewingInquiryRevision(inq)}
-                                className="px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                                className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg sm:rounded-xl shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                               >
                                 <Layers className="w-3.5 h-3.5" />
                                 <span>View Full Revision Chain</span>
@@ -1700,15 +1694,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       No Order PI revisions recorded yet.
                     </div>
                   ) : (
-                    <div className="divide-y divide-slate-100 bg-white rounded-2xl border border-slate-200 p-3 space-y-3">
+                    <div className="space-y-2">
                       {ordersWithRevisions
                         .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
                         .map((order, orderIndex) => {
                           const isApproved = order.piStatus === 'PI_APPROVED';
                           return (
-                            <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} pt-3 first:pt-0 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl`}>
-                              <div className="space-y-1">
-                                <div className="flex items-center gap-2 flex-wrap">
+                            <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl`}>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-x-2 gap-y-1 flex-wrap sm:flex-nowrap min-w-0">
                                   <span className={`text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
                                     #{order.masterOrderId || order.id}
                                   </span>
@@ -1726,12 +1720,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                     </span>
                                   )}
                                 </div>
-                                <p className="text-xs text-slate-600">
-                                  Current Active: <strong>Revision #{order.piRevisions?.length || 1}</strong> | Total Chain: {order.piRevisions?.length || 1} revisions
-                                </p>
-                              </div>
+                               </div>
 
-                              <div className="flex items-center gap-2 flex-wrap">
+                              <div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2 shrink-0">
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1741,16 +1732,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                     setAccountingMessage(order.piInstructions || '');
                                     setPiChangeReason('');
                                   }}
-                                  className="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                                  className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-lg sm:rounded-xl shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                   title="Upload new updated PI revision for this order"
                                 >
                                   <Plus className="w-3.5 h-3.5 text-slate-950" />
-                                  <span>+ Upload New Revision</span>
+                                  <span>Upload New Revision</span>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setViewingRevisionOrder(order)}
-                                  className="px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                                  className="flex flex-1 sm:flex-none justify-center items-center whitespace-nowrap px-2 sm:px-3.5 py-1.5 sm:py-2 text-[10px] sm:text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg sm:rounded-xl shadow-xs cursor-pointer gap-1 sm:gap-1.5"
                                 >
                                   <Layers className="w-3.5 h-3.5" />
                                   <span>View Full Revision Chain</span>
