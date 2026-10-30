@@ -3,7 +3,9 @@ import { AlertCircle, CheckCircle2, ClipboardList, Pencil, Plus, RefreshCw, Send
 import { MountingPcbMovementType, MountingPcbParty, MountingPcbStockItem, MountingPcbTransaction, summarizeMountingPcbJobWork } from '../../utils/mountingPcbUtils';
 
 type MovementLine = { id?: string; type: MountingPcbMovementType; bareItemId: string; finishedItemId: string; quantity: string };
-type PcbJobWorkData = { items: MountingPcbStockItem[]; parties: MountingPcbParty[]; transactions: MountingPcbTransaction[] };
+type PartyReturnLine = { id: string; bareItemId: string; finishedItemId: string; submittedQuantity: number; acceptedQuantity?: number };
+type PartyReturnSubmission = { id: string; voucherNo: string; partyId: string; date: string; notes?: string; status: string; createdAt: string; lines: PartyReturnLine[]; accountingNotes?: string };
+type PcbJobWorkData = { items: MountingPcbStockItem[]; parties: MountingPcbParty[]; transactions: MountingPcbTransaction[]; returnSubmissions: PartyReturnSubmission[] };
 type VoucherDraft = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MovementLine[] };
 type VoucherGroup = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MountingPcbTransaction[] };
 type TabId = 'OVERVIEW' | 'OUTWARD' | 'INWARD' | 'BARE';
@@ -64,7 +66,7 @@ async function requestJson(url: string, init?: RequestInit) {
 }
 
 export const MountingPcbTab: React.FC = () => {
-  const [data, setData] = useState<PcbJobWorkData>({ items: [], parties: [], transactions: [] });
+  const [data, setData] = useState<PcbJobWorkData>({ items: [], parties: [], transactions: [], returnSubmissions: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -82,6 +84,9 @@ export const MountingPcbTab: React.FC = () => {
   const [selectedVoucher, setSelectedVoucher] = useState<VoucherGroup | null>(null);
   const [editingMaster, setEditingMaster] = useState<MasterDraft | null>(null);
   const [showDeletedHistory, setShowDeletedHistory] = useState(false);
+  const [reviewSubmission, setReviewSubmission] = useState<PartyReturnSubmission | null>(null);
+  const [reviewLines, setReviewLines] = useState<Record<string, string>>({});
+  const [reviewNotes, setReviewNotes] = useState('');
 
   const loadData = useCallback(async () => {
     setError('');
@@ -90,7 +95,8 @@ export const MountingPcbTab: React.FC = () => {
       setData({
         items: Array.isArray(result.items) ? result.items : [],
         parties: Array.isArray(result.parties) ? result.parties : [],
-        transactions: Array.isArray(result.transactions) ? result.transactions : []
+        transactions: Array.isArray(result.transactions) ? result.transactions : [],
+        returnSubmissions: Array.isArray(result.returnSubmissions) ? result.returnSubmissions : []
       });
     } catch (err: any) {
       setError(err?.message || 'Could not load PCB job-work records.');
@@ -136,6 +142,29 @@ export const MountingPcbTab: React.FC = () => {
       await loadData();
       setSuccess(message);
     } catch (err: any) { setError(err?.message || 'Could not save the entry.'); }
+    finally { setSaving(false); }
+  };
+
+  const beginReview = (submission: PartyReturnSubmission) => {
+    setReviewSubmission(submission);
+    setReviewNotes('');
+    setReviewLines(Object.fromEntries(submission.lines.map(line => [line.id, String(line.submittedQuantity)])));
+  };
+  const reviewPartyReturn = async (action: 'ACCEPT' | 'NEEDS_CORRECTION') => {
+    if (!reviewSubmission) return;
+    const entered = reviewSubmission.lines.map(line => ({ id: line.id, acceptedQuantity: Number(reviewLines[line.id]) }));
+    if (action === 'ACCEPT' && reviewSubmission.lines.some(line => String(reviewLines[line.id] ?? '').trim() === '' || !Number.isSafeInteger(Number(reviewLines[line.id])) || Number(reviewLines[line.id]) < 0)) { setError('Enter a non-negative whole-number received quantity for every PCB line. Use zero if none was received.'); return; }
+    if (action === 'NEEDS_CORRECTION' && !reviewNotes.trim()) { setError('Add a note explaining what the party needs to correct.'); return; }
+    if (action === 'ACCEPT' && reviewSubmission.lines.some(line => Number(reviewLines[line.id]) !== line.submittedQuantity) && !reviewNotes.trim()) { setError('Add an Accounting note when received quantity differs from submitted quantity.'); return; }
+    setSaving(true); setError(''); setSuccess('');
+    try {
+      await requestJson(`/api/accounting/mounting-pcb/party-return-submissions/${encodeURIComponent(reviewSubmission.id)}/review`, {
+        method: 'POST', body: JSON.stringify({ action, accountingNotes: reviewNotes, lines: entered })
+      });
+      setReviewSubmission(null);
+      await loadData();
+      setSuccess(action === 'ACCEPT' ? 'Party return reviewed and accepted quantities added to the inward ledger.' : 'Return sent back to the party with a correction note.');
+    } catch (err: any) { setError(err?.message || 'Could not review the party return.'); }
     finally { setSaving(false); }
   };
 
@@ -406,6 +435,15 @@ export const MountingPcbTab: React.FC = () => {
         </form>
       </div>}
 
+      {reviewSubmission && <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setReviewSubmission(null); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="party-return-review-title" className="my-auto max-h-[95vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl sm:p-6">
+          <div className="flex items-start justify-between gap-3"><div><h3 id="party-return-review-title" className="text-lg font-black">Verify party return {reviewSubmission.voucherNo}</h3><p className="text-sm text-slate-600">{partyLookup.get(reviewSubmission.partyId) || 'Party'} · {reviewSubmission.date}</p>{reviewSubmission.notes && <p className="mt-1 text-xs text-slate-500">Party reference: {reviewSubmission.notes}</p>}</div><button type="button" onClick={() => setReviewSubmission(null)} className="rounded border px-3 py-1 text-sm font-bold">Close</button></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">Finish PCB</th><th className="py-2 pr-3">Party submitted</th><th className="py-2">Actually received</th></tr></thead><tbody>{reviewSubmission.lines.map(line => <tr key={line.id} className="border-b"><td className="py-3 pr-3">{finishLookup.get(line.finishedItemId)?.name || line.finishedItemId}<span className="block text-xs text-slate-500">{itemLookup.get(line.bareItemId) || line.bareItemId}</span></td><td className="py-3 pr-3 font-bold">{line.submittedQuantity} pcs</td><td className="py-3"><input aria-label={`Actual received quantity for ${finishLookup.get(line.finishedItemId)?.name || 'Finish PCB'}`} type="number" min="0" step="1" inputMode="numeric" value={reviewLines[line.id] ?? ''} onChange={event => setReviewLines(current => ({ ...current, [line.id]: event.target.value }))} className="w-32 rounded-lg border px-3 py-2" /></td></tr>)}</tbody></table></div>
+          <label className="block text-sm font-semibold">Accounting note<textarea maxLength={1000} value={reviewNotes} onChange={event => setReviewNotes(event.target.value)} rows={3} className="mt-1 w-full rounded-lg border px-3 py-2" placeholder="Required if quantity differs or if returning for correction" /></label>
+          <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={saving} onClick={() => void reviewPartyReturn('NEEDS_CORRECTION')} className="rounded-lg border border-amber-300 px-4 py-2 text-sm font-bold text-amber-900 disabled:opacity-50">Send back for correction</button><button type="button" disabled={saving} onClick={() => void reviewPartyReturn('ACCEPT')} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Accept actual quantity'}</button></div>
+        </section>
+      </div>}
+
       {selectedVoucher && <div className="fixed inset-0 z-40 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-3" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSelectedVoucher(null); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="pcb-voucher-detail-title" className="my-auto max-h-[92vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl sm:p-6">
           <div className="flex items-start justify-between gap-3"><div><h3 id="pcb-voucher-detail-title" className="text-lg font-black text-black">{selectedVoucher.voucherNo}</h3><p className="mt-1 text-sm text-black">{selectedVoucher.date} · {partyLookup.get(selectedVoucher.partyId) || 'Party'} · {selectedVoucher.direction}</p>{selectedVoucher.notes && <p className="mt-1 text-sm text-black">{selectedVoucher.notes}</p>}</div><button type="button" onClick={() => setSelectedVoucher(null)} aria-label="Close voucher details" className="rounded-lg border p-2"><X className="h-4 w-4" /></button></div>
@@ -438,7 +476,12 @@ export const MountingPcbTab: React.FC = () => {
       </div>}
 
       {activeTab === 'OUTWARD' && <div className="space-y-4">{renderVoucherEntry('OUTWARD')}{renderVoucherList('OUTWARD')}</div>}
-      {activeTab === 'INWARD' && <div className="space-y-4">{renderVoucherEntry('INWARD')}{renderVoucherList('INWARD')}</div>}
+      {activeTab === 'INWARD' && <div className="space-y-4">
+        <section className={cardClass}><div className="mb-3 flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-black text-black">Party returns awaiting verification</h3><p className="text-xs text-slate-600">These submitted quantities do not reduce pending PCB until you accept the actual quantity.</p></div><span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-900">{data.returnSubmissions.filter(row => row.status === 'SUBMITTED').length} pending</span></div>
+          {!data.returnSubmissions.some(row => row.status === 'SUBMITTED') ? <p className="text-sm text-slate-600">No party return vouchers are waiting for verification.</p> : <div className="space-y-2">{data.returnSubmissions.filter(row => row.status === 'SUBMITTED').map(submission => <article key={submission.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3"><div><p className="font-black text-black">{submission.voucherNo} · {partyLookup.get(submission.partyId) || 'Party'}</p><p className="text-xs text-slate-600">{submission.date} · {submission.lines.reduce((sum, line) => sum + Number(line.submittedQuantity || 0), 0).toLocaleString('en-IN')} pcs · {submission.lines.length} line(s)</p>{submission.notes && <p className="text-xs text-slate-500">{submission.notes}</p>}</div><button type="button" disabled={saving} onClick={() => beginReview(submission)} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Open and verify</button></article>)}</div>}
+        </section>
+        {renderVoucherEntry('INWARD')}{renderVoucherList('INWARD')}
+      </div>}
 
       {activeTab === 'BARE' && renderMasters()}
     </div>

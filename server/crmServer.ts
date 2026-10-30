@@ -1945,10 +1945,12 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     const user = (req as any).user;
     if (String(user?.role || '').toUpperCase() !== 'PCB_JOB_WORK_PARTY') return next();
     const isAllowedRead = req.method === 'GET' && req.path === '/mounting-pcb/party-dashboard';
+    const isAllowedReturnSubmit = req.method === 'POST' && req.path === '/mounting-pcb/party-return-submissions';
+    const isAllowedReturnResubmit = req.method === 'PUT' && /^\/mounting-pcb\/party-return-submissions\/[^/]+$/.test(req.path);
     const isAllowedAuth = (req.method === 'GET' && req.path === '/auth/validate-session') ||
       (req.method === 'POST' && req.path === '/auth/logout');
     const isSelfPasswordUpdate = req.method === 'POST' && req.path === '/mounting-pcb/party/change-password';
-    if (isAllowedRead || isAllowedAuth || isSelfPasswordUpdate) return next();
+    if (isAllowedRead || isAllowedReturnSubmit || isAllowedReturnResubmit || isAllowedAuth || isSelfPasswordUpdate) return next();
     return res.status(403).json({ error: 'PCB job-work party accounts can access only their own PCB job-work portal.' });
   });
   router.use((req: Request, _res: Response, next: () => void) => {
@@ -9307,7 +9309,114 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const items = (db.mountingPcbItems || []).filter(item => involvedItemIds.has(item.id));
     const partyInfo = mountingPcbPartyPublic(party);
     const pendingByModel = summarizeMountingPcbJobWork(items, [partyInfo], transactions).filter(row => row.pending > 0);
-    return res.json({ party: partyInfo, items, transactions, pendingByModel });
+    const returnSubmissions = (((db as any).mountingPcbReturnSubmissions || []) as any[])
+      .filter(record => record.partyId === party.id)
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const notifications = ((db.notifications || []) as any[])
+      .filter(record => String(record.recipientId || '') === String(party.id) && String(record.recipientRole || '').toUpperCase() === 'PCB_JOB_WORK_PARTY')
+      .slice(0, 50)
+      .map(record => ({ id: record.id, title: record.title, message: record.message, createdAt: record.createdAt, read: Array.isArray(record.readBy) ? record.readBy.includes(String(party.id)) : Boolean(record.read) }));
+    return res.json({ party: partyInfo, items, transactions, pendingByModel, returnSubmissions, notifications });
+  });
+
+  // A party's declared return stays outside the ledger until Accounting verifies it.
+  router.post('/mounting-pcb/party-return-submissions', requireRoles('PCB_JOB_WORK_PARTY'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const session = (req as any).user || {};
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.active !== false && (record.id === String(session.userId || '') || normalizeMobileDigits(record.phone || record.memberId) === normalizeMobileDigits(session.identifier)));
+    if (!party) return res.status(404).json({ error: 'Job-work party account is unavailable.' });
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
+    if (!Array.isArray((db as any).mountingPcbReturnSubmissions)) (db as any).mountingPcbReturnSubmissions = [];
+    const date = String(req.body?.date || new Date().toISOString().slice(0, 10));
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
+    if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid return date.' });
+    const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+    if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Add between 1 and 100 Finish PCB lines.' });
+    const variantParent = new Map<string, string>();
+    for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
+    const seen = new Set<string>();
+    const lines: any[] = [];
+    for (const line of inputLines) {
+      const finishedItemId = String(line?.finishedItemId || '');
+      const bareItemId = variantParent.get(finishedItemId);
+      const quantity = Number(line?.quantity);
+      if (!bareItemId || seen.has(finishedItemId)) return res.status(400).json({ error: 'Choose a valid, non-duplicated Finish PCB variant.' });
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Each submitted quantity must be a positive whole number.' });
+      seen.add(finishedItemId);
+      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), bareItemId, finishedItemId, submittedQuantity: quantity });
+    }
+    const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, [party], (db as any).mountingPcbJobWorkTransactions);
+    const openSubmissions = ((db as any).mountingPcbReturnSubmissions as any[]).filter(record => record.partyId === party.id && ['SUBMITTED', 'NEEDS_CORRECTION'].includes(record.status));
+    const requested: Record<string, number> = {};
+    const reserved: Record<string, number> = {};
+    for (const line of lines) requested[line.bareItemId] = (requested[line.bareItemId] || 0) + line.submittedQuantity;
+    for (const record of openSubmissions) for (const line of record.lines || []) reserved[line.bareItemId] = (reserved[line.bareItemId] || 0) + Number(line.submittedQuantity || 0);
+    for (const [bareItemId, quantity] of Object.entries(requested)) {
+      const pending = balances.find(row => row.bareItemId === bareItemId)?.pending || 0;
+      const available = Math.max(0, pending - (reserved[bareItemId] || 0));
+      if (quantity > available) {
+        const item = db.mountingPcbItems.find(candidate => candidate.id === bareItemId);
+        return res.status(409).json({ error: 'Quantity exceeds available pending PCB for ' + (item?.name || 'this model') + '. Available: ' + available + '.' });
+      }
+    }
+    const createdAt = new Date().toISOString();
+    const submission = {
+      id: 'mpbr-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
+      voucherNo: 'PCB-RET-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase(),
+      partyId: party.id, date, notes: String(req.body?.notes || '').trim().slice(0, 500), lines,
+      status: 'SUBMITTED', createdAt, updatedAt: createdAt
+    };
+    (db as any).mountingPcbReturnSubmissions.unshift(submission);
+    addUserNotification(db, '', 'ACCOUNTING', 'PCB job-work return submitted', party.name + ' submitted ' + submission.voucherNo + ' for quantity verification.', { type: 'factory', targetDepartment: 'ACCOUNTING' } as any);
+    saveDatabase(db);
+    return res.status(201).json({ success: true, submission });
+  });
+
+  router.put('/mounting-pcb/party-return-submissions/:submissionId', requireRoles('PCB_JOB_WORK_PARTY'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const session = (req as any).user || {};
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.active !== false && (record.id === String(session.userId || '') || normalizeMobileDigits(record.phone || record.memberId) === normalizeMobileDigits(session.identifier)));
+    const submissions = ((db as any).mountingPcbReturnSubmissions || []) as any[];
+    const submission = submissions.find(record => record.id === String(req.params.submissionId) && record.partyId === party?.id);
+    if (!party || !submission) return res.status(404).json({ error: 'Return submission not found.' });
+    if (submission.status !== 'NEEDS_CORRECTION') return res.status(409).json({ error: 'Only a return sent back for correction can be resubmitted.' });
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+    if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Add between 1 and 100 Finish PCB lines.' });
+    const variantParent = new Map<string, string>();
+    for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
+    const lines: any[] = [];
+    const seen = new Set<string>();
+    for (const line of inputLines) {
+      const finishedItemId = String(line?.finishedItemId || '');
+      const bareItemId = variantParent.get(finishedItemId);
+      const quantity = Number(line?.quantity);
+      if (!bareItemId || seen.has(finishedItemId) || !Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Choose unique Finish PCB variants and enter positive whole-number quantities.' });
+      seen.add(finishedItemId);
+      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), bareItemId, finishedItemId, submittedQuantity: quantity });
+    }
+    const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, [party], (db as any).mountingPcbJobWorkTransactions || []);
+    const openSubmissions = submissions.filter(record => record.partyId === party.id && record.id !== submission.id && ['SUBMITTED', 'NEEDS_CORRECTION'].includes(record.status));
+    const totals: Record<string, number> = {};
+    const reserved: Record<string, number> = {};
+    for (const line of lines) totals[line.bareItemId] = (totals[line.bareItemId] || 0) + line.submittedQuantity;
+    for (const record of openSubmissions) for (const line of record.lines || []) reserved[line.bareItemId] = (reserved[line.bareItemId] || 0) + Number(line.submittedQuantity || 0);
+    for (const [bareItemId, quantity] of Object.entries(totals)) if (quantity > Math.max(0, (balances.find(row => row.bareItemId === bareItemId)?.pending || 0) - (reserved[bareItemId] || 0))) return res.status(409).json({ error: 'Resubmitted quantity exceeds the available pending quantity for this model.' });
+    const date = String(req.body?.date || submission.date);
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
+    if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid return date.' });
+    submission.date = date;
+    submission.notes = String(req.body?.notes || '').trim().slice(0, 500);
+    submission.lines = lines;
+    submission.status = 'SUBMITTED';
+    submission.updatedAt = new Date().toISOString();
+    submission.accountingNotes = '';
+    addUserNotification(db, '', 'ACCOUNTING', 'PCB job-work return resubmitted', party.name + ' resubmitted ' + submission.voucherNo + ' after correction.', { type: 'factory', targetDepartment: 'ACCOUNTING' } as any);
+    saveDatabase(db);
+    return res.json({ success: true, submission });
   });
 
   router.post('/mounting-pcb/party/change-password', requireRoles('PCB_JOB_WORK_PARTY'), (req: Request, res: Response) => {
@@ -9333,8 +9442,89 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({
       items: db.mountingPcbItems,
       parties: (db as any).mountingPcbParties.filter((party: any) => party.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)).map((party: any) => ({ id: party.id, name: party.name, phone: party.phone || party.mobile || '', memberId: normalizeMobileDigits(party.memberId || party.phone), active: true })),
-      transactions: (db as any).mountingPcbJobWorkTransactions.slice().sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)))
+      transactions: (db as any).mountingPcbJobWorkTransactions.slice().sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))),
+      returnSubmissions: (((db as any).mountingPcbReturnSubmissions || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
     });
+  });
+
+  router.post('/accounting/mounting-pcb/party-return-submissions/:submissionId/review', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
+    const submissions = ((db as any).mountingPcbReturnSubmissions || []) as any[];
+    const submission = submissions.find(record => record.id === String(req.params.submissionId));
+    if (!submission) return res.status(404).json({ error: 'Party return submission not found.' });
+    if (submission.status !== 'SUBMITTED') return res.status(409).json({ error: 'This return submission has already been reviewed.' });
+    const action = String(req.body?.action || 'ACCEPT');
+    const note = String(req.body?.accountingNotes || '').trim().slice(0, 1000);
+    const actor = (req as any).user || {};
+    if (action === 'NEEDS_CORRECTION') {
+      if (!note) return res.status(400).json({ error: 'Add a correction note before returning this voucher.' });
+      const reviewedAt = new Date().toISOString();
+      submission.status = 'NEEDS_CORRECTION';
+      submission.accountingNotes = note;
+      submission.reviewedAt = reviewedAt;
+      submission.reviewedByName = String(actor.name || actor.identifier || 'Accounting');
+      submission.updatedAt = reviewedAt;
+      addUserNotification(db, String(submission.partyId), 'PCB_JOB_WORK_PARTY', 'PCB return needs correction', submission.voucherNo + ': ' + note, { type: 'factory', targetDepartment: 'ACCOUNTING' } as any);
+      saveDatabase(db);
+      return res.json({ success: true, submission });
+    }
+    if (action !== 'ACCEPT') return res.status(400).json({ error: 'Choose accept or send for correction.' });
+    const actualLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+    const actualByLine = new Map<string, number>();
+    for (const line of actualLines) {
+      const id = String(line?.id || '');
+      if (line?.acceptedQuantity === '' || line?.acceptedQuantity === null || line?.acceptedQuantity === undefined) return res.status(400).json({ error: 'Enter an actual received quantity for every submitted PCB line. Use zero if none was received.' });
+      const quantity = Number(line?.acceptedQuantity);
+      if (!submission.lines.some((entry: any) => entry.id === id) || actualByLine.has(id) || !Number.isSafeInteger(quantity) || quantity < 0) return res.status(400).json({ error: 'Enter a valid non-negative actual quantity for every submitted line.' });
+      actualByLine.set(id, quantity);
+    }
+    if (actualByLine.size !== submission.lines.length) return res.status(400).json({ error: 'Review every submitted PCB line.' });
+    const variantParent = new Map<string, string>();
+    for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
+    const totals: Record<string, number> = {};
+    for (const line of submission.lines) {
+      if (variantParent.get(line.finishedItemId) !== line.bareItemId) return res.status(409).json({ error: 'A Finish PCB mapping changed. Refresh and review this voucher again.' });
+      const acceptedQuantity = actualByLine.get(line.id) || 0;
+      totals[line.bareItemId] = (totals[line.bareItemId] || 0) + acceptedQuantity;
+    }
+    const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, (db as any).mountingPcbParties || [], (db as any).mountingPcbJobWorkTransactions);
+    for (const [bareItemId, quantity] of Object.entries(totals)) {
+      const pending = balances.find(row => row.partyId === submission.partyId && row.bareItemId === bareItemId)?.pending || 0;
+      if (quantity > pending) return res.status(409).json({ error: 'Accepted quantity exceeds this party’s current pending quantity.' });
+    }
+    const hasMismatch = submission.lines.some((line: any) => Number(actualByLine.get(line.id) || 0) !== Number(line.submittedQuantity));
+    if (hasMismatch && !note) return res.status(400).json({ error: 'Add an Accounting note when the received quantity differs from the submitted quantity.' });
+    for (const line of submission.lines) line.acceptedQuantity = actualByLine.get(line.id) || 0;
+    const acceptedTotal = submission.lines.reduce((sum: number, line: any) => sum + Number(actualByLine.get(line.id) || 0), 0);
+    const voucherId = 'mpbv-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex');
+    const voucherNo = 'PCB-IN-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
+    const createdAt = new Date().toISOString();
+    const acceptedTransactions = submission.lines.filter((line: any) => Number(actualByLine.get(line.id) || 0) > 0).map((line: any) => ({
+      id: 'mpbt-' + crypto.randomBytes(8).toString('hex'), voucherId, voucherNo, partyId: submission.partyId,
+      type: 'FINISHED_RETURN', bareItemId: line.bareItemId, finishedItemId: line.finishedItemId,
+      quantity: Number(actualByLine.get(line.id) || 0), date: submission.date,
+      notes: [submission.voucherNo, note].filter(Boolean).join(' · '), createdAt,
+      createdById: String(actor.userId || actor.identifier || ''), createdByName: String(actor.name || actor.identifier || 'Accounting'), createdByRole: String(actor.role || 'ACCOUNTING'),
+      sourceSubmissionId: submission.id
+    }));
+    (db as any).mountingPcbJobWorkTransactions.unshift(...acceptedTransactions);
+    submission.status = hasMismatch ? 'PARTIALLY_ACCEPTED' : 'ACCEPTED';
+    submission.accountingNotes = note;
+    submission.reviewedAt = createdAt;
+    submission.reviewedByName = String(actor.name || actor.identifier || 'Accounting');
+    submission.updatedAt = createdAt;
+    submission.acceptedVoucherId = voucherId;
+    submission.acceptedVoucherNo = voucherNo;
+    submission.acceptedTotal = acceptedTotal;
+    const detail = submission.lines.map((line: any) => {
+      const item = db.mountingPcbItems.flatMap(model => model.finishedItems || []).find((finish: any) => finish.id === line.finishedItemId);
+      return (item?.name || 'Finish PCB') + ': ' + line.submittedQuantity + ' submitted, ' + line.acceptedQuantity + ' accepted';
+    }).join('; ');
+    addUserNotification(db, String(submission.partyId), 'PCB_JOB_WORK_PARTY', hasMismatch ? 'PCB return quantity updated' : 'PCB return accepted', submission.voucherNo + ': ' + detail + (note ? '. ' + note : ''), { type: 'factory', targetDepartment: 'ACCOUNTING' } as any);
+    saveDatabase(db);
+    return res.json({ success: true, submission, transactions: acceptedTransactions });
   });
 
   router.post('/accounting/mounting-pcb/parties', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
