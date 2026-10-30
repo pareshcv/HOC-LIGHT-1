@@ -1,17 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, ClipboardList, Pencil, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
-import { MountingPcbMovementType, MountingPcbParty, MountingPcbStockItem, MountingPcbTransaction, summarizeMountingPcbJobWork } from '../../utils/mountingPcbUtils';
+import { MountingPcbMovementType, MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../../utils/mountingPcbUtils';
 
-type MovementLine = { id?: string; type: MountingPcbMovementType; bareItemId: string; finishedItemId: string; quantity: string };
-type PartyReturnLine = { id: string; returnType?: 'BARE_RETURN' | 'FINISHED_RETURN'; bareItemId: string; finishedItemId?: string; submittedQuantity: number; acceptedQuantity?: number };
+type MovementLine = { id?: string; type: MountingPcbMovementType; bareItemId: string; finishedItemId: string; smdItemId: string; quantity: string };
+type PartyReturnLine = { id: string; returnType?: 'BARE_RETURN' | 'FINISHED_RETURN' | 'SMD_RETURN'; bareItemId: string; finishedItemId?: string; smdItemId?: string; submittedQuantity: number; acceptedQuantity?: number };
 type PartyReturnSubmission = { id: string; voucherNo: string; partyId: string; date: string; notes?: string; status: string; createdAt: string; lines: PartyReturnLine[]; accountingNotes?: string };
-type PcbJobWorkData = { items: MountingPcbStockItem[]; parties: MountingPcbParty[]; transactions: MountingPcbTransaction[]; returnSubmissions: PartyReturnSubmission[] };
+type PcbJobWorkData = { items: MountingPcbStockItem[]; smdItems: MountingPcbSmdItem[]; parties: MountingPcbParty[]; transactions: MountingPcbTransaction[]; returnSubmissions: PartyReturnSubmission[] };
 type VoucherDraft = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MovementLine[] };
 type VoucherGroup = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MountingPcbTransaction[] };
 type TabId = 'OVERVIEW' | 'OUTWARD' | 'INWARD' | 'BARE';
 type MasterDraft = { kind: 'bare' | 'variant'; id: string; parentId?: string; name: string };
 const today = () => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'); };
-const newLine = (direction: 'OUTWARD' | 'INWARD'): MovementLine => ({ type: direction === 'OUTWARD' ? 'BARE_ISSUE' : 'FINISHED_RETURN', bareItemId: '', finishedItemId: '', quantity: '' });
+const newLine = (direction: 'OUTWARD' | 'INWARD'): MovementLine => ({ type: direction === 'OUTWARD' ? 'BARE_ISSUE' : 'FINISHED_RETURN', bareItemId: '', finishedItemId: '', smdItemId: '', quantity: '' });
 
 type FinishVariantOption = { id: string; bareItemId: string; label: string };
 
@@ -66,13 +66,14 @@ async function requestJson(url: string, init?: RequestInit) {
 }
 
 export const MountingPcbTab: React.FC = () => {
-  const [data, setData] = useState<PcbJobWorkData>({ items: [], parties: [], transactions: [], returnSubmissions: [] });
+  const [data, setData] = useState<PcbJobWorkData>({ items: [], smdItems: [], parties: [], transactions: [], returnSubmissions: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [activeTab, setActiveTab] = useState<TabId>('OVERVIEW');
   const [bareName, setBareName] = useState('');
+  const [smdName, setSmdName] = useState('');
   const [variantName, setVariantName] = useState('');
   const [expandedBareId, setExpandedBareId] = useState('');
   const [direction, setDirection] = useState<'OUTWARD' | 'INWARD'>('OUTWARD');
@@ -94,6 +95,7 @@ export const MountingPcbTab: React.FC = () => {
       const result = await requestJson('/api/accounting/mounting-pcb');
       setData({
         items: Array.isArray(result.items) ? result.items : [],
+        smdItems: Array.isArray(result.smdItems) ? result.smdItems : [],
         parties: Array.isArray(result.parties) ? result.parties : [],
         transactions: Array.isArray(result.transactions) ? result.transactions : [],
         returnSubmissions: Array.isArray(result.returnSubmissions) ? result.returnSubmissions : []
@@ -107,6 +109,7 @@ export const MountingPcbTab: React.FC = () => {
 
   const balances = useMemo(() => summarizeMountingPcbJobWork(data.items, data.parties, data.transactions), [data]);
   const totalPending = balances.reduce((sum, row) => sum + row.pending, 0);
+  const smdBalances = useMemo(() => summarizeMountingPcbSmdStock(data.smdItems, data.parties, data.transactions), [data]);
   const finishLookup = useMemo(() => {
     const map = new Map<string, { bareItemId: string; bareName: string; name: string }>();
     for (const item of data.items) for (const finish of item.finishedItems || []) map.set(finish.id, { bareItemId: item.id, bareName: item.name, name: finish.name });
@@ -172,6 +175,10 @@ export const MountingPcbTab: React.FC = () => {
     event.preventDefault();
     void submit('/api/accounting/mounting-pcb/items', { name: bareName, finishedItems: [] }, 'Bare PCB saved. Add its mapped Finish variants below.', () => { setBareName(''); });
   };
+  const createSmd = (event: React.FormEvent) => {
+    event.preventDefault();
+    void submit('/api/accounting/mounting-pcb/smd-items', { name: smdName }, 'SMD model saved.', () => { setSmdName(''); });
+  };
   const createVariant = (event: React.FormEvent, bareId: string) => {
     event.preventDefault();
     void submit('/api/accounting/mounting-pcb/items/' + encodeURIComponent(bareId) + '/finished-items', { name: variantName }, 'Finish variant linked to the Bare PCB.', () => setVariantName(''));
@@ -193,8 +200,8 @@ export const MountingPcbTab: React.FC = () => {
     if (!lines.length || lines.some(line => !Number.isSafeInteger(Number(line.quantity)) || Number(line.quantity) <= 0)) {
       setError('Enter a positive whole-number quantity for every line.'); return;
     }
-    if (direction === 'OUTWARD' && lines.some(line => !line.bareItemId)) { setError('Select a Bare PCB for every outward line.'); return; }
-    if (direction === 'INWARD' && lines.some(line => line.type === 'BARE_RETURN' ? !line.bareItemId : !line.finishedItemId)) {
+    if (direction === 'OUTWARD' && lines.some(line => line.type === 'SMD_ISSUE' ? !line.smdItemId : !line.bareItemId)) { setError('Select a Bare PCB or SMD model for every outward line.'); return; }
+    if (direction === 'INWARD' && lines.some(line => line.type === 'BARE_RETURN' ? !line.bareItemId : line.type === 'SMD_RETURN' ? !line.smdItemId : !line.finishedItemId)) {
       setError('Select a Bare PCB or Finish PCB variant for every inward line.'); return;
     }
     const allowedFinishIds = new Set(filteredFinishOptions(voucherPartyId).map(option => option.id));
@@ -204,9 +211,10 @@ export const MountingPcbTab: React.FC = () => {
     void submit('/api/accounting/mounting-pcb/transactions', {
       direction, partyId: voucherPartyId, date: voucherDate, notes: voucherNotes,
       lines: lines.map(line => ({
-        type: direction === 'OUTWARD' ? 'BARE_ISSUE' : line.type,
+        type: direction === 'OUTWARD' ? line.type : line.type,
         bareItemId: line.bareItemId || finishLookup.get(line.finishedItemId)?.bareItemId,
         finishedItemId: line.type === 'FINISHED_RETURN' ? line.finishedItemId : undefined,
+        smdItemId: line.smdItemId || undefined,
         quantity: Number(line.quantity)
       }))
     }, direction === 'OUTWARD' ? 'Bare PCB outward challan recorded.' : 'PCB inward receipt recorded; party pending balances updated.', () => {
@@ -220,7 +228,7 @@ export const MountingPcbTab: React.FC = () => {
     setEditingVoucher({
       voucherId: voucher.voucherId, voucherNo: voucher.voucherNo, direction: voucher.direction,
       partyId: voucher.partyId, date: voucher.date, notes: voucher.notes,
-      lines: activeLines.map(line => ({ id: line.id, type: line.type, bareItemId: line.bareItemId, finishedItemId: line.finishedItemId || '', quantity: String(line.quantity) }))
+      lines: activeLines.map(line => ({ id: line.id, type: line.type, bareItemId: line.bareItemId, finishedItemId: line.finishedItemId || '', smdItemId: line.smdItemId || '', quantity: String(line.quantity) }))
     });
     setSelectedVoucher(null);
   };
@@ -233,10 +241,10 @@ export const MountingPcbTab: React.FC = () => {
     if (!editingVoucher.partyId || !editingVoucher.lines.length || editingVoucher.lines.some(line => !Number.isSafeInteger(Number(line.quantity)) || Number(line.quantity) <= 0)) {
       setError('Select a party and enter a positive whole-number quantity for every line.'); return;
     }
-    if (editingVoucher.direction === 'OUTWARD' && editingVoucher.lines.some(line => !line.bareItemId)) {
+    if (editingVoucher.direction === 'OUTWARD' && editingVoucher.lines.some(line => line.type === 'SMD_ISSUE' ? !line.smdItemId : !line.bareItemId)) {
       setError('Select a Bare PCB model for every outward line.'); return;
     }
-    if (editingVoucher.direction === 'INWARD' && editingVoucher.lines.some(line => line.type === 'BARE_RETURN' ? !line.bareItemId : !line.finishedItemId)) {
+    if (editingVoucher.direction === 'INWARD' && editingVoucher.lines.some(line => line.type === 'BARE_RETURN' ? !line.bareItemId : line.type === 'SMD_RETURN' ? !line.smdItemId : !line.finishedItemId)) {
       setError('Select a Bare PCB or Finish PCB variant for every inward line.'); return;
     }
     const configuredFinishIds = new Set(data.items.flatMap(item => (item.finishedItems || []).map(finish => finish.id)));
@@ -247,9 +255,10 @@ export const MountingPcbTab: React.FC = () => {
     void submit('/api/accounting/mounting-pcb/vouchers/' + encodeURIComponent(draft.voucherId), {
       partyId: draft.partyId, date: draft.date, notes: draft.notes,
       lines: draft.lines.map(line => ({
-        id: line.id, type: draft.direction === 'OUTWARD' ? 'BARE_ISSUE' : line.type,
+        id: line.id, type: line.type,
         bareItemId: line.bareItemId || finishLookup.get(line.finishedItemId)?.bareItemId,
         finishedItemId: line.type === 'FINISHED_RETURN' ? line.finishedItemId : undefined,
+        smdItemId: line.smdItemId || undefined,
         quantity: Number(line.quantity)
       }))
     }, 'Voucher updated. Pending balances recalculated.', () => setEditingVoucher(null), 'PUT');
@@ -292,7 +301,7 @@ export const MountingPcbTab: React.FC = () => {
     for (const tx of data.transactions) {
       const group = grouped.get(tx.voucherId) || {
         voucherId: tx.voucherId, voucherNo: tx.voucherNo,
-        direction: tx.type === 'BARE_ISSUE' ? 'OUTWARD' as const : 'INWARD' as const,
+        direction: tx.type === 'BARE_ISSUE' || tx.type === 'SMD_ISSUE' ? 'OUTWARD' as const : 'INWARD' as const,
         partyId: tx.partyId, date: tx.date, notes: tx.notes || '', lines: []
       };
       group.lines.push(tx);
@@ -318,12 +327,17 @@ export const MountingPcbTab: React.FC = () => {
       </div>
       <div className="space-y-3">{lines.map((line, index) => (
         <div key={index} className="grid items-end gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_140px_auto]">
-          {entryDirection === 'OUTWARD' ? (
-            <label className="text-xs font-bold text-black">Bare PCB<select required value={line.bareItemId} onChange={e => setLineValue(index, { bareItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select Bare PCB</option>{data.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-          ) : <>
-            <label className="text-xs font-bold text-black">Received as<select value={line.type} onChange={e => setLineValue(index, { type: e.target.value as 'FINISHED_RETURN' | 'BARE_RETURN', bareItemId: '', finishedItemId: '' })} className={fieldClass + ' mt-1'}><option value="FINISHED_RETURN">Finish PCB variant</option><option value="BARE_RETURN">Bare PCB returned</option></select></label>
+          {entryDirection === 'OUTWARD' ? <>
+            <label className="text-xs font-bold text-black">Issued item<select value={line.type} onChange={e => setLineValue(index, { type: e.target.value as MountingPcbMovementType, bareItemId: '', smdItemId: '' })} className={fieldClass + ' mt-1'}><option value="BARE_ISSUE">Bare PCB</option><option value="SMD_ISSUE">SMD</option></select></label>
+            {line.type === 'SMD_ISSUE'
+              ? <label className="text-xs font-bold text-black">SMD model<select required value={line.smdItemId} onChange={e => setLineValue(index, { smdItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select SMD model</option>{data.smdItems.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              : <label className="text-xs font-bold text-black">Bare PCB<select required value={line.bareItemId} onChange={e => setLineValue(index, { bareItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select Bare PCB</option>{data.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+          </> : <>
+            <label className="text-xs font-bold text-black">Received as<select value={line.type} onChange={e => setLineValue(index, { type: e.target.value as MountingPcbMovementType, bareItemId: '', finishedItemId: '', smdItemId: '' })} className={fieldClass + ' mt-1'}><option value="FINISHED_RETURN">Finish PCB variant</option><option value="BARE_RETURN">Bare PCB returned</option><option value="SMD_RETURN">SMD returned</option></select></label>
             {line.type === 'BARE_RETURN' ? (
               <label className="text-xs font-bold text-black">Bare PCB<select required value={line.bareItemId} onChange={e => setLineValue(index, { bareItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select Bare PCB</option>{data.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+            ) : line.type === 'SMD_RETURN' ? (
+              <label className="text-xs font-bold text-black">SMD model<select required value={line.smdItemId} onChange={e => setLineValue(index, { smdItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select SMD model</option>{data.smdItems.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
             ) : (
               <label className="block text-xs font-bold text-black">Finish PCB<SearchableFinishVariantPicker options={filteredFinishOptions(voucherPartyId)} value={line.finishedItemId} onChange={value => { const option = finishLookup.get(value); setLineValue(index, { finishedItemId: value, bareItemId: option?.bareItemId || '' }); }} /></label>
             )}
@@ -368,7 +382,7 @@ export const MountingPcbTab: React.FC = () => {
 
   const renderMasters = () => (
     <section className={cardClass + ' space-y-4'}>
-      <div className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-blue-700" /><h3 className="font-black text-black">Bare PCB & Finish variants</h3></div>
+      <div className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-blue-700" /><h3 className="font-black text-black">Bare PCB, Finish PCB & SMD mapping</h3></div>
       <form onSubmit={createBare} className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <label className="text-xs font-bold text-black">New Bare PCB name<input required value={bareName} onChange={e => setBareName(e.target.value)} className={fieldClass + ' mt-1'} placeholder="Example: PCB 102 12V" /></label>
         <button disabled={saving} className="mt-auto inline-flex items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"><Plus className="h-4 w-4" />Add Bare PCB</button>
@@ -389,12 +403,28 @@ export const MountingPcbTab: React.FC = () => {
                 </form>
                 {!item.finishedItems?.length ? <p className="text-sm text-black">No Finish variants linked yet.</p> :
                   <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-                    {item.finishedItems.map(finish => <li key={finish.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"><span>{finish.name}</span><span className="flex gap-3"><button type="button" onClick={() => setEditingMaster({ kind: 'variant', id: finish.id, parentId: item.id, name: finish.name })} className="text-xs font-bold text-indigo-700"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button><button type="button" disabled={saving} onClick={() => void deleteMaster({ kind: 'variant', id: finish.id, parentId: item.id, name: finish.name })} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></span></li>)}
+                    {item.finishedItems.map(finish => <li key={finish.id} className="space-y-2 px-3 py-3 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-bold">{finish.name}</span><span className="flex gap-3"><button type="button" onClick={() => setEditingMaster({ kind: 'variant', id: finish.id, parentId: item.id, name: finish.name })} className="text-xs font-bold text-indigo-700"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button><button type="button" disabled={saving} onClick={() => void deleteMaster({ kind: 'variant', id: finish.id, parentId: item.id, name: finish.name })} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></span></div>
+                      <p className="text-xs text-black">Mapped SMD: {(finish.smdMappings || []).length ? (finish.smdMappings || []).map(mapping => (data.smdItems.find(smd => smd.id === mapping.smdItemId)?.name || 'Unknown SMD') + ' × ' + mapping.quantity).join(', ') : 'None'}</p>
+                      <form onSubmit={event => { event.preventDefault(); const form = event.currentTarget; const values = new FormData(form); const smdItemId = String(values.get('smdItemId') || ''); const quantity = Number(values.get('quantity')); const mappings = [...(finish.smdMappings || []).filter(row => row.smdItemId !== smdItemId), { smdItemId, quantity }]; void submit('/api/accounting/mounting-pcb/items/' + encodeURIComponent(item.id) + '/finished-items/' + encodeURIComponent(finish.id) + '/smd-mappings', { mappings }, 'SMD mapping saved for ' + finish.name + '.', () => form.reset(), 'PUT'); }} className="grid gap-2 sm:grid-cols-[1fr_120px_auto]">
+                        <select name="smdItemId" required className={fieldClass}><option value="">Select SMD model</option>{data.smdItems.map(smd => <option key={smd.id} value={smd.id}>{smd.name}</option>)}</select>
+                        <input name="quantity" type="number" min="1" step="1" required placeholder="Qty / PCB" className={fieldClass} />
+                        <button disabled={saving || !data.smdItems.length} className="rounded-lg border border-indigo-300 px-3 py-2 text-xs font-bold text-indigo-800 disabled:opacity-40">Add / update SMD</button>
+                      </form>
+                    </li>)}
                   </ul>}
               </div>}
             </article>;
           })}
         </div>}
+      <div className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
+        <h4 className="font-black text-black">SMD models</h4>
+        <form onSubmit={createSmd} className="grid gap-2 sm:grid-cols-[1fr_auto]">
+          <label className="text-xs font-bold text-black">New SMD model<input required value={smdName} onChange={event => setSmdName(event.target.value)} className={fieldClass + ' mt-1'} placeholder="Enter SMD model name" /></label>
+          <button disabled={saving} className="mt-auto rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"><Plus className="mr-1 inline h-4 w-4" />Add SMD</button>
+        </form>
+        {!data.smdItems.length ? <p className="text-xs text-black">No SMD models added yet.</p> : <ul className="divide-y divide-indigo-100 rounded-lg border border-indigo-100 bg-white">{data.smdItems.map(smd => <li key={smd.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"><span className="font-semibold">{smd.name}</span><span className="text-xs text-black">Party balance: {smdBalances.filter(row => row.smdItemId === smd.id).reduce((sum, row) => sum + row.pending, 0)} pending</span></li>)}</ul>}
+      </div>
     </section>
   );
 
@@ -438,7 +468,7 @@ export const MountingPcbTab: React.FC = () => {
       {reviewSubmission && <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setReviewSubmission(null); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="party-return-review-title" className="my-auto max-h-[95vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl sm:p-6">
           <div className="flex items-start justify-between gap-3"><div><h3 id="party-return-review-title" className="text-lg font-black">Verify party return {reviewSubmission.voucherNo}</h3><p className="text-sm text-slate-600">{partyLookup.get(reviewSubmission.partyId) || 'Party'} · {reviewSubmission.date}</p>{reviewSubmission.notes && <p className="mt-1 text-xs text-slate-500">Party reference: {reviewSubmission.notes}</p>}</div><button type="button" onClick={() => setReviewSubmission(null)} className="rounded border px-3 py-1 text-sm font-bold">Close</button></div>
-          <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">PCB type / model</th><th className="py-2 pr-3">Party submitted</th><th className="py-2">Actually received</th></tr></thead><tbody>{reviewSubmission.lines.map(line => { const isBareReturn = line.returnType === 'BARE_RETURN'; const label = isBareReturn ? itemLookup.get(line.bareItemId) || line.bareItemId : finishLookup.get(line.finishedItemId || '')?.name || line.finishedItemId || 'Finish PCB'; return <tr key={line.id} className="border-b"><td className="py-3 pr-3"><span className="font-semibold">{label}</span><span className="block text-xs text-slate-500">{isBareReturn ? 'Bare PCB' : `Finish PCB · ${itemLookup.get(line.bareItemId) || line.bareItemId}`}</span></td><td className="py-3 pr-3 font-bold">{line.submittedQuantity} pcs</td><td className="py-3"><input aria-label={`Actual received quantity for ${label}`} type="number" min="0" step="1" inputMode="numeric" value={reviewLines[line.id] ?? ''} onChange={event => setReviewLines(current => ({ ...current, [line.id]: event.target.value }))} className="w-32 rounded-lg border px-3 py-2" /></td></tr>; })}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">PCB type / model</th><th className="py-2 pr-3">Party submitted</th><th className="py-2">Actually received</th></tr></thead><tbody>{reviewSubmission.lines.map(line => { const isBareReturn = line.returnType === 'BARE_RETURN'; const isSmdReturn = line.returnType === 'SMD_RETURN'; const label = isSmdReturn ? data.smdItems.find(item => item.id === line.smdItemId)?.name || line.smdItemId || 'SMD' : isBareReturn ? itemLookup.get(line.bareItemId) || line.bareItemId : finishLookup.get(line.finishedItemId || '')?.name || line.finishedItemId || 'Finish PCB'; return <tr key={line.id} className="border-b"><td className="py-3 pr-3"><span className="font-semibold">{label}</span><span className="block text-xs text-slate-500">{isBareReturn ? 'Bare PCB' : isSmdReturn ? 'SMD model' : `Finish PCB · ${itemLookup.get(line.bareItemId) || line.bareItemId}`}</span></td><td className="py-3 pr-3 font-bold">{line.submittedQuantity} pcs</td><td className="py-3"><input aria-label={`Actual received quantity for ${label}`} type="number" min="0" step="1" inputMode="numeric" value={reviewLines[line.id] ?? ''} onChange={event => setReviewLines(current => ({ ...current, [line.id]: event.target.value }))} className="w-32 rounded-lg border px-3 py-2" /></td></tr>; })}</tbody></table></div>
           <label className="block text-sm font-semibold">Accounting note<textarea maxLength={1000} value={reviewNotes} onChange={event => setReviewNotes(event.target.value)} rows={3} className="mt-1 w-full rounded-lg border px-3 py-2" placeholder="Required if quantity differs or if returning for correction" /></label>
           <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={saving} onClick={() => void reviewPartyReturn('NEEDS_CORRECTION')} className="rounded-lg border border-amber-300 px-4 py-2 text-sm font-bold text-amber-900 disabled:opacity-50">Send back for correction</button><button type="button" disabled={saving} onClick={() => void reviewPartyReturn('ACCEPT')} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Accept actual quantity'}</button></div>
         </section>
@@ -448,7 +478,7 @@ export const MountingPcbTab: React.FC = () => {
         <section role="dialog" aria-modal="true" aria-labelledby="pcb-voucher-detail-title" className="my-auto max-h-[92vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl sm:p-6">
           <div className="flex items-start justify-between gap-3"><div><h3 id="pcb-voucher-detail-title" className="text-lg font-black text-black">{selectedVoucher.voucherNo}</h3><p className="mt-1 text-sm text-black">{selectedVoucher.date} · {partyLookup.get(selectedVoucher.partyId) || 'Party'} · {selectedVoucher.direction}</p>{selectedVoucher.notes && <p className="mt-1 text-sm text-black">{selectedVoucher.notes}</p>}</div><button type="button" onClick={() => setSelectedVoucher(null)} aria-label="Close voucher details" className="rounded-lg border p-2"><X className="h-4 w-4" /></button></div>
           <div className="overflow-x-auto"><table className="w-full min-w-[540px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Movement</th><th className="py-2 pr-3">Bare PCB / Finish variant</th><th className="py-2 pr-3">Quantity</th><th className="py-2">Record status</th></tr></thead>
-            <tbody>{selectedVoucher.lines.map(line => <tr key={line.id} className={'border-b border-slate-100 ' + (line.deletedAt ? 'text-black line-through' : '')}><td className="py-2 pr-3">{line.type === 'BARE_ISSUE' ? 'Bare PCB issued' : line.type === 'BARE_RETURN' ? 'Bare PCB returned' : 'Finish PCB returned'}</td><td className="py-2 pr-3">{line.type === 'FINISHED_RETURN' ? (itemLookup.get(line.bareItemId) || 'Bare PCB') + ' → ' + (finishLookup.get(line.finishedItemId || '')?.name || 'Finish variant') : itemLookup.get(line.bareItemId) || 'Bare PCB'}</td><td className="py-2 pr-3 font-black">{Number(line.quantity).toLocaleString('en-IN')} pcs</td><td className="py-2">{line.deletedAt ? 'Deleted · ' + (line.deletedByName || 'Accounting') : 'Active'}</td></tr>)}</tbody>
+            <tbody>{selectedVoucher.lines.map(line => <tr key={line.id} className={'border-b border-slate-100 ' + (line.deletedAt ? 'text-black line-through' : '')}><td className="py-2 pr-3">{line.type === 'BARE_ISSUE' ? 'Bare PCB issued' : line.type === 'SMD_ISSUE' ? 'SMD issued' : line.type === 'SMD_RETURN' ? 'SMD returned' : line.type === 'SMD_CONSUMED' ? 'SMD consumed for Finish PCB' : line.type === 'BARE_RETURN' ? 'Bare PCB returned' : 'Finish PCB returned'}</td><td className="py-2 pr-3">{line.type === 'FINISHED_RETURN' || line.type === 'SMD_CONSUMED' ? (itemLookup.get(line.bareItemId) || 'Bare PCB') + ' → ' + (finishLookup.get(line.finishedItemId || '')?.name || 'Finish variant') + (line.type === 'SMD_CONSUMED' ? ' · ' + (data.smdItems.find(item => item.id === line.smdItemId)?.name || 'SMD') : '') : line.smdItemId ? data.smdItems.find(item => item.id === line.smdItemId)?.name || 'SMD' : itemLookup.get(line.bareItemId) || 'Bare PCB'}</td><td className="py-2 pr-3 font-black">{Number(line.quantity).toLocaleString('en-IN')} pcs</td><td className="py-2">{line.deletedAt ? 'Deleted · ' + (line.deletedByName || 'Accounting') : 'Active'}</td></tr>)}</tbody>
           </table></div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3"><p className="font-black">Total active quantity: {selectedVoucher.lines.filter(line => !line.deletedAt).reduce((sum, line) => sum + Number(line.quantity || 0), 0).toLocaleString('en-IN')} pcs</p><div className="flex gap-2"><button type="button" onClick={() => openVoucherEditor(selectedVoucher)} className="rounded-lg border border-indigo-300 px-3 py-2 text-sm font-bold text-indigo-800"><Pencil className="mr-1 inline h-4 w-4" />Edit</button><button type="button" onClick={() => void deleteVoucher(selectedVoucher)} className="rounded-lg border border-rose-300 px-3 py-2 text-sm font-bold text-rose-800"><Trash2 className="mr-1 inline h-4 w-4" />Delete</button></div></div>
           <p className="text-xs text-black">Created by {selectedVoucher.lines[0]?.createdByName || 'Accounting'} · {selectedVoucher.lines[0]?.createdAt ? new Date(selectedVoucher.lines[0].createdAt).toLocaleString('en-IN') : selectedVoucher.date}</p>
