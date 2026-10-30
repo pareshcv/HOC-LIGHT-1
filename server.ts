@@ -1896,11 +1896,15 @@ app.post('/api/mounting-pcb/party-return-photo', async (req: Request, res: Respo
     const cleanPrefix = String(name || 'pcb_return_voucher').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 60);
     const savedUrl = await saveBase64Image(dataUrl, cleanPrefix);
     const { status: storageStatus } = getWritableUploadsDir();
+    const isPersistent = isR2Url(savedUrl) || storageStatus.persistenceStatus === 'verified';
+    if (!isPersistent) {
+      return res.status(503).json({ error: 'Voucher photo storage is not configured for durable uploads. Contact the administrator before submitting this voucher.' });
+    }
     return res.json({
       success: true,
       url: savedUrl,
-      storage: isR2Url(savedUrl) ? 'cloudflare_r2' : (storageStatus.persistenceStatus === 'verified' ? 'persistent_disk' : 'local_disk'),
-      isPersistent: isR2Url(savedUrl) || storageStatus.persistenceStatus === 'verified'
+      storage: isR2Url(savedUrl) ? 'cloudflare_r2' : 'persistent_disk',
+      isPersistent: true
     });
   } catch (err: any) {
     console.error('Error in PCB party voucher photo upload:', err);
