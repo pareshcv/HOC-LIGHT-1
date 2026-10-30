@@ -1720,6 +1720,51 @@ export async function registerSession(
   return persistSession(session);
 }
 
+/**
+ * Fold legacy PCB job-work member rows into canonical mounting PCB party records.
+ */
+function migrateLegacyPcbJobWorkMembers(db: any): boolean {
+  if (!Array.isArray(db?.members)) return false;
+  if (!Array.isArray(db.mountingPcbParties)) db.mountingPcbParties = [];
+  const isPartyMember = (m: any) => String(m?.role || '').trim().toUpperCase() === 'PCB_JOB_WORK_PARTY';
+  const legacy = db.members.filter(isPartyMember);
+  if (!legacy.length) return false;
+  const digits = (value: unknown) => String(value || '').replace(/\D/g, '').slice(-10);
+  for (const member of legacy) {
+    const mobile = digits(member.mobile || member.memberId);
+    const existing = db.mountingPcbParties.find((p: any) =>
+      (mobile && digits(p.phone || p.mobile || p.memberId) === mobile) ||
+      p.id === member.id || (member.memberId && p.memberId === member.memberId)
+    );
+    if (existing) {
+      existing.name = existing.name || member.partyName || member.name || '';
+      existing.personName = existing.personName || member.personName || member.contactName || '';
+      existing.phone = existing.phone || mobile;
+      existing.memberId = existing.memberId || mobile || String(member.memberId || '');
+      existing.address = existing.address || member.address || '';
+      existing.photoUrl = existing.photoUrl || member.photoUrl || member.avatarUrl || '';
+      if (!existing.passwordHash && member.passwordHash) existing.passwordHash = member.passwordHash;
+      if (!existing.encryptedPassword && member.encryptedPassword) existing.encryptedPassword = member.encryptedPassword;
+      if (member.status === 'inactive') existing.active = false;
+      if (!existing.createdAt) existing.createdAt = member.createdAt || new Date().toISOString();
+      continue;
+    }
+    db.mountingPcbParties.push({
+      id: member.id || `mparty-migrated-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      name: String(member.partyName || member.name || '').trim(),
+      personName: String(member.personName || member.contactName || '').trim(),
+      phone: mobile, memberId: mobile || String(member.memberId || '').trim(),
+      address: String(member.address || '').trim(),
+      photoUrl: String(member.photoUrl || member.avatarUrl || '').trim(),
+      passwordHash: member.passwordHash, encryptedPassword: member.encryptedPassword,
+      passwordVersion: member.passwordVersion, passwordUpdatedAt: member.passwordUpdatedAt,
+      active: member.status !== 'inactive', createdAt: member.createdAt || new Date().toISOString()
+    });
+  }
+  db.members = db.members.filter((member: any) => !isPartyMember(member));
+  return true;
+}
+
 export function sanitizeUser<T extends Record<string, any>>(user: T): any {
   if (!user) return user;
   const { passwordHash, plainPassword, resetOtp, ...safe } = user;
@@ -1745,6 +1790,7 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   const requiresLockCheck = credentialLoginRoute || isCustomerVerificationRoute || req.path === '/auth/validate-session' || Boolean(token);
   const getDb = globalGetDatabase;
   const currentDb = requiresLockCheck && getDb ? getDb() : null;
+  if (currentDb && migrateLegacyPcbJobWorkMembers(currentDb) && globalSaveDatabase) await globalSaveDatabase(currentDb);
   if (currentDb && clearExpiredGlobalAccessLock(currentDb) && globalSaveDatabase) {
     await globalSaveDatabase(currentDb);
   }
@@ -1794,8 +1840,9 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
         const salesRep = db.salesReps?.find((r: any) => r.id === cleanRepId || r.id === userId || r.mobile === userId);
         const customer = db.customers?.find((c: any) => c.id === userId || c.username === userId || c.mobile === userId);
         const party = sessionIsPcbJobWorkParty
-          ? ((db as any).mountingPcbParties || []).find((record: any) => record.id === userId)
+          ? ((db as any).mountingPcbParties || []).find((record: any) => record.id === userId || (userPayload?.identifier && normalizeMobileDigits(record.phone || record.mobile || record.memberId) === normalizeMobileDigits(userPayload.identifier)))
           : null;
+        if (party && userPayload.userId !== party.id) { userPayload.userId = party.id; activeSessions.set(token, userPayload); }
 
         if (!sessionIsCustomer && member && ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(member.role)) {
           userPayload.role = member.role;
@@ -9224,6 +9271,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
     createdAt: party.createdAt,
     hasRecoverablePassword: Boolean(party.encryptedPassword && party.passwordHash)
   });
+  const mountingPcbPartyAdminMember = (party: any) => ({
+    id: party.id, memberId: normalizeMobileDigits(party.memberId || party.phone),
+    name: party.name || '', role: 'PCB_JOB_WORK_PARTY',
+    mobile: normalizeMobileDigits(party.phone || party.memberId), email: '',
+    department: 'PCB Job-work', status: party.active === false ? 'inactive' : 'active',
+    photoUrl: party.photoUrl || '', personName: party.personName || '',
+    address: party.address || '', hasRecoverablePassword: Boolean(party.encryptedPassword && party.passwordHash),
+    createdAt: party.createdAt
+  });
   const mountingPcbMobileTaken = (db: any, mobile: string, excludePartyId = '') =>
     (db.members || []).some((member: any) => member.status !== 'inactive' && normalizeMobileDigits(member.mobile) === mobile) ||
     (db.salesReps || []).some((rep: any) => rep.status !== 'inactive' && normalizeMobileDigits(rep.mobile) === mobile) ||
@@ -9238,7 +9294,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(403).json({ error: 'This portal is available to PCB job-work parties only.' });
     }
     const partyId = String(session?.userId || '');
-    const party = ((db as any).mountingPcbParties || []).find((record: any) => record.id === partyId && record.active !== false);
+    const party = ((db as any).mountingPcbParties || []).find((record: any) => record.id === partyId || normalizeMobileDigits(record.phone || record.memberId) === normalizeMobileDigits(session?.identifier));
+    if (!party || party.active === false) return res.status(404).json({ error: 'Job-work party account is unavailable.' });
     if (!party) return res.status(404).json({ error: 'Job-work party account is unavailable.' });
     const transactions = (((db as any).mountingPcbJobWorkTransactions || []) as any[])
       .filter(tx => tx.partyId === party.id && !tx.deletedAt)
@@ -9272,12 +9329,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
     return res.json({
       items: db.mountingPcbItems,
-      parties: (db as any).mountingPcbParties.filter((party: any) => party.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)).map(mountingPcbPartyPublic),
+      parties: (db as any).mountingPcbParties.filter((party: any) => party.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)).map((party: any) => ({ id: party.id, name: party.name, phone: party.phone || party.mobile || '', memberId: normalizeMobileDigits(party.memberId || party.phone), active: true })),
       transactions: (db as any).mountingPcbJobWorkTransactions.slice().sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt)))
     });
   });
 
-  router.post('/accounting/mounting-pcb/parties', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/mounting-pcb/parties', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
     const name = String(req.body?.name || '').trim();
@@ -9307,7 +9364,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, party: mountingPcbPartyPublic(party), credentialPassword });
   });
 
-  router.get('/accounting/mounting-pcb/parties/:id/password', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.get('/accounting/mounting-pcb/parties/:id/password', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === req.params.id && record.active !== false);
     if (!party) return res.status(404).json({ error: 'Active job-work party not found.' });
@@ -9318,7 +9375,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ available: true, password, party: mountingPcbPartyPublic(party) });
   });
 
-  router.post('/accounting/mounting-pcb/parties/:id/reset-login', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/mounting-pcb/parties/:id/reset-login', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === req.params.id && record.active !== false);
     if (!party) return res.status(404).json({ error: 'Active job-work party not found.' });
@@ -9375,7 +9432,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, item, finish });
   });
 
-  router.put('/accounting/mounting-pcb/parties/:id', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.put('/accounting/mounting-pcb/parties/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const parties = ((db as any).mountingPcbParties || []) as any[];
     const party = parties.find(record => record.id === req.params.id && record.active !== false);
@@ -9407,7 +9464,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, party: mountingPcbPartyPublic(party), ...(requestedPassword ? { credentialPassword: requestedPassword } : {}) });
   });
 
-  router.delete('/accounting/mounting-pcb/parties/:id', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.delete('/accounting/mounting-pcb/parties/:id', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const parties = ((db as any).mountingPcbParties || []) as any[];
     const party = parties.find(record => record.id === req.params.id && record.active !== false);
@@ -10075,10 +10132,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
   router.get('/members', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const safeMembers = (db.members || []).map(({ passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...m }: any) => ({
-      ...m
-    }));
-    return res.json(safeMembers);
+    const safeMembers = (db.members || []).map(({ passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...m }: any) => ({ ...m }));
+    const safeParties = (((db as any).mountingPcbParties || []) as any[]).map(mountingPcbPartyAdminMember);
+    return res.json([...safeMembers, ...safeParties]);
   });
 
   // Dedicated Server-Authorized Password Reveal for Staff Member (MAIN_ADMIN / ADMIN Only)
@@ -10090,6 +10146,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
+
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === id || normalizeMobileDigits(record.memberId || record.phone) === normalizeMobileDigits(id));
+    if (party) {
+      const password = decryptPasswordForReveal(party.encryptedPassword);
+      const available = Boolean(password && verifyPassword(password, party.passwordHash));
+      logAudit(db, authUser?.name || 'Administrator', 'super_admin', 'SECURITY_AUDIT', `Admin revealed PCB job-work party password for ${party.name} (Available: ${available})`, getClientIp(req));
+      saveDatabase(db);
+      return res.json({ success: true, isAvailable: available, password: available ? password : undefined, message: available ? 'Password available.' : 'Password cannot be recovered; reset it to set a new one.', version: party.passwordVersion || 1, updatedAt: party.passwordUpdatedAt || party.createdAt });
+    }
 
     const result = getRevealedPassword(db, { id });
 
@@ -10158,6 +10223,32 @@ const oldName = order.responsibleMemberName || 'unassigned';
       monthlyTarget, monthlyInquiryTarget, monthlyOrderTarget, monthlyAmountTarget,
       canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canEditOrders
     } = req.body;
+
+    if (String(role || '').toUpperCase() === 'PCB_JOB_WORK_PARTY') {
+      const partyName = String(req.body?.partyName || name || '').trim();
+      const rawPhone = String(mobile || '').trim();
+      const cleanPartyMobile = normalizeMobileDigits(rawPhone);
+      const personName = String(req.body?.personName || '').trim();
+      const address = String(req.body?.address || '').trim();
+      const photo = String(photoUrl || avatarUrl || '').trim();
+      const credentialPassword = String(password || '').trim() || cleanPartyMobile;
+      if (!partyName) return res.status(400).json({ error: 'Party name is required.' });
+      if (rawPhone.replace(/\D/g, '').length !== 10 || cleanPartyMobile.length !== 10) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number. It is also the login ID.' });
+      if (credentialPassword.length < 6 || credentialPassword.length > 100) return res.status(400).json({ error: 'Password must be between 6 and 100 characters.' });
+      if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
+      if ((db as any).mountingPcbParties.some((p: any) => String(p.name || '').trim().toLowerCase() === partyName.toLowerCase())) return res.status(409).json({ error: 'A PCB job-work party with this name already exists.' });
+      const mobileUsed = (db.members || []).some((m: any) => String(m.role).toUpperCase() !== 'PCB_JOB_WORK_PARTY' && normalizeMobileDigits(m.mobile || m.memberId) === cleanPartyMobile) ||
+        (db.salesReps || []).some((r: any) => normalizeMobileDigits(r.mobile) === cleanPartyMobile) ||
+        (db.customers || []).some((c: any) => normalizeMobileDigits(c.mobile) === cleanPartyMobile) ||
+        (db as any).mountingPcbParties.some((p: any) => normalizeMobileDigits(p.phone || p.mobile || p.memberId) === cleanPartyMobile);
+      if (mobileUsed) return res.status(409).json({ error: 'This mobile number is already used by another login account.' });
+      const now = new Date().toISOString();
+      const party = { id: 'mparty-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex'), name: partyName, personName, phone: cleanPartyMobile, memberId: cleanPartyMobile, address, photoUrl: photo, passwordHash: hashPassword(credentialPassword), encryptedPassword: encryptPasswordForReveal(credentialPassword), passwordVersion: 1, passwordUpdatedAt: now, active: true, createdAt: now };
+      (db as any).mountingPcbParties.push(party);
+      logAudit(db, 'Administrator', 'super_admin', 'ADMIN_ACTION', `Created PCB job-work party: ${partyName} (${cleanPartyMobile})`, getClientIp(req));
+      saveDatabase(db);
+      return res.status(201).json({ success: true, member: mountingPcbPartyAdminMember(party), credentialPassword });
+    }
 
     if (!memberId || !name || !role || !password) {
       return res.status(400).json({ error: 'Member ID, Name, Role, and Password are required.' });
@@ -10261,6 +10352,13 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const { id } = req.params;
     const { status } = req.body;
 
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === id || normalizeMobileDigits(record.memberId || record.phone) === normalizeMobileDigits(id));
+    if (party) {
+      party.active = status !== 'inactive';
+      if (!party.active) await revokeMatchingSessions(session => String(session.role || '').toUpperCase() === 'PCB_JOB_WORK_PARTY' && (session.userId === party.id || normalizeMobileDigits(session.identifier) === normalizeMobileDigits(party.phone)));
+      saveDatabase(db);
+      return res.json({ success: true, member: mountingPcbPartyAdminMember(party) });
+    }
     const member = (db.members || []).find(m => m.id === id || m.memberId === id);
     if (!member) {
       return res.status(404).json({ error: 'Member not found.' });
@@ -11549,6 +11647,33 @@ const oldName = order.responsibleMemberName || 'unassigned';
       canPlaceDirectFactoryOrder, canPlaceCustomOrder, canViewOrderHistoryTimeline, canEditOrders
     } = req.body;
 
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === id || normalizeMobileDigits(record.memberId || record.phone) === normalizeMobileDigits(id));
+    if (party) {
+      const partyName = String(req.body?.partyName || req.body?.name || '').trim();
+      const rawPhone = String(req.body?.mobile || '').trim();
+      const newMobile = normalizeMobileDigits(rawPhone);
+      const newPassword = String(req.body?.newPassword || req.body?.password || '').trim();
+      if (!partyName) return res.status(400).json({ error: 'Party name is required.' });
+      if (rawPhone.replace(/\D/g, '').length !== 10 || newMobile.length !== 10) return res.status(400).json({ error: 'Enter a valid 10-digit mobile number. It is also the login ID.' });
+      if ((db as any).mountingPcbParties.some((other: any) => other.id !== party.id && String(other.name || '').trim().toLowerCase() === partyName.toLowerCase())) return res.status(409).json({ error: 'A PCB job-work party with this name already exists.' });
+      const duplicateMobile = (db.members || []).some((m: any) => String(m.role).toUpperCase() !== 'PCB_JOB_WORK_PARTY' && normalizeMobileDigits(m.mobile || m.memberId) === newMobile) ||
+        (db.salesReps || []).some((r: any) => normalizeMobileDigits(r.mobile) === newMobile) ||
+        (db.customers || []).some((c: any) => normalizeMobileDigits(c.mobile) === newMobile) ||
+        (db as any).mountingPcbParties.some((other: any) => other.id !== party.id && normalizeMobileDigits(other.phone || other.mobile || other.memberId) === newMobile);
+      if (duplicateMobile) return res.status(409).json({ error: 'This mobile number is already used by another login account.' });
+      if (newPassword && (newPassword.length < 6 || newPassword.length > 100)) return res.status(400).json({ error: 'Password must be between 6 and 100 characters.' });
+      party.name = partyName; party.personName = String(req.body?.personName || '').trim();
+      party.phone = newMobile; party.memberId = newMobile;
+      party.address = String(req.body?.address || '').trim(); party.photoUrl = String(req.body?.photoUrl || '').trim();
+      if (newPassword) {
+        party.passwordHash = hashPassword(newPassword); party.encryptedPassword = encryptPasswordForReveal(newPassword);
+        party.passwordVersion = Number(party.passwordVersion || 0) + 1; party.passwordUpdatedAt = new Date().toISOString();
+      }
+      await revokeMatchingSessions(session => String(session.role || '').toUpperCase() === 'PCB_JOB_WORK_PARTY' && (session.userId === party.id || normalizeMobileDigits(session.identifier) === newMobile));
+      logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Updated PCB job-work party: ${party.name} (${newMobile})`, getClientIp(req));
+      saveDatabase(db);
+      return res.json({ success: true, member: mountingPcbPartyAdminMember(party) });
+    }
     const member = (db.members || []).find(m => m.id === id || m.memberId === id || (m.role === 'MAIN_ADMIN' && id === 'admin'));
     if (!member) {
      
@@ -11709,6 +11834,21 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(400).json({ error: 'Password must be at least 4 characters.' });
     }
 
+    const party = (((db as any).mountingPcbParties || []) as any[]).find(record => record.id === id || normalizeMobileDigits(record.memberId || record.phone) === normalizeMobileDigits(id));
+    if (party) {
+      const trimmedPass = String(newPassword).trim();
+      if (trimmedPass.length < 6 || trimmedPass.length > 100) return res.status(400).json({ error: 'Password must be between 6 and 100 characters.' });
+      party.passwordHash = hashPassword(trimmedPass); party.encryptedPassword = encryptPasswordForReveal(trimmedPass);
+      party.passwordVersion = Number(party.passwordVersion || 0) + 1; party.passwordUpdatedAt = new Date().toISOString();
+      await revokeMatchingSessions(session => String(session.role || '').toUpperCase() === 'PCB_JOB_WORK_PARTY' && (session.userId === party.id || normalizeMobileDigits(session.identifier) === normalizeMobileDigits(party.phone)));
+      logAudit(db, 'Super Admin', 'super_admin', 'PASSWORD_CHANGE', `Admin reset password for PCB job-work party: ${party.name} (${party.memberId})`, getClientIp(req));
+      saveDatabase(db);
+      const cleanMobile = normalizeMobileDigits(party.phone);
+      const targetMobile = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
+      const waText = `*Lacto Enterprise • HOC Lighting*\\n*Job-work Party Access Reset*\\n\\n🏢 *Party:* ${party.name}\\n🆔 *Login ID:* ${party.memberId}\\n🔑 *New Password:* ${trimmedPass}\\n\\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
+      return res.json({ success: true, message: `Password for ${party.name} updated successfully.`, member: mountingPcbPartyAdminMember(party), waShareUrl: `https://wa.me/${targetMobile}?text=${encodeURIComponent(waText)}` });
+    }
+
     const member = (db.members || []).find(m => m.id === id || m.memberId === id);
     if (!member) {
       return res.status(404).json({ error: 'Member not found.' });
@@ -11753,6 +11893,17 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
 
+    const partyIndex = (((db as any).mountingPcbParties || []) as any[]).findIndex(record => record.id === id || normalizeMobileDigits(record.memberId || record.phone) === normalizeMobileDigits(id));
+    if (partyIndex !== -1) {
+      const party = (db as any).mountingPcbParties[partyIndex];
+      const hasLedger = (((db as any).mountingPcbJobWorkTransactions || []) as any[]).some(tx => tx.partyId === party.id);
+      if (hasLedger) return res.status(409).json({ error: 'This party has PCB job-work history and cannot be deleted. Deactivate the account instead.' });
+      (db as any).mountingPcbParties.splice(partyIndex, 1);
+      await revokeMatchingSessions(session => String(session.role || '').toUpperCase() === 'PCB_JOB_WORK_PARTY' && (session.userId === party.id || normalizeMobileDigits(session.identifier) === normalizeMobileDigits(party.phone)));
+      logAudit(db, 'Super Admin', 'super_admin', 'ADMIN_ACTION', `Deleted PCB job-work party: ${party.name} (${party.memberId})`, getClientIp(req));
+      saveDatabase(db);
+      return res.json({ success: true, message: `PCB job-work party ${party.name} deleted successfully.` });
+    }
     const idx = (db.members || []).findIndex(m => m.id === id || m.memberId === id);
     if (idx === -1) {
       return res.status(404).json({ error: 'Member not found.' });
