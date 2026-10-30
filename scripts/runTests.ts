@@ -6,6 +6,7 @@ import os from 'os';
 import assert from 'assert/strict';
 import express from 'express';
 import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive, loadPersistedSessions } from '../server/crmServer';
+import { persistSession } from '../server/sessionStore';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
@@ -26,7 +27,7 @@ import { summarizeMountingPcbJobWork } from '../src/utils/mountingPcbUtils';
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
   {
-    name: 'PCB job-work vouchers track party and model balances without changing inventory stock',
+    name: 'PCB job-work vouchers and verified Bare/Finish party returns preserve ledger separation',
     run: async () => {
       const db: any = {
         products: [], categories: [], settings: {}, customers: [], salesReps: [], orders: [],
@@ -64,6 +65,9 @@ const tests: Test[] = [
         assert.equal(partyResponse.status, 201);
         const party = (await partyResponse.json() as any).member;
         assert.equal(party.memberId, '9876543210', 'the party login ID is its registered mobile number');
+        const partyToken = 'pcb-party-return-test-token';
+        await persistSession({ token: partyToken, userId: party.id, role: 'PCB_JOB_WORK_PARTY', name: party.name, identifier: party.memberId, createdAt: Date.now() });
+        const partyHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + partyToken };
 
         const mappingResponse = await post('/accounting/mounting-pcb/items', {
           name: 'PCB 102 12V', finishedItems: ['PCB 102 12V 3K', 'PCB 102 12V 4K', 'PCB 102 12V 5K', 'PCB 102 12V 6K']
@@ -201,11 +205,49 @@ const tests: Test[] = [
         assert.equal(excess.status, 409, 'returns cannot exceed the party/model pending amount');
         assert.equal(db.mountingPcbJobWorkTransactions.length, transactionCountBeforeExcess, 'a rejected voucher cannot partially write lines');
 
+        await persistSession({ token: partyToken, userId: party.id, role: 'PCB_JOB_WORK_PARTY', name: party.name, identifier: party.memberId, createdAt: Date.now() });
+        assert.equal(activeSessions.get(partyToken)?.userId, party.id, 'the party fixture session is registered before submission');
+        const mixedPartyReturn = await fetch(base + '/mounting-pcb/party-return-submissions', {
+          method: 'POST', headers: partyHeaders, body: JSON.stringify({
+            date, notes: 'Mixed Bare and Finish return',
+            lines: [
+              { returnType: 'BARE_RETURN', bareItemId: model102.id, quantity: 10 },
+              { returnType: 'FINISHED_RETURN', finishedItemId: model102.finishedItems[1].id, quantity: 10 }
+            ]
+          })
+        });
+        const mixedPartyReturnBody = await mixedPartyReturn.text();
+        assert.equal(mixedPartyReturn.status, 201, 'a party can submit Bare PCB and Finish PCB in one return voucher: ' + mixedPartyReturnBody);
+        const mixedReturnData = JSON.parse(mixedPartyReturnBody);
+        assert.deepEqual(mixedReturnData.submission.lines.map((line: any) => line.returnType), ['BARE_RETURN', 'FINISHED_RETURN']);
+        const pendingBeforeReview = summarizeMountingPcbJobWork(db.mountingPcbItems, [party], db.mountingPcbJobWorkTransactions)
+          .find((row: any) => row.bareItemId === model102.id)?.pending;
+        assert.equal(pendingBeforeReview, 75, 'party-declared return quantities do not reduce pending before Accounting accepts them');
+
+        const acceptedMixedReturn = await post('/accounting/mounting-pcb/party-return-submissions/' + mixedReturnData.submission.id + '/review', {
+          action: 'ACCEPT', accountingNotes: 'One Bare PCB and two Finish PCBs were short',
+          lines: mixedReturnData.submission.lines.map((line: any) => ({ id: line.id, acceptedQuantity: line.returnType === 'BARE_RETURN' ? 9 : 8 }))
+        });
+        assert.equal(acceptedMixedReturn.status, 200, 'Accounting can verify a mixed Bare and Finish return');
+        const acceptedReturnData = await acceptedMixedReturn.json() as any;
+        assert.deepEqual(acceptedReturnData.transactions.map((tx: any) => tx.type), ['BARE_RETURN', 'FINISHED_RETURN']);
+        assert.deepEqual(acceptedReturnData.transactions.map((tx: any) => tx.quantity), [9, 8]);
+        const pendingAfterReview = summarizeMountingPcbJobWork(db.mountingPcbItems, [party], db.mountingPcbJobWorkTransactions)
+          .find((row: any) => row.bareItemId === model102.id)?.pending;
+        assert.equal(pendingAfterReview, 58, 'only Accounting-approved Bare and Finish quantities reduce pending');
+        assert.equal(db.stockGeneral.length, 0, 'verified party returns remain outside the inventory stock ledger');
+
+        const partyDashboard = await fetch(base + '/mounting-pcb/party-dashboard', { headers: partyHeaders });
+        assert.equal(partyDashboard.status, 200);
+        const partyDashboardData = await partyDashboard.json() as any;
+        assert.deepEqual(partyDashboardData.returnSubmissions[0].lines.map((line: any) => line.returnType), ['BARE_RETURN', 'FINISHED_RETURN']);
+
         const unauthorized = await fetch(base + '/accounting/mounting-pcb');
         assert.equal(unauthorized.status, 401);
       } finally {
         activeSessions.delete(token);
         activeSessions.delete(adminToken);
+        activeSessions.delete('pcb-party-return-test-token');
         await new Promise<void>(resolve => server.close(() => resolve()));
       }
     }
