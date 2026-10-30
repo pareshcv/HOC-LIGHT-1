@@ -209,7 +209,7 @@ export const ProductsPage: React.FC<ProductsPageProps> = ({ onOpenProduct, setCu
     searchQuery !== '';
 
   return (
-    <div className="max-w-7xl mx-auto px-1 sm:px-4 py-8 space-y-6" id="products-page">
+    <div className="max-w-7xl mx-auto px-1.5 sm:px-4 py-8 space-y-6" id="products-page">
       {/* Page Header */}
       <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-10 border border-slate-800 shadow-xl relative overflow-hidden">
         <div className="relative z-10 max-w-2xl space-y-3">
