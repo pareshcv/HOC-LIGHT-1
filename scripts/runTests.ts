@@ -213,8 +213,9 @@ const tests: Test[] = [
             ]
           })
         });
-        assert.equal(mixedPartyReturn.status, 201, 'a party can submit Bare PCB and Finish PCB in one return voucher');
-        const mixedReturnData = await mixedPartyReturn.json() as any;
+        const mixedPartyReturnBody = await mixedPartyReturn.text();
+        assert.equal(mixedPartyReturn.status, 201, 'a party can submit Bare PCB and Finish PCB in one return voucher: ' + mixedPartyReturnBody);
+        const mixedReturnData = JSON.parse(mixedPartyReturnBody);
         assert.deepEqual(mixedReturnData.submission.lines.map((line: any) => line.returnType), ['BARE_RETURN', 'FINISHED_RETURN']);
         const pendingBeforeReview = summarizeMountingPcbJobWork(db.mountingPcbItems, [party], db.mountingPcbJobWorkTransactions)
           .find((row: any) => row.bareItemId === model102.id)?.pending;
