@@ -1,5 +1,6 @@
 import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
+import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import React, { useState, useEffect, useRef, useMemo, startTransition } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -442,6 +443,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
   const [inquiryStatusFilter, setInquiryStatusFilter] = useState<EnquiryStatus | 'all'>('pending');
+  const {
+    scrollRef: inquiryStageTabsRef,
+    rememberScroll: rememberInquiryStageScroll,
+    preserveScrollOnChange: preserveInquiryStageScroll
+  } = useHorizontalScrollRetention<HTMLDivElement>('sales-rep-inquiry-pipeline-stages', inquiryStatusFilter);
   const [isAddCustomerModalOpen, setIsAddCustomerModalOpen] = useState(false);
 
   // Rep Password Form State
@@ -2168,7 +2174,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               </div>
 
               {/* 1. MOBILE VIEW: Horizontally Scrollable Single Row for 9 Stages */}
-              <div className="md:hidden overflow-x-auto pb-1.5 scrollbar-none -mx-1 px-1">
+              <div
+                ref={inquiryStageTabsRef}
+                onScroll={rememberInquiryStageScroll}
+                className="md:hidden overflow-x-auto pb-1.5 scrollbar-none -mx-1 px-1"
+              >
                 <div className="flex items-center gap-1.5 min-w-max p-1 bg-slate-200/70 rounded-xl border border-slate-300/80">
                   {PIPELINE_STAGES.map((st) => {
                     const count = st.id === 'all' 
@@ -2180,7 +2190,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                       <button
                         key={st.id}
                         type="button"
-                        onClick={() => setInquiryStatusFilter(st.id)}
+                        onClick={() => preserveInquiryStageScroll(() => setInquiryStatusFilter(st.id))}
                         className={`px-3 py-1.5 rounded-lg text-center flex items-center gap-1.5 whitespace-nowrap text-xs transition-all cursor-pointer ${
                           isActive
                             ? 'bg-slate-900 text-amber-400 font-black shadow-xs ring-1 ring-amber-400/50'

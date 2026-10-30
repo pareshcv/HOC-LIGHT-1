@@ -1,4 +1,5 @@
 import React from 'react';
+import { useHorizontalScrollRetention } from '../../hooks/useHorizontalScrollRetention';
 import { RefreshCw } from 'lucide-react';
 
 export interface PipelineStageTabItem {
@@ -31,6 +32,12 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
   syncing = false,
   compactDesktop = false
 }) => {
+  const {
+    scrollRef: stageTabsRef,
+    rememberScroll: rememberStageTabsScroll,
+    preserveScrollOnChange: preserveStageTabScroll
+  } = useHorizontalScrollRetention<HTMLDivElement>(`pipeline-stage-tabs:${title}`, activeStageId);
+
   return (
     <div className="space-y-2 sm:space-y-3">
       {/* Title & Count Row with Live Sync Button */}
@@ -59,13 +66,17 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
       </div>
 
       {/* Horizontal Scrollable Tabs */}
-      <div className={`flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 sm:pb-2 scrollbar-thin scrollbar-thumb-slate-300 w-full max-w-full touch-auto overscroll-x-contain overscroll-y-auto ${compactDesktop ? 'xl:overflow-x-hidden xl:gap-1' : ''}`}>
+      <div
+        ref={stageTabsRef}
+        onScroll={rememberStageTabsScroll}
+        className={`flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 sm:pb-2 scrollbar-thin scrollbar-thumb-slate-300 w-full max-w-full touch-auto overscroll-x-contain overscroll-y-auto ${compactDesktop ? 'xl:overflow-x-hidden xl:gap-1' : ''}`}
+      >
         {stages.map((stage) => {
           const isActive = activeStageId === stage.id;
           return (
             <button
               key={stage.id}
-              onClick={() => onSelectStage(stage.id)}
+              onClick={() => preserveStageTabScroll(() => onSelectStage(stage.id))}
               title={stage.label}
               className={`flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${compactDesktop ? 'xl:flex-1 xl:min-w-0 xl:justify-center xl:gap-1 xl:px-1.5 xl:py-1 xl:text-[10px]' : ''} ${
                 isActive
