@@ -281,7 +281,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   return (
     <div className="min-h-screen bg-slate-100 flex flex-col font-sans pb-16">
       {/* Top Header Navigation Bar */}
-      <header className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-40 px-3 sm:px-6 py-3">
+      <header className="bg-slate-950 text-white border-b border-slate-800 sticky top-0 z-40 px-1.5 sm:px-6 py-3">
         <div className="w-full flex items-center justify-between gap-3">
           
           {/* Left: Back Button & Title */}
@@ -345,7 +345,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
       </header>
 
       {/* Main Search Experience Container */}
-      <main className="w-full px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
+      <main className={`w-full ${staffRole ? "px-0" : "px-1.5"} sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6`}>
         
         {/* Copy Toast */}
         {copyToast && (

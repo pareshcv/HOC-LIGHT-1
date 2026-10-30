@@ -232,7 +232,7 @@ export const AuthPortal: React.FC<AuthPortalProps> = ({
 
   return (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-3 sm:p-4 overflow-y-auto cursor-pointer"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-1.5 sm:p-4 overflow-y-auto cursor-pointer"
       onClick={handleClose}
       id="auth-portal-backdrop"
     >

@@ -62,7 +62,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
 
       {/* 2. Dual Brand Overview Section (HOC light & Lacto Enterprise) */}
       {Boolean(settings.homeShowDualBrand) && (
-        <section className="max-w-7xl mx-auto px-4 -mt-6 sm:-mt-8 relative z-20" id="dual-brand-division-section">
+        <section className="max-w-7xl mx-auto px-1.5 sm:px-4 -mt-6 sm:-mt-8 relative z-20" id="dual-brand-division-section">
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl">
             <div className="text-center max-w-2xl mx-auto mb-8">
               <span className="text-amber-600 font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5 mb-2">
@@ -170,7 +170,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
 
       {/* 3. Category Grid Section */}
       {Boolean(settings.homeShowCategories) && (
-        <section className="max-w-7xl mx-auto px-3 sm:px-4" id="categories-section">
+        <section className="max-w-7xl mx-auto px-1.5 sm:px-4" id="categories-section">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3 mb-8">
             <div>
               <div className="text-xs font-bold text-amber-600 uppercase tracking-wider mb-1">
@@ -225,7 +225,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
 
       {/* 4. Featured Products Showcase */}
       {settings.homeShowFeaturedProducts !== false && (
-        <section className="max-w-7xl mx-auto px-3 sm:px-4" id="featured-products-section">
+        <section className="max-w-7xl mx-auto px-1.5 sm:px-4" id="featured-products-section">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3 mb-8">
             <div>
               <div className="text-xs font-bold text-amber-600 uppercase tracking-wider mb-1">
@@ -309,7 +309,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
         };
 
         return (
-          <section className="bg-slate-900 text-white py-16 px-4" id="advantage-section">
+          <section className="bg-slate-900 text-white py-16 px-1.5 sm:px-4" id="advantage-section">
             <div className="max-w-7xl mx-auto space-y-12">
               <div className="max-w-2xl">
                 <div className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-1">
@@ -347,7 +347,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
 
       {/* 6. Quick B2B Project Inquiry Bar */}
       {Boolean(settings.homeShowB2BBanner) && (
-        <section className="max-w-7xl mx-auto px-4" id="b2b-banner-section">
+        <section className="max-w-7xl mx-auto px-1.5 sm:px-4" id="b2b-banner-section">
           <div className="bg-gradient-to-r from-amber-600 via-amber-500 to-amber-600 rounded-3xl p-8 sm:p-12 text-slate-950 shadow-xl flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="space-y-2 max-w-xl text-center md:text-left">
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight">

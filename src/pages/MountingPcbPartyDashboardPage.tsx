@@ -130,7 +130,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
     setCurrentView('home');
   };
 
-  return <main className="min-h-screen bg-slate-100 px-3 py-5 text-slate-900 sm:px-6">
+  return <main className="min-h-screen bg-slate-100 px-1.5 py-5 text-slate-900 sm:px-6">
     <div className="mx-auto max-w-5xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950 px-5 py-4 text-white shadow">
         <div className="flex min-w-0 items-center gap-3"><div className="flex h-12 w-20 shrink-0 items-center justify-center rounded-lg bg-white p-1"><DynamicBrandLogo type="hoc" className="h-full w-full" variant="compact" showSubtitle={false} /></div><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-emerald-300">HOC Light · PCB job-work</p><h1 className="text-xl font-black">{data?.party.name || memberUser?.name || 'Party dashboard'}</h1><p className="text-sm text-slate-300">Login ID: {data?.party.memberId || memberUser?.memberId || memberUser?.mobile || '—'}</p></div></div>
