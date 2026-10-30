@@ -403,21 +403,6 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   }, []);
 
   return (
-        (o.id && o.id.toLowerCase().includes(q)) ||
-        (o.masterOrderId && o.masterOrderId.toLowerCase().includes(q)) ||
-        (o.customerShopName && o.customerShopName.toLowerCase().includes(q)) ||
-        (o.customerName && o.customerName.toLowerCase().includes(q)) ||
-        (o.customerMobile && o.customerMobile.includes(q)) ||
-        (o.customerCity && o.customerCity.toLowerCase().includes(q)) ||
-        (o.salesRepName && o.salesRepName.toLowerCase().includes(q)) ||
-        (o.lrNumber && o.lrNumber.toLowerCase().includes(q)) ||
-        (o.items && o.items.some(it => it.modelNumber?.toLowerCase().includes(q) || it.productName?.toLowerCase().includes(q)))
-      );
-    }),
-    orderSortOption
-  );
-
-  return (
     <div className="w-full min-w-0 space-y-4 sm:space-y-5" id="admin-dashboard-page">
       {/* The shared title and controls live in the sticky AdminLayout header. */}
       {!hideTopHeader && <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
