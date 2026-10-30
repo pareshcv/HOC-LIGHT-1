@@ -56,7 +56,8 @@ const SearchableFinishVariantPicker: React.FC<{
 };
 
 async function requestJson(url: string, init?: RequestInit) {
-  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) } });
+  const token = localStorage.getItem('hoc_member_token') || '';
+  const response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(init?.headers || {}) } });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || data.error || 'Could not save PCB job-work data.');
   return data;
@@ -71,6 +72,7 @@ export const MountingPcbTab: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('OVERVIEW');
   const [partyName, setPartyName] = useState('');
   const [partyPhone, setPartyPhone] = useState('');
+  const [issuedCredentials, setIssuedCredentials] = useState<{ partyName: string; mobile: string; password: string } | null>(null);
   const [bareName, setBareName] = useState('');
   const [variantName, setVariantName] = useState('');
   const [expandedBareId, setExpandedBareId] = useState('');
@@ -140,9 +142,27 @@ export const MountingPcbTab: React.FC = () => {
     finally { setSaving(false); }
   };
 
-  const createParty = (event: React.FormEvent) => {
+  const createParty = async (event: React.FormEvent) => {
     event.preventDefault();
-    void submit('/api/accounting/mounting-pcb/parties', { name: partyName, phone: partyPhone }, 'Job-work party saved.', () => { setPartyName(''); setPartyPhone(''); });
+    setSaving(true); setError(''); setSuccess('');
+    try {
+      const result = await requestJson('/api/accounting/mounting-pcb/parties', { method: 'POST', body: JSON.stringify({ name: partyName, phone: partyPhone }) });
+      setPartyName(''); setPartyPhone('');
+      await loadData();
+      setIssuedCredentials({ partyName: result.party?.name || partyName, mobile: result.party?.memberId || partyPhone.replace(/\D/g, '').slice(-10), password: result.credentialPassword });
+      setSuccess('Party and portal login created.');
+    } catch (err: any) { setError(err?.message || 'Could not create party login.'); }
+    finally { setSaving(false); }
+  };
+
+  const resetPartyLogin = async (party: MountingPcbParty) => {
+    setSaving(true); setError(''); setSuccess('');
+    try {
+      const result = await requestJson(`/api/accounting/mounting-pcb/parties/${encodeURIComponent(party.id)}/reset-login`, { method: 'POST' });
+      setIssuedCredentials({ partyName: party.name, mobile: result.party?.memberId || party.phone || '', password: result.credentialPassword });
+      setSuccess('New party login password created.');
+    } catch (err: any) { setError(err?.message || 'Could not reset party login.'); }
+    finally { setSaving(false); }
   };
   const createBare = (event: React.FormEvent) => {
     event.preventDefault();
@@ -383,12 +403,12 @@ export const MountingPcbTab: React.FC = () => {
       <div className="flex items-center gap-2"><Users className="h-5 w-5 text-indigo-700" /><h3 className="font-black text-black">Job-work parties</h3></div>
       <form onSubmit={createParty} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
         <label className="text-xs font-bold text-black">Party name<input required value={partyName} onChange={e => setPartyName(e.target.value)} className={fieldClass + ' mt-1'} placeholder="Enter party name" /></label>
-        <label className="text-xs font-bold text-black">Phone / contact (optional)<input value={partyPhone} onChange={e => setPartyPhone(e.target.value)} className={fieldClass + ' mt-1'} placeholder="Optional" /></label>
+        <label className="text-xs font-bold text-black">Mobile number (portal login ID)<input required inputMode="numeric" value={partyPhone} onChange={e => setPartyPhone(e.target.value)} className={fieldClass + ' mt-1'} placeholder="10-digit mobile number" /></label>
         <button disabled={saving} className="mt-auto inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"><Plus className="h-4 w-4" />Add party</button>
       </form>
       {!data.parties.length ? <p className="text-sm text-black">No job-work parties added yet.</p> :
-        <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Contact</th><th className="py-2 pr-3">Pending PCB</th><th className="py-2">Actions</th></tr></thead>
-          <tbody>{data.parties.map(party => <tr key={party.id} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{party.name}</td><td className="py-2 pr-3">{party.phone || '—'}</td><td className="py-2 pr-3 font-black">{partySummaries.find(row => row.partyId === party.id)?.pending.toLocaleString('en-IN') || '0'}</td><td className="py-2"><button type="button" onClick={() => setEditingMaster({ kind: 'party', id: party.id, name: party.name, phone: party.phone || '' })} className="mr-3 text-xs font-bold text-indigo-700"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button><button type="button" disabled={saving} onClick={() => void deleteMaster({ kind: 'party', id: party.id, name: party.name })} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></td></tr>)}</tbody>
+        <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Mobile / Login ID</th><th className="py-2 pr-3">Pending PCB</th><th className="py-2">Actions</th></tr></thead>
+          <tbody>{data.parties.map(party => <tr key={party.id} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{party.name}</td><td className="py-2 pr-3">{party.phone || '—'}</td><td className="py-2 pr-3 font-black">{partySummaries.find(row => row.partyId === party.id)?.pending.toLocaleString('en-IN') || '0'}</td><td className="py-2"><button type="button" disabled={saving} onClick={() => void resetPartyLogin(party)} className="mr-3 text-xs font-bold text-emerald-700 disabled:opacity-40"><RefreshCw className="mr-1 inline h-3.5 w-3.5" />Reset login</button><button type="button" onClick={() => setEditingMaster({ kind: 'party', id: party.id, name: party.name, phone: party.phone || '' })} className="mr-3 text-xs font-bold text-indigo-700"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button><button type="button" disabled={saving} onClick={() => void deleteMaster({ kind: 'party', id: party.id, name: party.name })} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></td></tr>)}</tbody>
         </table></div>}
     </section>
   );
@@ -440,6 +460,8 @@ export const MountingPcbTab: React.FC = () => {
           <p className="text-xs text-black">Created by {selectedVoucher.lines[0]?.createdByName || 'Accounting'} · {selectedVoucher.lines[0]?.createdAt ? new Date(selectedVoucher.lines[0].createdAt).toLocaleString('en-IN') : selectedVoucher.date}</p>
         </section>
       </div>}
+
+      {issuedCredentials && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-3"><section role="dialog" aria-modal="true" aria-labelledby="pcb-party-credentials-title" className="w-full max-w-md space-y-4 rounded-xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h3 id="pcb-party-credentials-title" className="text-lg font-black text-slate-900">Party portal login</h3><p className="text-sm text-slate-600">{issuedCredentials.partyName}</p></div><button type="button" onClick={() => setIssuedCredentials(null)} aria-label="Close" className="rounded border p-1"><X className="h-4 w-4" /></button></div><div className="rounded-lg bg-slate-50 p-3 text-sm"><p><b>Login ID:</b> {issuedCredentials.mobile}</p><p className="mt-2 break-all"><b>Temporary password:</b> {issuedCredentials.password}</p></div><p className="text-xs text-slate-600">Share these sign-in details securely with the PCB job-work party. The password is shown only when created or reset.</p><button type="button" onClick={() => { void navigator.clipboard?.writeText(`Login ID: ${issuedCredentials.mobile}\nPassword: ${issuedCredentials.password}`); }} className="w-full rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white">Copy login details</button></section></div>}
 
       {editingMaster && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-3" role="presentation">
         <form onSubmit={saveMasterEdit} role="dialog" aria-modal="true" aria-labelledby="pcb-master-edit-title" className="w-full max-w-md space-y-4 rounded-xl bg-white p-5 shadow-2xl">

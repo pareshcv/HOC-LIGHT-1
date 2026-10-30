@@ -599,6 +599,28 @@ export function authenticateCredential(
     }
   }
 
+
+  // Mounting PCB job-work parties authenticate only with their registered 10-digit mobile number.
+  const matchedPcbParty = cleanDigits.length === 10
+    ? (db.mountingPcbParties || []).find((party: any) =>
+        normalizeMobileDigits(party.phone || party.mobile) === cleanDigits
+      )
+    : null;
+  if (matchedPcbParty) {
+    if (!matchedPcbParty.passwordHash || !verifyPassword(cleanPass, matchedPcbParty.passwordHash)) {
+      return { success: false, error: INVALID_LOGIN_MESSAGE };
+    }
+    if (matchedPcbParty.active === false) return { success: false, error: 'ACCOUNT_INACTIVE' };
+    const { passwordHash: _hash, encryptedPassword: _encrypted, plainPassword: _plain, ...safeParty } = matchedPcbParty;
+    return {
+      success: true,
+      role: 'PCB_JOB_WORK_PARTY',
+      user: { ...safeParty, id: matchedPcbParty.id, memberId: cleanDigits, mobile: cleanDigits, role: 'PCB_JOB_WORK_PARTY', status: 'active' },
+      targetRecord: matchedPcbParty,
+      needsRehash: needsRehash(matchedPcbParty.passwordHash)
+    };
+  }
+
   // Customer Login (Preserved separately):
   // Customers can log in using registered username, email, or 10-digit mobile
   let matchedCustomer = (db.customers || []).find((c: any) => {

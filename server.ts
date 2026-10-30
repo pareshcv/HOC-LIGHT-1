@@ -178,6 +178,17 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
 // Every API guard receives the same verified durable session before routing.
 app.use('/api', authenticateToken);
+// Party portal sessions are restricted at the API boundary as well as inside
+// the CRM router, so no unrelated authenticated endpoint can expose staff data.
+app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+  const user = (req as any).user;
+  if (String(user?.role || '').toUpperCase() !== 'PCB_JOB_WORK_PARTY') return next();
+  const isPartyDashboard = req.method === 'GET' && req.path === '/mounting-pcb/party-dashboard';
+  const isSessionMaintenance = (req.method === 'GET' && req.path === '/auth/validate-session') ||
+    (req.method === 'POST' && req.path === '/auth/logout');
+  if (isPartyDashboard || isSessionMaintenance) return next();
+  return res.status(403).json({ error: 'PCB job-work party accounts can access only their own PCB job-work portal.' });
+});
 
 // Admin Authorization Guard Middleware for Catalog & System Settings (Server Session Verified)
 function requireAdminAuth(req: Request, res: Response, next: NextFunction) {

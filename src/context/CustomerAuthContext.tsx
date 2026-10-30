@@ -475,6 +475,13 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
         localStorage.setItem('hoc_member_user', JSON.stringify(member));
         localStorage.setItem('hoc_member_role', 'ACCOUNTING');
         window.location.hash = '#accounting-dashboard';
+      } else if (mRole === 'PCB_JOB_WORK_PARTY') {
+        setMemberUser(member);
+        setMemberRole('PCB_JOB_WORK_PARTY');
+        localStorage.setItem('hoc_member_token', token);
+        localStorage.setItem('hoc_member_user', JSON.stringify(member));
+        localStorage.setItem('hoc_member_role', 'PCB_JOB_WORK_PARTY');
+        window.location.hash = '#mounting-pcb-party-dashboard';
       } else {
         setMemberUser(member);
         setMemberRole(mRole);
@@ -734,7 +741,9 @@ export const CustomerAuthProvider: React.FC<{ children: ReactNode }> = ({ childr
       }
 
       const tokenAtStart = ['hoc_member_token', 'hoc_rep_token', 'hoc_customer_token', 'hoc_admin_token'].map(k => localStorage.getItem(k) || sessionStorage.getItem(k)).find(Boolean) || '';
-      const res = await fetch(`/api/auth/validate-session${queryStr}`);
+      const res = await fetch(`/api/auth/validate-session${queryStr}`, {
+        headers: tokenAtStart ? { Authorization: `Bearer ${tokenAtStart}` } : {}
+      });
       const currentToken = ['hoc_member_token', 'hoc_rep_token', 'hoc_customer_token', 'hoc_admin_token'].map(k => localStorage.getItem(k) || sessionStorage.getItem(k)).find(Boolean) || '';
       if (tokenAtStart !== currentToken) return true;
       if (res.status === 401) {
