@@ -906,11 +906,14 @@ export function logAudit(
     id: `audit-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     date: dateStr,
     time: timeStr,
+    timestamp: now.toISOString(),
     user,
+    userName: user,
     role,
     action,
     details,
-    ip
+    ip,
+    ipAddress: ip
   };
   db.auditLogs.unshift(newLog);
   // Keep last 1500 logs
@@ -1704,7 +1707,8 @@ export async function registerSession(
   name: string,
   identifier: string,
   ipAddress?: string,
-  userAgent?: string
+  userAgent?: string,
+  deviceId?: string
 ): Promise<AuthSession> {
   const session: AuthSession = {
     token,
@@ -1716,7 +1720,8 @@ export async function registerSession(
     lastSeenAt: Date.now(),
     expiresAt: null,
     ipAddress,
-    userAgent
+    userAgent,
+    deviceId: deviceId || undefined
   };
   return persistSession(session);
 }
@@ -2236,6 +2241,11 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     return req.socket.remoteAddress || '127.0.0.1';
   };
 
+  const deviceIdForSession = (req: Request) => {
+    const deviceId = String(req.headers['x-hoc-device-id'] || '').trim();
+    return /^[A-Za-z0-9_-]{8,120}$/.test(deviceId) ? deviceId : undefined;
+  };
+
   const suggestionRoles: (MemberRole | 'customer' | 'admin')[] = [
     'SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER',
     'STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM', 'ACCOUNTING', 'customer'
@@ -2394,25 +2404,46 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
   router.get('/admin/active-sessions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const sessionsList: any[] = [];
+    const allSessions = await listSessions();
+    const explicitDevicesBySignature = new Map<string, Set<string>>();
+    const deviceSignature = (session: any) => `${String(session.userAgent || '').trim().toLowerCase().replace(/\s+/g, ' ')}|${String(session.ipAddress || '').trim()}`;
+
+    for (const session of allSessions) {
+      const deviceId = String((session as any).deviceId || '').trim();
+      if (!deviceId) continue;
+      const signature = deviceSignature(session);
+      const deviceIds = explicitDevicesBySignature.get(signature) || new Set<string>();
+      deviceIds.add(deviceId);
+      explicitDevicesBySignature.set(signature, deviceIds);
+    }
+
     const accountMap = new Map<string, {
       userId: string;
       role: string;
       name: string;
       identifier: string;
-      sessionCount: number;
+      deviceIds: Set<string>;
       earliestCreated: number;
       latestCreated: number;
       ipAddresses: Set<string>;
       userAgents: Set<string>;
     }>();
 
-    for (const session of await listSessions()) {
+    for (const session of allSessions) {
       const key = `${session.role}:${session.userId}`;
+      const signature = deviceSignature(session);
+      const explicitId = String((session as any).deviceId || '').trim();
+      const knownDeviceIds = explicitDevicesBySignature.get(signature);
+      const deviceKey = explicitId
+        ? `device:${explicitId}`
+        : knownDeviceIds?.size === 1
+          ? `device:${Array.from(knownDeviceIds)[0]}`
+          : `legacy:${signature || 'unknown'}`;
       const existing = accountMap.get(key);
       if (existing) {
-        existing.sessionCount += 1;
-        if (session.createdAt < existing.earliestCreated) existing.earliestCreated = session.createdAt;
-        if (session.createdAt > existing.latestCreated) existing.latestCreated = session.createdAt;
+        existing.deviceIds.add(deviceKey);
+        existing.earliestCreated = Math.min(existing.earliestCreated, session.createdAt);
+        existing.latestCreated = Math.max(existing.latestCreated, session.createdAt);
         if (session.ipAddress) existing.ipAddresses.add(session.ipAddress);
         if (session.userAgent) existing.userAgents.add(session.userAgent);
       } else {
@@ -2421,7 +2452,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
           role: session.role,
           name: sessionDisplayName(db, session),
           identifier: session.identifier,
-          sessionCount: 1,
+          deviceIds: new Set([deviceKey]),
           earliestCreated: session.createdAt,
           latestCreated: session.createdAt,
           ipAddresses: new Set(session.ipAddress ? [session.ipAddress] : []),
@@ -2445,7 +2476,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       role: acc.role,
       name: acc.name,
       identifier: acc.identifier,
-      sessionCount: acc.sessionCount,
+      sessionCount: acc.deviceIds.size,
       createdAt: new Date(acc.earliestCreated).toISOString(),
       ipAddresses: Array.from(acc.ipAddresses),
       userAgents: Array.from(acc
@@ -2454,7 +2485,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
 
     return res.json({
       success: true,
-      totalActiveSessions: sessionsList.length,
+      totalActiveSessions: Array.from(accountMap.values()).reduce((total, account) => total + account.deviceIds.size, 0),
       totalAccounts: accounts.length,
       accounts,
       sessions: sessionsList
@@ -3033,7 +3064,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     customer.lastLogin = new Date().toISOString();
 
     const token = generateSecureToken(`cust_${customer.id}`);
-    await registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'), deviceIdForSession(req));
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer activated and logged in: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
 
@@ -3096,7 +3127,7 @@ identifier, password } = req.body;
 
     customer.lastLogin = new Date().toISOString();
     const token = generateSecureToken(`cust_${customer.id}`);
-    await registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'), deviceIdForSession(req));
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
 
@@ -3588,7 +3619,7 @@ identifier, password } = req.body;
 
     const user = authResult.user;
     const token = generateSecureToken(`rep_${user.id}`);
-    await registerSession(token, user.id, authResult.role, user.name, user.employeeId || user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, user.id, authResult.role, user.name, user.employeeId || user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'), deviceIdForSession(req));
     logAudit(db, user.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${user.name} (${user.employeeId || user.id})`, getClientIp(req));
     saveDatabase(db);
 
@@ -3635,7 +3666,7 @@ identifier, password } = req.body;
 
     const user = authResult.user;
     const token = generateSecureToken(role === 'MAIN_ADMIN' ? 'admin' : role === 'CUSTOMER' ? `cust_${user.id}` : `member_${user.id}`);
-    await registerSession(token, user.id, role, user.name, user.memberId || user.employeeId || user.username || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, user.id, role, user.name, user.memberId || user.employeeId || user.username || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'), deviceIdForSession(req));
 
     const auditRole = role === 'MAIN_ADMIN' ? 'super_admin' : (role === 'CUSTOMER' ? 'customer' : (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD' ? 'sales_rep' : 'admin'));
     logAudit(db, user.name, auditRole as any, 'LOGIN', `Member Login: ${user.name} (${role})`, getClientIp(req));
@@ -3709,7 +3740,7 @@ identifier, password } = req.body;
     const role = authResult.role || 'MAIN_ADMIN';
     const user = authResult.user;
     const token = generateSecureToken(role === 'MAIN_ADMIN' ? 'admin' : `token_${user.id}`);
-    await registerSession(token, user.id, role, user.name, user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, user.id, role, user.name, user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'), deviceIdForSession(req));
     saveDatabase(db);
 
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
