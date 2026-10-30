@@ -345,7 +345,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
       </header>
 
       {/* Main Search Experience Container */}
-      <main className="w-full px-1.5 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
+      <main className={`w-full ${staffRole ? "px-0" : "px-1.5"} sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6`}>
         
         {/* Copy Toast */}
         {copyToast && (
