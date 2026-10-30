@@ -1743,8 +1743,12 @@ function migrateLegacyPcbJobWorkMembers(db: any): boolean {
       existing.memberId = existing.memberId || mobile || String(member.memberId || '');
       existing.address = existing.address || member.address || '';
       existing.photoUrl = existing.photoUrl || member.photoUrl || member.avatarUrl || '';
-      if (!existing.passwordHash && member.passwordHash) existing.passwordHash = member.passwordHash;
-      if (!existing.encryptedPassword && member.encryptedPassword) existing.encryptedPassword = member.encryptedPassword;
+      // Legacy authentication checked db.members before mountingPcbParties,
+      // so its valid credential is the one users could actually sign in with.
+      if (member.passwordHash) existing.passwordHash = member.passwordHash;
+      if (member.encryptedPassword) existing.encryptedPassword = member.encryptedPassword;
+      if (member.passwordVersion !== undefined) existing.passwordVersion = member.passwordVersion;
+      if (member.passwordUpdatedAt) existing.passwordUpdatedAt = member.passwordUpdatedAt;
       if (member.status === 'inactive') existing.active = false;
       if (!existing.createdAt) existing.createdAt = member.createdAt || new Date().toISOString();
       continue;
