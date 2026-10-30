@@ -113,7 +113,7 @@ const tests: Test[] = [
         const mixedReceipt = await post('/accounting/mounting-pcb/transactions', {
           direction: 'INWARD', partyId: party.id, date, amount: 150,
           lines: [
-            { type: 'BARE_RETURN', bareItemId: model102.id, quantity: 30,
+            { type: 'BARE_RETURN', bareItemId: model102.id, quantity: 30 },
             { type: 'FINISHED_RETURN', finishedItemId: model3in1.finishedItems[0].id, bareItemId: model3in1.id, quantity: 20 }
           ]
         });
