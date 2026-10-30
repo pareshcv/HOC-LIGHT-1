@@ -11846,7 +11846,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       saveDatabase(db);
       const cleanMobile = normalizeMobileDigits(party.phone);
       const targetMobile = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
-      const waText = `*Lacto Enterprise • HOC Lighting*\\n*Job-work Party Access Reset*\\n\\n🏢 *Party:* ${party.name}\\n🆔 *Login ID:* ${party.memberId}\\n🔑 *New Password:* ${trimmedPass}\\n\\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
+      const waText = `*Lacto Enterprise • HOC Lighting*\n*Job-work Party Access Reset*\n\n🏢 *Party:* ${party.name}\n🆔 *Login ID:* ${party.memberId}\n🔑 *New Password:* ${trimmedPass}\n\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
       return res.json({ success: true, message: `Password for ${party.name} updated successfully.`, member: mountingPcbPartyAdminMember(party), waShareUrl: `https://wa.me/${targetMobile}?text=${encodeURIComponent(waText)}` });
     }
 
