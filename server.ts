@@ -186,7 +186,8 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
   const isPartyDashboard = req.method === 'GET' && req.path === '/mounting-pcb/party-dashboard';
   const isSessionMaintenance = (req.method === 'GET' && req.path === '/auth/validate-session') ||
     (req.method === 'POST' && req.path === '/auth/logout');
-  if (isPartyDashboard || isSessionMaintenance) return next();
+  const isSelfPasswordUpdate = req.method === 'POST' && req.path === '/mounting-pcb/party/change-password';
+  if (isPartyDashboard || isSessionMaintenance || isSelfPasswordUpdate) return next();
   return res.status(403).json({ error: 'PCB job-work party accounts can access only their own PCB job-work portal.' });
 });
 
