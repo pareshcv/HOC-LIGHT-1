@@ -232,7 +232,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       {/* Main Admin Content Container */}
       <main className="flex-1 min-h-0 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-0 overscroll-contain">
         <AdminQuickControls activeTab={activeTab} setActiveTab={setActiveTab} />
-        <div className={activeTab === 'dashboard' ? 'p-3.5 sm:p-4' : 'p-3.5 sm:p-8'}>{children}</div>
+        <div className={activeTab === 'dashboard' ? 'p-1 sm:p-4' : 'p-1 sm:p-8'}>{children}</div>
       </main>
     </div>
   );
