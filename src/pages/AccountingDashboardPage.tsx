@@ -1317,7 +1317,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         : (order.totalOrderedQty || 0);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-2 flex-1">
                             {/* Primary Card Title: Shop Logo + Big Shop Name */}
                             <div className="pb-1.5 border-b border-slate-100">
@@ -1401,7 +1401,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               </div>
 
               {activeNavTab === 'pcb_mount_pending' && pcbMountingJournals.some(row => row.status === 'PENDING') && (
-                <section className="rounded-2xl border-2 border-violet-300 bg-violet-50 p-3 sm:p-4 space-y-3">
+                <section className="rounded-2xl border-2 border-violet-300 accounting-card-neutral p-3 sm:p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journals</h3><p className="text-xs text-violet-800">Job-work returns and their automatic Bare PCB/SMD deductions.</p></div><span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-bold text-violet-950">{pcbMountingJournals.filter(row => row.status === 'PENDING').length} Pending</span></div>
                   {pcbMountingJournalMessage && <p role="status" className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-violet-900">{pcbMountingJournalMessage}</p>}
                   {pcbMountingJournals.filter(row => row.status === 'PENDING').map(journal => (
@@ -1426,7 +1426,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const issuedQty = stockJvItems(order).reduce((sum, item) => sum + (item.isRejected ? 0 : item.actualIssuedQty), 0);
 
                       return (
-                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-cyan-300 bg-cyan-50/50 p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-cyan-300 accounting-card-neutral p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-1.5 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1476,7 +1476,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   {finishedStockChangePendingOrders.filter(order => matchesSearch(order.masterOrderId) || matchesSearch(order.customerShopName) || matchesSearch(order.customerName)).map(order => {
                     const request = order.finishedStockChangeRequest!;
                     return (
-                      <article key={order.id} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 bg-amber-50/50 p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
+                      <article key={order.id} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 accounting-card-neutral p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
                         <div className="space-y-2 min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className={`text-xs font-bold font-mono text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>#{order.masterOrderId || order.id}</span>
@@ -1542,7 +1542,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const deliverableQty = calculateOrderDeliverableQty(order);
 
                       return (
-                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                        <div key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                           <div className="space-y-1.5 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-blue-800 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1634,7 +1634,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         const isVerified = inq.inquiryPiStatus === 'VERIFIED' || inq.inquiryPiStatus === 'ACCEPTED';
                         const isRejected = inq.inquiryPiStatus === 'REJECTED';
                         return (
-                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} className="rounded-xl border border-amber-300 bg-amber-50/70 px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} className="rounded-xl border border-amber-300 accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-x-2 gap-y-1 flex-wrap sm:flex-nowrap min-w-0">
                                 <span className="text-xs font-mono font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
@@ -1715,7 +1715,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                         .map((order, orderIndex) => {
                           const isApproved = order.piStatus === 'PI_APPROVED';
                           return (
-                            <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl`}>
+                            <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl`}>
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-x-2 gap-y-1 flex-wrap sm:flex-nowrap min-w-0">
                                   <span className={`text-xs font-bold font-mono text-indigo-800 bg-indigo-50 border border-indigo-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1789,7 +1789,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               </div>
 
               {activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => row.status === 'POSTED') && (
-                <section className="rounded-2xl border-2 border-violet-300 bg-violet-50 p-3 sm:p-4 space-y-3">
+                <section className="rounded-2xl border-2 border-violet-300 accounting-card-neutral p-3 sm:p-4 space-y-3">
                   <div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journal History</h3><p className="text-xs text-violet-800">Posted physical returns and automatic stock deductions.</p></div>
                   {pcbMountingJournals.filter(row => row.status === 'POSTED').map(journal => <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · Posted {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div><div className="mt-2 max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1">{(journal.lines || []).map((line: any, index: number) => <div key={index} className="flex justify-between gap-3 border-t border-violet-100 py-1.5 text-xs"><span>{line.type === 'SMD_CONSUMED' ? 'Automatic SMD used' : line.type === 'BARE_USED' ? 'Automatic Bare PCB used' : line.type === 'FINISHED_RETURN' ? 'Finish PCB returned' : line.type === 'BARE_RETURN' ? 'Bare PCB returned' : line.type === 'SMD_RETURN' ? 'SMD returned' : line.type}</span><strong className="shrink-0">{Number(line.quantity || 0).toLocaleString('en-IN')} pcs</strong></div>)}</div></article>)}
                 </section>
@@ -1807,7 +1807,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       return true;
                     })
                     .map((jv) => (
-                      <div key={jv.id} className={`rounded-xl border-2 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'border-amber-300 bg-amber-50/60' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'border-violet-300 bg-violet-50/60' : 'border-cyan-300 bg-cyan-50/60'}`}>
+                      <div key={jv.id} className={`rounded-xl border-2 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'border-amber-300' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'border-violet-300' : 'border-cyan-300'} accounting-card-neutral`}>
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold font-mono text-purple-800 bg-purple-50 border border-purple-200/80 px-2 py-0.5 rounded-md">
@@ -1904,7 +1904,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             const hasPdf = Boolean(order.invoicePdfUrl);
 
                             return (
-                              <tr key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} hover:bg-slate-100 transition-colors`}>
+                              <tr key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral hover:bg-slate-100 transition-colors`}>
                                 <td className="p-3 font-mono font-bold">
                                   <button
                                     type="button"
@@ -2017,7 +2017,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     .filter(o => activeNavTab === 'delivery_with_bill' ? Boolean(o.invoiceNumber) : !o.invoiceNumber)
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
                     .map((order, orderIndex) => (
-                      <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
+                      <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} accounting-card-neutral py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
                         <div className="space-y-1.5 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className={`text-xs font-bold font-mono text-rose-800 bg-rose-50 border border-rose-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -2967,7 +2967,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
             <div className="p-5 space-y-3 overflow-y-auto flex-1 touch-auto">
               {(viewingRevisionOrder.piRevisions || []).map((rev, idx) => (
-                <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
+                <div key={idx} className="p-4 accounting-card-neutral rounded-2xl border border-slate-200/80 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
                       Revision #{rev.revisionNumber} {idx === (viewingRevisionOrder.piRevisions?.length || 1) - 1 ? '(Current Active)' : '(Superseded)'}
@@ -3564,7 +3564,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             </div>
             <div className="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1 touch-auto">
               {getInquiryPiHistory(viewingInquiryRevision).map((revision, index, history) => (
-                <article key={revision.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
+                <article key={revision.id} className="p-4 accounting-card-neutral rounded-2xl border border-slate-200/80 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
                       Revision #{index + 1} {index === history.length - 1 ? '(Current Active)' : '(Superseded)'}

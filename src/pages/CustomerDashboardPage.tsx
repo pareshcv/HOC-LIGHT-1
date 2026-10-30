@@ -370,7 +370,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
   const repWhatsAppUrl = `https://wa.me/${repWhatsApp}?text=${directRepWhatsAppMsg}`;
 
   return (
-    <div className="min-h-screen bg-slate-100 py-4 sm:py-8 px-1.5 sm:px-6 lg:px-8">
+    <div id="customer-dashboard-layout" className="min-h-screen bg-slate-100 py-4 sm:py-8 px-1.5 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6">
 
         {/* Top Header Card */}
