@@ -4,8 +4,6 @@ import { MemberUser, MemberRole } from '../../types';
 import { 
   Users, 
   UserPlus, 
-  Search, 
-  Filter, 
   CheckCircle2, 
   XCircle, 
   RefreshCw, 
@@ -47,9 +45,7 @@ const ROLE_INFO: Record<MemberRole, { label: string; icon: any; color: string; b
 export const AdminMemberManagementTab: React.FC = () => {
   const [members, setMembers] = useDashboardSnapshotState<MemberUser[]>('admin-members:members', []);
   const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'active' | 'inactive'>('ALL');
 
   // Modal States
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -491,18 +487,10 @@ export const AdminMemberManagementTab: React.FC = () => {
     }
   };
 
-  // Filtered members list
-  const filteredMembers = members.filter(m => {
-    if (roleFilter !== 'ALL' && m.role !== roleFilter) return false;
-    if (statusFilter !== 'ALL' && m.status !== statusFilter) return false;
-    const q = searchQuery.toLowerCase();
-    return (
-      m.name.toLowerCase().includes(q) ||
-      m.memberId.toLowerCase().includes(q) ||
-      (m.mobile && m.mobile.includes(q)) ||
-      (m.email && m.email.toLowerCase().includes(q))
-    );
-  });
+  // The role summary cards remain the only member-list filter.
+  const filteredMembers = roleFilter === 'ALL'
+    ? members
+    : members.filter(member => member.role === roleFilter);
 
   return (
     <div className="space-y-6">
@@ -571,7 +559,7 @@ export const AdminMemberManagementTab: React.FC = () => {
       </div>
 
       {/* Role Counts Summary Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-8 gap-2.5">
         {(Object.keys(ROLE_INFO) as MemberRole[]).map(roleKey => {
           const info = ROLE_INFO[roleKey];
           const Icon = info.icon;
@@ -604,51 +592,11 @@ export const AdminMemberManagementTab: React.FC = () => {
         })}
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="relative w-full sm:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, ID, or mobile..."
-            className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs outline-none focus:border-amber-500 focus:bg-white transition-colors"
-          />
-        </div>
-
-        <div className="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
-          <span className="text-xs text-slate-400 flex items-center gap-1 shrink-0">
-            <Filter className="w-3.5 h-3.5" /> Filter:
-          </span>
-          <select
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-            className="text-xs font-semibold px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-          >
-            <option value="ALL">All Roles</option>
-            {(Object.keys(ROLE_INFO) as MemberRole[]).map(r => (
-              <option key={r} value={r}>{ROLE_INFO[r].label}</option>
-            ))}
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as any)}
-            className="text-xs font-semibold px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-xl outline-none"
-          >
-            <option value="ALL">All Statuses</option>
-            <option value="active">Active Only</option>
-            <option value="inactive">Inactive Only</option>
-          </select>
-        </div>
-      </div>
-
       {/* Members Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
         {filteredMembers.length === 0 ? (
           <div className="text-center py-12 text-slate-400 text-xs">
-            No member accounts match the current filter or search criteria.
+            No member accounts match the selected role.
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -964,7 +912,8 @@ export const AdminMemberManagementTab: React.FC = () => {
                   </div>
                 )}
 
-                {/* Order Placement Access Rights (Configurable for ALL Staff Roles) */}
+                {/* Order Placement Access Rights */}
+                {formData.role !== 'PCB_JOB_WORK_PARTY' && (
                 <div className="space-y-2 bg-amber-50/40 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-amber-200/80 min-w-0">
                   <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider flex items-center gap-1.5 mb-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -1024,6 +973,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                     </label>
                   </div>
                 </div>
+                )}
 
                 {/* Staff Photo Upload */}
                 <PhotoUploadInput
@@ -1384,7 +1334,8 @@ export const AdminMemberManagementTab: React.FC = () => {
                   </div>
                 )}
 
-                {/* Order Placement Access Rights (Configurable for ALL Staff Roles) */}
+                {/* Order Placement Access Rights */}
+                {formData.role !== 'PCB_JOB_WORK_PARTY' && (
                 <div className="space-y-2 bg-amber-50/40 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-amber-200/80 min-w-0">
                   <span className="text-[10px] font-black uppercase text-amber-900 tracking-wider flex items-center gap-1.5 mb-1.5">
                     <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -1444,6 +1395,9 @@ export const AdminMemberManagementTab: React.FC = () => {
                     </label>
                   </div>
                 </div>
+                )}
+
+
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
                   <div>
