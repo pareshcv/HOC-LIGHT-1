@@ -84,7 +84,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
   };
 
   return (
-    <div className="bg-white p-2.5 sm:p-4 lg:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-2.5 sm:space-y-3">
+    <div className="bg-white p-2.5 sm:p-4 lg:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs dashboard-card-outline space-y-2.5 sm:space-y-3">
       {/* Header with Title and Scroll Controls */}
       <div className="flex items-center justify-between px-1 gap-2">
         <div className="flex items-center gap-2">
@@ -170,7 +170,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
                 className={`bg-white p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between min-w-[140px] sm:min-w-[160px] max-w-[220px] shrink-0 ${compactDesktop ? 'xl:min-w-0 xl:max-w-none xl:flex-1 xl:p-2' : ''} ${
                   isActive
                     ? 'border-amber-500 ring-2 ring-amber-200/70 shadow-sm bg-amber-50/20'
-                    : 'border-slate-200/90 shadow-2xs hover:border-amber-400 hover:shadow-xs'
+                    : 'border-slate-200/90 shadow-2xs hover:border-amber-400 hover:shadow-xs dashboard-card-outline'
                 }`}
               >
                 <span className={`text-[10px] sm:text-[11px] ${compactDesktop ? 'xl:text-[9px]' : ''} font-bold block truncate leading-tight ${colorClass}`}>
