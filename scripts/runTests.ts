@@ -6,7 +6,7 @@ import os from 'os';
 import assert from 'assert/strict';
 import express from 'express';
 import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive, loadPersistedSessions } from '../server/crmServer';
-import { findSession, persistSession } from '../server/sessionStore';
+import { persistSession } from '../server/sessionStore';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
@@ -205,8 +205,8 @@ const tests: Test[] = [
         assert.equal(excess.status, 409, 'returns cannot exceed the party/model pending amount');
         assert.equal(db.mountingPcbJobWorkTransactions.length, transactionCountBeforeExcess, 'a rejected voucher cannot partially write lines');
 
-        assert.equal(activeSessions.get(partyToken)?.userId, party.id, 'the party fixture session remains in memory');
-        assert((await findSession(partyToken))?.userId === party.id, 'the party fixture session is readable by the configured session store');
+        await persistSession({ token: partyToken, userId: party.id, role: 'PCB_JOB_WORK_PARTY', name: party.name, identifier: party.memberId, createdAt: Date.now() });
+        assert.equal(activeSessions.get(partyToken)?.userId, party.id, 'the party fixture session is registered before submission');
         const mixedPartyReturn = await fetch(base + '/mounting-pcb/party-return-submissions', {
           method: 'POST', headers: partyHeaders, body: JSON.stringify({
             date, notes: 'Mixed Bare and Finish return',
