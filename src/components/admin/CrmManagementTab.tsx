@@ -1627,7 +1627,7 @@ export const CrmManagementTab: React.FC = () => {
                   <article key={inq.id} className={"rounded-xl border border-slate-200 p-3 shadow-sm " + getAlternatingOrderCardClass(inquiryIndex)}>
                     <div className="flex min-w-0 items-start justify-between gap-2">
                       <div className="min-w-0 break-all font-mono text-sm font-extrabold text-blue-700">
-                        #{inq.referenceId || inq.id}
+                        #{inq.id}
                       </div>
                       <div className="shrink-0 text-right">
                         <span className={"inline-block rounded px-2 py-1 text-[9px] font-bold uppercase " + statusClass}>
