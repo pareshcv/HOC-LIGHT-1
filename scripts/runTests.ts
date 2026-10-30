@@ -105,15 +105,15 @@ const tests: Test[] = [
         assert(outwardData.voucherNo.startsWith('PCB-OUT-'));
 
         const finishReceipt = await post('/accounting/mounting-pcb/transactions', {
-          direction: 'INWARD', partyId: party.id, date, notes: 'Four finish variants',
+          direction: 'INWARD', partyId: party.id, date, notes: 'Four finish variants', amount: 1200,
           lines: model102.finishedItems.map((finish: any) => ({ type: 'FINISHED_RETURN', finishedItemId: finish.id, bareItemId: model102.id, quantity: 100 }))
         });
         assert.equal(finishReceipt.status, 200);
 
         const mixedReceipt = await post('/accounting/mounting-pcb/transactions', {
-          direction: 'INWARD', partyId: party.id, date,
+          direction: 'INWARD', partyId: party.id, date, amount: 150,
           lines: [
-            { type: 'BARE_RETURN', bareItemId: model102.id, quantity: 30 },
+            { type: 'BARE_RETURN', bareItemId: model102.id, quantity: 30,
             { type: 'FINISHED_RETURN', finishedItemId: model3in1.finishedItems[0].id, bareItemId: model3in1.id, quantity: 20 }
           ]
         });
@@ -199,7 +199,7 @@ const tests: Test[] = [
 
         const transactionCountBeforeExcess = db.mountingPcbJobWorkTransactions.length;
         const excess = await post('/accounting/mounting-pcb/transactions', {
-          direction: 'INWARD', partyId: party.id, date,
+          direction: 'INWARD', partyId: party.id, date, amount: 400,
           lines: [{ type: 'FINISHED_RETURN', finishedItemId: model102.finishedItems[0].id, quantity: 76 }]
         });
         assert.equal(excess.status, 409, 'returns cannot exceed the party/model pending amount');
