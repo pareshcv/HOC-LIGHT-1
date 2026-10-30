@@ -1,15 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, ClipboardList, Eye, EyeOff, KeyRound, Pencil, Plus, RefreshCw, Send, Trash2, Users, X } from 'lucide-react';
-import { PhotoUploadInput } from '../common/PhotoUploadInput';
+import { AlertCircle, CheckCircle2, ClipboardList, Pencil, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
 import { MountingPcbMovementType, MountingPcbParty, MountingPcbStockItem, MountingPcbTransaction, summarizeMountingPcbJobWork } from '../../utils/mountingPcbUtils';
 
 type MovementLine = { id?: string; type: MountingPcbMovementType; bareItemId: string; finishedItemId: string; quantity: string };
 type PcbJobWorkData = { items: MountingPcbStockItem[]; parties: MountingPcbParty[]; transactions: MountingPcbTransaction[] };
 type VoucherDraft = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MovementLine[] };
 type VoucherGroup = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MountingPcbTransaction[] };
-type TabId = 'OVERVIEW' | 'OUTWARD' | 'INWARD' | 'BARE' | 'PARTIES';
-type MasterDraft = { kind: 'party' | 'bare' | 'variant'; id: string; parentId?: string; name: string; phone?: string };
-type PartyFormDraft = { mode: 'create' | 'edit' | 'reset'; id?: string; name: string; personName: string; phone: string; address: string; photoUrl: string; password: string };
+type TabId = 'OVERVIEW' | 'OUTWARD' | 'INWARD' | 'BARE';
+type MasterDraft = { kind: 'bare' | 'variant'; id: string; parentId?: string; name: string };
 const today = () => { const now = new Date(); return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'); };
 const newLine = (direction: 'OUTWARD' | 'INWARD'): MovementLine => ({ type: direction === 'OUTWARD' ? 'BARE_ISSUE' : 'FINISHED_RETURN', bareItemId: '', finishedItemId: '', quantity: '' });
 
@@ -72,9 +70,6 @@ export const MountingPcbTab: React.FC = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [activeTab, setActiveTab] = useState<TabId>('OVERVIEW');
-  const [partyFormDraft, setPartyFormDraft] = useState<PartyFormDraft | null>(null);
-  const [showPartyPassword, setShowPartyPassword] = useState(false);
-  const [issuedCredentials, setIssuedCredentials] = useState<{ partyName: string; mobile: string; password: string; message?: string } | null>(null);
   const [bareName, setBareName] = useState('');
   const [variantName, setVariantName] = useState('');
   const [expandedBareId, setExpandedBareId] = useState('');
@@ -111,7 +106,7 @@ export const MountingPcbTab: React.FC = () => {
     for (const item of data.items) for (const finish of item.finishedItems || []) map.set(finish.id, { bareItemId: item.id, bareName: item.name, name: finish.name });
     return map;
   }, [data.items]);
-  const partyLookup = useMemo(() => new Map(data.parties.map(party => [party.id, party.name])), [data.parties]);
+  const partyLookup = useMemo(() => new Map(data.parties.map(party => [party.id, [party.name, party.phone || party.memberId].filter(Boolean).join(' · ')])), [data.parties]);
   const itemLookup = useMemo(() => new Map(data.items.map(item => [item.id, item.name])), [data.items]);
   const partySummaries = useMemo(() => data.parties.map(party => ({
     partyId: party.id,
@@ -144,63 +139,6 @@ export const MountingPcbTab: React.FC = () => {
     finally { setSaving(false); }
   };
 
-  const openPartyForm = (mode: PartyFormDraft['mode'], party?: MountingPcbParty) => {
-    setPartyFormDraft({
-      mode, id: party?.id, name: party?.name || '', personName: party?.personName || '',
-      phone: party?.phone || '', address: party?.address || '', photoUrl: party?.photoUrl || '', password: ''
-    });
-    setShowPartyPassword(false);
-  };
-
-  const submitPartyForm = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!partyFormDraft) return;
-    const draft = partyFormDraft;
-    setSaving(true); setError(''); setSuccess('');
-    const mobile = draft.phone.replace(/\D/g, '').slice(-10);
-    try {
-      let result: any;
-      if (draft.mode === 'create') {
-        result = await requestJson('/api/accounting/mounting-pcb/parties', {
-          method: 'POST',
-          body: JSON.stringify({ name: draft.name, personName: draft.personName, phone: mobile, address: draft.address, photoUrl: draft.photoUrl, password: draft.password })
-        });
-      } else if (draft.mode === 'edit') {
-        result = await requestJson(`/api/accounting/mounting-pcb/parties/${encodeURIComponent(draft.id || '')}`, {
-          method: 'PUT',
-          body: JSON.stringify({ name: draft.name, personName: draft.personName, phone: mobile, address: draft.address, photoUrl: draft.photoUrl, password: draft.password })
-        });
-      } else {
-        result = await requestJson(`/api/accounting/mounting-pcb/parties/${encodeURIComponent(draft.id || '')}/reset-login`, {
-          method: 'POST', body: JSON.stringify({ password: draft.password })
-        });
-      }
-      setPartyFormDraft(null);
-      await loadData();
-      const nextPassword = result.credentialPassword || (draft.mode === 'create' || draft.mode === 'reset' ? (draft.password.trim() || mobile) : '');
-      if (nextPassword) setIssuedCredentials({
-        partyName: result.party?.name || draft.name,
-        mobile: result.party?.memberId || mobile,
-        password: nextPassword
-      });
-      setSuccess(draft.mode === 'create' ? 'Party account created.' : draft.mode === 'reset' ? 'Party password reset.' : 'Party profile updated.');
-    } catch (err: any) { setError(err?.message || 'Could not save the party profile.'); }
-    finally { setSaving(false); }
-  };
-
-  const viewPartyPassword = async (party: MountingPcbParty) => {
-    setSaving(true); setError(''); setSuccess('');
-    try {
-      const result = await requestJson(`/api/accounting/mounting-pcb/parties/${encodeURIComponent(party.id)}/password`);
-      setIssuedCredentials({
-        partyName: party.name,
-        mobile: party.memberId || party.phone || '',
-        password: result.password || '',
-        message: result.available ? 'Current password' : (result.message || 'Password is unavailable. Reset it to set a new one.')
-      });
-    } catch (err: any) { setError(err?.message || 'Could not retrieve the party password.'); }
-    finally { setSaving(false); }
-  };
   const createBare = (event: React.FormEvent) => {
     event.preventDefault();
     void submit('/api/accounting/mounting-pcb/items', { name: bareName, finishedItems: [] }, 'Bare PCB saved. Add its mapped Finish variants below.', () => { setBareName(''); });
@@ -302,22 +240,18 @@ export const MountingPcbTab: React.FC = () => {
     event.preventDefault();
     if (!editingMaster) return;
     const draft = editingMaster;
-    const url = draft.kind === 'party'
-      ? '/api/accounting/mounting-pcb/parties/' + encodeURIComponent(draft.id)
-      : draft.kind === 'bare'
-        ? '/api/accounting/mounting-pcb/items/' + encodeURIComponent(draft.id)
-        : '/api/accounting/mounting-pcb/items/' + encodeURIComponent(draft.parentId || '') + '/finished-items/' + encodeURIComponent(draft.id);
-    const body = draft.kind === 'party' ? { name: draft.name, phone: draft.phone || '' } : { name: draft.name };
+    const url = draft.kind === 'bare'
+      ? '/api/accounting/mounting-pcb/items/' + encodeURIComponent(draft.id)
+      : '/api/accounting/mounting-pcb/items/' + encodeURIComponent(draft.parentId || '') + '/finished-items/' + encodeURIComponent(draft.id);
+    const body = { name: draft.name };
     void submit(url, body, 'Master record updated.', () => setEditingMaster(null), 'PUT');
   };
   const deleteMaster = async (draft: MasterDraft) => {
-    const label = draft.kind === 'party' ? 'party' : draft.kind === 'bare' ? 'Bare PCB' : 'Finish variant';
+    const label = draft.kind === 'bare' ? 'Bare PCB' : 'Finish variant';
     if (!window.confirm('Delete this ' + label + '?')) return;
-    const url = draft.kind === 'party'
-      ? '/api/accounting/mounting-pcb/parties/' + encodeURIComponent(draft.id)
-      : draft.kind === 'bare'
-        ? '/api/accounting/mounting-pcb/items/' + encodeURIComponent(draft.id)
-        : '/api/accounting/mounting-pcb/items/' + encodeURIComponent(draft.parentId || '') + '/finished-items/' + encodeURIComponent(draft.id);
+    const url = draft.kind === 'bare'
+      ? '/api/accounting/mounting-pcb/items/' + encodeURIComponent(draft.id)
+      : '/api/accounting/mounting-pcb/items/' + encodeURIComponent(draft.parentId || '') + '/finished-items/' + encodeURIComponent(draft.id);
     setSaving(true); setError(''); setSuccess('');
     try { await requestJson(url, { method: 'DELETE' }); await loadData(); setSuccess(label + ' deleted.'); }
     catch (err: any) { setError(err?.message || 'Could not delete this record.'); }
@@ -349,7 +283,7 @@ export const MountingPcbTab: React.FC = () => {
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-black">{entryDirection}</span>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="text-xs font-bold text-black">Party<select required value={voucherPartyId} onChange={e => { setVoucherPartyId(e.target.value); setLines(current => current.map(line => ({ ...line, bareItemId: '', finishedItemId: '' }))); }} className={fieldClass + ' mt-1'}><option value="">Select party</option>{data.parties.map(party => <option key={party.id} value={party.id}>{party.name}</option>)}</select></label>
+        <label className="text-xs font-bold text-black">Party<select required value={voucherPartyId} onChange={e => { setVoucherPartyId(e.target.value); setLines(current => current.map(line => ({ ...line, bareItemId: '', finishedItemId: '' }))); }} className={fieldClass + ' mt-1'}><option value="">Select party</option>{data.parties.map(party => <option key={party.id} value={party.id}>{party.name} · {party.phone || party.memberId}</option>)}</select></label>
         <label className="text-xs font-bold text-black">Voucher date<input required type="date" value={voucherDate} onChange={e => setVoucherDate(e.target.value)} className={fieldClass + ' mt-1'} /></label>
         <label className="text-xs font-bold text-black">Reference / notes<input value={voucherNotes} onChange={e => setVoucherNotes(e.target.value)} className={fieldClass + ' mt-1'} placeholder="Optional challan reference" /></label>
       </div>
@@ -435,27 +369,9 @@ export const MountingPcbTab: React.FC = () => {
     </section>
   );
 
-  const renderParties = () => (
-    <section className={cardClass + ' space-y-4'}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2"><Users className="h-5 w-5 text-indigo-700" /><div><h3 className="font-black text-black">PCB job-work parties</h3><p className="text-xs text-slate-600">Manage party profile, portal access, and password here.</p></div></div>
-        <button type="button" onClick={() => openPartyForm('create')} className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white"><Plus className="h-4 w-4" />Add party</button>
-      </div>
-      {!data.parties.length ? <p className="text-sm text-black">No job-work parties added yet.</p> :
-        <div className="overflow-x-auto"><table className="w-full min-w-[1060px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Contact person</th><th className="py-2 pr-3">Mobile / Login ID</th><th className="py-2 pr-3">Address</th><th className="py-2 pr-3">Pending PCB</th><th className="py-2">Account actions</th></tr></thead>
-          <tbody>{data.parties.map(party => <tr key={party.id} className="border-b border-slate-100 align-top"><td className="py-3 pr-3"><div className="flex items-center gap-2">{party.photoUrl ? <img src={party.photoUrl} alt="" className="h-9 w-9 rounded-lg border object-cover" /> : <span className="grid h-9 w-9 place-items-center rounded-lg bg-indigo-50 font-black text-indigo-800">{party.name.slice(0, 1).toUpperCase()}</span>}<span className="font-semibold">{party.name}</span></div></td><td className="py-3 pr-3">{party.personName || '—'}</td><td className="py-3 pr-3"><div>{party.phone || '—'}</div><div className="text-[11px] text-slate-500">ID: {party.memberId || party.phone || '—'}</div></td><td className="max-w-[220px] whitespace-normal py-3 pr-3">{party.address || '—'}</td><td className="py-3 pr-3 font-black">{partySummaries.find(row => row.partyId === party.id)?.pending.toLocaleString('en-IN') || '0'}</td><td className="py-3"><div className="flex flex-wrap gap-x-3 gap-y-2">
-            <button type="button" disabled={saving} onClick={() => void viewPartyPassword(party)} className="text-xs font-bold text-blue-700 disabled:opacity-40"><Eye className="mr-1 inline h-3.5 w-3.5" />Show password</button>
-            <button type="button" onClick={() => openPartyForm('reset', party)} className="text-xs font-bold text-amber-700"><KeyRound className="mr-1 inline h-3.5 w-3.5" />Reset</button>
-            <button type="button" onClick={() => openPartyForm('edit', party)} className="text-xs font-bold text-indigo-700"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit profile</button>
-            <button type="button" disabled={saving} onClick={() => void deleteMaster({ kind: 'party', id: party.id, name: party.name })} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button>
-          </div></td></tr>)}</tbody>
-        </table></div>}
-    </section>
-  );
-
   const tabs: { id: TabId; label: string }[] = [
     { id: 'OVERVIEW', label: 'Overview' }, { id: 'OUTWARD', label: 'Outward' }, { id: 'INWARD', label: 'Inward' },
-    { id: 'BARE', label: 'Bare PCB & Variants' }, { id: 'PARTIES', label: 'Parties' }
+    { id: 'BARE', label: 'Bare PCB & Variants' }
   ];
 
   return (
@@ -474,7 +390,7 @@ export const MountingPcbTab: React.FC = () => {
         <form onSubmit={saveEditedVoucher} className="my-auto max-h-[95vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl sm:p-6" role="dialog" aria-modal="true" aria-labelledby="edit-pcb-voucher-title">
           <div className="flex items-start justify-between gap-3"><div><h3 id="edit-pcb-voucher-title" className="text-lg font-black text-black">Edit voucher {editingVoucher.voucherNo}</h3><p className="text-xs text-black">Pending balances are revalidated before saving.</p></div><button type="button" onClick={() => setEditingVoucher(null)} className="rounded border px-3 py-1 text-sm font-bold">Close</button></div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-xs font-bold text-black">Party<select required value={editingVoucher.partyId} onChange={e => setEditingVoucher({ ...editingVoucher, partyId: e.target.value, lines: editingVoucher.lines.map(line => ({ ...line, bareItemId: '', finishedItemId: '' })) })} className={fieldClass + ' mt-1'}>{data.parties.map(party => <option key={party.id} value={party.id}>{party.name}</option>)}</select></label>
+            <label className="text-xs font-bold text-black">Party<select required value={editingVoucher.partyId} onChange={e => setEditingVoucher({ ...editingVoucher, partyId: e.target.value, lines: editingVoucher.lines.map(line => ({ ...line, bareItemId: '', finishedItemId: '' })) })} className={fieldClass + ' mt-1'}>{data.parties.map(party => <option key={party.id} value={party.id}>{party.name} · {party.phone || party.memberId}</option>)}</select></label>
             <label className="text-xs font-bold text-black">Voucher date<input required type="date" value={editingVoucher.date} onChange={e => setEditingVoucher({ ...editingVoucher, date: e.target.value })} className={fieldClass + ' mt-1'} /></label>
             <label className="text-xs font-bold text-black">Reference / notes<input value={editingVoucher.notes} onChange={e => setEditingVoucher({ ...editingVoucher, notes: e.target.value })} className={fieldClass + ' mt-1'} /></label>
           </div>
@@ -501,30 +417,10 @@ export const MountingPcbTab: React.FC = () => {
         </section>
       </div>}
 
-      {partyFormDraft && <div className="fixed inset-0 z-[75] flex items-center justify-center bg-slate-950/60 p-3" role="presentation">
-        <form onSubmit={submitPartyForm} role="dialog" aria-modal="true" aria-labelledby="pcb-party-form-title" className="max-h-[92vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-xl bg-white p-5 shadow-2xl">
-          <div className="flex items-start justify-between gap-3"><div><h3 id="pcb-party-form-title" className="text-lg font-black text-slate-900">{partyFormDraft.mode === 'create' ? 'Add PCB job-work party' : partyFormDraft.mode === 'edit' ? 'Edit party profile' : 'Reset party password'}</h3><p className="text-sm text-slate-600">Party portal access is managed from Accounting → Mounting PCB.</p></div><button type="button" onClick={() => setPartyFormDraft(null)} aria-label="Close" className="rounded border p-1"><X className="h-4 w-4" /></button></div>
-          {partyFormDraft.mode === 'reset' ? <div className="space-y-3"><div className="rounded-lg bg-slate-50 p-3 text-sm"><p><b>Party:</b> {partyFormDraft.name}</p><p className="mt-1"><b>Login ID:</b> {partyFormDraft.phone}</p></div></div> : <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-bold text-slate-700">Party name<input autoFocus required value={partyFormDraft.name} onChange={e => setPartyFormDraft({ ...partyFormDraft, name: e.target.value })} className={fieldClass + ' mt-1'} placeholder="Registered party / firm name" /></label>
-            <label className="block text-xs font-bold text-slate-700">Contact person name<input required value={partyFormDraft.personName} onChange={e => setPartyFormDraft({ ...partyFormDraft, personName: e.target.value })} className={fieldClass + ' mt-1'} placeholder="Person responsible for PCB job-work" /></label>
-            <label className="block text-xs font-bold text-slate-700">Mobile number<input required type="tel" inputMode="numeric" maxLength={10} value={partyFormDraft.phone} onChange={e => setPartyFormDraft({ ...partyFormDraft, phone: e.target.value.replace(/\D/g, '').slice(0, 10) })} className={fieldClass + ' mt-1'} placeholder="10-digit mobile number" /></label>
-            <label className="block text-xs font-bold text-slate-700">Login ID<input readOnly value={partyFormDraft.phone.replace(/\D/g, '').slice(-10)} className={fieldClass + ' mt-1 bg-slate-100'} /></label>
-            <label className="block text-xs font-bold text-slate-700 sm:col-span-2">Single party address<textarea required rows={3} value={partyFormDraft.address} onChange={e => setPartyFormDraft({ ...partyFormDraft, address: e.target.value })} className={fieldClass + ' mt-1'} placeholder="Enter the party's complete address" /></label>
-            <PhotoUploadInput className="sm:col-span-2" label="Party photo / logo" subLabel="Upload one party photo or logo" value={partyFormDraft.photoUrl} onChange={photoUrl => setPartyFormDraft({ ...partyFormDraft, photoUrl })} shape="square" />
-          </div>}
-          <label className="block text-xs font-bold text-slate-700">{partyFormDraft.mode === 'reset' ? 'New password' : 'Password'}<div className="relative mt-1"><input type={showPartyPassword ? 'text' : 'password'} minLength={partyFormDraft.password ? 6 : undefined} maxLength={100} value={partyFormDraft.password} onChange={e => setPartyFormDraft({ ...partyFormDraft, password: e.target.value })} className={fieldClass + ' pr-11'} placeholder={partyFormDraft.mode === 'edit' ? 'Leave blank to keep current password' : 'Optional'} /><button type="button" aria-label={showPartyPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPartyPassword(value => !value)} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500">{showPartyPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></label>
-          <p className="text-xs text-slate-600">{partyFormDraft.mode === 'create' ? 'Leave blank to use the mobile number as the initial password.' : partyFormDraft.mode === 'reset' ? 'Leave blank to reset the password to the party mobile number.' : 'Leave blank to keep the current password. Enter a new password here to change it.'}</p>
-          <div className="flex justify-end gap-2"><button type="button" onClick={() => setPartyFormDraft(null)} className="rounded-lg border px-3 py-2 text-sm font-bold">Cancel</button><button disabled={saving} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{partyFormDraft.mode === 'create' ? 'Create party account' : partyFormDraft.mode === 'reset' ? 'Reset password' : 'Save party profile'}</button></div>
-        </form>
-      </div>}
-
-      {issuedCredentials && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-3"><section role="dialog" aria-modal="true" aria-labelledby="pcb-party-credentials-title" className="w-full max-w-md space-y-4 rounded-xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h3 id="pcb-party-credentials-title" className="text-lg font-black text-slate-900">Party login credentials</h3><p className="text-sm text-slate-600">{issuedCredentials.partyName}</p></div><button type="button" onClick={() => setIssuedCredentials(null)} aria-label="Close" className="rounded border p-1"><X className="h-4 w-4" /></button></div><div className="rounded-lg bg-slate-50 p-3 text-sm"><p><b>Login ID:</b> {issuedCredentials.mobile}</p>{issuedCredentials.password ? <p className="mt-2 break-all"><b>Password:</b> {issuedCredentials.password}</p> : <p className="mt-2 text-amber-800">{issuedCredentials.message}</p>}</div>{issuedCredentials.password && <><p className="text-xs text-slate-600">{issuedCredentials.message || 'Password is shown after create, reset, or an authorized Accounting reveal.'}</p><button type="button" onClick={() => { void navigator.clipboard?.writeText(`Login ID: ${issuedCredentials.mobile}\nPassword: ${issuedCredentials.password}`); }} className="w-full rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white">Copy login details</button></>}</section></div>}
-
       {editingMaster && <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-3" role="presentation">
         <form onSubmit={saveMasterEdit} role="dialog" aria-modal="true" aria-labelledby="pcb-master-edit-title" className="w-full max-w-md space-y-4 rounded-xl bg-white p-5 shadow-2xl">
-          <div className="flex items-center justify-between"><h3 id="pcb-master-edit-title" className="font-black text-black">Edit {editingMaster.kind === 'party' ? 'party' : editingMaster.kind === 'bare' ? 'Bare PCB' : 'Finish variant'}</h3><button type="button" onClick={() => setEditingMaster(null)} aria-label="Close" className="rounded border p-1"><X className="h-4 w-4" /></button></div>
+          <div className="flex items-center justify-between"><h3 id="pcb-master-edit-title" className="font-black text-black">Edit {editingMaster.kind === 'bare' ? 'Bare PCB' : 'Finish variant'}</h3><button type="button" onClick={() => setEditingMaster(null)} aria-label="Close" className="rounded border p-1"><X className="h-4 w-4" /></button></div>
           <label className="block text-xs font-bold text-black">Name<input autoFocus required value={editingMaster.name} onChange={e => setEditingMaster({ ...editingMaster, name: e.target.value })} className={fieldClass + ' mt-1'} /></label>
-          {editingMaster.kind === 'party' && <label className="block text-xs font-bold text-black">Phone / contact<input value={editingMaster.phone || ''} onChange={e => setEditingMaster({ ...editingMaster, phone: e.target.value })} className={fieldClass + ' mt-1'} /></label>}
           <div className="flex justify-end gap-2"><button type="button" onClick={() => setEditingMaster(null)} className="rounded-lg border px-3 py-2 text-sm font-bold">Cancel</button><button disabled={saving} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Save changes</button></div>
         </form>
       </div>}
@@ -545,7 +441,6 @@ export const MountingPcbTab: React.FC = () => {
       {activeTab === 'INWARD' && <div className="space-y-4">{renderVoucherEntry('INWARD')}{renderVoucherList('INWARD')}</div>}
 
       {activeTab === 'BARE' && renderMasters()}
-      {activeTab === 'PARTIES' && renderParties()}
     </div>
   );
 };
