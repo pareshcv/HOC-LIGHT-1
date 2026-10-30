@@ -6,7 +6,7 @@ export const PrivacyPage: React.FC = () => {
   const { settings } = useCatalogue();
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-10 sm:py-14 space-y-8" id="privacy-page">
+    <div className="max-w-4xl mx-auto px-1 sm:px-4 py-10 sm:py-14 space-y-8" id="privacy-page">
       {/* Header */}
       <div className="border-b border-slate-200 pb-6 space-y-3">
         <div className="flex items-center gap-2">
