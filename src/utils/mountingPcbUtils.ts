@@ -4,6 +4,11 @@ export interface MountingPcbParty {
   id: string;
   name: string;
   phone?: string;
+  personName?: string;
+  address?: string;
+  photoUrl?: string;
+  memberId?: string;
+  hasRecoverablePassword?: boolean;
   active?: boolean;
 }
 

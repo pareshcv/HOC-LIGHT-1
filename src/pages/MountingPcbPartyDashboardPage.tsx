@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { LogOut, PackageCheck, RefreshCw } from 'lucide-react';
+import { KeyRound, LogOut, PackageCheck, RefreshCw } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { MountingPcbParty, MountingPcbStockItem, MountingPcbTransaction, summarizeMountingPcbJobWork } from '../utils/mountingPcbUtils';
 
@@ -29,6 +29,12 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
   const [data, setData] = useState<PartyDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState('');
+  const [passwordError, setPasswordError] = useState('');
 
   const load = useCallback(async () => {
     setError('');
@@ -58,8 +64,13 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
     <div className="mx-auto max-w-5xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950 px-5 py-4 text-white shadow">
         <div className="flex items-center gap-3"><span className="rounded-xl bg-emerald-500/20 p-2 text-emerald-300"><PackageCheck className="h-6 w-6" /></span><div><p className="text-xs font-bold uppercase tracking-wider text-emerald-300">PCB job-work portal</p><h1 className="text-xl font-black">{data?.party.name || memberUser?.name || 'Party dashboard'}</h1><p className="text-sm text-slate-300">Login ID: {data?.party.memberId || memberUser?.memberId || memberUser?.mobile || '—'}</p></div></div>
-        <div className="flex gap-2"><button type="button" onClick={() => { setLoading(true); void load(); }} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><RefreshCw className="h-4 w-4" />Refresh</button><button type="button" onClick={() => void handleLogout()} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><LogOut className="h-4 w-4" />Sign out</button></div>
+        <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setShowPasswordForm(true)} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><KeyRound className="h-4 w-4" />Change password</button><button type="button" onClick={() => { setLoading(true); void load(); }} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><RefreshCw className="h-4 w-4" />Refresh</button><button type="button" onClick={() => void handleLogout()} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><LogOut className="h-4 w-4" />Sign out</button></div>
       </header>
+
+      {data && <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        {data.party.photoUrl ? <img src={data.party.photoUrl} alt={data.party.name} className="h-16 w-16 rounded-xl border object-cover" /> : <div className="grid h-16 w-16 place-items-center rounded-xl bg-indigo-50 text-2xl font-black text-indigo-800">{data.party.name.slice(0, 1).toUpperCase()}</div>}
+        <div className="min-w-0 flex-1"><h2 className="font-black">{data.party.name}</h2><p className="text-sm text-slate-600">Contact person: {data.party.personName || '—'} · Mobile: {data.party.phone || '—'}</p><p className="mt-1 text-sm text-slate-600">Address: {data.party.address || '—'}</p></div>
+      </section>}
 
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">{error}</div>}
       {loading && <div className="rounded-xl bg-white p-8 text-center text-slate-600 shadow-sm">Loading your PCB ledger…</div>}
@@ -86,6 +97,36 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
           })}</tbody></table></div>}
         </section>
       </>}
+      {showPasswordForm && <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3">
+        <form onSubmit={async event => {
+          event.preventDefault();
+          setPasswordError(''); setPasswordMessage('');
+          if (newPassword.length < 6 || newPassword.length > 100) { setPasswordError('Password must be between 6 and 100 characters.'); return; }
+          if (newPassword !== confirmPassword) { setPasswordError('The passwords do not match.'); return; }
+          setSavingPassword(true);
+          try {
+            const token = localStorage.getItem('hoc_member_token') || '';
+            const response = await fetch('/api/mounting-pcb/party/change-password', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+              body: JSON.stringify({ newPassword })
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(result.message || result.error || 'Could not update the password.');
+            setNewPassword(''); setConfirmPassword('');
+            setPasswordMessage('Password updated. Accounting can now view the current password.');
+          } catch (err: any) { setPasswordError(err?.message || 'Could not update the password.'); }
+          finally { setSavingPassword(false); }
+        }} role="dialog" aria-modal="true" aria-labelledby="party-password-title" className="w-full max-w-md space-y-4 rounded-2xl bg-white p-5 shadow-2xl">
+          <div className="flex items-start justify-between gap-3"><div><h2 id="party-password-title" className="text-lg font-black">Change portal password</h2><p className="text-sm text-slate-600">Only Accounting can view or reset this password for you.</p></div><button type="button" onClick={() => { setShowPasswordForm(false); setPasswordError(''); setPasswordMessage(''); }} className="rounded border p-1" aria-label="Close"><span aria-hidden="true">×</span></button></div>
+          {passwordMessage && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{passwordMessage}</p>}
+          {passwordError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-800">{passwordError}</p>}
+          <label className="block text-sm font-semibold">New password<input required minLength={6} maxLength={100} type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+          <label className="block text-sm font-semibold">Confirm new password<input required minLength={6} maxLength={100} type="password" autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" /></label>
+          <div className="flex justify-end gap-2"><button type="button" onClick={() => setShowPasswordForm(false)} className="rounded-lg border px-4 py-2 font-bold">Close</button><button disabled={savingPassword} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-50">{savingPassword ? 'Saving…' : 'Save password'}</button></div>
+        </form>
+      </div>}
+
     </div>
   </main>;
 };
