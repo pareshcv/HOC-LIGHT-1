@@ -379,7 +379,6 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search by Order ID (#ORD-1001), Shop Name, Person Name, Mobile Number, or Sales Rep..."
               className="w-full pl-11 pr-10 py-3 sm:py-3.5 bg-slate-50 border-2 border-slate-200 rounded-xl text-xs sm:text-sm font-bold text-slate-900 placeholder-slate-400 focus:bg-white focus:border-amber-500 focus:outline-none transition-all shadow-inner"
-              autoFocus
             />
             {searchQuery && (
               <button
@@ -552,7 +551,15 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
               const totalPieces = Array.isArray(ord.items) 
                 ? ord.items.reduce((sum: number, it: any) => sum + (parseInt(String(it.quantity), 10) || 0), 0)
                 : ((ord as any).quantity || 0);
-              const dateStr = ord.createdAt 
+              const createdAtDate = ord.createdAt ? new Date(ord.createdAt) : null;
+              const hasValidCreatedAt = Boolean(createdAtDate && !Number.isNaN(createdAtDate.getTime()));
+              const dateLabel = hasValidCreatedAt
+                ? createdAtDate!.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+                : ord.date || 'Recent';
+              const timeLabel = hasValidCreatedAt
+                ? createdAtDate!.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }).toUpperCase()
+                : ord.time ? String(ord.time).toUpperCase() : '';
+              const dateStr = ord.createdAt
                 ? new Date(ord.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
                 : ord.date || 'Recent';
 
@@ -562,23 +569,24 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-2.5 sm:p-5 space-y-2 sm:space-y-3.5 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                 >
                   {/* Compact mobile header: order ID, current status, and small timestamp. */}
-                  <div className="flex sm:hidden min-w-0 items-center gap-1.5 border-b border-slate-100 pb-2">
+                  <div className="flex sm:hidden min-w-0 items-center gap-1 border-b border-slate-100 pb-2">
                     <button
                       onClick={() => handleCopy(ord.masterOrderId || ord.id, 'Order ID')}
-                      className={`min-w-0 max-w-[46%] truncate rounded-lg bg-slate-950 px-2 py-1 font-mono text-[10px] font-black text-amber-400 ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
+                      className={`shrink-0 whitespace-nowrap rounded-lg bg-slate-950 px-1.5 py-1 font-mono text-[9px] font-black text-amber-400 ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
                       title="Click to copy Master Order ID"
                     >
                       {ord.masterOrderId || `#${ord.id}`}
                     </button>
-                    <span className={`max-w-[34%] truncate rounded-md border px-1.5 py-1 text-[9px] font-black uppercase ${badge.bg}`}>
+                    <span className={`shrink-0 whitespace-nowrap rounded-md border px-1 py-1 text-[8px] font-black uppercase leading-tight ${badge.bg}`}>
                       {badge.label}
                     </span>
                     {ord.holdStatus === 'ON_HOLD' && (
-                      <span className="shrink-0 rounded-md bg-rose-500 px-1.5 py-1 text-[9px] font-black text-white">HOLD</span>
+                      <span className="shrink-0 whitespace-nowrap rounded-md bg-rose-500 px-1 py-1 text-[8px] font-black text-white">HOLD</span>
                     )}
-                    <span className="ml-auto min-w-0 truncate whitespace-nowrap text-right font-mono text-[9px] leading-tight text-slate-500" title={dateStr}>
-                      {dateStr}
-                    </span>
+                    <div className="ml-auto flex w-[68px] shrink-0 flex-col items-end font-mono text-[8px] leading-tight text-slate-500" title={`${dateLabel} ${timeLabel}`}>
+                      <span className="whitespace-nowrap">{dateLabel}</span>
+                      {timeLabel && <span className="whitespace-nowrap">{timeLabel}</span>}
+                    </div>
                   </div>
 
                   {/* Top Line: Master ID, Status Badge & Actions */}
@@ -694,21 +702,23 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                       city={ord.customerCity || (ord as any).city}
                       className="!min-w-0 !gap-2"
                     />
-                    <div className="flex min-w-0 items-center gap-1 border-t border-slate-100 pt-1">
-                      <span className="min-w-0 truncate font-semibold text-slate-800">{ord.customerName || 'Direct Retailer'}</span>
-                      {(ord.customerMobile || (ord as any).mobile) && (
-                        <a
-                          href={`tel:+91${ord.customerMobile || (ord as any).mobile}`}
-                          className="shrink-0 whitespace-nowrap font-mono text-[10px] text-blue-700"
-                        >
-                          +91 {ord.customerMobile || (ord as any).mobile}
-                        </a>
-                      )}
-                    </div>
-                    <div className="min-w-0 truncate text-[10px] text-slate-600">
-                      <span className="font-bold text-slate-400">Rep:</span>{' '}
-                      <span className="font-semibold text-slate-800">{ord.salesRepName || 'Head Office / Direct'}</span>
-                      {(ord as any).salesRepEmployeeId && <span className="ml-1 text-slate-500">· {(ord as any).salesRepEmployeeId}</span>}
+                    <div className="flex min-w-0 items-center gap-2 border-t border-slate-100 pt-1">
+                      <div className="flex min-w-0 items-center gap-1">
+                        <span className="min-w-0 truncate font-semibold text-slate-800">{ord.customerName || 'Direct Retailer'}</span>
+                        {(ord.customerMobile || (ord as any).mobile) && (
+                          <a
+                            href={`tel:+91${ord.customerMobile || (ord as any).mobile}`}
+                            className="shrink-0 whitespace-nowrap font-mono text-[9px] text-blue-700"
+                          >
+                            +91 {ord.customerMobile || (ord as any).mobile}
+                          </a>
+                        )}
+                      </div>
+                      <div className="ml-auto min-w-0 max-w-[48%] truncate text-right text-[9px] text-slate-600">
+                        <span className="font-bold text-slate-400">Rep: </span>
+                        <span className="font-semibold text-slate-800">{ord.salesRepName || 'Head Office / Direct'}</span>
+                        {(ord as any).salesRepEmployeeId && <span className="text-slate-500"> · {(ord as any).salesRepEmployeeId}</span>}
+                      </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-1.5">
                       <span className="whitespace-nowrap font-mono text-xs font-black text-emerald-700">{totalPieces} Pcs Total</span>
