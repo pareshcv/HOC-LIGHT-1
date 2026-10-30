@@ -1218,7 +1218,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
           {/* Tab 1: Inquiry PI Pending */}
           {activeNavTab === 'inquiry_pi' && (
-            <div className="p-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+            <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Lead Inquiries Awaiting Estimate PI</h2>
@@ -1290,7 +1290,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
           {/* Tab 2: Order PI Pending */}
           {activeNavTab === 'order_pi' && (
-            <div className="p-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+            <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Official Master Orders Awaiting Initial / Revised PI</h2>
@@ -1390,7 +1390,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
           {/* Tab 3: Stock Journal Pending */}
           {['stock_jv', 'finished_stock_change', 'pcb_mount_pending'].includes(activeNavTab) && (
-            <div className="p-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+            <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Inventory Stock Journal (JV) Consumption Queue</h2>
@@ -1517,7 +1517,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
           {/* Tab 4: Billing Pending */}
           {activeNavTab === 'billing' && (
-            <div className="p-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+            <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Commercial Tax Billing & Invoice Clearance Queue</h2>
@@ -1781,7 +1781,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
           {/* Tab 6: Stock Journal History (The Permanent Ledger) */}
           {['jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && (
-            <div className="p-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+            <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Permanent Stock Journal (JV) Consumption Ledger</h2>
@@ -1855,7 +1855,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
           {/* Tab 7: Billing Detail History (Tax Invoice Registry & In-Place Editing) */}
           {activeNavTab === 'billing_history' && (
-            <div className="p-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+            <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm sm:text-base text-slate-900">7. Billing Detail History (Tax Invoice Registry)</h2>
@@ -1996,7 +1996,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
           {/* Tab 8: Delivery & Dispatch */}
           {['delivery_without_bill', 'delivery_with_bill'].includes(activeNavTab) && (
-            <div className="p-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
+            <div className="px-0 py-0.5 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">8. Commercial Transport & Dispatch Audit</h2>
