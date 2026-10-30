@@ -24,7 +24,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ setCurrentView }) => {
   const { settings, openEnquiryModal } = useCatalogue();
 
   return (
-    <div className="max-w-7xl mx-auto px-1 sm:px-4 py-8 space-y-12" id="about-page">
+    <div className="max-w-7xl mx-auto px-1.5 sm:px-4 py-8 space-y-12" id="about-page">
       {/* Hero */}
       <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-12 border border-slate-800 shadow-xl space-y-4">
         <span className="text-amber-400 font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5">
