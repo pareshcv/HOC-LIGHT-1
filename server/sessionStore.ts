@@ -14,6 +14,7 @@ export interface AuthSession {
   expiresAt?: number | null;
   ipAddress?: string;
   userAgent?: string;
+  deviceId?: string;
 }
 
 export interface SessionRepository {
