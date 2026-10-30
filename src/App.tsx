@@ -243,6 +243,7 @@ function CatalogueAppContent() {
           'store-keeper': 'store-keeper',
           'production-manager': 'production-manager',
           'accounting-dashboard': 'accounting-dashboard',
+          'mounting-pcb-party-dashboard': 'mounting-pcb-party-dashboard',
           admin: 'admin-panel'
         };
         const targetView = viewByDashboard[dashboard];
@@ -277,6 +278,11 @@ function CatalogueAppContent() {
         } else if (memberRole === 'ACCOUNTING') {
           if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
             setCurrentView('accounting-dashboard');
+            return;
+          }
+        } else if (memberRole === 'PCB_JOB_WORK_PARTY') {
+          if (!hash || hash === 'home' || hash === 'products' || hash === 'categories' || hash === 'about' || hash === 'contact' || hash === 'privacy' || hash === 'terms') {
+            setCurrentView('mounting-pcb-party-dashboard');
             return;
           }
         }
@@ -333,6 +339,8 @@ function CatalogueAppContent() {
         setCurrentView('production-manager');
       } else if (hash === 'accounting-dashboard' || hash === 'accounting') {
         setCurrentView('accounting-dashboard');
+      } else if (hash === 'mounting-pcb-party-dashboard') {
+        setCurrentView('mounting-pcb-party-dashboard');
       } else if (hash === 'order-search' || hash === 'search-orders') {
         setCurrentView('order-search');
       } else if (hash === 'factory-dashboard' || hash === 'factory') {
@@ -1019,6 +1027,8 @@ function CatalogueAppContent() {
               navigateTo('admin-panel');
             } else if (authRole === 'ACCOUNTING') {
               navigateTo('accounting-dashboard');
+            } else if (authRole === 'PCB_JOB_WORK_PARTY') {
+              navigateTo('mounting-pcb-party-dashboard');
             } else if (authRole === 'FACTORY_MANAGER') {
               navigateTo('factory-manager');
             } else if (authRole === 'STORE_KEEPER_WAREHOUSE') {
