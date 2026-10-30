@@ -9,6 +9,7 @@ export interface AuthSession {
   role: string;
   name: string;
   identifier?: string;
+  deviceId?: string;
   createdAt: number;
   lastSeenAt?: number;
   expiresAt?: number | null;
