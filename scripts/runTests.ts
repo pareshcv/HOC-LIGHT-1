@@ -6,6 +6,7 @@ import os from 'os';
 import assert from 'assert/strict';
 import express from 'express';
 import { activeSessions, revokeStaffSessions, createCrmRouter, globalAccessLockDurationMs, hashPassword, isGlobalAccessLockActive, loadPersistedSessions } from '../server/crmServer';
+import { persistSession } from '../server/sessionStore';
 import { INVALID_LOGIN_MESSAGE } from '../src/utils/authMessages';
 import { getLoginEnterAction } from '../src/utils/loginKeyboardUtils';
 import { safeSettingsValue } from '../src/utils/safeSettingsValue';
@@ -65,7 +66,7 @@ const tests: Test[] = [
         const party = (await partyResponse.json() as any).member;
         assert.equal(party.memberId, '9876543210', 'the party login ID is its registered mobile number');
         const partyToken = 'pcb-party-return-test-token';
-        activeSessions.set(partyToken, { token: partyToken, userId: party.id, role: 'PCB_JOB_WORK_PARTY', name: party.name, identifier: party.memberId, createdAt: Date.now() });
+        await persistSession({ token: partyToken, userId: party.id, role: 'PCB_JOB_WORK_PARTY', name: party.name, identifier: party.memberId, createdAt: Date.now() });
         const partyHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + partyToken };
 
         const mappingResponse = await post('/accounting/mounting-pcb/items', {
