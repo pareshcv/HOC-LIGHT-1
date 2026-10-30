@@ -138,10 +138,11 @@ export interface ExtendedDatabase {
   materialRequests: MaterialRequest[];
   stockGeneral: StockGeneralItem[];
   stockJvRecords?: StockJvRecord[];
-  mountingPcbItems?: { id: string; name: string; finishedItems: { id: string; name: string }[] }[];
+  mountingPcbItems?: { id: string; name: string; finishedItems: { id: string; name: string; smdMappings?: { smdItemId: string; quantity: number }[] }[] }[];
+  mountingPcbSmdItems?: { id: string; name: string; active?: boolean; createdAt?: string }[];
   mountingPcbTransactions?: { id: string; type: 'BARE_RECEIPT' | 'FINISHED_RECEIPT'; bareItemId: string; finishedItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string }[];
   mountingPcbParties?: { id: string; name: string; personName?: string; phone?: string; memberId?: string; address?: string; photoUrl?: string; passwordHash?: string; encryptedPassword?: string; active: boolean; createdAt: string }[];
-  mountingPcbJobWorkTransactions?: { id: string; voucherId: string; voucherNo: string; partyId: string; type: 'BARE_ISSUE' | 'FINISHED_RETURN' | 'BARE_RETURN'; bareItemId: string; finishedItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string; updatedAt?: string; updatedById?: string; updatedByName?: string; updatedByRole?: string; deletedAt?: string; deletedById?: string; deletedByName?: string; deletedByRole?: string }[];
+  mountingPcbJobWorkTransactions?: { id: string; voucherId: string; voucherNo: string; partyId: string; type: 'BARE_ISSUE' | 'FINISHED_RETURN' | 'BARE_RETURN' | 'SMD_ISSUE' | 'SMD_RETURN' | 'SMD_CONSUMED'; bareItemId: string; finishedItemId?: string; smdItemId?: string; quantity: number; date: string; notes?: string; createdAt: string; createdById: string; createdByName: string; createdByRole: string; updatedAt?: string; updatedById?: string; updatedByName?: string; updatedByRole?: string; deletedAt?: string; deletedById?: string; deletedByName?: string; deletedByRole?: string }[];
   approvalRequests?: OrderApprovalRequest[];
   orderCounters?: Record<string, number>;
   inquiryCounters?: Record<string, number>;
@@ -9316,7 +9317,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       .filter(record => String(record.recipientId || '') === String(party.id) && String(record.recipientRole || '').toUpperCase() === 'PCB_JOB_WORK_PARTY')
       .slice(0, 50)
       .map(record => ({ id: record.id, title: record.title, message: record.message, createdAt: record.createdAt, read: Array.isArray(record.readBy) ? record.readBy.includes(String(party.id)) : Boolean(record.read) }));
-    return res.json({ party: partyInfo, items, transactions, pendingByModel, returnSubmissions, notifications });
+    const smdItems = (((db as any).mountingPcbSmdItems || []) as any[]).filter(record => record.active !== false);
+    return res.json({ party: partyInfo, items, smdItems, transactions, pendingByModel, returnSubmissions, notifications });
   });
 
   // A party's declared return stays outside the ledger until Accounting verifies it.
@@ -9341,26 +9343,50 @@ const oldName = order.responsibleMemberName || 'unassigned';
     for (const line of inputLines) {
       const returnType = String(line?.returnType || (line?.finishedItemId ? 'FINISHED_RETURN' : 'BARE_RETURN'));
       const finishedItemId = returnType === 'FINISHED_RETURN' ? String(line?.finishedItemId || '') : '';
-      const bareItemId = returnType === 'BARE_RETURN'
-        ? String(line?.bareItemId || '')
-        : variantParent.get(finishedItemId) || '';
-      const model = db.mountingPcbItems.find(item => item.id === bareItemId);
-      const duplicateKey = returnType === 'BARE_RETURN' ? 'BARE:' + bareItemId : 'FINISH:' + finishedItemId;
+      const smdItemId = returnType === 'SMD_RETURN' ? String(line?.smdItemId || '') : '';
+      const bareItemId = returnType === 'BARE_RETURN' ? String(line?.bareItemId || '') : returnType === 'FINISHED_RETURN' ? variantParent.get(finishedItemId) || '' : '';
+      const model = bareItemId ? db.mountingPcbItems.find(item => item.id === bareItemId) : undefined;
+      const smd = smdItemId ? (((db as any).mountingPcbSmdItems || []) as any[]).find(item => item.id === smdItemId && item.active !== false) : undefined;
+      const duplicateKey = returnType === 'BARE_RETURN' ? 'BARE:' + bareItemId : returnType === 'FINISHED_RETURN' ? 'FINISH:' + finishedItemId : 'SMD:' + smdItemId;
       const quantity = Number(line?.quantity);
-      if (!['BARE_RETURN', 'FINISHED_RETURN'].includes(returnType) || !model ||
+      if (!['BARE_RETURN', 'FINISHED_RETURN', 'SMD_RETURN'].includes(returnType) ||
+          (returnType === 'SMD_RETURN' ? !smd : !model) ||
           (returnType === 'FINISHED_RETURN' && !finishedItemId) || seen.has(duplicateKey)) {
-        return res.status(400).json({ error: 'Choose a valid, non-duplicated Bare PCB model or Finish PCB variant.' });
+        return res.status(400).json({ error: 'Choose a valid, non-duplicated Bare PCB model, Finish PCB variant, or SMD model.' });
       }
       if (!Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Each submitted quantity must be a positive whole number.' });
       seen.add(duplicateKey);
-      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), returnType, bareItemId, ...(finishedItemId ? { finishedItemId } : {}), submittedQuantity: quantity });
+      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), returnType, bareItemId, ...(finishedItemId ? { finishedItemId } : {}), ...(smdItemId ? { smdItemId } : {}), submittedQuantity: quantity });
     }
     const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, [party], (db as any).mountingPcbJobWorkTransactions);
     const openSubmissions = ((db as any).mountingPcbReturnSubmissions as any[]).filter(record => record.partyId === party.id && ['SUBMITTED', 'NEEDS_CORRECTION'].includes(record.status));
     const requested: Record<string, number> = {};
     const reserved: Record<string, number> = {};
-    for (const line of lines) requested[line.bareItemId] = (requested[line.bareItemId] || 0) + line.submittedQuantity;
-    for (const record of openSubmissions) for (const line of record.lines || []) reserved[line.bareItemId] = (reserved[line.bareItemId] || 0) + Number(line.submittedQuantity || 0);
+    const requestedSmd: Record<string, number> = {};
+    const reservedSmd: Record<string, number> = {};
+    const smdItems = (((db as any).mountingPcbSmdItems || []) as any[]);
+    for (const line of lines) {
+      if (line.returnType === 'SMD_RETURN') requestedSmd[line.smdItemId] = (requestedSmd[line.smdItemId] || 0) + line.submittedQuantity;
+      else {
+        requested[line.bareItemId] = (requested[line.bareItemId] || 0) + line.submittedQuantity;
+        if (line.returnType === 'FINISHED_RETURN') {
+          const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((row: any) => row.id === line.finishedItemId) as any;
+          for (const mapping of finish?.smdMappings || []) requestedSmd[mapping.smdItemId] = (requestedSmd[mapping.smdItemId] || 0) + Number(mapping.quantity) * line.submittedQuantity;
+        }
+      }
+    }
+    const reserveLine = (line: any, target: Record<string, number>) => {
+      if (line.returnType === 'SMD_RETURN') reservedSmd[line.smdItemId] = (reservedSmd[line.smdItemId] || 0) + Number(line.submittedQuantity || 0);
+      else {
+        target[line.bareItemId] = (target[line.bareItemId] || 0) + Number(line.submittedQuantity || 0);
+        if (line.returnType === 'FINISHED_RETURN') {
+          const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((row: any) => row.id === line.finishedItemId);
+          for (const mapping of finish?.smdMappings || []) targetSmd(target, mapping.smdItemId, Number(mapping.quantity) * Number(line.submittedQuantity || 0));
+        }
+      }
+    };
+    const targetSmd = (target: Record<string, number>, id: string, qty: number) => { reservedSmd[id] = (reservedSmd[id] || 0) + qty; };
+    for (const record of openSubmissions) for (const line of record.lines || []) reserveLine(line, reserved);
     for (const [bareItemId, quantity] of Object.entries(requested)) {
       const pending = balances.find(row => row.bareItemId === bareItemId)?.pending || 0;
       const available = Math.max(0, pending - (reserved[bareItemId] || 0));
@@ -9368,6 +9394,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
         const item = db.mountingPcbItems.find(candidate => candidate.id === bareItemId);
         return res.status(409).json({ error: 'Quantity exceeds available pending PCB for ' + (item?.name || 'this model') + '. Available: ' + available + '.' });
       }
+    }
+    const activeTx = (((db as any).mountingPcbJobWorkTransactions || []) as any[]).filter(tx => tx.partyId === party.id && !tx.deletedAt);
+    for (const [smdId, quantity] of Object.entries(requestedSmd)) {
+      const pending = activeTx.reduce((sum, tx) => sum + (tx.smdItemId === smdId ? (tx.type === 'SMD_ISSUE' ? Number(tx.quantity) : tx.type === 'SMD_RETURN' || tx.type === 'SMD_CONSUMED' ? -Number(tx.quantity) : 0) : 0), 0);
+      const available = Math.max(0, pending - (reservedSmd[smdId] || 0));
+      if (quantity > available) return res.status(409).json({ error: 'SMD return exceeds available pending quantity for ' + (smdItems.find(item => item.id === smdId)?.name || 'this model') + '. Available: ' + Math.max(0, available) + '.' });
     }
     const createdAt = new Date().toISOString();
     const submission = {
@@ -9400,27 +9432,51 @@ const oldName = order.responsibleMemberName || 'unassigned';
     for (const line of inputLines) {
       const returnType = String(line?.returnType || (line?.finishedItemId ? 'FINISHED_RETURN' : 'BARE_RETURN'));
       const finishedItemId = returnType === 'FINISHED_RETURN' ? String(line?.finishedItemId || '') : '';
-      const bareItemId = returnType === 'BARE_RETURN'
-        ? String(line?.bareItemId || '')
-        : variantParent.get(finishedItemId) || '';
-      const model = db.mountingPcbItems.find(item => item.id === bareItemId);
-      const duplicateKey = returnType === 'BARE_RETURN' ? 'BARE:' + bareItemId : 'FINISH:' + finishedItemId;
+      const smdItemId = returnType === 'SMD_RETURN' ? String(line?.smdItemId || '') : '';
+      const bareItemId = returnType === 'BARE_RETURN' ? String(line?.bareItemId || '') : returnType === 'FINISHED_RETURN' ? variantParent.get(finishedItemId) || '' : '';
+      const model = bareItemId ? db.mountingPcbItems.find(item => item.id === bareItemId) : undefined;
+      const smd = smdItemId ? (((db as any).mountingPcbSmdItems || []) as any[]).find(item => item.id === smdItemId && item.active !== false) : undefined;
+      const duplicateKey = returnType === 'BARE_RETURN' ? 'BARE:' + bareItemId : returnType === 'FINISHED_RETURN' ? 'FINISH:' + finishedItemId : 'SMD:' + smdItemId;
       const quantity = Number(line?.quantity);
-      if (!['BARE_RETURN', 'FINISHED_RETURN'].includes(returnType) || !model ||
-          (returnType === 'FINISHED_RETURN' && !finishedItemId) || seen.has(duplicateKey) ||
-          !Number.isSafeInteger(quantity) || quantity <= 0) {
-        return res.status(400).json({ error: 'Choose unique Bare PCB models or Finish PCB variants and enter positive whole-number quantities.' });
+      if (!['BARE_RETURN', 'FINISHED_RETURN', 'SMD_RETURN'].includes(returnType) || (returnType === 'SMD_RETURN' ? !smd : !model) ||
+          (returnType === 'FINISHED_RETURN' && !finishedItemId) || seen.has(duplicateKey) || !Number.isSafeInteger(quantity) || quantity <= 0) {
+        return res.status(400).json({ error: 'Choose unique Bare PCB models, Finish PCB variants, or SMD models and enter positive whole-number quantities.' });
       }
       seen.add(duplicateKey);
-      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), returnType, bareItemId, ...(finishedItemId ? { finishedItemId } : {}), submittedQuantity: quantity });
+      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), returnType, bareItemId, ...(finishedItemId ? { finishedItemId } : {}), ...(smdItemId ? { smdItemId } : {}), submittedQuantity: quantity });
     }
     const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, [party], (db as any).mountingPcbJobWorkTransactions || []);
     const openSubmissions = submissions.filter(record => record.partyId === party.id && record.id !== submission.id && ['SUBMITTED', 'NEEDS_CORRECTION'].includes(record.status));
     const totals: Record<string, number> = {};
     const reserved: Record<string, number> = {};
-    for (const line of lines) totals[line.bareItemId] = (totals[line.bareItemId] || 0) + line.submittedQuantity;
-    for (const record of openSubmissions) for (const line of record.lines || []) reserved[line.bareItemId] = (reserved[line.bareItemId] || 0) + Number(line.submittedQuantity || 0);
+    const smdTotals: Record<string, number> = {};
+    const smdReserved: Record<string, number> = {};
+    for (const line of lines) {
+      if (line.returnType === 'SMD_RETURN') smdTotals[line.smdItemId] = (smdTotals[line.smdItemId] || 0) + line.submittedQuantity;
+      else {
+        totals[line.bareItemId] = (totals[line.bareItemId] || 0) + line.submittedQuantity;
+        if (line.returnType === 'FINISHED_RETURN') {
+          const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((row: any) => row.id === line.finishedItemId) as any;
+          for (const mapping of finish?.smdMappings || []) smdTotals[mapping.smdItemId] = (smdTotals[mapping.smdItemId] || 0) + Number(mapping.quantity) * line.submittedQuantity;
+        }
+      }
+    }
+    const allActive = (((db as any).mountingPcbJobWorkTransactions || []) as any[]).filter(tx => tx.partyId === party.id && !tx.deletedAt);
+    for (const record of openSubmissions) for (const line of record.lines || []) {
+      if (line.returnType === 'SMD_RETURN') smdReserved[line.smdItemId] = (smdReserved[line.smdItemId] || 0) + Number(line.submittedQuantity || 0);
+      else {
+        reserved[line.bareItemId] = (reserved[line.bareItemId] || 0) + Number(line.submittedQuantity || 0);
+        if ((line.returnType || 'FINISHED_RETURN') === 'FINISHED_RETURN') {
+          const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((row: any) => row.id === line.finishedItemId);
+          for (const mapping of finish?.smdMappings || []) smdReserved[mapping.smdItemId] = (smdReserved[mapping.smdItemId] || 0) + Number(mapping.quantity) * Number(line.submittedQuantity || 0);
+        }
+      }
+    }
     for (const [bareItemId, quantity] of Object.entries(totals)) if (quantity > Math.max(0, (balances.find(row => row.bareItemId === bareItemId)?.pending || 0) - (reserved[bareItemId] || 0))) return res.status(409).json({ error: 'Resubmitted quantity exceeds the available pending quantity for this model.' });
+    for (const [smdId, quantity] of Object.entries(smdTotals)) {
+      const pending = allActive.reduce((sum, tx) => sum + (tx.smdItemId === smdId ? (tx.type === 'SMD_ISSUE' ? Number(tx.quantity) : tx.type === 'SMD_RETURN' || tx.type === 'SMD_CONSUMED' ? -Number(tx.quantity) : 0) : 0), 0);
+      if (quantity > Math.max(0, pending - (smdReserved[smdId] || 0))) return res.status(409).json({ error: 'Resubmitted SMD return exceeds the available pending quantity.' });
+    }
     const date = String(req.body?.date || submission.date);
     const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
     const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
@@ -9456,8 +9512,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
     if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
     if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
+    if (!Array.isArray((db as any).mountingPcbSmdItems)) (db as any).mountingPcbSmdItems = [];
     return res.json({
       items: db.mountingPcbItems,
+      smdItems: (db as any).mountingPcbSmdItems.filter((item: any) => item.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)),
       parties: (db as any).mountingPcbParties.filter((party: any) => party.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)).map((party: any) => ({ id: party.id, name: party.name, phone: party.phone || party.mobile || '', memberId: normalizeMobileDigits(party.memberId || party.phone), active: true })),
       transactions: (db as any).mountingPcbJobWorkTransactions.slice().sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))),
       returnSubmissions: (((db as any).mountingPcbReturnSubmissions || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
@@ -9501,20 +9559,41 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const variantParent = new Map<string, string>();
     for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
     const totals: Record<string, number> = {};
+    const smdUsage: Record<string, number> = {};
+    const smdReturns: Record<string, number> = {};
+    const finishes = db.mountingPcbItems.flatMap(item => item.finishedItems || []);
+    const smdItems = (((db as any).mountingPcbSmdItems || []) as any[]);
     for (const line of submission.lines) {
       const returnType = line.returnType || 'FINISHED_RETURN';
+      const acceptedQuantity = actualByLine.get(line.id) || 0;
+      if (returnType === 'SMD_RETURN') {
+        if (!smdItems.some(item => item.id === line.smdItemId && item.active !== false)) return res.status(409).json({ error: 'An SMD model changed. Refresh and review this voucher again.' });
+        smdReturns[line.smdItemId] = (smdReturns[line.smdItemId] || 0) + acceptedQuantity;
+        continue;
+      }
       const modelExists = db.mountingPcbItems.some(item => item.id === line.bareItemId);
       if (!modelExists || !['BARE_RETURN', 'FINISHED_RETURN'].includes(returnType) ||
           (returnType === 'FINISHED_RETURN' && variantParent.get(line.finishedItemId) !== line.bareItemId)) {
         return res.status(409).json({ error: 'A PCB model or Finish PCB mapping changed. Refresh and review this voucher again.' });
       }
-      const acceptedQuantity = actualByLine.get(line.id) || 0;
       totals[line.bareItemId] = (totals[line.bareItemId] || 0) + acceptedQuantity;
+      if (returnType === 'FINISHED_RETURN' && acceptedQuantity > 0) {
+        const finish = finishes.find((entry: any) => entry.id === line.finishedItemId) as any;
+        for (const mapping of finish?.smdMappings || []) {
+          if (!smdItems.some(item => item.id === mapping.smdItemId && item.active !== false) || !Number.isSafeInteger(Number(mapping.quantity)) || Number(mapping.quantity) <= 0) return res.status(409).json({ error: 'The SMD mapping for this Finish PCB is invalid. Refresh and correct the mapping before accepting.' });
+          smdUsage[mapping.smdItemId] = (smdUsage[mapping.smdItemId] || 0) + acceptedQuantity * Number(mapping.quantity);
+        }
+      }
     }
-    const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, (db as any).mountingPcbParties || [], (db as any).mountingPcbJobWorkTransactions);
+    const liveTransactions = (((db as any).mountingPcbJobWorkTransactions || []) as any[]).filter(tx => !tx.deletedAt);
+    const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, (db as any).mountingPcbParties || [], liveTransactions);
     for (const [bareItemId, quantity] of Object.entries(totals)) {
       const pending = balances.find(row => row.partyId === submission.partyId && row.bareItemId === bareItemId)?.pending || 0;
       if (quantity > pending) return res.status(409).json({ error: 'Accepted quantity exceeds this party’s current pending quantity.' });
+    }
+    for (const smdId of new Set([...Object.keys(smdUsage), ...Object.keys(smdReturns)])) {
+      const pending = liveTransactions.reduce((sum, tx) => sum + (tx.partyId === submission.partyId && tx.smdItemId === smdId ? (tx.type === 'SMD_ISSUE' ? Number(tx.quantity) : tx.type === 'SMD_RETURN' || tx.type === 'SMD_CONSUMED' ? -Number(tx.quantity) : 0) : 0), 0);
+      if ((smdUsage[smdId] || 0) + (smdReturns[smdId] || 0) > pending) return res.status(409).json({ error: 'Accepted Finish PCB consumption and SMD returns exceed this party’s available SMD balance for ' + (smdItems.find(item => item.id === smdId)?.name || 'an SMD model') + '.' });
     }
     const hasMismatch = submission.lines.some((line: any) => Number(actualByLine.get(line.id) || 0) !== Number(line.submittedQuantity));
     if (hasMismatch && !note) return res.status(400).json({ error: 'Add an Accounting note when the received quantity differs from the submitted quantity.' });
@@ -9523,14 +9602,30 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const voucherId = 'mpbv-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex');
     const voucherNo = 'PCB-IN-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
     const createdAt = new Date().toISOString();
-    const acceptedTransactions = submission.lines.filter((line: any) => Number(actualByLine.get(line.id) || 0) > 0).map((line: any) => ({
-      id: 'mpbt-' + crypto.randomBytes(8).toString('hex'), voucherId, voucherNo, partyId: submission.partyId,
-      type: line.returnType === 'BARE_RETURN' ? 'BARE_RETURN' : 'FINISHED_RETURN', bareItemId: line.bareItemId, ...(line.finishedItemId ? { finishedItemId: line.finishedItemId } : {}),
-      quantity: Number(actualByLine.get(line.id) || 0), date: submission.date,
-      notes: [submission.voucherNo, note].filter(Boolean).join(' · '), createdAt,
-      createdById: String(actor.userId || actor.identifier || ''), createdByName: String(actor.name || actor.identifier || 'Accounting'), createdByRole: String(actor.role || 'ACCOUNTING'),
-      sourceSubmissionId: submission.id
-    }));
+    const acceptedTransactions: any[] = [];
+    for (const line of submission.lines) {
+      const quantity = Number(actualByLine.get(line.id) || 0);
+      if (quantity <= 0) continue;
+      const returnType = line.returnType || 'FINISHED_RETURN';
+      acceptedTransactions.push({
+        id: 'mpbt-' + crypto.randomBytes(8).toString('hex'), voucherId, voucherNo, partyId: submission.partyId,
+        type: returnType, bareItemId: line.bareItemId || '', ...(line.finishedItemId ? { finishedItemId: line.finishedItemId } : {}), ...(line.smdItemId ? { smdItemId: line.smdItemId } : {}),
+        quantity, date: submission.date, notes: [submission.voucherNo, note].filter(Boolean).join(' · '), createdAt,
+        createdById: String(actor.userId || actor.identifier || ''), createdByName: String(actor.name || actor.identifier || 'Accounting'), createdByRole: String(actor.role || 'ACCOUNTING'),
+        sourceSubmissionId: submission.id
+      });
+      if (returnType === 'FINISHED_RETURN') {
+        const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((entry: any) => entry.id === line.finishedItemId) as any;
+        for (const mapping of finish?.smdMappings || []) acceptedTransactions.push({
+          id: 'mpbt-' + crypto.randomBytes(8).toString('hex'), voucherId, voucherNo, partyId: submission.partyId,
+          type: 'SMD_CONSUMED', bareItemId: line.bareItemId, finishedItemId: line.finishedItemId, smdItemId: mapping.smdItemId,
+          quantity: quantity * Number(mapping.quantity), date: submission.date,
+          notes: 'Consumed for accepted Finish PCB return ' + submission.voucherNo, createdAt,
+          createdById: String(actor.userId || actor.identifier || ''), createdByName: String(actor.name || actor.identifier || 'Accounting'), createdByRole: String(actor.role || 'ACCOUNTING'),
+          sourceSubmissionId: submission.id, sourceReturnLineId: line.id
+        });
+      }
+    }
     (db as any).mountingPcbJobWorkTransactions.unshift(...acceptedTransactions);
     submission.status = hasMismatch ? 'PARTIALLY_ACCEPTED' : 'ACCEPTED';
     submission.accountingNotes = note;
@@ -9542,10 +9637,13 @@ const oldName = order.responsibleMemberName || 'unassigned';
     submission.acceptedTotal = acceptedTotal;
     const detail = submission.lines.map((line: any) => {
       const returnType = line.returnType || 'FINISHED_RETURN';
-      const item = returnType === 'BARE_RETURN'
-        ? db.mountingPcbItems.find(model => model.id === line.bareItemId)
-        : db.mountingPcbItems.flatMap(model => model.finishedItems || []).find((finish: any) => finish.id === line.finishedItemId);
-      return (item?.name || (returnType === 'BARE_RETURN' ? 'Bare PCB' : 'Finish PCB')) + (returnType === 'BARE_RETURN' ? ' (Bare)' : ' (Finish)') + ': ' + line.submittedQuantity + ' submitted, ' + line.acceptedQuantity + ' accepted';
+      const item = returnType === 'SMD_RETURN'
+        ? (((db as any).mountingPcbSmdItems || []) as any[]).find(model => model.id === line.smdItemId)
+        : returnType === 'BARE_RETURN'
+          ? db.mountingPcbItems.find(model => model.id === line.bareItemId)
+          : db.mountingPcbItems.flatMap(model => model.finishedItems || []).find((finish: any) => finish.id === line.finishedItemId);
+      const label = returnType === 'BARE_RETURN' ? 'Bare PCB' : returnType === 'SMD_RETURN' ? 'SMD' : 'Finish PCB';
+      return (item?.name || label) + ' (' + label + '): ' + line.submittedQuantity + ' submitted, ' + line.acceptedQuantity + ' accepted';
     }).join('; ');
     addUserNotification(db, String(submission.partyId), 'PCB_JOB_WORK_PARTY', hasMismatch ? 'PCB return quantity updated' : 'PCB return accepted', submission.voucherNo + ': ' + detail + (note ? '. ' + note : ''), { type: 'factory', targetDepartment: 'ACCOUNTING' } as any);
     saveDatabase(db);
@@ -9611,6 +9709,73 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, party: mountingPcbPartyPublic(party), credentialPassword });
   });
 
+  router.post('/accounting/mounting-pcb/smd-items', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray((db as any).mountingPcbSmdItems)) (db as any).mountingPcbSmdItems = [];
+    const name = String(req.body?.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Enter an SMD model name.' });
+    if ((db as any).mountingPcbSmdItems.some((item: any) => item.active !== false && item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return res.status(409).json({ error: 'An SMD model with this name already exists.' });
+    const item = { id: 'mps-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'), name, active: true, createdAt: new Date().toISOString() };
+    (db as any).mountingPcbSmdItems.push(item);
+    saveDatabase(db);
+    return res.json({ success: true, item });
+  });
+
+  router.put('/accounting/mounting-pcb/smd-items/:smdItemId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const items = ((db as any).mountingPcbSmdItems || []) as any[];
+    const item = items.find(record => record.id === String(req.params.smdItemId) && record.active !== false);
+    if (!item) return res.status(404).json({ error: 'SMD model not found.' });
+    const name = String(req.body?.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Enter an SMD model name.' });
+    if (items.some(record => record.id !== item.id && record.active !== false && record.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return res.status(409).json({ error: 'An SMD model with this name already exists.' });
+    item.name = name;
+    item.updatedAt = new Date().toISOString();
+    saveDatabase(db);
+    return res.json({ success: true, item });
+  });
+
+  router.delete('/accounting/mounting-pcb/smd-items/:smdItemId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const id = String(req.params.smdItemId);
+    const items = ((db as any).mountingPcbSmdItems || []) as any[];
+    const item = items.find(record => record.id === id && record.active !== false);
+    if (!item) return res.status(404).json({ error: 'SMD model not found.' });
+    const referenced = (((db as any).mountingPcbJobWorkTransactions || []) as any[]).some(tx => tx.smdItemId === id && !tx.deletedAt) ||
+      ((db.mountingPcbItems || []) as any[]).some(bare => (bare.finishedItems || []).some((finish: any) => (finish.smdMappings || []).some((row: any) => row.smdItemId === id)));
+    if (referenced) return res.status(409).json({ error: 'This SMD model is used in PCB mappings or job-work history. Rename it or remove its references first.' });
+    item.active = false;
+    item.deletedAt = new Date().toISOString();
+    saveDatabase(db);
+    return res.json({ success: true });
+  });
+
+  router.put('/accounting/mounting-pcb/items/:id/finished-items/:finishId/smd-mappings', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray((db as any).mountingPcbSmdItems)) (db as any).mountingPcbSmdItems = [];
+    const item = ((db.mountingPcbItems || []) as any[]).find(record => record.id === String(req.params.id));
+    const finish = item?.finishedItems?.find((record: any) => record.id === String(req.params.finishId));
+    if (!item || !finish) return res.status(404).json({ error: 'Finish PCB variant not found.' });
+    const input = Array.isArray(req.body?.mappings) ? req.body.mappings : [];
+    if (input.length > 50) return res.status(400).json({ error: 'Add no more than 50 SMD model mappings per Finish PCB variant.' });
+    const smdItems = ((db as any).mountingPcbSmdItems || []).filter((record: any) => record.active !== false);
+    const seen = new Set<string>();
+    const mappings: { smdItemId: string; quantity: number }[] = [];
+    for (const row of input) {
+      const smdItemId = String(row?.smdItemId || '');
+      const quantity = Number(row?.quantity);
+      if (!smdItems.some((record: any) => record.id === smdItemId) || seen.has(smdItemId) || !Number.isSafeInteger(quantity) || quantity <= 0) {
+        return res.status(400).json({ error: 'Choose a unique active SMD model and enter a positive whole-number quantity for each mapping.' });
+      }
+      seen.add(smdItemId);
+      mappings.push({ smdItemId, quantity });
+    }
+    finish.smdMappings = mappings;
+    finish.smdMappingsUpdatedAt = new Date().toISOString();
+    saveDatabase(db);
+    return res.json({ success: true, item, finish });
+  });
+
   router.post('/accounting/mounting-pcb/items', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
@@ -9626,7 +9791,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       name,
       finishedItems: names.map((finishName: string) => ({
         id: 'mpf-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
-        name: finishName
+        name: finishName,
+        smdMappings: []
       }))
     };
     db.mountingPcbItems.push(item);
@@ -9644,7 +9810,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (item.finishedItems.some(finish => finish.name.toLocaleLowerCase() === name.toLocaleLowerCase())) {
       return res.status(409).json({ error: 'This Finish PCB variant is already mapped to the Bare PCB.' });
     }
-    const finish = { id: 'mpf-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'), name };
+    const finish = { id: 'mpf-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'), name, smdMappings: [] };
     item.finishedItems.push(finish);
     saveDatabase(db);
     return res.json({ success: true, item, finish });
@@ -9780,15 +9946,24 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     const normalizedLines: any[] = [];
     const returnTotals: Record<string, number> = {};
+    const smdReturnTotals: Record<string, number> = {};
+    const smdUsageTotals: Record<string, number> = {};
     for (const line of inputLines) {
       const type = String(line?.type || '');
       const quantity = Number(line?.quantity);
       if (!Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Each PCB quantity must be a positive whole number.' });
 
       if (direction === 'OUTWARD') {
+        if (type === 'SMD_ISSUE') {
+          const smdItemId = String(line?.smdItemId || '');
+          const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === smdItemId && record.active !== false);
+          if (!smd) return res.status(400).json({ error: 'Select a valid SMD model for the outward issue.' });
+          normalizedLines.push({ type, bareItemId: '', smdItemId, quantity });
+          continue;
+        }
         const bareItemId = String(line?.bareItemId || '');
         const item = db.mountingPcbItems.find(candidate => candidate.id === bareItemId);
-        if (type !== 'BARE_ISSUE' || !item) return res.status(400).json({ error: 'Outward lines must select a valid Bare PCB model.' });
+        if (type !== 'BARE_ISSUE' || !item) return res.status(400).json({ error: 'Outward lines must select a valid Bare PCB or SMD model.' });
         normalizedLines.push({ type, bareItemId: item.id, quantity });
         continue;
       }
@@ -9800,6 +9975,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
         if (line?.bareItemId && String(line.bareItemId) !== bareItemId) return res.status(400).json({ error: 'Finish PCB variant does not match the selected Bare PCB.' });
         normalizedLines.push({ type, bareItemId, finishedItemId, quantity });
         returnTotals[bareItemId] = (returnTotals[bareItemId] || 0) + quantity;
+        const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((entry: any) => entry.id === finishedItemId) as any;
+        for (const mapping of finish?.smdMappings || []) smdUsageTotals[mapping.smdItemId] = (smdUsageTotals[mapping.smdItemId] || 0) + quantity * Number(mapping.quantity);
         continue;
       }
 
@@ -9810,7 +9987,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
         returnTotals[bareItemId] = (returnTotals[bareItemId] || 0) + quantity;
         continue;
       }
-      return res.status(400).json({ error: 'Inward lines must be Finish PCB or Bare PCB returns.' });
+      if (type === 'SMD_RETURN') {
+        const smdItemId = String(line?.smdItemId || '');
+        const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === smdItemId && record.active !== false);
+        if (!smd) return res.status(400).json({ error: 'Select a valid SMD model for the return.' });
+        normalizedLines.push({ type, bareItemId: '', smdItemId, quantity });
+        smdReturnTotals[smdItemId] = (smdReturnTotals[smdItemId] || 0) + quantity;
+        continue;
+      }
+      return res.status(400).json({ error: 'Inward lines must be Finish PCB, Bare PCB, or SMD returns.' });
     }
 
     if (direction === 'INWARD') {
@@ -9822,21 +10007,40 @@ const oldName = order.responsibleMemberName || 'unassigned';
           return res.status(409).json({ error: 'Return exceeds this party’s pending quantity for ' + (item?.name || 'the Bare PCB') + '. Pending: ' + pending + '.' });
         }
       }
+      const liveTransactions = (((db as any).mountingPcbJobWorkTransactions || []) as any[]).filter(tx => tx.partyId === partyId && !tx.deletedAt);
+      for (const smdItemId of new Set([...Object.keys(smdReturnTotals), ...Object.keys(smdUsageTotals)])) {
+        const pending = liveTransactions.reduce((total, tx) => total + (tx.partyId === partyId && tx.smdItemId === smdItemId ? (tx.type === 'SMD_ISSUE' ? Number(tx.quantity) : tx.type === 'SMD_RETURN' || tx.type === 'SMD_CONSUMED' ? -Number(tx.quantity) : 0) : 0), 0);
+        const required = (smdReturnTotals[smdItemId] || 0) + (smdUsageTotals[smdItemId] || 0);
+        if (required > pending) {
+          const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === smdItemId);
+          return res.status(409).json({ error: 'Finish PCB consumption and SMD returns exceed this party’s pending quantity for ' + (smd?.name || 'the SMD model') + '. Pending: ' + Math.max(0, pending) + '.' });
+        }
+      }
     }
 
     const voucherId = 'mpbv-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex');
     const voucherNo = 'PCB-' + (direction === 'OUTWARD' ? 'OUT' : 'IN') + '-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase();
     const createdAt = new Date().toISOString();
     const actor = (req as any).user || {};
-    const transactions = normalizedLines.map(line => ({
-      id: 'mpbt-' + crypto.randomBytes(8).toString('hex'),
-      voucherId, voucherNo, partyId, type: line.type,
-      bareItemId: line.bareItemId, finishedItemId: line.finishedItemId,
-      quantity: line.quantity, date, notes, createdAt,
-      createdById: String(actor.userId || actor.id || ''),
-      createdByName: String(actor.name || actor.identifier || 'Accounting'),
-      createdByRole: String(actor.role || 'ACCOUNTING')
-    }));
+    const transactions: any[] = normalizedLines.flatMap(line => {
+      const base = {
+        voucherId, voucherNo, partyId, bareItemId: line.bareItemId, finishedItemId: line.finishedItemId, smdItemId: line.smdItemId,
+        quantity: line.quantity, date, notes, createdAt,
+        createdById: String(actor.userId || actor.id || ''),
+        createdByName: String(actor.name || actor.identifier || 'Accounting'),
+        createdByRole: String(actor.role || 'ACCOUNTING')
+      };
+      const rows: any[] = [{ ...base, id: 'mpbt-' + crypto.randomBytes(8).toString('hex'), type: line.type }];
+      if (line.type === 'FINISHED_RETURN') {
+        const finish = db.mountingPcbItems.flatMap(item => item.finishedItems || []).find((entry: any) => entry.id === line.finishedItemId) as any;
+        for (const mapping of finish?.smdMappings || []) rows.push({
+          ...base, id: 'mpbt-' + crypto.randomBytes(8).toString('hex'), type: 'SMD_CONSUMED',
+          smdItemId: mapping.smdItemId, quantity: line.quantity * Number(mapping.quantity),
+          notes: ['Consumed for Finish PCB', notes].filter(Boolean).join(' · '), sourceReturnLineId: rows[0].id
+        });
+      }
+      return rows;
+    });
     (db as any).mountingPcbJobWorkTransactions.unshift(...transactions);
     saveDatabase(db);
     return res.json({ success: true, voucherId, voucherNo, transactions });
@@ -9864,8 +10068,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!dateParts || normalizedDate !== date) return res.status(400).json({ error: 'Enter a valid voucher date.' });
     if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Keep between 1 and 100 PCB lines in the voucher.' });
 
-    const isOutward = existing.every(tx => tx.type === 'BARE_ISSUE');
-    const isInward = existing.every(tx => tx.type !== 'BARE_ISSUE');
+    if (existing.some(tx => tx.sourceSubmissionId || tx.type === 'SMD_CONSUMED')) return res.status(409).json({ error: 'Verified party return vouchers are retained as immutable audit records.' });
+    const isOutward = existing.every(tx => tx.type === 'BARE_ISSUE' || tx.type === 'SMD_ISSUE');
+    const isInward = existing.every(tx => tx.type !== 'BARE_ISSUE' && tx.type !== 'SMD_ISSUE');
     if (!isOutward && !isInward) return res.status(409).json({ error: 'This voucher contains mixed movement types and cannot be edited as one challan.' });
     const expectedDirection = isOutward ? 'OUTWARD' : 'INWARD';
     const variantParent = new Map<string, string>();
@@ -9881,10 +10086,20 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (requestedId && (!existingById.has(requestedId) || seenIds.has(requestedId))) return res.status(400).json({ error: 'A voucher line is invalid or duplicated.' });
       if (requestedId) seenIds.add(requestedId);
 
-      if (expectedDirection === 'OUTWARD') {
+      if (expectedDirection === 'OUTWARD' && type === 'SMD_ISSUE') {
+        const smdItemId = String(line?.smdItemId || '');
+        const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === smdItemId && record.active !== false);
+        if (!smd) return res.status(400).json({ error: 'Select a valid SMD model for the outward issue.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId: '', smdItemId, quantity });
+      } else if (expectedDirection === 'OUTWARD') {
         const item = db.mountingPcbItems.find(candidate => candidate.id === String(line?.bareItemId || ''));
-        if (type !== 'BARE_ISSUE' || !item) return res.status(400).json({ error: 'Outward lines must select a valid Bare PCB model.' });
+        if (type !== 'BARE_ISSUE' || !item) return res.status(400).json({ error: 'Outward lines must select a valid Bare PCB or SMD model.' });
         normalizedLines.push({ id: requestedId, type, bareItemId: item.id, quantity });
+      } else if (type === 'SMD_RETURN') {
+        const smdItemId = String(line?.smdItemId || '');
+        const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === smdItemId && record.active !== false);
+        if (!smd) return res.status(400).json({ error: 'Select a valid SMD model for the return.' });
+        normalizedLines.push({ id: requestedId, type, bareItemId: '', smdItemId, quantity });
       } else if (type === 'FINISHED_RETURN') {
         const finishedItemId = String(line?.finishedItemId || '');
         const bareItemId = variantParent.get(finishedItemId);
@@ -9895,24 +10110,36 @@ const oldName = order.responsibleMemberName || 'unassigned';
         if (!db.mountingPcbItems.some(candidate => candidate.id === bareItemId)) return res.status(400).json({ error: 'Select a valid Bare PCB model for the return.' });
         normalizedLines.push({ id: requestedId, type, bareItemId, quantity });
       } else {
-        return res.status(400).json({ error: 'Inward lines must be Finish PCB or Bare PCB returns.' });
+        return res.status(400).json({ error: 'Inward lines must be Finish PCB, Bare PCB, or SMD returns.' });
       }
     }
 
     const otherTransactions = records.filter(tx => tx.voucherId !== voucherId && !tx.deletedAt);
     const signedBalances = new Map<string, { partyId: string; bareItemId: string; pending: number }>();
+    const signedSmdBalances = new Map<string, { partyId: string; smdItemId: string; pending: number }>();
     for (const tx of [...otherTransactions, ...normalizedLines.map(line => ({ ...line, partyId }))]) {
-      const key = String(tx.partyId) + '\u0000' + String(tx.bareItemId);
-      const balance = signedBalances.get(key) || { partyId: String(tx.partyId), bareItemId: String(tx.bareItemId), pending: 0 };
       const quantity = Number(tx.quantity);
-      balance.pending += tx.type === 'BARE_ISSUE' ? quantity : -quantity;
-      signedBalances.set(key, balance);
+      if (tx.type === 'SMD_ISSUE' || tx.type === 'SMD_RETURN' || tx.type === 'SMD_CONSUMED') {
+        const key = String(tx.partyId) + '\u0000' + String(tx.smdItemId);
+        const balance = signedSmdBalances.get(key) || { partyId: String(tx.partyId), smdItemId: String(tx.smdItemId), pending: 0 };
+        balance.pending += tx.type === 'SMD_ISSUE' ? quantity : -quantity;
+        signedSmdBalances.set(key, balance);
+      } else {
+        const key = String(tx.partyId) + '\u0000' + String(tx.bareItemId);
+        const balance = signedBalances.get(key) || { partyId: String(tx.partyId), bareItemId: String(tx.bareItemId), pending: 0 };
+        balance.pending += tx.type === 'BARE_ISSUE' ? quantity : -quantity;
+        signedBalances.set(key, balance);
+      }
     }
     for (const balance of signedBalances.values()) {
       if (balance.pending < 0) {
         const item = db.mountingPcbItems.find(candidate => candidate.id === balance.bareItemId);
         return res.status(409).json({ error: 'This edit would make returns exceed the issued quantity for ' + (item?.name || 'the Bare PCB') + '.' });
       }
+    }
+    for (const balance of signedSmdBalances.values()) if (balance.pending < 0) {
+      const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find(record => record.id === balance.smdItemId);
+      return res.status(409).json({ error: 'This edit would make SMD returns exceed the issued quantity for ' + (smd?.name || 'the SMD model') + '.' });
     }
 
     const actor = (req as any).user || {};
@@ -9926,7 +10153,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         ...(old || {}),
         id: old?.id || 'mpbt-' + crypto.randomBytes(8).toString('hex'),
         voucherId, voucherNo: existing[0].voucherNo, partyId, type: line.type,
-        bareItemId: line.bareItemId, finishedItemId: line.finishedItemId,
+        bareItemId: line.bareItemId, finishedItemId: line.finishedItemId, smdItemId: line.smdItemId,
         quantity: line.quantity, date, notes,
         createdAt: old?.createdAt || now,
         createdById: old?.createdById || updatedById,

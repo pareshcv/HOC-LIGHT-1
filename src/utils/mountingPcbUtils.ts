@@ -1,4 +1,4 @@
-export type MountingPcbMovementType = 'BARE_ISSUE' | 'FINISHED_RETURN' | 'BARE_RETURN';
+export type MountingPcbMovementType = 'BARE_ISSUE' | 'FINISHED_RETURN' | 'BARE_RETURN' | 'SMD_ISSUE' | 'SMD_RETURN' | 'SMD_CONSUMED';
 
 export interface MountingPcbParty {
   id: string;
@@ -12,10 +12,12 @@ export interface MountingPcbParty {
   active?: boolean;
 }
 
+export interface MountingPcbSmdItem { id: string; name: string; }
+
 export interface MountingPcbStockItem {
   id: string;
   name: string;
-  finishedItems: { id: string; name: string }[];
+  finishedItems: { id: string; name: string; smdMappings?: { smdItemId: string; quantity: number }[] }[];
 }
 
 export interface MountingPcbTransaction {
@@ -26,6 +28,7 @@ export interface MountingPcbTransaction {
   type: MountingPcbMovementType;
   bareItemId: string;
   finishedItemId?: string;
+  smdItemId?: string;
   quantity: number;
   date: string;
   notes?: string;
@@ -100,3 +103,35 @@ export function summarizeMountingPcbJobWork(
   return Array.from(balances.values()).map(row => ({ ...row, pending: Math.max(0, row.pending) }));
 }
 
+
+
+export interface MountingPcbSmdBalance {
+  partyId: string;
+  smdItemId: string;
+  issued: number;
+  returned: number;
+  consumed: number;
+  pending: number;
+}
+
+export function summarizeMountingPcbSmdStock(
+  smdItems: MountingPcbSmdItem[],
+  parties: MountingPcbParty[],
+  transactions: MountingPcbTransaction[]
+): MountingPcbSmdBalance[] {
+  const smdIds = new Set(smdItems.map(item => item.id));
+  const partyIds = new Set(parties.map(party => party.id));
+  const balances = new Map<string, MountingPcbSmdBalance>();
+  for (const tx of transactions) {
+    if (tx.deletedAt || !tx.smdItemId || !smdIds.has(tx.smdItemId) || !partyIds.has(tx.partyId)) continue;
+    const quantity = Number(tx.quantity);
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) continue;
+    const key = tx.partyId + '\\u0000' + tx.smdItemId;
+    const row = balances.get(key) || { partyId: tx.partyId, smdItemId: tx.smdItemId, issued: 0, returned: 0, consumed: 0, pending: 0 };
+    if (tx.type === 'SMD_ISSUE') row.issued += quantity;
+    else if (tx.type === 'SMD_RETURN') row.returned += quantity;
+    else if (tx.type === 'SMD_CONSUMED') row.consumed += quantity;
+    balances.set(key, row);
+  }
+  return Array.from(balances.values()).map(row => ({ ...row, pending: Math.max(0, row.issued - row.returned - row.consumed) }));
+}
