@@ -2967,7 +2967,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
             <div className="p-5 space-y-3 overflow-y-auto flex-1 touch-auto">
               {(viewingRevisionOrder.piRevisions || []).map((rev, idx) => (
-                <div key={idx} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
+                <div key={idx} className="p-4 accounting-card-neutral rounded-2xl border border-slate-200/80 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
                       Revision #{rev.revisionNumber} {idx === (viewingRevisionOrder.piRevisions?.length || 1) - 1 ? '(Current Active)' : '(Superseded)'}
@@ -3564,7 +3564,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             </div>
             <div className="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1 touch-auto">
               {getInquiryPiHistory(viewingInquiryRevision).map((revision, index, history) => (
-                <article key={revision.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
+                <article key={revision.id} className="p-4 accounting-card-neutral rounded-2xl border border-slate-200/80 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
                       Revision #{index + 1} {index === history.length - 1 ? '(Current Active)' : '(Superseded)'}
