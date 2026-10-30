@@ -1037,7 +1037,7 @@ export interface FinishedStockChangeRequest {
 }
 
 export interface StockJvRecord {
-  recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE';
+  recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE' | 'PCB_MOUNTING_USAGE';
   finishedStockChangeNotes?: string;
   finishedStockChangeNoteBy?: string;
   productionRequisitionNoteBy?: string;
@@ -1127,7 +1127,7 @@ export interface StockGeneralItem {
   date?: string;
   createdAt?: string;
   productModel?: string;
-  recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE';
+  recordType?: 'MATERIAL_ISSUE' | 'FINISHED_STOCK_CHANGE' | 'PCB_MOUNTING_USAGE';
   finishedStockChangeNotes?: string;
   jvNumber?: string;
   postedBy?: string;
