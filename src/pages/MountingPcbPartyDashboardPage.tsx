@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { KeyRound, LogOut, PackageCheck, RefreshCw } from 'lucide-react';
+import { Bell, KeyRound, LogOut, RefreshCw, X } from 'lucide-react';
+import { HocLightLogo } from '../components/logos/HocLightLogo';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, getAvailableMountingPcbFinishVariants, groupMountingPcbTransactionsByVoucher, summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../utils/mountingPcbUtils';
 
@@ -38,6 +39,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
@@ -66,6 +68,10 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
   const smdBalances = useMemo(() => data ? summarizeMountingPcbSmdStock(data.smdItems, [data.party], data.transactions) : [], [data]);
   const availableFinishOptions = useMemo(() => data ? getAvailableMountingPcbFinishVariants(data.items, data.party.id, balances, smdBalances) : [], [data, balances, smdBalances]);
   const movementVoucherGroups = useMemo(() => groupMountingPcbTransactionsByVoucher(data?.transactions || []), [data?.transactions]);
+  const recentNotifications = useMemo(() => (data?.notifications || []).filter(notification => {
+    const createdAt = Date.parse(notification.createdAt);
+    return Number.isFinite(createdAt) && createdAt >= Date.now() - 30 * 24 * 60 * 60 * 1000;
+  }), [data?.notifications]);
   const automaticUsage = useMemo(() => summarizeMountingPcbAutomaticUsage(data?.transactions || []), [data?.transactions]);
   const itemNames = useMemo(() => new Map((data?.items || []).map(item => [item.id, item.name])), [data]);
   const finishNames = useMemo(() => new Map((data?.items || []).flatMap(item => (item.finishedItems || []).map(finish => [finish.id, finish.name] as const))), [data]);
@@ -117,9 +123,18 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
   return <main className="min-h-screen bg-slate-100 px-3 py-5 text-slate-900 sm:px-6">
     <div className="mx-auto max-w-5xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950 px-5 py-4 text-white shadow">
-        <div className="flex items-center gap-3"><span className="rounded-xl bg-emerald-500/20 p-2 text-emerald-300"><PackageCheck className="h-6 w-6" /></span><div><p className="text-xs font-bold uppercase tracking-wider text-emerald-300">PCB job-work portal</p><h1 className="text-xl font-black">{data?.party.name || memberUser?.name || 'Party dashboard'}</h1><p className="text-sm text-slate-300">Login ID: {data?.party.memberId || memberUser?.memberId || memberUser?.mobile || '—'}</p></div></div>
-        <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setShowPasswordForm(true)} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><KeyRound className="h-4 w-4" />Change password</button><button type="button" onClick={() => { setLoading(true); void load(); }} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><RefreshCw className="h-4 w-4" />Refresh</button><button type="button" onClick={() => void handleLogout()} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><LogOut className="h-4 w-4" />Sign out</button></div>
+        <div className="flex min-w-0 items-center gap-3"><div className="flex h-12 w-20 shrink-0 items-center justify-center rounded-lg bg-white p-1"><HocLightLogo className="h-full w-full" variant="compact" /></div><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-emerald-300">HOC Light · PCB job-work</p><h1 className="text-xl font-black">{data?.party.name || memberUser?.name || 'Party dashboard'}</h1><p className="text-sm text-slate-300">Login ID: {data?.party.memberId || memberUser?.memberId || memberUser?.mobile || '—'}</p></div></div>
+        <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setShowNotifications(true)} aria-label="Notifications" className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><Bell className="h-4 w-4" />Notifications</button><button type="button" onClick={() => setShowPasswordForm(true)} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><KeyRound className="h-4 w-4" />Change password</button><button type="button" onClick={() => { setLoading(true); void load(); }} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><RefreshCw className="h-4 w-4" />Refresh</button><button type="button" onClick={() => void handleLogout()} className="inline-flex items-center gap-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-bold hover:bg-slate-700"><LogOut className="h-4 w-4" />Sign out</button></div>
       </header>
+
+      {showNotifications && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3 sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowNotifications(false); }}>
+        <section role="dialog" aria-modal="true" aria-labelledby="party-notifications-title" className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+          <div className="flex items-start justify-between gap-3 border-b p-4 sm:p-5"><div><h2 id="party-notifications-title" className="text-lg font-black">HOC notifications</h2><p className="text-sm text-slate-500">Notifications from the last 30 days.</p></div><button type="button" onClick={() => setShowNotifications(false)} aria-label="Close notifications" className="rounded-lg border p-2 text-slate-700 hover:bg-slate-50"><X className="h-4 w-4" /></button></div>
+          <div className="overflow-y-auto p-4 sm:p-5">
+            {!recentNotifications.length ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No notifications in the last 30 days.</p> : <div className="space-y-3">{recentNotifications.map(notification => <article key={notification.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="font-bold text-slate-900">{notification.title}</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{notification.message}</p><p className="mt-2 text-xs text-slate-500">{new Date(notification.createdAt).toLocaleString('en-IN')}</p></article>)}</div>}
+          </div>
+        </section>
+      </div>}
 
       {data && <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         {data.party.photoUrl ? <img src={data.party.photoUrl} alt={data.party.name} className="h-16 w-16 rounded-xl border object-cover" /> : <div className="grid h-16 w-16 place-items-center rounded-xl bg-indigo-50 text-2xl font-black text-indigo-800">{data.party.name.slice(0, 1).toUpperCase()}</div>}
@@ -140,8 +155,6 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
           <h2 className="text-lg font-black">SMD balance by model</h2>
           {!data.smdItems.length ? <p className="mt-2 text-sm text-slate-500">No SMD models have been issued.</p> : <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2">SMD model</th><th className="py-2 text-right">Issued</th><th className="py-2 text-right">Used in accepted Finish PCB</th><th className="py-2 text-right">Returned</th><th className="py-2 text-right">Balance</th></tr></thead><tbody>{smdBalances.filter(row => row.issued || row.returned || row.consumed).map(row => <tr key={row.smdItemId} className="border-b last:border-0"><td className="py-2 font-semibold">{data.smdItems.find(item => item.id === row.smdItemId)?.name || row.smdItemId}</td><td className="py-2 text-right">{row.issued}</td><td className="py-2 text-right">{row.consumed}</td><td className="py-2 text-right">{row.returned}</td><td className="py-2 text-right font-black">{row.pending}</td></tr>)}</tbody></table></div>}
         </section>
-
-        {!!data.notifications?.length && <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5"><h2 className="text-lg font-black">Notifications</h2><div className="mt-3 space-y-2">{data.notifications.map(notification => <article key={notification.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3"><p className="font-bold">{notification.title}</p><p className="text-sm text-slate-700">{notification.message}</p><p className="mt-1 text-xs text-slate-500">{new Date(notification.createdAt).toLocaleString('en-IN')}</p></article>)}</div></section>}
 
         <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-lg font-black">Bare PCB balance by model</h2>
