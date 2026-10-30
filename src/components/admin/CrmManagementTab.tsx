@@ -205,6 +205,18 @@ export const CrmManagementTab: React.FC = () => {
     }
   };
 
+  const refreshAuditLogs = async () => {
+    try {
+      const res = await fetch('/api/crm/audit-logs', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) setAuditLogs(data);
+      }
+    } catch (error) {
+      console.error('Failed to refresh audit logs:', error);
+    }
+  };
+
   // Password Reveal state (server-authorized, masked by default)
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
   const [revealingIds, setRevealingIds] = useState<Record<string, boolean>>({});
@@ -1157,7 +1169,7 @@ export const CrmManagementTab: React.FC = () => {
         {/* 5. Audit Log */}
         <button
           type="button"
-          onClick={() => setSubTab('audit')}
+          onClick={() => { setSubTab('audit'); void refreshAuditLogs(); }}
           className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer shadow-2xs min-h-[72px] sm:min-h-[82px] min-w-0 ${
             subTab === 'audit'
               ? 'bg-amber-500 text-slate-950 border-amber-400 font-black shadow-md ring-2 ring-amber-400/40'
@@ -1593,8 +1605,8 @@ export const CrmManagementTab: React.FC = () => {
                 );
                 const shopDisplayName = inq.customerShopName || inq.shopName || customerMatch?.shopName || inq.companyName;
                 const contactName = inq.customerName || inq.visitorName || customerMatch?.fullName;
-                const showContact = contactName && contactName.trim().toLowerCase() !== (shopDisplayName || '').trim().toLowerCase();
                 const contactMobile = inq.phone || inq.customerMobile || customerMatch?.mobile;
+                const inquiryCity = inq.city || customerMatch?.city || '';
                 const inquiryItems = Array.isArray(inq.inquiryItems) && inq.inquiryItems.length > 0
                   ? inq.inquiryItems
                   : [{
@@ -1614,45 +1626,38 @@ export const CrmManagementTab: React.FC = () => {
                 return (
                   <article key={inq.id} className={"rounded-xl border border-slate-200 p-3 shadow-sm " + getAlternatingOrderCardClass(inquiryIndex)}>
                     <div className="flex min-w-0 items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <span className="text-[9px] font-bold uppercase tracking-wide text-slate-500">WhatsApp / Quotation Inquiry</span>
-                        <div className="break-all font-mono text-xs font-bold text-blue-700">
-                          #{inq.referenceId || inq.id}
+                      <div className="min-w-0 break-all font-mono text-sm font-extrabold text-blue-700">
+                        #{inq.id}
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <span className={"inline-block rounded px-2 py-1 text-[9px] font-bold uppercase " + statusClass}>
+                          {inq.status || 'pending'}
+                        </span>
+                        <div className="mt-1 whitespace-nowrap font-mono text-[9px] text-slate-500">
+                          {inq.date || inq.createdAt?.slice(0, 10)} {inq.time}
                         </div>
                       </div>
-                      <span className={"shrink-0 rounded px-2 py-1 text-[9px] font-bold uppercase " + statusClass}>
-                        {inq.status || 'pending'}
-                      </span>
                     </div>
 
-                    <div className="mt-2 min-w-0">
-                      <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Customer / Shop</div>
-                      <div className="break-words text-sm font-bold leading-snug text-slate-900 [overflow-wrap:anywhere]">
+                    <div className="mt-1.5 min-w-0">
+                      <div className="break-words text-sm font-extrabold leading-snug text-slate-900 [overflow-wrap:anywhere]">
                         {shopDisplayName || contactName || 'B2B Client'}
+                        {inquiryCity && <span className="font-semibold text-slate-600"> - {inquiryCity}</span>}
                       </div>
-                      {showContact && <div className="mt-0.5 break-words text-[11px] text-slate-600">Contact: {contactName}</div>}
-                      {contactMobile && <div className="text-[10px] text-slate-500">+91 {contactMobile}</div>}
-                      {inq.createdByName && <div className="text-[10px] font-semibold text-amber-800">Created by: {inq.createdByName}</div>}
+                      {(contactName || contactMobile) && (
+                        <div className="mt-0.5 break-words text-[11px] text-slate-600 [overflow-wrap:anywhere]">
+                          {contactName || 'Contact'}{contactMobile ? ` - +91 ${contactMobile}` : ''}
+                        </div>
+                      )}
                     </div>
 
                     <OrderCardItemMatrix order={inq} items={inquiryItems} compact />
 
-                    <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-slate-200 pt-2 text-xs">
-                      <div className="min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Routed To</div>
-                        <div className="break-words font-semibold text-indigo-700 [overflow-wrap:anywhere]">{inq.salesRepName || 'Unassigned'}</div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-2">
+                      <div className="min-w-0 flex-1 text-xs">
+                        <span className="mr-1 text-[9px] font-bold uppercase tracking-wide text-slate-500">Routed To</span>
+                        <span className="break-words font-semibold text-indigo-700 [overflow-wrap:anywhere]">{inq.salesRepName || 'Unassigned'}</span>
                       </div>
-                      <div className="min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Quantity</div>
-                        <div className="break-words font-bold text-slate-900">{inq.quantity || '1 Project'}</div>
-                      </div>
-                      <div className="col-span-2 min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Date / Time</div>
-                        <div className="break-words font-mono text-[10px] text-slate-600">{inq.date || inq.createdAt?.slice(0, 10)} {inq.time}</div>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3">
                       {['pricing_shared', 'followup_1', 'followup_2', 'followup_3'].includes(inq.status || '') ? (
                         <button
                           type="button"
@@ -1678,7 +1683,7 @@ export const CrmManagementTab: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleDeleteInquiry(inq.id)}
-                        className="inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700"
+                        className="ml-auto inline-flex min-h-9 items-center justify-center gap-1 rounded border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700"
                         title="Delete Inquiry"
                         aria-label={"Delete inquiry " + (inq.referenceId || inq.id)}
                       >
@@ -2196,12 +2201,17 @@ export const CrmManagementTab: React.FC = () => {
                       >
                         #{ord.masterOrderId || ord.id}
                       </a>
-                      <span
-                        className={`max-w-[48%] shrink-0 break-words rounded px-2 py-1 text-right text-[9px] font-bold uppercase leading-tight ${statusPresentation.className}`}
-                        title={ord.factoryStage ? `Factory stage: ${ord.factoryStage.replace(/_/g, ' ')}` : `Order status: ${ord.orderStatus}`}
-                      >
-                        {statusPresentation.label}
-                      </span>
+                      <div className="shrink-0 text-right">
+                        <span
+                          className={`block max-w-[48vw] break-words rounded px-2 py-1 text-right text-[9px] font-bold uppercase leading-tight ${statusPresentation.className}`}
+                          title={ord.factoryStage ? `Factory stage: ${ord.factoryStage.replace(/_/g, ' ')}` : `Order status: ${ord.orderStatus}`}
+                        >
+                          {statusPresentation.label}
+                        </span>
+                        <div className="mt-1 whitespace-nowrap font-mono text-[9px] text-slate-500">
+                          {ord.date} {ord.time}
+                        </div>
+                      </div>
                     </div>
 
                     <div className="mt-2 min-w-0">
@@ -2221,10 +2231,6 @@ export const CrmManagementTab: React.FC = () => {
                       <div className="min-w-0">
                         <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Assigned Sales Rep</div>
                         <div className="break-words text-slate-800 [overflow-wrap:anywhere]">{ord.salesRepName || '—'}</div>
-                      </div>
-                      <div className="col-span-2 min-w-0">
-                        <div className="text-[9px] font-bold uppercase tracking-wide text-slate-500">Date &amp; Time</div>
-                        <div className="break-words font-mono text-[11px] text-slate-600">{ord.date} {ord.time}</div>
                       </div>
                     </div>
 
@@ -2503,7 +2509,7 @@ export const CrmManagementTab: React.FC = () => {
                   auditLogs.slice(0, 100).map((log) => (
                     <tr key={log.id} className="hover:bg-slate-50/60 font-mono text-[11px]">
                       <td className="p-3.5 text-slate-500 whitespace-nowrap">
-                        {log.timestamp}
+                        {[log.date, log.time].filter(Boolean).join(' ') || log.timestamp || '—'}
                       </td>
                       <td className="p-3.5 whitespace-nowrap">
                         <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
@@ -2517,7 +2523,7 @@ export const CrmManagementTab: React.FC = () => {
                         </span>
                       </td>
                       <td className="p-3.5 font-semibold text-slate-800 whitespace-nowrap">
-                        {log.userName}
+                        {log.userName || log.user || '—'}
                       </td>
                       <td className="p-3.5 font-bold text-slate-900 whitespace-nowrap">
                         {log.action}
@@ -2526,7 +2532,7 @@ export const CrmManagementTab: React.FC = () => {
                         {log.details}
                       </td>
                       <td className="p-3.5 text-slate-400 whitespace-nowrap">
-                        {log.ipAddress || '127.0.0.1'}
+                        {log.ipAddress || log.ip || '—'}
                       </td>
                     </tr>
                   ))
@@ -2579,7 +2585,7 @@ export const CrmManagementTab: React.FC = () => {
               <span className="text-2xl font-black text-emerald-600 mt-1 block">
                 {activeSessionsData ? activeSessionsData.totalActiveSessions : 0}
               </span>
-              <span className="text-[10px] text-emerald-600 font-medium mt-0.5 block">Live authorization tokens</span>
+              <span className="text-[10px] text-emerald-600 font-medium mt-0.5 block">Unique tracked device IDs</span>
             </div>
 
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs col-span-2">
