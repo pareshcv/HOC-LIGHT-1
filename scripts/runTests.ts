@@ -22,7 +22,7 @@ import { sanitizeCustomerOrderNestedFinancials } from '../server/customerOrderSa
 import { FileSessionRepository, MySQLSessionRepository, SessionStoreUnavailable } from '../server/sessionStore';
 import { classifySessionResponse } from '../src/security/secureFetchInterceptor';
 import { getNotificationCategory } from '../src/utils/notificationNavigation';
-import { summarizeMountingPcbJobWork } from '../src/utils/mountingPcbUtils';
+import { getAvailableMountingPcbFinishVariants, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
@@ -275,6 +275,40 @@ const tests: Test[] = [
       assert.equal(partyA102?.finishReturns['finish-3k'], 100, 'party statement retains variant-wise receipt totals');
       assert.equal(model102.find(row => row.partyId === 'party-a')?.pending, 400);
       assert.equal(model102.find(row => row.partyId === 'party-b')?.pending, 150, 'Bare PCB statement shows each party separately');
+    }
+  },
+  {
+    name: 'PCB Finish return options require issued Bare PCB and enough mapped SMD stock',
+    run: () => {
+      const items = [{
+        id: 'bare-102',
+        name: 'Bare PCB 102',
+        finishedItems: [
+          { id: 'finish-3k', name: 'PCB 102 3K', smdMappings: [{ smdItemId: 'smd-3k', quantity: 50 }] },
+          { id: 'finish-4k', name: 'PCB 102 4K', smdMappings: [{ smdItemId: 'smd-4k', quantity: 50 }] },
+          { id: 'finish-5k', name: 'PCB 102 5K', smdMappings: [{ smdItemId: 'smd-5k', quantity: 60 }] }
+        ]
+      }];
+      const parties = [{ id: 'party-a', name: 'Party A' }, { id: 'party-b', name: 'Party B' }];
+      const transactions = [
+        { id: 'bare-a', voucherId: 'v1', voucherNo: 'OUT-1', partyId: 'party-a', type: 'BARE_ISSUE' as const, bareItemId: 'bare-102', quantity: 10, date: '2026-10-30', createdAt: '2026-10-30T09:00:00Z' },
+        { id: 'bare-b', voucherId: 'v2', voucherNo: 'OUT-2', partyId: 'party-b', type: 'BARE_ISSUE' as const, bareItemId: 'bare-102', quantity: 10, date: '2026-10-30', createdAt: '2026-10-30T09:00:00Z' },
+        { id: 'smd-4k', voucherId: 'v3', voucherNo: 'OUT-3', partyId: 'party-a', type: 'SMD_ISSUE' as const, bareItemId: 'bare-102', smdItemId: 'smd-4k', quantity: 50, date: '2026-10-30', createdAt: '2026-10-30T09:00:00Z' },
+        { id: 'smd-5k', voucherId: 'v4', voucherNo: 'OUT-4', partyId: 'party-a', type: 'SMD_ISSUE' as const, bareItemId: 'bare-102', smdItemId: 'smd-5k', quantity: 30, date: '2026-10-30', createdAt: '2026-10-30T09:00:00Z' }
+      ];
+      const bareBalances = [
+        { partyId: 'party-a', bareItemId: 'bare-102', issued: 10, finishedReturned: 0, bareReturned: 0, pending: 10, finishReturns: {} },
+        { partyId: 'party-b', bareItemId: 'bare-102', issued: 10, finishedReturned: 0, bareReturned: 0, pending: 10, finishReturns: {} }
+      ];
+      const smdItems = [
+        { id: 'smd-3k', name: 'SMD 3K' },
+        { id: 'smd-4k', name: 'SMD 4K' },
+        { id: 'smd-5k', name: 'SMD 5K' }
+      ];
+      const smdBalances = summarizeMountingPcbSmdStock(smdItems, parties, transactions);
+      const available = getAvailableMountingPcbFinishVariants(items, 'party-a', bareBalances, smdBalances);
+      assert.deepEqual(available.map(row => row.finishedItemId), ['finish-4k'], 'only the mapped Finish variant with sufficient SMD stock is selectable');
+      assert.deepEqual(getAvailableMountingPcbFinishVariants(items, 'party-b', bareBalances, smdBalances), [], 'SMD stock without issue to this party does not enable Finish variants');
     }
   },
   ...developmentTests,
