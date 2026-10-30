@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, KeyRound, LogOut, RefreshCw, X } from 'lucide-react';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -52,6 +52,8 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
   const [returnVoucherPhotoUrl, setReturnVoucherPhotoUrl] = useState('');
   const [returnVoucherPhotoName, setReturnVoucherPhotoName] = useState('');
   const [uploadingVoucherPhoto, setUploadingVoucherPhoto] = useState(false);
+  const galleryVoucherInputRef = useRef<HTMLInputElement>(null);
+  const cameraVoucherInputRef = useRef<HTMLInputElement>(null);
   const [returnLines, setReturnLines] = useState<ReturnDraftLine[]>([{ returnType: 'FINISHED_RETURN', itemId: '', quantity: '' }]);
   const [editingReturnId, setEditingReturnId] = useState('');
   const [savingReturn, setSavingReturn] = useState(false);
@@ -96,6 +98,42 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
     }) || [{ returnType: 'FINISHED_RETURN', itemId: '', quantity: '' }]);
     setReturnError('');
     setShowReturnForm(true);
+  };
+
+  const handleVoucherPhotoSelection = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { setReturnError('Choose an image file for the voucher.'); return; }
+
+    setReturnVoucherPhotoUrl('');
+    setReturnVoucherPhotoName('');
+    setUploadingVoucherPhoto(true);
+    setReturnError('');
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const token = localStorage.getItem('hoc_member_token') || '';
+        const response = await fetch('/api/mounting-pcb/party-return-photo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          body: JSON.stringify({ dataUrl: reader.result, name: `pcb_return_${Date.now()}_${file.name}` })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.url) throw new Error(result.message || result.error || 'Could not upload voucher photo.');
+        setReturnVoucherPhotoUrl(result.url);
+        setReturnVoucherPhotoName(file.name);
+      } catch (error: any) {
+        setReturnError(error?.message || 'Could not upload voucher photo.');
+      } finally {
+        setUploadingVoucherPhoto(false);
+      }
+    };
+    reader.onerror = () => {
+      setReturnError('Could not read voucher photo.');
+      setUploadingVoucherPhoto(false);
+    };
+    reader.readAsDataURL(file);
   };
 
   const saveReturn = async (event: React.FormEvent) => {
@@ -236,23 +274,17 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
           <label className="block text-sm font-semibold">Return date<input required type="date" value={returnDate} onChange={event => setReturnDate(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm font-semibold">Full voucher amount (₹)<input required type="number" min="0.01" step="0.01" inputMode="decimal" value={returnAmount} onChange={event => setReturnAmount(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
-            <label className="block text-sm font-semibold">Manual voucher photo <span className="text-rose-700">(required)</span><input required type="file" accept="image/*" disabled={uploadingVoucherPhoto} onChange={async event => {
-              const file = event.target.files?.[0]; if (!file) return;
-              if (!file.type.startsWith('image/')) { setReturnError('Choose an image file for the voucher.'); return; }
-              setUploadingVoucherPhoto(true); setReturnError(''); setReturnVoucherPhotoName(file.name);
-              const reader = new FileReader();
-              reader.onload = async () => {
-                try {
-                  const response = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl: reader.result, name: `pcb_return_${Date.now()}_${file.name}` }) });
-                  const result = await response.json().catch(() => ({}));
-                  if (!response.ok || !result.url) throw new Error(result.error || 'Could not upload voucher photo.');
-                  setReturnVoucherPhotoUrl(result.url);
-                } catch (error: any) { setReturnError(error?.message || 'Could not upload voucher photo.'); }
-                finally { setUploadingVoucherPhoto(false); }
-              };
-              reader.onerror = () => { setReturnError('Could not read voucher photo.'); setUploadingVoucherPhoto(false); };
-              reader.readAsDataURL(file);
-            }} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />{returnVoucherPhotoName && <span className="mt-1 block text-xs text-emerald-700">{uploadingVoucherPhoto ? 'Uploading…' : `Attached: ${returnVoucherPhotoName}`}</span>}</label>
+            <div className="block text-sm font-semibold">Manual voucher photo <span className="text-rose-700">(required)</span>
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                <button type="button" disabled={uploadingVoucherPhoto} onClick={() => cameraVoucherInputRef.current?.click()} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold disabled:opacity-50">Open camera</button>
+                <button type="button" disabled={uploadingVoucherPhoto} onClick={() => galleryVoucherInputRef.current?.click()} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold disabled:opacity-50">Choose from gallery</button>
+              </div>
+              <input ref={cameraVoucherInputRef} type="file" accept="image/*" capture="environment" disabled={uploadingVoucherPhoto} onChange={handleVoucherPhotoSelection} className="hidden" />
+              <input ref={galleryVoucherInputRef} type="file" accept="image/*" disabled={uploadingVoucherPhoto} onChange={handleVoucherPhotoSelection} className="hidden" />
+              {uploadingVoucherPhoto && <span className="mt-1 block text-xs text-slate-500">Uploading voucher photo…</span>}
+              {returnVoucherPhotoUrl && returnVoucherPhotoName && !uploadingVoucherPhoto && <span className="mt-1 block text-xs text-emerald-700">Attached: {returnVoucherPhotoName}</span>}
+              {!returnVoucherPhotoUrl && !uploadingVoucherPhoto && <span className="mt-1 block text-xs text-slate-500">Choose an image from your gallery or take a photo.</span>}
+            </div>
           </div>
           <div className="space-y-2">{returnLines.map((line, index) => <div key={index} className="grid gap-2 rounded-xl border bg-slate-50 p-3 sm:grid-cols-[150px_1fr_140px_auto]">
             <label className="text-xs font-bold">Return type<select value={line.returnType} onChange={event => setReturnLines(current => current.map((entry, i) => i === index ? { ...entry, returnType: event.target.value as ReturnDraftLine['returnType'], itemId: '' } : entry))} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"><option value="FINISHED_RETURN">Finish PCB</option><option value="BARE_RETURN">Bare PCB</option><option value="SMD_RETURN">SMD</option></select></label>
@@ -265,7 +297,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
           </div>)}</div>
           <button type="button" onClick={() => setReturnLines(current => [...current, { returnType: 'FINISHED_RETURN', itemId: '', quantity: '' }])} className="rounded-lg border px-3 py-2 text-sm font-bold">+ Add PCB / SMD line</button>
           <label className="block text-sm font-semibold">Delivery reference / notes (optional)<textarea maxLength={500} value={returnNotes} onChange={event => setReturnNotes(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" rows={2} /></label>
-          <div className="flex justify-end gap-2"><button type="button" onClick={() => setShowReturnForm(false)} className="rounded-lg border px-4 py-2 font-bold">Cancel</button><button disabled={savingReturn} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-50">{savingReturn ? 'Submitting…' : editingReturnId ? 'Resubmit voucher' : 'Submit for verification'}</button></div>
+          <div className="flex justify-end gap-2"><button type="button" onClick={() => setShowReturnForm(false)} className="rounded-lg border px-4 py-2 font-bold">Cancel</button><button disabled={savingReturn || uploadingVoucherPhoto || !returnVoucherPhotoUrl} className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-50">{savingReturn ? 'Submitting…' : uploadingVoucherPhoto ? 'Uploading photo…' : editingReturnId ? 'Resubmit voucher' : 'Submit for verification'}</button></div>
         </form>
       </div>}
 
