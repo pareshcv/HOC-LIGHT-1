@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { OrderRecord } from '../../types';
+import { OrderItemMatrixTable } from '../../components/dashboard/OrderItemMatrixTable';
 import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
 import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
@@ -66,6 +67,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
   // Recent customer orders on the admin landing page.
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('admin-dashboard:orders', []);
   const [ordersLoading, setOrdersLoading] = useState(false);
+  const [matrixOrder, setMatrixOrder] = useState<OrderRecord | null>(null);
   const recentOrders = sortOrdersUniversally(orders, 'NEWEST_FIRST').slice(0, 5);
   useNotificationTargetListener(['admin'], target => {
     if (!(target.masterOrderId || target.orderId)) return;
@@ -1301,22 +1303,64 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
               const totalUnits = ord.totalOrderedQty || (ord.items || []).reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
               const status = getOrderStatusPresentation(ord);
               return (
-                <div key={ord.id} className="py-3 flex items-center justify-between gap-3">
+                <div key={ord.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-3">
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className={`font-mono font-bold text-slate-900 ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}>#{ord.id}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold uppercase">{status.label}</span>
+                    <div className="flex min-w-0 flex-nowrap items-center gap-1 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setMatrixOrder(ord)}
+                        aria-label={`View item details for order ${ord.id}`}
+                        className={`shrink-0 whitespace-nowrap font-mono text-[9px] font-bold text-slate-900 hover:text-amber-700 underline-offset-2 hover:underline ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
+                      >
+                        #{ord.id}
+                      </button>
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold uppercase leading-tight text-slate-600">{status.label}</span>
                     </div>
-                    <div className="mt-1 font-semibold text-slate-800 truncate">{ord.customerShopName || ord.customerName || 'Direct B2B'}</div>
-                    <div className="text-[11px] text-slate-500 truncate">{ord.customerCity || 'Commercial Order'}{ord.salesRepName ? ` · Rep: ${ord.salesRepName}` : ''}</div>
+                    <div className="mt-1 truncate font-semibold text-slate-800">{ord.customerShopName || ord.customerName || 'Direct B2B'}</div>
+                    <div className="truncate text-[11px] text-slate-500">{ord.customerCity || 'Commercial Order'}{ord.salesRepName ? ` · Rep: ${ord.salesRepName}` : ''}</div>
                   </div>
-                  <div className="shrink-0 text-right"><div className="font-bold text-emerald-700 tabular-nums">{totalUnits} pcs</div><div className="text-[10px] text-slate-400">{ord.date} {ord.time}</div></div>
+                  <div className="shrink-0 whitespace-nowrap text-right">
+                    <div className="font-bold tabular-nums text-emerald-700">{totalUnits} pcs</div>
+                    <div className="text-[10px] text-slate-400">{ord.date} {ord.time}</div>
+                  </div>
                 </div>
               );
             })}
           </div>
         )}
       </div>
+
+      {matrixOrder && (
+        <div
+          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-950/75 p-3 pt-16 backdrop-blur-sm sm:items-center sm:p-6"
+          role="presentation"
+          onClick={() => setMatrixOrder(null)}
+        >
+          <div
+            className="my-auto max-h-[calc(100dvh-5rem)] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-3 shadow-2xl sm:max-h-[90dvh] sm:p-5"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Order item details for ${matrixOrder.id}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-base font-black text-slate-900">Order Item Details</h2>
+                <p className="truncate text-xs text-slate-500">{matrixOrder.customerShopName || matrixOrder.customerName || 'Direct B2B'} · #{matrixOrder.id}</p>
+              </div>
+              <button type="button" onClick={() => setMatrixOrder(null)} className="shrink-0 rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700">Close</button>
+            </div>
+            <OrderItemMatrixTable
+              items={matrixOrder.items || []}
+              factoryDivision={matrixOrder.factoryDivision}
+              title="Order Items"
+              showTitleHeader={false}
+              maxHeightClass="max-h-[70dvh]"
+              showQuotedPrice={true}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Recent Enquiries & Top Products Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
