@@ -160,7 +160,6 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
             return <tr key={voucher.voucherId} className="border-b last:border-0"><td className="py-3 pr-3 whitespace-nowrap">{formatDate(voucher.date)}</td><td className="py-3 pr-3"><button type="button" onClick={() => setSelectedMovementVoucher(voucher.voucherNo)} className="font-semibold text-indigo-700 underline underline-offset-2">{voucher.voucherNo}</button></td><td className="py-3 pr-3"><span className={'rounded-full px-2 py-1 text-xs font-bold ' + (hasIssue ? 'bg-blue-50 text-blue-800' : 'bg-emerald-50 text-emerald-800')}>{hasIssue ? 'Inward / received' : 'Outward / returned'}</span></td><td className="py-3 text-right font-black">{pcbQuantity.toLocaleString('en-IN')} pcs</td><td className="py-3 text-right font-black">{smdQuantity.toLocaleString('en-IN')} pcs</td></tr>;
           })}</tbody></table></div>}
         </section>
-        {automaticUsage.length > 0 && }
       </>}
       {summaryKind && <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setSummaryKind(null); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="party-summary-title" className="my-auto max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
