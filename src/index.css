@@ -80,6 +80,7 @@ button.record-status-inactive:hover { background: #7f1d1d; }
 :is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) [id^="order-card-"] {
   border-color: #000 !important;
   border-width: 2px !important;
+  margin: 0 !important;
 }
 
 :is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) {
