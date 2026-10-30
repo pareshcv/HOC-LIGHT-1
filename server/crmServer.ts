@@ -10132,7 +10132,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
   router.get('/members', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const safeMembers = (db.members || []).map(({ passwordHash: _, plainPassword: __, encryptedPassword: ___, resetOtp: ____, ...m }: any) => ({ ...m }));
-    const safeParties = (((db as any).mountingPcbParties || []) as any[]).map(mountingPcbPartyAdminMember);
+    const viewerRole = String((req as any).user?.role || '').toUpperCase();
+    const safeParties = ['MAIN_ADMIN', 'ADMIN'].includes(viewerRole)
+      ? (((db as any).mountingPcbParties || []) as any[]).map(mountingPcbPartyAdminMember)
+      : [];
     return res.json([...safeMembers, ...safeParties]);
   });
 
