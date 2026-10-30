@@ -1310,7 +1310,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
                         type="button"
                         onClick={() => setMatrixOrder(ord)}
                         aria-label={`View item details for order ${ord.id}`}
-                        className={`shrink-0 whitespace-nowrap font-mono text-[9px] font-bold text-slate-900 hover:text-amber-700 underline-offset-2 hover:underline ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
+                        className={`shrink-0 whitespace-nowrap rounded-lg border border-sky-200 bg-sky-50 px-2 py-1 font-mono text-[12px] font-extrabold text-blue-700 hover:border-sky-300 hover:bg-sky-100 hover:text-blue-800 underline-offset-2 hover:underline ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
                       >
                         #{ord.id}
                       </button>
