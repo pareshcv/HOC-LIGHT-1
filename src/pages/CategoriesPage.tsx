@@ -17,7 +17,7 @@ export const CategoriesPage: React.FC<CategoriesPageProps> = ({ setCurrentView, 
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 space-y-8" id="categories-page">
+    <div className="max-w-7xl mx-auto px-1 sm:px-4 py-8 space-y-8" id="categories-page">
       {/* Header */}
       <div className="bg-white text-slate-900 rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xs space-y-2">
         <span className="text-amber-700 font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5">
