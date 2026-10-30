@@ -48,7 +48,7 @@ export const ContactPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 space-y-12" id="contact-page">
+    <div className="max-w-7xl mx-auto px-1 sm:px-4 py-8 space-y-12" id="contact-page">
       {/* Header */}
       <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-10 border border-slate-800 shadow-xl space-y-4">
         <div className="flex flex-wrap items-center gap-3">
