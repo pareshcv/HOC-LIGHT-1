@@ -184,12 +184,13 @@ app.use('/api', (req: Request, res: Response, next: NextFunction) => {
   const user = (req as any).user;
   if (String(user?.role || '').toUpperCase() !== 'PCB_JOB_WORK_PARTY') return next();
   const isPartyDashboard = req.method === 'GET' && req.path === '/mounting-pcb/party-dashboard';
+  const isPartyVoucherPhotoUpload = req.method === 'POST' && req.path === '/mounting-pcb/party-return-photo';
   const isPartyReturnSubmission = req.method === 'POST' && req.path === '/mounting-pcb/party-return-submissions';
   const isPartyReturnResubmission = req.method === 'PUT' && /^\/mounting-pcb\/party-return-submissions\/[^/]+$/.test(req.path);
   const isSessionMaintenance = (req.method === 'GET' && req.path === '/auth/validate-session') ||
     (req.method === 'POST' && req.path === '/auth/logout');
   const isSelfPasswordUpdate = req.method === 'POST' && req.path === '/mounting-pcb/party/change-password';
-  if (isPartyDashboard || isPartyReturnSubmission || isPartyReturnResubmission || isSessionMaintenance || isSelfPasswordUpdate) return next();
+  if (isPartyDashboard || isPartyReturnSubmission || isPartyReturnResubmission || isPartyVoucherPhotoUpload || isSessionMaintenance || isSelfPasswordUpdate) return next();
   return res.status(403).json({ error: 'PCB job-work party accounts can access only their own PCB job-work portal.' });
 });
 
@@ -1877,6 +1878,33 @@ app.get('/api/products/:slugOrId/pdf-spec', async (req: Request, res: Response) 
   } catch (err: any) {
     console.error('Error generating product PDF specification:', err);
     return res.status(500).json({ error: 'Failed to generate product specification PDF', details: err?.message });
+  }
+});
+
+// Scoped image upload for authenticated PCB job-work parties. The return submission
+// stores the persistent photo URL alongside its voucher details in the application database.
+app.post('/api/mounting-pcb/party-return-photo', async (req: Request, res: Response) => {
+  const user = (req as any).user;
+  if (String(user?.role || '').toUpperCase() !== 'PCB_JOB_WORK_PARTY') {
+    return res.status(403).json({ error: 'PCB job-work party access is required to upload this voucher photo.' });
+  }
+  try {
+    const { dataUrl, name } = req.body || {};
+    if (typeof dataUrl !== 'string' || !/^data:image\/(jpeg|png|webp|gif);base64,/i.test(dataUrl)) {
+      return res.status(400).json({ error: 'Choose a valid JPEG, PNG, WebP, or GIF voucher image.' });
+    }
+    const cleanPrefix = String(name || 'pcb_return_voucher').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 60);
+    const savedUrl = await saveBase64Image(dataUrl, cleanPrefix);
+    const { status: storageStatus } = getWritableUploadsDir();
+    return res.json({
+      success: true,
+      url: savedUrl,
+      storage: isR2Url(savedUrl) ? 'cloudflare_r2' : (storageStatus.persistenceStatus === 'verified' ? 'persistent_disk' : 'local_disk'),
+      isPersistent: isR2Url(savedUrl) || storageStatus.persistenceStatus === 'verified'
+    });
+  } catch (err: any) {
+    console.error('Error in PCB party voucher photo upload:', err);
+    return res.status(500).json({ error: err?.message || 'Failed to save the PCB voucher photo.' });
   }
 });
 
