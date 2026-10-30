@@ -1174,12 +1174,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
         {/* Compact mobile overview. Shop, city, order type, and date already appear in the sticky title. */}
         <section className="sm:hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs space-y-2">
-          <div className="flex min-w-0 items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
-            <span className="shrink-0 text-[10px] font-black uppercase text-blue-700">Sales Rep</span>
-            <div className="flex min-w-0 items-center justify-end gap-1 text-[11px]">
-              <span className="truncate font-bold text-slate-800">{order.salesRepName || 'Sales Department'}</span>
-              {order.salesRepMobile && <a href={`tel:${order.salesRepMobile}`} className="shrink-0 whitespace-nowrap font-mono text-[10px] text-blue-700">{order.salesRepMobile}</a>}
-            </div>
+          <div className="flex min-w-0 items-center gap-1 border-b border-slate-100 pb-1.5 text-[10px]">
+            <span className="shrink-0 font-black uppercase text-blue-700">Sales Rep:</span>
+            <span className="min-w-0 truncate font-bold text-slate-800">{order.salesRepName || 'Sales Department'}</span>
+            {order.salesRepMobile && (
+              <a href={`tel:${order.salesRepMobile}`} className="shrink-0 whitespace-nowrap font-mono text-blue-700">
+                — {order.salesRepMobile}
+              </a>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div className="min-w-0">
