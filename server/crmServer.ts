@@ -1759,6 +1759,7 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
   let userPayload: any = token && (req as any).user?.token === token ? (req as any).user : token ? await findSession(token) : null;
   // Resolve identity first; a staff token cannot bypass the lock using a customer query role.
   const sessionIsCustomer = String(userPayload?.role || '').toUpperCase() === 'CUSTOMER';
+  const sessionIsPcbJobWorkParty = String(userPayload?.role || '').toUpperCase() === 'PCB_JOB_WORK_PARTY';
   const customerHeartbeat = req.path === '/auth/validate-session' && !token &&
     String(req.query.role || '').toUpperCase() === 'CUSTOMER';
   if (loginLocked && !customerEntryRoute && !sessionIsCustomer && !customerHeartbeat && !isLogoutRoute) {
@@ -1792,6 +1793,9 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
         const cleanRepId = String(userId).replace('member-', '');
         const salesRep = db.salesReps?.find((r: any) => r.id === cleanRepId || r.id === userId || r.mobile === userId);
         const customer = db.customers?.find((c: any) => c.id === userId || c.username === userId || c.mobile === userId);
+        const party = sessionIsPcbJobWorkParty
+          ? ((db as any).mountingPcbParties || []).find((record: any) => record.id === userId)
+          : null;
 
         if (!sessionIsCustomer && member && ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(member.role)) {
           userPayload.role = member.role;
@@ -1803,8 +1807,15 @@ export async function authenticateToken(req: Request, res: Response, next: () =>
         const isMemberInactive = member && member.status === 'inactive';
         const isRepInactive = salesRep && salesRep.status === 'inactive';
         const isCustInactive = customer && customer.status === 'inactive';
+        const isPcbJobWorkPartyInactive = party && party.active === false;
 
-        if (sessionIsCustomer ? (!customer || isCustInactive) : ((!member && !salesRep) || isMemberInactive || isRepInactive)) {
+        const isInvalidAccount = sessionIsCustomer
+          ? (!customer || isCustInactive)
+          : sessionIsPcbJobWorkParty
+            ? (!party || isPcbJobWorkPartyInactive)
+            : ((!member && !salesRep) || isMemberInactive || isRepInactive);
+
+        if (isInvalidAccount) {
           if (token) await revokeSession(token);
           return res.status(401).json({ 
             error: 'INVALID_SESSION', 
