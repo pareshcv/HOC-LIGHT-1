@@ -60,6 +60,11 @@ button.record-status-inactive:hover { background: #7f1d1d; }
   border-color: #fecaca !important;
 }
 
+/* Uniform outer card surface for the separated Accounting dashboard tabs. */
+.accounting-card-neutral {
+  background-color: #fff !important;
+}
+
 /* HOC LIGHT professional dashboard palette: deep slate foundations, refined amber/copper accents,
    and clear cool-toned status colors. Semantic colors remain consistent across every dashboard. */
 @theme {
