@@ -9333,19 +9333,27 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
     if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid return date.' });
     const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
-    if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Add between 1 and 100 Finish PCB lines.' });
+    if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Add between 1 and 100 PCB return lines.' });
     const variantParent = new Map<string, string>();
     for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
     const seen = new Set<string>();
     const lines: any[] = [];
     for (const line of inputLines) {
-      const finishedItemId = String(line?.finishedItemId || '');
-      const bareItemId = variantParent.get(finishedItemId);
+      const returnType = String(line?.returnType || (line?.finishedItemId ? 'FINISHED_RETURN' : 'BARE_RETURN'));
+      const finishedItemId = returnType === 'FINISHED_RETURN' ? String(line?.finishedItemId || '') : '';
+      const bareItemId = returnType === 'BARE_RETURN'
+        ? String(line?.bareItemId || '')
+        : variantParent.get(finishedItemId) || '';
+      const model = db.mountingPcbItems.find(item => item.id === bareItemId);
+      const duplicateKey = returnType === 'BARE_RETURN' ? 'BARE:' + bareItemId : 'FINISH:' + finishedItemId;
       const quantity = Number(line?.quantity);
-      if (!bareItemId || seen.has(finishedItemId)) return res.status(400).json({ error: 'Choose a valid, non-duplicated Finish PCB variant.' });
+      if (!['BARE_RETURN', 'FINISHED_RETURN'].includes(returnType) || !model ||
+          (returnType === 'FINISHED_RETURN' && !finishedItemId) || seen.has(duplicateKey)) {
+        return res.status(400).json({ error: 'Choose a valid, non-duplicated Bare PCB model or Finish PCB variant.' });
+      }
       if (!Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Each submitted quantity must be a positive whole number.' });
-      seen.add(finishedItemId);
-      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), bareItemId, finishedItemId, submittedQuantity: quantity });
+      seen.add(duplicateKey);
+      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), returnType, bareItemId, ...(finishedItemId ? { finishedItemId } : {}), submittedQuantity: quantity });
     }
     const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, [party], (db as any).mountingPcbJobWorkTransactions);
     const openSubmissions = ((db as any).mountingPcbReturnSubmissions as any[]).filter(record => record.partyId === party.id && ['SUBMITTED', 'NEEDS_CORRECTION'].includes(record.status));
@@ -9390,12 +9398,21 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const lines: any[] = [];
     const seen = new Set<string>();
     for (const line of inputLines) {
-      const finishedItemId = String(line?.finishedItemId || '');
-      const bareItemId = variantParent.get(finishedItemId);
+      const returnType = String(line?.returnType || (line?.finishedItemId ? 'FINISHED_RETURN' : 'BARE_RETURN'));
+      const finishedItemId = returnType === 'FINISHED_RETURN' ? String(line?.finishedItemId || '') : '';
+      const bareItemId = returnType === 'BARE_RETURN'
+        ? String(line?.bareItemId || '')
+        : variantParent.get(finishedItemId) || '';
+      const model = db.mountingPcbItems.find(item => item.id === bareItemId);
+      const duplicateKey = returnType === 'BARE_RETURN' ? 'BARE:' + bareItemId : 'FINISH:' + finishedItemId;
       const quantity = Number(line?.quantity);
-      if (!bareItemId || seen.has(finishedItemId) || !Number.isSafeInteger(quantity) || quantity <= 0) return res.status(400).json({ error: 'Choose unique Finish PCB variants and enter positive whole-number quantities.' });
-      seen.add(finishedItemId);
-      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), bareItemId, finishedItemId, submittedQuantity: quantity });
+      if (!['BARE_RETURN', 'FINISHED_RETURN'].includes(returnType) || !model ||
+          (returnType === 'FINISHED_RETURN' && !finishedItemId) || seen.has(duplicateKey) ||
+          !Number.isSafeInteger(quantity) || quantity <= 0) {
+        return res.status(400).json({ error: 'Choose unique Bare PCB models or Finish PCB variants and enter positive whole-number quantities.' });
+      }
+      seen.add(duplicateKey);
+      lines.push({ id: 'mpbrl-' + crypto.randomBytes(8).toString('hex'), returnType, bareItemId, ...(finishedItemId ? { finishedItemId } : {}), submittedQuantity: quantity });
     }
     const balances = summarizeMountingPcbJobWork(db.mountingPcbItems, [party], (db as any).mountingPcbJobWorkTransactions || []);
     const openSubmissions = submissions.filter(record => record.partyId === party.id && record.id !== submission.id && ['SUBMITTED', 'NEEDS_CORRECTION'].includes(record.status));
@@ -9485,7 +9502,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
     for (const item of db.mountingPcbItems) for (const finish of item.finishedItems || []) variantParent.set(finish.id, item.id);
     const totals: Record<string, number> = {};
     for (const line of submission.lines) {
-      if (variantParent.get(line.finishedItemId) !== line.bareItemId) return res.status(409).json({ error: 'A Finish PCB mapping changed. Refresh and review this voucher again.' });
+      const returnType = line.returnType || 'FINISHED_RETURN';
+      const modelExists = db.mountingPcbItems.some(item => item.id === line.bareItemId);
+      if (!modelExists || !['BARE_RETURN', 'FINISHED_RETURN'].includes(returnType) ||
+          (returnType === 'FINISHED_RETURN' && variantParent.get(line.finishedItemId) !== line.bareItemId)) {
+        return res.status(409).json({ error: 'A PCB model or Finish PCB mapping changed. Refresh and review this voucher again.' });
+      }
       const acceptedQuantity = actualByLine.get(line.id) || 0;
       totals[line.bareItemId] = (totals[line.bareItemId] || 0) + acceptedQuantity;
     }
@@ -9503,7 +9525,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const createdAt = new Date().toISOString();
     const acceptedTransactions = submission.lines.filter((line: any) => Number(actualByLine.get(line.id) || 0) > 0).map((line: any) => ({
       id: 'mpbt-' + crypto.randomBytes(8).toString('hex'), voucherId, voucherNo, partyId: submission.partyId,
-      type: 'FINISHED_RETURN', bareItemId: line.bareItemId, finishedItemId: line.finishedItemId,
+      type: line.returnType === 'BARE_RETURN' ? 'BARE_RETURN' : 'FINISHED_RETURN', bareItemId: line.bareItemId, ...(line.finishedItemId ? { finishedItemId: line.finishedItemId } : {}),
       quantity: Number(actualByLine.get(line.id) || 0), date: submission.date,
       notes: [submission.voucherNo, note].filter(Boolean).join(' · '), createdAt,
       createdById: String(actor.userId || actor.identifier || ''), createdByName: String(actor.name || actor.identifier || 'Accounting'), createdByRole: String(actor.role || 'ACCOUNTING'),
@@ -9519,8 +9541,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
     submission.acceptedVoucherNo = voucherNo;
     submission.acceptedTotal = acceptedTotal;
     const detail = submission.lines.map((line: any) => {
-      const item = db.mountingPcbItems.flatMap(model => model.finishedItems || []).find((finish: any) => finish.id === line.finishedItemId);
-      return (item?.name || 'Finish PCB') + ': ' + line.submittedQuantity + ' submitted, ' + line.acceptedQuantity + ' accepted';
+      const returnType = line.returnType || 'FINISHED_RETURN';
+      const item = returnType === 'BARE_RETURN'
+        ? db.mountingPcbItems.find(model => model.id === line.bareItemId)
+        : db.mountingPcbItems.flatMap(model => model.finishedItems || []).find((finish: any) => finish.id === line.finishedItemId);
+      return (item?.name || (returnType === 'BARE_RETURN' ? 'Bare PCB' : 'Finish PCB')) + (returnType === 'BARE_RETURN' ? ' (Bare)' : ' (Finish)') + ': ' + line.submittedQuantity + ' submitted, ' + line.acceptedQuantity + ' accepted';
     }).join('; ');
     addUserNotification(db, String(submission.partyId), 'PCB_JOB_WORK_PARTY', hasMismatch ? 'PCB return quantity updated' : 'PCB return accepted', submission.voucherNo + ': ' + detail + (note ? '. ' + note : ''), { type: 'factory', targetDepartment: 'ACCOUNTING' } as any);
     saveDatabase(db);
