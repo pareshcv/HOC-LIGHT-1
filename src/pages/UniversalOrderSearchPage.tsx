@@ -569,7 +569,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                   className={`rounded-2xl border hover:border-amber-400 shadow-sm hover:shadow-md transition-all p-2.5 sm:p-5 space-y-2 sm:space-y-3.5 ${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(ord))}`}
                 >
                   {/* Compact mobile header: order ID, current status, and small timestamp. */}
-                  <div className="flex sm:hidden min-w-0 items-center gap-1 border-b border-slate-100 pb-2">
+                  <div className="flex flex-wrap sm:hidden min-w-0 items-center gap-1 border-b border-slate-100 pb-2">
                     <button
                       onClick={() => handleCopy(ord.masterOrderId || ord.id, 'Order ID')}
                       className={`shrink-0 whitespace-nowrap rounded-lg bg-slate-950 px-1.5 py-1 font-mono text-[9px] font-black text-amber-400 ${isOrderCancelled(ord) ? 'cancelled-order-id' : ''}`}
