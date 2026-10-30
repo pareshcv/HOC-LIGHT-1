@@ -60,6 +60,7 @@ import {
 import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
+import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
@@ -139,6 +140,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 }) => {
   const { memberUser, logout } = useCustomerAuth();
   const { openDocumentViewer } = useDocumentViewer();
+  const { scrollRef: accountingSubtabsScrollRef, rememberScroll: rememberAccountingSubtabsScroll, preserveScrollOnChange: preserveAccountingSubtabScroll } = useHorizontalScrollRetention<HTMLDivElement>('accounting-dashboard-subtabs', activeNavTab);
 
   const [activeNavTab, setActiveNavTabState] = useState<string>(() => {
     const savedTab = getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'mounting_pcb'] as const);
@@ -1149,10 +1151,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               const currentStage = accountingStageForTab(activeNavTab);
               const subtabs = tabsByStage[currentStage];
               return subtabs ? (
-                <div className="overflow-x-auto border-b border-slate-100 px-2 py-2 sm:px-5" role="tablist" aria-label={currentStage + ' subtabs'}>
+                <div ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-x-auto border-b border-slate-100 px-2 py-2 sm:px-5" role="tablist" aria-label={currentStage + ' subtabs'}>
                   <div className="flex min-w-max gap-2">
                     {subtabs.map(tab => (
-                      <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} onClick={() => setActiveNavTab(tab.id)}
+                      <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
                         className={`inline-flex min-h-9 items-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-bold transition-colors ${activeNavTab === tab.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
                         <span>{tab.label}</span><span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activeNavTab === tab.id ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{tab.count ?? 0}</span>
                       </button>
