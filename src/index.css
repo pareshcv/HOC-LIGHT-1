@@ -63,6 +63,20 @@ button.record-status-inactive:hover { background: #7f1d1d; }
 /* Uniform outer card surface for the separated Accounting dashboard tabs. */
 .accounting-card-neutral {
   background-color: #fff !important;
+  border-color: #000 !important;
+  border-width: 2px !important;
+}
+
+/* Consistent black outlines for card surfaces across dashboard layouts.
+   Chips, status labels, and text inputs are intentionally excluded. */
+.dashboard-card-outline,
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) :is(article, section)[class*="rounded-"][class*="border"],
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) div[class*="rounded-"][class*="border"][class*="shadow"],
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) div[class*="rounded-"][class*="border"][class*=" p-"],
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) button[class*="rounded-"][class*="border"][class*="shadow-sm"],
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) [id^="order-card-"] {
+  border-color: #000 !important;
+  border-width: 2px !important;
 }
 
 /* HOC LIGHT professional dashboard palette: deep slate foundations, refined amber/copper accents,
