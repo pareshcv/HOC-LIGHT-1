@@ -9568,7 +9568,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     if (action !== 'ACCEPT') return res.status(400).json({ error: 'Choose accept or send for correction.' });
     const verifiedAmount = Number(req.body?.amount ?? submission.amount);
-    if (!Number.isFinite(verifiedAmount) || verifiedAmount <= 0) return res.status(400).json({ error: 'Enter a valid total job-work voucher amount.' });
+    if (action === 'ACCEPT' && (!Number.isFinite(verifiedAmount) || verifiedAmount <= 0)) return res.status(400).json({ error: 'Enter a valid total job-work voucher amount.' });
     const actualLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
     const actualByLine = new Map<string, number>();
     for (const line of actualLines) {
@@ -9650,6 +9650,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     }
     (db as any).mountingPcbJobWorkTransactions.unshift(...acceptedTransactions);
+    if (!Array.isArray((db as any).mountingPcbStockJournals)) (db as any).mountingPcbStockJournals = [];
+    if (!((db as any).mountingPcbStockJournals as any[]).some(record => record.sourceSubmissionId === submission.id)) (db as any).mountingPcbStockJournals.unshift({ id: 'mpbj-' + crypto.randomBytes(8).toString('hex'), recordType: 'PCB_MOUNTING_USAGE', status: 'PENDING', sourceSubmissionId: submission.id, sourceVoucherId: voucherId, sourceVoucherNo: submission.voucherNo, acceptedVoucherNo: voucherNo, partyId: submission.partyId, partyName: ((db as any).mountingPcbParties || []).find((party: any) => party.id === submission.partyId)?.name || '', date: submission.date, lines: acceptedTransactions.map((tx: any) => ({ type: tx.type, bareItemId: tx.bareItemId, finishedItemId: tx.finishedItemId, smdItemId: tx.smdItemId, quantity: tx.quantity })), createdAt, createdBy: String(actor.name || actor.identifier || 'Accounting') });
     submission.status = hasMismatch ? 'PARTIALLY_ACCEPTED' : 'ACCEPTED';
     submission.accountingNotes = note;
     submission.reviewedAt = createdAt;
@@ -9675,6 +9677,48 @@ const oldName = order.responsibleMemberName || 'unassigned';
     addUserNotification(db, String(submission.partyId), 'PCB_JOB_WORK_PARTY', hasMismatch ? 'PCB return quantity updated' : 'PCB return accepted', submission.voucherNo + ': ' + detail + (note ? '. ' + note : ''), { type: 'factory', targetDepartment: 'ACCOUNTING' } as any);
     saveDatabase(db);
     return res.json({ success: true, submission, transactions: acceptedTransactions });
+  });
+
+  router.post('/accounting/mounting-pcb/payments', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray((db as any).mountingPcbPayables)) (db as any).mountingPcbPayables = [];
+    if (!Array.isArray((db as any).mountingPcbPayments)) (db as any).mountingPcbPayments = [];
+    const payable = ((db as any).mountingPcbPayables as any[]).find(row => row.id === String(req.body?.payableId || ''));
+    if (!payable) return res.status(404).json({ error: 'Job-work payable voucher not found.' });
+    const amount = Number(req.body?.amount);
+    const paymentVoucherNo = String(req.body?.paymentVoucherNo || '').trim().slice(0, 100);
+    const date = String(req.body?.date || '').trim();
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Enter a positive payment amount.' });
+    if (!paymentVoucherNo) return res.status(400).json({ error: 'Enter the Accounting payment voucher number.' });
+    const remaining = Math.max(0, Number(payable.amount || 0) - Number(payable.paidAmount || 0));
+    if (amount > remaining + 0.000001) return res.status(409).json({ error: 'Payment cannot exceed this voucher’s pending amount.' });
+    const dateParts = /^(\\d{4})-(\\d{2})-(\\d{2})$/.exec(date);
+    const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
+    if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid payment date.' });
+    const actor = (req as any).user || {};
+    const payment = { id: 'mpbm-' + crypto.randomBytes(8).toString('hex'), payableId: payable.id, partyId: payable.partyId, sourceVoucherNo: payable.voucherNo, paymentVoucherNo, date, amount, reference: String(req.body?.reference || '').trim().slice(0, 300), createdAt: new Date().toISOString(), createdBy: String(actor.name || actor.identifier || 'Accounting') };
+    (db as any).mountingPcbPayments.unshift(payment);
+    payable.paidAmount = Number(payable.paidAmount || 0) + amount;
+    payable.pendingAmount = Math.max(0, Number(payable.amount || 0) - payable.paidAmount);
+    payable.status = payable.pendingAmount <= 0.000001 ? 'PAID' : 'PARTIALLY_PAID';
+    payable.updatedAt = payment.createdAt;
+    saveDatabase(db);
+    return res.status(201).json({ success: true, payment, payable });
+  });
+
+  router.post('/accounting/mounting-pcb/stock-journals/:journalId/post', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const journals = ((db as any).mountingPcbStockJournals || []) as any[];
+    const journal = journals.find(row => row.id === String(req.params.journalId));
+    if (!journal) return res.status(404).json({ error: 'PCB mounting journal not found.' });
+    if (journal.status !== 'PENDING') return res.status(409).json({ error: 'This PCB mounting journal has already been posted.' });
+    const actor = (req as any).user || {};
+    journal.status = 'POSTED';
+    journal.postedAt = new Date().toISOString();
+    journal.postedBy = String(actor.name || actor.identifier || 'Accounting');
+    journal.notes = String(req.body?.notes || '').trim().slice(0, 500);
+    saveDatabase(db);
+    return res.json({ success: true, journal });
   });
 
   router.post('/accounting/mounting-pcb/parties', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
