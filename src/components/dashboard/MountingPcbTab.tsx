@@ -114,6 +114,9 @@ export const MountingPcbTab: React.FC = () => {
   const balances = useMemo(() => summarizeMountingPcbJobWork(data.items, data.parties, data.transactions), [data]);
   const totalPending = balances.reduce((sum, row) => sum + row.pending, 0);
   const smdBalances = useMemo(() => summarizeMountingPcbSmdStock(data.smdItems, data.parties, data.transactions), [data]);
+  const totalSmdPending = smdBalances.reduce((sum, row) => sum + row.pending, 0);
+  const smdModelsWithPending = new Set(smdBalances.filter(row => row.pending > 0).map(row => row.smdItemId)).size;
+  const smdPartiesWithPending = new Set(smdBalances.filter(row => row.pending > 0).map(row => row.partyId)).size;
   const finishLookup = useMemo(() => {
     const map = new Map<string, { bareItemId: string; bareName: string; name: string }>();
     for (const item of data.items) for (const finish of item.finishedItems || []) map.set(finish.id, { bareItemId: item.id, bareName: item.name, name: finish.name });
@@ -394,16 +397,26 @@ export const MountingPcbTab: React.FC = () => {
       </div>
       {loading ? <p className="text-sm text-black">Loading vouchers…</p> : !records.length ? <p className="text-sm text-black">No {listDirection.toLowerCase()} vouchers recorded yet.</p> :
         <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm">
-          <thead><tr className="border-b border-slate-200 text-xs uppercase text-black"><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Voucher number</th><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Lines</th><th className="py-2 text-right">Total quantity</th><th className="py-2 pl-3">Actions</th></tr></thead>
+          <thead><tr className="border-b border-slate-200 text-xs uppercase text-black"><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Voucher number</th><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Lines</th><th className="py-2 text-right">Quantity by type</th><th className="py-2 pl-3">Actions</th></tr></thead>
           <tbody>{records.map(voucher => {
             const activeLines = voucher.lines.filter(line => !line.deletedAt);
-            const quantity = activeLines.reduce((sum, line) => sum + Number(line.quantity || 0), 0);
+            const quantityGroups = voucher.direction === 'OUTWARD'
+              ? [
+                  { label: 'Bare PCB', quantity: activeLines.filter(line => line.type === 'BARE_ISSUE').reduce((sum, line) => sum + Number(line.quantity || 0), 0) },
+                  { label: 'SMD', quantity: activeLines.filter(line => line.type === 'SMD_ISSUE').reduce((sum, line) => sum + Number(line.quantity || 0), 0) }
+                ]
+              : [
+                  { label: 'Bare PCB returned', quantity: activeLines.filter(line => line.type === 'BARE_RETURN').reduce((sum, line) => sum + Number(line.quantity || 0), 0) },
+                  { label: 'Finish PCB', quantity: activeLines.filter(line => line.type === 'FINISHED_RETURN').reduce((sum, line) => sum + Number(line.quantity || 0), 0) },
+                  { label: 'SMD returned', quantity: activeLines.filter(line => line.type === 'SMD_RETURN').reduce((sum, line) => sum + Number(line.quantity || 0), 0) },
+                  { label: 'SMD consumed', quantity: activeLines.filter(line => line.type === 'SMD_CONSUMED').reduce((sum, line) => sum + Number(line.quantity || 0), 0) }
+                ].filter(row => row.quantity > 0);
             return <tr key={voucher.voucherId} className={'border-b border-slate-100 ' + (!activeLines.length ? 'text-black' : '')}>
               <td className="whitespace-nowrap py-2 pr-3">{voucher.date}</td>
               <td className="py-2 pr-3"><button type="button" onClick={() => setSelectedVoucher(voucher)} className="font-bold text-indigo-700 underline decoration-indigo-300 underline-offset-2">{voucher.voucherNo}</button></td>
               <td className="py-2 pr-3">{partyLookup.get(voucher.partyId) || 'Party'}</td>
-              <td className="py-2 pr-3">{activeLines.length} PCB line(s)</td>
-              <td className="py-2 text-right font-black">{quantity.toLocaleString('en-IN')} pcs</td>
+              <td className="py-2 pr-3">{activeLines.length} movement line(s)</td>
+              <td className="py-2 text-right"><div className="flex flex-col items-end gap-1">{quantityGroups.length ? quantityGroups.map(row => <span key={row.label} className="whitespace-nowrap text-xs font-bold">{row.label}: {row.quantity.toLocaleString('en-IN')} pcs</span>) : <span className="text-xs text-slate-500">—</span>}</div></td>
               <td className="whitespace-nowrap py-2 pl-3"><button type="button" disabled={saving || !activeLines.length} onClick={() => openVoucherEditor(voucher)} className="mr-2 text-xs font-bold text-indigo-700 disabled:opacity-40"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button><button type="button" disabled={saving || !activeLines.length} onClick={() => void deleteVoucher(voucher)} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></td>
             </tr>;
           })}</tbody>
@@ -546,14 +559,21 @@ export const MountingPcbTab: React.FC = () => {
       </div>}
 
       {activeTab === 'OVERVIEW' && <div className="space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className={cardClass}><div className="text-xs font-bold uppercase text-black">Total Bare PCB pending</div><div className="mt-1 text-2xl font-black text-black">{totalPending.toLocaleString('en-IN')} pcs</div></div>
-          <div className={cardClass}><div className="text-xs font-bold uppercase text-black">Parties with pending PCB</div><div className="mt-1 text-2xl font-black text-black">{partySummaries.length}</div></div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+          <div className={cardClass}><div className="text-xs font-bold uppercase text-black">Bare PCB pending</div><div className="mt-1 text-2xl font-black text-black">{totalPending.toLocaleString('en-IN')} pcs</div></div>
           <div className={cardClass}><div className="text-xs font-bold uppercase text-black">Bare models pending</div><div className="mt-1 text-2xl font-black text-black">{modelSummaries.length}</div></div>
+          <div className={cardClass}><div className="text-xs font-bold uppercase text-black">SMD pending</div><div className="mt-1 text-2xl font-black text-black">{totalSmdPending.toLocaleString('en-IN')} pcs</div></div>
+          <div className={cardClass}><div className="text-xs font-bold uppercase text-black">SMD models pending</div><div className="mt-1 text-2xl font-black text-black">{smdModelsWithPending}</div></div>
+          <div className={cardClass}><div className="text-xs font-bold uppercase text-black">Parties with Bare PCB pending</div><div className="mt-1 text-2xl font-black text-black">{partySummaries.length}</div></div>
+          <div className={cardClass}><div className="text-xs font-bold uppercase text-black">Parties with SMD pending</div><div className="mt-1 text-2xl font-black text-black">{smdPartiesWithPending}</div></div>
         </div>
-        <section className={cardClass}><h3 className="mb-3 font-black text-black">Pending PCB by party and model</h3>
-          {!balances.filter(row => row.pending > 0).length ? <p className="text-sm text-black">No Bare PCB is currently pending with any party.</p> :
-            <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Returned</th><th className="py-2 text-right">Pending</th></tr></thead><tbody>{balances.filter(row => row.pending > 0).sort((a, b) => (partyLookup.get(a.partyId) || '').localeCompare(partyLookup.get(b.partyId) || '') || (itemLookup.get(a.bareItemId) || '').localeCompare(itemLookup.get(b.bareItemId) || '')).map(row => <tr key={row.partyId + row.bareItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{partyLookup.get(row.partyId) || row.partyId}</td><td className="py-2 pr-3">{itemLookup.get(row.bareItemId) || row.bareItemId}</td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{(row.finishedReturned + row.bareReturned).toLocaleString('en-IN')}</td><td className="py-2 text-right font-black text-amber-800">{row.pending.toLocaleString('en-IN')} pcs</td></tr>)}</tbody></table></div>}
+        <section className={cardClass}><h3 className="mb-3 font-black text-black">Bare PCB by party and model</h3>
+          {!balances.some(row => row.issued || row.finishedReturned || row.bareReturned) ? <p className="text-sm text-black">No Bare PCB movements are recorded.</p> :
+            <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Used in accepted Finish PCB</th><th className="py-2 pr-3">Bare PCB returned</th><th className="py-2 text-right">Balance</th></tr></thead><tbody>{balances.filter(row => row.issued || row.finishedReturned || row.bareReturned).sort((a, b) => (partyLookup.get(a.partyId) || '').localeCompare(partyLookup.get(b.partyId) || '') || (itemLookup.get(a.bareItemId) || '').localeCompare(itemLookup.get(b.bareItemId) || '')).map(row => <tr key={row.partyId + row.bareItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{partyLookup.get(row.partyId) || row.partyId}</td><td className="py-2 pr-3">{itemLookup.get(row.bareItemId) || row.bareItemId}</td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.finishedReturned.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.bareReturned.toLocaleString('en-IN')}</td><td className="py-2 text-right font-black text-amber-800">{row.pending.toLocaleString('en-IN')} pcs</td></tr>)}</tbody></table></div>}
+        </section>
+        <section className={cardClass}><h3 className="mb-3 font-black text-black">SMD by party and model</h3>
+          {!smdBalances.some(row => row.issued || row.returned || row.consumed) ? <p className="text-sm text-black">No SMD movements are recorded.</p> :
+            <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">SMD model</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Used in accepted Finish PCB</th><th className="py-2 pr-3">SMD returned</th><th className="py-2 text-right">Balance</th></tr></thead><tbody>{smdBalances.filter(row => row.issued || row.returned || row.consumed).sort((a, b) => (partyLookup.get(a.partyId) || '').localeCompare(partyLookup.get(b.partyId) || '') || (data.smdItems.find(item => item.id === a.smdItemId)?.name || '').localeCompare(data.smdItems.find(item => item.id === b.smdItemId)?.name || '')).map(row => <tr key={row.partyId + row.smdItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{partyLookup.get(row.partyId) || row.partyId}</td><td className="py-2 pr-3">{data.smdItems.find(item => item.id === row.smdItemId)?.name || row.smdItemId}</td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.consumed.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.returned.toLocaleString('en-IN')}</td><td className="py-2 text-right font-black text-amber-800">{row.pending.toLocaleString('en-IN')} pcs</td></tr>)}</tbody></table></div>}
         </section>
       </div>}
 

@@ -59,19 +59,27 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
 
   useEffect(() => { void load(); }, [load]);
 
-  const balances = useMemo(() => data ? summarizeMountingPcbJobWork(data.items, [data.party], data.transactions).filter(row => row.pending > 0) : [], [data]);
+  const balances = useMemo(() => data ? summarizeMountingPcbJobWork(data.items, [data.party], data.transactions) : [], [data]);
+  const smdBalances = useMemo(() => data ? summarizeMountingPcbSmdStock(data.smdItems, [data.party], data.transactions) : [], [data]);
   const itemNames = useMemo(() => new Map((data?.items || []).map(item => [item.id, item.name])), [data]);
   const finishNames = useMemo(() => new Map((data?.items || []).flatMap(item => (item.finishedItems || []).map(finish => [finish.id, finish.name] as const))), [data]);
-  const totals = useMemo(() => (data?.transactions || []).reduce((sum, tx) => {
-    if (tx.type === 'BARE_ISSUE' || tx.type === 'SMD_ISSUE') sum.outward += Number(tx.quantity) || 0;
-    else if (tx.type === 'BARE_RETURN' || tx.type === 'FINISHED_RETURN' || tx.type === 'SMD_RETURN') sum.inward += Number(tx.quantity) || 0;
-    return sum;
-  }, { outward: 0, inward: 0 }), [data]);
+  const bareIssuedTotal = balances.reduce((sum, row) => sum + row.issued, 0);
+  const barePendingTotal = balances.reduce((sum, row) => sum + row.pending, 0);
+  const smdIssuedTotal = smdBalances.reduce((sum, row) => sum + row.issued, 0);
+  const smdPendingTotal = smdBalances.reduce((sum, row) => sum + row.pending, 0);
   const pendingVerificationByModel = useMemo(() => {
     const totals = new Map<string, number>();
     for (const submission of data?.returnSubmissions || []) {
       if (!['SUBMITTED', 'NEEDS_CORRECTION'].includes(submission.status)) continue;
       for (const line of submission.lines || []) if (line.returnType !== 'SMD_RETURN') totals.set(line.bareItemId, (totals.get(line.bareItemId) || 0) + Number(line.submittedQuantity || 0));
+    }
+    return totals;
+  }, [data?.returnSubmissions]);
+  const pendingVerificationBySmd = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const submission of data?.returnSubmissions || []) {
+      if (!['SUBMITTED', 'NEEDS_CORRECTION'].includes(submission.status)) continue;
+      for (const line of submission.lines || []) if (line.returnType === 'SMD_RETURN' && line.smdItemId) totals.set(line.smdItemId, (totals.get(line.smdItemId) || 0) + Number(line.submittedQuantity || 0));
     }
     return totals;
   }, [data?.returnSubmissions]);
@@ -132,19 +140,20 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
       {error && <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">{error}</div>}
       {loading && <div className="rounded-xl bg-white p-8 text-center text-slate-600 shadow-sm">Loading your PCB ledger…</div>}
       {!loading && data && <>
-        <section className="grid gap-3 sm:grid-cols-3">
-          <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase text-slate-500">Bare PCB & SMD issued</p><p className="mt-1 text-2xl font-black text-blue-800">{totals.outward.toLocaleString('en-IN')} pcs</p></article>
-          <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase text-slate-500">Accepted returns</p><p className="mt-1 text-2xl font-black text-emerald-700">{totals.inward.toLocaleString('en-IN')} pcs</p></article>
-          <article className="rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm"><p className="text-xs font-bold uppercase text-amber-800">Bare PCB still pending</p><p className="mt-1 text-2xl font-black text-amber-900">{balances.reduce((sum, row) => sum + row.pending, 0).toLocaleString('en-IN')} pcs</p></article>
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase text-slate-500">Bare PCB issued</p><p className="mt-1 text-2xl font-black text-blue-800">{bareIssuedTotal.toLocaleString('en-IN')} pcs</p></article>
+          <article className="rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm"><p className="text-xs font-bold uppercase text-amber-800">Bare PCB pending</p><p className="mt-1 text-2xl font-black text-amber-900">{barePendingTotal.toLocaleString('en-IN')} pcs</p></article>
+          <article className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-xs font-bold uppercase text-slate-500">SMD issued</p><p className="mt-1 text-2xl font-black text-blue-800">{smdIssuedTotal.toLocaleString('en-IN')} pcs</p></article>
+          <article className="rounded-xl border border-amber-200 bg-amber-50 p-4 shadow-sm"><p className="text-xs font-bold uppercase text-amber-800">SMD pending</p><p className="mt-1 text-2xl font-black text-amber-900">{smdPendingTotal.toLocaleString('en-IN')} pcs</p></article>
         </section>
         <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-lg font-black">SMD balance by model</h2>
-          {!data.smdItems.length ? <p className="mt-2 text-sm text-slate-500">No SMD models have been issued.</p> : <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2">SMD model</th><th className="py-2 text-right">Issued</th><th className="py-2 text-right">Used in accepted Finish PCB</th><th className="py-2 text-right">Returned</th><th className="py-2 text-right">Balance</th></tr></thead><tbody>{summarizeMountingPcbSmdStock(data.smdItems, [data.party], data.transactions).map(row => <tr key={row.smdItemId} className="border-b last:border-0"><td className="py-2 font-semibold">{data.smdItems.find(item => item.id === row.smdItemId)?.name || row.smdItemId}</td><td className="py-2 text-right">{row.issued}</td><td className="py-2 text-right">{row.consumed}</td><td className="py-2 text-right">{row.returned}</td><td className="py-2 text-right font-black">{row.pending}</td></tr>)}</tbody></table></div>}
+          {!data.smdItems.length ? <p className="mt-2 text-sm text-slate-500">No SMD models have been issued.</p> : <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2">SMD model</th><th className="py-2 text-right">Issued</th><th className="py-2 text-right">Used in accepted Finish PCB</th><th className="py-2 text-right">Returned</th><th className="py-2 text-right">Balance</th></tr></thead><tbody>{smdBalances.filter(row => row.issued || row.returned || row.consumed).map(row => <tr key={row.smdItemId} className="border-b last:border-0"><td className="py-2 font-semibold">{data.smdItems.find(item => item.id === row.smdItemId)?.name || row.smdItemId}</td><td className="py-2 text-right">{row.issued}</td><td className="py-2 text-right">{row.consumed}</td><td className="py-2 text-right">{row.returned}</td><td className="py-2 text-right font-black">{row.pending}</td></tr>)}</tbody></table></div>}
         </section>
 
         <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-black">Submit PCB / SMD return</h2><p className="text-sm text-slate-500">Submit Bare PCB, Finish PCB, or SMD quantities to Accounting for physical verification. Pending balance changes after acceptance.</p></div><button type="button" onClick={() => openReturnForm()} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white">Create return voucher</button></div>
-          {pendingVerificationByModel.size > 0 && <div className="mt-3 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900"><strong>Awaiting office verification:</strong> {[...pendingVerificationByModel.entries()].map(([bareId, quantity]) => `${itemNames.get(bareId) || bareId}: ${quantity.toLocaleString('en-IN')} pcs`).join(' · ')}</div>}
+          {(pendingVerificationByModel.size > 0 || pendingVerificationBySmd.size > 0) && <div className="mt-3 space-y-1 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">{pendingVerificationByModel.size > 0 && <p><strong>Bare / Finish PCB awaiting verification:</strong> {[...pendingVerificationByModel.entries()].map(([bareId, quantity]) => `${itemNames.get(bareId) || bareId}: ${quantity.toLocaleString('en-IN')} pcs`).join(' · ')}</p>}{pendingVerificationBySmd.size > 0 && <p><strong>SMD returns awaiting verification:</strong> {[...pendingVerificationBySmd.entries()].map(([smdId, quantity]) => `${data.smdItems.find(item => item.id === smdId)?.name || smdId}: ${quantity.toLocaleString('en-IN')} pcs`).join(' · ')}</p>}</div>}
           <div className="mt-4 space-y-3">
             {(data.returnSubmissions || []).length === 0 ? <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">No return vouchers submitted yet.</p> : data.returnSubmissions.map(submission => <article key={submission.id} className="rounded-xl border border-slate-200 p-3">
               <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-black">{submission.voucherNo} <span className="ml-2 rounded-full bg-slate-100 px-2 py-1 text-xs font-bold">{submission.status.replace(/_/g, ' ')}</span></p><p className="text-xs text-slate-500">Submitted {formatDate(submission.date)} · {new Date(submission.createdAt).toLocaleString('en-IN')}</p></div>{submission.status === 'NEEDS_CORRECTION' && <button type="button" onClick={() => openReturnForm(submission)} className="rounded-lg border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-900">Edit and resubmit</button>}</div>
@@ -158,18 +167,23 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
         {!!data.notifications?.length && <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5"><h2 className="text-lg font-black">Notifications</h2><div className="mt-3 space-y-2">{data.notifications.map(notification => <article key={notification.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3"><p className="font-bold">{notification.title}</p><p className="text-sm text-slate-700">{notification.message}</p><p className="mt-1 text-xs text-slate-500">{new Date(notification.createdAt).toLocaleString('en-IN')}</p></article>)}</div></section>}
 
         <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
-          <h2 className="text-lg font-black">Pending PCB by model</h2>
-          <p className="mb-3 text-sm text-slate-500">These are the Bare PCB models that are still with your job-work party.</p>
-          {balances.length === 0 ? <p className="rounded-lg bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">No PCB is currently pending.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[440px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 text-right">Pending pieces</th></tr></thead><tbody>{balances.map(row => <tr key={row.bareItemId} className="border-b last:border-0"><td className="py-3 pr-3 font-semibold">{itemNames.get(row.bareItemId) || row.bareItemId}</td><td className="py-3 text-right font-black text-amber-800">{row.pending.toLocaleString('en-IN')} pcs</td></tr>)}</tbody></table></div>}
+          <h2 className="text-lg font-black">Bare PCB balance by model</h2>
+          <p className="mb-3 text-sm text-slate-500">Bare PCB issue, Finish PCB usage, direct Bare PCB return, and remaining balance are shown separately.</p>
+          {!balances.some(row => row.issued || row.finishedReturned || row.bareReturned) ? <p className="rounded-lg bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">No Bare PCB movement is recorded yet.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 text-right">Issued</th><th className="py-2 text-right">Used in accepted Finish PCB</th><th className="py-2 text-right">Bare PCB returned</th><th className="py-2 text-right">Balance</th></tr></thead><tbody>{balances.filter(row => row.issued || row.finishedReturned || row.bareReturned).map(row => <tr key={row.bareItemId} className="border-b last:border-0"><td className="py-3 pr-3 font-semibold">{itemNames.get(row.bareItemId) || row.bareItemId}</td><td className="py-3 text-right">{row.issued.toLocaleString('en-IN')}</td><td className="py-3 text-right">{row.finishedReturned.toLocaleString('en-IN')}</td><td className="py-3 text-right">{row.bareReturned.toLocaleString('en-IN')}</td><td className="py-3 text-right font-black text-amber-800">{row.pending.toLocaleString('en-IN')} pcs</td></tr>)}</tbody></table></div>}
         </section>
 
         <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
-          <h2 className="text-lg font-black">PCB movement history</h2>
-          <p className="mb-3 text-sm text-slate-500">Date-wise inward and outward entries recorded by Accounting.</p>
-          {!data.transactions.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No PCB movement records are available yet.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Voucher</th><th className="py-2 pr-3">Movement</th><th className="py-2 pr-3">PCB model</th><th className="py-2 text-right">Quantity</th></tr></thead><tbody>{data.transactions.map(tx => {
-            const isOutward = tx.type === 'BARE_ISSUE';
-            const model = tx.type === 'FINISHED_RETURN' && tx.finishedItemId ? finishNames.get(tx.finishedItemId) : itemNames.get(tx.bareItemId);
-            return <tr key={tx.id} className="border-b last:border-0"><td className="py-3 pr-3 whitespace-nowrap">{formatDate(tx.date)}</td><td className="py-3 pr-3 font-semibold">{tx.voucherNo}</td><td className="py-3 pr-3"><span className={`rounded-full px-2 py-1 text-xs font-bold ${isOutward ? 'bg-blue-50 text-blue-800' : 'bg-emerald-50 text-emerald-800'}`}>{isOutward ? 'Outward / issued' : 'Inward / returned'}</span></td><td className="py-3 pr-3">{model || tx.bareItemId}</td><td className="py-3 text-right font-black">{Number(tx.quantity).toLocaleString('en-IN')} pcs</td></tr>;
+          <h2 className="text-lg font-black">PCB & SMD movement history</h2>
+          <p className="mb-3 text-sm text-slate-500">Direction is shown from your job-work party’s point of view.</p>
+          {!data.transactions.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No PCB or SMD movement records are available yet.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">Date</th><th className="py-2 pr-3">Voucher</th><th className="py-2 pr-3">Movement</th><th className="py-2 pr-3">PCB / SMD model</th><th className="py-2 text-right">Quantity</th></tr></thead><tbody>{data.transactions.map(tx => {
+            const inward = tx.type === 'BARE_ISSUE' || tx.type === 'SMD_ISSUE';
+            const consumed = tx.type === 'SMD_CONSUMED';
+            const movement = inward ? 'Inward / received' : consumed ? 'Used in Finish PCB' : 'Outward / returned';
+            const model = tx.type === 'SMD_ISSUE' || tx.type === 'SMD_RETURN' || tx.type === 'SMD_CONSUMED'
+              ? data.smdItems.find(item => item.id === tx.smdItemId)?.name || 'SMD'
+              : tx.type === 'FINISHED_RETURN' && tx.finishedItemId ? finishNames.get(tx.finishedItemId) : itemNames.get(tx.bareItemId);
+            const finish = tx.type === 'SMD_CONSUMED' && tx.finishedItemId ? finishNames.get(tx.finishedItemId) : '';
+            return <tr key={tx.id} className="border-b last:border-0"><td className="py-3 pr-3 whitespace-nowrap">{formatDate(tx.date)}</td><td className="py-3 pr-3 font-semibold">{tx.voucherNo}</td><td className="py-3 pr-3"><span className={`rounded-full px-2 py-1 text-xs font-bold ${inward ? 'bg-blue-50 text-blue-800' : consumed ? 'bg-violet-50 text-violet-800' : 'bg-emerald-50 text-emerald-800'}`}>{movement}</span></td><td className="py-3 pr-3">{model || tx.bareItemId}{finish ? <span className="block text-xs text-slate-500">For {finish}</span> : null}</td><td className="py-3 text-right font-black">{Number(tx.quantity).toLocaleString('en-IN')} pcs</td></tr>;
           })}</tbody></table></div>}
         </section>
       </>}
