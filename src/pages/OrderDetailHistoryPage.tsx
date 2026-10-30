@@ -67,6 +67,8 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
   const [order, setOrder] = useState<OrderRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isBillingExpanded, setIsBillingExpanded] = useState(false);
+  const [isPiExpanded, setIsPiExpanded] = useState(false);
 
   // Hold / Resume Modal
   const [isHoldModalOpen, setIsHoldModalOpen] = useState(false);
@@ -437,6 +439,12 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                 )}
               </div>
 
+              {/* Keep customer phone on the existing title row without adding another row. */}
+              {order.customerMobile && (
+                <a href={`tel:${order.customerMobile}`} className="hidden min-[400px]:inline-flex shrink-0 max-w-[76px] truncate text-[9px] font-medium text-slate-500" aria-label={`Call customer ${order.customerMobile}`}>
+                  {order.customerMobile}
+                </a>
+              )}
               {/* 4. Close Button */}
               <button
                 onClick={onBack}
@@ -808,7 +816,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
       </header>
 
       {/* Main Body */}
-      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-7xl w-full mx-auto px-1.5 py-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-7xl w-full mx-auto px-1 py-2.5 sm:p-6 lg:p-8 space-y-2.5 sm:space-y-6">
         
         {/* HOLD ALERT BANNER */}
         {order.isHold && !isCancelled && (
@@ -944,7 +952,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         )}
 
         {/* TOP OVERVIEW CARD */}
-        <div className="bg-white border border-slate-200 p-4 sm:p-5 rounded-2xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5 shadow-xs">
+        <div className="hidden sm:grid bg-white border border-slate-200 p-4 sm:p-5 rounded-2xl grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 sm:gap-5 shadow-xs">
           {/* Customer & Location */}
           <div className="space-y-2 sm:border-r sm:border-slate-200 sm:pr-4">
             <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
@@ -1135,7 +1143,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </div>
 
           {/* Current Stage Indicator */}
-          <div className="space-y-2 flex flex-col justify-between">
+          <div className="hidden sm:flex space-y-2 flex-col justify-between">
             <div>
               <span className="text-[10px] font-bold text-amber-700 uppercase tracking-wider flex items-center gap-1">
                 <ClipboardCheck className="w-3.5 h-3.5" /> Pipeline Status
@@ -1164,8 +1172,74 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
           </div>
         </div>
 
+        {/* Compact mobile overview. Shop, city, order type, and date already appear in the sticky title. */}
+        <section className="sm:hidden rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs space-y-2">
+          <div className="flex min-w-0 items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+            <span className="shrink-0 text-[10px] font-black uppercase text-blue-700">Sales Rep</span>
+            <div className="flex min-w-0 items-center justify-end gap-1 text-[11px]">
+              <span className="truncate font-bold text-slate-800">{order.salesRepName || 'Sales Department'}</span>
+              {order.salesRepMobile && <a href={`tel:${order.salesRepMobile}`} className="shrink-0 whitespace-nowrap font-mono text-[10px] text-blue-700">{order.salesRepMobile}</a>}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="min-w-0">
+              <button type="button" onClick={() => setIsBillingExpanded(value => !value)} aria-expanded={isBillingExpanded} className="flex w-full items-center justify-between gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-left">
+                <span className="min-w-0 truncate text-[10px] font-bold text-slate-700">Bill · {isCancelled ? 'Cancelled' : order.billingStatus === 'BILLING_COMPLETED' ? 'Completed' : 'Pending'}</span>
+                <ChevronRight className={`h-3.5 w-3.5 shrink-0 transition-transform ${isBillingExpanded ? 'rotate-90' : ''}`} />
+              </button>
+              {isBillingExpanded && (
+                <div className="mt-1 rounded-lg border border-slate-200 bg-white p-2 text-[10px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-slate-500">Bill Status</span>
+                    <strong className={order.billingStatus === 'BILLING_COMPLETED' ? 'text-emerald-700' : 'text-amber-700'}>{isCancelled ? 'Cancelled' : order.billingStatus === 'BILLING_COMPLETED' ? 'Completed' : 'Pending'}</strong>
+                  </div>
+                  {canViewFullHistoryAndFinancials && (
+                    <div className="mt-1 flex items-center justify-between gap-2 border-t border-slate-100 pt-1">
+                      <span className="min-w-0 truncate font-mono text-slate-700">{order.invoiceNumber ? `#${order.invoiceNumber}` : 'No bill number yet'}</span>
+                      <strong className="shrink-0 font-mono text-emerald-700">
+                        {order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount ? `₹${Number(order.invoiceAmount || order.billedAmount || order.finalInvoiceAmount || order.amount).toLocaleString('en-IN')}` : '—'}
+                      </strong>
+                    </div>
+                  )}
+                  {canViewFullHistoryAndFinancials && order.invoicePdfUrl && (
+                    <button type="button" onClick={() => openDocumentViewer({ url: order.invoicePdfUrl!, title: `Tax Invoice #${order.invoiceNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'INVOICE' })} className="mt-1 text-[10px] font-bold text-emerald-700">View Invoice</button>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="min-w-0">
+              <button type="button" onClick={() => setIsPiExpanded(value => !value)} aria-expanded={isPiExpanded} className="flex w-full items-center justify-between gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-left">
+                <span className="min-w-0 truncate text-[10px] font-bold text-slate-700">PI · {order.piRequired || (order.piStatus && order.piStatus !== 'PI_NOT_REQUIRED') || (order.piRevisions?.length || 0) > 0 ? 'Required' : 'Not Required'}</span>
+                <ChevronRight className={`h-3.5 w-3.5 shrink-0 transition-transform ${isPiExpanded ? 'rotate-90' : ''}`} />
+              </button>
+              {isPiExpanded && (
+                <div className="mt-1 rounded-lg border border-slate-200 bg-white p-2 text-[10px]">
+                  {(() => {
+                    const approvedPi = order.currentApprovedPi || order.piRevisions?.find(revision => revision.isCurrentApproved);
+                    if (approvedPi?.piFileUrl) {
+                      return <button type="button" onClick={() => openDocumentViewer({ url: approvedPi.piFileUrl, title: `Approved Proforma Invoice Rev #${approvedPi.revisionNumber}`, orderId: order.id, customerName: order.customerShopName || order.customerName, documentType: 'PI' })} className="font-bold text-blue-700">View Approved PI</button>;
+                    }
+                    return <span className="text-slate-500">{order.piRevisions?.length ? 'No approved PI file available.' : 'No PI revision available.'}</span>;
+                  })()}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5">
+            <div className="flex items-center gap-1 text-[10px] font-black uppercase tracking-wide text-amber-700">
+              <ClipboardCheck className="h-3.5 w-3.5" /> Pipeline Status
+              <span className={`ml-auto truncate text-[11px] ${isCancelled ? 'text-rose-700' : 'text-slate-900'}`}>{isCancelled ? 'CANCELLED' : getOrderStatusPresentation(order).label}</span>
+            </div>
+            <div className="mt-1 grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">
+              <span className="text-slate-500">Acceptance</span><strong className="truncate text-right text-emerald-700">{isCancelled ? 'Cancelled' : order.factoryAcceptanceStatus || 'Pending'}</strong>
+              <span className="text-slate-500">Material</span><strong className="truncate text-right text-amber-700">{isCancelled ? 'Cancelled' : order.materialStatus || 'Pending'}</strong>
+              <span className="text-slate-500">Stock JV</span><strong className="truncate text-right text-indigo-700">{isCancelled ? 'Cancelled' : order.stockJournalStatus || 'Pending'}</strong>
+            </div>
+          </div>
+        </section>
+
         {/* PIPELINE MILESTONE STEPPER */}
-        <div className="bg-white border border-slate-200 p-5 rounded-2xl space-y-3 shadow-xs">
+        <div className="bg-white border border-slate-200 p-2.5 sm:p-5 rounded-2xl space-y-2 sm:space-y-3 shadow-xs">
           <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">
             Pipeline Progression Stages
           </h3>
@@ -1373,14 +1447,14 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
         )}
 
         {/* COMPLETE INTERACTIVE TIMELINE & TIMESTAMP AUDIT TRAIL */}
-        <div className="bg-white border border-slate-200 p-5 sm:p-6 rounded-2xl space-y-6 shadow-xs">
+        <div className="bg-white border border-slate-200 p-2.5 sm:p-6 rounded-2xl space-y-3 sm:space-y-6 shadow-xs">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-4">
             <div>
-              <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+              <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-2">
                 <Clock className="w-5 h-5 text-amber-600" />
                 <span>Audited Timestamp History & Stage Movements</span>
               </h3>
-              <p className="text-xs text-slate-600 mt-0.5">
+              <p className="line-clamp-2 text-[10px] sm:text-xs text-slate-600 mt-0.5">
                 Every division transfer, acceptance, hold, and approval recorded with permanent date & time stamp.
               </p>
             </div>
@@ -1502,7 +1576,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
             }
 
             return (
-              <div className="relative pl-6 sm:pl-8 space-y-6 before:content-[''] before:absolute before:left-2.5 sm:before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+              <div className="relative pl-6 sm:pl-8 space-y-2 sm:space-y-6 before:content-[''] before:absolute before:left-2.5 sm:before:left-3 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                 {displayAuditTrail.map((item, idx) => {
                   const isHoldEvent = item.stage === 'ORDER_ON_HOLD';
                   const isResumeEvent = item.stage === 'ORDER_RESUMED';
@@ -1523,11 +1597,11 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                       {/* Circle Node */}
                       <div className={`absolute -left-[27px] sm:-left-[31px] top-1 w-4 h-4 rounded-full border-2 ${dotColor} shadow-xs`} />
 
-                      <div className="bg-slate-50 hover:bg-slate-100/80 p-3.5 sm:p-4 rounded-xl border border-slate-200 transition-all space-y-2">
+                      <div className="bg-slate-50 hover:bg-slate-100/80 p-2 sm:p-4 rounded-xl border border-slate-200 transition-all space-y-1.5 sm:space-y-2">
                         
                         {/* Member Photo + Name + Designation Header at Top of Card */}
                         <div className="flex items-center gap-3 pb-2 border-b border-slate-200/80">
-                          <div className="w-9 h-9 rounded-full overflow-hidden bg-amber-100 border border-amber-300 shrink-0 flex items-center justify-center font-extrabold text-amber-900 text-xs shadow-2xs">
+                          <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full overflow-hidden bg-amber-100 border border-amber-300 shrink-0 flex items-center justify-center font-extrabold text-amber-900 text-[10px] sm:text-xs shadow-2xs">
                             {item.actorPhotoUrl ? (
                               <img
                                 src={item.actorPhotoUrl}
@@ -1547,7 +1621,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                           </div>
 
                           <div className="flex flex-col min-w-0">
-                            <span className="font-extrabold text-sm text-slate-900 leading-tight break-words whitespace-normal">
+                            <span className="font-extrabold text-xs sm:text-sm text-slate-900 leading-tight break-words whitespace-normal">
                               {item.actorName || 'Name not recorded (legacy)'}
                             </span>
                             <span className="text-[11px] font-semibold text-slate-500 leading-tight">
@@ -1558,7 +1632,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
 
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pt-0.5">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className="font-bold text-sm text-slate-900 break-words">
+                            <h4 className="font-bold text-xs sm:text-sm text-slate-900 break-words">
                               {item.title}
                             </h4>
                             <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-slate-200 text-slate-700 shrink-0">
@@ -1571,7 +1645,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                           </div>
                         </div>
 
-                        <p className="text-xs text-slate-700 leading-relaxed break-words whitespace-pre-wrap">
+                        <p className="text-[10px] sm:text-xs text-slate-700 leading-snug sm:leading-relaxed break-words whitespace-pre-wrap">
                           {canViewFullHistoryAndFinancials
                             ? item.description
                             : item.description
@@ -1581,7 +1655,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
                                 .replace(/₹\s*[\d,]+/gi, '')}
                         </p>
 
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-200/80 flex-wrap gap-1">
+                        <div className="flex items-center justify-between text-[9px] sm:text-[11px] text-slate-500 pt-1 border-t border-slate-200/80 flex-wrap gap-1">
                           <span>Action Operator: <strong className="text-slate-800">{item.actorName}</strong></span>
                           <span className="font-mono text-[10px]">Stage: {item.stage}</span>
                         </div>
