@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, ClipboardList, Pencil, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ClipboardList, Copy, Pencil, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
 import { MountingPcbMovementType, MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../../utils/mountingPcbUtils';
 
 type MovementLine = { id?: string; type: MountingPcbMovementType; bareItemId: string; finishedItemId: string; smdItemId: string; quantity: string };
@@ -74,6 +74,10 @@ export const MountingPcbTab: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabId>('OVERVIEW');
   const [bareName, setBareName] = useState('');
   const [smdName, setSmdName] = useState('');
+  const [editingSmdMapping, setEditingSmdMapping] = useState<{ bareItemId: string; finishItemId: string; oldSmdItemId: string; smdItemId: string; quantity: string } | null>(null);
+  const [copyingMaster, setCopyingMaster] = useState<MountingPcbStockItem | null>(null);
+  const [copyBareName, setCopyBareName] = useState('');
+  const [copyVariantNames, setCopyVariantNames] = useState<Record<string, string>>({});
   const [variantName, setVariantName] = useState('');
   const [expandedBareId, setExpandedBareId] = useState('');
   const [direction, setDirection] = useState<'OUTWARD' | 'INWARD'>('OUTWARD');
@@ -284,6 +288,33 @@ export const MountingPcbTab: React.FC = () => {
     const body = { name: draft.name };
     void submit(url, body, 'Master record updated.', () => setEditingMaster(null), 'PUT');
   };
+  const saveSmdMappingEdit = (event: React.FormEvent, item: MountingPcbStockItem, finish: MountingPcbStockItem['finishedItems'][number], oldSmdItemId: string) => {
+    event.preventDefault();
+    if (!editingSmdMapping || editingSmdMapping.bareItemId !== item.id || editingSmdMapping.finishItemId !== finish.id || editingSmdMapping.oldSmdItemId !== oldSmdItemId) return;
+    const draft = editingSmdMapping;
+    const mappings = (finish.smdMappings || []).map(mapping => mapping.smdItemId === oldSmdItemId
+      ? { smdItemId: draft.smdItemId, quantity: Number(draft.quantity) }
+      : mapping);
+    void submit('/api/accounting/mounting-pcb/items/' + encodeURIComponent(item.id) + '/finished-items/' + encodeURIComponent(finish.id) + '/smd-mappings', { mappings }, 'SMD mapping updated.', () => setEditingSmdMapping(null), 'PUT');
+  };
+
+  const beginCopyMaster = (item: MountingPcbStockItem) => {
+    const newBareName = item.name + ' Copy';
+    setCopyingMaster(item);
+    setCopyBareName(newBareName);
+    setCopyVariantNames(Object.fromEntries((item.finishedItems || []).map(finish => [finish.id, finish.name.includes(item.name) ? finish.name.replace(item.name, newBareName) : finish.name])));
+  };
+
+  const saveCopyMaster = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!copyingMaster) return;
+    const variants = (copyingMaster.finishedItems || []).map(finish => ({ sourceFinishId: finish.id, name: String(copyVariantNames[finish.id] || '').trim() }));
+    if (!copyBareName.trim() || variants.some(variant => !variant.name)) { setError('Enter a new Bare PCB name and a name for every copied Finish PCB variant.'); return; }
+    void submit('/api/accounting/mounting-pcb/items/' + encodeURIComponent(copyingMaster.id) + '/duplicate', { name: copyBareName.trim(), variants }, 'Bare PCB model copied with Finish variants and SMD mappings.', () => {
+      setCopyingMaster(null); setCopyBareName(''); setCopyVariantNames({});
+    });
+  };
+
   const deleteMaster = async (draft: MasterDraft) => {
     const label = draft.kind === 'bare' ? 'Bare PCB' : 'Finish variant';
     if (!window.confirm('Delete this ' + label + '?')) return;
@@ -394,7 +425,7 @@ export const MountingPcbTab: React.FC = () => {
             return <article key={item.id} className="border-b border-slate-200 last:border-b-0">
               <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 px-3 py-3">
                 <button type="button" onClick={() => setExpandedBareId(expanded ? '' : item.id)} className="text-left font-black text-black">{expanded ? '▾' : '▸'} {item.name}<span className="ml-2 text-xs font-semibold text-black">{(item.finishedItems || []).length} variant(s)</span></button>
-                <div className="flex gap-3"><button type="button" onClick={() => setEditingMaster({ kind: 'bare', id: item.id, name: item.name })} className="text-xs font-bold text-indigo-700"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button><button type="button" disabled={saving} onClick={() => void deleteMaster({ kind: 'bare', id: item.id, name: item.name })} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></div>
+                <div className="flex flex-wrap gap-3"><button type="button" onClick={() => beginCopyMaster(item)} className="text-xs font-bold text-emerald-700"><Copy className="mr-1 inline h-3.5 w-3.5" />Copy model</button><button type="button" onClick={() => setEditingMaster({ kind: 'bare', id: item.id, name: item.name })} className="text-xs font-bold text-indigo-700"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button><button type="button" disabled={saving} onClick={() => void deleteMaster({ kind: 'bare', id: item.id, name: item.name })} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></div>
               </div>
               {expanded && <div className="space-y-3 p-3">
                 <form onSubmit={event => createVariant(event, item.id)} className="grid gap-2 sm:grid-cols-[1fr_auto]">
@@ -405,7 +436,20 @@ export const MountingPcbTab: React.FC = () => {
                   <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                     {item.finishedItems.map(finish => <li key={finish.id} className="space-y-2 px-3 py-3 text-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-bold">{finish.name}</span><span className="flex gap-3"><button type="button" onClick={() => setEditingMaster({ kind: 'variant', id: finish.id, parentId: item.id, name: finish.name })} className="text-xs font-bold text-indigo-700"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button><button type="button" disabled={saving} onClick={() => void deleteMaster({ kind: 'variant', id: finish.id, parentId: item.id, name: finish.name })} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></span></div>
-                      <p className="text-xs text-black">Mapped SMD: {(finish.smdMappings || []).length ? (finish.smdMappings || []).map(mapping => (data.smdItems.find(smd => smd.id === mapping.smdItemId)?.name || 'Unknown SMD') + ' × ' + mapping.quantity).join(', ') : 'None'}</p>
+                      <div className="space-y-1 rounded-lg bg-slate-50 p-2"><p className="text-xs font-bold text-black">SMD mapping</p>{(finish.smdMappings || []).length ? (finish.smdMappings || []).map(mapping => {
+                        const isEditing = editingSmdMapping?.bareItemId === item.id && editingSmdMapping.finishItemId === finish.id && editingSmdMapping.oldSmdItemId === mapping.smdItemId;
+                        return <div key={mapping.smdItemId} className="flex flex-wrap items-center gap-2 text-xs">
+                          {isEditing ? <form onSubmit={event => saveSmdMappingEdit(event, item, finish, mapping.smdItemId)} className="flex w-full flex-wrap items-center gap-2">
+                            <select required value={editingSmdMapping.smdItemId} onChange={event => setEditingSmdMapping(current => current ? { ...current, smdItemId: event.target.value } : current)} className="min-w-[180px] flex-1 rounded border bg-white px-2 py-1">{data.smdItems.filter(smd => smd.id === mapping.smdItemId || !(finish.smdMappings || []).some(other => other.smdItemId === smd.id)).map(smd => <option key={smd.id} value={smd.id}>{smd.name}</option>)}</select>
+                            <input required type="number" min="1" step="1" value={editingSmdMapping.quantity} onChange={event => setEditingSmdMapping(current => current ? { ...current, quantity: event.target.value } : current)} className="w-24 rounded border bg-white px-2 py-1" aria-label="SMD quantity per Finish PCB" />
+                            <button disabled={saving} className="rounded bg-indigo-700 px-2 py-1 font-bold text-white disabled:opacity-50">Save</button>
+                            <button type="button" onClick={() => setEditingSmdMapping(null)} className="rounded border px-2 py-1 font-bold">Cancel</button>
+                          </form> : <>
+                            <span className="font-semibold">{data.smdItems.find(smd => smd.id === mapping.smdItemId)?.name || 'Unknown SMD'} × {mapping.quantity} / PCB</span>
+                            <button type="button" onClick={() => setEditingSmdMapping({ bareItemId: item.id, finishItemId: finish.id, oldSmdItemId: mapping.smdItemId, smdItemId: mapping.smdItemId, quantity: String(mapping.quantity) })} className="font-bold text-indigo-700"><Pencil className="mr-1 inline h-3 w-3" />Edit</button>
+                          </>}
+                        </div>;
+                      }) : <p className="text-xs text-slate-600">No SMD mapped.</p>}</div>
                       <form onSubmit={event => { event.preventDefault(); const form = event.currentTarget; const values = new FormData(form); const smdItemId = String(values.get('smdItemId') || ''); const quantity = Number(values.get('quantity')); const mappings = [...(finish.smdMappings || []).filter(row => row.smdItemId !== smdItemId), { smdItemId, quantity }]; void submit('/api/accounting/mounting-pcb/items/' + encodeURIComponent(item.id) + '/finished-items/' + encodeURIComponent(finish.id) + '/smd-mappings', { mappings }, 'SMD mapping saved for ' + finish.name + '.', () => form.reset(), 'PUT'); }} className="grid gap-2 sm:grid-cols-[1fr_120px_auto]">
                         <select name="smdItemId" required className={fieldClass}><option value="">Select SMD model</option>{data.smdItems.map(smd => <option key={smd.id} value={smd.id}>{smd.name}</option>)}</select>
                         <input name="quantity" type="number" min="1" step="1" required placeholder="Qty / PCB" className={fieldClass} />
@@ -417,6 +461,14 @@ export const MountingPcbTab: React.FC = () => {
             </article>;
           })}
         </div>}
+      {copyingMaster && <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-3" role="dialog" aria-modal="true" aria-labelledby="copy-bare-title">
+        <form onSubmit={saveCopyMaster} className="max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+          <div className="flex items-start justify-between gap-3"><div><h3 id="copy-bare-title" className="text-lg font-black">Copy Bare PCB model</h3><p className="text-sm text-slate-600">The copy includes all Finish PCB variants and their SMD model quantities. Edit the copied names before saving.</p></div><button type="button" onClick={() => setCopyingMaster(null)} className="rounded border p-2" aria-label="Close copy dialog"><X className="h-4 w-4" /></button></div>
+          <label className="block text-sm font-bold">New Bare PCB name<input required value={copyBareName} onChange={event => { const next = event.target.value; const previous = copyBareName; setCopyBareName(next); setCopyVariantNames(current => Object.fromEntries(Object.entries(current).map(([id, name]) => [id, previous && name.includes(previous) ? name.replace(previous, next) : name]))); }} className={fieldClass + ' mt-1'} /></label>
+          <div className="space-y-2">{(copyingMaster.finishedItems || []).map(finish => <label key={finish.id} className="block text-xs font-bold">New Finish PCB variant name<input required value={copyVariantNames[finish.id] || ''} onChange={event => setCopyVariantNames(current => ({ ...current, [finish.id]: event.target.value }))} className={fieldClass + ' mt-1'} /><span className="mt-1 block font-normal text-slate-500">Copied SMD mapping: {(finish.smdMappings || []).map(row => (data.smdItems.find(smd => smd.id === row.smdItemId)?.name || 'SMD') + ' × ' + row.quantity).join(', ') || 'None'}</span></label>)}</div>
+          <div className="flex justify-end gap-2"><button type="button" onClick={() => setCopyingMaster(null)} className="rounded-lg border px-4 py-2 text-sm font-bold">Cancel</button><button disabled={saving} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Copying…' : 'Copy model and mappings'}</button></div>
+        </form>
+      </div>}
       <div className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
         <h4 className="font-black text-black">SMD models</h4>
         <form onSubmit={createSmd} className="grid gap-2 sm:grid-cols-[1fr_auto]">
