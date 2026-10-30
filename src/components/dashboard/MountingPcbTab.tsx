@@ -4,8 +4,11 @@ import { MountingPcbMovementType, MountingPcbParty, MountingPcbSmdItem, Mounting
 
 type MovementLine = { id?: string; type: MountingPcbMovementType; bareItemId: string; finishedItemId: string; smdItemId: string; quantity: string };
 type PartyReturnLine = { id: string; returnType?: 'BARE_RETURN' | 'FINISHED_RETURN' | 'SMD_RETURN'; bareItemId: string; finishedItemId?: string; smdItemId?: string; submittedQuantity: number; acceptedQuantity?: number };
-type PartyReturnSubmission = { id: string; voucherNo: string; partyId: string; date: string; notes?: string; status: string; createdAt: string; lines: PartyReturnLine[]; accountingNotes?: string };
-type PcbJobWorkData = { items: MountingPcbStockItem[]; smdItems: MountingPcbSmdItem[]; parties: MountingPcbParty[]; transactions: MountingPcbTransaction[]; returnSubmissions: PartyReturnSubmission[] };
+type PartyReturnSubmission = { id: string; voucherNo: string; partyId: string; date: string; notes?: string; amount?: number; verifiedAmount?: number; voucherPhotoUrl?: string; voucherPhotoName?: string; status: string; createdAt: string; lines: PartyReturnLine[]; accountingNotes?: string };
+type MountingPayable = { id: string; partyId: string; partyName: string; voucherNo: string; amount: number; paidAmount: number; pendingAmount: number; status: string };
+type MountingPayment = { id: string; payableId: string; paymentVoucherNo: string; date: string; amount: number; sourceVoucherNo: string };
+type MountingJournal = { id: string; recordType: 'PCB_MOUNTING_USAGE'; status: 'PENDING' | 'POSTED'; sourceVoucherNo: string; acceptedVoucherNo?: string; partyName: string; date: string; lines: { type: string; bareItemId?: string; finishedItemId?: string; smdItemId?: string; quantity: number }[]; createdAt: string; postedAt?: string };
+type PcbJobWorkData = { items: MountingPcbStockItem[]; smdItems: MountingPcbSmdItem[]; parties: MountingPcbParty[]; transactions: MountingPcbTransaction[]; returnSubmissions: PartyReturnSubmission[]; mountingPcbPayables: MountingPayable[]; mountingPcbPayments: MountingPayment[]; mountingPcbStockJournals: MountingJournal[] };
 type VoucherDraft = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MovementLine[] };
 type VoucherGroup = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MountingPcbTransaction[] };
 type TabId = 'OVERVIEW' | 'OUTWARD' | 'INWARD' | 'BARE';
@@ -92,6 +95,11 @@ export const MountingPcbTab: React.FC = () => {
   const [reviewSubmission, setReviewSubmission] = useState<PartyReturnSubmission | null>(null);
   const [reviewLines, setReviewLines] = useState<Record<string, string>>({});
   const [reviewNotes, setReviewNotes] = useState('');
+  const [verifiedAmount, setVerifiedAmount] = useState('');
+  const [voucherAmount, setVoucherAmount] = useState('');
+  const [voucherPhotoUrl, setVoucherPhotoUrl] = useState('');
+  const [voucherPhotoName, setVoucherPhotoName] = useState('');
+  const [paymentDraft, setPaymentDraft] = useState<{ payableId: string; amount: string; voucherNo: string; date: string; reference: string } | null>(null);
 
   const loadData = useCallback(async () => {
     setError('');
@@ -102,7 +110,10 @@ export const MountingPcbTab: React.FC = () => {
         smdItems: Array.isArray(result.smdItems) ? result.smdItems : [],
         parties: Array.isArray(result.parties) ? result.parties : [],
         transactions: Array.isArray(result.transactions) ? result.transactions : [],
-        returnSubmissions: Array.isArray(result.returnSubmissions) ? result.returnSubmissions : []
+        returnSubmissions: Array.isArray(result.returnSubmissions) ? result.returnSubmissions : [],
+        mountingPcbPayables: Array.isArray(result.mountingPcbPayables) ? result.mountingPcbPayables : [],
+        mountingPcbPayments: Array.isArray(result.mountingPcbPayments) ? result.mountingPcbPayments : [],
+        mountingPcbStockJournals: Array.isArray(result.mountingPcbStockJournals) ? result.mountingPcbStockJournals : []
       });
     } catch (err: any) {
       setError(err?.message || 'Could not load PCB job-work records.');
@@ -155,21 +166,32 @@ export const MountingPcbTab: React.FC = () => {
     finally { setSaving(false); }
   };
 
+  const savePayment = async (event: React.FormEvent) => {
+    event.preventDefault(); if (!paymentDraft) return;
+    await submit('/api/accounting/mounting-pcb/payments', { ...paymentDraft, paymentVoucherNo: paymentDraft.voucherNo }, 'Job-work payment recorded.', () => setPaymentDraft(null));
+  };
+
+  const postMountingJournal = async (journal: MountingJournal) => {
+    await submit(`/api/accounting/mounting-pcb/stock-journals/${encodeURIComponent(journal.id)}/post`, {}, 'PCB mounting stock journal posted.', () => undefined);
+  };
+
   const beginReview = (submission: PartyReturnSubmission) => {
     setReviewSubmission(submission);
     setReviewNotes('');
+    setVerifiedAmount(String(submission.amount || ''));
     setReviewLines(Object.fromEntries(submission.lines.map(line => [line.id, String(line.submittedQuantity)])));
   };
   const reviewPartyReturn = async (action: 'ACCEPT' | 'NEEDS_CORRECTION') => {
     if (!reviewSubmission) return;
     const entered = reviewSubmission.lines.map(line => ({ id: line.id, acceptedQuantity: Number(reviewLines[line.id]) }));
+    if (action === 'ACCEPT' && (!Number.isFinite(Number(verifiedAmount)) || Number(verifiedAmount) <= 0)) { setError('Enter the Accounting-verified total voucher amount.'); return; }
     if (action === 'ACCEPT' && reviewSubmission.lines.some(line => String(reviewLines[line.id] ?? '').trim() === '' || !Number.isSafeInteger(Number(reviewLines[line.id])) || Number(reviewLines[line.id]) < 0)) { setError('Enter a non-negative whole-number received quantity for every PCB line. Use zero if none was received.'); return; }
     if (action === 'NEEDS_CORRECTION' && !reviewNotes.trim()) { setError('Add a note explaining what the party needs to correct.'); return; }
     if (action === 'ACCEPT' && reviewSubmission.lines.some(line => Number(reviewLines[line.id]) !== line.submittedQuantity) && !reviewNotes.trim()) { setError('Add an Accounting note when received quantity differs from submitted quantity.'); return; }
     setSaving(true); setError(''); setSuccess('');
     try {
       await requestJson(`/api/accounting/mounting-pcb/party-return-submissions/${encodeURIComponent(reviewSubmission.id)}/review`, {
-        method: 'POST', body: JSON.stringify({ action, accountingNotes: reviewNotes, lines: entered })
+        method: 'POST', body: JSON.stringify({ action, accountingNotes: reviewNotes, amount: Number(verifiedAmount), lines: entered })
       });
       setReviewSubmission(null);
       await loadData();
@@ -204,6 +226,7 @@ export const MountingPcbTab: React.FC = () => {
   const saveVoucher = (event: React.FormEvent) => {
     event.preventDefault();
     if (!voucherPartyId) { setError('Select a job-work party.'); return; }
+    if (direction === 'INWARD' && (!Number.isFinite(Number(voucherAmount)) || Number(voucherAmount) <= 0)) { setError('Enter the total Inward voucher amount.'); return; }
     if (!lines.length || lines.some(line => !Number.isSafeInteger(Number(line.quantity)) || Number(line.quantity) <= 0)) {
       setError('Enter a positive whole-number quantity for every line.'); return;
     }
@@ -217,6 +240,7 @@ export const MountingPcbTab: React.FC = () => {
     }
     void submit('/api/accounting/mounting-pcb/transactions', {
       direction, partyId: voucherPartyId, date: voucherDate, notes: voucherNotes,
+      ...(direction === 'INWARD' ? { amount: Number(voucherAmount), voucherPhotoUrl: voucherPhotoUrl || undefined, voucherPhotoName: voucherPhotoName || undefined } : {}),
       lines: lines.map(line => ({
         type: direction === 'OUTWARD' ? line.type : line.type,
         bareItemId: line.bareItemId || finishLookup.get(line.finishedItemId)?.bareItemId,
@@ -359,7 +383,7 @@ export const MountingPcbTab: React.FC = () => {
         <label className="text-xs font-bold text-black">Voucher date<input required type="date" value={voucherDate} onChange={e => setVoucherDate(e.target.value)} className={fieldClass + ' mt-1'} /></label>
         <label className="text-xs font-bold text-black">Reference / notes<input value={voucherNotes} onChange={e => setVoucherNotes(e.target.value)} className={fieldClass + ' mt-1'} placeholder="Optional challan reference" /></label>
       </div>
-      <div className="space-y-3">{lines.map((line, index) => (
+      <div className="space-y-3">{entryDirection === 'INWARD' && <div className="grid gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 sm:grid-cols-2"><label className="text-xs font-bold text-black">Total voucher amount (₹)<input required type="number" min="0.01" step="0.01" inputMode="decimal" value={voucherAmount} onChange={e => setVoucherAmount(e.target.value)} className={fieldClass + ' mt-1'} /></label><label className="text-xs font-bold text-black">Voucher photo (optional)<input type="file" accept="image/*" onChange={async e => { const file = e.target.files?.[0]; if (!file) return; setVoucherPhotoName(file.name); const reader = new FileReader(); reader.onload = async () => { try { const response = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl: reader.result, name: `pcb_inward_${Date.now()}_${file.name}` }) }); const result = await response.json().catch(() => ({})); if (!response.ok || !result.url) throw new Error(result.error || 'Upload failed.'); setVoucherPhotoUrl(result.url); } catch (error: any) { setError(error?.message || 'Could not upload voucher photo.'); } }; reader.readAsDataURL(file); }} className={fieldClass + ' mt-1'} />{voucherPhotoName && <span className="mt-1 block text-xs text-emerald-800">Attached: {voucherPhotoName}</span>}</label></div>}{lines.map((line, index) => (
         <div key={index} className="grid items-end gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-[1fr_1fr_140px_auto]">
           {entryDirection === 'OUTWARD' ? <>
             <label className="text-xs font-bold text-black">Issued item<select value={line.type} onChange={e => setLineValue(index, { type: e.target.value as MountingPcbMovementType, bareItemId: '', smdItemId: '' })} className={fieldClass + ' mt-1'}><option value="BARE_ISSUE">Bare PCB</option><option value="SMD_ISSUE">SMD</option></select></label>
@@ -532,6 +556,8 @@ export const MountingPcbTab: React.FC = () => {
       {reviewSubmission && <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setReviewSubmission(null); }}>
         <section role="dialog" aria-modal="true" aria-labelledby="party-return-review-title" className="my-auto max-h-[95vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-xl bg-white p-4 shadow-2xl sm:p-6">
           <div className="flex items-start justify-between gap-3"><div><h3 id="party-return-review-title" className="text-lg font-black">Verify party return {reviewSubmission.voucherNo}</h3><p className="text-sm text-slate-600">{partyLookup.get(reviewSubmission.partyId) || 'Party'} · {reviewSubmission.date}</p>{reviewSubmission.notes && <p className="mt-1 text-xs text-slate-500">Party reference: {reviewSubmission.notes}</p>}</div><button type="button" onClick={() => setReviewSubmission(null)} className="rounded border px-3 py-1 text-sm font-bold">Close</button></div>
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3"><p className="text-sm font-bold">Party voucher amount: ₹{Number(reviewSubmission.amount || 0).toLocaleString('en-IN')}</p>{reviewSubmission.voucherPhotoUrl && <a href={reviewSubmission.voucherPhotoUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm font-bold text-blue-700 underline">View manual voucher photo{reviewSubmission.voucherPhotoName ? ` · ${reviewSubmission.voucherPhotoName}` : ''}</a>}</div>
+          <label className="block text-sm font-bold">Accounting-verified total amount (₹)<input required type="number" min="0.01" step="0.01" value={verifiedAmount} onChange={e => setVerifiedAmount(e.target.value)} className={fieldClass + ' mt-1'} /></label>
           <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">PCB type / model</th><th className="py-2 pr-3">Party submitted</th><th className="py-2">Actually received</th></tr></thead><tbody>{reviewSubmission.lines.map(line => { const isBareReturn = line.returnType === 'BARE_RETURN'; const isSmdReturn = line.returnType === 'SMD_RETURN'; const label = isSmdReturn ? data.smdItems.find(item => item.id === line.smdItemId)?.name || line.smdItemId || 'SMD' : isBareReturn ? itemLookup.get(line.bareItemId) || line.bareItemId : finishLookup.get(line.finishedItemId || '')?.name || line.finishedItemId || 'Finish PCB'; return <tr key={line.id} className="border-b"><td className="py-3 pr-3"><span className="font-semibold">{label}</span><span className="block text-xs text-slate-500">{isBareReturn ? 'Bare PCB' : isSmdReturn ? 'SMD model' : `Finish PCB · ${itemLookup.get(line.bareItemId) || line.bareItemId}`}</span></td><td className="py-3 pr-3 font-bold">{line.submittedQuantity} pcs</td><td className="py-3"><input aria-label={`Actual received quantity for ${label}`} type="number" min="0" step="1" inputMode="numeric" value={reviewLines[line.id] ?? ''} onChange={event => setReviewLines(current => ({ ...current, [line.id]: event.target.value }))} className="w-32 rounded-lg border px-3 py-2" /></td></tr>; })}</tbody></table></div>
           <label className="block text-sm font-semibold">Accounting note<textarea maxLength={1000} value={reviewNotes} onChange={event => setReviewNotes(event.target.value)} rows={3} className="mt-1 w-full rounded-lg border px-3 py-2" placeholder="Required if quantity differs or if returning for correction" /></label>
           <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={saving} onClick={() => void reviewPartyReturn('NEEDS_CORRECTION')} className="rounded-lg border border-amber-300 px-4 py-2 text-sm font-bold text-amber-900 disabled:opacity-50">Send back for correction</button><button type="button" disabled={saving} onClick={() => void reviewPartyReturn('ACCEPT')} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Accept actual quantity'}</button></div>
@@ -566,6 +592,8 @@ export const MountingPcbTab: React.FC = () => {
           <div className={cardClass}><div className="text-xs font-bold uppercase text-black">Parties with Bare PCB pending</div><div className="mt-1 text-2xl font-black text-black">{partySummaries.length}</div></div>
           <div className={cardClass}><div className="text-xs font-bold uppercase text-black">Parties with SMD pending</div><div className="mt-1 text-2xl font-black text-black">{smdPartiesWithPending}</div></div>
         </div>
+        <section className="rounded-xl border border-violet-200 bg-violet-50 p-4 shadow-sm"><div className="flex items-center justify-between gap-2"><h3 className="font-black text-violet-950">PCB Mounting Usage — Pending Journal</h3><span className="rounded-full bg-violet-200 px-2 py-1 text-xs font-bold text-violet-950">{data.mountingPcbStockJournals.filter(j => j.status === 'PENDING').length} pending</span></div>{data.mountingPcbStockJournals.filter(j => j.status === 'PENDING').map(journal => <article key={journal.id} className="mt-3 rounded-lg border border-violet-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="text-sm">{journal.sourceVoucherNo}</strong><p className="text-xs text-slate-600">{journal.partyName} · {journal.date}</p></div><button type="button" disabled={saving} onClick={() => void postMountingJournal(journal)} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Post Journal</button></div><div className="mt-2 space-y-1">{journal.lines.map((line, index) => <div key={index} className="flex justify-between gap-2 border-t border-violet-100 py-1 text-xs"><span>{line.type === 'SMD_CONSUMED' ? `SMD used · ${data.smdItems.find(i => i.id === line.smdItemId)?.name || line.smdItemId}` : line.type === 'FINISHED_RETURN' ? `Finish PCB returned · ${data.items.flatMap(i => i.finishedItems || []).find(i => i.id === line.finishedItemId)?.name || line.finishedItemId}` : line.type === 'BARE_RETURN' ? `Bare PCB returned · ${data.items.find(i => i.id === line.bareItemId)?.name || line.bareItemId}` : `SMD returned · ${data.smdItems.find(i => i.id === line.smdItemId)?.name || line.smdItemId}`}</span><strong>{Number(line.quantity).toLocaleString('en-IN')} pcs</strong></div>)}</div></article>)}{data.mountingPcbStockJournals.filter(j => j.status === 'POSTED').length > 0 && <details className="mt-3 rounded-lg border border-violet-200 bg-white p-3"><summary className="cursor-pointer text-sm font-bold text-violet-950">PCB Mounting Journal History ({data.mountingPcbStockJournals.filter(j => j.status === 'POSTED').length})</summary>{data.mountingPcbStockJournals.filter(j => j.status === 'POSTED').map(j => <p key={j.id} className="border-t py-2 text-xs">{j.sourceVoucherNo} · {j.partyName} · {j.date} · Posted {j.postedAt ? new Date(j.postedAt).toLocaleString('en-IN') : ''}</p>)}</details>}</section>
+        <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-black text-emerald-950">Job-work amount tracking</h3><span className="text-xs font-bold">Pending: ₹{data.mountingPcbPayables.reduce((sum, p) => sum + Number(p.pendingAmount || 0), 0).toLocaleString('en-IN')}</span></div>{data.mountingPcbPayables.map(payable => <article key={payable.id} className="mt-3 rounded-lg border border-emerald-200 bg-white p-3"><div className="flex flex-wrap justify-between gap-2 text-sm"><strong>{payable.partyName} · {payable.voucherNo}</strong><span>Total ₹{payable.amount.toLocaleString('en-IN')} · Paid ₹{payable.paidAmount.toLocaleString('en-IN')} · Pending <b>₹{payable.pendingAmount.toLocaleString('en-IN')}</b></span></div>{payable.pendingAmount > 0 && <form onSubmit={savePayment} className="mt-2 grid gap-2 sm:grid-cols-5"><input required type="number" min="0.01" max={payable.pendingAmount} step="0.01" placeholder="Payment ₹" value={paymentDraft?.payableId === payable.id ? paymentDraft.amount : ''} onChange={e => setPaymentDraft({ payableId: payable.id, amount: e.target.value, voucherNo: paymentDraft?.payableId === payable.id ? paymentDraft.voucherNo : '', date: paymentDraft?.payableId === payable.id ? paymentDraft.date : today(), reference: paymentDraft?.payableId === payable.id ? paymentDraft.reference : '' })} className={fieldClass} /><input required placeholder="Payment voucher no." value={paymentDraft?.payableId === payable.id ? paymentDraft.voucherNo : ''} onChange={e => setPaymentDraft({ payableId: payable.id, amount: paymentDraft?.payableId === payable.id ? paymentDraft.amount : '', voucherNo: e.target.value, date: paymentDraft?.payableId === payable.id ? paymentDraft.date : today(), reference: paymentDraft?.payableId === payable.id ? paymentDraft.reference : '' })} className={fieldClass} /><input required type="date" value={paymentDraft?.payableId === payable.id ? paymentDraft.date : today()} onChange={e => setPaymentDraft({ payableId: payable.id, amount: paymentDraft?.payableId === payable.id ? paymentDraft.amount : '', voucherNo: paymentDraft?.payableId === payable.id ? paymentDraft.voucherNo : '', date: e.target.value, reference: paymentDraft?.payableId === payable.id ? paymentDraft.reference : '' })} className={fieldClass} /><input placeholder="Reference" value={paymentDraft?.payableId === payable.id ? paymentDraft.reference : ''} onChange={e => setPaymentDraft({ payableId: payable.id, amount: paymentDraft?.payableId === payable.id ? paymentDraft.amount : '', voucherNo: paymentDraft?.payableId === payable.id ? paymentDraft.voucherNo : '', date: paymentDraft?.payableId === payable.id ? paymentDraft.date : today(), reference: e.target.value })} className={fieldClass} /><button disabled={saving} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Record payment</button></form>}</article>)}</section>
         <section className={cardClass}><h3 className="mb-3 font-black text-black">Bare PCB by party and model</h3>
           {!balances.some(row => row.issued || row.finishedReturned || row.bareReturned) ? <p className="text-sm text-black">No Bare PCB movements are recorded.</p> :
             <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Used in accepted Finish PCB</th><th className="py-2 pr-3">Bare PCB returned</th><th className="py-2 text-right">Balance</th></tr></thead><tbody>{balances.filter(row => row.issued || row.finishedReturned || row.bareReturned).sort((a, b) => (partyLookup.get(a.partyId) || '').localeCompare(partyLookup.get(b.partyId) || '') || (itemLookup.get(a.bareItemId) || '').localeCompare(itemLookup.get(b.bareItemId) || '')).map(row => <tr key={row.partyId + row.bareItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{partyLookup.get(row.partyId) || row.partyId}</td><td className="py-2 pr-3">{itemLookup.get(row.bareItemId) || row.bareItemId}</td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.finishedReturned.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.bareReturned.toLocaleString('en-IN')}</td><td className="py-2 text-right font-black text-amber-800">{row.pending.toLocaleString('en-IN')} pcs</td></tr>)}</tbody></table></div>}
