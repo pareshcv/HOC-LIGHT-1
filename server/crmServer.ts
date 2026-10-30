@@ -9776,6 +9776,48 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, item, finish });
   });
 
+  router.post('/accounting/mounting-pcb/items/:id/duplicate', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    const source = db.mountingPcbItems.find(item => item.id === String(req.params.id));
+    if (!source) return res.status(404).json({ error: 'Source Bare PCB model not found.' });
+    const name = String(req.body?.name || '').trim();
+    if (!name) return res.status(400).json({ error: 'Enter a name for the copied Bare PCB model.' });
+    if (db.mountingPcbItems.some(item => item.name.toLocaleLowerCase() === name.toLocaleLowerCase())) return res.status(409).json({ error: 'A Bare PCB with this name already exists.' });
+    const requestedVariants = Array.isArray(req.body?.variants) ? req.body.variants : [];
+    const sourceVariants = source.finishedItems || [];
+    if (requestedVariants.length !== sourceVariants.length) return res.status(400).json({ error: 'Provide a new name for every Finish PCB variant in the source model.' });
+    const sourceById = new Map(sourceVariants.map(finish => [finish.id, finish]));
+    const seenSource = new Set<string>();
+    const seenNames = new Set<string>();
+    const variants: any[] = [];
+    for (const requested of requestedVariants) {
+      const sourceFinishId = String(requested?.sourceFinishId || '');
+      const newName = String(requested?.name || '').trim();
+      const original = sourceById.get(sourceFinishId);
+      const nameKey = newName.toLocaleLowerCase();
+      if (!original || seenSource.has(sourceFinishId) || !newName || seenNames.has(nameKey)) return res.status(400).json({ error: 'Each source variant needs a unique, non-empty new Finish PCB name.' });
+      const mappings = (original as any).smdMappings || [];
+      variants.push({
+        id: 'mpf-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
+        name: newName,
+        smdMappings: mappings.map((mapping: any) => ({ smdItemId: String(mapping.smdItemId), quantity: Number(mapping.quantity) }))
+      });
+      seenSource.add(sourceFinishId);
+      seenNames.add(nameKey);
+    }
+    const duplicate = {
+      id: 'mpb-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
+      name,
+      finishedItems: variants,
+      copiedFromBareItemId: source.id,
+      createdAt: new Date().toISOString()
+    };
+    db.mountingPcbItems.push(duplicate);
+    saveDatabase(db);
+    return res.status(201).json({ success: true, item: duplicate, copiedFrom: source.id });
+  });
+
   router.post('/accounting/mounting-pcb/items', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
