@@ -67,8 +67,11 @@ button.record-status-inactive:hover { background: #7f1d1d; }
   border-width: 2px !important;
 }
 
-/* Consistent black outlines for card surfaces across dashboard layouts.
-   Chips, status labels, and text inputs are intentionally excluded. */
+:where(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) {
+  --dashboard-card-gap: 4px;
+}
+
+/* Keep card outlines black and consistently 2px wide across dashboards. */
 .dashboard-card-outline,
 :is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) :is(article, section)[class*="rounded-"][class*="border"],
 :is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) div[class*="rounded-"][class*="border"][class*="shadow"],
@@ -77,6 +80,29 @@ button.record-status-inactive:hover { background: #7f1d1d; }
 :is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) [id^="order-card-"] {
   border-color: #000 !important;
   border-width: 2px !important;
+  margin: 0 !important;
+}
+
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard) {
+  --dashboard-card-selector: .dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"];
+}
+
+/* Flex/grid card lists use one 4px gap regardless of their previous gap utility. */
+:where(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard)
+:is(div, ul, ol, main, section, article)[class*="flex"]:has(> :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"]) + :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"])),
+:where(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard)
+:is(div, ul, ol, main, section, article)[class*="grid"]:has(> :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"]) + :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"])) {
+  gap: 4px !important;
+  row-gap: 4px !important;
+  column-gap: 4px !important;
+}
+
+/* Normal-flow card lists override space-y margins to the same 4px separation. */
+:where(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard)
+:is(div, ul, ol, main, section, article):not([class*="flex"]):not([class*="grid"]):has(> :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"]) + :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"]))
+> :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"])
++ :is(.dashboard-card-outline, .accounting-card-neutral, [id^="order-card-"], article[class*="rounded-"][class*="border"], section[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"]) {
+  margin-block-start: 4px !important;
 }
 
 /* HOC LIGHT professional dashboard palette: deep slate foundations, refined amber/copper accents,
