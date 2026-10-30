@@ -206,7 +206,11 @@ export const AdminMemberManagementTab: React.FC = () => {
         memberId: effectiveMemberId,
         mobile: cleanMobile || formData.mobile,
         personName: formData.personName.trim(),
-        address: formData.address.trim()
+        address: formData.address.trim(),
+        canPlaceDirectFactoryOrder: isPcbJobWorkParty ? false : formData.canPlaceDirectFactoryOrder,
+        canPlaceCustomOrder: isPcbJobWorkParty ? false : formData.canPlaceCustomOrder,
+        canViewOrderHistoryTimeline: isPcbJobWorkParty ? false : formData.canViewOrderHistoryTimeline,
+        canEditOrders: isPcbJobWorkParty ? false : formData.canEditOrders
       };
 
       const res = await fetch('/api/members', {
@@ -292,6 +296,7 @@ export const AdminMemberManagementTab: React.FC = () => {
     }
 
     const effectiveMemberId = isMainAdmin ? formData.memberId.trim() : cleanMobile;
+    const isPcbJobWorkParty = formData.role === 'PCB_JOB_WORK_PARTY';
     const isChangingCredentials = Boolean(editNewPassword) || (effectiveMemberId !== editingMember.memberId);
 
     if (isMainAdmin && isChangingCredentials && !editCurrentPassword.trim()) {
@@ -324,10 +329,10 @@ export const AdminMemberManagementTab: React.FC = () => {
           monthlyInquiryTarget: formData.monthlyInquiryTarget,
           monthlyOrderTarget: formData.monthlyOrderTarget,
           monthlyAmountTarget: formData.monthlyAmountTarget,
-          canPlaceDirectFactoryOrder: formData.canPlaceDirectFactoryOrder,
-          canPlaceCustomOrder: formData.canPlaceCustomOrder,
-          canViewOrderHistoryTimeline: formData.canViewOrderHistoryTimeline,
-          canEditOrders: formData.canEditOrders
+          canPlaceDirectFactoryOrder: isPcbJobWorkParty ? false : formData.canPlaceDirectFactoryOrder,
+          canPlaceCustomOrder: isPcbJobWorkParty ? false : formData.canPlaceCustomOrder,
+          canViewOrderHistoryTimeline: isPcbJobWorkParty ? false : formData.canViewOrderHistoryTimeline,
+          canEditOrders: isPcbJobWorkParty ? false : formData.canEditOrders
         })
       });
       const data = await res.json();
