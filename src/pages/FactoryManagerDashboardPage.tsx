@@ -54,6 +54,7 @@ import {
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
+import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
@@ -169,6 +170,16 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [activeSkdStage, setActiveSkdStage] = useState<string>(() => getAppNavigationSnapshotValue('hocFactorySkdStage', 'material_skd', ['material_skd', 'store_issue', 'packing', 'dispatch', 'completed', 'all'] as const));
   useEffect(() => { replaceAppNavigationSnapshot({ hocFactorySkdStage: activeSkdStage }); }, [activeSkdStage]);
   const [runningFloorFilter, setRunningFloorFilter] = useState<'ALL' | 'PRODUCTION_LINE' | 'RAW_MATERIAL'>('ALL');
+  const {
+    scrollRef: productionStageTabsRef,
+    rememberScroll: rememberProductionStageScroll,
+    preserveScrollOnChange: preserveProductionStageScroll
+  } = useHorizontalScrollRetention<HTMLDivElement>('factory-manager-production-substages', activeProdStage);
+  const {
+    scrollRef: skdStageTabsRef,
+    rememberScroll: rememberSkdStageScroll,
+    preserveScrollOnChange: preserveSkdStageScroll
+  } = useHorizontalScrollRetention<HTMLDivElement>('factory-manager-skd-substages', activeSkdStage);
 
   // Routing Modal for New Orders ([PRODUCTION LINE] vs [RAW MATERIAL/SKD LINE])
   const [routingOrder, setRoutingOrder] = useState<OrderRecord | null>(null);
@@ -699,13 +710,17 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 {productionLineOrders.length} in Assembly
               </span>
             </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            <div
+              ref={productionStageTabsRef}
+              onScroll={rememberProductionStageScroll}
+              className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
+            >
               {prodStages.map(s => {
                 const isActive = activeProdStage === s.id;
                 return (
                   <button
                     key={s.id}
-                    onClick={() => setActiveProdStage(s.id)}
+                    onClick={() => preserveProductionStageScroll(() => setActiveProdStage(s.id))}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all border ${
                       isActive 
                         ? 'bg-slate-900 text-amber-400 font-bold border-slate-900 shadow-xs' 
@@ -736,13 +751,17 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                 {skdLineOrders.length} in Store/SKD
               </span>
             </div>
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+            <div
+              ref={skdStageTabsRef}
+              onScroll={rememberSkdStageScroll}
+              className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none"
+            >
               {skdStages.map(s => {
                 const isActive = activeSkdStage === s.id;
                 return (
                   <button
                     key={s.id}
-                    onClick={() => setActiveSkdStage(s.id)}
+                    onClick={() => preserveSkdStageScroll(() => setActiveSkdStage(s.id))}
                     className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all border ${
                       isActive 
                         ? 'bg-slate-900 text-amber-400 font-bold border-slate-900 shadow-xs' 

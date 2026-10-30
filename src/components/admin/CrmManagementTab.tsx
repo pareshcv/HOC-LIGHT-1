@@ -1,5 +1,6 @@
 import { useOrderWindowAutoLoad } from '../../hooks/useOrderWindowAutoLoad';
 import { onAppDataRefresh } from '../../utils/appDataRefresh';
+import { useHorizontalScrollRetention } from '../../hooks/useHorizontalScrollRetention';
 import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
 import { OrderCardItemMatrix } from '../dashboard/OrderCardItemMatrix';
 import React, { useState, useEffect } from 'react';
@@ -486,6 +487,11 @@ export const CrmManagementTab: React.FC = () => {
     } catch {}
     return 'running';
   });
+  const {
+    scrollRef: factoryOrderTabsRef,
+    rememberScroll: rememberFactoryOrderTabScroll,
+    preserveScrollOnChange: preserveFactoryOrderTabScroll
+  } = useHorizontalScrollRetention<HTMLDivElement>('admin-crm-factory-order-tabs', factoryOrderTab);
   useEffect(() => {
     try { sessionStorage.setItem('hoc_crm_factory_order_tab', factoryOrderTab); } catch {}
   }, [factoryOrderTab]);
@@ -1826,10 +1832,14 @@ export const CrmManagementTab: React.FC = () => {
       {subTab === 'orders' && (
         <div className="space-y-3">
           {/* Admin Customer Orders 3 Tabs (Running / Completed / Cancelled) */}
-          <div className="flex items-center gap-1.5 p-1 bg-slate-200/70 rounded-2xl border border-slate-300/80 overflow-x-auto scrollbar-thin">
+          <div
+            ref={factoryOrderTabsRef}
+            onScroll={rememberFactoryOrderTabScroll}
+            className="flex items-center gap-1.5 p-1 bg-slate-200/70 rounded-2xl border border-slate-300/80 overflow-x-auto scrollbar-thin"
+          >
             <button
               type="button"
-              onClick={() => { setFactoryOrderTab('running'); setOrderStatusFilter('ALL'); }}
+              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('running'); setOrderStatusFilter('ALL'); })}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                 factoryOrderTab === 'running'
                   ? 'bg-slate-900 text-amber-400 font-black shadow-sm'
@@ -1846,7 +1856,7 @@ export const CrmManagementTab: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => { setFactoryOrderTab('completed'); setOrderStatusFilter('ALL'); }}
+              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('completed'); setOrderStatusFilter('ALL'); })}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                 factoryOrderTab === 'completed'
                   ? 'bg-slate-900 text-emerald-400 font-black shadow-sm'
@@ -1863,7 +1873,7 @@ export const CrmManagementTab: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => { setFactoryOrderTab('cancelled_rejected'); setOrderStatusFilter('ALL'); }}
+              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('cancelled_rejected'); setOrderStatusFilter('ALL'); })}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                 factoryOrderTab === 'cancelled_rejected'
                   ? 'bg-slate-900 text-rose-400 font-black shadow-sm'
