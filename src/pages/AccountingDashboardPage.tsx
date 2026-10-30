@@ -60,6 +60,7 @@ import {
 import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
+import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
@@ -135,21 +136,38 @@ export interface AccountingDashboardPageProps {
 const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = ({ 
   setCurrentView,
   embeddedInAdmin = false,
-  initialNavTab = 'order_pi'
+  initialNavTab = 'inquiry_pi'
 }) => {
   const { memberUser, logout } = useCustomerAuth();
   const { openDocumentViewer } = useDocumentViewer();
 
-  const [activeNavTab, setActiveNavTabState] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['order_search', 'inquiry_pi', 'order_pi', 'stock_jv', 'mounting_pcb', 'billing', 'pi_revisions', 'jv_history', 'billing_history', 'delivery_dispatch'] as const));
+  const [activeNavTab, setActiveNavTabState] = useState<string>(() => {
+    const savedTab = getAppNavigationSnapshotValue('hocDashboardTab', initialNavTab, ['order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage', 'mounting_pcb'] as const);
+    return savedTab === 'delivery_dispatch' || savedTab === 'delivery_stage' ? 'delivery_without_bill' : savedTab === 'proforma_invoice' ? 'inquiry_pi' : savedTab === 'stock_journal' ? 'stock_jv' : savedTab === 'billing_stage' ? 'billing' : savedTab;
+  });
   const setActiveNavTab = (tab: string) => {
-    setActiveNavTabState(tab);
-    replaceAppNavigationSnapshot({ hocDashboardTab: tab });
+    const normalizedTab = tab === 'delivery_dispatch' ? 'delivery_without_bill' : tab === 'proforma_invoice' || tab === 'stock_journal' || tab === 'billing_stage' || tab === 'delivery_stage' ? ({ proforma_invoice: 'inquiry_pi', stock_journal: 'stock_jv', billing_stage: 'billing', delivery_stage: 'delivery_without_bill' } as Record<string, string>)[tab] : tab;
+    setActiveNavTabState(normalizedTab);
+    replaceAppNavigationSnapshot({ hocDashboardTab: normalizedTab });
   };
+  const { scrollRef: accountingSubtabsScrollRef, rememberScroll: rememberAccountingSubtabsScroll, preserveScrollOnChange: preserveAccountingSubtabScroll } = useHorizontalScrollRetention<HTMLDivElement>('accounting-dashboard-subtabs', activeNavTab);
+  const accountingStageForTab = (tab: string) => {
+    if (['inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'proforma_invoice'].includes(tab)) return 'proforma_invoice';
+    if (['stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'stock_journal'].includes(tab)) return 'stock_journal';
+    if (['billing', 'billing_history', 'billing_stage'].includes(tab)) return 'billing_stage';
+    if (['delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'delivery_stage'].includes(tab)) return 'delivery_stage';
+    return tab;
+  };
+  const defaultAccountingTab = (stage: string) => ({
+    proforma_invoice: 'inquiry_pi', stock_journal: 'stock_jv', billing_stage: 'billing', delivery_stage: 'delivery_without_bill'
+  } as Record<string, string>)[stage] || stage;
+  const selectAccountingStage = (stage: string) => setActiveNavTab(defaultAccountingTab(stage));
+
   useEffect(() => {
     const restoreTab = (event: PopStateEvent) => {
       if (!isAppNavigationState(event.state) || typeof event.state.hocDashboardTab !== 'string') return;
-      const allowed = ['order_search', 'inquiry_pi', 'order_pi', 'stock_jv', 'mounting_pcb', 'billing', 'pi_revisions', 'jv_history', 'billing_history', 'delivery_dispatch'];
-      if (allowed.includes(event.state.hocDashboardTab)) setActiveNavTabState(event.state.hocDashboardTab);
+      const allowed = ['order_search', 'inquiry_pi', 'order_pi', 'inquiry_pi_revisions', 'pi_revisions', 'stock_jv', 'finished_stock_change', 'pcb_mount_pending', 'jv_history', 'finished_stock_history', 'pcb_mount_history', 'mounting_pcb', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'proforma_invoice', 'stock_journal', 'billing_stage', 'delivery_stage'];
+      if (allowed.includes(event.state.hocDashboardTab)) setActiveNavTabState(event.state.hocDashboardTab === 'delivery_dispatch' ? 'delivery_without_bill' : defaultAccountingTab(event.state.hocDashboardTab));
     };
     window.addEventListener('popstate', restoreTab);
     return () => window.removeEventListener('popstate', restoreTab);
@@ -246,7 +264,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [piSubmitting, setPiSubmitting] = useState(false);
   const [piSuccessMessage, setPiSuccessMessage] = useState('');
   const [piErrorMessage, setPiErrorMessage] = useState('');
-  const [piRevisionFilter, setPiRevisionFilter] = useState<'all' | 'orders' | 'inquiries'>('all');
 
   // Tab 3: Stock Journal (JV) State & Verification Modal
   const [selectedOrderForJvPosting, setSelectedOrderForJvPosting] = useState<OrderRecord | null>(null);
@@ -620,40 +637,31 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return () => window.removeEventListener('hoc-navigate-order', handleOrderNavigation);
   }, [orders, orderPiPendingOrders, stockJvPendingOrders, billingPendingOrders, completedBillingOrders, dispatchOrders]);
 
-  // Distribution KPI Cards
+  // Four top-level accounting stages, with detailed work areas in their subtabs.
+  const proformaPendingCount = pendingInquiryPis.length + accountingOrderCounts.orderPiPending;
+  const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING').length;
+  const postedPcbMountCount = pcbMountingJournals.filter(row => row.status === 'POSTED').length;
+
   const distributionCards: DistributionCardItem[] = [
-    { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length, colorClass: 'text-amber-600' },
-    { id: 'order_pi', label: '2. Order PI Pending', count: accountingOrderCounts.orderPiPending, colorClass: 'text-orange-600' },
-    { id: 'stock_jv', label: '3. Stock JV Pending', count: accountingOrderCounts.stockJvPending, colorClass: 'text-cyan-600' },
-    { id: 'billing', label: '4. Billing Pending', count: accountingOrderCounts.billingPending, colorClass: 'text-blue-600' },
-    { id: 'pi_revisions', label: '5. PI Revisions', count: accountingOrderCounts.piRevisions + doneInquiryPis.length, colorClass: 'text-indigo-600' },
-    { id: 'jv_history', label: '6. Stock JV History', count: monthFilteredJvHistory.length, colorClass: 'text-purple-600' },
-    { id: 'billing_history', label: '7. Billing History', count: accountingOrderCounts.billingHistory, colorClass: 'text-emerald-600' },
-    { id: 'delivery_dispatch', label: '8. Dispatch Oversight', count: accountingOrderCounts.dispatch, colorClass: 'text-rose-600' }
+    { id: 'proforma_invoice', label: 'Proforma Invoice', count: proformaPendingCount, colorClass: 'text-amber-600' },
+    { id: 'stock_journal', label: 'Stock Journal', count: stockJournalPendingCount, colorClass: 'text-cyan-600' },
+    { id: 'billing_stage', label: 'Billing', count: accountingOrderCounts.billingPending, colorClass: 'text-blue-600' },
+    { id: 'delivery_stage', label: 'Delivery & Dispatch', count: accountingOrderCounts.dispatch, colorClass: 'text-rose-600' }
   ];
 
-  // Pipeline Stage Tabs
   const stageTabs: PipelineStageTabItem[] = [
-    { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length },
-    { id: 'order_pi', label: '2. Order PI Pending', count: accountingOrderCounts.orderPiPending },
-    { id: 'stock_jv', label: '3. Stock Journal Pending', count: accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING').length },
-    { id: 'billing', label: '4. Billing Pending', count: accountingOrderCounts.billingPending },
-    { id: 'pi_revisions', label: '5. PI Revision History', count: accountingOrderCounts.piRevisions + doneInquiryPis.length },
-    { id: 'jv_history', label: '6. Stock Journal History', count: monthFilteredJvHistory.length + pcbMountingJournals.filter(row => row.status === 'POSTED').length },
-    { id: 'billing_history', label: '7. Billing Detail History', count: accountingOrderCounts.billingHistory },
-    { id: 'delivery_dispatch', label: '8. Delivery & Dispatch', count: accountingOrderCounts.dispatch }
+    { id: 'proforma_invoice', label: 'Proforma Invoice', count: proformaPendingCount },
+    { id: 'stock_journal', label: 'Stock Journal', count: stockJournalPendingCount },
+    { id: 'billing_stage', label: 'Billing', count: accountingOrderCounts.billingPending },
+    { id: 'delivery_stage', label: 'Delivery & Dispatch', count: accountingOrderCounts.dispatch }
   ];
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
-    { id: 'inquiry_pi', label: 'Inquiry PI Pending', icon: FileText, badge: pendingInquiryPis.length || undefined },
-    { id: 'order_pi', label: 'Order PI Pending', icon: Receipt, badge: accountingOrderCounts.orderPiPending || undefined },
-    { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: (accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING').length) || undefined },
-    { id: 'billing', label: 'Billing Pending', icon: DollarSign, badge: accountingOrderCounts.billingPending || undefined },
-    { id: 'pi_revisions', label: 'PI Revision Chains', icon: Layers, badge: accountingOrderCounts.piRevisions || undefined },
-    { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: (monthFilteredJvHistory.length + pcbMountingJournals.filter(row => row.status === 'POSTED').length) || undefined },
-    { id: 'billing_history', label: 'Billing Detail History', icon: Receipt, badge: accountingOrderCounts.billingHistory || undefined },
-    { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: accountingOrderCounts.dispatch || undefined },
+    { id: 'proforma_invoice', label: 'Proforma Invoice', icon: FileText, badge: proformaPendingCount || undefined },
+    { id: 'stock_journal', label: 'Stock Journal', icon: Boxes, badge: stockJournalPendingCount || undefined },
+    { id: 'billing_stage', label: 'Billing', icon: DollarSign, badge: accountingOrderCounts.billingPending || undefined },
+    { id: 'delivery_stage', label: 'Delivery & Dispatch', icon: Truck, badge: accountingOrderCounts.dispatch || undefined },
     { id: 'manage_customers', label: 'Manage Customers', icon: User },
     { id: 'mounting_pcb', label: 'Mounting PCB Records', icon: Layers }
   ];
@@ -1063,8 +1071,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       userEmployeeId={memberUser?.memberId || ''}
       userMobile={memberUser?.mobile || ''}
       navItems={navItems}
-      activeNavTab={activeNavTab}
-      onSelectNavTab={setActiveNavTab}
+      activeNavTab={accountingStageForTab(activeNavTab)}
+      onSelectNavTab={(tab) => tab === 'order_search' || tab === 'manage_customers' || tab === 'mounting_pcb' ? setActiveNavTab(tab) : selectAccountingStage(tab)}
       onSyncData={handleSyncData}
       onLogout={logout}
       syncing={syncing}
@@ -1096,10 +1104,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           <PipelineDistributionCards
             cards={distributionCards}
             compactDesktop
-            onSelectCard={(id) => {
-              if (id === 'completed_billing') setActiveNavTab('billing');
-              else setActiveNavTab(id);
-            }}
+            onSelectCard={(id) => selectAccountingStage(id)}
           />
         </div>
 
@@ -1112,11 +1117,52 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               totalCount={orders.length}
               stages={stageTabs}
               compactDesktop
-              activeStageId={activeNavTab}
-              onSelectStage={(tabId) => setActiveNavTab(tabId)}
+              activeStageId={accountingStageForTab(activeNavTab)}
+              onSelectStage={(tabId) => selectAccountingStage(tabId)}
               onSyncData={handleSyncData}
               syncing={syncing}
             />
+
+            {(() => {
+              const tabsByStage: Record<string, Array<{ id: string; label: string; count?: number }>> = {
+                proforma_invoice: [
+                  { id: 'inquiry_pi', label: 'Inquiry PI Pending', count: pendingInquiryPis.length },
+                  { id: 'order_pi', label: 'Order PI Pending', count: accountingOrderCounts.orderPiPending },
+                  { id: 'inquiry_pi_revisions', label: 'Inquiry PI Revision', count: doneInquiryPis.length },
+                  { id: 'pi_revisions', label: 'Order PI Revision', count: accountingOrderCounts.piRevisions }
+                ],
+                stock_journal: [
+                  { id: 'stock_jv', label: 'Material Issue JV', count: accountingOrderCounts.stockJvPending },
+                  { id: 'finished_stock_change', label: 'Stock Change JV', count: accountingOrderCounts.finishedStockChangePending },
+                  { id: 'pcb_mount_pending', label: 'PCB Mount JV', count: pcbMountingJournals.filter(row => row.status === 'PENDING').length },
+                  { id: 'jv_history', label: 'Material Issue History', count: monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE').length },
+                  { id: 'finished_stock_history', label: 'Stock Change History', count: monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE').length },
+                  { id: 'pcb_mount_history', label: 'PCB Mount History', count: postedPcbMountCount }
+                ],
+                billing_stage: [
+                  { id: 'billing', label: 'Billing Pending', count: accountingOrderCounts.billingPending },
+                  { id: 'billing_history', label: 'Billing History', count: accountingOrderCounts.billingHistory }
+                ],
+                delivery_stage: [
+                  { id: 'delivery_without_bill', label: 'Delivery Without Bill', count: dispatchOrders.filter(order => !order.invoiceNumber).length },
+                  { id: 'delivery_with_bill', label: 'Delivery With Bill', count: dispatchOrders.filter(order => Boolean(order.invoiceNumber)).length }
+                ]
+              };
+              const currentStage = accountingStageForTab(activeNavTab);
+              const subtabs = tabsByStage[currentStage];
+              return subtabs ? (
+                <div ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-x-auto border-b border-slate-100 px-2 py-2 sm:px-5" role="tablist" aria-label={currentStage + ' subtabs'}>
+                  <div className="flex min-w-max gap-2">
+                    {subtabs.map(tab => (
+                      <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
+                        className={`inline-flex min-h-9 items-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-bold transition-colors ${activeNavTab === tab.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                        <span>{tab.label}</span><span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activeNavTab === tab.id ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{tab.count ?? 0}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null;
+            })()}
 
             {/* Clean Inline Search Bar & Month Filter */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -1343,18 +1389,18 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           )}
 
           {/* Tab 3: Stock Journal Pending */}
-          {activeNavTab === 'stock_jv' && (
+          {['stock_jv', 'finished_stock_change', 'pcb_mount_pending'].includes(activeNavTab) && (
             <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Inventory Stock Journal (JV) Consumption Queue</h2>
                 </div>
                 <span className="px-2.5 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold">
-                  {accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING').length} Postings Pending
+                  {activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending : activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending : pcbMountingJournals.filter(row => row.status === 'PENDING').length} Pending
                 </span>
               </div>
 
-              {pcbMountingJournals.some(row => row.status === 'PENDING') && (
+              {activeNavTab === 'pcb_mount_pending' && pcbMountingJournals.some(row => row.status === 'PENDING') && (
                 <section className="rounded-2xl border-2 border-violet-300 bg-violet-50 p-3 sm:p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journals</h3><p className="text-xs text-violet-800">Job-work returns and their automatic Bare PCB/SMD deductions.</p></div><span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-bold text-violet-950">{pcbMountingJournals.filter(row => row.status === 'PENDING').length} Pending</span></div>
                   {pcbMountingJournalMessage && <p role="status" className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-violet-900">{pcbMountingJournalMessage}</p>}
@@ -1366,14 +1412,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   ))}
                 </section>
               )}
-              {accountingOrderCounts.stockJvPending === 0 && accountingOrderCounts.finishedStockChangePending === 0 && !pcbMountingJournals.some(row => row.status === 'PENDING') ? (
+              {activeNavTab === 'stock_jv' && accountingOrderCounts.stockJvPending === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                   All material issuances have been posted to the permanent Stock Journal History.
                 </div>
               ) : (
                 <div className="space-y-3 sm:space-y-4">
-                  {stockJvPendingOrders
+                  {activeNavTab === 'stock_jv' && stockJvPendingOrders
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.customerName))
                     .map((order) => {
                       const rejectedItems = (order.items || []).filter(i => Boolean(i.isRejected || i.status === 'rejected' || i.rejected));
@@ -1424,7 +1470,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
               )}
 
-              {finishedStockChangePendingOrders.length > 0 && (
+              {activeNavTab === 'finished_stock_change' && finishedStockChangePendingOrders.length > 0 && (
                 <section className="space-y-3 border-t-2 border-amber-300 pt-4" aria-label="Finished stock change journal queue">
                   <h3 className="text-sm font-black text-amber-950">Finished Stock Change JVs ({finishedStockChangePendingOrders.length} Pending)</h3>
                   {finishedStockChangePendingOrders.filter(order => matchesSearch(order.masterOrderId) || matchesSearch(order.customerShopName) || matchesSearch(order.customerName)).map(order => {
@@ -1464,6 +1510,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   })}
                 </section>
               )}
+              {activeNavTab === 'finished_stock_change' && accountingOrderCounts.finishedStockChangePending === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No Stock Change JV entries are pending.</div>}
+              {activeNavTab === 'pcb_mount_pending' && !pcbMountingJournals.some(row => row.status === 'PENDING') && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV entries are pending.</div>}
             </div>
           )}
 
@@ -1559,52 +1607,19 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           )}
 
           {/* Tab 5: PI Revision History */}
-          {activeNavTab === 'pi_revisions' && (
+          {(activeNavTab === 'pi_revisions' || activeNavTab === 'inquiry_pi_revisions') && (
             <div className="p-1 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">Proforma Invoice History & Version Chains</h2>
                 </div>
-                {/* Sub-tab filter buttons */}
-                <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setPiRevisionFilter('all')}
-                    className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                      piRevisionFilter === 'all'
-                        ? 'bg-white text-indigo-900 shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    All ({accountingOrderCounts.piRevisions + doneInquiryPis.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPiRevisionFilter('orders')}
-                    className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                      piRevisionFilter === 'orders'
-                        ? 'bg-white text-indigo-900 shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Order PIs ({accountingOrderCounts.piRevisions})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPiRevisionFilter('inquiries')}
-                    className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
-                      piRevisionFilter === 'inquiries'
-                        ? 'bg-white text-indigo-900 shadow-2xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    Inquiry PIs ({doneInquiryPis.length})
-                  </button>
-                </div>
+                <span className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800">
+                  {activeNavTab === 'inquiry_pi_revisions' ? 'Inquiry PI Revision History' : 'Order PI Revision History'}
+                </span>
               </div>
 
               {/* Inquiry PIs Section (shown in 'all' or 'inquiries') */}
-              {(piRevisionFilter === 'all' || piRevisionFilter === 'inquiries') && doneInquiryPis.length > 0 && (
+              {activeNavTab === 'inquiry_pi_revisions' && doneInquiryPis.length > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between pt-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
@@ -1679,7 +1694,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               )}
 
               {/* Order PIs Section (shown in 'all' or 'orders') */}
-              {(piRevisionFilter === 'all' || piRevisionFilter === 'orders') && (
+              {activeNavTab === 'pi_revisions' && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between pt-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
@@ -1765,7 +1780,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           )}
 
           {/* Tab 6: Stock Journal History (The Permanent Ledger) */}
-          {activeNavTab === 'jv_history' && (
+          {['jv_history', 'finished_stock_history', 'pcb_mount_history'].includes(activeNavTab) && (
             <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
                 <div>
@@ -1773,20 +1788,20 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
               </div>
 
-              {pcbMountingJournals.some(row => row.status === 'POSTED') && (
+              {activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => row.status === 'POSTED') && (
                 <section className="rounded-2xl border-2 border-violet-300 bg-violet-50 p-3 sm:p-4 space-y-3">
                   <div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journal History</h3><p className="text-xs text-violet-800">Posted physical returns and automatic stock deductions.</p></div>
                   {pcbMountingJournals.filter(row => row.status === 'POSTED').map(journal => <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · Posted {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div><div className="mt-2 max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1">{(journal.lines || []).map((line: any, index: number) => <div key={index} className="flex justify-between gap-3 border-t border-violet-100 py-1.5 text-xs"><span>{line.type === 'SMD_CONSUMED' ? 'Automatic SMD used' : line.type === 'BARE_USED' ? 'Automatic Bare PCB used' : line.type === 'FINISHED_RETURN' ? 'Finish PCB returned' : line.type === 'BARE_RETURN' ? 'Bare PCB returned' : line.type === 'SMD_RETURN' ? 'SMD returned' : line.type}</span><strong className="shrink-0">{Number(line.quantity || 0).toLocaleString('en-IN')} pcs</strong></div>)}</div></article>)}
                 </section>
               )}
-              {monthFilteredJvHistory.length === 0 && !pcbMountingJournals.some(row => row.status === 'POSTED') ? (
+              {(activeNavTab === 'jv_history' ? monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE') : activeNavTab === 'finished_stock_history' ? monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => row.status === 'POSTED')) ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No stock journal entries posted in ledger yet.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {monthFilteredJvHistory
+                  {(activeNavTab === 'pcb_mount_history' ? [] : activeNavTab === 'finished_stock_history' ? monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE'))
                     .filter(jv => {
                       if (!matchesSearch(jv.jvNumber) && !matchesSearch(jv.masterOrderId) && !matchesSearch(jv.customerShopName)) return false;
                       return true;
@@ -1980,18 +1995,18 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           )}
 
           {/* Tab 8: Delivery & Dispatch */}
-          {activeNavTab === 'delivery_dispatch' && (
+          {['delivery_without_bill', 'delivery_with_bill'].includes(activeNavTab) && (
             <div className="p-2 sm:p-4 md:p-6 space-y-3 sm:space-y-4">
               <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div>
                   <h2 className="font-bold text-sm text-slate-900">8. Commercial Transport & Dispatch Audit</h2>
                 </div>
                 <span className="px-2.5 py-1 bg-rose-50 text-rose-800 border border-rose-200 rounded-full text-xs font-bold">
-                  {accountingOrderCounts.dispatch} Shipments Monitored
+                  {activeNavTab === 'delivery_with_bill' ? dispatchOrders.filter(order => Boolean(order.invoiceNumber)).length : dispatchOrders.filter(order => !order.invoiceNumber).length} Shipments
                 </span>
               </div>
 
-              {accountingOrderCounts.dispatch === 0 ? (
+              {(activeNavTab === 'delivery_with_bill' ? dispatchOrders.filter(order => Boolean(order.invoiceNumber)).length : dispatchOrders.filter(order => !order.invoiceNumber).length) === 0 ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <Truck className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No shipments currently in dispatch transit.
@@ -1999,6 +2014,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               ) : (
                 <div className="divide-y divide-slate-100">
                   {dispatchOrders
+                    .filter(o => activeNavTab === 'delivery_with_bill' ? Boolean(o.invoiceNumber) : !o.invoiceNumber)
                     .filter(o => matchesSearch(o.masterOrderId) || matchesSearch(o.customerShopName) || matchesSearch(o.invoiceNumber))
                     .map((order, orderIndex) => (
                       <div key={order.id} id={`order-card-${order.id}`} className={`${getAlternatingOrderCardClass(orderIndex, isOrderCancelled(order))} py-4 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-4 rounded-xl`}>
