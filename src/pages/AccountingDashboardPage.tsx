@@ -230,6 +230,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   // Tab 1: Inquiry PI State
   const [selectedInquiryForPi, setSelectedInquiryForPi] = useState<EnquiryRecord | null>(null);
+  const [viewingInquiryRevision, setViewingInquiryRevision] = useState<EnquiryRecord | null>(null);
   const [inquiryPiFile, setInquiryPiFile] = useState<string>('');
   const [inquiryPiFileName, setInquiryPiFileName] = useState<string>('');
   const [inquiryPiNotes, setInquiryPiNotes] = useState<string>('');
@@ -295,6 +296,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   // Tab 6: Stock JV History State
   const [jvHistoryList, setJvHistoryList] = useDashboardSnapshotState<StockJvRecord[]>('accounting:stock-jv-history', []);
+  const [pcbMountingJournals, setPcbMountingJournals] = useState<any[]>([]);
+  const [postingPcbMountingJournalId, setPostingPcbMountingJournalId] = useState('');
+  const [pcbMountingJournalMessage, setPcbMountingJournalMessage] = useState('');
   const monthFilteredJvHistory = selectedMonth === 'ALL'
     ? jvHistoryList
     : jvHistoryList.filter(jv => isItemInSelectedMonth(jv, selectedMonth));
@@ -389,10 +393,41 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       } catch (err) {
         console.warn('Stock JV history fetch warning in accounting:', err);
       }
+
+      // 4. Fetch PCB mounting stock journals for the shared Stock Journal queues.
+      try {
+        const mountingRes = await fetch('/api/accounting/mounting-pcb');
+        if (mountingRes.ok) {
+          const mountingData = await mountingRes.json();
+          if (Array.isArray(mountingData.mountingPcbStockJournals)) setPcbMountingJournals(mountingData.mountingPcbStockJournals);
+        }
+      } catch (err) {
+        console.warn('PCB mounting journal fetch warning in accounting:', err);
+      }
     } catch (err) {
       console.warn('Accounting data loading notice:', err);
     } finally {
       if (!isSilent) setLoading(false);
+    }
+  };
+
+  const postPcbMountingJournal = async (journal: any) => {
+    setPostingPcbMountingJournalId(String(journal.id));
+    setPcbMountingJournalMessage('');
+    try {
+      const response = await fetch(`/api/accounting/mounting-pcb/stock-journals/${encodeURIComponent(journal.id)}/post`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not post the PCB mounting stock journal.');
+      setPcbMountingJournals(current => current.map(row => row.id === journal.id ? payload.journal : row));
+      setPcbMountingJournalMessage(`PCB mounting journal ${journal.sourceVoucherNo} posted to History.`);
+    } catch (error: any) {
+      setPcbMountingJournalMessage(error?.message || 'Could not post the PCB mounting stock journal.');
+    } finally {
+      setPostingPcbMountingJournalId('');
     }
   };
 
@@ -601,10 +636,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const stageTabs: PipelineStageTabItem[] = [
     { id: 'inquiry_pi', label: '1. Inquiry PI Pending', count: pendingInquiryPis.length },
     { id: 'order_pi', label: '2. Order PI Pending', count: accountingOrderCounts.orderPiPending },
-    { id: 'stock_jv', label: '3. Stock Journal Pending', count: accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending },
+    { id: 'stock_jv', label: '3. Stock Journal Pending', count: accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING').length },
     { id: 'billing', label: '4. Billing Pending', count: accountingOrderCounts.billingPending },
     { id: 'pi_revisions', label: '5. PI Revision History', count: accountingOrderCounts.piRevisions + doneInquiryPis.length },
-    { id: 'jv_history', label: '6. Stock Journal History', count: monthFilteredJvHistory.length },
+    { id: 'jv_history', label: '6. Stock Journal History', count: monthFilteredJvHistory.length + pcbMountingJournals.filter(row => row.status === 'POSTED').length },
     { id: 'billing_history', label: '7. Billing Detail History', count: accountingOrderCounts.billingHistory },
     { id: 'delivery_dispatch', label: '8. Delivery & Dispatch', count: accountingOrderCounts.dispatch }
   ];
@@ -613,10 +648,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'inquiry_pi', label: 'Inquiry PI Pending', icon: FileText, badge: pendingInquiryPis.length || undefined },
     { id: 'order_pi', label: 'Order PI Pending', icon: Receipt, badge: accountingOrderCounts.orderPiPending || undefined },
-    { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: (accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending) || undefined },
+    { id: 'stock_jv', label: 'Stock Journal Pending', icon: Boxes, badge: (accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING').length) || undefined },
     { id: 'billing', label: 'Billing Pending', icon: DollarSign, badge: accountingOrderCounts.billingPending || undefined },
     { id: 'pi_revisions', label: 'PI Revision Chains', icon: Layers, badge: accountingOrderCounts.piRevisions || undefined },
-    { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: monthFilteredJvHistory.length || undefined },
+    { id: 'jv_history', label: 'Stock Journal History', icon: CheckCircle2, badge: (monthFilteredJvHistory.length + pcbMountingJournals.filter(row => row.status === 'POSTED').length) || undefined },
     { id: 'billing_history', label: 'Billing Detail History', icon: Receipt, badge: accountingOrderCounts.billingHistory || undefined },
     { id: 'delivery_dispatch', label: 'Delivery & Dispatch', icon: Truck, badge: accountingOrderCounts.dispatch || undefined },
     { id: 'manage_customers', label: 'Manage Customers', icon: User },
@@ -1315,11 +1350,23 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <h2 className="font-bold text-sm text-slate-900">Inventory Stock Journal (JV) Consumption Queue</h2>
                 </div>
                 <span className="px-2.5 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold">
-                  {accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending} Postings Pending
+                  {accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING').length} Postings Pending
                 </span>
               </div>
 
-              {accountingOrderCounts.stockJvPending === 0 && accountingOrderCounts.finishedStockChangePending === 0 ? (
+              {pcbMountingJournals.some(row => row.status === 'PENDING') && (
+                <section className="rounded-2xl border-2 border-violet-300 bg-violet-50 p-3 sm:p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journals</h3><p className="text-xs text-violet-800">Job-work returns and their automatic Bare PCB/SMD deductions.</p></div><span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-bold text-violet-950">{pcbMountingJournals.filter(row => row.status === 'PENDING').length} Pending</span></div>
+                  {pcbMountingJournalMessage && <p role="status" className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-violet-900">{pcbMountingJournalMessage}</p>}
+                  {pcbMountingJournals.filter(row => row.status === 'PENDING').map(journal => (
+                    <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><p className="text-xs text-slate-600">{journal.partyName} · {journal.date}</p></div><button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void postPcbMountingJournal(journal)} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{postingPcbMountingJournalId === journal.id ? 'Posting…' : 'Post Journal'}</button></div>
+                      <div className="mt-2 max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1">{(journal.lines || []).map((line: any, index: number) => <div key={index} className="flex justify-between gap-3 border-t border-violet-100 py-1.5 text-xs"><span>{line.type === 'SMD_CONSUMED' ? 'Automatic SMD used' : line.type === 'BARE_USED' ? 'Automatic Bare PCB used' : line.type === 'FINISHED_RETURN' ? 'Finish PCB returned' : line.type === 'BARE_RETURN' ? 'Bare PCB returned' : line.type === 'SMD_RETURN' ? 'SMD returned' : line.type}</span><strong className="shrink-0">{Number(line.quantity || 0).toLocaleString('en-IN')} pcs</strong></div>)}</div>
+                    </article>
+                  ))}
+                </section>
+              )}
+              {accountingOrderCounts.stockJvPending === 0 && accountingOrderCounts.finishedStockChangePending === 0 && !pcbMountingJournals.some(row => row.status === 'PENDING') ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
                   All material issuances have been posted to the permanent Stock Journal History.
@@ -1333,7 +1380,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       const issuedQty = stockJvItems(order).reduce((sum, item) => sum + (item.isRejected ? 0 : item.actualIssuedQty), 0);
 
                       return (
-                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-black bg-white p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <article key={order.id} id={`order-card-${order.id}`} data-order-id={order.masterOrderId || order.id} aria-label={`Stock journal pending order ${order.masterOrderId || order.id}`} className="w-full min-w-0 rounded-2xl border-2 border-cyan-300 bg-cyan-50/50 p-3 sm:p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                           <div className="space-y-1.5 min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className={`text-xs font-bold font-mono text-cyan-800 bg-cyan-50 border border-cyan-200/80 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>
@@ -1383,7 +1430,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   {finishedStockChangePendingOrders.filter(order => matchesSearch(order.masterOrderId) || matchesSearch(order.customerShopName) || matchesSearch(order.customerName)).map(order => {
                     const request = order.finishedStockChangeRequest!;
                     return (
-                      <article key={order.id} className="w-full min-w-0 rounded-2xl border-2 border-black bg-white p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
+                      <article key={order.id} className="w-full min-w-0 rounded-2xl border-2 border-amber-300 bg-amber-50/50 p-3 sm:p-4 text-slate-900 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
                         <div className="space-y-2 min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className={`text-xs font-bold font-mono text-amber-900 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md ${isOrderCancelled(order) ? 'cancelled-order-id' : ''}`}>#{order.masterOrderId || order.id}</span>
@@ -1569,10 +1616,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                     {doneInquiryPis
                       .filter(i => matchesSearch(i.id) || matchesSearch(i.customerShopName) || matchesSearch(i.customerName) || matchesSearch(i.city))
                       .map((inq) => {
+                        const piHistory = getInquiryPiHistory(inq);
                         const isVerified = inq.inquiryPiStatus === 'VERIFIED' || inq.inquiryPiStatus === 'ACCEPTED';
                         const isRejected = inq.inquiryPiStatus === 'REJECTED';
                         return (
-                          <div key={inq.id} className="pt-3 first:pt-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div key={inq.id} id={`inquiry-pi-card-${inq.id}`} className="rounded-xl border border-amber-200 bg-white px-3 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div className="space-y-1">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="text-xs font-mono font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-md border border-amber-200">
@@ -1602,26 +1650,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                 Model: <strong>{inq.modelNumber || inq.productModel}</strong> • Issued: {inq.inquiryPiDate || inq.date}
                                 {inq.inquiryPiNotes && ` • Terms: "${inq.inquiryPiNotes}"`}
                               </p>
+                              <p className="text-xs text-slate-600">Current Active: <strong>Revision #{Math.max(1, piHistory.length)}</strong> | Total Chain: {Math.max(1, piHistory.length)} revisions</p>
                             </div>
 
                             <div className="flex items-center gap-2 flex-wrap">
-                              {getInquiryPiHistory(inq).filter(pi => pi.fileUrl).map((pi, piIndex) => (
-                                <button
-                                  key={pi.id}
-                                  type="button"
-                                  onClick={() => openDocumentViewer({
-                                    url: pi.fileUrl,
-                                    title: `Inquiry Estimate PI ${piIndex + 1} - ${inq.customerShopName || inq.customerName}`,
-                                    subtitle: `Inquiry #${inq.id} • Issued: ${pi.issuedAt || inq.inquiryPiDate || inq.date}`,
-                                    customerName: inq.customerShopName || inq.customerName,
-                                    documentType: 'PI'
-                                  })}
-                                  className="px-3 py-1.5 text-xs font-bold bg-white hover:bg-slate-50 text-blue-700 border border-blue-300 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
-                                >
-                                  <Eye className="w-3.5 h-3.5" />
-                                  <span>View PI {piIndex + 1}</span>
-                                </button>
-                              ))}
                               <button
                                 type="button"
                                 onClick={() => {
@@ -1630,10 +1662,19 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                                   setInquiryPiFileName('');
                                   setInquiryPiNotes(inq.inquiryPiNotes || inq.inquiryPiInstructions || '');
                                 }}
-                                className="px-3 py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                                className="px-3.5 py-2 text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                                title="Upload a new Inquiry PI revision"
                               >
                                 <Plus className="w-3.5 h-3.5" />
-                                <span>+ Upload Revised PI</span>
+                                <span>+ Upload New Revision</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setViewingInquiryRevision(inq)}
+                                className="px-3.5 py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5"
+                              >
+                                <Layers className="w-3.5 h-3.5" />
+                                <span>View Full Revision Chain</span>
                               </button>
                             </div>
                           </div>
@@ -1741,7 +1782,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
               </div>
 
-              {monthFilteredJvHistory.length === 0 ? (
+              {pcbMountingJournals.some(row => row.status === 'POSTED') && (
+                <section className="rounded-2xl border-2 border-violet-300 bg-violet-50 p-3 sm:p-4 space-y-3">
+                  <div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journal History</h3><p className="text-xs text-violet-800">Posted physical returns and automatic stock deductions.</p></div>
+                  {pcbMountingJournals.filter(row => row.status === 'POSTED').map(journal => <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · Posted {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div><div className="mt-2 max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1">{(journal.lines || []).map((line: any, index: number) => <div key={index} className="flex justify-between gap-3 border-t border-violet-100 py-1.5 text-xs"><span>{line.type === 'SMD_CONSUMED' ? 'Automatic SMD used' : line.type === 'BARE_USED' ? 'Automatic Bare PCB used' : line.type === 'FINISHED_RETURN' ? 'Finish PCB returned' : line.type === 'BARE_RETURN' ? 'Bare PCB returned' : line.type === 'SMD_RETURN' ? 'SMD returned' : line.type}</span><strong className="shrink-0">{Number(line.quantity || 0).toLocaleString('en-IN')} pcs</strong></div>)}</div></article>)}
+                </section>
+              )}
+              {monthFilteredJvHistory.length === 0 && !pcbMountingJournals.some(row => row.status === 'POSTED') ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No stock journal entries posted in ledger yet.
@@ -1754,7 +1801,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                       return true;
                     })
                     .map((jv) => (
-                      <div key={jv.id} className="rounded-xl border-2 border-black bg-white p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div key={jv.id} className={`rounded-xl border-2 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'border-amber-300 bg-amber-50/60' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'border-violet-300 bg-violet-50/60' : 'border-cyan-300 bg-cyan-50/60'}`}>
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold font-mono text-purple-800 bg-purple-50 border border-purple-200/80 px-2 py-0.5 rounded-md">
@@ -1763,8 +1810,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                             <span className="text-xs font-bold text-slate-900">Order #{jv.masterOrderId}</span>
                             <span className="text-[11px] text-slate-500">{jv.customerShopName} ({jv.customerCity || 'Surat'})</span>
                           </div>
-                          <span className={jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-900' : 'inline-flex rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-black uppercase text-cyan-900'}>
-                            {jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'Finished stock change' : 'Material issue'}
+                          <span className={jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-black uppercase text-amber-900' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'inline-flex rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black uppercase text-violet-900' : 'inline-flex rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-black uppercase text-cyan-900'}>
+                            {jv.recordType === 'FINISHED_STOCK_CHANGE' ? 'Finished stock change' : jv.recordType === 'PCB_MOUNTING_USAGE' ? 'PCB mounting usage' : 'Material issue'}
                           </span>
                           <p className="text-xs text-slate-600">{jv.notes || 'Raw materials issued to production assembly'}</p>
                           {jv.finishedStockChangeNotes && (
@@ -3491,6 +3538,58 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               <div className="flex justify-end gap-2"><button type="button" onClick={() => setSelectedFinishedStockOrder(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold">Cancel</button><button type="submit" disabled={finishedJvSubmitting} className="rounded-lg bg-amber-800 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{finishedJvSubmitting ? 'Posting…' : 'Verify & Post JV'}</button></div>
             </div>
           </form>
+        </div>
+      )}
+      {viewingInquiryRevision && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/70 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-xl max-h-[calc(100dvh-4.5rem)] sm:max-h-[92vh] rounded-2xl sm:rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+            <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-2">
+                <Layers className="w-5 h-5 text-indigo-400" />
+                <div>
+                  <h3 className="font-bold text-sm text-white">Inquiry PI Revision History</h3>
+                  <p className="text-[10px] text-indigo-300 font-mono">Inquiry #{viewingInquiryRevision.id} · {viewingInquiryRevision.customerShopName || viewingInquiryRevision.customerName || 'B2B Client'}</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setViewingInquiryRevision(null)} className="p-1 text-slate-400 hover:text-white cursor-pointer" aria-label="Close revision history">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4 sm:p-5 space-y-3 overflow-y-auto flex-1 touch-auto">
+              {getInquiryPiHistory(viewingInquiryRevision).map((revision, index, history) => (
+                <article key={revision.id} className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-indigo-900 bg-indigo-50 border border-indigo-200 px-2.5 py-0.5 rounded-full">
+                      Revision #{index + 1} {index === history.length - 1 ? '(Current Active)' : '(Superseded)'}
+                    </span>
+                    <span className="text-[10px] text-slate-500">{revision.issuedAt ? new Date(revision.issuedAt).toLocaleDateString('en-IN') : 'Date unavailable'}</span>
+                  </div>
+                  <p className="text-xs text-slate-700"><strong>Status:</strong> {revision.status.replace(/_/g, ' ')}</p>
+                  {revision.notes && <p className="text-xs text-slate-700"><strong>Terms:</strong> {revision.notes}</p>}
+                  {revision.rejectionReason && <p className="text-xs text-rose-700"><strong>Revision note:</strong> {revision.rejectionReason}</p>}
+                  <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
+                    <span>Issued by: {revision.issuedBy || 'Accounting'}</span>
+                    {revision.fileUrl && (
+                      <button
+                        type="button"
+                        onClick={() => openDocumentViewer({
+                          url: revision.fileUrl,
+                          title: `Inquiry PI Revision #${index + 1} - ${viewingInquiryRevision.customerShopName || viewingInquiryRevision.customerName || 'B2B Client'}`,
+                          subtitle: `Inquiry #${viewingInquiryRevision.id} · Issued: ${revision.issuedAt}`,
+                          customerName: viewingInquiryRevision.customerShopName || viewingInquiryRevision.customerName,
+                          documentType: 'PI'
+                        })}
+                        className="text-indigo-600 hover:text-indigo-800 font-bold flex items-center gap-1 cursor-pointer transition-colors text-xs"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        View PI
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
         </div>
       )}
     </OperationalDashboardLayout>

@@ -13,7 +13,7 @@ type PartyDashboardData = {
   notifications: { id: string; title: string; message: string; createdAt: string; read: boolean }[];
 };
 type PartyReturnLine = { id: string; returnType?: 'BARE_RETURN' | 'FINISHED_RETURN' | 'SMD_RETURN'; bareItemId: string; finishedItemId?: string; smdItemId?: string; submittedQuantity: number; acceptedQuantity?: number };
-type PartyReturnSubmission = { id: string; voucherNo: string; date: string; notes?: string; status: string; lines: PartyReturnLine[]; accountingNotes?: string; acceptedVoucherNo?: string; createdAt: string; reviewedAt?: string };
+type PartyReturnSubmission = { id: string; voucherNo: string; date: string; notes?: string; amount?: number; voucherPhotoUrl?: string; voucherPhotoName?: string; status: string; lines: PartyReturnLine[]; accountingNotes?: string; acceptedVoucherNo?: string; createdAt: string; reviewedAt?: string };
 type ReturnDraftLine = { returnType: 'BARE_RETURN' | 'FINISHED_RETURN' | 'SMD_RETURN'; itemId: string; quantity: string };
 type SummaryKind = 'BARE_ISSUED' | 'BARE_PENDING' | 'SMD_ISSUED' | 'SMD_PENDING';
 
@@ -48,6 +48,10 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
   const [showReturnForm, setShowReturnForm] = useState(false);
   const [returnDate, setReturnDate] = useState(currentDateInput());
   const [returnNotes, setReturnNotes] = useState('');
+  const [returnAmount, setReturnAmount] = useState('');
+  const [returnVoucherPhotoUrl, setReturnVoucherPhotoUrl] = useState('');
+  const [returnVoucherPhotoName, setReturnVoucherPhotoName] = useState('');
+  const [uploadingVoucherPhoto, setUploadingVoucherPhoto] = useState(false);
   const [returnLines, setReturnLines] = useState<ReturnDraftLine[]>([{ returnType: 'FINISHED_RETURN', itemId: '', quantity: '' }]);
   const [editingReturnId, setEditingReturnId] = useState('');
   const [savingReturn, setSavingReturn] = useState(false);
@@ -83,6 +87,9 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
     setEditingReturnId(submission?.id || '');
     setReturnDate(submission?.date || currentDateInput());
     setReturnNotes(submission?.notes || '');
+    setReturnAmount(submission?.amount ? String(submission.amount) : '');
+    setReturnVoucherPhotoUrl(submission?.voucherPhotoUrl || '');
+    setReturnVoucherPhotoName(submission?.voucherPhotoName || '');
     setReturnLines(submission?.lines?.map(line => {
       const returnType = line.returnType || 'FINISHED_RETURN';
       return { returnType, itemId: returnType === 'BARE_RETURN' ? line.bareItemId : returnType === 'SMD_RETURN' ? line.smdItemId || '' : line.finishedItemId || '', quantity: String(line.submittedQuantity) };
@@ -94,6 +101,9 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
   const saveReturn = async (event: React.FormEvent) => {
     event.preventDefault();
     setReturnError('');
+    const cleanAmount = Number(returnAmount);
+    if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) { setReturnError('Enter the full voucher amount.'); return; }
+    if (!returnVoucherPhotoUrl) { setReturnError('Upload a photo of the manual voucher.'); return; }
     if (!returnLines.length || returnLines.some(line => !line.itemId || !Number.isSafeInteger(Number(line.quantity)) || Number(line.quantity) <= 0)) {
       setReturnError('Choose a Bare PCB model, Finish PCB variant, or SMD model and enter a positive whole-number quantity for every line.'); return;
     }
@@ -103,7 +113,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
       const response = await fetch(editingReturnId ? `/api/mounting-pcb/party-return-submissions/${encodeURIComponent(editingReturnId)}` : '/api/mounting-pcb/party-return-submissions', {
         method: editingReturnId ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ date: returnDate, notes: returnNotes, lines: returnLines.map(line => ({ returnType: line.returnType, ...(line.returnType === 'BARE_RETURN' ? { bareItemId: line.itemId } : line.returnType === 'SMD_RETURN' ? { smdItemId: line.itemId } : { finishedItemId: line.itemId }), quantity: Number(line.quantity) })) })
+        body: JSON.stringify({ date: returnDate, notes: returnNotes, amount: cleanAmount, voucherPhotoUrl: returnVoucherPhotoUrl, voucherPhotoName: returnVoucherPhotoName, lines: returnLines.map(line => ({ returnType: line.returnType, ...(line.returnType === 'BARE_RETURN' ? { bareItemId: line.itemId } : line.returnType === 'SMD_RETURN' ? { smdItemId: line.itemId } : { finishedItemId: line.itemId }), quantity: Number(line.quantity) })) })
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || result.error || 'Could not submit the PCB return.');
@@ -224,6 +234,26 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
           <div className="flex items-start justify-between gap-3"><div><h2 id="party-return-title" className="text-lg font-black">{editingReturnId ? 'Correct PCB return voucher' : 'Submit PCB return voucher'}</h2><p className="text-sm text-slate-600">Accounting will confirm the quantity after checking the delivered PCB.</p></div><button type="button" onClick={() => setShowReturnForm(false)} className="rounded border px-3 py-1">Close</button></div>
           {returnError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm font-semibold text-rose-800">{returnError}</p>}
           <label className="block text-sm font-semibold">Return date<input required type="date" value={returnDate} onChange={event => setReturnDate(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">Full voucher amount (₹)<input required type="number" min="0.01" step="0.01" inputMode="decimal" value={returnAmount} onChange={event => setReturnAmount(event.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+            <label className="block text-sm font-semibold">Manual voucher photo <span className="text-rose-700">(required)</span><input required type="file" accept="image/*" disabled={uploadingVoucherPhoto} onChange={async event => {
+              const file = event.target.files?.[0]; if (!file) return;
+              if (!file.type.startsWith('image/')) { setReturnError('Choose an image file for the voucher.'); return; }
+              setUploadingVoucherPhoto(true); setReturnError(''); setReturnVoucherPhotoName(file.name);
+              const reader = new FileReader();
+              reader.onload = async () => {
+                try {
+                  const response = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dataUrl: reader.result, name: `pcb_return_${Date.now()}_${file.name}` }) });
+                  const result = await response.json().catch(() => ({}));
+                  if (!response.ok || !result.url) throw new Error(result.error || 'Could not upload voucher photo.');
+                  setReturnVoucherPhotoUrl(result.url);
+                } catch (error: any) { setReturnError(error?.message || 'Could not upload voucher photo.'); }
+                finally { setUploadingVoucherPhoto(false); }
+              };
+              reader.onerror = () => { setReturnError('Could not read voucher photo.'); setUploadingVoucherPhoto(false); };
+              reader.readAsDataURL(file);
+            }} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" />{returnVoucherPhotoName && <span className="mt-1 block text-xs text-emerald-700">{uploadingVoucherPhoto ? 'Uploading…' : `Attached: ${returnVoucherPhotoName}`}</span>}</label>
+          </div>
           <div className="space-y-2">{returnLines.map((line, index) => <div key={index} className="grid gap-2 rounded-xl border bg-slate-50 p-3 sm:grid-cols-[150px_1fr_140px_auto]">
             <label className="text-xs font-bold">Return type<select value={line.returnType} onChange={event => setReturnLines(current => current.map((entry, i) => i === index ? { ...entry, returnType: event.target.value as ReturnDraftLine['returnType'], itemId: '' } : entry))} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"><option value="FINISHED_RETURN">Finish PCB</option><option value="BARE_RETURN">Bare PCB</option><option value="SMD_RETURN">SMD</option></select></label>
             <label className="text-xs font-bold">{line.returnType === 'BARE_RETURN' ? 'Bare PCB model' : line.returnType === 'SMD_RETURN' ? 'SMD model' : 'Finish PCB variant'}<select required value={line.itemId} onChange={event => setReturnLines(current => current.map((entry, i) => i === index ? { ...entry, itemId: event.target.value } : entry))} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"><option value="">{line.returnType === 'BARE_RETURN' ? 'Select Bare PCB' : line.returnType === 'SMD_RETURN' ? 'Select SMD model' : 'Select Finish PCB'}</option>{line.returnType === 'BARE_RETURN'

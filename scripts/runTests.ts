@@ -105,13 +105,13 @@ const tests: Test[] = [
         assert(outwardData.voucherNo.startsWith('PCB-OUT-'));
 
         const finishReceipt = await post('/accounting/mounting-pcb/transactions', {
-          direction: 'INWARD', partyId: party.id, date, notes: 'Four finish variants',
+          direction: 'INWARD', partyId: party.id, date, notes: 'Four finish variants', amount: 1200,
           lines: model102.finishedItems.map((finish: any) => ({ type: 'FINISHED_RETURN', finishedItemId: finish.id, bareItemId: model102.id, quantity: 100 }))
         });
         assert.equal(finishReceipt.status, 200);
 
         const mixedReceipt = await post('/accounting/mounting-pcb/transactions', {
-          direction: 'INWARD', partyId: party.id, date,
+          direction: 'INWARD', partyId: party.id, date, amount: 150,
           lines: [
             { type: 'BARE_RETURN', bareItemId: model102.id, quantity: 30 },
             { type: 'FINISHED_RETURN', finishedItemId: model3in1.finishedItems[0].id, bareItemId: model3in1.id, quantity: 20 }
@@ -199,7 +199,7 @@ const tests: Test[] = [
 
         const transactionCountBeforeExcess = db.mountingPcbJobWorkTransactions.length;
         const excess = await post('/accounting/mounting-pcb/transactions', {
-          direction: 'INWARD', partyId: party.id, date,
+          direction: 'INWARD', partyId: party.id, date, amount: 400,
           lines: [{ type: 'FINISHED_RETURN', finishedItemId: model102.finishedItems[0].id, quantity: 76 }]
         });
         assert.equal(excess.status, 409, 'returns cannot exceed the party/model pending amount');
@@ -209,7 +209,8 @@ const tests: Test[] = [
         assert.equal(activeSessions.get(partyToken)?.userId, party.id, 'the party fixture session is registered before submission');
         const mixedPartyReturn = await fetch(base + '/mounting-pcb/party-return-submissions', {
           method: 'POST', headers: partyHeaders, body: JSON.stringify({
-            date, notes: 'Mixed Bare and Finish return',
+            date, notes: 'Mixed Bare and Finish return', amount: 250.75,
+            voucherPhotoUrl: 'https://example.com/mixed-return-voucher.jpg', voucherPhotoName: 'mixed-return-voucher.jpg',
             lines: [
               { returnType: 'BARE_RETURN', bareItemId: model102.id, quantity: 10 },
               { returnType: 'FINISHED_RETURN', finishedItemId: model102.finishedItems[1].id, quantity: 10 }
@@ -225,7 +226,7 @@ const tests: Test[] = [
         assert.equal(pendingBeforeReview, 75, 'party-declared return quantities do not reduce pending before Accounting accepts them');
 
         const acceptedMixedReturn = await post('/accounting/mounting-pcb/party-return-submissions/' + mixedReturnData.submission.id + '/review', {
-          action: 'ACCEPT', accountingNotes: 'One Bare PCB and two Finish PCBs were short',
+          action: 'ACCEPT', accountingNotes: 'One Bare PCB and two Finish PCBs were short', amount: 250.75,
           lines: mixedReturnData.submission.lines.map((line: any) => ({ id: line.id, acceptedQuantity: line.returnType === 'BARE_RETURN' ? 9 : 8 }))
         });
         assert.equal(acceptedMixedReturn.status, 200, 'Accounting can verify a mixed Bare and Finish return');
