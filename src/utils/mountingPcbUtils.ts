@@ -135,3 +135,41 @@ export function summarizeMountingPcbSmdStock(
   }
   return Array.from(balances.values()).map(row => ({ ...row, pending: Math.max(0, row.issued - row.returned - row.consumed) }));
 }
+
+export interface MountingPcbAvailableFinishVariant {
+  bareItemId: string;
+  finishedItemId: string;
+  name: string;
+}
+
+/**
+ * Lists Finish PCB variants that this party can currently make with both
+ * outstanding Bare PCB and the SMD quantities mapped to one finished board.
+ */
+export function getAvailableMountingPcbFinishVariants(
+  items: MountingPcbStockItem[],
+  partyId: string,
+  bareBalances: MountingPcbPartyBalance[],
+  smdBalances: MountingPcbSmdBalance[]
+): MountingPcbAvailableFinishVariant[] {
+  const barePendingById = new Map(
+    bareBalances.filter(row => row.partyId === partyId).map(row => [row.bareItemId, row.pending])
+  );
+  const smdPendingById = new Map(
+    smdBalances.filter(row => row.partyId === partyId).map(row => [row.smdItemId, row.pending])
+  );
+
+  return items.flatMap(item => {
+    if ((barePendingById.get(item.id) || 0) < 1) return [];
+    return (item.finishedItems || []).filter(finish => {
+      const requiredBySmd = new Map<string, number>();
+      for (const mapping of finish.smdMappings || []) {
+        const required = Number(mapping.quantity);
+        if (!mapping.smdItemId || !Number.isSafeInteger(required) || required <= 0) return false;
+        requiredBySmd.set(mapping.smdItemId, (requiredBySmd.get(mapping.smdItemId) || 0) + required);
+      }
+      return Array.from(requiredBySmd).every(([smdItemId, required]) => (smdPendingById.get(smdItemId) || 0) >= required);
+    }).map(finish => ({ bareItemId: item.id, finishedItemId: finish.id, name: finish.name }));
+  });
+}
+

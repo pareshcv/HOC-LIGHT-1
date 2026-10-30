@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, ClipboardList, Copy, Pencil, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
-import { MountingPcbMovementType, MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../../utils/mountingPcbUtils';
+import { MountingPcbMovementType, MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, getAvailableMountingPcbFinishVariants, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../../utils/mountingPcbUtils';
 
 type MovementLine = { id?: string; type: MountingPcbMovementType; bareItemId: string; finishedItemId: string; smdItemId: string; quantity: string };
 type PartyReturnLine = { id: string; returnType?: 'BARE_RETURN' | 'FINISHED_RETURN' | 'SMD_RETURN'; bareItemId: string; finishedItemId?: string; smdItemId?: string; submittedQuantity: number; acceptedQuantity?: number };
@@ -137,12 +137,11 @@ export const MountingPcbTab: React.FC = () => {
     parties: balances.filter(row => row.bareItemId === item.id && row.pending > 0).length
   })).filter(row => row.pending > 0).sort((a, b) => b.pending - a.pending), [data.items, balances]);
 
-  const filteredFinishOptions = (partyId: string) => {
-    const pendingBareIds = new Set(balances.filter(row => row.partyId === partyId && row.pending > 0).map(row => row.bareItemId));
-    return data.items.filter(item => pendingBareIds.has(item.id)).flatMap(item => (item.finishedItems || []).map(finish => ({
-      id: finish.id, bareItemId: item.id, label: finish.name
-    })));
-  };
+  const filteredBareOptions = (partyId: string) => data.items.filter(item => balances.some(row => row.partyId === partyId && row.bareItemId === item.id && row.pending > 0));
+  const filteredSmdOptions = (partyId: string) => data.smdItems.filter(item => smdBalances.some(row => row.partyId === partyId && row.smdItemId === item.id && row.pending > 0));
+  const filteredFinishOptions = (partyId: string) => getAvailableMountingPcbFinishVariants(data.items, partyId, balances, smdBalances).map(finish => ({
+    id: finish.finishedItemId, bareItemId: finish.bareItemId, label: finish.name
+  }));
 
   const submit = async (url: string, body: Record<string, unknown>, message: string, reset: () => void, method = 'POST') => {
     setSaving(true); setError(''); setSuccess('');
@@ -355,7 +354,7 @@ export const MountingPcbTab: React.FC = () => {
         <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-black">{entryDirection}</span>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="text-xs font-bold text-black">Party<select required value={voucherPartyId} onChange={e => { setVoucherPartyId(e.target.value); setLines(current => current.map(line => ({ ...line, bareItemId: '', finishedItemId: '' }))); }} className={fieldClass + ' mt-1'}><option value="">Select party</option>{data.parties.map(party => <option key={party.id} value={party.id}>{party.name} · {party.phone || party.memberId}</option>)}</select></label>
+        <label className="text-xs font-bold text-black">Party<select required value={voucherPartyId} onChange={e => { setVoucherPartyId(e.target.value); setLines(current => current.map(line => ({ ...line, bareItemId: '', finishedItemId: '', smdItemId: '' }))); }} className={fieldClass + ' mt-1'}><option value="">Select party</option>{data.parties.map(party => <option key={party.id} value={party.id}>{party.name} · {party.phone || party.memberId}</option>)}</select></label>
         <label className="text-xs font-bold text-black">Voucher date<input required type="date" value={voucherDate} onChange={e => setVoucherDate(e.target.value)} className={fieldClass + ' mt-1'} /></label>
         <label className="text-xs font-bold text-black">Reference / notes<input value={voucherNotes} onChange={e => setVoucherNotes(e.target.value)} className={fieldClass + ' mt-1'} placeholder="Optional challan reference" /></label>
       </div>
@@ -369,9 +368,9 @@ export const MountingPcbTab: React.FC = () => {
           </> : <>
             <label className="text-xs font-bold text-black">Received as<select value={line.type} onChange={e => setLineValue(index, { type: e.target.value as MountingPcbMovementType, bareItemId: '', finishedItemId: '', smdItemId: '' })} className={fieldClass + ' mt-1'}><option value="FINISHED_RETURN">Finish PCB variant</option><option value="BARE_RETURN">Bare PCB returned</option><option value="SMD_RETURN">SMD returned</option></select></label>
             {line.type === 'BARE_RETURN' ? (
-              <label className="text-xs font-bold text-black">Bare PCB<select required value={line.bareItemId} onChange={e => setLineValue(index, { bareItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select Bare PCB</option>{data.items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <label className="text-xs font-bold text-black">Bare PCB<select required value={line.bareItemId} onChange={e => setLineValue(index, { bareItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select Bare PCB</option>{filteredBareOptions(voucherPartyId).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
             ) : line.type === 'SMD_RETURN' ? (
-              <label className="text-xs font-bold text-black">SMD model<select required value={line.smdItemId} onChange={e => setLineValue(index, { smdItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select SMD model</option>{data.smdItems.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <label className="text-xs font-bold text-black">SMD model<select required value={line.smdItemId} onChange={e => setLineValue(index, { smdItemId: e.target.value })} className={fieldClass + ' mt-1'}><option value="">Select SMD model</option>{filteredSmdOptions(voucherPartyId).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
             ) : (
               <label className="block text-xs font-bold text-black">Finish PCB<SearchableFinishVariantPicker options={filteredFinishOptions(voucherPartyId)} value={line.finishedItemId} onChange={value => { const option = finishLookup.get(value); setLineValue(index, { finishedItemId: value, bareItemId: option?.bareItemId || '' }); }} /></label>
             )}

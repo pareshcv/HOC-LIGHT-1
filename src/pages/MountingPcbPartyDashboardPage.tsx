@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { KeyRound, LogOut, PackageCheck, RefreshCw } from 'lucide-react';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
-import { MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../utils/mountingPcbUtils';
+import { MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, getAvailableMountingPcbFinishVariants, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../utils/mountingPcbUtils';
 
 type PartyDashboardData = {
   party: MountingPcbParty & { memberId?: string };
@@ -64,6 +64,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
 
   const balances = useMemo(() => data ? summarizeMountingPcbJobWork(data.items, [data.party], data.transactions) : [], [data]);
   const smdBalances = useMemo(() => data ? summarizeMountingPcbSmdStock(data.smdItems, [data.party], data.transactions) : [], [data]);
+  const availableFinishOptions = useMemo(() => data ? getAvailableMountingPcbFinishVariants(data.items, data.party.id, balances, smdBalances) : [], [data, balances, smdBalances]);
   const itemNames = useMemo(() => new Map((data?.items || []).map(item => [item.id, item.name])), [data]);
   const finishNames = useMemo(() => new Map((data?.items || []).flatMap(item => (item.finishedItems || []).map(finish => [finish.id, finish.name] as const))), [data]);
   const bareIssuedTotal = balances.reduce((sum, row) => sum + row.issued, 0);
@@ -215,7 +216,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
             <label className="text-xs font-bold">{line.returnType === 'BARE_RETURN' ? 'Bare PCB model' : line.returnType === 'SMD_RETURN' ? 'SMD model' : 'Finish PCB variant'}<select required value={line.itemId} onChange={event => setReturnLines(current => current.map((entry, i) => i === index ? { ...entry, itemId: event.target.value } : entry))} className="mt-1 w-full rounded-lg border bg-white px-3 py-2 text-sm"><option value="">{line.returnType === 'BARE_RETURN' ? 'Select Bare PCB' : line.returnType === 'SMD_RETURN' ? 'Select SMD model' : 'Select Finish PCB'}</option>{line.returnType === 'BARE_RETURN'
               ? data.items.filter(item => balances.some(row => row.bareItemId === item.id && row.pending > 0)).map(item => <option key={item.id} value={item.id}>{item.name}</option>)
               : line.returnType === 'SMD_RETURN' ? summarizeMountingPcbSmdStock(data.smdItems, [data.party], data.transactions).filter(row => row.pending > 0).map(row => <option key={row.smdItemId} value={row.smdItemId}>{data.smdItems.find(item => item.id === row.smdItemId)?.name || row.smdItemId}</option>)
-              : data.items.filter(item => balances.some(row => row.bareItemId === item.id && row.pending > 0)).flatMap(item => (item.finishedItems || []).map(finish => <option key={finish.id} value={finish.id}>{finish.name}</option>))}</select></label>
+              : availableFinishOptions.map(finish => <option key={finish.finishedItemId} value={finish.finishedItemId}>{finish.name}</option>)}</select></label>
             <label className="text-xs font-bold">Quantity<input required type="number" min="1" step="1" inputMode="numeric" value={line.quantity} onChange={event => setReturnLines(current => current.map((entry, i) => i === index ? { ...entry, quantity: event.target.value } : entry))} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" /></label>
             <button type="button" disabled={returnLines.length <= 1} onClick={() => setReturnLines(current => current.filter((_, i) => i !== index))} className="self-end rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 disabled:opacity-40">Remove</button>
           </div>)}</div>
