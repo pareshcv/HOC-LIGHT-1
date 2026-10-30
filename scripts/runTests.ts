@@ -30,7 +30,10 @@ const tests: Test[] = [
     run: async () => {
       const db: any = {
         products: [], categories: [], settings: {}, customers: [], salesReps: [], orders: [],
-        enquiries: [], members: [{ id: 'acct-mounting-test', name: 'Accounting Tester', role: 'ACCOUNTING', status: 'active' }],
+        enquiries: [], members: [
+          { id: 'acct-mounting-test', name: 'Accounting Tester', role: 'ACCOUNTING', status: 'active' },
+          { id: 'admin-mounting-test', memberId: 'admin', name: 'Admin Tester', role: 'MAIN_ADMIN', mobile: '', status: 'active' }
+        ],
         auditLogs: [], otpLogs: [], orderRequests: [], notifications: [], materialRequests: [], stockGeneral: [], stockJvRecords: []
       };
       const app = express();
@@ -42,16 +45,25 @@ const tests: Test[] = [
       assert(address && typeof address === 'object');
       const base = 'http://127.0.0.1:' + address.port + '/api';
       const token = 'accounting-mounting-test-token';
+      const adminToken = 'admin-mounting-test-token';
       activeSessions.set(token, { token, userId: 'acct-mounting-test', role: 'ACCOUNTING', name: 'Accounting Tester', createdAt: Date.now() });
+      activeSessions.set(adminToken, { token: adminToken, userId: 'admin-mounting-test', role: 'MAIN_ADMIN', name: 'Admin Tester', identifier: 'admin', createdAt: Date.now() });
       const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+      const adminHeaders = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + adminToken };
       const post = (path: string, body: any) => fetch(base + path, { method: 'POST', headers, body: JSON.stringify(body) });
       const put = (path: string, body: any) => fetch(base + path, { method: 'PUT', headers, body: JSON.stringify(body) });
       const remove = (path: string) => fetch(base + path, { method: 'DELETE', headers });
+      const adminPost = (path: string, body: any) => fetch(base + path, { method: 'POST', headers: adminHeaders, body: JSON.stringify(body) });
+      const adminPut = (path: string, body: any) => fetch(base + path, { method: 'PUT', headers: adminHeaders, body: JSON.stringify(body) });
+      const adminRemove = (path: string) => fetch(base + path, { method: 'DELETE', headers: adminHeaders });
       const date = new Date().toISOString().slice(0, 10);
       try {
-        const partyResponse = await post('/accounting/mounting-pcb/parties', { name: 'Mounting Party A', phone: '9876543210' });
-        assert.equal(partyResponse.status, 200);
-        const party = (await partyResponse.json() as any).party;
+        const accountingPartyCreate = await post('/accounting/mounting-pcb/parties', { name: 'Unauthorized Party', phone: '9876543210' });
+        assert.equal(accountingPartyCreate.status, 403, 'Accounting can no longer create or manage party accounts');
+        const partyResponse = await adminPost('/members', { memberId: '9876543210', name: 'Mounting Party A', role: 'PCB_JOB_WORK_PARTY', mobile: '9876543210', password: '', personName: 'Contact Person', address: 'Factory address' });
+        assert.equal(partyResponse.status, 201);
+        const party = (await partyResponse.json() as any).member;
+        assert.equal(party.memberId, '9876543210', 'the party login ID is its registered mobile number');
 
         const mappingResponse = await post('/accounting/mounting-pcb/items', {
           name: 'PCB 102 12V', finishedItems: ['PCB 102 12V 3K', 'PCB 102 12V 4K', 'PCB 102 12V 5K', 'PCB 102 12V 6K']
@@ -167,10 +179,12 @@ const tests: Test[] = [
         assert.equal(afterEditBalances.find((row: any) => row.partyId === party.id && row.bareItemId === model3in1.id)?.pending, 0, 'removed extra PCB line no longer affects pending');
         assert.equal(db.stockGeneral.length, 0, 'voucher edits and deletions never change inventory stock');
 
-        const renameUsedParty = await put('/accounting/mounting-pcb/parties/' + party.id, { name: 'Mounting Party A corrected', phone: '9876543211' });
-        assert.equal(renameUsedParty.status, 200, 'party masters remain editable after vouchers exist');
-        const deleteUsedParty = await remove('/accounting/mounting-pcb/parties/' + party.id);
-        assert.equal(deleteUsedParty.status, 409, 'party referenced by vouchers cannot be deleted');
+        const accountingPartyEdit = await put('/accounting/mounting-pcb/parties/' + party.id, { name: 'Unauthorized edit' });
+        assert.equal(accountingPartyEdit.status, 403, 'Accounting party profile edits are blocked');
+        const renameUsedParty = await adminPut('/members/' + party.id, { memberId: '9876543211', name: 'Mounting Party A corrected', personName: 'Contact Person', mobile: '9876543211', address: 'Updated factory address' });
+        assert.equal(renameUsedParty.status, 200, 'Admin can edit party profiles after vouchers exist');
+        const deleteUsedParty = await adminRemove('/members/' + party.id);
+        assert.equal(deleteUsedParty.status, 409, 'Admin cannot delete a party referenced by vouchers');
         const deleteUsedBare = await remove('/accounting/mounting-pcb/items/' + model102.id);
         assert.equal(deleteUsedBare.status, 409, 'Bare PCB referenced by vouchers cannot be deleted');
         const usedFinish = model102.finishedItems[0];
@@ -191,6 +205,7 @@ const tests: Test[] = [
         assert.equal(unauthorized.status, 401);
       } finally {
         activeSessions.delete(token);
+        activeSessions.delete(adminToken);
         await new Promise<void>(resolve => server.close(() => resolve()));
       }
     }
