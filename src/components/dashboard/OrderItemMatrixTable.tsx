@@ -107,7 +107,7 @@ export const OrderItemMatrixTable: React.FC<OrderItemMatrixTableProps> = ({
         </div>
       )}
 
-      <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs">
+      <div className="border border-slate-200/90 rounded-2xl overflow-hidden bg-white shadow-2xs dashboard-card-outline">
         {/* Unified Scroll-Fix Container ensuring seamless mobile page scroll with ~2x desktop scaling */}
         <MatrixScrollContainer maxHeightClass={maxHeightClass} minWidth="min-w-[620px] md:min-w-[920px]">
           <table className={`w-full ${showQuotedPrice ? 'min-w-[720px] md:min-w-[980px]' : 'min-w-[620px] md:min-w-[920px]'} text-left border-collapse text-xs md:text-base`}>
