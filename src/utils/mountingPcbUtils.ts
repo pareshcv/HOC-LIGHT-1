@@ -136,6 +136,102 @@ export function summarizeMountingPcbSmdStock(
   return Array.from(balances.values()).map(row => ({ ...row, pending: Math.max(0, row.issued - row.returned - row.consumed) }));
 }
 
+export interface MountingPcbTransactionVoucherGroup {
+  voucherId: string;
+  voucherNo: string;
+  partyId: string;
+  date: string;
+  notes?: string;
+  lines: MountingPcbTransaction[];
+}
+
+/** Groups ledger rows so each voucher is represented once in movement history. */
+export function groupMountingPcbTransactionsByVoucher(
+  transactions: MountingPcbTransaction[]
+): MountingPcbTransactionVoucherGroup[] {
+  const groups = new Map<string, MountingPcbTransactionVoucherGroup>();
+  for (const transaction of transactions) {
+    const key = transaction.voucherId || transaction.voucherNo;
+    const group = groups.get(key) || {
+      voucherId: transaction.voucherId || key,
+      voucherNo: transaction.voucherNo,
+      partyId: transaction.partyId,
+      date: transaction.date,
+      notes: transaction.notes,
+      lines: []
+    };
+    group.lines.push(transaction);
+    if (!group.notes && transaction.notes) group.notes = transaction.notes;
+    groups.set(key, group);
+  }
+  return Array.from(groups.values()).sort((a, b) =>
+    String(b.date || '').localeCompare(String(a.date || '')) ||
+    String(b.lines[0]?.createdAt || '').localeCompare(String(a.lines[0]?.createdAt || ''))
+  );
+}
+
+export interface MountingPcbAutomaticUsageSummary {
+  voucherId: string;
+  voucherNo: string;
+  partyId: string;
+  date: string;
+  bareItemId: string;
+  finishedItemId: string;
+  finishedQuantity: number;
+  bareQuantity: number;
+  smdConsumptions: { smdItemId: string; quantity: number }[];
+}
+
+/**
+ * Returns the stock consumed automatically when accepted Finish PCB quantities
+ * are recorded. Consumption is kept separate from physical return lines.
+ */
+export function summarizeMountingPcbAutomaticUsage(
+  transactions: MountingPcbTransaction[]
+): MountingPcbAutomaticUsageSummary[] {
+  const summaries = new Map<string, MountingPcbAutomaticUsageSummary>();
+  const ensure = (transaction: MountingPcbTransaction) => {
+    const voucherId = transaction.voucherId || transaction.voucherNo;
+    const finishedItemId = transaction.finishedItemId || '';
+    const key = [voucherId, transaction.bareItemId, finishedItemId].join('\u0000');
+    let summary = summaries.get(key);
+    if (!summary) {
+      summary = {
+        voucherId,
+        voucherNo: transaction.voucherNo,
+        partyId: transaction.partyId,
+        date: transaction.date,
+        bareItemId: transaction.bareItemId,
+        finishedItemId,
+        finishedQuantity: 0,
+        bareQuantity: 0,
+        smdConsumptions: []
+      };
+      summaries.set(key, summary);
+    }
+    return summary;
+  };
+
+  for (const transaction of transactions) {
+    if (transaction.deletedAt) continue;
+    const quantity = Number(transaction.quantity);
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) continue;
+    if (transaction.type === 'FINISHED_RETURN' && transaction.finishedItemId) {
+      const summary = ensure(transaction);
+      summary.finishedQuantity += quantity;
+      summary.bareQuantity += quantity;
+    } else if (transaction.type === 'SMD_CONSUMED' && transaction.finishedItemId && transaction.smdItemId) {
+      const summary = ensure(transaction);
+      const smd = summary.smdConsumptions.find(row => row.smdItemId === transaction.smdItemId);
+      if (smd) smd.quantity += quantity;
+      else summary.smdConsumptions.push({ smdItemId: transaction.smdItemId, quantity });
+    }
+  }
+
+  return Array.from(summaries.values()).filter(row => row.bareQuantity || row.smdConsumptions.length)
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || a.voucherNo.localeCompare(b.voucherNo));
+}
+
 export interface MountingPcbAvailableFinishVariant {
   bareItemId: string;
   finishedItemId: string;
