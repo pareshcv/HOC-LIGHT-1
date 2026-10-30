@@ -61,6 +61,8 @@ export const AdminMemberManagementTab: React.FC = () => {
   const [formData, setFormData] = useState({
     memberId: '',
     name: '',
+    personName: '',
+    address: '',
     role: 'SALES_REPRESENTATIVE' as MemberRole,
     mobile: '',
     email: '',
@@ -160,6 +162,8 @@ export const AdminMemberManagementTab: React.FC = () => {
     setFormData({
       memberId: '',
       name: '',
+      personName: '',
+      address: '',
       role: 'SALES_REPRESENTATIVE',
       mobile: '',
       email: '',
@@ -193,8 +197,9 @@ export const AdminMemberManagementTab: React.FC = () => {
 
     const effectiveMemberId = isMainAdmin ? formData.memberId.trim() : cleanMobile;
 
-    if (!effectiveMemberId || !formData.name.trim() || !formData.password.trim()) {
-      setFormError('Member ID / Mobile, Full Name, and Initial Password are required.');
+    const isPcbJobWorkParty = formData.role === 'PCB_JOB_WORK_PARTY';
+    if (!effectiveMemberId || !formData.name.trim() || (!isPcbJobWorkParty && !formData.password.trim())) {
+      setFormError(isPcbJobWorkParty ? 'Party name and valid mobile number are required.' : 'Member ID / Mobile, Full Name, and Initial Password are required.');
       return;
     }
 
@@ -203,7 +208,9 @@ export const AdminMemberManagementTab: React.FC = () => {
       const payload = {
         ...formData,
         memberId: effectiveMemberId,
-        mobile: cleanMobile || formData.mobile
+        mobile: cleanMobile || formData.mobile,
+        personName: formData.personName.trim(),
+        address: formData.address.trim()
       };
 
       const res = await fetch('/api/members', {
@@ -233,7 +240,7 @@ export const AdminMemberManagementTab: React.FC = () => {
         setCredentialDispatch({
           name: formData.name,
           memberId: effectiveMemberId,
-          password: formData.password,
+          password: data.credentialPassword || formData.password,
           role: roleLabel,
           waShareUrl
         });
@@ -255,6 +262,8 @@ export const AdminMemberManagementTab: React.FC = () => {
     setFormData({
       memberId: isMainAdmin ? member.memberId : (mobDigits || member.memberId),
       name: member.name,
+      personName: (member as any).personName || '',
+      address: (member as any).address || '',
       role: member.role,
       mobile: member.mobile || '',
       email: member.email || '',
@@ -306,6 +315,8 @@ export const AdminMemberManagementTab: React.FC = () => {
         body: JSON.stringify({
           memberId: effectiveMemberId,
           name: formData.name.trim(),
+          personName: formData.personName.trim(),
+          address: formData.address.trim(),
           role: formData.role,
           mobile: cleanMobile || formData.mobile,
           email: formData.email,
@@ -1016,7 +1027,7 @@ export const AdminMemberManagementTab: React.FC = () => {
 
                 {/* Staff Photo Upload */}
                 <PhotoUploadInput
-                  label="Staff Profile Photo"
+                  label={formData.role === 'PCB_JOB_WORK_PARTY' ? 'Party Logo or Photo' : 'Staff Profile Photo'}
                   subLabel="Upload profile picture (Optional)"
                   value={formData.photoUrl}
                   onChange={(url) => setFormData({ ...formData, photoUrl: url })}
@@ -1024,16 +1035,22 @@ export const AdminMemberManagementTab: React.FC = () => {
 
                 <div>
                   <label className="font-semibold text-slate-700 block mb-1">
-                    Full Name *
+                    {formData.role === 'PCB_JOB_WORK_PARTY' ? 'Party Name *' : 'Full Name *'}
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Rahul Sharma"
+                    placeholder={formData.role === 'PCB_JOB_WORK_PARTY' ? 'e.g. FX Pick and Place' : 'e.g. Rahul Sharma'}
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs"
                   />
+                  {formData.role === 'PCB_JOB_WORK_PARTY' && (
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div><label className="font-semibold text-slate-700 block mb-1">Contact Person</label><input type="text" value={formData.personName} onChange={(e) => setFormData({ ...formData, personName: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" /></div>
+                      <div><label className="font-semibold text-slate-700 block mb-1">Party Address</label><textarea rows={2} value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" /></div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
@@ -1089,13 +1106,13 @@ export const AdminMemberManagementTab: React.FC = () => {
 
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
-                      Initial Password *
+                      {formData.role === 'PCB_JOB_WORK_PARTY' ? 'Login Password (Optional)' : 'Initial Password *'}
                     </label>
                     <div className="relative">
                       <input
                         type={showPassword ? 'text' : 'password'}
-                        required
-                        placeholder="Minimum 4 characters"
+                        required={formData.role !== 'PCB_JOB_WORK_PARTY'}
+                        placeholder={formData.role === 'PCB_JOB_WORK_PARTY' ? 'Leave blank to use the mobile number' : 'Minimum 4 characters'}
                         value={formData.password}
                         onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-amber-500 text-xs pr-8"
@@ -1166,7 +1183,7 @@ export const AdminMemberManagementTab: React.FC = () => {
 
                 {/* Staff Photo Upload */}
                 <PhotoUploadInput
-                  label="Staff Profile Photo"
+                  label={formData.role === 'PCB_JOB_WORK_PARTY' ? 'Party Logo or Photo' : 'Staff Profile Photo'}
                   subLabel="Update profile picture (Optional)"
                   value={formData.photoUrl}
                   onChange={(url) => setFormData({ ...formData, photoUrl: url })}
@@ -1203,7 +1220,7 @@ export const AdminMemberManagementTab: React.FC = () => {
 
                   <div>
                     <label className="font-semibold text-slate-700 block mb-1">
-                      Full Name *
+                      {editingMember?.role === 'PCB_JOB_WORK_PARTY' ? 'Party Name *' : 'Full Name *'}
                     </label>
                     <input
                       type="text"
@@ -1212,6 +1229,12 @@ export const AdminMemberManagementTab: React.FC = () => {
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs"
                     />
+                    {editingMember?.role === 'PCB_JOB_WORK_PARTY' && (
+                      <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div><label className="font-semibold text-slate-700 block mb-1">Contact Person</label><input type="text" value={formData.personName} onChange={(e) => setFormData({ ...formData, personName: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" /></div>
+                        <div><label className="font-semibold text-slate-700 block mb-1">Party Address</label><textarea rows={2} value={formData.address} onChange={(e) => setFormData({ ...formData, address: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs" /></div>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -1221,6 +1244,7 @@ export const AdminMemberManagementTab: React.FC = () => {
                       Role *
                     </label>
                     <select
+                      disabled={editingMember?.role === 'PCB_JOB_WORK_PARTY'}
                       value={formData.role}
                       onChange={(e) => setFormData({ ...formData, role: e.target.value as MemberRole })}
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-blue-500 text-xs font-semibold cursor-pointer"
