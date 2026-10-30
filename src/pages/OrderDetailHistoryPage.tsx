@@ -808,7 +808,7 @@ export const OrderDetailHistoryPage: React.FC<OrderDetailHistoryPageProps> = ({
       </header>
 
       {/* Main Body */}
-      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-7xl w-full mx-auto px-1.5 py-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
+      <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain max-w-7xl w-full mx-auto px-1 py-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
         
         {/* HOLD ALERT BANNER */}
         {order.isHold && !isCancelled && (
