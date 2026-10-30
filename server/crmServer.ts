@@ -1704,8 +1704,14 @@ export async function registerSession(
   name: string,
   identifier: string,
   ipAddress?: string,
-  userAgent?: string
+  userAgent?: string,
+  deviceId?: string
 ): Promise<AuthSession> {
+  if (deviceId) {
+    await revokeMatchingSessions(existing => existing.userId === userId && existing.role === role && (
+      existing.deviceId === deviceId || (!existing.deviceId && existing.ipAddress === ipAddress && existing.userAgent === userAgent)
+    ));
+  }
   const session: AuthSession = {
     token,
     userId,
@@ -1716,7 +1722,8 @@ export async function registerSession(
     lastSeenAt: Date.now(),
     expiresAt: null,
     ipAddress,
-    userAgent
+    userAgent,
+    ...(deviceId ? { deviceId } : {})
   };
   return persistSession(session);
 }
@@ -2390,74 +2397,52 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     });
   });
 
-  // Admin Read-Only Active Sessions Monitor
+  // Active means a session seen recently; one browser/device ID counts once per account.
   router.get('/admin/active-sessions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const sessionsList: any[] = [];
+    const cutoff = Date.now() - 15 * 60 * 1000;
+    const active = (await listSessions()).filter(session => Number(session.lastSeenAt || session.createdAt || 0) >= cutoff);
     const accountMap = new Map<string, {
-      userId: string;
-      role: string;
-      name: string;
-      identifier: string;
-      sessionCount: number;
-      earliestCreated: number;
-      latestCreated: number;
-      ipAddresses: Set<string>;
-      userAgents: Set<string>;
+      userId: string; role: string; name: string; identifier: string; devices: Map<string, any>;
+      earliestCreated: number; ipAddresses: Set<string>; userAgents: Set<string>;
     }>();
 
-    for (const session of await listSessions()) {
-      const key = `${session.role}:${session.userId}`;
-      const existing = accountMap.get(key);
-      if (existing) {
-        existing.sessionCount += 1;
-        if (session.createdAt < existing.earliestCreated) existing.earliestCreated = session.createdAt;
-        if (session.createdAt > existing.latestCreated) existing.latestCreated = session.createdAt;
-        if (session.ipAddress) existing.ipAddresses.add(session.ipAddress);
-        if (session.userAgent) existing.userAgents.add(session.userAgent);
-      } else {
-        accountMap.set(key, {
-          userId: session.userId,
-          role: session.role,
-          name: sessionDisplayName(db, session),
-          identifier: session.identifier,
-          sessionCount: 1,
-          earliestCreated: session.createdAt,
-          latestCreated: session.createdAt,
-          ipAddresses: new Set(session.ipAddress ? [session.ipAddress] : []),
-          userAgents: new Set(session.userAgent ? [session.userAgent] : [])
-        });
+    for (const session of active) {
+      const accountKey = `${session.role}:${session.userId}`;
+      const deviceKey = session.deviceId || `legacy:${session.ipAddress || 'unknown'}:${session.userAgent || 'unknown'}`;
+      let account = accountMap.get(accountKey);
+      if (!account) {
+        account = {
+          userId: session.userId, role: session.role, name: sessionDisplayName(db, session),
+          identifier: session.identifier, devices: new Map(), earliestCreated: session.createdAt,
+          ipAddresses: new Set(), userAgents: new Set()
+        };
+        accountMap.set(accountKey, account);
       }
-
-      sessionsList.push({
-        userId: session.userId,
-        role: session.role,
-        name: sessionDisplayName(db, session),
-        identifier: session.identifier,
-        createdAt: session.createdAt,
-        ipAddress: session.ipAddress || '127.0.0.1',
-        userAgent: session.userAgent || 'Web Browser'
-      });
+      const recorded = account.devices.get(deviceKey);
+      if (!recorded || Number(session.lastSeenAt || 0) > Number(recorded.lastSeenAt || 0)) {
+        account.devices.set(deviceKey, session);
+      }
+      account.earliestCreated = Math.min(account.earliestCreated, session.createdAt);
+      if (session.ipAddress) account.ipAddresses.add(session.ipAddress);
+      if (session.userAgent) account.userAgents.add(session.userAgent);
     }
 
-    const accounts = Array.from(accountMap.values()).map(acc => ({
-      userId: acc.userId,
-      role: acc.role,
-      name: acc.name,
-      identifier: acc.identifier,
-      sessionCount: acc.sessionCount,
-      createdAt: new Date(acc.earliestCreated).toISOString(),
-      ipAddresses: Array.from(acc.ipAddresses),
-      userAgents: Array.from(acc
-.userAgents)
+    const accounts = Array.from(accountMap.values()).map(account => ({
+      userId: account.userId, role: account.role, name: account.name, identifier: account.identifier,
+      sessionCount: account.devices.size, createdAt: new Date(account.earliestCreated).toISOString(),
+      ipAddresses: Array.from(account.ipAddresses), userAgents: Array.from(account.userAgents)
     }));
-
     return res.json({
-      success: true,
-      totalActiveSessions: sessionsList.length,
-      totalAccounts: accounts.length,
-      accounts,
-      sessions: sessionsList
+      success: true, activeWindowMinutes: 15,
+      totalActiveSessions: accounts.reduce((total, account) => total + account.sessionCount, 0),
+      totalAccounts: accounts.length, accounts,
+      sessions: Array.from(accountMap.values()).flatMap(account => Array.from(account.devices.values()).map(session => ({
+        userId: session.userId, role: session.role, name: sessionDisplayName(db, session),
+        identifier: session.identifier, createdAt: session.createdAt, lastSeenAt: session.lastSeenAt,
+        deviceId: session.deviceId, ipAddress: session.ipAddress || '127.0.0.1',
+        userAgent: session.userAgent || 'Web Browser'
+      })))
     });
   });
 
@@ -3033,7 +3018,7 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     customer.lastLogin = new Date().toISOString();
 
     const token = generateSecureToken(`cust_${customer.id}`);
-    await registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'), String(req.headers['x-device-id'] || '').slice(0, 100));
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer activated and logged in: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
 
@@ -3096,7 +3081,7 @@ identifier, password } = req.body;
 
     customer.lastLogin = new Date().toISOString();
     const token = generateSecureToken(`cust_${customer.id}`);
-    await registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, customer.id, 'customer', customer.fullName || customer.shopName, customer.mobile, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'), String(req.headers['x-device-id'] || '').slice(0, 100));
     logAudit(db, customer.username, 'customer', 'LOGIN', `Customer Login: ${customer.fullName} (${customer.shopName})`, getClientIp(req));
     saveDatabase(db);
 
@@ -3588,7 +3573,7 @@ identifier, password } = req.body;
 
     const user = authResult.user;
     const token = generateSecureToken(`rep_${user.id}`);
-    await registerSession(token, user.id, authResult.role, user.name, user.employeeId || user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, user.id, authResult.role, user.name, user.employeeId || user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'), String(req.headers['x-device-id'] || '').slice(0, 100));
     logAudit(db, user.name, 'sales_rep', 'LOGIN', `Sales Representative Login: ${user.name} (${user.employeeId || user.id})`, getClientIp(req));
     saveDatabase(db);
 
@@ -3635,7 +3620,7 @@ identifier, password } = req.body;
 
     const user = authResult.user;
     const token = generateSecureToken(role === 'MAIN_ADMIN' ? 'admin' : role === 'CUSTOMER' ? `cust_${user.id}` : `member_${user.id}`);
-    await registerSession(token, user.id, role, user.name, user.memberId || user.employeeId || user.username || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, user.id, role, user.name, user.memberId || user.employeeId || user.username || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'), String(req.headers['x-device-id'] || '').slice(0, 100));
 
     const auditRole = role === 'MAIN_ADMIN' ? 'super_admin' : (role === 'CUSTOMER' ? 'customer' : (role === 'SALES_REPRESENTATIVE' || role === 'SALES_HEAD' ? 'sales_rep' : 'admin'));
     logAudit(db, user.name, auditRole as any, 'LOGIN', `Member Login: ${user.name} (${role})`, getClientIp(req));
@@ -3709,7 +3694,7 @@ identifier, password } = req.body;
     const role = authResult.role || 'MAIN_ADMIN';
     const user = authResult.user;
     const token = generateSecureToken(role === 'MAIN_ADMIN' ? 'admin' : `token_${user.id}`);
-    await registerSession(token, user.id, role, user.name, user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'));
+    await registerSession(token, user.id, role, user.name, user.memberId || user.id, getClientIp(req), String(req.headers['user-agent'] || 'Web Browser'), String(req.headers['x-device-id'] || '').slice(0, 100));
     saveDatabase(db);
 
     const cookieFlags = process.env.NODE_ENV === 'production' ? 'Path=/; HttpOnly; SameSite=Lax; Secure' : 'Path=/; HttpOnly; SameSite=Lax';
@@ -12096,7 +12081,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
   router.get(['/audit-logs', '/crm/audit-logs'], (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const limit = Number(req.query.limit) || 100;
+    const requestedLimit = Number(req.query.limit);
+    const limit = Number.isFinite(requestedLimit) && requestedLimit > 0 ? Math.min(1500, Math.floor(requestedLimit)) : 100;
     return res.json((db.auditLogs || []).slice(0, limit));
   });
 
