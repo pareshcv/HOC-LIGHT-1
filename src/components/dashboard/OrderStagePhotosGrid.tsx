@@ -288,12 +288,12 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
       )}
 
       {/* Responsive Grid with Badges */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+      <div className="flex gap-2 overflow-x-auto overscroll-x-contain pb-2 snap-x snap-mandatory sm:grid sm:grid-cols-3 md:grid-cols-4 sm:gap-2.5 sm:overflow-visible sm:pb-0 sm:snap-none">
         {photos.map((item, idx) => (
           <div
             key={idx}
             onClick={() => handlePhotoClick(idx)}
-            className="group relative rounded-xl sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-amber-400 bg-slate-950 shadow-2xs cursor-pointer transition-all duration-150 hover:shadow-md h-32 sm:h-36 flex flex-col justify-between"
+            className="group relative w-[calc((100%_-_1rem)/3)] shrink-0 snap-start rounded-xl sm:w-auto sm:shrink sm:rounded-2xl overflow-hidden border border-slate-200 hover:border-amber-400 bg-slate-950 shadow-2xs cursor-pointer transition-all duration-150 hover:shadow-md h-28 sm:h-36 flex flex-col justify-between"
           >
             {/* Background Image */}
             <AuthenticatedMediaImage
