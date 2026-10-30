@@ -9340,6 +9340,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
     const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
     if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid return date.' });
+    const amount = Number(req.body?.amount);
+    const voucherPhotoUrl = String(req.body?.voucherPhotoUrl || '').trim();
+    const voucherPhotoName = String(req.body?.voucherPhotoName || '').trim().slice(0, 255);
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Enter the full manual voucher amount.' });
+    if (!voucherPhotoUrl) return res.status(400).json({ error: 'Upload a photo of the manual voucher.' });
     const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
     if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Add between 1 and 100 PCB return lines.' });
     const variantParent = new Map<string, string>();
@@ -9411,7 +9416,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const submission = {
       id: 'mpbr-' + Date.now().toString(36) + '-' + crypto.randomBytes(4).toString('hex'),
       voucherNo: 'PCB-RET-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + crypto.randomBytes(2).toString('hex').toUpperCase(),
-      partyId: party.id, date, notes: String(req.body?.notes || '').trim().slice(0, 500), lines,
+      partyId: party.id, date, notes: String(req.body?.notes || '').trim().slice(0, 500), amount, voucherPhotoUrl, voucherPhotoName, lines,
       status: 'SUBMITTED', createdAt, updatedAt: createdAt
     };
     (db as any).mountingPcbReturnSubmissions.unshift(submission);
@@ -9429,6 +9434,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!party || !submission) return res.status(404).json({ error: 'Return submission not found.' });
     if (submission.status !== 'NEEDS_CORRECTION') return res.status(409).json({ error: 'Only a return sent back for correction can be resubmitted.' });
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
+    const amount = Number(req.body?.amount);
+    const voucherPhotoUrl = String(req.body?.voucherPhotoUrl || '').trim();
+    const voucherPhotoName = String(req.body?.voucherPhotoName || '').trim().slice(0, 255);
+    if (!Number.isFinite(amount) || amount <= 0 || !voucherPhotoUrl) return res.status(400).json({ error: 'A valid voucher amount and voucher photo are required.' });
     const inputLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
     if (!inputLines.length || inputLines.length > 100) return res.status(400).json({ error: 'Add between 1 and 100 Finish PCB lines.' });
     const variantParent = new Map<string, string>();
@@ -9489,6 +9498,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid return date.' });
     submission.date = date;
     submission.notes = String(req.body?.notes || '').trim().slice(0, 500);
+    submission.amount = amount;
+    submission.voucherPhotoUrl = voucherPhotoUrl;
+    submission.voucherPhotoName = voucherPhotoName;
     submission.lines = lines;
     submission.status = 'SUBMITTED';
     submission.updatedAt = new Date().toISOString();
@@ -9524,6 +9536,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
       smdItems: (db as any).mountingPcbSmdItems.filter((item: any) => item.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)),
       parties: (db as any).mountingPcbParties.filter((party: any) => party.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)).map((party: any) => ({ id: party.id, name: party.name, phone: party.phone || party.mobile || '', memberId: normalizeMobileDigits(party.memberId || party.phone), active: true })),
       transactions: (db as any).mountingPcbJobWorkTransactions.slice().sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))),
+      mountingPcbPayables: (((db as any).mountingPcbPayables || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
+      mountingPcbPayments: (((db as any).mountingPcbPayments || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
+      mountingPcbStockJournals: (((db as any).mountingPcbStockJournals || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
       returnSubmissions: (((db as any).mountingPcbReturnSubmissions || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
     });
   });
@@ -9552,6 +9567,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.json({ success: true, submission });
     }
     if (action !== 'ACCEPT') return res.status(400).json({ error: 'Choose accept or send for correction.' });
+    const verifiedAmount = Number(req.body?.amount ?? submission.amount);
+    if (!Number.isFinite(verifiedAmount) || verifiedAmount <= 0) return res.status(400).json({ error: 'Enter a valid total job-work voucher amount.' });
     const actualLines = Array.isArray(req.body?.lines) ? req.body.lines : [];
     const actualByLine = new Map<string, number>();
     for (const line of actualLines) {
@@ -9641,6 +9658,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     submission.acceptedVoucherId = voucherId;
     submission.acceptedVoucherNo = voucherNo;
     submission.acceptedTotal = acceptedTotal;
+    submission.verifiedAmount = verifiedAmount;
+    if (!Array.isArray((db as any).mountingPcbPayables)) (db as any).mountingPcbPayables = [];
+    const existingPayable = ((db as any).mountingPcbPayables as any[]).find(record => record.sourceSubmissionId === submission.id);
+    if (!existingPayable) (db as any).mountingPcbPayables.unshift({ id: 'mpbp-' + crypto.randomBytes(8).toString('hex'), partyId: submission.partyId, partyName: ((db as any).mountingPcbParties || []).find((party: any) => party.id === submission.partyId)?.name || '', sourceSubmissionId: submission.id, voucherId, voucherNo: submission.voucherNo, acceptedVoucherNo: voucherNo, amount: verifiedAmount, paidAmount: 0, pendingAmount: verifiedAmount, status: 'PENDING', createdAt, createdBy: String(actor.name || actor.identifier || 'Accounting') });
     const detail = submission.lines.map((line: any) => {
       const returnType = line.returnType || 'FINISHED_RETURN';
       const item = returnType === 'SMD_RETURN'
@@ -9972,6 +9993,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
 
     const direction = String(req.body?.direction || '');
+    const voucherAmount = req.body?.amount === undefined || req.body?.amount === null || req.body?.amount === '' ? NaN : Number(req.body.amount);
+    const voucherPhotoUrl = String(req.body?.voucherPhotoUrl || '').trim();
+    const voucherPhotoName = String(req.body?.voucherPhotoName || '').trim().slice(0, 255);
+    if (direction === 'INWARD' && (!Number.isFinite(voucherAmount) || voucherAmount <= 0)) return res.status(400).json({ error: 'Enter the total Inward voucher amount.' });
     const partyId = String(req.body?.partyId || '');
     const date = String(req.body?.date || '');
     const notes = String(req.body?.notes || '').trim();
@@ -10073,7 +10098,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const transactions: any[] = normalizedLines.flatMap(line => {
       const base = {
         voucherId, voucherNo, partyId, bareItemId: line.bareItemId, finishedItemId: line.finishedItemId, smdItemId: line.smdItemId,
-        quantity: line.quantity, date, notes, createdAt,
+        quantity: line.quantity, date, notes, ...(direction === 'INWARD' ? { voucherAmount, voucherPhotoUrl: voucherPhotoUrl || undefined, voucherPhotoName: voucherPhotoName || undefined } : {}), createdAt,
         createdById: String(actor.userId || actor.id || ''),
         createdByName: String(actor.name || actor.identifier || 'Accounting'),
         createdByRole: String(actor.role || 'ACCOUNTING')
@@ -10090,6 +10115,12 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return rows;
     });
     (db as any).mountingPcbJobWorkTransactions.unshift(...transactions);
+    if (direction === 'INWARD') {
+      if (!Array.isArray((db as any).mountingPcbPayables)) (db as any).mountingPcbPayables = [];
+      (db as any).mountingPcbPayables.unshift({ id: 'mpbp-' + crypto.randomBytes(8).toString('hex'), partyId, partyName: party.name, sourceVoucherId: voucherId, voucherId, voucherNo, amount: voucherAmount, paidAmount: 0, pendingAmount: voucherAmount, status: 'PENDING', createdAt, createdBy: String(actor.name || actor.identifier || 'Accounting'), voucherPhotoUrl: voucherPhotoUrl || undefined, voucherPhotoName: voucherPhotoName || undefined });
+      if (!Array.isArray((db as any).mountingPcbStockJournals)) (db as any).mountingPcbStockJournals = [];
+      (db as any).mountingPcbStockJournals.unshift({ id: 'mpbj-' + crypto.randomBytes(8).toString('hex'), recordType: 'PCB_MOUNTING_USAGE', status: 'PENDING', sourceVoucherId: voucherId, sourceVoucherNo: voucherNo, partyId, partyName: party.name, date, lines: transactions.map((tx: any) => ({ type: tx.type, bareItemId: tx.bareItemId, finishedItemId: tx.finishedItemId, smdItemId: tx.smdItemId, quantity: tx.quantity })), createdAt, createdBy: String(actor.name || actor.identifier || 'Accounting') });
+    }
     saveDatabase(db);
     return res.json({ success: true, voucherId, voucherNo, transactions });
   });
