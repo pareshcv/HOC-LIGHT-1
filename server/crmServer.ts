@@ -9296,7 +9296,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const partyId = String(session?.userId || '');
     const party = ((db as any).mountingPcbParties || []).find((record: any) => record.id === partyId || normalizeMobileDigits(record.phone || record.memberId) === normalizeMobileDigits(session?.identifier));
     if (!party || party.active === false) return res.status(404).json({ error: 'Job-work party account is unavailable.' });
-    if (!party) return res.status(404).json({ error: 'Job-work party account is unavailable.' });
     const transactions = (((db as any).mountingPcbJobWorkTransactions || []) as any[])
       .filter(tx => tx.partyId === party.id && !tx.deletedAt)
       .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
@@ -10262,7 +10261,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const cleanMemberId = String(memberId || '').trim();
     const effectiveMemberId = role === 'MAIN_ADMIN' ? (cleanMemberId || 'admin') : cleanMobile;
 
-    if (db.members.some(m => m.memberId.toLowerCase() === effectiveMemberId.toLowerCase() || (m.role !== 'MAIN_ADMIN' && normalizeMobileDigits(m.mobile) === cleanMobile))) {
+    const existingPcbPartyMobile = role !== 'MAIN_ADMIN' && (((db as any).mountingPcbParties || []) as any[]).some(party => normalizeMobileDigits(party.phone || party.mobile || party.memberId) === cleanMobile);
+    if (existingPcbPartyMobile || db.members.some(m => m.memberId.toLowerCase() === effectiveMemberId.toLowerCase() || (m.role !== 'MAIN_ADMIN' && normalizeMobileDigits(m.mobile) === cleanMobile))) {
       return res.status(400).json({ error: 'A member with this registered Mobile / Login ID already exists.' });
     }
 
@@ -11752,7 +11752,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       if (!isMainAdmin && cleanMobile.length !== 10) {
         return res.status(400).json({ error: 'Please enter a valid 10-digit mobile number.' });
       }
-      const dup = (db.members || []).some(m => m.id !== member.id && m.mobile.slice(-10) === cleanMobile);
+      const partyMobileConflict = member.role !== 'MAIN_ADMIN' && (((db as any).mountingPcbParties || []) as any[]).some(party => normalizeMobileDigits(party.phone || party.mobile || party.memberId) === cleanMobile);
+      const dup = partyMobileConflict || (db.members || []).some(m => m.id !== member.id && m.mobile.slice(-10) === cleanMobile);
       if (dup) {
         return res.status(400).json({ error: 'Another member is already registered with this mobile number.' });
       }
