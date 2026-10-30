@@ -9313,9 +9313,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const returnSubmissions = (((db as any).mountingPcbReturnSubmissions || []) as any[])
       .filter(record => record.partyId === party.id)
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    const notificationCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000;
     const notifications = ((db.notifications || []) as any[])
-      .filter(record => String(record.recipientId || '') === String(party.id) && String(record.recipientRole || '').toUpperCase() === 'PCB_JOB_WORK_PARTY')
-      .slice(0, 50)
+      .filter(record => {
+        const createdAt = Date.parse(String(record.createdAt || ''));
+        return String(record.recipientId || '') === String(party.id) &&
+          String(record.recipientRole || '').toUpperCase() === 'PCB_JOB_WORK_PARTY' &&
+          Number.isFinite(createdAt) && createdAt >= notificationCutoff;
+      })
+      .sort((a, b) => Date.parse(String(b.createdAt || '')) - Date.parse(String(a.createdAt || '')))
       .map(record => ({ id: record.id, title: record.title, message: record.message, createdAt: record.createdAt, read: Array.isArray(record.readBy) ? record.readBy.includes(String(party.id)) : Boolean(record.read) }));
     const smdItems = (((db as any).mountingPcbSmdItems || []) as any[]).filter(record => record.active !== false);
     return res.json({ party: partyInfo, items, smdItems, transactions, pendingByModel, returnSubmissions, notifications });
