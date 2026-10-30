@@ -25,6 +25,15 @@ export function installSecureFetchInterceptor() {
     const headers = new Headers(input instanceof Request ? input.headers : undefined);
     new Headers(init.headers).forEach((value, key) => headers.set(key, value));
 
+    if (sameOriginApi) {
+      let deviceId = safeLocalStorage.getItem('hoc_device_id');
+      if (!deviceId) {
+        deviceId = window.crypto?.randomUUID?.() || `device-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+        safeLocalStorage.setItem('hoc_device_id', deviceId);
+      }
+      headers.set('x-device-id', deviceId);
+    }
+
     if (sameOriginApi && !headers.has('Authorization') && !headers.has('x-auth-token')) {
       const token = ['hoc_admin_token', 'hoc_member_token', 'hoc_rep_token', 'hoc_customer_token']
         .map(key => safeLocalStorage.getItem(key) || safeSessionStorage.getItem(key)).find(Boolean);
