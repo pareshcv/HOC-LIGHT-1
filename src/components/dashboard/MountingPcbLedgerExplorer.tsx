@@ -214,24 +214,27 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
   const statementRows = modelStatementRows.map(tx => {
     const partyKey = tx.partyId;
     const prior = statementBalanceByParty.get(partyKey) || 0;
-    let incoming = 0;
-    let outgoing = 0;
+    let issued = 0;
+    let used = 0;
+    let returned = 0;
     let delta = 0;
     let movement = movementText(tx.type);
     if (selectedModel?.kind === 'BARE') {
-      if (tx.type === 'BARE_ISSUE') { outgoing = Number(tx.quantity); delta = outgoing; }
-      else { incoming = Number(tx.quantity); delta = -incoming; }
+      if (tx.type === 'BARE_ISSUE') { issued = Number(tx.quantity); delta = issued; }
+      else if (tx.type === 'FINISHED_RETURN') { used = Number(tx.quantity); delta = -used; }
+      else { returned = Number(tx.quantity); delta = -returned; }
     } else if (selectedModel?.kind === 'SMD') {
-      if (tx.type === 'SMD_ISSUE') { outgoing = Number(tx.quantity); delta = outgoing; }
-      else { incoming = Number(tx.quantity); delta = -incoming; }
+      if (tx.type === 'SMD_ISSUE') { issued = Number(tx.quantity); delta = issued; }
+      else if (tx.type === 'SMD_CONSUMED') { used = Number(tx.quantity); delta = -used; }
+      else { returned = Number(tx.quantity); delta = -returned; }
     } else {
-      incoming = Number(tx.quantity);
+      returned = Number(tx.quantity);
       movement = 'Assembly / Finish PCB received';
-      delta = incoming;
+      delta = returned;
     }
     const balance = prior + delta;
     statementBalanceByParty.set(partyKey, balance);
-    return { tx, incoming, outgoing, balance: Math.max(0, balance), movement };
+    return { tx, issued, used, returned, balance: Math.max(0, balance), movement };
   });
 
   const showIssueView = (kind: 'BARE_ISSUED' | 'SMD_ISSUED') => {
@@ -316,8 +319,8 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
           {selectedModel.kind === 'ASSEMBLY' && <p className="mt-1 text-xs text-slate-600">Accepted returns: {assemblyStats.find(row => row.id === selectedModel.id)?.returned.toLocaleString('en-IN') || '0'} pcs</p>}
         </div>
         {!statementRows.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No statement entries are recorded for this model.</p> : <div className="max-h-[52vh] overflow-auto rounded-lg border border-slate-200"><table className="w-full min-w-[640px] text-left text-sm">
-          <thead className="sticky top-0 bg-slate-50"><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 px-2">Date</th><th className="py-2 px-2">Voucher</th><th className="py-2 px-2">Party</th><th className="py-2 px-2">Movement</th><th className="py-2 px-2 text-right">In</th><th className="py-2 px-2 text-right">Out</th><th className="py-2 px-2 text-right">{selectedModel.kind === 'ASSEMBLY' ? 'Total received' : 'Balance'}</th></tr></thead>
-          <tbody>{statementRows.map(({ tx, incoming, outgoing, balance, movement }) => <tr key={tx.id} className="border-b last:border-0"><td className="py-2 px-2 whitespace-nowrap">{formatLedgerDate(tx.date)}</td><td className="py-2 px-2">{tx.voucherNo}</td><td className="py-2 px-2">{partyNames.get(tx.partyId) || 'Party'}</td><td className="py-2 px-2">{movement}</td><td className="py-2 px-2 text-right">{incoming ? incoming.toLocaleString('en-IN') : '—'}</td><td className="py-2 px-2 text-right">{outgoing ? outgoing.toLocaleString('en-IN') : '—'}</td><td className="py-2 px-2 text-right font-bold">{balance.toLocaleString('en-IN')}</td></tr>)}</tbody>
+          <thead className="sticky top-0 bg-slate-50"><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 px-2">Date</th><th className="py-2 px-2">Voucher</th><th className="py-2 px-2">Party</th><th className="py-2 px-2">Movement</th>{selectedModel.kind === 'ASSEMBLY' ? <><th className="py-2 px-2 text-right">Received</th><th className="py-2 px-2 text-right">Cumulative received</th></> : <><th className="py-2 px-2 text-right">Issued</th><th className="py-2 px-2 text-right">Used</th><th className="py-2 px-2 text-right">Returned</th><th className="py-2 px-2 text-right">Pending balance</th></>}</tr></thead>
+          <tbody>{statementRows.map(({ tx, issued, used, returned, balance, movement }) => <tr key={tx.id} className="border-b last:border-0"><td className="py-2 px-2 whitespace-nowrap">{formatLedgerDate(tx.date)}</td><td className="py-2 px-2">{tx.voucherNo}</td><td className="py-2 px-2">{partyNames.get(tx.partyId) || 'Party'}</td><td className="py-2 px-2">{movement}</td>{selectedModel.kind === 'ASSEMBLY' ? <><td className="py-2 px-2 text-right">{returned.toLocaleString('en-IN')}</td><td className="py-2 px-2 text-right font-bold">{balance.toLocaleString('en-IN')}</td></> : <><td className="py-2 px-2 text-right">{issued ? issued.toLocaleString('en-IN') : '—'}</td><td className="py-2 px-2 text-right">{used ? used.toLocaleString('en-IN') : '—'}</td><td className="py-2 px-2 text-right">{returned ? returned.toLocaleString('en-IN') : '—'}</td><td className="py-2 px-2 text-right font-bold">{balance.toLocaleString('en-IN')}</td></>}</tr>)}</tbody>
         </table></div>}
       </div>;
     }
