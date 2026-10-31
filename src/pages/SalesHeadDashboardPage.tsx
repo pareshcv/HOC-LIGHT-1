@@ -8,6 +8,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
+import { sortCustomersAZ } from '../utils/customerDirectoryUtils';
 
 type SalesRepRow = {
   id: string; name: string; employeeId?: string; mobile?: string; email?: string; city?: string;
@@ -176,7 +177,7 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
 
             {activeTab === 'customers' && <table className="w-full min-w-[900px] text-left text-xs">
               <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500"><tr>{['Customer / Shop','Contact','Location','Assigned Sales Representative','Status'].map(label => <th key={label} className="px-4 py-3 font-black">{label}</th>)}</tr></thead>
-              <tbody className="divide-y divide-slate-100">{filtered(data.customers, ['fullName','shopName','mobile','city','assignedSalesRepName']).map(customer => <tr key={customer.id} className="hover:bg-slate-50/80">
+              <tbody className="divide-y divide-slate-100">{sortCustomersAZ(filtered(data.customers, ['fullName','shopName','mobile','city','assignedSalesRepName'])).map(customer => <tr key={customer.id} className="hover:bg-slate-50/80">
                 <td className="px-4 py-3"><div className="font-bold">{customer.shopName || 'Unnamed Shop'}</div><div className="text-slate-500">{customer.fullName || '—'} · {customer.id}</div></td><td className="px-4 py-3">{customer.mobile || '—'}<div className="text-slate-500">{customer.email || ''}</div></td><td className="px-4 py-3">{[customer.city,customer.area].filter(Boolean).join(', ') || '—'}</td>
                 <td className="px-4 py-3"><select aria-label={`Assign ${customer.shopName} to Sales Representative`} value={customer.assignedSalesRepId || ''} disabled={savingCustomerId === customer.id} onChange={event => void assignCustomer(customer,event.target.value)} className="max-w-[360px] rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold outline-none focus:border-violet-400 disabled:opacity-60">
                   <option value="" disabled>Select Sales Representative</option>{data.salesReps.filter(rep => rep.status !== 'inactive').map(rep => <option key={rep.id} value={rep.id}>{rep.name}{rep.role === 'SALES_HEAD' ? ' · Sales Head' : ' · Sales Representative'} ({rep.mobile || rep.employeeId})</option>)}
