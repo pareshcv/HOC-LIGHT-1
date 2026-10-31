@@ -7,15 +7,66 @@ import { generateThermalPackingSlipPdf, downloadPdfBlob } from '../../utils/ther
 
 let thermalPrintSessionActive = false;
 
+export interface ThermalMountingPcbVoucher {
+  voucherNo: string;
+  date: string;
+  partyName: string;
+  lines: { id?: string; itemType: 'Bare PCB' | 'SMD'; itemName: string; quantity: number }[];
+}
+
+const ThermalMountingPcbSlipPreview: React.FC<{ voucher: ThermalMountingPcbVoucher }> = ({ voucher }) => {
+  const totalQuantity = voucher.lines.reduce((sum, line) => sum + Number(line.quantity || 0), 0);
+  return (
+    <div
+      className="thermal-packing-slip thermal-mounting-pcb-slip mx-auto bg-white font-sans text-left text-black"
+      style={{ width: '74mm', maxWidth: '74mm', boxSizing: 'border-box', padding: '4mm 0.5mm', border: '2px solid #000000', whiteSpace: 'normal', backgroundColor: '#ffffff', color: '#000000' }}
+    >
+      <div className="flex items-start justify-between gap-1 border-b-2 border-black py-1.5">
+        <div className="min-w-0 flex-1">
+          <div className="text-[8px] font-black uppercase tracking-widest">OUTWARD VOUCHER</div>
+          <div className="break-all font-mono text-lg font-black leading-tight">{voucher.voucherNo}</div>
+        </div>
+        <div className="shrink-0 border-2 border-black bg-black px-2 py-1 font-mono text-[10px] font-black tracking-wider text-white">PCB ISSUE</div>
+      </div>
+      <div className="border-b-2 border-black py-2">
+        <div className="text-[8px] font-black uppercase tracking-wider">ISSUED TO PARTY</div>
+        <div className="mt-0.5 break-words text-sm font-black uppercase leading-tight">{voucher.partyName}</div>
+        <div className="mt-1 text-[9px] font-bold">ISSUE DATE: {voucher.date}</div>
+      </div>
+      <div className="py-1.5">
+        <div className="mb-1 border-b border-black pb-1 text-[8px] font-black uppercase tracking-wider">ISSUED PCB / SMD ITEMS</div>
+        <table className="w-full table-fixed border-collapse text-left text-[9px]">
+          <thead><tr className="border-b border-black text-[8px] font-black uppercase"><th className="w-[12%] py-1 pr-1">#</th><th className="w-[18%] py-1 pr-1">Type</th><th className="w-[48%] py-1 pr-1">Item</th><th className="w-[22%] py-1 text-right">Qty</th></tr></thead>
+          <tbody>{voucher.lines.map((line, index) => <tr key={line.id || index} className="border-b border-slate-300 align-top">
+            <td className="py-1.5 pr-1 font-bold">{index + 1}</td>
+            <td className="py-1.5 pr-1 font-bold">{line.itemType === 'Bare PCB' ? 'PCB' : 'SMD'}</td>
+            <td className="break-words py-1.5 pr-1 font-semibold">{line.itemName}</td>
+            <td className="py-1.5 text-right font-black">{Number(line.quantity).toLocaleString('en-IN')} pcs</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <div className="flex items-center justify-between border-t-2 border-black py-1.5 font-mono text-[9px] font-black">
+        <span>LINES: {voucher.lines.length}</span><span>TOTAL QTY: {totalQuantity.toLocaleString('en-IN')} PCS</span>
+      </div>
+      <div className="mt-5 grid grid-cols-2 gap-3 text-center text-[8px] font-bold uppercase">
+        <div className="border-t border-black pt-1">Issued By</div>
+        <div className="border-t border-black pt-1">Received By</div>
+      </div>
+    </div>
+  );
+};
+
 interface ThermalPrintModalProps {
   orders: OrderRecord[];
   overrideRoute?: 'SKD' | 'FINISH';
+  mountingPcbVoucher?: ThermalMountingPcbVoucher;
   onClose: () => void;
 }
 
 export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
   orders,
   overrideRoute,
+  mountingPcbVoucher,
   onClose,
 }) => {
   const [downloading, setDownloading] = useState(false);
@@ -243,6 +294,14 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             break-after: auto !important;
             display: block !important;
           }
+          .thermal-mounting-pcb-slip {
+            white-space: normal !important;
+          }
+          .thermal-mounting-pcb-slip th,
+          .thermal-mounting-pcb-slip td {
+            white-space: normal !important;
+            overflow-wrap: anywhere !important;
+          }
           .thermal-packing-slip table {
             display: table !important;
             width: 100% !important;
@@ -284,9 +343,11 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
                   Packing Slip Print Preview
                 </h3>
                 <p className="text-[11px] text-slate-400">
-                  {printableOrders.length === 1
-                    ? `Order #${printableOrders[0].masterOrderId || printableOrders[0].id} • Ready to print packing slip`
-                    : `Batch Print: ${printableOrders.length} Orders Selected`}
+                  {mountingPcbVoucher
+                    ? `Outward voucher ${mountingPcbVoucher.voucherNo} • ${mountingPcbVoucher.partyName}`
+                    : printableOrders.length === 1
+                      ? `Order #${printableOrders[0].masterOrderId || printableOrders[0].id} • Ready to print packing slip`
+                      : `Batch Print: ${printableOrders.length} Orders Selected`}
                 </p>
               </div>
             </div>
@@ -334,7 +395,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <button
+              {!mountingPcbVoucher && <button
                 type="button"
                 onClick={handleDownloadPdf}
                 disabled={downloading}
@@ -342,7 +403,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
               >
                 <Download className="w-4 h-4 text-slate-600" />
                 <span>{downloading ? 'Building PDF...' : 'Download PDF'}</span>
-              </button>
+              </button>}
 
               <button
                 type="button"
@@ -351,7 +412,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
                 className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer active:scale-98 transition-all disabled:cursor-wait disabled:opacity-60"
               >
                 <Printer className="w-4 h-4 text-slate-950" />
-                <span>{printing ? 'Opening print dialog…' : 'Print Packing Slip'}</span>
+                <span>{printing ? 'Opening print dialog…' : mountingPcbVoucher ? 'Print Outward Slip' : 'Print Packing Slip'}</span>
               </button>
             </div>
           </div>
@@ -389,7 +450,9 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
 
           {/* Slip Content Viewport */}
           <div className="thermal-slip-list p-3 sm:p-5 overflow-y-auto min-h-0 flex-1 bg-slate-200/70 flex flex-col items-center gap-4">
-            {printableOrders.map((ord, idx) => (
+            {mountingPcbVoucher ? (
+              <ThermalMountingPcbSlipPreview voucher={mountingPcbVoucher} />
+            ) : printableOrders.map((ord, idx) => (
               <ThermalPackingSlip
                 key={ord.id || idx}
                 order={ord}
@@ -403,7 +466,7 @@ export const ThermalPrintModal: React.FC<ThermalPrintModalProps> = ({
           {/* Footer */}
           <div className="bg-slate-50 p-3 sm:p-4 border-t border-slate-200 flex items-center justify-between shrink-0 no-print">
             <span className="text-[11px] text-slate-500">
-              Format: Standard 4" Slip • Single Row Per Item • Scannable QR Code
+              {mountingPcbVoucher ? 'Format: 80mm paper • 74mm slip • Outward item list' : 'Format: Standard 4" Slip • Single Row Per Item • Scannable QR Code'}
             </span>
             <button
               onClick={onClose}
