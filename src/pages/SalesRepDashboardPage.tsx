@@ -20,6 +20,7 @@ import { UniversalOrderFilterBar } from '../components/dashboard/UniversalOrderF
 import { OrderCardItemMatrix } from '../components/dashboard/OrderCardItemMatrix';
 import { CompanyRunningOrdersTab } from '../components/dashboard/CompanyRunningOrdersTab';
 import { UniversalOrderSortOption, sortOrdersUniversally } from '../utils/orderSortingUtils';
+import { sortCustomersAZ } from '../utils/customerDirectoryUtils';
 import {
   DUE_DAYS_OPTIONS,
   filterOrdersByDueDays,
@@ -1527,12 +1528,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const targetProgress = Math.min(100, Math.round((targetAchieved / monthlyTarget) * 100));
 
   // Filtered Lists
-  const filteredCustomers = customers.filter(c => 
-    c.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.shopName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.city.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.mobile.includes(searchQuery)
-  );
+  const filteredCustomers = sortCustomersAZ(customers.filter(c => 
+    String(c.fullName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+    String(c.shopName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+    String(c.city || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+    String(c.mobile || '').includes(searchQuery)
+  ));
 
   const filteredInquiries = monthInquiries
     .filter(inq => {
@@ -4446,7 +4447,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <label className="font-extrabold text-amber-950 text-xs block">Select Customer for Order #{editingOrder.masterOrderId || editingOrder.id}</label>
                 <select value={editCustomerId} onChange={event => setEditCustomerId(event.target.value)} className="w-full min-h-11 px-3 py-2 bg-white border border-slate-300 rounded-xl font-bold text-sm text-slate-900">
                   <option value="__current__">{editingOrder.customerShopName || editingOrder.shopName || editingOrder.customerName || 'Keep current customer'}</option>
-                  {customers.filter(customer => customer.status !== 'inactive' || customer.id === editingOrder.customerId).sort((a, b) => String(a.shopName || a.fullName || '').localeCompare(String(b.shopName || b.fullName || ''), 'en-IN', { sensitivity: 'base' })).map(customer => (
+                  {sortCustomersAZ(customers.filter(customer => customer.status !== 'inactive' || customer.id === editingOrder.customerId)).map(customer => (
                     <option key={customer.id} value={customer.id}>{customer.shopName || customer.fullName || 'Customer'} · {customer.city || 'City not set'} · {customer.mobile || 'No mobile'}</option>
                   ))}
                 </select>
