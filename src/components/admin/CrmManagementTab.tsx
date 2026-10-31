@@ -3574,7 +3574,7 @@ export const CrmManagementTab: React.FC = () => {
           onMouseDown={(event) => { if (event.target === event.currentTarget && !isSavingInquiryEdit) setEditingInquiry(null); }}
         >
           <form
-            className="my-auto w-full max-w-2xl rounded-2xl bg-white p-5 shadow-2xl"
+            className="my-auto w-full max-w-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl"
             onSubmit={(event) => { event.preventDefault(); void handleSaveInquiryEdits(); }}
           >
             <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-200 pb-3">
