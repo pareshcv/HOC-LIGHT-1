@@ -3,6 +3,7 @@ import { Customer, CustomerDeliveryAddress } from '../types';
 import { useCatalogue } from '../context/CatalogueContext';
 import { AddCustomerModal } from '../components/admin/AddCustomerModal';
 import { CustomerAssignmentOption, CustomerEditModal } from '../components/dashboard/CustomerEditModal';
+import { sortCustomersAZ } from '../utils/customerDirectoryUtils';
 import { Building2, Search, Plus, Pencil, Users, RefreshCw, Printer, X } from 'lucide-react';
 
 type CustomerEntry = {
@@ -83,10 +84,10 @@ export const AccountingCustomerManagementPage: React.FC = () => {
 
   const visibleCustomers = useMemo(() => {
     const normalized = query.trim().toLowerCase();
-    return customers.filter(customer => (showInactive || customer.status !== 'inactive') && (!normalized || [
+    return sortCustomersAZ(customers.filter(customer => (showInactive || customer.status !== 'inactive') && (!normalized || [
       customer.id, customer.fullName, customer.shopName, customer.mobile, customer.city,
       customer.gstNumber, customer.assignedSalesRepName
-    ].some(value => String(value || '').toLowerCase().includes(normalized))));
+    ].some(value => String(value || '').toLowerCase().includes(normalized)))));
   }, [customers, query, showInactive]);
 
   const beginAdd = () => {
@@ -339,9 +340,9 @@ export const AccountingCustomerManagementPage: React.FC = () => {
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><h2 className="font-black text-slate-900">Customer Directory</h2><span className="text-xs font-bold text-slate-500">{visibleCustomers.length} accounts</span></div>
         {loading ? <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading customer accounts…</div>
           : visibleCustomers.length === 0 ? <div className="p-8 text-center text-sm text-slate-500"><Building2 className="mx-auto mb-2 h-7 w-7 text-slate-300" />No customer accounts found.</div>
-          : <div className="divide-y divide-slate-100">
+          : <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
             {visibleCustomers.map(customer => (
-              <article key={customer.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
+              <article key={customer.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:items-start">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800"><Building2 className="h-5 w-5" /></div>
                   <div className="min-w-0 flex-1">
