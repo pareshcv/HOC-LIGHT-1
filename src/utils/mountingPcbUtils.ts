@@ -40,6 +40,10 @@ export interface MountingPcbTransaction {
   updatedByName?: string;
   deletedAt?: string;
   deletedByName?: string;
+  voucherAmount?: number;
+  voucherPhotoUrl?: string;
+  voucherPhotoName?: string;
+  sourceSubmissionId?: string;
 }
 
 export interface MountingPcbPartyBalance {
