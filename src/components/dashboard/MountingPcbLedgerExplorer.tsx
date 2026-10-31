@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   MountingPcbParty,
   MountingPcbSmdItem,
@@ -57,22 +57,35 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
   const [monthFilter, setMonthFilter] = useState('');
   const [pcbFilter, setPcbFilter] = useState('');
   const [assemblyFilter, setAssemblyFilter] = useState('');
+  const [partyScopeId, setPartyScopeId] = useState(parties.length === 1 ? parties[0].id : '');
+
+  useEffect(() => {
+    if (partyScopeId && !parties.some(party => party.id === partyScopeId)) setPartyScopeId('');
+  }, [parties, partyScopeId]);
 
   const activeTransactions = useMemo(
     () => transactions.filter(tx => !tx.deletedAt),
     [transactions]
   );
+  const scopedParties = useMemo(
+    () => partyScopeId ? parties.filter(party => party.id === partyScopeId) : parties,
+    [parties, partyScopeId]
+  );
+  const scopedTransactions = useMemo(
+    () => activeTransactions.filter(tx => !partyScopeId || tx.partyId === partyScopeId),
+    [activeTransactions, partyScopeId]
+  );
   const bareBalances = useMemo(
-    () => summarizeMountingPcbJobWork(items, parties, activeTransactions),
-    [items, parties, activeTransactions]
+    () => summarizeMountingPcbJobWork(items, scopedParties, scopedTransactions),
+    [items, scopedParties, scopedTransactions]
   );
   const smdBalances = useMemo(
-    () => summarizeMountingPcbSmdStock(smdItems, parties, activeTransactions),
-    [smdItems, parties, activeTransactions]
+    () => summarizeMountingPcbSmdStock(smdItems, scopedParties, scopedTransactions),
+    [smdItems, scopedParties, scopedTransactions]
   );
   const movementVouchers = useMemo(
-    () => groupMountingPcbTransactionsByVoucher(activeTransactions),
-    [activeTransactions]
+    () => groupMountingPcbTransactionsByVoucher(scopedTransactions),
+    [scopedTransactions]
   );
   const partyNames = useMemo(
     () => new Map(parties.map(party => [party.id, party.name])),
@@ -99,7 +112,20 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
     [assemblyModels]
   );
 
-  const bareStats = useMemo(() => items.map(item => {
+  const issuedBareIds = useMemo(() => new Set(scopedTransactions
+    .filter(tx => tx.type === 'BARE_ISSUE' && Number(tx.quantity) > 0)
+    .map(tx => tx.bareItemId)), [scopedTransactions]);
+  const issuedSmdIds = useMemo(() => new Set(scopedTransactions
+    .filter(tx => tx.type === 'SMD_ISSUE' && Number(tx.quantity) > 0)
+    .map(tx => tx.smdItemId || '')), [scopedTransactions]);
+  const bareModelOptions = useMemo(() => items.filter(item => issuedBareIds.has(item.id)), [items, issuedBareIds]);
+  const smdModelOptions = useMemo(() => smdItems.filter(item => issuedSmdIds.has(item.id)), [smdItems, issuedSmdIds]);
+  const assemblyModelOptions = useMemo(
+    () => assemblyModels.filter(model => issuedBareIds.has(model.bareItemId)),
+    [assemblyModels, issuedBareIds]
+  );
+
+  const bareStats = useMemo(() => bareModelOptions.map(item => {
     const rows = bareBalances.filter(row => row.bareItemId === item.id);
     return {
       id: item.id,
@@ -109,9 +135,9 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
       returned: rows.reduce((sum, row) => sum + row.bareReturned, 0),
       pending: rows.reduce((sum, row) => sum + row.pending, 0)
     };
-  }).filter(row => activeTransactions.some(tx => tx.bareItemId === row.id)), [items, bareBalances, activeTransactions]);
+  }), [bareModelOptions, bareBalances]);
 
-  const smdStats = useMemo(() => smdItems.map(item => {
+  const smdStats = useMemo(() => smdModelOptions.map(item => {
     const rows = smdBalances.filter(row => row.smdItemId === item.id);
     return {
       id: item.id,
@@ -121,14 +147,14 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
       returned: rows.reduce((sum, row) => sum + row.returned, 0),
       pending: rows.reduce((sum, row) => sum + row.pending, 0)
     };
-  }).filter(row => activeTransactions.some(tx => tx.smdItemId === row.id)), [smdItems, smdBalances, activeTransactions]);
+  }), [smdModelOptions, smdBalances]);
 
-  const assemblyStats = useMemo(() => assemblyModels.map(model => {
-    const returned = activeTransactions
+  const assemblyStats = useMemo(() => assemblyModelOptions.map(model => {
+    const returned = scopedTransactions
       .filter(tx => tx.type === 'FINISHED_RETURN' && tx.finishedItemId === model.id)
       .reduce((sum, tx) => sum + Number(tx.quantity || 0), 0);
     return { ...model, returned };
-  }).filter(row => activeTransactions.some(tx => tx.finishedItemId === row.id)), [assemblyModels, activeTransactions]);
+  }), [assemblyModelOptions, scopedTransactions]);
 
   const bareIssuedTotal = bareStats.reduce((sum, row) => sum + row.issued, 0);
   const barePendingTotal = bareStats.reduce((sum, row) => sum + row.pending, 0);
@@ -137,10 +163,10 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
 
   const issueVoucherGroups = (kind: 'BARE_ISSUED' | 'SMD_ISSUED') => {
     const targetType = kind === 'BARE_ISSUED' ? 'BARE_ISSUE' : 'SMD_ISSUE';
-    return groupMountingPcbTransactionsByVoucher(activeTransactions.filter(tx => tx.type === targetType));
+    return groupMountingPcbTransactionsByVoucher(scopedTransactions.filter(tx => tx.type === targetType));
   };
 
-  const filteredTransactions = useMemo(() => activeTransactions.filter(tx => {
+  const filteredTransactions = useMemo(() => scopedTransactions.filter(tx => {
     if (fixedMovement && tx.type !== fixedMovement) return false;
     if (dateFilter && tx.date !== dateFilter) return false;
     if (monthFilter && String(tx.date || '').slice(0, 7) !== monthFilter) return false;
@@ -158,7 +184,7 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
       if (isSmdModel ? tx.smdItemId !== selectedModelId : tx.finishedItemId !== selectedModelId) return false;
     }
     return true;
-  }), [activeTransactions, assemblyBareById, fixedMovement, dateFilter, monthFilter, pcbFilter, assemblyFilter]);
+  }), [scopedTransactions, assemblyBareById, fixedMovement, dateFilter, monthFilter, pcbFilter, assemblyFilter]);
 
   const filteredVouchers = useMemo(
     () => groupMountingPcbTransactionsByVoucher(filteredTransactions),
@@ -185,7 +211,7 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
 
   const selectedModelTransactions = (selection: ModelSelection) => {
     if (selection.kind === 'BARE') {
-      return activeTransactions.filter(tx => {
+      return scopedTransactions.filter(tx => {
         const mappedBareItemId = tx.type === 'FINISHED_RETURN'
           ? assemblyBareById.get(tx.finishedItemId || '') || tx.bareItemId
           : tx.bareItemId;
@@ -194,10 +220,10 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
       });
     }
     if (selection.kind === 'SMD') {
-      return activeTransactions.filter(tx => tx.smdItemId === selection.id &&
+      return scopedTransactions.filter(tx => tx.smdItemId === selection.id &&
         ['SMD_ISSUE', 'SMD_RETURN', 'SMD_CONSUMED'].includes(tx.type));
     }
-    return activeTransactions.filter(tx => tx.finishedItemId === selection.id && tx.type === 'FINISHED_RETURN');
+    return scopedTransactions.filter(tx => tx.finishedItemId === selection.id && tx.type === 'FINISHED_RETURN');
   };
 
   const modelStatementRows = selectedModel ? selectedModelTransactions(selectedModel).slice().sort((a, b) =>
@@ -286,15 +312,16 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
   };
 
   const renderFullHistory = () => <div className="space-y-3">
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+      {parties.length > 1 && <label className="text-[11px] font-bold text-slate-700">Party<select value={partyScopeId} onChange={event => { setPartyScopeId(event.target.value); setPcbFilter(''); setAssemblyFilter(''); }} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs"><option value="">All parties</option>{parties.map(party => <option key={party.id} value={party.id}>{party.name}</option>)}</select></label>}
       <label className="text-[11px] font-bold text-slate-700">Date<input type="date" value={dateFilter} onChange={event => setDateFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs" /></label>
       <label className="text-[11px] font-bold text-slate-700">Month<input type="month" value={monthFilter} onChange={event => setMonthFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs" /></label>
-      <label className="text-[11px] font-bold text-slate-700">PCB model<select value={pcbFilter} onChange={event => setPcbFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs"><option value="">All PCB models</option>{items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label className="text-[11px] font-bold text-slate-700">Assembly / SMD model<select value={assemblyFilter} onChange={event => setAssemblyFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs"><option value="">All Assembly / SMD models</option>{assemblyModels.map(model => <option key={'FINISH:' + model.id} value={'FINISH:' + model.id}>Assembly: {model.name}</option>)}{smdItems.map(model => <option key={'SMD:' + model.id} value={'SMD:' + model.id}>SMD: {model.name}</option>)}</select></label>
+      <label className="text-[11px] font-bold text-slate-700">PCB model<select value={pcbFilter} onChange={event => setPcbFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs"><option value="">All issued PCB models</option>{bareModelOptions.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label className="text-[11px] font-bold text-slate-700">Assembly / SMD model<select value={assemblyFilter} onChange={event => setAssemblyFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs"><option value="">All issued Assembly / SMD models</option>{assemblyModelOptions.map(model => <option key={'FINISH:' + model.id} value={'FINISH:' + model.id}>Finish: {model.name}</option>)}{smdModelOptions.map(model => <option key={'SMD:' + model.id} value={'SMD:' + model.id}>SMD: {model.name}</option>)}</select></label>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
       <span>{filteredVouchers.length} voucher(s) found</span>
-      {(dateFilter || monthFilter || pcbFilter || assemblyFilter || fixedMovement) && <button type="button" onClick={() => openAll(null)} className="font-bold text-indigo-700 underline">Clear filters</button>}
+      {(dateFilter || monthFilter || pcbFilter || assemblyFilter || fixedMovement || partyScopeId) && <button type="button" onClick={() => { setDateFilter(''); setMonthFilter(''); setPcbFilter(''); setAssemblyFilter(''); setPartyScopeId(parties.length === 1 ? parties[0].id : ''); setFixedMovement(null); setSelectedVoucherId(''); }} className="font-bold text-indigo-700 underline">Clear filters</button>}
     </div>
     {!filteredVouchers.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No voucher entries match these filters.</p> : <div className="max-h-[56vh] overflow-auto rounded-lg border border-slate-200">
       <table className="w-full min-w-[650px] text-left text-sm">
