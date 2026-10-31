@@ -9563,6 +9563,62 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
     if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
     if (!Array.isArray((db as any).mountingPcbSmdItems)) (db as any).mountingPcbSmdItems = [];
+    const ledgerRows = (((db as any).mountingPcbJobWorkTransactions || []) as any[]);
+    const groupedLedger = new Map<string, any[]>();
+    for (const tx of ledgerRows) {
+      const id = String(tx.voucherId || '');
+      if (!id) continue;
+      groupedLedger.set(id, [...(groupedLedger.get(id) || []), tx]);
+    }
+    const fullyDeletedVoucherIds = new Set(Array.from(groupedLedger.entries())
+      .filter(([, rows]) => rows.some(tx => tx.deletedAt) && rows.every(tx => tx.deletedAt))
+      .map(([id]) => id));
+    const deletedSubmissionIds = new Set(ledgerRows
+      .filter(tx => fullyDeletedVoucherIds.has(String(tx.voucherId || '')) && tx.sourceSubmissionId)
+      .map(tx => String(tx.sourceSubmissionId)));
+    let reconciledDeletedVoucherLinks = false;
+    const reconcileAt = new Date().toISOString();
+    for (const payable of (((db as any).mountingPcbPayables || []) as any[])) {
+      const linked = fullyDeletedVoucherIds.has(String(payable.voucherId || '')) ||
+        fullyDeletedVoucherIds.has(String(payable.sourceVoucherId || '')) ||
+        (payable.sourceSubmissionId && deletedSubmissionIds.has(String(payable.sourceSubmissionId)));
+      if (!linked || payable.status === 'CANCELLED') continue;
+      payable.creditAmount = Math.max(0, Number(payable.paidAmount || 0));
+      payable.status = 'CANCELLED';
+      payable.pendingAmount = 0;
+      payable.cancelledAt = reconcileAt;
+      payable.cancelledByName = 'System reconciliation';
+      payable.cancelReason = 'Linked source voucher was already deleted.';
+      payable.updatedAt = reconcileAt;
+      reconciledDeletedVoucherLinks = true;
+    }
+    for (const submission of (((db as any).mountingPcbReturnSubmissions || []) as any[])) {
+      if ((!deletedSubmissionIds.has(String(submission.id)) && !fullyDeletedVoucherIds.has(String(submission.acceptedVoucherId || ''))) || submission.status === 'CANCELLED') continue;
+      submission.status = 'CANCELLED';
+      submission.cancelledAt = reconcileAt;
+      submission.cancelledByName = 'System reconciliation';
+      submission.cancellationNote = 'Linked accepted voucher was already deleted.';
+      submission.updatedAt = reconcileAt;
+      reconciledDeletedVoucherLinks = true;
+    }
+    for (const journal of (((db as any).mountingPcbStockJournals || []) as any[])) {
+      const linked = fullyDeletedVoucherIds.has(String(journal.sourceVoucherId || '')) ||
+        (journal.sourceSubmissionId && deletedSubmissionIds.has(String(journal.sourceSubmissionId)));
+      if (!linked || ['CANCELLED', 'REVERSED', 'REVERSAL_PENDING'].includes(String(journal.status || ''))) continue;
+      journal.sourceDeletedAt = reconcileAt;
+      journal.sourceDeletedBy = 'System reconciliation';
+      if (journal.status === 'PENDING') {
+        journal.status = 'CANCELLED';
+        journal.cancelledAt = reconcileAt;
+        journal.cancelledBy = 'System reconciliation';
+      } else if (journal.status === 'POSTED') {
+        journal.status = 'REVERSAL_PENDING';
+        journal.reversalRequiredAt = reconcileAt;
+        journal.reversalNotice = 'Source voucher was already deleted. Verify the posted stock entry and confirm its removal or reversal.';
+      }
+      reconciledDeletedVoucherLinks = true;
+    }
+    if (reconciledDeletedVoucherLinks) saveDatabase(db);
     return res.json({
       items: db.mountingPcbItems,
       smdItems: (db as any).mountingPcbSmdItems.filter((item: any) => item.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)),
@@ -9715,7 +9771,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray((db as any).mountingPcbPayables)) (db as any).mountingPcbPayables = [];
     if (!Array.isArray((db as any).mountingPcbPayments)) (db as any).mountingPcbPayments = [];
-    const payable = ((db as any).mountingPcbPayables as any[]).find(row => row.id === String(req.body?.payableId || ''));
+    const payable = ((db as any).mountingPcbPayables as any[]).find(row => row.id === String(req.body?.payableId || '') && row.status !== 'CANCELLED');
     if (!payable) return res.status(404).json({ error: 'Job-work payable voucher not found.' });
     const amount = Number(req.body?.amount);
     const paymentVoucherNo = String(req.body?.paymentVoucherNo || '').trim().slice(0, 100);
@@ -9759,7 +9815,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const payables = (db as any).mountingPcbPayables as any[];
     const pendingPayables = payables
       .map(payable => ({ payable, pendingPaise: Math.max(0, Math.round(Number(payable.amount || 0) * 100) - Math.round(Number(payable.paidAmount || 0) * 100)) }))
-      .filter(row => row.pendingPaise > 0)
+      .filter(row => row.pendingPaise > 0 && row.payable.status !== 'CANCELLED')
       .sort((a, b) => String(a.payable.createdAt || '').localeCompare(String(b.payable.createdAt || '')) || String(a.payable.id || '').localeCompare(String(b.payable.id || '')));
     const totalPendingPaise = pendingPayables.reduce((sum, row) => sum + row.pendingPaise, 0);
     if (amountPaise > totalPendingPaise) return res.status(409).json({ error: 'Payment cannot exceed the total pending job-work amount.' });
@@ -9815,6 +9871,23 @@ const oldName = order.responsibleMemberName || 'unassigned';
     journal.postedAt = new Date().toISOString();
     journal.postedBy = String(actor.name || actor.identifier || 'Accounting');
     journal.notes = String(req.body?.notes || '').trim().slice(0, 500);
+    saveDatabase(db);
+    return res.json({ success: true, journal });
+  });
+
+  router.post('/accounting/mounting-pcb/stock-journals/:journalId/acknowledge-reversal', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const journals = ((db as any).mountingPcbStockJournals || []) as any[];
+    const journal = journals.find(row => row.id === String(req.params.journalId));
+    if (!journal) return res.status(404).json({ error: 'PCB mounting journal not found.' });
+    if (journal.status !== 'REVERSAL_PENDING') return res.status(409).json({ error: 'This journal is not waiting for a deleted-voucher reversal acknowledgement.' });
+    if (req.body?.verified !== true) return res.status(400).json({ error: 'Confirm that the posted stock entry was checked and reversed or removed.' });
+    const actor = (req as any).user || {};
+    journal.status = 'REVERSED';
+    journal.reversedAt = new Date().toISOString();
+    journal.reversedBy = String(actor.name || actor.identifier || 'Accounting');
+    journal.reversalReference = String(req.body?.reference || '').trim().slice(0, 300);
+    journal.reversalNote = String(req.body?.note || '').trim().slice(0, 500);
     saveDatabase(db);
     return res.json({ success: true, journal });
   });
@@ -10408,14 +10481,70 @@ const oldName = order.responsibleMemberName || 'unassigned';
     if (!active.length) return res.status(404).json({ error: 'Active PCB voucher not found.' });
     const actor = (req as any).user || {};
     const deletedAt = new Date().toISOString();
+    const actorId = String(actor.userId || actor.id || '');
+    const actorName = String(actor.name || actor.identifier || 'Accounting');
+    const actorRole = String(actor.role || 'ACCOUNTING');
+    const sourceSubmissionIds = new Set(active.map(tx => String(tx.sourceSubmissionId || '')).filter(Boolean));
+    const voucherNo = String(active[0].voucherNo || voucherId);
+
     (db as any).mountingPcbJobWorkTransactions = records.map(tx => tx.voucherId === voucherId && !tx.deletedAt ? {
-      ...tx, deletedAt,
-      deletedById: String(actor.userId || actor.id || ''),
-      deletedByName: String(actor.name || actor.identifier || 'Accounting'),
-      deletedByRole: String(actor.role || 'ACCOUNTING')
+      ...tx, deletedAt, deletedById: actorId, deletedByName: actorName, deletedByRole: actorRole
     } : tx);
+
+    const payables = (((db as any).mountingPcbPayables || []) as any[]);
+    for (const payable of payables) {
+      const isLinked = String(payable.voucherId || '') === voucherId ||
+        String(payable.sourceVoucherId || '') === voucherId ||
+        (payable.sourceSubmissionId && sourceSubmissionIds.has(String(payable.sourceSubmissionId)));
+      if (!isLinked || payable.status === 'CANCELLED') continue;
+      payable.creditAmount = Math.max(0, Number(payable.paidAmount || 0));
+      payable.status = 'CANCELLED';
+      payable.pendingAmount = 0;
+      payable.cancelledAt = deletedAt;
+      payable.cancelledById = actorId;
+      payable.cancelledByName = actorName;
+      payable.cancelReason = String(req.body?.reason || 'Source voucher deleted.').trim().slice(0, 500);
+      payable.updatedAt = deletedAt;
+    }
+
+    const submissions = (((db as any).mountingPcbReturnSubmissions || []) as any[]);
+    for (const submission of submissions) {
+      if (!sourceSubmissionIds.has(String(submission.id)) && String(submission.acceptedVoucherId || '') !== voucherId) continue;
+      submission.status = 'CANCELLED';
+      submission.cancelledAt = deletedAt;
+      submission.cancelledById = actorId;
+      submission.cancelledByName = actorName;
+      submission.cancellationNote = String(req.body?.reason || 'Accepted return voucher deleted.').trim().slice(0, 500);
+      submission.updatedAt = deletedAt;
+    }
+
+    const journals = (((db as any).mountingPcbStockJournals || []) as any[]);
+    for (const journal of journals) {
+      const isLinked = String(journal.sourceVoucherId || '') === voucherId ||
+        String(journal.sourceSubmissionId || '') !== '' && sourceSubmissionIds.has(String(journal.sourceSubmissionId));
+      if (!isLinked || ['CANCELLED', 'REVERSED'].includes(String(journal.status || ''))) continue;
+      journal.sourceDeletedAt = deletedAt;
+      journal.sourceDeletedBy = actorName;
+      journal.sourceDeletedVoucherNo = voucherNo;
+      if (journal.status === 'PENDING') {
+        journal.status = 'CANCELLED';
+        journal.cancelledAt = deletedAt;
+        journal.cancelledBy = actorName;
+      } else if (journal.status === 'POSTED') {
+        journal.status = 'REVERSAL_PENDING';
+        journal.reversalRequiredAt = deletedAt;
+        journal.reversalNotice = 'Source voucher deleted. Verify the posted stock entry and confirm its removal or reversal.';
+      }
+    }
+
     saveDatabase(db);
-    return res.json({ success: true, voucherId, deletedLineCount: active.length });
+    return res.json({
+      success: true,
+      voucherId,
+      deletedLineCount: active.length,
+      cancelledPayableCount: payables.filter(row => row.status === 'CANCELLED' && row.cancelledAt === deletedAt).length,
+      reversalPendingCount: journals.filter(row => row.status === 'REVERSAL_PENDING' && row.reversalRequiredAt === deletedAt).length
+    });
   });
 
   // Accounting Stock Journal (JV) History
