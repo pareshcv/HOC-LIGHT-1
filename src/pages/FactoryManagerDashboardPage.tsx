@@ -52,6 +52,7 @@ import {
   XCircle
 } from 'lucide-react';
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
+import { MountingPcbTab } from '../components/dashboard/MountingPcbTab';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
@@ -79,7 +80,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 }) => {
   const { memberUser, logout } = useCustomerAuth();
 
-  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', 'new_orders', ['new_orders', 'running_orders', 'production_line', 'skd_line', 'completed', 'all_orders', 'order_search'] as const));
+  const [activeNavTab, setActiveNavTab] = useState<string>(() => getAppNavigationSnapshotValue('hocDashboardTab', 'new_orders', ['new_orders', 'running_orders', 'production_line', 'skd_line', 'completed', 'all_orders', 'order_search', 'mounting_pcb'] as const));
   useNotificationCategoryRead('FACTORY_MANAGER', getNotificationCategoryForTab('FACTORY_MANAGER', activeNavTab));
   useNotificationTargetListener(['factory-manager'], target => {
     const category = getNotificationCategory({ ...target, role: 'FACTORY_MANAGER' });
@@ -511,6 +512,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'skd_line', label: '4. SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
     { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: completedOrders.length },
     { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: totalOrderCount },
+    { id: 'mounting_pcb', label: 'Mounting PCB Records', icon: Layers },
     { id: 'order_search', label: 'Universal Order Search', icon: Search }
   ];
 
@@ -613,7 +615,9 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           <button onClick={() => setIncomingBanner(null)} className="text-white bg-amber-600 px-2 py-1 rounded-lg text-sm">Dismiss</button>
         </div>
       )}
-      {activeNavTab === 'order_search' ? (
+      {activeNavTab === 'mounting_pcb' ? (
+        <MountingPcbTab hideJobWorkPaymentTracking />
+      ) : activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}
           onBack={() => setActiveNavTab('new_orders')}
