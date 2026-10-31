@@ -22,7 +22,6 @@ interface MountingPcbLedgerExplorerProps {
   showSummaryCards?: boolean;
   showRecentHistory?: boolean;
   showStatisticsTriggers?: boolean;
-  showStatisticsTriggers?: boolean;
 }
 
 const formatLedgerDate = (value: string) => {
@@ -48,7 +47,6 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
   parties,
   showSummaryCards = false,
   showRecentHistory = true,
-  showStatisticsTriggers = true,
   showStatisticsTriggers = true
 }) => {
   const [activeView, setActiveView] = useState<ExplorerKind | 'ALL' | 'BARE_STATS' | 'SMD_STATS' | 'ASSEMBLY_STATS' | null>(null);
