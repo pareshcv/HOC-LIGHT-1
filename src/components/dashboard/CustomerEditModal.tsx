@@ -118,9 +118,9 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full my-auto sm:my-0 p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-hidden overscroll-contain">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-4 sm:p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95 duration-150 flex flex-col min-h-0 max-h-[calc(100vh-1rem)] max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)] overflow-hidden">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 shrink-0">
           <div className="flex items-center gap-2 text-amber-600">
             <Edit2 className="w-5 h-5" />
             <h3 className="font-bold text-slate-900 text-base">Edit Customer Details</h3>
@@ -132,7 +132,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
 
         {editError && <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs font-semibold">{editError}</div>}
 
-        <form onSubmit={handleSave} className="space-y-3">
+        <form onSubmit={handleSave} className="space-y-3 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
           <div className="p-3 bg-amber-50/80 border border-amber-200 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-bold text-slate-800">Assigned Representative: {customer.assignedSalesRepName || currentRep?.name || 'Sales Desk'}</span>
             <span className="font-mono text-amber-900 font-bold">Customer / Shop ID: {customer.id}</span>
@@ -222,7 +222,7 @@ export const CustomerEditModal: React.FC<CustomerEditModalProps> = ({
             <input type="text" value={editPassword} onChange={event => setEditPassword(event.target.value)} className="w-full text-xs p-2.5 border border-slate-300 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 font-mono" />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 sticky bottom-0 bg-white">
             <button type="button" onClick={onClose} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl cursor-pointer">Cancel</button>
             <button type="submit" disabled={editLoading} className="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl shadow-sm cursor-pointer disabled:opacity-50">
               {editLoading ? 'Saving...' : 'Save Customer Changes'}
