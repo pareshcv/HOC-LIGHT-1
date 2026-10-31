@@ -694,7 +694,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       }
     }
     return (
-      <div className="mt-2 max-h-56 space-y-2 overflow-auto overscroll-contain rounded-lg border border-violet-100 bg-white p-2 text-slate-900">
+      <div className="mt-2 max-h-[24rem] w-full space-y-2 overflow-auto overscroll-contain text-slate-900">
         {grouped.size > 0 && <table className="w-full min-w-[620px] text-left text-xs text-slate-900">
           <thead><tr className="border-b border-violet-200 text-[10px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Finish PCB returned</th><th className="py-2 pr-3">Bare PCB used</th><th className="py-2">SMD used</th></tr></thead>
           <tbody>{Array.from(grouped.values()).map((row, index) => <tr key={row.finishedItemId + row.bareItemId + index} className="border-b border-violet-100 last:border-0 align-top text-slate-900">
