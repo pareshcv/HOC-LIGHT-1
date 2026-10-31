@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertCircle, CheckCircle2, ClipboardList, Copy, Pencil, Plus, Printer, RefreshCw, Send, Trash2, X } from 'lucide-react';
 import { ThermalPrintModal } from './ThermalPrintModal';
 import { ProductGalleryModal } from '../ProductGalleryModal';
+import { MountingPcbLedgerExplorer } from './MountingPcbLedgerExplorer';
 import { MountingPcbMovementType, MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, getAvailableMountingPcbFinishVariants, summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../../utils/mountingPcbUtils';
 
 type MovementLine = { id?: string; type: MountingPcbMovementType; bareItemId: string; finishedItemId: string; smdItemId: string; quantity: string };
@@ -641,6 +642,7 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
           {!smdBalances.some(row => row.issued || row.returned || row.consumed) ? <p className="text-sm text-black">No SMD movements are recorded.</p> :
             <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">SMD model</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Used in accepted Finish PCB</th><th className="py-2 pr-3">SMD returned</th><th className="py-2 text-right">Balance</th></tr></thead><tbody>{smdBalances.filter(row => row.issued || row.returned || row.consumed).sort((a, b) => (partyLookup.get(a.partyId) || '').localeCompare(partyLookup.get(b.partyId) || '') || (data.smdItems.find(item => item.id === a.smdItemId)?.name || '').localeCompare(data.smdItems.find(item => item.id === b.smdItemId)?.name || '')).map(row => <tr key={row.partyId + row.smdItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{partyLookup.get(row.partyId) || row.partyId}</td><td className="py-2 pr-3">{data.smdItems.find(item => item.id === row.smdItemId)?.name || row.smdItemId}</td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.consumed.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.returned.toLocaleString('en-IN')}</td><td className="py-2 text-right font-black text-amber-800">{row.pending.toLocaleString('en-IN')} pcs</td></tr>)}</tbody></table></div>}
         </section>
+        <MountingPcbLedgerExplorer transactions={data.transactions} items={data.items} smdItems={data.smdItems} parties={data.parties} showRecentHistory />
       </div>}
 
       {activeTab === 'OUTWARD' && <div className="space-y-4">{renderVoucherEntry('OUTWARD')}{renderVoucherList('OUTWARD')}</div>}
