@@ -1483,7 +1483,7 @@ export const CustomOrderFloatingModal: React.FC = () => {
       {showSlaPriorityPopup && (
         <div role="dialog" aria-modal="true" aria-labelledby="factory-sla-priority-title" className="fixed inset-0 z-[70] flex items-start sm:items-center justify-center p-2 sm:p-3 pt-14 sm:pt-3 bg-slate-950/85 backdrop-blur-xs overflow-y-auto animate-in fade-in duration-150">
           <div 
-            className="bg-white rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden border border-amber-300 flex flex-col my-auto sm:my-0"
+            className="bg-white rounded-3xl shadow-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain border border-amber-300 flex flex-col my-auto sm:my-0"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Popup Header */}
