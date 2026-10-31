@@ -145,7 +145,11 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
         ['BARE_ISSUE', 'BARE_RETURN', 'FINISHED_RETURN', 'SMD_CONSUMED'].includes(tx.type);
       if (!matchesBare) return false;
     }
-    if (assemblyFilter && tx.finishedItemId !== assemblyFilter) return false;
+    if (assemblyFilter) {
+      const isSmdModel = assemblyFilter.startsWith('SMD:');
+      const selectedModelId = assemblyFilter.slice(isSmdModel ? 4 : 7);
+      if (isSmdModel ? tx.smdItemId !== selectedModelId : tx.finishedItemId !== selectedModelId) return false;
+    }
     return true;
   }), [activeTransactions, fixedMovement, dateFilter, monthFilter, pcbFilter, assemblyFilter]);
 
@@ -274,7 +278,7 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
       <label className="text-[11px] font-bold text-slate-700">Date<input type="date" value={dateFilter} onChange={event => setDateFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs" /></label>
       <label className="text-[11px] font-bold text-slate-700">Month<input type="month" value={monthFilter} onChange={event => setMonthFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs" /></label>
       <label className="text-[11px] font-bold text-slate-700">PCB model<select value={pcbFilter} onChange={event => setPcbFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs"><option value="">All PCB models</option>{items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      <label className="text-[11px] font-bold text-slate-700">Assembly model<select value={assemblyFilter} onChange={event => setAssemblyFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs"><option value="">All Assembly models</option>{assemblyModels.map(model => <option key={model.id} value={model.id}>{model.name}</option>)}</select></label>
+      <label className="text-[11px] font-bold text-slate-700">Assembly / SMD model<select value={assemblyFilter} onChange={event => setAssemblyFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs"><option value="">All Assembly / SMD models</option>{assemblyModels.map(model => <option key={'FINISH:' + model.id} value={'FINISH:' + model.id}>Assembly: {model.name}</option>)}{smdItems.map(model => <option key={'SMD:' + model.id} value={'SMD:' + model.id}>SMD: {model.name}</option>)}</select></label>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
       <span>{filteredVouchers.length} voucher(s) found</span>
