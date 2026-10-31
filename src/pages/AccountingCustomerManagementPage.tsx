@@ -360,7 +360,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
 
       {isPrintAddressOpen && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="print-address-title">
-          <div className="my-auto w-full max-w-xl rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
+          <div className="my-auto w-full max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div><p className="text-xs font-bold uppercase tracking-wider text-amber-700">Accounting Department</p><h2 id="print-address-title" className="text-lg font-black text-slate-900">Print Customer Address</h2></div>
               <button type="button" onClick={() => setIsPrintAddressOpen(false)} aria-label="Close address printing" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button>
