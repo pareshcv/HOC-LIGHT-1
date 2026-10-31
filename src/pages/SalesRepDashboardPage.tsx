@@ -3789,7 +3789,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       {/* Rejection Modal */}
       {rejectingInquiry && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full my-auto sm:my-0 p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain my-auto sm:my-0 p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2 text-red-600">
                 <XCircle className="w-5 h-5" />
@@ -3888,7 +3888,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               event.preventDefault();
               await handleVerifyPi(approvingPiOrder.id, shareApprovedPiWithCustomer);
             }}
-            className="w-full max-w-lg my-auto sm:my-0 space-y-4 rounded-2xl border border-emerald-200 bg-white p-5 text-slate-900 shadow-2xl"
+            className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain my-auto sm:my-0 space-y-4 rounded-2xl border border-emerald-200 bg-white p-5 text-slate-900 shadow-2xl"
           >
             <div>
               <div className="text-[10px] font-black uppercase tracking-wide text-emerald-700">Final PI Approval</div>
@@ -3917,7 +3917,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       {/* Reject PI & Request Revision Modal */}
       {rejectingPiOrder && (
         <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 z-50 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full my-auto sm:my-0 p-5 space-y-4 shadow-2xl border border-rose-200 text-slate-900 animate-in fade-in-50 zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain my-auto sm:my-0 p-5 space-y-4 shadow-2xl border border-rose-200 text-slate-900 animate-in fade-in-50 zoom-in-95 duration-150">
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -4017,7 +4017,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       {/* Reject Inquiry PI & Request Revision Modal */}
       {rejectingInquiryForPi && (
         <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 z-50 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full my-auto sm:my-0 p-5 space-y-4 shadow-2xl border border-rose-200 text-slate-900 animate-in fade-in-50 zoom-in-95 duration-150">
+          <div className="bg-white rounded-2xl max-w-lg w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain my-auto sm:my-0 p-5 space-y-4 shadow-2xl border border-rose-200 text-slate-900 animate-in fade-in-50 zoom-in-95 duration-150">
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -4139,7 +4139,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       {/* Quick Modal: Add Item / Row to Inquiry */}
       {isAddItemModalOpen && targetInquiryForNewItem && (
         <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 z-50 overflow-y-auto animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl max-w-md w-full my-auto sm:my-0 overflow-hidden shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-150">
+          <div className="bg-white rounded-3xl max-w-md w-full max-h-[calc(100dvh-2rem)] my-auto sm:my-0 overflow-y-auto overscroll-contain shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-150">
             <div className="bg-slate-950 text-white p-4 flex items-center justify-between border-b border-slate-800">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black">
