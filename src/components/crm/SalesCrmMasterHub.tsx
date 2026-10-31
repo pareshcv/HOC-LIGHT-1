@@ -602,7 +602,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
       {/* Modals for Log Call, Shop Visit, Prospect, Opportunity, Followup */}
       {showCallModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-black text-slate-900">Log New Call</h3>
             <form onSubmit={handleCreateCall} className="mt-4 space-y-4">
               <label className="block text-xs font-bold">Next follow-up date (optional)<input type="date" value={callForm.nextFollowUpDate} onChange={e => setCallForm({ ...callForm, nextFollowUpDate: e.target.value })} className="mt-1 w-full rounded border border-slate-300 p-2" /></label>
@@ -628,7 +628,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
       {showVisitModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-black text-slate-900">Log Shop Visit</h3>
             <form onSubmit={handleCreateVisit} className="mt-4 space-y-4">
               <label className="block text-xs font-bold">Next follow-up date (optional)<input type="date" value={visitForm.followUpDate} onChange={e => setVisitForm({ ...visitForm, followUpDate: e.target.value })} className="mt-1 w-full rounded border border-slate-300 p-2" /></label>
@@ -650,7 +650,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
       {showProspectModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-black text-slate-900">Add New Prospect</h3>
             <form onSubmit={handleCreateProspect} className="mt-4 space-y-4">
               <div className="grid grid-cols-2 gap-3">
@@ -672,7 +672,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
       {showOppModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-black text-slate-900">Create Opportunity</h3>
             <form onSubmit={handleCreateOpportunity} className="mt-4 space-y-4">
               <label className="block text-xs font-bold">Link Customer (optional)<select value={oppForm.customerId} onChange={e => { const customer = customer360.find(entry => entry.customer.id === e.target.value)?.customer; setOppForm({ ...oppForm, customerId: e.target.value, ...(customer ? { shopName: customer.shopName || customer.fullName } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">Unlinked activity</option>{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</select></label>
@@ -692,7 +692,7 @@ export const SalesCrmMasterHub: React.FC<SalesCrmMasterHubProps> = ({ currentUse
 
       {showFollowupModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+          <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-base font-black text-slate-900">Schedule Follow-up</h3>
             <form onSubmit={handleCreateFollowup} className="mt-4 space-y-4">
               <label className="block text-xs font-bold">Link Customer (optional)<select value={followupForm.customerId} onChange={e => { const customer = customer360.find(entry => entry.customer.id === e.target.value)?.customer; setFollowupForm({ ...followupForm, customerId: e.target.value, ...(customer ? { shopName: customer.shopName || customer.fullName } : {}) }); }} className="mt-1 w-full rounded border border-slate-300 p-2"><option value="">Unlinked activity</option>{customer360.map(entry => <option key={entry.customer.id} value={entry.customer.id}>{entry.customer.shopName || entry.customer.fullName}</option>)}</select></label>

@@ -3615,7 +3615,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       />
       {selectedFinishedStockOrder && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-3">
-          <form onSubmit={handlePostFinishedStockChange} className="w-full max-w-xl overflow-hidden rounded-2xl border-2 border-amber-700 bg-white shadow-2xl">
+          <form onSubmit={handlePostFinishedStockChange} className="w-full max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border-2 border-amber-700 bg-white shadow-2xl">
             <div className="bg-amber-900 px-4 py-3 text-white"><h3 className="font-black">Finished Stock Change Verification</h3><p className="mt-1 text-xs text-amber-100">Order #{selectedFinishedStockOrder.masterOrderId || selectedFinishedStockOrder.id} • {selectedFinishedStockOrder.finishedStockChangeRequest?.readyStockQty} ready pcs</p></div>
             <div className="space-y-3 p-4">
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><strong className="inline text-xs uppercase">{resolveStockJvInstructionAuthor({ orderId: selectedFinishedStockOrder.id, masterOrderId: selectedFinishedStockOrder.masterOrderId || selectedFinishedStockOrder.id, finishedStockChangeNotes: selectedFinishedStockOrder.finishedStockChangeRequest?.notes, finishedStockChangeNoteBy: selectedFinishedStockOrder.finishedStockChangeRequest?.requestedBy } as StockJvRecord, 'FINISHED_STOCK_CHANGE')} (Finish): </strong><span className="whitespace-pre-wrap break-words">{selectedFinishedStockOrder.finishedStockChangeRequest?.notes}</span></div>

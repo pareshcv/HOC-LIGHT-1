@@ -471,7 +471,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
       {/* Database Configuration & Disaster Recovery Modal */}
       {showConfigModal && (
         <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/80 backdrop-blur-xs overflow-y-auto">
-          <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-auto sm:my-8 animate-in zoom-in-95 duration-150">
+          <div className="bg-slate-900 border border-slate-800 text-white rounded-2xl max-w-2xl w-full max-h-[calc(100dvh-2rem)] shadow-2xl overflow-y-auto overscroll-contain my-auto sm:my-8 animate-in zoom-in-95 duration-150">
             {/* Modal Header */}
             <div className="bg-slate-950 p-4 sm:p-5 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
