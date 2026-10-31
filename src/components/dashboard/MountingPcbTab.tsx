@@ -611,13 +611,11 @@ export const MountingPcbTab: React.FC = () => {
           <div className={cardClass}><div className="text-xs font-bold uppercase text-black">Parties with SMD pending</div><div className="mt-1 text-2xl font-black text-black">{smdPartiesWithPending}</div></div>
         </div>
         <section className="w-full rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="font-black text-emerald-950">Job-work amount tracking</h3>
-              <p className="mt-1 text-sm font-semibold text-emerald-900">Total pending amount</p>
-              <p className="text-2xl font-black text-emerald-950">₹{totalPendingJobWorkAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-            </div>
-            <button type="button" disabled={saving || totalPendingJobWorkAmount <= 0} onClick={() => setPaymentDraft(current => current ? null : { amount: '', voucherNo: '', date: today(), reference: '' })} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+          <div>
+            <h3 className="font-black text-emerald-950">Job-work amount tracking</h3>
+            <p className="mt-1 text-sm font-semibold text-emerald-900">Total pending amount</p>
+            <p className="text-2xl font-black text-emerald-950">₹{totalPendingJobWorkAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            <button type="button" disabled={saving || totalPendingJobWorkAmount <= 0} onClick={() => setPaymentDraft(current => current ? null : { amount: '', voucherNo: '', date: today(), reference: '' })} className="mt-3 w-full rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
               {paymentDraft ? 'Cancel' : 'Make Payment'}
             </button>
           </div>
