@@ -94,6 +94,10 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
     }))),
     [items]
   );
+  const assemblyBareById = useMemo(
+    () => new Map(assemblyModels.map(model => [model.id, model.bareItemId])),
+    [assemblyModels]
+  );
 
   const bareStats = useMemo(() => items.map(item => {
     const rows = bareBalances.filter(row => row.bareItemId === item.id);
@@ -141,7 +145,10 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
     if (dateFilter && tx.date !== dateFilter) return false;
     if (monthFilter && String(tx.date || '').slice(0, 7) !== monthFilter) return false;
     if (pcbFilter) {
-      const matchesBare = tx.bareItemId === pcbFilter &&
+      const mappedBareItemId = tx.type === 'FINISHED_RETURN'
+        ? assemblyBareById.get(tx.finishedItemId || '') || tx.bareItemId
+        : tx.bareItemId;
+      const matchesBare = mappedBareItemId === pcbFilter &&
         ['BARE_ISSUE', 'BARE_RETURN', 'FINISHED_RETURN', 'SMD_CONSUMED'].includes(tx.type);
       if (!matchesBare) return false;
     }
@@ -151,7 +158,7 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
       if (isSmdModel ? tx.smdItemId !== selectedModelId : tx.finishedItemId !== selectedModelId) return false;
     }
     return true;
-  }), [activeTransactions, fixedMovement, dateFilter, monthFilter, pcbFilter, assemblyFilter]);
+  }), [activeTransactions, assemblyBareById, fixedMovement, dateFilter, monthFilter, pcbFilter, assemblyFilter]);
 
   const filteredVouchers = useMemo(
     () => groupMountingPcbTransactionsByVoucher(filteredTransactions),
@@ -178,8 +185,13 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
 
   const selectedModelTransactions = (selection: ModelSelection) => {
     if (selection.kind === 'BARE') {
-      return activeTransactions.filter(tx => tx.bareItemId === selection.id &&
-        ['BARE_ISSUE', 'BARE_RETURN', 'FINISHED_RETURN'].includes(tx.type));
+      return activeTransactions.filter(tx => {
+        const mappedBareItemId = tx.type === 'FINISHED_RETURN'
+          ? assemblyBareById.get(tx.finishedItemId || '') || tx.bareItemId
+          : tx.bareItemId;
+        return mappedBareItemId === selection.id &&
+          ['BARE_ISSUE', 'BARE_RETURN', 'FINISHED_RETURN'].includes(tx.type);
+      });
     }
     if (selection.kind === 'SMD') {
       return activeTransactions.filter(tx => tx.smdItemId === selection.id &&
@@ -300,7 +312,7 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
               <td className="py-2 px-2 text-right">{quantities.pcb.toLocaleString('en-IN')}</td>
               <td className="py-2 px-2 text-right">{quantities.smd.toLocaleString('en-IN')}</td>
             </tr>
-            {expanded && <tr className="border-b bg-slate-50"><td colSpan={6} className="p-2"><div className="space-y-2">{group.lines.map(tx => <div key={tx.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs"><span>{movementText(tx.type)} · {renderModelName(tx)}</span><span className="font-bold">{Number(tx.quantity).toLocaleString('en-IN')} pcs</span>{tx.type === 'FINISHED_RETURN' && <span className="basis-full pl-2 text-slate-600">Automatic Bare PCB used: {bareNames.get(tx.bareItemId) || tx.bareItemId} · {Number(tx.quantity).toLocaleString('en-IN')} pcs</span>}</div>)}{group.notes && <p className="border-t pt-2 text-xs text-slate-600">Notes: {group.notes}</p>}<p className="border-t pt-2 text-[11px] text-slate-500">Created by {group.lines[0]?.createdByName || '—'} · {group.lines[0]?.createdAt ? new Date(group.lines[0].createdAt).toLocaleString('en-IN') : formatLedgerDate(group.date)}</p></div></td></tr>}
+            {expanded && <tr className="border-b bg-slate-50"><td colSpan={6} className="p-2"><div className="space-y-2">{group.lines.map(tx => <div key={tx.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs"><span>{movementText(tx.type)} · {renderModelName(tx)}</span><span className="font-bold">{Number(tx.quantity).toLocaleString('en-IN')} pcs</span>{tx.type === 'FINISHED_RETURN' && <span className="basis-full pl-2 text-slate-600">Automatic Bare PCB used: {bareNames.get(tx.bareItemId) || tx.bareItemId} · {Number(tx.quantity).toLocaleString('en-IN')} pcs</span>}</div>)}<div className="grid grid-cols-2 gap-2 border-t pt-2 text-xs font-bold text-slate-700"><span>Total PCB: {quantities.pcb.toLocaleString('en-IN')} pcs</span><span>Total SMD: {quantities.smd.toLocaleString('en-IN')} pcs</span></div>{group.notes && <p className="border-t pt-2 text-xs text-slate-600">Notes: {group.notes}</p>}<p className="border-t pt-2 text-[11px] text-slate-500">Created by {group.lines[0]?.createdByName || '—'} · {group.lines[0]?.createdAt ? new Date(group.lines[0].createdAt).toLocaleString('en-IN') : formatLedgerDate(group.date)}</p></div></td></tr>}
           </React.Fragment>;
         })}</tbody>
       </table>
