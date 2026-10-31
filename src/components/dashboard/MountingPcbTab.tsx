@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, ClipboardList, Copy, Pencil, Plus, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ClipboardList, Copy, Pencil, Plus, Printer, RefreshCw, Send, Trash2, X } from 'lucide-react';
+import { ThermalPrintModal } from './ThermalPrintModal';
 import { ProductGalleryModal } from '../ProductGalleryModal';
 import { MountingPcbMovementType, MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, getAvailableMountingPcbFinishVariants, summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../../utils/mountingPcbUtils';
 
@@ -93,6 +94,7 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
   const [lines, setLines] = useState<MovementLine[]>([newLine('OUTWARD')]);
   const [editingVoucher, setEditingVoucher] = useState<VoucherDraft | null>(null);
   const [selectedVoucher, setSelectedVoucher] = useState<VoucherGroup | null>(null);
+  const [printingVoucher, setPrintingVoucher] = useState<VoucherGroup | null>(null);
   const [editingMaster, setEditingMaster] = useState<MasterDraft | null>(null);
   const [showDeletedHistory, setShowDeletedHistory] = useState(false);
   const [reviewSubmission, setReviewSubmission] = useState<PartyReturnSubmission | null>(null);
@@ -451,7 +453,7 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
               <td className="py-2 pr-3">{partyLookup.get(voucher.partyId) || 'Party'}</td>
               <td className="py-2 pr-3">{activeLines.length} movement line(s)</td>
               <td className="py-2 text-right"><div className="flex flex-col items-end gap-1">{quantityGroups.length ? quantityGroups.map(row => <span key={row.label} className="whitespace-nowrap text-xs font-bold">{row.label}: {row.quantity.toLocaleString('en-IN')} pcs</span>) : <span className="text-xs text-slate-500">—</span>}</div></td>
-              <td className="whitespace-nowrap py-2 pl-3"><button type="button" disabled={saving || !activeLines.length} onClick={() => openVoucherEditor(voucher)} className="mr-2 text-xs font-bold text-indigo-700 disabled:opacity-40"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button><button type="button" disabled={saving || !activeLines.length} onClick={() => void deleteVoucher(voucher)} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></td>
+              <td className="whitespace-nowrap py-2 pl-3">{listDirection === 'OUTWARD' && <button type="button" disabled={saving || !activeLines.some(line => line.type === 'BARE_ISSUE' || line.type === 'SMD_ISSUE')} onClick={() => setPrintingVoucher(voucher)} className="mr-2 text-xs font-bold text-emerald-700 disabled:opacity-40"><Printer className="mr-1 inline h-3.5 w-3.5" />Print Slip</button>}<button type="button" disabled={saving || !activeLines.length} onClick={() => openVoucherEditor(voucher)} className="mr-2 text-xs font-bold text-indigo-700 disabled:opacity-40"><Pencil className="mr-1 inline h-3.5 w-3.5" />Edit</button><button type="button" disabled={saving || !activeLines.length} onClick={() => void deleteVoucher(voucher)} className="text-xs font-bold text-rose-700 disabled:opacity-40"><Trash2 className="mr-1 inline h-3.5 w-3.5" />Delete</button></td>
             </tr>;
           })}</tbody>
         </table></div>}
@@ -571,7 +573,7 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
           <div className="flex items-start justify-between gap-3"><div><h3 id="party-return-review-title" className="text-lg font-black">Verify party return {reviewSubmission.voucherNo}</h3><p className="text-sm text-slate-600">{partyLookup.get(reviewSubmission.partyId) || 'Party'} · {reviewSubmission.date}</p>{reviewSubmission.notes && <p className="mt-1 text-xs text-slate-500">Party reference: {reviewSubmission.notes}</p>}</div><button type="button" onClick={() => setReviewSubmission(null)} className="rounded border px-3 py-1 text-sm font-bold">Close</button></div>
           <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3"><p className="text-sm font-bold">Party voucher amount: ₹{Number(reviewSubmission.amount || 0).toLocaleString('en-IN')}</p>{reviewSubmission.voucherPhotoUrl && <button type="button" onClick={() => setSelectedVoucherGalleryImage({ url: reviewSubmission.voucherPhotoUrl!, name: reviewSubmission.voucherPhotoName || "Voucher photo" })} className="mt-1 inline-block text-left text-sm font-bold text-blue-700 underline">View manual voucher photo{reviewSubmission.voucherPhotoName ? ` · ${reviewSubmission.voucherPhotoName}` : ""}</button>}</div>
           <label className="block text-sm font-bold">Accounting-verified total amount (₹)<input required type="number" min="0.01" step="0.01" value={verifiedAmount} onChange={e => setVerifiedAmount(e.target.value)} className={fieldClass + ' mt-1'} /></label>
-          <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">PCB type / model</th><th className="py-2 pr-3">Party submitted</th><th className="py-2">Actually received</th></tr></thead><tbody>{reviewSubmission.lines.map(line => { const isBareReturn = line.returnType === 'BARE_RETURN'; const isSmdReturn = line.returnType === 'SMD_RETURN'; const label = isSmdReturn ? data.smdItems.find(item => item.id === line.smdItemId)?.name || line.smdItemId || 'SMD' : isBareReturn ? itemLookup.get(line.bareItemId) || line.bareItemId : finishLookup.get(line.finishedItemId || '')?.name || line.finishedItemId || 'Finish PCB'; return <tr key={line.id} className="border-b"><td className="py-3 pr-3"><span className="font-semibold">{label}</span><span className="block text-xs text-slate-500">{isBareReturn ? 'Bare PCB' : isSmdReturn ? 'SMD model' : `Finish PCB · ${itemLookup.get(line.bareItemId) || line.bareItemId}`}</span></td><td className="py-3 pr-3 font-bold">{line.submittedQuantity} pcs</td><td className="py-3"><input aria-label={`Actual received quantity for ${label}`} type="number" min="0" step="1" inputMode="numeric" value={reviewLines[line.id] ?? ''} onChange={event => setReviewLines(current => ({ ...current, [line.id]: event.target.value }))} className="w-32 rounded-lg border px-3 py-2" /></td></tr>; })}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">PCB type / model</th><th className="py-2 pr-3">Party submitted</th><th className="py-2">Actually received</th></tr></thead><tbody>{reviewSubmission.lines.map(line => { const isBareReturn = line.returnType === 'BARE_RETURN'; const isSmdReturn = line.returnType === 'SMD_RETURN'; const label = isSmdReturn ? data.smdItems.find(item => item.id === line.smdItemId)?.name || 'SMD item' || 'SMD' : isBareReturn ? itemLookup.get(line.bareItemId) || 'Bare PCB' : finishLookup.get(line.finishedItemId || '')?.name || line.finishedItemId || 'Finish PCB'; return <tr key={line.id} className="border-b"><td className="py-3 pr-3"><span className="font-semibold">{label}</span><span className="block text-xs text-slate-500">{isBareReturn ? 'Bare PCB' : isSmdReturn ? 'SMD model' : `Finish PCB · ${itemLookup.get(line.bareItemId) || line.bareItemId}`}</span></td><td className="py-3 pr-3 font-bold">{line.submittedQuantity} pcs</td><td className="py-3"><input aria-label={`Actual received quantity for ${label}`} type="number" min="0" step="1" inputMode="numeric" value={reviewLines[line.id] ?? ''} onChange={event => setReviewLines(current => ({ ...current, [line.id]: event.target.value }))} className="w-32 rounded-lg border px-3 py-2" /></td></tr>; })}</tbody></table></div>
           <label className="block text-sm font-semibold">Accounting note<textarea maxLength={1000} value={reviewNotes} onChange={event => setReviewNotes(event.target.value)} rows={3} className="mt-1 w-full rounded-lg border px-3 py-2" placeholder="Required if quantity differs or if returning for correction" /></label>
           <div className="flex flex-wrap justify-end gap-2"><button type="button" disabled={saving} onClick={() => void reviewPartyReturn('NEEDS_CORRECTION')} className="rounded-lg border border-amber-300 px-4 py-2 text-sm font-bold text-amber-900 disabled:opacity-50">Send back for correction</button><button type="button" disabled={saving} onClick={() => void reviewPartyReturn('ACCEPT')} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Saving…' : 'Accept actual quantity'}</button></div>
         </section>
@@ -650,6 +652,25 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
       </div>}
 
       {activeTab === 'BARE' && renderMasters()}
+      {printingVoucher && <ThermalPrintModal
+        orders={[]}
+        mountingPcbVoucher={{
+          voucherNo: printingVoucher.voucherNo,
+          date: printingVoucher.date,
+          partyName: data.parties.find(party => party.id === printingVoucher.partyId)?.name || 'Party',
+          lines: printingVoucher.lines
+            .filter(line => !line.deletedAt && (line.type === 'BARE_ISSUE' || line.type === 'SMD_ISSUE'))
+            .map(line => ({
+              id: line.id,
+              itemType: line.type === 'SMD_ISSUE' ? 'SMD' : 'Bare PCB',
+              itemName: line.type === 'SMD_ISSUE'
+                ? data.smdItems.find(item => item.id === line.smdItemId)?.name || line.smdItemId
+                : itemLookup.get(line.bareItemId) || line.bareItemId,
+              quantity: Number(line.quantity || 0)
+            }))
+        }}
+        onClose={() => setPrintingVoucher(null)}
+      />}
       {selectedVoucherGalleryImage && <ProductGalleryModal product={{ name: selectedVoucherGalleryImage.name, mainImage: selectedVoucherGalleryImage.url, images: [selectedVoucherGalleryImage.url] }} onClose={() => setSelectedVoucherGalleryImage(null)} />}
     </div>
   );
