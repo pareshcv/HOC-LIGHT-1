@@ -69,7 +69,9 @@ async function requestJson(url: string, init?: RequestInit) {
   return data;
 }
 
-export const MountingPcbTab: React.FC = () => {
+export interface MountingPcbTabProps { hideJobWorkPaymentTracking?: boolean }
+
+export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPaymentTracking = false }) => {
   const [data, setData] = useState<PcbJobWorkData>({ items: [], smdItems: [], parties: [], transactions: [], returnSubmissions: [], mountingPcbPayables: [], mountingPcbPayments: [], mountingPcbStockJournals: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -610,7 +612,8 @@ export const MountingPcbTab: React.FC = () => {
           <div className={cardClass}><div className="text-xs font-bold uppercase text-black">Parties with Bare PCB pending</div><div className="mt-1 text-2xl font-black text-black">{partySummaries.length}</div></div>
           <div className={cardClass}><div className="text-xs font-bold uppercase text-black">Parties with SMD pending</div><div className="mt-1 text-2xl font-black text-black">{smdPartiesWithPending}</div></div>
         </div>
-        <section className="w-full rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
+{!hideJobWorkPaymentTracking && (
+                <section className="w-full rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
           <div>
             <h3 className="font-black text-emerald-950">Job-work amount tracking</h3>
             <p className="mt-1 text-sm font-semibold text-emerald-900">Total pending amount</p>
@@ -627,6 +630,7 @@ export const MountingPcbTab: React.FC = () => {
             <button type="submit" disabled={saving} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">{saving ? 'Recording payment…' : 'Record Payment'}</button>
           </form>}
         </section>
+        )}
         <section className={cardClass}><h3 className="mb-3 font-black text-black">Bare PCB by party and model</h3>
           {!balances.some(row => row.issued || row.finishedReturned || row.bareReturned) ? <p className="text-sm text-black">No Bare PCB movements are recorded.</p> :
             <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-black"><th className="py-2 pr-3">Party</th><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 pr-3">Issued</th><th className="py-2 pr-3">Used in accepted Finish PCB</th><th className="py-2 pr-3">Bare PCB returned</th><th className="py-2 text-right">Balance</th></tr></thead><tbody>{balances.filter(row => row.issued || row.finishedReturned || row.bareReturned).sort((a, b) => (partyLookup.get(a.partyId) || '').localeCompare(partyLookup.get(b.partyId) || '') || (itemLookup.get(a.bareItemId) || '').localeCompare(itemLookup.get(b.bareItemId) || '')).map(row => <tr key={row.partyId + row.bareItemId} className="border-b border-slate-100"><td className="py-2 pr-3 font-semibold">{partyLookup.get(row.partyId) || row.partyId}</td><td className="py-2 pr-3">{itemLookup.get(row.bareItemId) || row.bareItemId}</td><td className="py-2 pr-3">{row.issued.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.finishedReturned.toLocaleString('en-IN')}</td><td className="py-2 pr-3">{row.bareReturned.toLocaleString('en-IN')}</td><td className="py-2 text-right font-black text-amber-800">{row.pending.toLocaleString('en-IN')} pcs</td></tr>)}</tbody></table></div>}
