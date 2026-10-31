@@ -7,6 +7,7 @@ export interface DistributionCardItem {
   count: number;
   colorClass?: string;
   bgBadgeClass?: string;
+  compactLabel?: string;
 }
 
 export interface PipelineDistributionCardsProps {
@@ -17,6 +18,7 @@ export interface PipelineDistributionCardsProps {
   manageAllText?: string;
   activeCardId?: string;
   compactDesktop?: boolean;
+  mobileFixed?: boolean;
 }
 
 export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps> = ({
@@ -26,7 +28,8 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
   onManageAll,
   manageAllText = 'Manage All',
   activeCardId,
-  compactDesktop = false
+  compactDesktop = false,
+  mobileFixed = false
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -94,7 +97,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
           </h4>
         </div>
 
-          <div className={`flex items-center gap-1.5 ${compactDesktop ? 'xl:hidden' : ''}`}>
+          <div className={`flex items-center gap-1.5 ${compactDesktop ? 'xl:hidden' : ''} ${mobileFixed ? 'hidden sm:flex' : ''}`}>
           {/* Left/Right Scroll Arrows */}
           <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
             <button
@@ -139,13 +142,13 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
         onMouseLeave={handleMouseLeaveOrUp}
         onMouseUp={handleMouseLeaveOrUp}
         onMouseMove={handleMouseMove}
-        className={`overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-amber-300/80 cursor-grab active:cursor-grabbing select-none ${compactDesktop ? 'xl:overflow-x-hidden' : ''}`}
+        className={`${mobileFixed ? 'overflow-hidden sm:overflow-x-auto sm:pb-2 sm:scrollbar-thin sm:cursor-grab sm:active:cursor-grabbing' : 'overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-amber-300/80 cursor-grab active:cursor-grabbing'} select-none ${compactDesktop ? 'xl:overflow-x-hidden' : ''}`}
         style={{
           WebkitOverflowScrolling: 'touch',
           scrollBehavior: 'smooth'
         }}
       >
-        <div className={`flex items-stretch gap-2 sm:gap-2.5 min-w-max ${compactDesktop ? 'xl:min-w-0 xl:w-full xl:gap-1' : ''}`}>
+        <div className={`${mobileFixed ? 'grid w-full min-w-0 grid-cols-4 gap-1 sm:flex sm:w-max sm:min-w-max sm:gap-2.5' : 'flex items-stretch gap-2 sm:gap-2.5 min-w-max'} ${compactDesktop ? 'xl:min-w-0 xl:w-full xl:gap-1' : ''}`}>
           {cards.map((card, idx) => {
             // Dynamic color palette if not provided
             const colors = [
@@ -167,14 +170,14 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
                 key={card.id}
                 onClick={() => onSelectCard(card.id)}
                 title={card.label}
-                className={`bg-white p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between min-w-[140px] sm:min-w-[160px] max-w-[220px] shrink-0 ${compactDesktop ? 'xl:min-w-0 xl:max-w-none xl:flex-1 xl:p-2' : ''} ${
+                className={`bg-white p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${mobileFixed ? 'min-w-0 max-w-none shrink p-1.5 sm:min-w-[160px] sm:max-w-[220px] sm:shrink-0' : 'min-w-[140px] sm:min-w-[160px] max-w-[220px] shrink-0'} ${compactDesktop ? 'xl:min-w-0 xl:max-w-none xl:flex-1 xl:p-2' : ''} ${
                   isActive
                     ? 'border-amber-500 ring-2 ring-amber-200/70 shadow-sm bg-amber-50/20'
                     : 'border-slate-200/90 shadow-2xs hover:border-amber-400 hover:shadow-xs dashboard-card-outline'
                 }`}
               >
-                <span className={`text-[10px] sm:text-[11px] ${compactDesktop ? 'xl:text-[9px]' : ''} font-bold block truncate leading-tight ${colorClass}`}>
-                  {card.label}
+                <span className={`text-[10px] sm:text-[11px] ${compactDesktop ? 'xl:text-[9px]' : ''} ${mobileFixed ? 'text-[9px] sm:text-[11px]' : ''} font-bold block truncate leading-tight ${colorClass}`} title={card.label}>
+                  {mobileFixed && card.compactLabel ? <><span className="sm:hidden">{card.compactLabel}</span><span className="hidden sm:inline">{card.label}</span></> : card.label}
                 </span>
                 <p className={`text-lg sm:text-2xl ${compactDesktop ? 'xl:text-lg xl:mt-1' : ''} font-black text-slate-900 mt-1.5 font-mono tabular-nums leading-none`}>
                   {card.count}

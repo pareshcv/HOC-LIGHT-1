@@ -7,6 +7,7 @@ export interface PipelineStageTabItem {
   label: string;
   count: number;
   color?: string;
+  compactLabel?: string;
 }
 
 export interface PipelineStageTabsProps {
@@ -19,6 +20,7 @@ export interface PipelineStageTabsProps {
   onSyncData?: () => void;
   syncing?: boolean;
   compactDesktop?: boolean;
+  mobileFixed?: boolean;
 }
 
 export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
@@ -30,7 +32,8 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
   countSuffix = 'Orders',
   onSyncData,
   syncing = false,
-  compactDesktop = false
+  compactDesktop = false,
+  mobileFixed = false
 }) => {
   const {
     scrollRef: stageTabsRef,
@@ -69,7 +72,7 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
       <div
         ref={stageTabsRef}
         onScroll={rememberStageTabsScroll}
-        className={`flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 sm:pb-2 scrollbar-thin scrollbar-thumb-slate-300 w-full max-w-full touch-auto overscroll-x-contain overscroll-y-auto ${compactDesktop ? 'xl:overflow-x-hidden xl:gap-1' : ''}`}
+        className={`${mobileFixed ? 'grid grid-cols-4 overflow-hidden pb-0 w-full sm:flex sm:overflow-x-auto sm:pb-2' : 'flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1.5 sm:pb-2 scrollbar-thin scrollbar-thumb-slate-300 w-full max-w-full touch-auto overscroll-x-contain overscroll-y-auto'} ${compactDesktop ? 'xl:overflow-x-hidden xl:gap-1' : ''}`}
       >
         {stages.map((stage) => {
           const isActive = activeStageId === stage.id;
@@ -78,13 +81,13 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
               key={stage.id}
               onClick={() => preserveStageTabScroll(() => onSelectStage(stage.id))}
               title={stage.label}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${compactDesktop ? 'xl:flex-1 xl:min-w-0 xl:justify-center xl:gap-1 xl:px-1.5 xl:py-1 xl:text-[10px]' : ''} ${
+              className={`flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-lg sm:rounded-xl text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border ${compactDesktop ? 'xl:flex-1 xl:min-w-0 xl:justify-center xl:gap-1 xl:px-1.5 xl:py-1 xl:text-[10px]' : ''} ${mobileFixed ? 'min-w-0 justify-center gap-1 px-1 py-2 sm:px-3 sm:py-2' : ''} ${
                 isActive
                   ? 'bg-slate-950 text-white font-black border-slate-950 shadow-xs'
                   : 'bg-white text-slate-700 hover:bg-slate-50 border-slate-200 shadow-2xs'
               }`}
             >
-              <span className={compactDesktop ? 'xl:min-w-0 xl:truncate' : ''}>{stage.label}</span>
+              <span className={`min-w-0 truncate ${compactDesktop ? 'xl:min-w-0' : ''}`} title={stage.label}>{mobileFixed && stage.compactLabel ? <><span className="sm:hidden">{stage.compactLabel}</span><span className="hidden sm:inline">{stage.label}</span></> : stage.label}</span>
               <span className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-black ${compactDesktop ? 'xl:w-4 xl:h-4 xl:shrink-0' : ''} ${
                 isActive
                   ? 'bg-amber-400 text-slate-950 font-black'

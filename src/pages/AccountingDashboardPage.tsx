@@ -59,7 +59,6 @@ import {
 } from 'lucide-react';
 import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
-import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
@@ -314,6 +313,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   // Tab 6: Stock JV History State
   const [jvHistoryList, setJvHistoryList] = useDashboardSnapshotState<StockJvRecord[]>('accounting:stock-jv-history', []);
   const [pcbMountingJournals, setPcbMountingJournals] = useState<any[]>([]);
+  const [pcbMountingItems, setPcbMountingItems] = useState<any[]>([]);
+  const [pcbMountingSmdItems, setPcbMountingSmdItems] = useState<any[]>([]);
+  const [pendingPcbReturnCount, setPendingPcbReturnCount] = useState(0);
   const [postingPcbMountingJournalId, setPostingPcbMountingJournalId] = useState('');
   const [pcbMountingJournalMessage, setPcbMountingJournalMessage] = useState('');
   const monthFilteredJvHistory = selectedMonth === 'ALL'
@@ -417,6 +419,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         if (mountingRes.ok) {
           const mountingData = await mountingRes.json();
           if (Array.isArray(mountingData.mountingPcbStockJournals)) setPcbMountingJournals(mountingData.mountingPcbStockJournals);
+          if (Array.isArray(mountingData.items)) setPcbMountingItems(mountingData.items);
+          if (Array.isArray(mountingData.smdItems)) setPcbMountingSmdItems(mountingData.smdItems);
+          if (Array.isArray(mountingData.returnSubmissions)) setPendingPcbReturnCount(mountingData.returnSubmissions.filter((row: any) => row.status === 'SUBMITTED').length);
         }
       } catch (err) {
         console.warn('PCB mounting journal fetch warning in accounting:', err);
@@ -643,17 +648,10 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const postedPcbMountCount = pcbMountingJournals.filter(row => row.status === 'POSTED').length;
 
   const distributionCards: DistributionCardItem[] = [
-    { id: 'proforma_invoice', label: 'Proforma Invoice', count: proformaPendingCount, colorClass: 'text-amber-600' },
-    { id: 'stock_journal', label: 'Stock Journal', count: stockJournalPendingCount, colorClass: 'text-cyan-600' },
-    { id: 'billing_stage', label: 'Billing', count: accountingOrderCounts.billingPending, colorClass: 'text-blue-600' },
-    { id: 'delivery_stage', label: 'Delivery & Dispatch', count: accountingOrderCounts.dispatch, colorClass: 'text-rose-600' }
-  ];
-
-  const stageTabs: PipelineStageTabItem[] = [
-    { id: 'proforma_invoice', label: 'Proforma Invoice', count: proformaPendingCount },
-    { id: 'stock_journal', label: 'Stock Journal', count: stockJournalPendingCount },
-    { id: 'billing_stage', label: 'Billing', count: accountingOrderCounts.billingPending },
-    { id: 'delivery_stage', label: 'Delivery & Dispatch', count: accountingOrderCounts.dispatch }
+    { id: 'proforma_invoice', label: 'Proforma Invoice', compactLabel: 'PI', count: proformaPendingCount, colorClass: 'text-amber-600' },
+    { id: 'stock_journal', label: 'Stock Journal', compactLabel: 'Stock', count: stockJournalPendingCount, colorClass: 'text-cyan-600' },
+    { id: 'billing_stage', label: 'Billing', compactLabel: 'Billing', count: accountingOrderCounts.billingPending, colorClass: 'text-blue-600' },
+    { id: 'delivery_stage', label: 'Delivery & Dispatch', compactLabel: 'Dispatch', count: accountingOrderCounts.dispatch, colorClass: 'text-rose-600' }
   ];
 
   const navItems: NavItem[] = [
@@ -663,8 +661,55 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     { id: 'billing_stage', label: 'Billing', icon: DollarSign, badge: accountingOrderCounts.billingPending || undefined },
     { id: 'delivery_stage', label: 'Delivery & Dispatch', icon: Truck, badge: accountingOrderCounts.dispatch || undefined },
     { id: 'manage_customers', label: 'Manage Customers', icon: User },
-    { id: 'mounting_pcb', label: 'Mounting PCB Records', icon: Layers }
+    { id: 'mounting_pcb', label: 'Mounting PCB Records', icon: Layers, badge: pendingPcbReturnCount ? `${pendingPcbReturnCount} Pending Action${pendingPcbReturnCount === 1 ? '' : 's'}` : undefined }
   ];
+
+  const renderPcbMountingJournalUsage = (journal: any) => {
+    const bareNames = new Map<string, string>(pcbMountingItems.map(item => [String(item.id), String(item.name || item.id)] as [string, string]));
+    const finishedNames = new Map<string, string>(pcbMountingItems.flatMap(item => (item.finishedItems || []).map((finish: any) => [String(finish.id), String(finish.name || finish.id)] as [string, string])));
+    const smdNames = new Map<string, string>(pcbMountingSmdItems.map(item => [String(item.id), String(item.name || item.id)] as [string, string]));
+    const grouped = new Map<string, { finishedItemId: string; bareItemId: string; finishedQuantity: number; bareQuantity: number; smd: Map<string, number> }>();
+    const otherReturns: any[] = [];
+    for (const line of Array.isArray(journal?.lines) ? journal.lines : []) {
+      const type = String(line.type || '');
+      const finishedItemId = String(line.finishedItemId || '');
+      const bareItemId = String(line.bareItemId || '');
+      if (type === 'BARE_RETURN' || type === 'SMD_RETURN') {
+        otherReturns.push({ type, itemId: type === 'SMD_RETURN' ? String(line.smdItemId || '') : bareItemId, quantity: Number(line.quantity || 0) });
+        continue;
+      }
+      if (!['FINISHED_RETURN', 'BARE_USED', 'SMD_CONSUMED'].includes(type)) continue;
+      const key = finishedItemId + '\u0000' + bareItemId;
+      let row = grouped.get(key);
+      if (!row) {
+        row = { finishedItemId, bareItemId, finishedQuantity: 0, bareQuantity: 0, smd: new Map<string, number>() };
+        grouped.set(key, row);
+      }
+      const quantity = Number(line.quantity || 0);
+      if (type === 'FINISHED_RETURN') row.finishedQuantity += quantity;
+      else if (type === 'BARE_USED') row.bareQuantity += quantity;
+      else {
+        const smdItemId = String(line.smdItemId || '');
+        row.smd.set(smdItemId, (row.smd.get(smdItemId) || 0) + quantity);
+      }
+    }
+    return (
+      <div className="mt-2 max-h-56 space-y-2 overflow-auto overscroll-contain rounded-lg border border-violet-100 bg-white p-2 text-slate-900">
+        {grouped.size > 0 && <table className="w-full min-w-[620px] text-left text-xs text-slate-900">
+          <thead><tr className="border-b border-violet-200 text-[10px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Finish PCB returned</th><th className="py-2 pr-3">Bare PCB used</th><th className="py-2">SMD used</th></tr></thead>
+          <tbody>{Array.from(grouped.values()).map((row, index) => <tr key={row.finishedItemId + row.bareItemId + index} className="border-b border-violet-100 last:border-0 align-top text-slate-900">
+            <td className="py-2 pr-3"><span className="block font-semibold">{finishedNames.get(row.finishedItemId) || row.finishedItemId || 'Finish PCB'}</span><span className="text-slate-600">{row.finishedQuantity.toLocaleString('en-IN')} pcs returned</span></td>
+            <td className="py-2 pr-3"><span className="block font-semibold">{bareNames.get(row.bareItemId) || row.bareItemId || 'Bare PCB'}</span><span className="text-slate-600">{row.bareQuantity.toLocaleString('en-IN')} pcs used</span></td>
+            <td className="py-2">{Array.from(row.smd.entries()).length ? Array.from(row.smd.entries()).map(([id, quantity]) => <span key={id} className="block"><strong>{smdNames.get(id) || id || 'SMD'}</strong><span className="text-slate-600"> · {quantity.toLocaleString('en-IN')} pcs</span></span>) : <span className="text-slate-500">—</span>}</td>
+          </tr>)}</tbody>
+        </table>}
+        {otherReturns.length > 0 && <table className="w-full min-w-[420px] text-left text-xs text-slate-900">
+          <thead><tr className="border-b border-violet-200 text-[10px] font-bold uppercase text-slate-700"><th className="py-2 pr-3">Other physical return</th><th className="py-2">Quantity</th></tr></thead>
+          <tbody>{otherReturns.map((row, index) => <tr key={row.type + row.itemId + index} className="border-b border-violet-100 last:border-0 text-slate-900"><td className="py-2 pr-3">{row.type === 'SMD_RETURN' ? 'SMD returned · ' + (smdNames.get(row.itemId) || row.itemId) : 'Bare PCB returned · ' + (bareNames.get(row.itemId) || row.itemId)}</td><td className="py-2 font-semibold">{row.quantity.toLocaleString('en-IN')} pcs</td></tr>)}</tbody>
+        </table>}
+      </div>
+    );
+  };
 
   // Action: Handle Submit Inquiry PI
   const handleSubmitInquiryPi = async (e: React.FormEvent) => {
@@ -1103,7 +1148,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         <div>
           <PipelineDistributionCards
             cards={distributionCards}
+            activeCardId={accountingStageForTab(activeNavTab)}
             compactDesktop
+            mobileFixed
             onSelectCard={(id) => selectAccountingStage(id)}
           />
         </div>
@@ -1112,51 +1159,59 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Pipeline Stage Bar */}
           <div className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
-            <PipelineStageTabs
-              title="Accounting & Commercial Billing Pipelines"
-              totalCount={orders.length}
-              stages={stageTabs}
-              compactDesktop
-              activeStageId={accountingStageForTab(activeNavTab)}
-              onSelectStage={(tabId) => selectAccountingStage(tabId)}
-              onSyncData={handleSyncData}
-              syncing={syncing}
-            />
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-0.5 pb-2 sm:pb-2.5">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                <h3 className="text-sm font-bold tracking-tight text-slate-900 sm:text-lg">Accounting &amp; Commercial Billing Pipelines</h3>
+                <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
+                  Total: <strong className="font-mono text-slate-900">{orders.length}</strong> Orders
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleSyncData}
+                disabled={syncing}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                title={syncing ? 'Syncing Live Data' : 'Sync Live Data'}
+                aria-label={syncing ? 'Syncing Live Data' : 'Sync Live Data'}
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
 
             {(() => {
-              const tabsByStage: Record<string, Array<{ id: string; label: string; count?: number }>> = {
+              const tabsByStage: Record<string, Array<{ id: string; label: string; compactLabel?: string; count?: number }>> = {
                 proforma_invoice: [
-                  { id: 'inquiry_pi', label: 'Inquiry PI Pending', count: pendingInquiryPis.length },
-                  { id: 'order_pi', label: 'Order PI Pending', count: accountingOrderCounts.orderPiPending },
-                  { id: 'inquiry_pi_revisions', label: 'Inquiry PI Revision', count: doneInquiryPis.length },
-                  { id: 'pi_revisions', label: 'Order PI Revision', count: accountingOrderCounts.piRevisions }
+                  { id: 'inquiry_pi', label: 'Inquiry PI Pending', compactLabel: 'INQ PI', count: pendingInquiryPis.length },
+                  { id: 'order_pi', label: 'Order PI Pending', compactLabel: 'ORD PI', count: accountingOrderCounts.orderPiPending },
+                  { id: 'inquiry_pi_revisions', label: 'Inquiry PI Revision', compactLabel: 'INQ REV', count: doneInquiryPis.length },
+                  { id: 'pi_revisions', label: 'Order PI Revision', compactLabel: 'ORD REV', count: accountingOrderCounts.piRevisions }
                 ],
                 stock_journal: [
-                  { id: 'stock_jv', label: 'Material Issue JV', count: accountingOrderCounts.stockJvPending },
-                  { id: 'finished_stock_change', label: 'Stock Change JV', count: accountingOrderCounts.finishedStockChangePending },
-                  { id: 'pcb_mount_pending', label: 'PCB Mount JV', count: pcbMountingJournals.filter(row => row.status === 'PENDING').length },
-                  { id: 'jv_history', label: 'Material Issue History', count: monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE').length },
-                  { id: 'finished_stock_history', label: 'Stock Change History', count: monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE').length },
-                  { id: 'pcb_mount_history', label: 'PCB Mount History', count: postedPcbMountCount }
+                  { id: 'stock_jv', label: 'Material Issue JV', compactLabel: 'ISSUE', count: accountingOrderCounts.stockJvPending },
+                  { id: 'finished_stock_change', label: 'Stock Change JV', compactLabel: 'STK', count: accountingOrderCounts.finishedStockChangePending },
+                  { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: pcbMountingJournals.filter(row => row.status === 'PENDING').length },
+                  { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE').length },
+                  { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE').length },
+                  { id: 'pcb_mount_history', label: 'PCB Mount History', compactLabel: 'PCB H', count: postedPcbMountCount }
                 ],
                 billing_stage: [
-                  { id: 'billing', label: 'Billing Pending', count: accountingOrderCounts.billingPending },
-                  { id: 'billing_history', label: 'Billing History', count: accountingOrderCounts.billingHistory }
+                  { id: 'billing', label: 'Billing Pending', compactLabel: 'Pending', count: accountingOrderCounts.billingPending },
+                  { id: 'billing_history', label: 'Billing History', compactLabel: 'History', count: accountingOrderCounts.billingHistory }
                 ],
                 delivery_stage: [
-                  { id: 'delivery_without_bill', label: 'Delivery Without Bill', count: dispatchOrders.filter(order => !order.invoiceNumber).length },
-                  { id: 'delivery_with_bill', label: 'Delivery With Bill', count: dispatchOrders.filter(order => Boolean(order.invoiceNumber)).length }
+                  { id: 'delivery_without_bill', label: 'Delivery Without Bill', compactLabel: 'No Bill', count: dispatchOrders.filter(order => !order.invoiceNumber).length },
+                  { id: 'delivery_with_bill', label: 'Delivery With Bill', compactLabel: 'Billed', count: dispatchOrders.filter(order => Boolean(order.invoiceNumber)).length }
                 ]
               };
               const currentStage = accountingStageForTab(activeNavTab);
               const subtabs = tabsByStage[currentStage];
               return subtabs ? (
-                <div ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-x-auto border-b border-slate-100 px-2 py-2 sm:px-5" role="tablist" aria-label={currentStage + ' subtabs'}>
-                  <div className="flex min-w-max gap-2">
+                <div ref={accountingSubtabsScrollRef} onScroll={rememberAccountingSubtabsScroll} className="overflow-hidden border-b border-slate-100 px-1 py-2 sm:px-5 sm:overflow-x-auto" role="tablist" aria-label={currentStage + ' subtabs'}>
+                  <div className="grid w-full gap-1 sm:flex sm:w-max sm:min-w-max sm:gap-2" style={{ gridTemplateColumns: `repeat(${subtabs.length}, minmax(0, 1fr))` }}>
                     {subtabs.map(tab => (
                       <button key={tab.id} type="button" role="tab" aria-selected={activeNavTab === tab.id} onClick={() => preserveAccountingSubtabScroll(() => setActiveNavTab(tab.id))}
-                        className={`inline-flex min-h-9 items-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-bold transition-colors ${activeNavTab === tab.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
-                        <span>{tab.label}</span><span className={`rounded-full px-1.5 py-0.5 text-[10px] ${activeNavTab === tab.id ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{tab.count ?? 0}</span>
+                        className={`inline-flex min-w-0 min-h-9 flex-col items-center justify-center gap-0 rounded-xl border px-1 py-2 text-[8px] font-bold transition-colors sm:min-w-max sm:flex-row sm:gap-2 sm:px-3 sm:py-2 sm:text-[11px] ${activeNavTab === tab.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}`}>
+                        <span className="min-w-0 truncate" title={tab.label}>{tab.compactLabel ? <><span className="hidden sm:inline">{tab.label}</span><span className="sm:hidden">{tab.compactLabel}</span></> : tab.label}</span><span className={`shrink-0 rounded-full px-1 py-0.5 text-[8px] sm:px-1.5 sm:text-[10px] ${activeNavTab === tab.id ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'}`}>{tab.count ?? 0}</span>
                       </button>
                     ))}
                   </div>
@@ -1165,8 +1220,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             })()}
 
             {/* Clean Inline Search Bar & Month Filter */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <div className="relative flex-1">
+            <div className="space-y-2">
+              <div className="relative w-full">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -1185,13 +1240,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 )}
               </div>
 
+              <div className="grid grid-cols-2 gap-2">
               {/* Month Dropdown Filter */}
-              <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-3xs shrink-0">
+              <div className="flex min-w-0 items-center gap-1 bg-white border border-slate-200 rounded-xl px-2 py-1.5 shadow-3xs">
                 <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
                 <select
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
+                  className="w-full min-w-0 bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
                 >
                   {monthOptions.map(opt => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -1200,19 +1256,20 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               </div>
 
               {/* Universal Sort Selector */}
-              <div className="flex items-center gap-1.5 min-w-0 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs shrink-0">
+              <div className="flex min-w-0 items-center gap-1 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2 py-1.5 shadow-3xs">
                 <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                 <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
                 <select
                   value={orderSortOption}
                   onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
-                  className="bg-transparent text-slate-900 text-xs font-bold outline-none cursor-pointer focus:text-amber-700"
+                  className="w-full min-w-0 bg-transparent text-slate-900 text-xs font-bold outline-none cursor-pointer focus:text-amber-700"
                   title="Universal order sorting — Newest First by default"
                 >
                   {UNIVERSAL_SORT_OPTIONS.map(opt => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
                 </select>
+              </div>
               </div>
             </div>
 
@@ -1407,7 +1464,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   {pcbMountingJournals.filter(row => row.status === 'PENDING').map(journal => (
                     <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3">
                       <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><p className="text-xs text-slate-600">{journal.partyName} · {journal.date}</p></div><button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void postPcbMountingJournal(journal)} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{postingPcbMountingJournalId === journal.id ? 'Posting…' : 'Post Journal'}</button></div>
-                      <div className="mt-2 max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1">{(journal.lines || []).map((line: any, index: number) => <div key={index} className="flex justify-between gap-3 border-t border-violet-100 py-1.5 text-xs"><span>{line.type === 'SMD_CONSUMED' ? 'Automatic SMD used' : line.type === 'BARE_USED' ? 'Automatic Bare PCB used' : line.type === 'FINISHED_RETURN' ? 'Finish PCB returned' : line.type === 'BARE_RETURN' ? 'Bare PCB returned' : line.type === 'SMD_RETURN' ? 'SMD returned' : line.type}</span><strong className="shrink-0">{Number(line.quantity || 0).toLocaleString('en-IN')} pcs</strong></div>)}</div>
+                      {renderPcbMountingJournalUsage(journal)}
                     </article>
                   ))}
                 </section>
@@ -1791,7 +1848,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               {activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => row.status === 'POSTED') && (
                 <section className="rounded-2xl border-2 border-violet-300 accounting-card-neutral p-3 sm:p-4 space-y-3">
                   <div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journal History</h3><p className="text-xs text-violet-800">Posted physical returns and automatic stock deductions.</p></div>
-                  {pcbMountingJournals.filter(row => row.status === 'POSTED').map(journal => <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · Posted {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div><div className="mt-2 max-h-56 space-y-1 overflow-y-auto overscroll-contain pr-1">{(journal.lines || []).map((line: any, index: number) => <div key={index} className="flex justify-between gap-3 border-t border-violet-100 py-1.5 text-xs"><span>{line.type === 'SMD_CONSUMED' ? 'Automatic SMD used' : line.type === 'BARE_USED' ? 'Automatic Bare PCB used' : line.type === 'FINISHED_RETURN' ? 'Finish PCB returned' : line.type === 'BARE_RETURN' ? 'Bare PCB returned' : line.type === 'SMD_RETURN' ? 'SMD returned' : line.type}</span><strong className="shrink-0">{Number(line.quantity || 0).toLocaleString('en-IN')} pcs</strong></div>)}</div></article>)}
+                  {pcbMountingJournals.filter(row => row.status === 'POSTED').map(journal => <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · Posted {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
                 </section>
               )}
               {(activeNavTab === 'jv_history' ? monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE') : activeNavTab === 'finished_stock_history' ? monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => row.status === 'POSTED')) ? (
