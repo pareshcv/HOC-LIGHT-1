@@ -9737,6 +9737,72 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.status(201).json({ success: true, payment, payable });
   });
 
+  router.post('/accounting/mounting-pcb/payments/consolidated', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    if (!Array.isArray((db as any).mountingPcbPayables)) (db as any).mountingPcbPayables = [];
+    if (!Array.isArray((db as any).mountingPcbPayments)) (db as any).mountingPcbPayments = [];
+
+    const amount = Number(req.body?.amount);
+    const paymentVoucherNo = String(req.body?.paymentVoucherNo || '').trim().slice(0, 100);
+    const date = String(req.body?.date || '').trim();
+    const reference = String(req.body?.reference || '').trim().slice(0, 300);
+    if (!Number.isFinite(amount) || amount <= 0) return res.status(400).json({ error: 'Enter a positive payment amount.' });
+    if (!paymentVoucherNo) return res.status(400).json({ error: 'Enter the Accounting payment voucher number.' });
+    const amountPaise = Math.round(amount * 100);
+    if (Math.abs(amount - amountPaise / 100) > 0.000001) return res.status(400).json({ error: 'Payment amount cannot have more than two decimal places.' });
+
+    const dateParts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const validDate = dateParts ? new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3]))).toISOString().slice(0, 10) : '';
+    if (!dateParts || validDate !== date) return res.status(400).json({ error: 'Enter a valid payment date.' });
+
+    const payables = (db as any).mountingPcbPayables as any[];
+    const pendingPayables = payables
+      .map(payable => ({ payable, pendingPaise: Math.max(0, Math.round(Number(payable.amount || 0) * 100) - Math.round(Number(payable.paidAmount || 0) * 100)) }))
+      .filter(row => row.pendingPaise > 0)
+      .sort((a, b) => String(a.payable.createdAt || '').localeCompare(String(b.payable.createdAt || '')) || String(a.payable.id || '').localeCompare(String(b.payable.id || '')));
+    const totalPendingPaise = pendingPayables.reduce((sum, row) => sum + row.pendingPaise, 0);
+    if (amountPaise > totalPendingPaise) return res.status(409).json({ error: 'Payment cannot exceed the total pending job-work amount.' });
+
+    let remainingPaise = amountPaise;
+    const allocations: { payableId: string; partyId: string; sourceVoucherNo: string; amount: number }[] = [];
+    const createdAt = new Date().toISOString();
+    for (const row of pendingPayables) {
+      if (remainingPaise <= 0) break;
+      const allocatedPaise = Math.min(remainingPaise, row.pendingPaise);
+      const paidPaise = Math.round(Number(row.payable.paidAmount || 0) * 100) + allocatedPaise;
+      row.payable.paidAmount = paidPaise / 100;
+      row.payable.pendingAmount = Math.max(0, Math.round(Number(row.payable.amount || 0) * 100) - paidPaise) / 100;
+      row.payable.status = row.payable.pendingAmount <= 0 ? 'PAID' : 'PARTIALLY_PAID';
+      row.payable.updatedAt = createdAt;
+      allocations.push({
+        payableId: String(row.payable.id),
+        partyId: String(row.payable.partyId || ''),
+        sourceVoucherNo: String(row.payable.voucherNo || ''),
+        amount: allocatedPaise / 100
+      });
+      remainingPaise -= allocatedPaise;
+    }
+
+    const actor = (req as any).user || {};
+    const payment = {
+      id: 'mpbm-' + crypto.randomBytes(8).toString('hex'),
+      paymentVoucherNo,
+      date,
+      amount: amountPaise / 100,
+      reference,
+      allocations,
+      createdAt,
+      createdBy: String(actor.name || actor.identifier || 'Accounting')
+    };
+    (db as any).mountingPcbPayments.unshift(payment);
+    saveDatabase(db);
+    return res.status(201).json({
+      success: true,
+      payment,
+      totalPendingAmount: pendingPayables.reduce((sum, row) => sum + Math.max(0, Math.round(Number(row.payable.amount || 0) * 100) - Math.round(Number(row.payable.paidAmount || 0) * 100)), 0) / 100
+    });
+  });
+
   router.post('/accounting/mounting-pcb/stock-journals/:journalId/post', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const journals = ((db as any).mountingPcbStockJournals || []) as any[];
