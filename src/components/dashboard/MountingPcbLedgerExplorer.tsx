@@ -240,7 +240,7 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
     setActiveView(kind);
   };
 
-  const showStatsView = (kind: 'BARE_STATS' | 'SMD_STATS' | 'ASSEMBLY_STATS') => {
+  const showStatsView = (kind: 'BARE_STATS' | 'SMD_STATS' | 'ASSEMBLY_STATS' | 'BARE_PENDING' | 'SMD_PENDING') => {
     setSelectedModel(null);
     setActiveView(kind);
   };
@@ -357,8 +357,9 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
     {activeView && <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) closeView(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="pcb-ledger-modal-title" className="my-auto max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-6">
         <div className="mb-4 flex items-start justify-between gap-3"><div><h2 id="pcb-ledger-modal-title" className="text-lg font-black text-slate-900">{selectedModel ? selectedModel.name : modalTitle}</h2><p className="text-sm text-slate-500">{selectedModel ? 'Complete model-wise voucher statement with running balance.' : activeView === 'ALL' ? 'Filter voucher history by date, month, PCB model, and Assembly model.' : activeView.endsWith('ISSUED') ? 'Most recent five issue vouchers; open View All for the complete filtered ledger.' : activeView === 'ASSEMBLY_STATS' ? 'Accepted Assembly / Finish PCB quantities by model.' : 'Model-wise issued, used, returned, and pending quantities.'}</p></div><button type="button" onClick={closeView} aria-label="Close history" className="shrink-0 rounded-lg border px-3 py-1.5 text-sm font-bold">Close</button></div>
-        {activeView === 'ALL' ? renderFullHistory() : selectedModel || activeView.endsWith('STATS') || activeView.endsWith('PENDING') ? renderStatistics() :
-          <div className="space-y-3"><div className="flex justify-end"><button type="button" onClick={() => openAll(activeView === 'BARE_ISSUED' ? 'BARE_ISSUE' : 'SMD_ISSUE')} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">View All vouchers</button></div>{renderIssueVoucherRows(activeView)}</div>}
+        {activeView === 'ALL' ? renderFullHistory() :
+          selectedModel !== null || activeView === 'BARE_STATS' || activeView === 'SMD_STATS' || activeView === 'ASSEMBLY_STATS' || activeView === 'BARE_PENDING' || activeView === 'SMD_PENDING' ? renderStatistics() :
+          activeView === 'BARE_ISSUED' || activeView === 'SMD_ISSUED' ? <div className="space-y-3"><div className="flex justify-end"><button type="button" onClick={() => openAll(activeView === 'BARE_ISSUED' ? 'BARE_ISSUE' : 'SMD_ISSUE')} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">View All vouchers</button></div>{renderIssueVoucherRows(activeView)}</div> : null}
       </section>
     </div>}
   </div>;
