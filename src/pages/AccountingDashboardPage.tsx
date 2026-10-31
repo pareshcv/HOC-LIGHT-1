@@ -59,7 +59,6 @@ import {
 } from 'lucide-react';
 import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
-import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
@@ -655,13 +654,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     { id: 'delivery_stage', label: 'Delivery & Dispatch', compactLabel: 'Dispatch', count: accountingOrderCounts.dispatch, colorClass: 'text-rose-600' }
   ];
 
-  const stageTabs: PipelineStageTabItem[] = [
-    { id: 'proforma_invoice', label: 'Proforma Invoice', compactLabel: 'PI', count: proformaPendingCount },
-    { id: 'stock_journal', label: 'Stock Journal', compactLabel: 'Stock', count: stockJournalPendingCount },
-    { id: 'billing_stage', label: 'Billing', compactLabel: 'Billing', count: accountingOrderCounts.billingPending },
-    { id: 'delivery_stage', label: 'Delivery & Dispatch', compactLabel: 'Dispatch', count: accountingOrderCounts.dispatch }
-  ];
-
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'proforma_invoice', label: 'Proforma Invoice', icon: FileText, badge: proformaPendingCount || undefined },
@@ -1156,6 +1148,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         <div>
           <PipelineDistributionCards
             cards={distributionCards}
+            activeCardId={accountingStageForTab(activeNavTab)}
             compactDesktop
             mobileFixed
             onSelectCard={(id) => selectAccountingStage(id)}
@@ -1166,17 +1159,24 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Pipeline Stage Bar */}
           <div className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
-            <PipelineStageTabs
-              title="Accounting & Commercial Billing Pipelines"
-              totalCount={orders.length}
-              stages={stageTabs}
-              compactDesktop
-              mobileFixed
-              activeStageId={accountingStageForTab(activeNavTab)}
-              onSelectStage={(tabId) => selectAccountingStage(tabId)}
-              onSyncData={handleSyncData}
-              syncing={syncing}
-            />
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 px-0.5 pb-2 sm:pb-2.5">
+              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                <h3 className="text-sm font-bold tracking-tight text-slate-900 sm:text-lg">Accounting &amp; Commercial Billing Pipelines</h3>
+                <span className="text-[11px] font-semibold text-slate-500 sm:text-xs">
+                  Total: <strong className="font-mono text-slate-900">{orders.length}</strong> Orders
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleSyncData}
+                disabled={syncing}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                title={syncing ? 'Syncing Live Data' : 'Sync Live Data'}
+                aria-label={syncing ? 'Syncing Live Data' : 'Sync Live Data'}
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              </button>
+            </div>
 
             {(() => {
               const tabsByStage: Record<string, Array<{ id: string; label: string; compactLabel?: string; count?: number }>> = {
