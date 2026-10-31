@@ -9556,8 +9556,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
   });
 
   // PCB job-work tracking only. These records never change inventory or Tally stock.
-  router.get('/accounting/mounting-pcb', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.get('/accounting/mounting-pcb', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
+    const canViewPaymentTracking = String((req as any).user?.role || '').toUpperCase() === 'ACCOUNTING';
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
     if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
     if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
@@ -9567,14 +9568,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
       smdItems: (db as any).mountingPcbSmdItems.filter((item: any) => item.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)),
       parties: (db as any).mountingPcbParties.filter((party: any) => party.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)).map((party: any) => ({ id: party.id, name: party.name, phone: party.phone || party.mobile || '', memberId: normalizeMobileDigits(party.memberId || party.phone), active: true })),
       transactions: (db as any).mountingPcbJobWorkTransactions.slice().sort((a: any, b: any) => String(b.createdAt).localeCompare(String(a.createdAt))),
-      mountingPcbPayables: (((db as any).mountingPcbPayables || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
-      mountingPcbPayments: (((db as any).mountingPcbPayments || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
+      mountingPcbPayables: canViewPaymentTracking ? (((db as any).mountingPcbPayables || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))) : [],
+      mountingPcbPayments: canViewPaymentTracking ? (((db as any).mountingPcbPayments || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))) : [],
       mountingPcbStockJournals: (((db as any).mountingPcbStockJournals || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
       returnSubmissions: (((db as any).mountingPcbReturnSubmissions || []) as any[]).slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
     });
   });
 
-  router.post('/accounting/mounting-pcb/party-return-submissions/:submissionId/review', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/mounting-pcb/party-return-submissions/:submissionId/review', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
     if (!Array.isArray((db as any).mountingPcbJobWorkTransactions)) (db as any).mountingPcbJobWorkTransactions = [];
@@ -9803,7 +9804,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     });
   });
 
-  router.post('/accounting/mounting-pcb/stock-journals/:journalId/post', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/mounting-pcb/stock-journals/:journalId/post', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const journals = ((db as any).mountingPcbStockJournals || []) as any[];
     const journal = journals.find(row => row.id === String(req.params.journalId));
@@ -9877,7 +9878,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, party: mountingPcbPartyPublic(party), credentialPassword });
   });
 
-  router.post('/accounting/mounting-pcb/smd-items', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/mounting-pcb/smd-items', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray((db as any).mountingPcbSmdItems)) (db as any).mountingPcbSmdItems = [];
     const name = String(req.body?.name || '').trim();
@@ -9889,7 +9890,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, item });
   });
 
-  router.put('/accounting/mounting-pcb/smd-items/:smdItemId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.put('/accounting/mounting-pcb/smd-items/:smdItemId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const items = ((db as any).mountingPcbSmdItems || []) as any[];
     const item = items.find(record => record.id === String(req.params.smdItemId) && record.active !== false);
@@ -9903,7 +9904,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, item });
   });
 
-  router.delete('/accounting/mounting-pcb/smd-items/:smdItemId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.delete('/accounting/mounting-pcb/smd-items/:smdItemId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const id = String(req.params.smdItemId);
     const items = ((db as any).mountingPcbSmdItems || []) as any[];
@@ -9918,7 +9919,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true });
   });
 
-  router.put('/accounting/mounting-pcb/items/:id/finished-items/:finishId/smd-mappings', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.put('/accounting/mounting-pcb/items/:id/finished-items/:finishId/smd-mappings', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray((db as any).mountingPcbSmdItems)) (db as any).mountingPcbSmdItems = [];
     const item = ((db.mountingPcbItems || []) as any[]).find(record => record.id === String(req.params.id));
@@ -9944,7 +9945,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, item, finish });
   });
 
-  router.post('/accounting/mounting-pcb/items/:id/duplicate', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/mounting-pcb/items/:id/duplicate', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
     const source = db.mountingPcbItems.find(item => item.id === String(req.params.id));
@@ -9986,7 +9987,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.status(201).json({ success: true, item: duplicate, copiedFrom: source.id });
   });
 
-  router.post('/accounting/mounting-pcb/items', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/mounting-pcb/items', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
     const name = String(req.body?.name || '').trim();
@@ -10010,7 +10011,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, item });
   });
 
-  router.post('/accounting/mounting-pcb/items/:id/finished-items', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/mounting-pcb/items/:id/finished-items', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
     const item = db.mountingPcbItems.find(candidate => candidate.id === req.params.id);
@@ -10070,7 +10071,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true });
   });
 
-  router.put('/accounting/mounting-pcb/items/:id', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.put('/accounting/mounting-pcb/items/:id', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
     const item = db.mountingPcbItems.find(record => record.id === req.params.id);
@@ -10085,7 +10086,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, item });
   });
 
-  router.delete('/accounting/mounting-pcb/items/:id', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.delete('/accounting/mounting-pcb/items/:id', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
     const item = db.mountingPcbItems.find(record => record.id === req.params.id);
@@ -10100,7 +10101,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true });
   });
 
-  router.put('/accounting/mounting-pcb/items/:id/finished-items/:finishId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.put('/accounting/mounting-pcb/items/:id/finished-items/:finishId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const item = (db.mountingPcbItems || []).find(record => record.id === req.params.id);
     const finish = item?.finishedItems?.find(record => record.id === req.params.finishId);
@@ -10115,7 +10116,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, item, finish });
   });
 
-  router.delete('/accounting/mounting-pcb/items/:id/finished-items/:finishId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.delete('/accounting/mounting-pcb/items/:id/finished-items/:finishId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const item = (db.mountingPcbItems || []).find(record => record.id === req.params.id);
     const finish = item?.finishedItems?.find(record => record.id === req.params.finishId);
@@ -10127,7 +10128,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, item });
   });
 
-  router.post('/accounting/mounting-pcb/transactions', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.post('/accounting/mounting-pcb/transactions', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     if (!Array.isArray(db.mountingPcbItems)) db.mountingPcbItems = [];
     if (!Array.isArray((db as any).mountingPcbParties)) (db as any).mountingPcbParties = [];
@@ -10268,7 +10269,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
   // Edit an entire voucher atomically. Removed lines are retained as deleted
   // history, but are excluded from pending job-work balances.
-  router.put('/accounting/mounting-pcb/vouchers/:voucherId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.put('/accounting/mounting-pcb/vouchers/:voucherId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const records = ((db as any).mountingPcbJobWorkTransactions || []) as any[];
     const voucherId = String(req.params.voucherId || '');
@@ -10399,7 +10400,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, voucherId, voucherNo: existing[0].voucherNo, transactions: nextLines, deletedLineCount: deletedLines.length });
   });
 
-  router.delete('/accounting/mounting-pcb/vouchers/:voucherId', requireRoles('ACCOUNTING'), (req: Request, res: Response) => {
+  router.delete('/accounting/mounting-pcb/vouchers/:voucherId', requireRoles('ACCOUNTING', 'FACTORY_MANAGER'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const records = ((db as any).mountingPcbJobWorkTransactions || []) as any[];
     const voucherId = String(req.params.voucherId || '');
