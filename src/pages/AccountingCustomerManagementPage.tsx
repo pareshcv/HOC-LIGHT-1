@@ -87,7 +87,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
     return sortCustomersAZ(customers.filter(customer => (showInactive || customer.status !== 'inactive') && (!normalized || [
       customer.id, customer.fullName, customer.shopName, customer.mobile, customer.city,
       customer.gstNumber, customer.assignedSalesRepName
-    ].some(value => String(value || '').toLowerCase().includes(normalized))));
+    ].some(value => String(value || '').toLowerCase().includes(normalized)))));
   }, [customers, query, showInactive]);
 
   const beginAdd = () => {
