@@ -433,6 +433,27 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     }
   };
 
+  const acknowledgePcbMountingReversal = async (journal: any) => {
+    if (!window.confirm('Confirm that the posted stock entry for deleted voucher ' + journal.sourceVoucherNo + ' was checked and removed or reversed in your stock system?')) return;
+    setPostingPcbMountingJournalId(String(journal.id));
+    setPcbMountingJournalMessage('');
+    try {
+      const response = await fetch(`/api/accounting/mounting-pcb/stock-journals/${encodeURIComponent(journal.id)}/acknowledge-reversal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verified: true })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.success) throw new Error(payload.error || 'Could not confirm the PCB mounting stock correction.');
+      setPcbMountingJournals(current => current.map(row => row.id === journal.id ? payload.journal : row));
+      setPcbMountingJournalMessage(`Deleted voucher ${journal.sourceVoucherNo} stock correction was acknowledged and retained in history.`);
+    } catch (error: any) {
+      setPcbMountingJournalMessage(error?.message || 'Could not confirm the PCB mounting stock correction.');
+    } finally {
+      setPostingPcbMountingJournalId('');
+    }
+  };
+
   const postPcbMountingJournal = async (journal: any) => {
     setPostingPcbMountingJournalId(String(journal.id));
     setPcbMountingJournalMessage('');
@@ -644,8 +665,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   // Four top-level accounting stages, with detailed work areas in their subtabs.
   const proformaPendingCount = pendingInquiryPis.length + accountingOrderCounts.orderPiPending;
-  const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING').length;
-  const postedPcbMountCount = pcbMountingJournals.filter(row => row.status === 'POSTED').length;
+  const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length;
+  const postedPcbMountCount = pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).length;
 
   const distributionCards: DistributionCardItem[] = [
     { id: 'proforma_invoice', label: 'Proforma Invoice', compactLabel: 'PI', count: proformaPendingCount, colorClass: 'text-amber-600' },
@@ -1189,7 +1210,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 stock_journal: [
                   { id: 'stock_jv', label: 'Material Issue JV', compactLabel: 'ISSUE', count: accountingOrderCounts.stockJvPending },
                   { id: 'finished_stock_change', label: 'Stock Change JV', compactLabel: 'STK', count: accountingOrderCounts.finishedStockChangePending },
-                  { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: pcbMountingJournals.filter(row => row.status === 'PENDING').length },
+                  { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length },
                   { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE').length },
                   { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE').length },
                   { id: 'pcb_mount_history', label: 'PCB Mount History', compactLabel: 'PCB H', count: postedPcbMountCount }
@@ -1453,17 +1474,18 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <h2 className="font-bold text-sm text-slate-900">Inventory Stock Journal (JV) Consumption Queue</h2>
                 </div>
                 <span className="px-2.5 py-1 bg-cyan-50 text-cyan-800 border border-cyan-200 rounded-full text-xs font-bold">
-                  {activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending : activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending : pcbMountingJournals.filter(row => row.status === 'PENDING').length} Pending
+                  {activeNavTab === 'stock_jv' ? accountingOrderCounts.stockJvPending : activeNavTab === 'finished_stock_change' ? accountingOrderCounts.finishedStockChangePending : pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending
                 </span>
               </div>
 
-              {activeNavTab === 'pcb_mount_pending' && pcbMountingJournals.some(row => row.status === 'PENDING') && (
+              {activeNavTab === 'pcb_mount_pending' && pcbMountingJournals.some(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING') && (
                 <section className="rounded-2xl border-2 border-violet-300 accounting-card-neutral p-3 sm:p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journals</h3><p className="text-xs text-violet-800">Job-work returns and their automatic Bare PCB/SMD deductions.</p></div><span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-bold text-violet-950">{pcbMountingJournals.filter(row => row.status === 'PENDING').length} Pending</span></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journals</h3><p className="text-xs text-violet-800">Job-work return usage journals and deleted-voucher stock corrections.</p></div><span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-bold text-violet-950">{pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending action(s)</span></div>
                   {pcbMountingJournalMessage && <p role="status" className="rounded-lg bg-white px-3 py-2 text-xs font-semibold text-violet-900">{pcbMountingJournalMessage}</p>}
-                  {pcbMountingJournals.filter(row => row.status === 'PENDING').map(journal => (
-                    <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><p className="text-xs text-slate-600">{journal.partyName} · {journal.date}</p></div><button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void postPcbMountingJournal(journal)} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{postingPcbMountingJournalId === journal.id ? 'Posting…' : 'Post Journal'}</button></div>
+                  {pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').map(journal => (
+                    <article key={journal.id} className={journal.status === 'REVERSAL_PENDING' ? 'rounded-xl border-2 border-rose-400 bg-rose-50 p-3' : 'rounded-xl border border-violet-200 bg-white p-3'}>
+                      <div className="flex flex-wrap items-center justify-between gap-2"><div><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><p className="text-xs text-slate-600">{journal.partyName} · {journal.date}</p></div>{journal.status === 'REVERSAL_PENDING' ? <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void acknowledgePcbMountingReversal(journal)} className="rounded-lg bg-rose-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{postingPcbMountingJournalId === journal.id ? 'Saving…' : 'Confirm stock correction'}</button> : <button type="button" disabled={postingPcbMountingJournalId === journal.id} onClick={() => void postPcbMountingJournal(journal)} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{postingPcbMountingJournalId === journal.id ? 'Posting…' : 'Post Journal'}</button>}</div>
+                      {journal.status === 'REVERSAL_PENDING' && <p role="alert" className="mt-2 rounded-lg border border-rose-300 bg-white px-3 py-2 text-xs font-bold text-rose-900">{journal.reversalNotice || 'Source voucher deleted. Verify the posted stock entry and confirm its removal or reversal.'}</p>}
                       {renderPcbMountingJournalUsage(journal)}
                     </article>
                   ))}
@@ -1568,7 +1590,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </section>
               )}
               {activeNavTab === 'finished_stock_change' && accountingOrderCounts.finishedStockChangePending === 0 && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No Stock Change JV entries are pending.</div>}
-              {activeNavTab === 'pcb_mount_pending' && !pcbMountingJournals.some(row => row.status === 'PENDING') && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV entries are pending.</div>}
+              {activeNavTab === 'pcb_mount_pending' && !pcbMountingJournals.some(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING') && <div className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500">No PCB Mount JV actions are pending.</div>}
             </div>
           )}
 
@@ -1845,13 +1867,13 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
               </div>
 
-              {activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => row.status === 'POSTED') && (
+              {activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)) && (
                 <section className="rounded-2xl border-2 border-violet-300 accounting-card-neutral p-3 sm:p-4 space-y-3">
-                  <div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journal History</h3><p className="text-xs text-violet-800">Posted physical returns and automatic stock deductions.</p></div>
-                  {pcbMountingJournals.filter(row => row.status === 'POSTED').map(journal => <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · Posted {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
+                  <div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journal History</h3><p className="text-xs text-violet-800">Posted, cancelled, and reversed PCB mounting stock journal entries.</p></div>
+                  {pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).map(journal => <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · {journal.status} · {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
                 </section>
               )}
-              {(activeNavTab === 'jv_history' ? monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE') : activeNavTab === 'finished_stock_history' ? monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => row.status === 'POSTED')) ? (
+              {(activeNavTab === 'jv_history' ? monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE') : activeNavTab === 'finished_stock_history' ? monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status))) ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No stock journal entries posted in ledger yet.
