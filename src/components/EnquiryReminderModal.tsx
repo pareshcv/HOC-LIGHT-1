@@ -121,9 +121,9 @@ export const EnquiryReminderModal: React.FC<EnquiryReminderModalProps> = ({
   const custPhone = inquiry.phone || inquiry.customerMobile || '';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 pt-14 sm:pt-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/60 backdrop-blur-xs overflow-hidden overscroll-contain">
       <div 
-        className="bg-white w-full max-w-lg my-auto sm:my-0 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+        className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-200 flex flex-col min-h-0 max-h-[calc(100vh-1rem)] max-h-[calc(100dvh-1rem)] sm:max-h-[calc(100dvh-2rem)]"
         role="dialog"
         aria-modal="true"
       >
@@ -191,7 +191,7 @@ export const EnquiryReminderModal: React.FC<EnquiryReminderModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4 flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {/* 1. Date Selection: 5-Day Selectable Window */}
           <div className="space-y-2">
             <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between">
