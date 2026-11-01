@@ -1014,8 +1014,7 @@ export async function loadOrderListWindow(options: {
 }): Promise<OrderListWindowResult | null> {
   const currentPool = await initMySQLPool();
   if (!currentPool) return null;
-  const limit = Math.max(1, Math.min(100, Math.floor(options.limit || 50)));
-  const cutoff = new Date((options.now || new Date()).getTime() - 48 * 60 * 60 * 1000);
+  const limit = Math.max(1, Math.min(50, Math.floor(options.limit || 50)));
 
   try {
     const [summaryRows]: any = await currentPool.execute(
@@ -1029,7 +1028,6 @@ export async function loadOrderListWindow(options: {
       statusCounts[status] = count;
       totalMatches += count;
     }
-
     const factoryOrderCounts = {
       total: totalMatches,
       completed: statusCounts.COMPLETED || 0,
@@ -1039,43 +1037,9 @@ export async function loadOrderListWindow(options: {
     };
     factoryOrderCounts.running = Math.max(0, factoryOrderCounts.total - factoryOrderCounts.completed - factoryOrderCounts.cancelled - factoryOrderCounts.rejected);
 
-    let rows: any[] = [];
-    let hasMore = false;
-    if (options.window === 'initial') {
-      const [activeRows]: any = await currentPool.execute(
-        "SELECT id, data_json, created_at FROM orders WHERE archived_at IS NULL AND order_status NOT IN ('COMPLETED', 'CANCELLED', 'REJECTED') ORDER BY created_at DESC, id DESC"
-      );
-      const [recentTerminalRows]: any = await currentPool.execute(
-        "SELECT id, data_json, terminal_at, created_at FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at >= ? ORDER BY terminal_at DESC, id DESC",
-        [cutoff]
-      );
-      const recent = Array.isArray(recentTerminalRows) ? recentTerminalRows : [];
-      const [olderCountRows]: any = await currentPool.execute(
-        "SELECT COUNT(*) AS row_count FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at < ?",
-        [cutoff]
-      );
-      hasMore = Number(olderCountRows?.[0]?.row_count || 0) > 0;
-      rows = [...(Array.isArray(activeRows) ? activeRows : []), ...recent];
-      rows.sort((a: any, b: any) => {
-        const aTime = new Date(a.terminal_at || a.created_at || '').getTime() || 0;
-        const bTime = new Date(b.terminal_at || b.created_at || '').getTime() || 0;
-        if (aTime !== bTime) return bTime - aTime;
-        return String(b.id).localeCompare(String(a.id));
-      });
-      const last = recent[recent.length - 1];
-      return {
-        orders: rows.map((row: any) => JSON.parse(row.data_json || '{}')),
-        totalMatches,
-        statusCounts,
-        factoryOrderCounts,
-        hasMore,
-        nextCursor: last?.terminal_at ? encodeURIComponent(JSON.stringify({ at: new Date(last.terminal_at).toISOString(), id: last.id })) : null
-      };
-    }
-
     let cursorAt: Date | null = null;
     let cursorId = '';
-    if (options.cursor) {
+    if (options.window === 'older' && options.cursor) {
       try {
         const cursor = JSON.parse(decodeURIComponent(options.cursor));
         const parsed = new Date(cursor.at);
@@ -1085,26 +1049,29 @@ export async function loadOrderListWindow(options: {
         }
       } catch {}
     }
-    const [terminalRows]: any = cursorAt
+    const [resultRows]: any = cursorAt
       ? await currentPool.execute(
-          "SELECT id, data_json, terminal_at FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at < ? AND (terminal_at < ? OR (terminal_at = ? AND id < ?)) ORDER BY terminal_at DESC, id DESC LIMIT ?",
-          [cutoff, cursorAt, cursorAt, cursorId, limit + 1]
+          'SELECT id, data_json, created_at FROM orders WHERE archived_at IS NULL AND (created_at < ? OR (created_at = ? AND id < ?)) ORDER BY created_at DESC, id DESC LIMIT ?',
+          [cursorAt, cursorAt, cursorId, limit + 1]
         )
       : await currentPool.execute(
-          "SELECT id, data_json, terminal_at FROM orders WHERE archived_at IS NULL AND order_status IN ('COMPLETED', 'CANCELLED', 'REJECTED') AND terminal_at < ? ORDER BY terminal_at DESC, id DESC LIMIT ?",
-          [cutoff, limit + 1]
+          'SELECT id, data_json, created_at FROM orders WHERE archived_at IS NULL ORDER BY created_at DESC, id DESC LIMIT ?',
+          [limit + 1]
         );
-    rows = Array.isArray(terminalRows) ? terminalRows : [];
-    hasMore = rows.length > limit;
+    const rows = Array.isArray(resultRows) ? resultRows : [];
+    const hasMore = rows.length > limit;
     const pageRows = rows.slice(0, limit);
     const last = pageRows[pageRows.length - 1];
+    const nextCursor = hasMore && last?.created_at
+      ? encodeURIComponent(JSON.stringify({ at: new Date(last.created_at).toISOString(), id: last.id }))
+      : null;
     return {
       orders: pageRows.map((row: any) => JSON.parse(row.data_json || '{}')),
       totalMatches,
       statusCounts,
       factoryOrderCounts,
       hasMore,
-      nextCursor: hasMore && last?.terminal_at ? encodeURIComponent(JSON.stringify({ at: new Date(last.terminal_at).toISOString(), id: last.id })) : null
+      nextCursor
     };
   } catch (error) {
     console.error('[Hostinger MySQL] Failed loading paginated order window:', error);
