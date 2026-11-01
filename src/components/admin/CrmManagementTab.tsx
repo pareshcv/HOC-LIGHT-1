@@ -699,6 +699,15 @@ export const CrmManagementTab: React.FC = () => {
 
   // Customer Filters & Reassign Modal
   const [customerSearch, setCustomerSearch] = useState('');
+  const [customerCursor, setCustomerCursor] = useState<string | null>(null);
+  const [hasMoreCustomerRecords, setHasMoreCustomerRecords] = useState(false);
+  const [customerTotalRecords, setCustomerTotalRecords] = useState(0);
+  const [loadingMoreCustomers, setLoadingMoreCustomers] = useState(false);
+  const [inquirySearch, setInquirySearch] = useState('');
+  const [inquiryCursor, setInquiryCursor] = useState<string | null>(null);
+  const [hasMoreInquiries, setHasMoreInquiries] = useState(false);
+  const [inquiryTotal, setInquiryTotal] = useState(0);
+  const [loadingMoreInquiries, setLoadingMoreInquiries] = useState(false);
   const [selectedRepFilter, setSelectedRepFilter] = useState('all');
   const [reassignModalCustomer, setReassignModalCustomer] = useState<Customer | null>(null);
   const [targetRepId, setTargetRepId] = useState('');
@@ -744,8 +753,8 @@ export const CrmManagementTab: React.FC = () => {
       const [statsRes, repsRes, custRes, inqRes, ordRes, auditRes, membersRes] = await Promise.all([
         fetch('/api/crm/stats').catch(() => null),
         fetch('/api/sales-reps?all=true').catch(() => null),
-        fetch('/api/customers').catch(() => null),
-        fetch('/api/crm/enquiries').catch(() => null),
+        fetch(`/api/customers?limit=50${customerSearch.trim() ? `&q=${encodeURIComponent(customerSearch.trim())}` : ''}`).catch(() => null),
+        fetch(`/api/crm/enquiries?limit=50${inquirySearch.trim() ? `&q=${encodeURIComponent(inquirySearch.trim())}` : ''}`).catch(() => null),
         fetch('/api/orders?window=initial').catch(() => null),
         fetch('/api/crm/audit-logs?limit=50').catch(() => null),
         fetch('/api/members').catch(() => null)
@@ -761,11 +770,23 @@ export const CrmManagementTab: React.FC = () => {
       }
       if (custRes) {
         const data = await safeJson(custRes);
-        if (data) setCustomers(data);
+        if (data) {
+          const page = Array.isArray(data) ? data : data.records || [];
+          setCustomers(page);
+          setCustomerCursor(data.nextCursor || null);
+          setHasMoreCustomerRecords(Boolean(data.hasMore));
+          setCustomerTotalRecords(Number(data.totalMatches) || page.length);
+        }
       }
       if (inqRes) {
         const data = await safeJson(inqRes);
-        if (data) setInquiries(data);
+        if (data) {
+          const page = Array.isArray(data) ? data : data.records || [];
+          setInquiries(page);
+          setInquiryCursor(data.nextCursor || null);
+          setHasMoreInquiries(Boolean(data.hasMore));
+          setInquiryTotal(Number(data.totalMatches) || page.length);
+        }
       }
       if (ordRes) {
         const payload = await safeJson(ordRes);
@@ -789,6 +810,58 @@ export const CrmManagementTab: React.FC = () => {
       if (showSyncIndicator) setLoading(false);
     }
   };
+
+  const loadOlderCustomers = async (): Promise<boolean | null> => {
+    if (!hasMoreCustomerRecords || !customerCursor || loadingMoreCustomers) return loadingMoreCustomers ? null : false;
+    setLoadingMoreCustomers(true);
+    try {
+      const params = new URLSearchParams({ limit: '50', cursor: customerCursor });
+      if (customerSearch.trim()) params.set('q', customerSearch.trim());
+      const response = await fetch(`/api/customers?${params.toString()}`);
+      if (!response.ok) return response.status >= 500 ? null : false;
+      const payload = await response.json();
+      const page: Customer[] = payload.records || [];
+      setCustomers(current => [...current, ...page.filter(item => !current.some(existing => existing.id === item.id))]);
+      setCustomerCursor(payload.nextCursor || null);
+      const more = Boolean(payload.hasMore);
+      setHasMoreCustomerRecords(more);
+      setCustomerTotalRecords(Number(payload.totalMatches) || 0);
+      return more;
+    } catch { return null; } finally { setLoadingMoreCustomers(false); }
+  };
+
+  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomerRecords);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadAllCrmData(false); }, customerSearch.trim() ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [customerSearch]);
+
+  const loadOlderInquiries = async (): Promise<boolean | null> => {
+    if (!hasMoreInquiries || !inquiryCursor || loadingMoreInquiries) return loadingMoreInquiries ? null : false;
+    setLoadingMoreInquiries(true);
+    try {
+      const params = new URLSearchParams({ limit: '50', cursor: inquiryCursor });
+      if (inquirySearch.trim()) params.set('q', inquirySearch.trim());
+      const response = await fetch(`/api/crm/enquiries?${params.toString()}`);
+      if (!response.ok) return response.status >= 500 ? null : false;
+      const payload = await response.json();
+      const page: EnquiryRecord[] = payload.records || [];
+      setInquiries(current => [...current, ...page.filter(item => !current.some(existing => existing.id === item.id))]);
+      setInquiryCursor(payload.nextCursor || null);
+      const more = Boolean(payload.hasMore);
+      setHasMoreInquiries(more);
+      setInquiryTotal(Number(payload.totalMatches) || 0);
+      return more;
+    } catch { return null; } finally { setLoadingMoreInquiries(false); }
+  };
+
+  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadAllCrmData(false); }, inquirySearch.trim() ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [inquirySearch]);
 
   const loadOlderOrders = async () => {
     if (!hasOlderOrders || loadingOlderOrders) return;
@@ -1592,6 +1665,8 @@ export const CrmManagementTab: React.FC = () => {
         </div>
       )}
 
+      {subTab === 'customers' && hasMoreCustomerRecords && <button type="button" onClick={() => { void loadOlderCustomers(); }} disabled={loadingMoreCustomers} className="mx-auto block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-60">{loadingMoreCustomers ? 'Loading…' : `Load next 50 customer accounts (${customers.length} / ${customerTotalRecords})`}</button>}
+
       {/* 3. INQUIRIES ROUTING MODULE */}
       {subTab === 'inquiries' && (
         <div className="space-y-4">
@@ -1609,6 +1684,7 @@ export const CrmManagementTab: React.FC = () => {
           </div>
 
           {/* Follow-up Reminder Banner (Office Hours Alert 10:00 - 19:00) */}
+          <div className="flex items-center justify-between gap-3"><input value={inquirySearch} onChange={event => setInquirySearch(event.target.value)} placeholder="Search all inquiries by customer, phone, model, or item" className="w-full max-w-xl rounded-lg border border-slate-300 px-3 py-2 text-sm" /><span className="shrink-0 text-xs text-slate-500">{inquiries.length} / {inquiryTotal}</span></div>
           <FollowupReminderBanner
             inquiries={inquiries}
             onOpenReminderModal={(inq) => {
@@ -1860,6 +1936,8 @@ export const CrmManagementTab: React.FC = () => {
           </div>
         </div>
       )}
+
+      {subTab === 'inquiries' && hasMoreInquiries && <button type="button" onClick={() => { void loadOlderInquiries(); }} disabled={loadingMoreInquiries} className="mx-auto block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-60">{loadingMoreInquiries ? 'Loading…' : 'Load next 50 inquiries'}</button>}
 
       {/* 4. ORDERS MODULE */}
       {subTab === 'orders' && (
