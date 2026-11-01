@@ -545,10 +545,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     try {
       if (file.type.startsWith('image/')) {
         const compressed = await compressImageFile(file, { maxDimension: 1080, quality: 0.82 });
+        const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
         const res = await fetch('/api/upload', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dataUrl: compressed.dataUrl, name: file.name })
+          body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: file.name })
         });
         const d = await res.json();
         if (d.url) onUploaded(d.url, file.name);
