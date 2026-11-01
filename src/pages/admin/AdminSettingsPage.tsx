@@ -988,8 +988,6 @@ export const AdminSettingsPage: React.FC = () => {
         </button>
       </div>
 
-      <OrderItemSuggestionsManager />
-
       {/* Quick Navigation Quick-Jump Bar (Hidden in Mobile View, Static in Desktop View) */}
       <div className="hidden md:block p-3 bg-slate-100/90 rounded-2xl border border-slate-200 text-xs mb-6 shadow-2xs">
         <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
@@ -1076,6 +1074,8 @@ export const AdminSettingsPage: React.FC = () => {
           </a>
         </div>
       </div>
+
+      <OrderItemSuggestionsManager />
 
       <form onSubmit={handleSaveSettings} className="space-y-8">
         {/* Section 1: Brand Logos (HOC Light & Lacto Enterprise) */}
