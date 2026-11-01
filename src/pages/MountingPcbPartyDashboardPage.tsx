@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, KeyRound, LogOut, RefreshCw, X } from 'lucide-react';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
+import { compressImageFile } from '../utils/imageCompression';
 import { MountingPcbLedgerExplorer } from '../components/dashboard/MountingPcbLedgerExplorer';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, getAvailableMountingPcbFinishVariants, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../utils/mountingPcbUtils';
@@ -108,7 +109,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
         const response = await fetch('/api/mounting-pcb/party-return-photo', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify({ dataUrl: reader.result, name: `pcb_return_${Date.now()}_${file.name}` })
+          body: JSON.stringify({ dataUrl: (await compressImageFile(file)).dataUrl, thumbnailDataUrl: (await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 })).dataUrl, name: `pcb_return_${Date.now()}_${file.name}` })
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.url) throw new Error(result.message || result.error || 'Could not upload voucher photo.');
