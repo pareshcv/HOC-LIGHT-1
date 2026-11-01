@@ -442,7 +442,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           if (Array.isArray(data.mountingPcbStockJournals)) setPcbMountingJournals(data.mountingPcbStockJournals);
           if (Array.isArray(data.items)) setPcbMountingItems(data.items);
           if (Array.isArray(data.smdItems)) setPcbMountingSmdItems(data.smdItems);
-          if (Array.isArray(data.returnSubmissions)) setPendingPcbReturnCount(data.pagination?.returnSubmission?.totalMatches ?? data.returnSubmissions.filter((row: any) => row.status === 'SUBMITTED').length);
+          if (typeof data.pendingReturnSubmissionCount === 'number') setPendingPcbReturnCount(data.pendingReturnSubmissionCount);
+          else if (Array.isArray(data.returnSubmissions)) setPendingPcbReturnCount(data.returnSubmissions.filter((row: any) => row.status === 'SUBMITTED').length);
           const stockPage = data.pagination?.stockJournal;
           setMountPcbHistoryCursor(stockPage?.nextCursor || null);
           setMountPcbHistoryHasMore(Boolean(stockPage?.hasMore));
