@@ -11,7 +11,7 @@ type PartyReturnSubmission = { id: string; voucherNo: string; partyId: string; d
 type MountingPayable = { id: string; partyId: string; partyName: string; voucherNo: string; amount: number; paidAmount: number; pendingAmount: number; creditAmount?: number; status: string; cancelledAt?: string };
 type MountingPayment = { id: string; payableId: string; paymentVoucherNo: string; date: string; amount: number; sourceVoucherNo: string };
 type MountingJournal = { id: string; recordType: 'PCB_MOUNTING_USAGE'; status: 'PENDING' | 'POSTED' | 'CANCELLED' | 'REVERSAL_PENDING' | 'REVERSED'; sourceVoucherNo: string; acceptedVoucherNo?: string; partyName: string; date: string; lines: { type: string; bareItemId?: string; finishedItemId?: string; smdItemId?: string; quantity: number }[]; createdAt: string; postedAt?: string };
-type PcbJobWorkData = { items: MountingPcbStockItem[]; smdItems: MountingPcbSmdItem[]; parties: MountingPcbParty[]; transactions: MountingPcbTransaction[]; returnSubmissions: PartyReturnSubmission[]; mountingPcbPayables: MountingPayable[]; mountingPcbPayments: MountingPayment[]; mountingPcbStockJournals: MountingJournal[] };
+type PcbJobWorkData = { items: MountingPcbStockItem[]; smdItems: MountingPcbSmdItem[]; parties: MountingPcbParty[]; transactions: MountingPcbTransaction[]; returnSubmissions: PartyReturnSubmission[]; mountingPcbPayables: MountingPayable[]; mountingPcbPayments: MountingPayment[]; mountingPcbStockJournals: MountingJournal[]; summary?: { bareBalances: any[]; smdBalances: any[]; automaticUsage: any[]; totalPendingJobWorkAmount: number; cancelledVoucherCredit: number }; pagination?: Record<string, { totalMatches: number; hasMore: boolean; nextCursor: string | null }> };
 type VoucherDraft = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MovementLine[] };
 type VoucherGroup = { voucherId: string; voucherNo: string; direction: 'OUTWARD' | 'INWARD'; partyId: string; date: string; notes: string; lines: MountingPcbTransaction[] };
 type TabId = 'OVERVIEW' | 'OUTWARD' | 'INWARD' | 'BARE';
@@ -76,6 +76,7 @@ export interface MountingPcbTabProps { hideJobWorkPaymentTracking?: boolean }
 export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPaymentTracking = false }) => {
   const [data, setData] = useState<PcbJobWorkData>({ items: [], smdItems: [], parties: [], transactions: [], returnSubmissions: [], mountingPcbPayables: [], mountingPcbPayments: [], mountingPcbStockJournals: [] });
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -111,7 +112,7 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
   const loadData = useCallback(async () => {
     setError('');
     try {
-      const result = await requestJson('/api/accounting/mounting-pcb');
+      const result = await requestJson('/api/accounting/mounting-pcb?limit=50');
       setData({
         items: Array.isArray(result.items) ? result.items : [],
         smdItems: Array.isArray(result.smdItems) ? result.smdItems : [],
@@ -120,21 +121,66 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
         returnSubmissions: Array.isArray(result.returnSubmissions) ? result.returnSubmissions : [],
         mountingPcbPayables: Array.isArray(result.mountingPcbPayables) ? result.mountingPcbPayables : [],
         mountingPcbPayments: Array.isArray(result.mountingPcbPayments) ? result.mountingPcbPayments : [],
-        mountingPcbStockJournals: Array.isArray(result.mountingPcbStockJournals) ? result.mountingPcbStockJournals : []
+        mountingPcbStockJournals: Array.isArray(result.mountingPcbStockJournals) ? result.mountingPcbStockJournals : [],
+        summary: result.mountingPcbSummary,
+        pagination: result.pagination || {}
       });
     } catch (err: any) {
       setError(err?.message || 'Could not load PCB job-work records.');
     } finally { setLoading(false); }
   }, []);
 
+  const loadNextHistoryPage = async () => {
+    if (loadingMore) return;
+    const pagination = data.pagination || {};
+    const query = new URLSearchParams({ limit: '50' });
+    const keyByParam: Array<[string, string]> = [
+      ['transactionCursor', 'transaction'],
+      ['payableCursor', 'payable'],
+      ['paymentCursor', 'payment'],
+      ['stockJournalCursor', 'stockJournal'],
+      ['returnSubmissionCursor', 'returnSubmission']
+    ];
+    const requested: string[] = [];
+    for (const [param, key] of keyByParam) {
+      const page = pagination[key];
+      if (page?.hasMore && page.nextCursor) {
+        query.set(param, page.nextCursor);
+        requested.push(key);
+      }
+    }
+    if (!requested.length) return;
+    setLoadingMore(true);
+    try {
+      const result = await requestJson(`/api/accounting/mounting-pcb?${query.toString()}`);
+      const appendUnique = (current: any[], page: any[]) => {
+        const ids = new Set(current.map(row => row.id));
+        return [...current, ...page.filter(row => !ids.has(row.id))];
+      };
+      setData(current => ({
+        ...current,
+        transactions: appendUnique(current.transactions, result.transactions || []),
+        returnSubmissions: appendUnique(current.returnSubmissions, result.returnSubmissions || []),
+        mountingPcbPayables: appendUnique(current.mountingPcbPayables, result.mountingPcbPayables || []),
+        mountingPcbPayments: appendUnique(current.mountingPcbPayments, result.mountingPcbPayments || []),
+        mountingPcbStockJournals: appendUnique(current.mountingPcbStockJournals, result.mountingPcbStockJournals || []),
+        pagination: result.pagination || current.pagination
+      }));
+    } catch (err: any) {
+      setError(err?.message || 'Could not load the next PCB history page.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   useEffect(() => { void loadData(); }, [loadData]);
 
-  const balances = useMemo(() => summarizeMountingPcbJobWork(data.items, data.parties, data.transactions), [data]);
+  const balances = useMemo(() => data.summary?.bareBalances || summarizeMountingPcbJobWork(data.items, data.parties, data.transactions), [data]);
   const totalPending = balances.reduce((sum, row) => sum + row.pending, 0);
-  const totalPendingJobWorkAmount = data.mountingPcbPayables.filter(payable => payable.status !== 'CANCELLED').reduce((sum, payable) => sum + Math.max(0, Number(payable.amount || 0) - Number(payable.paidAmount || 0)), 0);
-  const cancelledVoucherCredit = data.mountingPcbPayables.filter(payable => payable.status === 'CANCELLED').reduce((sum, payable) => sum + Math.max(0, Number(payable.creditAmount || payable.paidAmount || 0)), 0);
-  const smdBalances = useMemo(() => summarizeMountingPcbSmdStock(data.smdItems, data.parties, data.transactions), [data]);
-  const automaticUsage = useMemo(() => summarizeMountingPcbAutomaticUsage(data.transactions), [data.transactions]);
+  const totalPendingJobWorkAmount = data.summary?.totalPendingJobWorkAmount ?? data.mountingPcbPayables.filter(payable => payable.status !== 'CANCELLED').reduce((sum, payable) => sum + Math.max(0, Number(payable.amount || 0) - Number(payable.paidAmount || 0)), 0);
+  const cancelledVoucherCredit = data.summary?.cancelledVoucherCredit ?? data.mountingPcbPayables.filter(payable => payable.status === 'CANCELLED').reduce((sum, payable) => sum + Math.max(0, Number(payable.creditAmount || payable.paidAmount || 0)), 0);
+  const smdBalances = useMemo(() => data.summary?.smdBalances || summarizeMountingPcbSmdStock(data.smdItems, data.parties, data.transactions), [data]);
+  const automaticUsage = useMemo(() => data.summary?.automaticUsage || summarizeMountingPcbAutomaticUsage(data.transactions), [data]);
   const totalSmdPending = smdBalances.reduce((sum, row) => sum + row.pending, 0);
   const smdModelsWithPending = new Set(smdBalances.filter(row => row.pending > 0).map(row => row.smdItemId)).size;
   const smdPartiesWithPending = new Set(smdBalances.filter(row => row.pending > 0).map(row => row.partyId)).size;
@@ -546,6 +592,14 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
       </div>
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-800"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</div>}
       {success && <div role="status" className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />{success}</div>}
+      {Object.values(data.pagination || {}).some(page => page.hasMore) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+          <span className="text-xs text-slate-600">PCB history loaded: {data.transactions.length}/{data.pagination?.transaction?.totalMatches || data.transactions.length} transaction lines</span>
+          <button type="button" onClick={() => void loadNextHistoryPage()} disabled={loadingMore} className="rounded-lg bg-indigo-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+            {loadingMore ? 'Loading…' : 'Load next 50 history records'}
+          </button>
+        </div>
+      )}
       <nav className="grid grid-cols-4 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1" aria-label="Mounting PCB sections">
         {tabs.map(tab => <button key={tab.id} type="button" onClick={() => changeTab(tab.id)} aria-current={activeTab === tab.id ? 'page' : undefined} className={'flex min-w-0 items-center justify-center gap-1 rounded-lg border px-1 py-2 text-[10px] font-extrabold leading-tight transition-colors sm:px-3 sm:text-sm ' + (activeTab === tab.id ? 'border-indigo-700 bg-indigo-700 text-white shadow-sm' : 'border-slate-300 bg-white text-black hover:bg-slate-200')}><span className="truncate sm:hidden">{tab.compactLabel}</span><span className="hidden truncate sm:inline">{tab.label}</span>{tab.id === 'INWARD' && data.returnSubmissions.filter(row => row.status === 'SUBMITTED').length > 0 && <span className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-black leading-none text-white sm:h-5 sm:min-w-5 sm:px-1.5 sm:text-[10px]">{data.returnSubmissions.filter(row => row.status === 'SUBMITTED').length}</span>}</button>)}
       </nav>
