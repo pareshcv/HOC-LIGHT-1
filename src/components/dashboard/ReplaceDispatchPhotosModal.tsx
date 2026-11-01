@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { OrderRecord } from '../../types';
 import { Camera, Upload, X, AlertTriangle, Image as ImageIcon, CheckCircle2, RefreshCw } from 'lucide-react';
 import { compressImageFile } from '../../utils/imageCompression';
+import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
 
 interface ReplaceDispatchPhotosModalProps {
   isOpen: boolean;
@@ -38,10 +39,11 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
     setError(null);
     try {
       const compressed = await compressImageFile(file, { maxDimension: 1200, quality: 0.82 });
+      const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
       const res = await fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ image: compressed, fileName: `bilty-replace-${Date.now()}` })
+        body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `bilty-replace-${Date.now()}` })
       });
       const data = await res.json();
       if (data?.url) {
@@ -65,10 +67,11 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
       const uploaded: string[] = [];
       for (const file of files) {
         const compressed = await compressImageFile(file, { maxDimension: 1200, quality: 0.82 });
+        const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
         const res = await fetch('/api/upload', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: compressed, fileName: `parcel-replace-${Date.now()}` })
+          body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `parcel-replace-${Date.now()}` })
         });
         const data = await res.json();
         if (data?.url) uploaded.push(data.url);
@@ -180,7 +183,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
               {currentBilty ? (
                 <div className="shrink-0 text-center">
                   <span className="text-[10px] font-bold text-slate-500 block mb-1">Current Photo</span>
-                  <img src={currentBilty} alt="Current Bilty" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
+                  <AuthenticatedMediaImage url={currentBilty} alt="Current Bilty" className="w-20 h-20 object-cover rounded-lg border border-slate-200" />
                 </div>
               ) : (
                 <div className="shrink-0 w-20 h-20 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 font-bold text-[10px]">
@@ -215,7 +218,7 @@ export const ReplaceDispatchPhotosModal: React.FC<ReplaceDispatchPhotosModalProp
                   <span className="text-[10px] font-bold text-slate-500 block mb-1">Current ({currentParcels.length})</span>
                   <div className="flex gap-2 overflow-x-auto pb-1">
                     {currentParcels.map((url, i) => (
-                      <img key={i} src={url} alt={`Current Parcel ${i}`} className="w-16 h-16 object-cover rounded-lg border border-slate-200 shrink-0" />
+                      <AuthenticatedMediaImage key={i} url={url} alt={`Current Parcel ${i}`} className="w-16 h-16 object-cover rounded-lg border border-slate-200 shrink-0" />
                     ))}
                   </div>
                 </div>
