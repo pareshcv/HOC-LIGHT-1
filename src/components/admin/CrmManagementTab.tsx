@@ -163,6 +163,15 @@ export const CrmManagementTab: React.FC = () => {
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>(initialCrmData.auditLogs || []);
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditActionType, setAuditActionType] = useState('ALL');
+  const [auditSalesRepId, setAuditSalesRepId] = useState('');
+  const [auditOrderSearch, setAuditOrderSearch] = useState('');
+  const [auditItemSearch, setAuditItemSearch] = useState('');
+  const [auditCursor, setAuditCursor] = useState<string | null>(null);
+  const [auditHasMore, setAuditHasMore] = useState(false);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditLoading, setAuditLoading] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Active Sessions Monitor State
@@ -205,17 +214,36 @@ export const CrmManagementTab: React.FC = () => {
     }
   };
 
-  const refreshAuditLogs = async () => {
+  const refreshAuditLogs = async (append = false) => {
+    if (auditLoading) return;
+    setAuditLoading(true);
     try {
-      const res = await fetch('/api/crm/audit-logs', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) setAuditLogs(data);
-      }
+      const params = new URLSearchParams({ limit: '50' });
+      if (append && auditCursor) params.set('cursor', auditCursor);
+      if (auditSearch.trim()) params.set('q', auditSearch.trim());
+      if (auditActionType !== 'ALL') params.set('actionType', auditActionType);
+      if (auditSalesRepId) params.set('salesRepId', auditSalesRepId);
+      if (auditOrderSearch.trim()) params.set('order', auditOrderSearch.trim());
+      if (auditItemSearch.trim()) params.set('item', auditItemSearch.trim());
+      const res = await fetch(`/api/crm/audit-logs?${params.toString()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const page: AuditLogRecord[] = data.records || [];
+      setAuditLogs(current => append ? [...current, ...page] : page);
+      setAuditCursor(data.nextCursor || null);
+      setAuditHasMore(Boolean(data.hasMore));
+      setAuditTotal(Number(data.totalMatches) || 0);
     } catch (error) {
       console.error('Failed to refresh audit logs:', error);
+    } finally {
+      setAuditLoading(false);
     }
   };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void refreshAuditLogs(false); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [auditSearch, auditActionType, auditSalesRepId, auditOrderSearch, auditItemSearch]);
 
   // Password Reveal state (server-authorized, masked by default)
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
@@ -719,7 +747,7 @@ export const CrmManagementTab: React.FC = () => {
         fetch('/api/customers').catch(() => null),
         fetch('/api/crm/enquiries').catch(() => null),
         fetch('/api/orders?window=initial').catch(() => null),
-        fetch('/api/crm/audit-logs').catch(() => null),
+        fetch('/api/crm/audit-logs?limit=50').catch(() => null),
         fetch('/api/members').catch(() => null)
       ]);
 
@@ -753,7 +781,7 @@ export const CrmManagementTab: React.FC = () => {
       if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
       if (auditRes) {
         const data = await safeJson(auditRes);
-        if (data) setAuditLogs(data);
+        if (data) { setAuditLogs(data.records || []); setAuditCursor(data.nextCursor || null); setAuditHasMore(Boolean(data.hasMore)); setAuditTotal(Number(data.totalMatches) || 0); }
       }
     } catch (e) {
       console.error('Failed to load CRM data:', e);
@@ -2483,8 +2511,20 @@ export const CrmManagementTab: React.FC = () => {
       {subTab === 'audit' && (
         <div className="space-y-4">
           <p className="text-xs text-slate-500">
-            Immutable security and activity trail tracking logins, customer registrations, seller assignments, and password reset actions.
+            Activity history keeps the latest 1,000 events. Showing {auditLogs.length} of {auditTotal} matching activities.
           </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            <input value={auditSearch} onChange={event => setAuditSearch(event.target.value)} placeholder="Search user, action, details, IP" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <select value={auditActionType} onChange={event => setAuditActionType(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="ALL">All activities</option><option value="NEW_ORDER">New order</option><option value="EDIT_ORDER">Edited order</option>
+            </select>
+            <select value={auditSalesRepId} onChange={event => setAuditSalesRepId(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="">All sales representatives</option>{salesReps.map(rep => <option key={rep.id} value={rep.id}>{rep.name}</option>)}
+            </select>
+            <input value={auditOrderSearch} onChange={event => setAuditOrderSearch(event.target.value)} placeholder="Order number" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <input value={auditItemSearch} onChange={event => setAuditItemSearch(event.target.value)} placeholder="Order item / model" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
 
           <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
             <table className="w-full text-left text-xs min-w-[1100px]">
@@ -2506,7 +2546,7 @@ export const CrmManagementTab: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  auditLogs.slice(0, 100).map((log) => (
+                  auditLogs.map((log) => (
                     <tr key={log.id} className="hover:bg-slate-50/60 font-mono text-[11px]">
                       <td className="p-3.5 text-slate-500 whitespace-nowrap">
                         {[log.date, log.time].filter(Boolean).join(' ') || log.timestamp || '—'}
@@ -2540,6 +2580,11 @@ export const CrmManagementTab: React.FC = () => {
               </tbody>
             </table>
           </div>
+          {auditHasMore && (
+            <button type="button" onClick={() => { void refreshAuditLogs(true); }} disabled={auditLoading} className="mx-auto block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-60">
+              {auditLoading ? 'Loading…' : 'Load next 50 activities'}
+            </button>
+          )}
         </div>
       )}
 
