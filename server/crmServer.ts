@@ -6669,6 +6669,17 @@ const oldName = order.responsibleMemberName || 'unassigned';
       filtered = filtered.filter(o => o.customerId === customerId);
     }
 
+    const orderQuery = String(req.query.q || '').trim().toLowerCase();
+    if (orderQuery) {
+      const digits = orderQuery.replace(/\\D/g, '');
+      filtered = filtered.filter((order: any) => {
+        const itemText = (order.items || []).map((item: any) => [item.description, item.productName, item.modelNumber, item.sku].join(' ')).join(' ');
+        const haystack = [order.id, order.masterOrderId, order.orderNumber, order.customerName, order.customerShopName, order.companyName, order.customerPhone, order.customerMobile, order.salesRepName, order.status, order.orderStatus, order.factoryStage, order.invoiceNumber, itemText].join(' ').toLowerCase();
+        const phone = String(order.customerPhone || order.customerMobile || '').replace(/\\D/g, '');
+        return haystack.includes(orderQuery) || Boolean(digits && phone.includes(digits));
+      });
+    }
+
     if (authRole !== 'CUSTOMER') {
       filtered = filtered.map((order: any) => {
         if (!order.inquiryId || (order.sourceInquiryTimeline && order.sourceInquiryPiHistory)) return order;
