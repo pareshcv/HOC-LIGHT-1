@@ -47,6 +47,10 @@ type BulkPrintEntry = {
 export const AccountingCustomerManagementPage: React.FC = () => {
   const { settings } = useCatalogue();
   const [customers, setCustomers] = useState<CustomerEntry[]>([]);
+  const [customerCursor, setCustomerCursor] = useState<string | null>(null);
+  const [customerHasMore, setCustomerHasMore] = useState(false);
+  const [customerTotal, setCustomerTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [salesReps, setSalesReps] = useState<SalesPerson[]>([]);
   const [query, setQuery] = useState('');
   const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
@@ -58,37 +62,49 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   const [showInactive, setShowInactive] = useState(false);
   const [isPrintAddressOpen, setIsPrintAddressOpen] = useState(false);
   const [printSearch, setPrintSearch] = useState('');
+  const [printCustomers, setPrintCustomers] = useState<CustomerEntry[]>([]);
+  const [printCursor, setPrintCursor] = useState<string | null>(null);
+  const [printHasMore, setPrintHasMore] = useState(false);
+  const [printLoadingMore, setPrintLoadingMore] = useState(false);
   const [printCustomerId, setPrintCustomerId] = useState('');
   const [printAddressKey, setPrintAddressKey] = useState('main');
   const [printQuantity, setPrintQuantity] = useState('1');
   const [printLayout, setPrintLayout] = useState<PrintLayout>('ten');
   const [bulkPrintQueue, setBulkPrintQueue] = useState<BulkPrintEntry[]>([]);
 
-  const loadDirectory = async () => {
-    setLoading(true);
+  const loadDirectory = async (append = false) => {
+    if (append ? loadingMore : false) return;
+    if (append) setLoadingMore(true); else setLoading(true);
     setError('');
     try {
-      const response = await fetch('/api/accounting/customer-directory');
+      const params = new URLSearchParams({ limit: '50' });
+      if (query.trim()) params.set('q', query.trim());
+      if (append && customerCursor) params.set('cursor', customerCursor);
+      const response = await fetch(`/api/accounting/customer-directory?${params.toString()}`);
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Could not load customer directory.');
-      setCustomers(Array.isArray(payload.customers) ? payload.customers : []);
+      const page = Array.isArray(payload.customers) ? payload.customers : [];
+      setCustomers(current => append ? [...current, ...page] : page);
       setSalesReps(Array.isArray(payload.salesReps) ? payload.salesReps : []);
+      setCustomerCursor(payload.nextCursor || null);
+      setCustomerHasMore(Boolean(payload.hasMore));
+      setCustomerTotal(Number(payload.totalMatches) || 0);
     } catch (loadError: any) {
       setError(loadError?.message || 'Could not load customer directory.');
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   };
 
-  useEffect(() => { void loadDirectory(); }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadDirectory(false); }, query.trim() ? 250 : 0);
+    return () => window.clearTimeout(timer);
+  }, [query]);
 
   const visibleCustomers = useMemo(() => {
-    const normalized = query.trim().toLowerCase();
-    return sortCustomersAZ(customers.filter(customer => (showInactive || customer.status !== 'inactive') && (!normalized || [
-      customer.id, customer.fullName, customer.shopName, customer.mobile, customer.city,
-      customer.gstNumber, customer.assignedSalesRepName
-    ].some(value => String(value || '').toLowerCase().includes(normalized)))));
-  }, [customers, query, showInactive]);
+    return sortCustomersAZ(customers.filter(customer => (showInactive || customer.status !== 'inactive')));
+  }, [customers, showInactive]);
 
   const beginAdd = () => {
     setError('');
@@ -103,15 +119,36 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   const handleCustomerSaved = () => {
     setEditingCustomer(null);
     setNotice('Customer account updated.');
-    void loadDirectory();
+    void loadDirectory(false);
   };
 
-  const printCustomerMatches = customers.filter(customer => {
-    const term = printSearch.trim().toLowerCase();
-    return !term || [customer.id, customer.shopName, customer.fullName, customer.mobile, customer.city]
-      .some(value => String(value || '').toLowerCase().includes(term));
-  }).sort((left, right) => left.shopName.localeCompare(right.shopName, undefined, { sensitivity: 'base', numeric: true }));
-  const printCustomer = customers.find(customer => customer.id === printCustomerId) || null;
+  const loadPrintCustomers = async (append = false) => {
+    if (append ? printLoadingMore : false) return;
+    setPrintLoadingMore(true);
+    try {
+      const params = new URLSearchParams({ limit: '50' });
+      if (printSearch.trim()) params.set('q', printSearch.trim());
+      if (append && printCursor) params.set('cursor', printCursor);
+      const response = await fetch(`/api/accounting/customer-directory?${params.toString()}`);
+      const payload = await response.json();
+      if (!response.ok) return;
+      const page = Array.isArray(payload.customers) ? payload.customers : [];
+      setPrintCustomers(current => append ? [...current, ...page] : page);
+      setPrintCursor(payload.nextCursor || null);
+      setPrintHasMore(Boolean(payload.hasMore));
+    } finally {
+      setPrintLoadingMore(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isPrintAddressOpen) return;
+    const timer = window.setTimeout(() => { void loadPrintCustomers(false); }, printSearch.trim() ? 250 : 0);
+    return () => window.clearTimeout(timer);
+  }, [isPrintAddressOpen, printSearch]);
+
+  const printCustomerMatches = [...printCustomers].sort((left, right) => left.shopName.localeCompare(right.shopName, undefined, { sensitivity: 'base', numeric: true }));
+  const printCustomer = printCustomers.find(customer => customer.id === printCustomerId) || customers.find(customer => customer.id === printCustomerId) || null;
   const printAddresses = printCustomer ? [
     { key: 'main', label: `Main Address — ${printCustomer.shopName}`, shopName: printCustomer.shopName, contactPerson: printCustomer.fullName || '', mobile: printCustomer.mobile, address: printCustomer.address || '', area: printCustomer.area || '', pincode: printCustomer.pincode || '', city: printCustomer.city || '', state: printCustomer.state || '' },
     ...(printCustomer.deliveryAddresses || []).map((address, index) => ({
@@ -337,7 +374,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
       </div>
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><h2 className="font-black text-slate-900">Customer Directory</h2><span className="text-xs font-bold text-slate-500">{visibleCustomers.length} accounts</span></div>
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3"><h2 className="font-black text-slate-900">Customer Directory</h2><span className="text-xs font-bold text-slate-500">{customerTotal} matching accounts</span></div>
         {loading ? <div className="p-8 text-center text-sm font-semibold text-slate-500">Loading customer accounts…</div>
           : visibleCustomers.length === 0 ? <div className="p-8 text-center text-sm text-slate-500"><Building2 className="mx-auto mb-2 h-7 w-7 text-slate-300" />No customer accounts found.</div>
           : <div className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -356,6 +393,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
               </article>
             ))}
           </div>}
+        {customerHasMore && <button type="button" onClick={() => { void loadDirectory(true); }} disabled={loadingMore} className="mx-auto my-4 block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-60">{loadingMore ? 'Loading…' : 'Load next 50 customer accounts'}</button>}
       </div>
 
       {isPrintAddressOpen && (
@@ -367,7 +405,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
             </div>
             <div className="mt-4 space-y-4">
               <div><label className={labelClass}>Search customer</label><input value={printSearch} onChange={event => { setPrintSearch(event.target.value); setPrintCustomerId(''); setPrintAddressKey('main'); }} placeholder="Search by shop, contact, mobile, or ID" className={inputClass} /></div>
-              <div><label className={labelClass}>Customer</label><select value={printCustomerId} onChange={event => { setPrintCustomerId(event.target.value); setPrintAddressKey('main'); }} className={inputClass}><option value="">Select customer</option>{printCustomerMatches.map(customer => <option key={customer.id} value={customer.id}>{customer.shopName} · {customer.mobile}</option>)}</select></div>
+              <div><label className={labelClass}>Customer</label><select value={printCustomerId} onChange={event => { setPrintCustomerId(event.target.value); setPrintAddressKey('main'); }} className={inputClass}><option value="">Select customer</option>{printCustomerMatches.map(customer => <option key={customer.id} value={customer.id}>{customer.shopName} · {customer.mobile}</option>)}</select>{printHasMore && <button type="button" onClick={() => { void loadPrintCustomers(true); }} disabled={printLoadingMore} className="mt-2 rounded-lg border border-slate-300 px-3 py-1 text-xs font-bold text-slate-700 disabled:opacity-60">{printLoadingMore ? 'Loading…' : 'Load next 50 customers'}</button>}</div>
               <div><label className={labelClass}>Address to print</label><select value={selectedPrintAddress?.key || 'main'} disabled={!printCustomer} onChange={event => setPrintAddressKey(event.target.value)} className={inputClass}>{printAddresses.map(address => <option key={address.key} value={address.key}>{address.label}</option>)}</select></div>
               {selectedPrintAddress && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700"><p className="font-black text-slate-900">To: {selectedPrintAddress.shopName}</p><p>{selectedPrintAddress.address}{selectedPrintAddress.area ? `, ${selectedPrintAddress.area}` : ''}</p><p>{[selectedPrintAddress.city, selectedPrintAddress.state, selectedPrintAddress.pincode].filter(Boolean).join(', ')}</p><p className="mt-2">{selectedPrintAddress.contactPerson || ''} · {selectedPrintAddress.mobile || printCustomer?.mobile}</p></div>}
               <div className="grid gap-3 sm:grid-cols-2">
