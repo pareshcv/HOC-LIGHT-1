@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Camera, Image as ImageIcon, Upload, X, Check, AlertCircle, Trash2, Plus, Eye } from 'lucide-react';
 import { compressImageFile } from '../../utils/imageCompression';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
-import { getStaffAuthHeaders } from '../../utils/privateMedia';
+import { getStaffAuthHeaders, getThumbnailMediaUrl } from '../../utils/privateMedia';
 
 export interface PhotoUploadModalProps {
   isOpen: boolean;
@@ -60,13 +60,15 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
       for (const file of files) {
         // 1. Compress image to Full HD-class resolution with adaptive clarity
         const compressed = await compressImageFile(file);
+        const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
 
-        // 2. Upload to server disk storage via /api/upload
+        // 2. Upload full-resolution and dashboard thumbnail assets via /api/upload
         const res = await fetch('/api/upload', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...getStaffAuthHeaders() },
           body: JSON.stringify({
             dataUrl: compressed.dataUrl,
+            thumbnailDataUrl: thumbnail.dataUrl,
             name: `doc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`
           })
         });
@@ -173,7 +175,9 @@ export const PhotoUploadModal: React.FC<PhotoUploadModalProps> = ({
                 {photoList.map((url, idx) => (
                   <div key={idx} className="relative rounded-2xl overflow-hidden border-2 border-emerald-500 bg-slate-900 group h-32 shadow-2xs">
                     <img
-                      src={url}
+                      src={getThumbnailMediaUrl(url) || url}
+                      loading="lazy"
+                      decoding="async"
                       alt={`Packing Photo #${idx + 1}`}
                       onClick={() => openDocumentViewer({
                         url,
