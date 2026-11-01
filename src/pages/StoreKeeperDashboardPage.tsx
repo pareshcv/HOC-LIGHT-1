@@ -60,7 +60,7 @@ import { UrgentStamp } from '../components/dashboard/UrgentStamp';
 import { UniversalOrderSearchPage } from './UniversalOrderSearchPage';
 import { OrderStagePhotosGrid } from '../components/dashboard/OrderStagePhotosGrid';
 import { AuthenticatedMediaImage } from '../components/common/AuthenticatedMediaImage';
-import { getStaffAuthHeaders } from '../utils/privateMedia';
+import { getStaffAuthHeaders, getThumbnailMediaUrl } from '../utils/privateMedia';
 import { QrCodeScannerModal } from '../components/common/QrCodeScannerModal';
 import { getNotificationCategory, getNotificationCategoryForTab, highlightNotificationTarget, useNotificationCategoryRead, useNotificationTargetListener } from '../utils/notificationNavigation';
 
@@ -1369,7 +1369,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     {issuePhotos.map((url, pIdx) => (
                       <div key={pIdx} className="relative rounded-xl overflow-hidden border border-purple-400 h-24 bg-slate-900 group">
                         <img 
-                          src={url} 
+                          src={getThumbnailMediaUrl(url) || url} loading="lazy" decoding="async" 
                           alt={`Material Issue #${pIdx + 1}`} 
                           onClick={() => openDocumentViewer({
                             url,
@@ -1564,7 +1564,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                     {parcelPhotos.map((url, pIdx) => (
                       <div key={pIdx} className="relative h-28 bg-slate-900 rounded-xl overflow-hidden border border-emerald-500 group">
                         <img 
-                          src={url} 
+                          src={getThumbnailMediaUrl(url) || url} loading="lazy" decoding="async" 
                           alt={`Parcel #${pIdx + 1}`} 
                           onClick={() => openDocumentViewer({
                             url,
@@ -1610,10 +1610,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                               for (const file of files) {
                                 try {
                                   const compressed = await compressImageFile(file);
-                                  const res = await fetch('/api/upload', {
+                                  const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
+const res = await fetch('/api/upload', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
+                                    body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
                                   });
                                   const d = await res.json();
                                   if (d.url) uploaded.push(d.url);
@@ -1643,10 +1644,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                               for (const file of files) {
                                 try {
                                   const compressed = await compressImageFile(file);
-                                  const res = await fetch('/api/upload', {
+                                  const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
+const res = await fetch('/api/upload', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
-                                    body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
+                                    body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `parcel_${Date.now()}_${Math.random().toString(36).substring(2,6)}` })
                                   });
                                   const d = await res.json();
                                   if (d.url) uploaded.push(d.url);
@@ -1717,10 +1719,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                               if (!f) return;
                               try {
                                 const compressed = await compressImageFile(f);
-                                const res = await fetch('/api/upload', {
+                                const thumbnail = await compressImageFile(f, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
+const res = await fetch('/api/upload', {
                                   method: 'POST',
                                   headers: { 'Content-Type': 'application/json', ...getStaffAuthHeaders() },
-                                  body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `bilty_${Date.now()}` })
+                                  body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `bilty_${Date.now()}` })
                                 });
                                 const d = await res.json();
                                 if (!res.ok || typeof d.url !== 'string' || !d.url.trim()) throw new Error(d.error || 'Bilty photo upload failed.');
@@ -1745,10 +1748,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                               if (!f) return;
                               try {
                                 const compressed = await compressImageFile(f);
-                                const res = await fetch('/api/upload', {
+                                const thumbnail = await compressImageFile(f, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
+const res = await fetch('/api/upload', {
                                   method: 'POST',
                                   headers: { 'Content-Type': 'application/json' },
-                                  body: JSON.stringify({ dataUrl: compressed.dataUrl, name: `bilty_${Date.now()}` })
+                                  body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: `bilty_${Date.now()}` })
                                 });
                                 const d = await res.json();
                                 if (!res.ok || typeof d.url !== 'string' || !d.url.trim()) throw new Error(d.error || 'Bilty photo upload failed.');
