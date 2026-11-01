@@ -2,7 +2,6 @@ import React from 'react';
 import { Camera, Package, Truck, FileText, CheckCircle2, Eye, Boxes, Sparkles } from 'lucide-react';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
 import { AuthenticatedMediaImage } from '../common/AuthenticatedMediaImage';
-import { loadAuthenticatedMedia } from '../../utils/privateMedia';
 import { FactoryPhoto } from '../../types';
 
 export interface OrderStagePhotosGridProps {
@@ -15,6 +14,7 @@ export interface OrderStagePhotosGridProps {
 
 export interface CollectedPhotoItem {
   url: string;
+  thumbnailUrl?: string;
   stageKey: 'MATERIAL' | 'QC' | 'PACKING' | 'PARCEL' | 'BILTY' | 'OTHER';
   stageLabel: string;
   badgeBg: string;
@@ -41,7 +41,8 @@ export function extractAllOrderPhotos(order: any): CollectedPhotoItem[] {
     stageHint: 'MATERIAL' | 'QC' | 'PACKING' | 'PARCEL' | 'BILTY' | 'OTHER',
     notes?: string,
     uploadedBy?: string,
-    uploadedAt?: string
+    uploadedAt?: string,
+    thumbnailUrl?: string
   ) => {
     if (!rawUrl || typeof rawUrl !== 'string') return;
     const url = rawUrl.trim();
@@ -95,6 +96,7 @@ export function extractAllOrderPhotos(order: any): CollectedPhotoItem[] {
     if (!photoMap.has(url)) {
       photoMap.set(url, {
         url,
+        thumbnailUrl: thumbnailUrl || undefined,
         stageKey: stageHint,
         stageLabel,
         badgeBg,
@@ -111,43 +113,44 @@ export function extractAllOrderPhotos(order: any): CollectedPhotoItem[] {
       if (notes && !existing.notes) existing.notes = notes;
       if (uploadedBy && !existing.uploadedBy) existing.uploadedBy = uploadedBy;
       if (uploadedAt && !existing.uploadedAt) existing.uploadedAt = uploadedAt;
+      if (thumbnailUrl && !existing.thumbnailUrl) existing.thumbnailUrl = thumbnailUrl;
     }
   };
 
   // 1. Material Issue Photos (Array + Single)
   if (Array.isArray(order.materialIssuedPhotos)) {
     order.materialIssuedPhotos.forEach((u: string, idx: number) => {
-      addPhoto(u, 'MATERIAL', `Material Issue Photo #${idx + 1}`, 'Store Keeper');
+      addPhoto(u, 'MATERIAL', `Material Issue Photo #${idx + 1}`, 'Store Keeper', undefined, order.materialIssuedPhotoThumbnailUrls?.[idx] || order.materialPhotoThumbnailUrls?.[idx]);
     });
   }
   if (Array.isArray(order.materialPhotoUrls)) {
     order.materialPhotoUrls.forEach((u: string, idx: number) => {
-      addPhoto(u, 'MATERIAL', `Material Issue Photo #${idx + 1}`, 'Store Keeper');
+      addPhoto(u, 'MATERIAL', `Material Issue Photo #${idx + 1}`, 'Store Keeper', undefined, order.materialPhotoThumbnailUrls?.[idx]);
     });
   }
   if (order.materialIssuedPhoto) {
-    addPhoto(order.materialIssuedPhoto, 'MATERIAL', order.materialNotes || 'Material Issue Photo', 'Store Keeper');
+    addPhoto(order.materialIssuedPhoto, 'MATERIAL', order.materialNotes || 'Material Issue Photo', 'Store Keeper', undefined, order.materialIssuedPhotoThumbnailUrl);
   }
 
   // 2. Packing Photos (Array + Single)
   if (Array.isArray(order.packingPhotoUrls)) {
     order.packingPhotoUrls.forEach((u: string, idx: number) => {
-      addPhoto(u, 'PACKING', `Packaging Box Photo #${idx + 1}`);
+      addPhoto(u, 'PACKING', `Packaging Box Photo #${idx + 1}`, undefined, undefined, order.packingPhotoThumbnailUrls?.[idx]);
     });
   }
   if (order.packingPhotoUrl) {
-    addPhoto(order.packingPhotoUrl, 'PACKING', 'Packaging Box Photo');
+    addPhoto(order.packingPhotoUrl, 'PACKING', 'Packaging Box Photo', undefined, undefined, order.packingPhotoThumbnailUrl);
   }
 
   // 3. Parcel Photos (Array + Single)
   if (Array.isArray(order.parcelPhotoUrls)) {
     order.parcelPhotoUrls.forEach((u: string, idx: number) => {
-      addPhoto(u, 'PARCEL', `Parcel Label Photo #${idx + 1} (${order.transporterName || 'Logistics'})`);
+      addPhoto(u, 'PARCEL', `Parcel Label Photo #${idx + 1} (${order.transporterName || 'Logistics'})`, undefined, undefined, order.parcelPhotoThumbnailUrls?.[idx]);
     });
   }
   if (order.parcelPhotoUrl) {
     const parcelDesc = order.transporterName ? `Parcel Box Photo (${order.transporterName})` : (order.isLocalDelivery ? 'Parcel Box Photo (Local Delivery)' : 'Parcel Box Photo');
-    addPhoto(order.parcelPhotoUrl, 'PARCEL', parcelDesc);
+    addPhoto(order.parcelPhotoUrl, 'PARCEL', parcelDesc, undefined, undefined, order.parcelPhotoThumbnailUrl);
   }
   if (order.parcelLabelPhoto && order.parcelLabelPhoto !== order.parcelPhotoUrl) {
     const parcelDesc = order.transporterName ? `Parcel Label Photo (${order.transporterName})` : (order.isLocalDelivery ? 'Parcel Label Photo (Local Delivery)' : 'Parcel Label Photo');
@@ -177,7 +180,7 @@ export function extractAllOrderPhotos(order: any): CollectedPhotoItem[] {
       else if (stUpper.includes('MAT') || stUpper.includes('RAW')) stage = 'MATERIAL';
       else if (stUpper.includes('QC')) stage = 'QC';
 
-      addPhoto(fp.photoUrl, stage, fp.notes, fp.uploadedBy, fp.uploadedAt);
+      addPhoto(fp.photoUrl, stage, fp.notes, fp.uploadedBy, fp.uploadedAt, fp.thumbnailUrl || fp.thumbUrl);
     });
   }
 
@@ -227,10 +230,9 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
   const handlePhotoClick = async (index: number) => {
     const selected = photos[index];
     try {
-      const loadedPhotos = await Promise.all(photos.map(photo => loadAuthenticatedMedia(photo.url)));
       openDocumentViewer({
-      url: loadedPhotos[index].src,
-      images: loadedPhotos.map(photo => photo.src),
+      url: selected.url,
+      images: allPhotoUrls,
       initialIndex: index,
       title: `${selected.stageLabel} (${index + 1}/${photos.length}) - #${orderNum}`,
       orderNumber: orderNum,
@@ -257,7 +259,7 @@ export const OrderStagePhotosGrid: React.FC<OrderStagePhotosGridProps> = ({
             title={`${item.stageLabel}: Click to view full swipeable gallery (${idx + 1}/${photos.length})`}
           >
             <AuthenticatedMediaImage
-              url={item.url}
+              url={item.thumbnailUrl || item.url}
               alt={item.stageLabel}
               className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-150"
             />
