@@ -388,14 +388,13 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <div className="md:col-span-2 space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Product Name / Model</label>
-                      <input
-                        type="text"
-                        value={item.productName}
+                      <OrderItemSuggestionInput
+                        supplyType={item.supplyType || item.itemType || 'Finish'}
+                        value={item.productName || ''}
                         disabled={item.isRejected}
-                        onChange={(e) => handleUpdateItem(idx, 'productName', e.target.value)}
-                        className={`w-full px-3 py-1.5 border rounded-lg text-sm ${
-                          item.isRejected ? 'line-through bg-gray-200' : 'bg-white border-gray-300 focus:ring-1 focus:ring-emerald-500'
-                        }`}
+                        onChange={(value) => handleUpdateItem(idx, 'productName', value)}
+                        placeholder="Product name / model"
+                        className="relative w-full"
                       />
                     </div>
                     <div className="space-y-1">
