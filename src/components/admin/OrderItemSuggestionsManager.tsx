@@ -135,7 +135,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
         if (key) seenValues.add(key);
         if (id && !/^\d+$/.test(id)) return;
         if (!['finish', 'housing'].includes(type) || type !== supplyType.toLowerCase()) return;
-        if (value.length < 2 || value.length > 255 || !key || seenValues.has(`__invalid__`)) return;
+        if (value.length < 2 || value.length > 255 || !key) return;
         items.push({ ...(id ? { id } : {}), supplyType, value });
       });
       if (issues.length) throw new Error(issues.slice(0, 12).join(' '));
