@@ -358,39 +358,44 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const loadData = async (isSilent = false) => {
     if (!isSilent) setLoading(true);
     try {
-      // 1. Fetch Orders
+      // Hydrate each dashboard feed in parallel so the default view becomes useful
+      // as soon as the slowest first-page request completes.
+      const [ordersResult, inquiriesResult, stockJvResult, mountingResult] = await Promise.allSettled([
+        fetch('/api/orders?window=initial&limit=50'),
+        fetch('/api/crm/inquiry-pis'),
+        fetch('/api/accounting/stock-jv-history'),
+        fetch('/api/accounting/mounting-pcb')
+      ]);
+
       let fetchedOrders: OrderRecord[] = [];
-      try {
-        const ordersRes = await fetch('/api/orders?window=initial');
-        if (ordersRes.ok) {
-          const payload = await ordersRes.json();
-          const oData = Array.isArray(payload) ? payload : payload.orders || [];
+      if (ordersResult.status === 'fulfilled' && ordersResult.value.ok) {
+        try {
+          const payload = await ordersResult.value.json();
+          const data = Array.isArray(payload) ? payload : payload.orders || [];
           setHasOlderOrders(Boolean(payload.hasMore));
           setOlderOrdersCursor(payload.nextCursor || null);
-          setTotalOrderCount(Number(payload.totalMatches ?? oData.length));
+          setTotalOrderCount(Number(payload.totalMatches ?? data.length));
           if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
-          if (Array.isArray(oData)) {
-            fetchedOrders = oData;
-            setOrders(oData);
+          if (Array.isArray(data)) {
+            fetchedOrders = data;
+            setOrders(data);
           }
-        }
-      } catch (err) {
-        console.warn('Orders fetch warning in accounting:', err);
+        } catch (err) { console.warn('Orders response warning in accounting:', err); }
+      } else if (ordersResult.status === 'rejected') {
+        console.warn('Orders fetch warning in accounting:', ordersResult.reason);
       }
 
-      // 2. Fetch Inquiry PIs
       let fetchedInq: EnquiryRecord[] = [];
-      try {
-        const inqRes = await fetch('/api/crm/inquiry-pis');
-        if (inqRes.ok) {
-          const inqData = await inqRes.json();
-          if (Array.isArray(inqData)) {
-            fetchedInq = inqData;
-            setInquiryPis(inqData);
+      if (inquiriesResult.status === 'fulfilled' && inquiriesResult.value.ok) {
+        try {
+          const data = await inquiriesResult.value.json();
+          if (Array.isArray(data)) {
+            fetchedInq = data;
+            setInquiryPis(data);
           }
-        }
-      } catch (err) {
-        console.warn('Inquiry PIs fetch warning in accounting:', err);
+        } catch (err) { console.warn('Inquiry PIs response warning in accounting:', err); }
+      } else if (inquiriesResult.status === 'rejected') {
+        console.warn('Inquiry PIs fetch warning in accounting:', inquiriesResult.reason);
       }
 
       const totalIncomingCount = fetchedOrders.length + fetchedInq.length;
@@ -402,29 +407,25 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       prevIncomingCountRef.current = totalIncomingCount;
       hasInitializedRef.current = true;
 
-      // 3. Fetch Stock JV History
-      try {
-        const jvRes = await fetch('/api/accounting/stock-jv-history');
-        if (jvRes.ok) {
-          const jvData = await jvRes.json();
-          if (Array.isArray(jvData)) setJvHistoryList(jvData);
-        }
-      } catch (err) {
-        console.warn('Stock JV history fetch warning in accounting:', err);
+      if (stockJvResult.status === 'fulfilled' && stockJvResult.value.ok) {
+        try {
+          const data = await stockJvResult.value.json();
+          if (Array.isArray(data)) setJvHistoryList(data);
+        } catch (err) { console.warn('Stock JV history response warning in accounting:', err); }
+      } else if (stockJvResult.status === 'rejected') {
+        console.warn('Stock JV history fetch warning in accounting:', stockJvResult.reason);
       }
 
-      // 4. Fetch PCB mounting stock journals for the shared Stock Journal queues.
-      try {
-        const mountingRes = await fetch('/api/accounting/mounting-pcb');
-        if (mountingRes.ok) {
-          const mountingData = await mountingRes.json();
-          if (Array.isArray(mountingData.mountingPcbStockJournals)) setPcbMountingJournals(mountingData.mountingPcbStockJournals);
-          if (Array.isArray(mountingData.items)) setPcbMountingItems(mountingData.items);
-          if (Array.isArray(mountingData.smdItems)) setPcbMountingSmdItems(mountingData.smdItems);
-          if (Array.isArray(mountingData.returnSubmissions)) setPendingPcbReturnCount(mountingData.returnSubmissions.filter((row: any) => row.status === 'SUBMITTED').length);
-        }
-      } catch (err) {
-        console.warn('PCB mounting journal fetch warning in accounting:', err);
+      if (mountingResult.status === 'fulfilled' && mountingResult.value.ok) {
+        try {
+          const data = await mountingResult.value.json();
+          if (Array.isArray(data.mountingPcbStockJournals)) setPcbMountingJournals(data.mountingPcbStockJournals);
+          if (Array.isArray(data.items)) setPcbMountingItems(data.items);
+          if (Array.isArray(data.smdItems)) setPcbMountingSmdItems(data.smdItems);
+          if (Array.isArray(data.returnSubmissions)) setPendingPcbReturnCount(data.returnSubmissions.filter((row: any) => row.status === 'SUBMITTED').length);
+        } catch (err) { console.warn('PCB mounting response warning in accounting:', err); }
+      } else if (mountingResult.status === 'rejected') {
+        console.warn('PCB mounting fetch warning in accounting:', mountingResult.reason);
       }
     } catch (err) {
       console.warn('Accounting data loading notice:', err);
