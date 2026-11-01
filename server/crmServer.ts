@@ -5401,7 +5401,13 @@ identifier, password } = req.body;
     } else if (status === 'done') {
       pis = pis.filter(e => ['GENERATED', 'VERIFIED', 'ACCEPTED'].includes(String(e.inquiryPiStatus || '').toUpperCase()) || getInquiryPiHistory(e).length > 0);
     }
-    return res.json(pis);
+    const query = String(req.query.q || '').trim().toLowerCase();
+    const filtered = query ? pis.filter((record: any) => [record.customerName, record.customerShopName, record.customerMobile, record.customerEmail, record.id, record.items?.map((item: any) => item.description).join(' ')].some(value => String(value || '').toLowerCase().includes(query))) : pis;
+    if (!req.query.limit) return res.json(filtered);
+    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+    const offset = Math.max(0, Number(req.query.cursor) || 0);
+    const records = filtered.slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(offset, offset + limit);
+    return res.json({ records, totalMatches: filtered.length, hasMore: offset + records.length < filtered.length, nextCursor: offset + records.length < filtered.length ? String(offset + records.length) : null });
   });
 
   // Attach Estimate PI File / Mark Estimate PI Done (Supporting both POST & PUT, /inquiries and /enquiries)
@@ -10635,9 +10641,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.status(403).json({ error: 'Staff operational data is not available to customer accounts.' });
     }
     const db = ensureCrmDataInitialized(getDatabase());
-    // Only return posted records (ignore any store keeper pending drafts)
+    // Only return posted records (ignore any store keeper pending drafts).
     const validRecords = (db.stockJvRecords || []).filter(r => r.postedBy !== 'Store Keeper Pending');
-    return res.json(validRecords);
+    const query = String(req.query.q || '').trim().toLowerCase();
+    const filtered = query ? validRecords.filter((record: any) => [record.orderId, record.masterOrderId, record.productName, record.itemName, record.model, record.createdBy, record.postedBy, record.notes].some(value => String(value || '').toLowerCase().includes(query))) : validRecords;
+    if (!req.query.limit) return res.json(filtered);
+    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+    const offset = Math.max(0, Number(req.query.cursor) || 0);
+    const records = filtered.slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(offset, offset + limit);
+    return res.json({ records, totalMatches: filtered.length, hasMore: offset + records.length < filtered.length, nextCursor: offset + records.length < filtered.length ? String(offset + records.length) : null });
   });
 
   // ==========================================
