@@ -9707,7 +9707,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const requestedLimit = Number(req.query.limit);
     const pagination: Record<string, any> = {};
     const pageCollection = (rows: any[], cursorKey: string) => {
-      const sorted = rows.slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      const query = String(req.query.q || '').trim().toLowerCase();
+      const matching = query
+        ? rows.filter((row: any) => JSON.stringify(row || {}).toLowerCase().includes(query))
+        : rows;
+      const sorted = matching.slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
       if (!Number.isFinite(requestedLimit) || requestedLimit <= 0) return sorted;
       const limit = Math.max(1, Math.min(50, requestedLimit));
       const offset = Math.max(0, Number(req.query[cursorKey]) || 0);
