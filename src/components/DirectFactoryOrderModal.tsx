@@ -26,10 +26,12 @@ import {
 } from 'lucide-react';
 
 import { WhatsAppToggleCheckbox } from './common/WhatsAppToggleCheckbox';
+import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
 
 export interface DirectOrderItem {
   id: string;
   productName: string;
+  supplyType: 'Finish' | 'Housing';
   quantity: number | string;
   unit: string;
 }
@@ -81,9 +83,9 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
 
   // Order Line Items (Matching Custom Order Modal Style)
   const [items, setItems] = useState<DirectOrderItem[]>([
-    { id: '1', productName: '', quantity: '', unit: 'PCS' },
-    { id: '2', productName: '', quantity: '', unit: 'PCS' },
-    { id: '3', productName: '', quantity: '', unit: 'PCS' }
+    { id: '1', productName: '', supplyType: 'Finish', quantity: '', unit: 'PCS' },
+    { id: '2', productName: '', supplyType: 'Finish', quantity: '', unit: 'PCS' },
+    { id: '3', productName: '', supplyType: 'Finish', quantity: '', unit: 'PCS' }
   ]);
 
   // Production and Commercial Settings
@@ -164,6 +166,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
       {
         id: `row-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
         productName: '',
+        supplyType: 'Finish',
         quantity: '',
         unit: 'PCS'
       }
@@ -175,6 +178,7 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
       setItems([{
         id: `row-${Date.now()}`,
         productName: '',
+        supplyType: 'Finish',
         quantity: '',
         unit: 'PCS'
       }]);
@@ -293,8 +297,8 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
           customName: it.productName.trim(),
           description: it.productName.trim(),
           variant: it.productName.trim(),
-          supplyType: 'Finish',
-          itemType: 'Finish',
+          supplyType: it.supplyType || 'Finish',
+          itemType: it.supplyType || 'Finish',
           isCustom: true,
           quantity: Number(it.quantity),
           unit: it.unit || 'PCS'
@@ -629,15 +633,17 @@ export const DirectFactoryOrderModal: React.FC<DirectFactoryOrderModalProps> = (
                   </div>
 
                   {/* Product Details & Specifications */}
+                  <select
+                    value={item.supplyType || 'Finish'}
+                    onChange={(e) => handleItemChange(idx, 'supplyType', e.target.value)}
+                    aria-label={`Order line ${idx + 1} supply type`}
+                    className="w-24 shrink-0 rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800"
+                  >
+                    <option value="Finish">Finish</option>
+                    <option value="Housing">Housing</option>
+                  </select>
                   <div className="flex-1 min-w-0">
-                    <input
-                      type="text"
-                      required
-                      placeholder={`Order Line ${idx + 1}: Description / specifications...`}
-                      value={item.productName || ''}
-                      onChange={(e) => handleItemChange(idx, 'productName', e.target.value)}
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-500"
-                    />
+                    <OrderItemSuggestionInput supplyType={item.supplyType || 'Finish'} value={item.productName || ''} onChange={(value) => handleItemChange(idx, 'productName', value)} placeholder={`Order Line ${idx + 1}: Description / specifications...`} className="relative w-full" />
                   </div>
 
                   {/* Compact Controls: Quantity & Unit */}

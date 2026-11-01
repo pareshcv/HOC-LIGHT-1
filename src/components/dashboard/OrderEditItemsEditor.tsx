@@ -1,4 +1,5 @@
 import React from 'react';
+import OrderItemSuggestionInput from '../common/OrderItemSuggestionInput';
 import { Plus, Trash2 } from 'lucide-react';
 
 type Props = {
@@ -130,14 +131,7 @@ export const OrderEditItemsEditor: React.FC<Props> = ({
                   </button>
                 </div>
 
-                <input
-                  type="text"
-                  aria-label={`Item ${index + 1} order line`}
-                  value={description}
-                  onChange={event => updateDescription(index, event.target.value)}
-                  placeholder="Item description / technical specification"
-                  className={`w-full min-h-11 px-3 py-2.5 lg:min-h-0 lg:h-9 lg:px-2 lg:py-1 bg-white border rounded-xl text-sm lg:text-xs font-medium text-slate-900 lg:col-start-3 lg:row-start-1 ${rejected ? 'line-through opacity-60 border-rose-200' : 'border-slate-300 focus:border-amber-500 focus:ring-1 focus:ring-amber-400'}`}
-                />
+                <OrderItemSuggestionInput supplyType={supplyType || 'Finish'} value={description} onChange={value => updateDescription(index, value)} placeholder="Item description / technical specification" className="relative w-full lg:col-start-3 lg:row-start-1" disabled={rejected} ariaLabel={`Item ${index + 1} order line`} />
 
                 <div className={`grid items-center gap-2 ${showPriceFields ? 'grid-cols-[minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.2fr)] lg:contents' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:contents'}`}>
                   <input

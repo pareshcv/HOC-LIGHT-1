@@ -3,6 +3,7 @@ import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRef
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
 import React, { useState, useEffect, useRef, useMemo, startTransition } from 'react';
+import OrderItemSuggestionInput from '../components/common/OrderItemSuggestionInput';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useDocumentViewer } from '../context/DocumentViewerContext';
@@ -2524,12 +2525,17 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
                                             {/* 2. Description - Single Text Input without separate tags/dropdowns */}
                                             <div className="flex-1 min-w-0">
-                                              <input
-                                                type="text"
+                                              <OrderItemSuggestionInput
                                                 value={editItemFullString}
-                                                onChange={(e) => setEditItemFullString(e.target.value)}
+                                                autoDetectSupplyType
+                                                searchValue={editItemFullString.replace(/^(?:Finish|Finished|Housing|SKD)\s+/i, '').replace(/^\S+\s+/, '')}
+                                                onChange={setEditItemFullString}
+                                                onSelectSuggestion={(value, type) => {
+                                                  const model = editItemFullString.match(/^(?:Finish|Finished|Housing|SKD)\s+(\S+)/i)?.[1];
+                                                  setEditItemFullString(`${type}${model ? ` ${model}` : ''} ${value}`);
+                                                }}
                                                 placeholder="Finish 102 12W Round White RoseGold 3000K Philips"
-                                                className="w-full px-2.5 py-1 bg-white border border-amber-300 rounded text-xs font-semibold text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 shadow-2xs"
+                                                className="relative w-full"
                                               />
                                             </div>
 
@@ -4207,13 +4213,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 <label className="block text-xs font-bold text-slate-800 mb-1">
                   Specifications / Variant (Optional)
                 </label>
-                <input
-                  type="text"
-                  value={newItemVariant}
-                  onChange={(e) => setNewItemVariant(e.target.value)}
-                  placeholder="e.g. 18W · Round · White Body · 3IN1 CCT"
-                  className="w-full text-xs p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-hidden focus:ring-2 focus:ring-amber-500 text-slate-800"
-                />
+                <OrderItemSuggestionInput supplyType={newItemSupplyType} value={newItemVariant} onChange={setNewItemVariant} placeholder="e.g. 18W · Round · White Body · 3IN1 CCT" className="relative w-full" />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
