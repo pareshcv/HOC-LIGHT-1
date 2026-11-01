@@ -1,5 +1,6 @@
 import React from 'react';
 import { useDocumentViewer } from '../../context/DocumentViewerContext';
+import { getThumbnailMediaUrl } from '../../utils/privateMedia';
 
 interface UserAvatarProps {
   src?: string;
@@ -82,8 +83,10 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
     >
       {hasValidSrc && !imgError ? (
         <img
-          src={src.trim()}
+          src={getThumbnailMediaUrl(src.trim()) || src.trim()}
           alt={name}
+          loading="lazy"
+          decoding="async"
           onError={() => setImgError(true)}
           className={`${sizeClasses[size]} ${roundedClass} object-cover border border-slate-200/80 shadow-2xs bg-white`}
         />
