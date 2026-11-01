@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Download, FileUp, RefreshCw, Upload } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Download, RefreshCw, Upload } from 'lucide-react';
 
-type SuggestionRow = { id: string; value: string };
-type ImportRow = { id?: string; supplyType: 'Finish' | 'Housing'; value: string };
+type SuggestionType = 'Finish' | 'Housing';
+type ImportRow = { id?: string; supplyType: SuggestionType; value: string };
 
 const csvCell = (value: unknown) => {
   const text = String(value ?? '');
@@ -53,79 +53,53 @@ const normalized = (value: string) =>
   value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en');
 
 export const OrderItemSuggestionsManager: React.FC = () => {
-  const [activeType, setActiveType] = useState<'Finish' | 'Housing'>('Finish');
-  const [rows, setRows] = useState<SuggestionRow[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [selectedFile, setSelectedFile] = useState('');
-  const [previewRows, setPreviewRows] = useState<ImportRow[] | null>(null);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [busyAction, setBusyAction] = useState('');
+  const [message, setMessage] = useState('');
+  const [isError, setIsError] = useState(false);
+  const finishFileRef = useRef<HTMLInputElement>(null);
+  const housingFileRef = useRef<HTMLInputElement>(null);
 
-  const loadRows = async () => {
-    setLoading(true);
-    setError('');
+  const downloadCsv = async (supplyType: SuggestionType) => {
+    setBusyAction(`download-${supplyType}`);
+    setMessage('');
+    setIsError(false);
     try {
-      const response = await fetch(`/api/crm/admin/order-item-suggestions?supplyType=${activeType}`);
+      const response = await fetch(`/api/crm/admin/order-item-suggestions?supplyType=${supplyType}`);
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.suggestions)) {
-        throw new Error(data.error || 'Could not load suggestions.');
+        throw new Error(data.error || `Could not download the ${supplyType} list.`);
       }
-      setRows(data.suggestions.map((item: any) => ({ id: String(item.id), value: String(item.value || '') })));
-    } catch (err: any) {
-      setError(err?.message || 'Could not load suggestions.');
+      const rows = [
+        ['id', 'supply_type', 'suggestion_text'].join(','),
+        ...data.suggestions.map((item: any) => [String(item.id), supplyType, String(item.value || '')].map(csvCell).join(','))
+      ];
+      const blob = new Blob(['\uFEFF', rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${supplyType.toLowerCase()}-order-suggestions.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+      setMessage(`${supplyType} suggestions CSV downloaded.`);
+    } catch (error: any) {
+      setMessage(error?.message || `Could not download the ${supplyType} list.`);
+      setIsError(true);
     } finally {
-      setLoading(false);
+      setBusyAction('');
     }
   };
 
-  useEffect(() => {
-    setPreviewRows(null);
-    setSelectedFile('');
-    setSuccess('');
-    void loadRows();
-  }, [activeType]);
-
-  const existingById = useMemo(() => new Map(rows.map(item => [item.id, item.value])), [rows]);
-  const previewStats = useMemo(() => {
-    if (!previewRows) return null;
-    const sentIds = new Set(previewRows.map(item => item.id).filter((id): id is string => Boolean(id)));
-    let updated = 0;
-    for (const item of previewRows) {
-      if (item.id && existingById.has(item.id) && normalized(existingById.get(item.id) || '') !== normalized(item.value)) updated++;
-    }
-    return {
-      total: previewRows.length,
-      added: previewRows.filter(item => !item.id).length,
-      updated,
-      removed: rows.filter(item => !sentIds.has(item.id)).length
-    };
-  }, [previewRows, existingById, rows]);
-
-  const downloadCsv = () => {
-    const content = [
-      ['id', 'supply_type', 'suggestion_text'].join(','),
-      ...rows.map(item => [item.id, activeType, item.value].map(csvCell).join(','))
-    ].join('\r\n');
-    const blob = new Blob(['\uFEFF', content], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${activeType.toLowerCase()}-order-suggestions.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleFile = async (file?: File) => {
-    setError('');
-    setSuccess('');
-    setPreviewRows(null);
-    setSelectedFile(file?.name || '');
+  const uploadCsv = async (supplyType: SuggestionType, file?: File) => {
     if (!file) return;
+    setMessage('');
+    setIsError(false);
     if (!file.name.toLowerCase().endsWith('.csv') || file.size > 5 * 1024 * 1024) {
-      setError('Choose a CSV file under 5 MB.');
+      setMessage('Choose a CSV file under 5 MB.');
+      setIsError(true);
       return;
     }
+
+    let items: ImportRow[];
     try {
       const parsed = parseCsv(await file.text());
       if (!parsed.length) throw new Error('The CSV file is empty.');
@@ -138,116 +112,96 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       const issues: string[] = [];
       const seenIds = new Set<string>();
       const seenValues = new Set<string>();
-      const nextRows: ImportRow[] = [];
+      items = [];
       parsed.slice(1).forEach((values, index) => {
         const rowNumber = index + 2;
-        const [rawId = '', rawType = '', rawValue = ''] = values;
+        if (values.length !== 3) {
+          issues.push(`Row ${rowNumber}: expected exactly three CSV columns.`);
+          return;
+        }
+        const [rawId, rawType, rawValue] = values;
         const id = rawId.trim();
         const type = rawType.trim().toLowerCase();
         const value = rawValue.normalize('NFKC').trim().replace(/\s+/g, ' ');
         if (id && !/^\d+$/.test(id)) issues.push(`Row ${rowNumber}: ID must be a number or blank for a new suggestion.`);
-        else if (id && !existingById.has(id)) issues.push(`Row ${rowNumber}: ID ${id} is not in the current ${activeType} list. Download a fresh file and retry.`);
-        else if (id && seenIds.has(id)) issues.push(`Row ${rowNumber}: ID ${id} appears more than once.`);
-        if (!['finish', 'housing'].includes(type) || type !== activeType.toLowerCase()) issues.push(`Row ${rowNumber}: supply_type must be ${activeType} in this tab.`);
+        if (id && seenIds.has(id)) issues.push(`Row ${rowNumber}: ID ${id} appears more than once.`);
+        if (!['finish', 'housing'].includes(type) || type !== supplyType.toLowerCase()) {
+          issues.push(`Row ${rowNumber}: supply_type must be ${supplyType}.`);
+        }
         if (value.length < 2 || value.length > 255) issues.push(`Row ${rowNumber}: suggestion text must be 2–255 characters.`);
         const key = normalized(value);
         if (key && seenValues.has(key)) issues.push(`Row ${rowNumber}: duplicate suggestion text.`);
         if (id) seenIds.add(id);
         if (key) seenValues.add(key);
-        if (value.length >= 2 && value.length <= 255 && ['finish', 'housing'].includes(type) && type === activeType.toLowerCase()) {
-          nextRows.push({ ...(id ? { id } : {}), supplyType: activeType, value });
-        }
+        if (id && !/^\d+$/.test(id)) return;
+        if (!['finish', 'housing'].includes(type) || type !== supplyType.toLowerCase()) return;
+        if (value.length < 2 || value.length > 255 || !key) return;
+        items.push({ ...(id ? { id } : {}), supplyType, value });
       });
       if (issues.length) throw new Error(issues.slice(0, 12).join(' '));
-      setPreviewRows(nextRows);
-    } catch (err: any) {
-      setError(err?.message || 'Could not read this CSV file.');
+    } catch (error: any) {
+      setMessage(error?.message || 'Could not read this CSV file.');
+      setIsError(true);
+      return;
     }
-  };
 
-  const importCsv = async () => {
-    if (!previewRows || saving) return;
-    const removalCount = previewStats?.removed || 0;
-    if (!window.confirm(`Replace the ${activeType} suggestion list with the ${previewRows.length} rows in this file?${removalCount ? ` This removes ${removalCount} existing row(s) not in the file.` : ''}`)) return;
-    setSaving(true);
-    setError('');
-    setSuccess('');
+    const emptyWarning = items.length === 0
+      ? `The ${supplyType} suggestion list will be cleared because this file has no data rows. `
+      : '';
+    if (!window.confirm(`${emptyWarning}Replace the ${supplyType} suggestion list with the ${items.length} rows in this file? Existing rows absent from the file will be removed.`)) return;
+
+    setBusyAction(`upload-${supplyType}`);
+    setMessage('');
     try {
       const response = await fetch('/api/crm/admin/order-item-suggestions', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supplyType: activeType, items: previewRows })
+        body: JSON.stringify({ supplyType, items })
       });
       const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not import suggestions.');
-      setSuccess(`${activeType}: ${data.total} total; ${data.created} added, ${data.updated} updated, ${data.removed} removed.`);
-      setPreviewRows(null);
-      setSelectedFile('');
-      await loadRows();
-    } catch (err: any) {
-      setError(err?.message || 'Could not import suggestions.');
+      if (!response.ok || !data.success) throw new Error(data.error || `Could not update the ${supplyType} list.`);
+      setMessage(`${supplyType} suggestions updated: ${data.total} total, ${data.created} added, ${data.updated} edited, ${data.removed} removed.`);
+    } catch (error: any) {
+      setMessage(error?.message || `Could not update the ${supplyType} list.`);
+      setIsError(true);
     } finally {
-      setSaving(false);
+      setBusyAction('');
     }
   };
 
+  const busy = Boolean(busyAction);
+  const buttonClass = 'flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border px-3 py-3 text-center text-xs font-bold transition-colors disabled:cursor-wait disabled:opacity-60 sm:min-h-11';
+
   return (
-    <section id="order-item-suggestion-settings" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm space-y-4">
+    <section id="order-item-suggestion-settings" className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
       <div>
-        <h2 className="text-lg font-black text-slate-900">Order Description Suggestions</h2>
-        <p className="mt-1 text-xs text-slate-600">Manage the autocomplete lists used in order and inquiry item-description fields. Each tab updates only its own list.</p>
+        <h2 className="text-base font-black text-slate-900">Order Description Suggestions</h2>
+        <p className="mt-1 text-[11px] text-slate-600">Download a category CSV, edit it in Excel, then upload it to replace that category's list.</p>
       </div>
 
-      <div role="tablist" aria-label="Suggestion category" className="flex gap-2">
-        {(['Finish', 'Housing'] as const).map(type => (
-          <button
-            key={type}
-            type="button"
-            role="tab"
-            aria-selected={activeType === type}
-            onClick={() => setActiveType(type)}
-            className={`rounded-xl border px-4 py-2 text-xs font-bold ${activeType === type ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-300 bg-white text-slate-700'}`}
-          >
-            {type} Suggestions
-          </button>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={downloadCsv} disabled={loading} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
-          <Download className="h-4 w-4" /> Download {activeType} CSV
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <button type="button" onClick={() => void downloadCsv('Finish')} disabled={busy} className={`${buttonClass} border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}>
+          {busyAction === 'download-Finish' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
+          <span>Download Finish Suggestions</span>
         </button>
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800">
-          <FileUp className="h-4 w-4" /> Choose Updated CSV
-          <input type="file" accept=".csv,text/csv" className="sr-only" onChange={event => { void handleFile(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} />
-        </label>
-        {loading && <RefreshCw className="h-4 w-4 animate-spin text-slate-500" aria-label="Loading suggestions" />}
-        {selectedFile && <span className="text-xs text-slate-600">{selectedFile}</span>}
+        <button type="button" onClick={() => void downloadCsv('Housing')} disabled={busy} className={`${buttonClass} border-blue-200 bg-blue-700 text-white hover:bg-blue-800`}>
+          {busyAction === 'download-Housing' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 shrink-0" />}
+          <span>Download Housing Suggestions</span>
+        </button>
+        <button type="button" onClick={() => { setMessage(''); setIsError(false); finishFileRef.current?.click(); }} disabled={busy} className={`${buttonClass} border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}>
+          {busyAction === 'upload-Finish' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 shrink-0" />}
+          <span>Update Finish Suggestions</span>
+        </button>
+        <button type="button" onClick={() => { setMessage(''); setIsError(false); housingFileRef.current?.click(); }} disabled={busy} className={`${buttonClass} border-amber-300 bg-amber-400 text-slate-950 hover:bg-amber-500`}>
+          {busyAction === 'upload-Housing' ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4 shrink-0" />}
+          <span>Update Housing Suggestions</span>
+        </button>
       </div>
 
-      <p className="text-[11px] text-slate-600">Download the current list, edit suggestion_text in Excel, and upload the saved CSV. Keep IDs for existing rows; leave ID blank for a new row. Rows removed from this file will be removed from this category after you confirm.</p>
-      {error && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800">{error}</p>}
-      {success && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">{success}</p>}
+      <input ref={finishFileRef} type="file" accept=".csv,text/csv" className="hidden" aria-label="Choose updated Finish suggestions CSV" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void uploadCsv('Finish', file); }} />
+      <input ref={housingFileRef} type="file" accept=".csv,text/csv" className="hidden" aria-label="Choose updated Housing suggestions CSV" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; void uploadCsv('Housing', file); }} />
 
-      {previewStats && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
-          <strong>Import preview:</strong> {previewStats.total} rows; {previewStats.added} new; {previewStats.updated} edited; {previewStats.removed} existing rows will be removed.
-          <button type="button" onClick={() => void importCsv()} disabled={saving} className="ml-3 inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 font-bold text-slate-950 disabled:opacity-50">
-            {saving ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-            Confirm Import
-          </button>
-        </div>
-      )}
-
-      <div className="overflow-x-auto rounded-xl border border-slate-200">
-        <table className="min-w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-600"><tr><th className="px-3 py-2">ID</th><th className="px-3 py-2">{activeType} suggestion</th></tr></thead>
-          <tbody>
-            {rows.map(item => <tr key={item.id} className="border-t border-slate-100"><td className="px-3 py-2 font-mono text-slate-500">{item.id}</td><td className="px-3 py-2 font-medium text-slate-900">{item.value}</td></tr>)}
-            {!loading && rows.length === 0 && <tr><td colSpan={2} className="px-3 py-6 text-center text-slate-500">No {activeType} suggestions found.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+      {message && <p role={isError ? 'alert' : 'status'} className={`text-[11px] font-semibold ${isError ? 'text-rose-700' : 'text-emerald-700'}`}>{message}</p>}
     </section>
   );
 };
