@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
 import { SectionCustomizationManager } from '../../components/admin/SectionCustomizationManager';
+import { OrderItemSuggestionsManager } from '../../components/admin/OrderItemSuggestionsManager';
 import { safeSettingsValue } from '../../utils/safeSettingsValue';
 import { 
   Save, 
@@ -986,6 +987,8 @@ export const AdminSettingsPage: React.FC = () => {
           <span>{isSaving ? 'Saving...' : 'Save All Changes'}</span>
         </button>
       </div>
+
+      <OrderItemSuggestionsManager />
 
       {/* Quick Navigation Quick-Jump Bar (Hidden in Mobile View, Static in Desktop View) */}
       <div className="hidden md:block p-3 bg-slate-100/90 rounded-2xl border border-slate-200 text-xs mb-6 shadow-2xs">

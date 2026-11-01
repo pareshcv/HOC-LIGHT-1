@@ -633,6 +633,112 @@ export async function searchOrderItemSuggestions(supplyTypeValue: unknown, query
   return rows.map((row: any) => String(row.suggestion_value || '')).filter(Boolean);
 }
 
+export async function listOrderItemSuggestions(supplyTypeValue: unknown): Promise<Array<{ id: string; supplyType: OrderSuggestionType; value: string }>> {
+  const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
+  if (!supplyType) throw new Error('Invalid suggestion supply type.');
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const [rows]: any = await currentPool.execute(
+    `SELECT id, supply_type, suggestion_value
+       FROM hoc_order_item_suggestions
+      WHERE supply_type = ?
+      ORDER BY id ASC`,
+    [supplyType]
+  );
+  return rows.map((row: any) => ({
+    id: String(row.id),
+    supplyType,
+    value: String(row.suggestion_value || '')
+  }));
+}
+
+export async function replaceOrderItemSuggestions(
+  supplyTypeValue: unknown,
+  entries: Array<{ id?: unknown; value: unknown }>,
+  createdBy = ''
+): Promise<{ total: number; created: number; updated: number; removed: number }> {
+  const supplyType = normalizeOrderSuggestionType(supplyTypeValue);
+  if (!supplyType || (supplyType !== 'Finish' && supplyType !== 'Housing')) {
+    throw new Error('Only Finish and Housing suggestion lists can be replaced.');
+  }
+  if (!Array.isArray(entries) || entries.length > 10000) throw new Error('Import must contain at most 10,000 rows.');
+
+  const normalizedEntries = new Map<string, { id?: string; value: string; normalized: string }>();
+  const seenIds = new Set<string>();
+  for (const entry of entries) {
+    const value = String(entry?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ');
+    const normalized = normalizeOrderSuggestionValue(value).slice(0, 255);
+    const rawId = entry?.id === undefined || entry?.id === null ? '' : String(entry.id).trim();
+    if (value.length < 2 || value.length > 255 || !normalized) throw new Error('Each suggestion must be 2–255 characters.');
+    if (rawId && !/^\d+$/.test(rawId)) throw new Error('Suggestion IDs must be whole numbers.');
+    if (rawId && seenIds.has(rawId)) throw new Error('A suggestion ID appears more than once.');
+    if (rawId) seenIds.add(rawId);
+    if (normalizedEntries.has(normalized)) throw new Error('Duplicate suggestion text is not allowed.');
+    normalizedEntries.set(normalized, { ...(rawId ? { id: rawId } : {}), value, normalized });
+  }
+
+  const currentPool = await initMySQLPool();
+  if (!currentPool) throw new Error('MySQL is unavailable.');
+  const connection = await currentPool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [currentRows]: any = await connection.execute(
+      `SELECT id, suggestion_value, normalized_value
+         FROM hoc_order_item_suggestions
+        WHERE supply_type = ?
+        FOR UPDATE`,
+      [supplyType]
+    );
+    const currentById = new Map<string, { value: string; normalized: string }>(
+      currentRows.map((row: any) => [String(row.id), {
+        value: String(row.suggestion_value || ''),
+        normalized: String(row.normalized_value || '')
+      }])
+    );
+
+    for (const entry of normalizedEntries.values()) {
+      if (entry.id && !currentById.has(entry.id)) {
+        throw new Error(`Suggestion ID ${entry.id} does not belong to the current ${supplyType} list.`);
+      }
+    }
+
+    const retainedIds = new Set(Array.from(normalizedEntries.values()).filter(item => item.id).map(item => item.id as string));
+    const removed = currentRows.filter((row: any) => !retainedIds.has(String(row.id))).length;
+    let created = 0;
+    let updated = 0;
+
+    await connection.execute('DELETE FROM hoc_order_item_suggestions WHERE supply_type = ?', [supplyType]);
+    for (const entry of normalizedEntries.values()) {
+      const old = entry.id ? currentById.get(entry.id) : undefined;
+      if (old) {
+        if (old.value !== entry.value || old.normalized !== entry.normalized) updated++;
+        await connection.execute(
+          `INSERT INTO hoc_order_item_suggestions
+             (id, supply_type, suggestion_value, normalized_value, source, created_by)
+           VALUES (?, ?, ?, ?, 'manual', ?)`,
+          [entry.id, supplyType, entry.value, entry.normalized, createdBy.slice(0, 255) || null]
+        );
+      } else {
+        created++;
+        await connection.execute(
+          `INSERT INTO hoc_order_item_suggestions
+             (supply_type, suggestion_value, normalized_value, source, created_by)
+           VALUES (?, ?, ?, 'manual', ?)`,
+          [supplyType, entry.value, entry.normalized, createdBy.slice(0, 255) || null]
+        );
+      }
+    }
+    await connection.commit();
+    inMemorySuggestions[supplyType] = new Set(Array.from(normalizedEntries.values(), item => item.value));
+    return { total: normalizedEntries.size, created, updated, removed };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 export async function saveOrderItemSuggestions(
   entries: Array<{ supplyType: unknown; value: unknown }>,
   source: 'manual' | 'order' = 'manual',

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
 import { shareWhatsAppUrl } from '../utils/universalShare';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { useCatalogue } from '../context/CatalogueContext';
@@ -41,119 +42,6 @@ export interface OrderLineItem {
   unit: string;
   quotedPrice?: string;
 }
-
-interface OrderItemSuggestionInputProps {
-  supplyType: SupplyType | '';
-  value: string;
-  onChange: (value: string) => void;
-}
-
-const OrderItemSuggestionInput: React.FC<OrderItemSuggestionInputProps> = ({ supplyType, value, onChange }) => {
-  const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [focused, setFocused] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [justAdded, setJustAdded] = useState(false);
-
-  useEffect(() => {
-    // Never show cached results from a different supply type or search query.
-    setSuggestions([]);
-    const query = value.trim();
-    if (!supplyType || query.length < 2) {
-      setSuggestions([]);
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      try {
-        const params = new URLSearchParams({ supplyType, q: query });
-        const response = await fetch(`/api/crm/order-item-suggestions?${params}`, { signal: controller.signal });
-        if (!response.ok) return;
-        const data = await response.json();
-        setSuggestions(Array.isArray(data.suggestions) ? data.suggestions : []);
-      } catch (error: any) {
-        if (error?.name !== 'AbortError') setSuggestions([]);
-      }
-    }, 220);
-
-    return () => {
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [supplyType, value]);
-
-  const exactMatch = suggestions.some(item => item.trim().toLocaleLowerCase('en') === value.trim().toLocaleLowerCase('en'));
-  const showList = focused && Boolean(supplyType) && value.trim().length >= 2;
-
-  const addSuggestion = async () => {
-    if (!supplyType || value.trim().length < 2 || saving) return;
-    setSaving(true);
-    try {
-      const response = await fetch('/api/crm/order-item-suggestions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supplyType, value: value.trim(), source: 'manual' })
-      });
-      const data = await response.json();
-      if (!response.ok || !data.success) throw new Error(data.error || 'Could not add suggestion.');
-      setSuggestions(current => exactMatch ? current : [value.trim(), ...current].slice(0, 12));
-      setJustAdded(true);
-      window.setTimeout(() => setJustAdded(false), 1800);
-    } catch (error) {
-      console.error('Could not add order item suggestion:', error);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="relative flex-1 min-w-0">
-      <input
-        type="text"
-        value={value}
-        disabled={!supplyType}
-        onChange={event => { if (!supplyType) return; onChange(event.target.value); setJustAdded(false); }}
-        onFocus={() => setFocused(true)}
-        onBlur={() => window.setTimeout(() => setFocused(false), 140)}
-        placeholder={supplyType ? 'Item description / specifications...' : 'Select supply type first'}
-        title={!supplyType ? 'Select Finish or Housing to unlock this field' : undefined}
-        autoComplete="off"
-        role="combobox"
-        aria-label="Item description / technical specification"
-        aria-autocomplete="list"
-        aria-expanded={showList && (suggestions.length > 0 || (!exactMatch && !justAdded))}
-        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-hidden focus:ring-1 focus:ring-amber-500 font-medium disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed disabled:border-slate-200"
-      />
-      {showList && (suggestions.length > 0 || (!exactMatch && !justAdded)) && (
-        <div className="absolute left-0 right-0 top-full z-[70] mt-1 max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-xl">
-          {suggestions.map((suggestion, index) => (
-            <button
-              key={`${suggestion}-${index}`}
-              type="button"
-              onMouseDown={event => event.preventDefault()}
-              onClick={() => { onChange(suggestion); setFocused(false); }}
-              className="block w-full rounded-md px-2.5 py-2 text-left text-xs text-slate-800 hover:bg-blue-50 focus:bg-blue-50"
-            >
-              {suggestion}
-            </button>
-          ))}
-          {!exactMatch && !justAdded && (
-            <button
-              type="button"
-              disabled={saving}
-              onMouseDown={event => event.preventDefault()}
-              onClick={() => void addSuggestion()}
-              className="mt-1 flex w-full items-center gap-1 rounded-md border-t border-slate-100 px-2.5 py-2 text-left text-[10px] font-bold text-blue-700 hover:bg-blue-50 disabled:opacity-50"
-            >
-              <Plus className="h-3 w-3" /> {saving ? 'Adding…' : 'Add to suggestions'}
-            </button>
-          )}
-        </div>
-      )}
-      {justAdded && <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-semibold text-emerald-700">Added</span>}
-    </div>
-  );
-};
 
 export const CustomOrderFloatingModal: React.FC = () => {
   const { 

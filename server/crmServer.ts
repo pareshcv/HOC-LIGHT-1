@@ -58,6 +58,9 @@ import {
   deleteOrderFromMySQL,
   searchOrderItemSuggestions,
   saveOrderItemSuggestions,
+  listOrderItemSuggestions,
+  replaceOrderItemSuggestions,
+  logAdminAuditAction,
   loadOrderListWindow,
   backfillOrderListColumns
 } from './mysqlAdapter';
@@ -2250,6 +2253,56 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
     'SALES_REPRESENTATIVE', 'SALES_HEAD', 'FACTORY_MANAGER',
     'STORE_KEEPER_WAREHOUSE', 'PRODUCTION_TEAM', 'ACCOUNTING', 'customer'
   ];
+
+  router.get('/crm/admin/order-item-suggestions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const supplyType = normalizeOrderSuggestionType(req.query.supplyType);
+    if (!supplyType || (supplyType !== 'Finish' && supplyType !== 'Housing')) {
+      return res.status(400).json({ error: 'Choose Finish or Housing.' });
+    }
+    try {
+      const suggestions = await listOrderItemSuggestions(supplyType);
+      return res.json({ suggestions });
+    } catch (error: any) {
+      console.error('[Admin order item suggestions] Load failed:', error?.message || error);
+      return res.status(503).json({ error: 'Suggestion list is temporarily unavailable.' });
+    }
+  });
+
+  router.put('/crm/admin/order-item-suggestions', requireRoles('MAIN_ADMIN', 'ADMIN'), async (req: Request, res: Response) => {
+    const supplyType = normalizeOrderSuggestionType(req.body?.supplyType);
+    if (!supplyType || (supplyType !== 'Finish' && supplyType !== 'Housing')) {
+      return res.status(400).json({ error: 'Choose Finish or Housing.' });
+    }
+    if (!Array.isArray(req.body?.items) || req.body.items.length > 10000) {
+      return res.status(400).json({ error: 'Upload a list containing at most 10,000 suggestions.' });
+    }
+    const user = (req as any).user || {};
+    const items = req.body.items.map((item: any) => ({
+      id: item?.id === undefined || item?.id === null || String(item.id).trim() === '' ? undefined : String(item.id).trim(),
+      value: String(item?.value ?? '').normalize('NFKC').trim().replace(/\s+/g, ' ')
+    }));
+    try {
+      const result = await replaceOrderItemSuggestions(
+        supplyType,
+        items,
+        String(user.name || user.identifier || user.userId || 'Admin')
+      );
+      await logAdminAuditAction(
+        String(user.name || user.identifier || user.userId || 'Admin'),
+        'REPLACE_ORDER_ITEM_SUGGESTIONS',
+        'ORDER_ITEM_SUGGESTION_LIST',
+        supplyType,
+        result
+      );
+      return res.json({ success: true, ...result });
+    } catch (error: any) {
+      const message = String(error?.message || '');
+      const validationError = /must be|duplicate|appears more than once|does not belong|at most|invalid|only Finish/i.test(message);
+      if (validationError) return res.status(400).json({ error: message });
+      console.error('[Admin order item suggestions] Replace failed:', error?.message || error);
+      return res.status(503).json({ error: 'Suggestion list could not be updated. Please try again.' });
+    }
+  });
 
   // Shared, supply-type-specific autocomplete for custom order line descriptions.
   router.get('/crm/order-item-suggestions', requireRoles(...suggestionRoles), async (req: Request, res: Response) => {

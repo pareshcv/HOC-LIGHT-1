@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import OrderItemSuggestionInput from './common/OrderItemSuggestionInput';
 import { EnquiryRecord, OrderItem } from '../types';
 import { getCleanOrderInstructions, SupplyType, normalizeSupplyType, DEFAULT_UNITS } from '../utils/universalOrderItemUtils';
 import { 
@@ -427,16 +428,7 @@ export const ConvertInquiryModal: React.FC<ConvertInquiryModalProps> = ({
                     </div>
                     <div className="md:col-span-3 space-y-1">
                       <label className="text-xs text-gray-600 font-medium">Specification Details (CCT, Driver, Cutout, Housing Color)</label>
-                      <input
-                        type="text"
-                        value={item.variant || ''}
-                        disabled={item.isRejected}
-                        placeholder="e.g. 4000K Neutral White | Philips HPF Driver | White Body"
-                        onChange={(e) => handleUpdateItem(idx, 'variant', e.target.value)}
-                        className={`w-full px-3 py-1.5 border rounded-lg text-sm ${
-                          item.isRejected ? 'line-through bg-gray-200' : 'bg-white border-gray-300 focus:ring-1 focus:ring-emerald-500'
-                        }`}
-                      />
+                      <OrderItemSuggestionInput supplyType={item.supplyType || item.itemType || 'Finish'} value={item.variant || ''} disabled={item.isRejected} placeholder="e.g. 4000K Neutral White | Philips HPF Driver | White Body" onChange={(value) => handleUpdateItem(idx, 'variant', value)} className="relative w-full" />
                     </div>
                   </div>
 
