@@ -920,8 +920,8 @@ export function logAudit(
   };
   db.auditLogs.unshift(newLog);
   // Keep last 1500 logs
-  if (db.auditLogs.length > 1500) {
-    db.auditLogs = db.auditLogs.slice(0, 1500);
+  if (db.auditLogs.length > 1000) {
+    db.auditLogs = db.auditLogs.slice(0, 1000);
   }
 }
 
@@ -4600,7 +4600,6 @@ identifier, password } = req.body;
     if (role === 'CUSTOMER') {
       const allowedId = user.userId;
       filtered = filtered.filter(e => e.customerId === allowedId);
-      return res.json(filtered);
     }
 
     // Restrict sales rep strictly to their assigned inquiries
@@ -4614,7 +4613,6 @@ identifier, password } = req.body;
         (repMobile && e.referenceId && normalizeMobile(e.referenceId) === repMobile) ||
         (db.customers || []).some((c: any) => c.id === e.customerId && (c.assignedSalesRepId === cleanRepId || (repMobile && normalizeMobile(c.referenceId) === repMobile)))
       );
-      return res.json(filtered);
     }
 
     if (salesRepId) {
@@ -4630,6 +4628,24 @@ identifier, password } = req.body;
       filtered = filtered.filter(e => e.customerId === customerId);
     }
 
+    const query = String(req.query.q || '').trim().toLowerCase();
+    if (query) {
+      filtered = filtered.filter((entry: any) => {
+        const haystack = [
+          entry.id, entry.customerName, entry.shopName, entry.customerShopName, entry.referenceId,
+          entry.salesRepName, entry.status, ...(entry.items || []).flatMap((item: any) => [item.modelNumber, item.description, item.productName])
+        ].join(' ').toLowerCase();
+        return haystack.includes(query);
+      });
+    }
+    if (req.query.limit !== undefined || req.query.cursor !== undefined) {
+      const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+      const rawCursor = Number(req.query.cursor || 0);
+      const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const page = filtered.slice(offset, offset + pageSize);
+      const hasMore = offset + pageSize < filtered.length;
+      return res.json({ records: page, totalMatches: filtered.length, hasMore, nextCursor: hasMore ? String(offset + pageSize) : null });
+    }
     return res.json(filtered);
   });
 
@@ -6740,69 +6756,35 @@ const oldName = order.responsibleMemberName || 'unassigned';
         }
       }
 
-      const cutoff = Date.now() - 48 * 60 * 60 * 1000;
-      const isTerminal = (order: any) => {
-        const status = String(order?.orderStatus || (order as any)?.status || '').toUpperCase();
-        const stage = String(order?.factoryStage || '').toUpperCase();
-        return ['COMPLETED', 'CANCELLED', 'REJECTED'].includes(status) ||
-          ['COMPLETED', 'CANCELLED', 'REJECTED'].includes(stage) ||
-          String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED' ||
-          String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED';
-      };
-      const getTerminalAt = (order: any) => {
-        const events = Array.isArray(order?.orderAuditTrail) ? order.orderAuditTrail : [];
-        const matchingEvent = [...events].reverse().find((entry: any) => {
-          const stage = String(entry?.stage || '').toUpperCase();
-          return stage.includes('COMPLETED') || stage.includes('CANCELLED') || stage.includes('REJECTED');
-        });
-        const candidates = [
-          order?.completedAt, order?.cancelledAt, order?.cancellationAt, order?.rejectedAt,
-          matchingEvent?.timestamp, matchingEvent?.date, order?.updatedAt
-        ];
-        for (const candidate of candidates) {
-          const time = candidate ? new Date(candidate).getTime() : NaN;
-          if (Number.isFinite(time)) return time;
-        }
-        return 0;
-      };
+      const statusCounts: Record<string, number> = {};
       const factoryOrderCounts = { total: filtered.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
       for (const order of filtered) {
-        const status = String(order?.orderStatus || (order as any)?.status || '').toUpperCase();
+        const status = String(order?.orderStatus || order?.factoryStage || 'PENDING').toUpperCase();
+        statusCounts[status] = (statusCounts[status] || 0) + 1;
         const stage = String(order?.factoryStage || '').toUpperCase();
         if (status === 'CANCELLED' || stage === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') factoryOrderCounts.cancelled++;
         else if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') factoryOrderCounts.rejected++;
         else if (status === 'COMPLETED' || stage === 'COMPLETED') factoryOrderCounts.completed++;
         else factoryOrderCounts.running++;
       }
-      const statusCounts: Record<string, number> = {};
-      for (const order of filtered) {
-        const key = String(order?.orderStatus || order?.factoryStage || 'PENDING').toUpperCase();
-        statusCounts[key] = (statusCounts[key] || 0) + 1;
-      }
-      const selected = orderWindowMode === 'initial'
-        ? filtered.filter((order: any) => !isTerminal(order) || getTerminalAt(order) >= cutoff)
-        : filtered.filter((order: any) => isTerminal(order) && getTerminalAt(order) > 0 && getTerminalAt(order) < cutoff);
-      selected.sort((a: any, b: any) => getTerminalAt(b) - getTerminalAt(a) || String(b.id).localeCompare(String(a.id)));
-      const cursor = Math.max(0, Number(req.query.cursor) || 0);
-      const pageSize = Math.max(1, Math.min(100, Number(req.query.limit) || 50));
-      const page = orderWindowMode === 'initial' ? selected : selected.slice(cursor, cursor + pageSize);
-      const hasMore = orderWindowMode === 'initial'
-        ? filtered.some((order: any) => isTerminal(order) && getTerminalAt(order) > 0 && getTerminalAt(order) < cutoff)
-        : cursor + pageSize < selected.length;
-      const nextCursor = hasMore && orderWindowMode === 'older' ? String(cursor + pageSize) : hasMore ? '0' : null;
-      const visibleOrders = canViewFinancialDetails
-        ? page
-        : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-            includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
-          }));
-      return res.json({
-        orders: visibleOrders,
-        totalMatches: filtered.length,
-        statusCounts,
-        factoryOrderCounts,
-        hasMore,
-        nextCursor
-      });
+      filtered.sort((a: any, b: any) =>
+        (new Date(b.createdAt || b.updatedAt || 0).getTime() - new Date(a.createdAt || a.updatedAt || 0).getTime()) ||
+        String(b.id).localeCompare(String(a.id))
+      );
+      const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+      const rawCursor = Number(req.query.cursor || 0);
+      const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const page = filtered.slice(offset, offset + pageSize);
+      const hasMore = offset + pageSize < filtered.length;
+      const nextCursor = hasMore ? String(offset + pageSize) : null;
+      const visibleOrders = authRole === 'CUSTOMER'
+        ? page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order))
+        : (canViewFinancialDetails
+          ? page
+          : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
+              includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+            })));
+      return res.json({ orders: visibleOrders, totalMatches: filtered.length, statusCounts, factoryOrderCounts, hasMore, nextCursor });
     }
 
     if (authRole === 'CUSTOMER') {
@@ -6922,7 +6904,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       // Universal Order Search is a read-only cross-department lookup. Every authorized staff member sees all factory orders;
       // write APIs and the dedicated CRM dashboards continue to enforce their existing role and ownership scopes.
       const windowMode = String(req.query.window || '').toLowerCase();
-      const isWindowRequest = (windowMode === 'initial' || windowMode === 'older') && !query;
+      const isWindowRequest = (windowMode === 'initial' || windowMode === 'older') && !query && req.query.paginate !== '1';
       if (isWindowRequest && statusFilter === 'ALL' && repFilter === 'ALL') {
         await backfillOrderListColumns(db.orders || []);
         const sqlWindow = await loadOrderListWindow({
@@ -7040,7 +7022,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           if (Number.isFinite(cursor) && cursor >= 0) cursorIndex = cursor;
         }
         const totalMatches = allOrders.length;
-        const pageSize = Math.max(1, Math.min(100, Number(req.query.limit) || 50));
+        const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
         const page = windowMode === 'older' ? selected.slice(cursorIndex, cursorIndex + pageSize) : selected;
         const hasOlderHistory = windowMode === 'initial'
           ? allOrders.some((order: any) => terminal(order) && terminalAt(order) > 0 && terminalAt(order) < cutoff)
@@ -7060,6 +7042,24 @@ const oldName = order.responsibleMemberName || 'unassigned';
           orders: visible,
           hasMore: hasOlderHistory,
           nextCursor
+        });
+      }
+      if (req.query.paginate === '1') {
+        const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+        const rawCursor = Number(req.query.cursor || 0);
+        const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+        const page = allOrders.slice(offset, offset + pageSize);
+        const hasMore = offset + pageSize < allOrders.length;
+        const visible = canViewFinancialDetails
+          ? page
+          : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
+              includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
+            }));
+        return res.json({
+          totalMatches: allOrders.length,
+          orders: visible,
+          hasMore,
+          nextCursor: hasMore ? String(offset + pageSize) : null
         });
       }
       return res.json({
@@ -11667,6 +11667,21 @@ const oldName = order.responsibleMemberName || 'unassigned';
         assignedSalesRepRole: member?.role === 'SALES_HEAD' || rep?.role === 'SALES_HEAD' ? 'SALES_HEAD' : 'SALES_REPRESENTATIVE'
       };
     });
+    const query = String(req.query.q || '').trim().toLowerCase();
+    const filteredCustomers = query
+      ? customers.filter((customer: any) => [
+          customer.id, customer.fullName, customer.shopName, customer.mobile, customer.email,
+          customer.address, customer.city, customer.businessType, customer.assignedSalesRepId
+        ].join(' ').toLowerCase().includes(query))
+      : customers;
+    if (req.query.limit !== undefined || req.query.cursor !== undefined) {
+      const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+      const rawCursor = Number(req.query.cursor || 0);
+      const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const page = filteredCustomers.slice(offset, offset + pageSize);
+      const hasMore = offset + pageSize < filteredCustomers.length;
+      return res.json({ customers: page, salesReps: reps, totalMatches: filteredCustomers.length, hasMore, nextCursor: hasMore ? String(offset + pageSize) : null });
+    }
     return res.json({ customers, salesReps: reps });
   });
 
@@ -11977,7 +11992,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const db = ensureCrmDataInitialized(getDatabase());
-    const { search, salesRepId, status } = req.query;
+    const search = req.query.search || req.query.q;
+    const { salesRepId, status } = req.query;
 
     let list = [...db.customers];
 
@@ -12006,7 +12022,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
         c.referenceId.includes(q)
       );
     }
-    const sanitized = list.map((customer: any) => publicCustomer(customer));
+    const totalMatches = list.length;
+    const rawCursor = Number(req.query.cursor || 0);
+    const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+    const limit = req.query.limit !== undefined ? Math.max(1, Math.min(50, Number(req.query.limit) || 50)) : null;
+    const selected = limit === null ? list : list.slice(offset, offset + limit);
+    const sanitized = selected.map((customer: any) => publicCustomer(customer));
+    if (limit !== null) {
+      const hasMore = offset + limit < totalMatches;
+      return res.json({ records: sanitized, totalMatches, hasMore, nextCursor: hasMore ? String(offset + limit) : null });
+    }
     return res.json(sanitized);
   });
   // Customer updates profile (or Sales Rep / Admin updates customer)
@@ -12374,10 +12399,43 @@ const oldName = order.responsibleMemberName || 'unassigned';
   // 11. AUDIT LOGS
   // ==========================================
 
-  router.get(['/audit-logs', '/crm/audit-logs'], (req: Request, res: Response) => {
+  router.get(['/audit-logs', '/crm/audit-logs'], requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
-    const limit = Number(req.query.limit) || 100;
-    return res.json((db.auditLogs || []).slice(0, limit));
+    let logs = [...(db.auditLogs || [])];
+    const query = String(req.query.q || '').trim().toLowerCase();
+    const actionType = String(req.query.actionType || 'ALL').toUpperCase();
+    const repId = String(req.query.salesRepId || '').trim().toLowerCase();
+    const orderQuery = String(req.query.order || '').trim().toLowerCase();
+    const itemQuery = String(req.query.item || '').trim().toLowerCase();
+    if (actionType !== 'ALL') {
+      logs = logs.filter((log: any) => {
+        const action = String(log.action || '').toUpperCase();
+        if (actionType === 'NEW_ORDER') return /NEW|CREATE|SUBMIT/.test(action);
+        if (actionType === 'EDIT_ORDER') return /EDIT|UPDATE/.test(action);
+        return action === actionType;
+      });
+    }
+    if (repId) {
+      const rep = (db.salesReps || []).find((entry: any) => [entry.id, entry.employeeId, entry.mobile].some((value: any) => String(value || '').toLowerCase() === repId));
+      const repTokens = rep ? [rep.id, rep.employeeId, rep.mobile, rep.name].map((value: any) => String(value || '').toLowerCase()).filter(Boolean) : [repId];
+      logs = logs.filter((log: any) => repTokens.some(token => String(log.actorId || log.salesRepId || '').toLowerCase() === token || String(log.userName || log.user || '').toLowerCase().includes(token)));
+    }
+    const searchableOrders = logs;
+    if (orderQuery || itemQuery) {
+      const orderIds = new Set((db.orders || []).filter((order: any) => {
+        const matchesOrder = !orderQuery || [order.id, order.masterOrderId].some((value: any) => String(value || '').toLowerCase().includes(orderQuery));
+        const matchesItem = !itemQuery || (order.items || []).some((item: any) => [item.modelNumber, item.productName, item.description, item.itemType].some((value: any) => String(value || '').toLowerCase().includes(itemQuery)));
+        return matchesOrder && matchesItem;
+      }).flatMap((order: any) => [String(order.id || ''), String(order.masterOrderId || '')]).filter(Boolean));
+      logs = searchableOrders.filter((log: any) => orderIds.size === 0 ? false : Array.from(orderIds).some(id => String(log.details || '').includes(id)));
+    }
+    if (query) logs = logs.filter((log: any) => [log.user, log.userName, log.role, log.action, log.details, log.ip, log.ipAddress].join(' ').toLowerCase().includes(query));
+    const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+    const rawCursor = Number(req.query.cursor || 0);
+    const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+    const records = logs.slice(offset, offset + limit);
+    const hasMore = offset + limit < logs.length;
+    return res.json({ records, totalMatches: logs.length, hasMore, nextCursor: hasMore ? String(offset + limit) : null });
   });
 
   // ==========================================
