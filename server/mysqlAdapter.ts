@@ -1140,6 +1140,52 @@ async function persistDeletionTombstones(
   }
 }
 
+let queuedRelationalSnapshot: any | null = null;
+let relationalSnapshotSyncRunning = false;
+let relationalSnapshotRetryCount = 0;
+
+function scheduleRelationalSnapshotSync(snapshot: any, pool: mysql.Pool): void {
+  // saveToMySQL captures an immutable request-time snapshot before queueing,
+  // so retain that reference instead of serializing the full database again.
+  queuedRelationalSnapshot = snapshot;
+  if (relationalSnapshotSyncRunning) return;
+  relationalSnapshotSyncRunning = true;
+
+  const run = async () => {
+    const nextSnapshot = queuedRelationalSnapshot;
+    queuedRelationalSnapshot = null;
+    if (!nextSnapshot) {
+      relationalSnapshotSyncRunning = false;
+      return;
+    }
+    try {
+      const startedAt = Date.now();
+      const synced = await syncRelationalTables(nextSnapshot, pool, lastRelationalSnapshotSignatures);
+      if (!synced) throw new Error('Relational database synchronization failed');
+      lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(nextSnapshot);
+      relationalSnapshotRetryCount = 0;
+      console.info('[Hostinger MySQL] Background relational synchronization completed', JSON.stringify({
+        elapsedMs: Date.now() - startedAt,
+        orders: Array.isArray(nextSnapshot.orders) ? nextSnapshot.orders.length : 0,
+        enquiries: Array.isArray(nextSnapshot.enquiries) ? nextSnapshot.enquiries.length : 0
+      }));
+    } catch (error) {
+      console.error('[Hostinger MySQL] Background relational synchronization failed:', error);
+      queuedRelationalSnapshot = nextSnapshot;
+      relationalSnapshotRetryCount = Math.min(relationalSnapshotRetryCount + 1, 6);
+      relationalSnapshotSyncRunning = false;
+      setTimeout(() => {
+        if (queuedRelationalSnapshot) scheduleRelationalSnapshotSync(queuedRelationalSnapshot, pool);
+      }, Math.min(30000, 500 * (2 ** relationalSnapshotRetryCount)));
+      return;
+    }
+    if (queuedRelationalSnapshot) setTimeout(run, 0);
+    else relationalSnapshotSyncRunning = false;
+  };
+
+  setTimeout(run, 0);
+}
+
 async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise<boolean> {
   const currentPool = await initMySQLPool(isRetry);
   if (!currentPool) return false;
@@ -1297,25 +1343,20 @@ async function saveToMySQLNow(key: string, value: any, isRetry = false): Promise
       [key, jsonStr]
     );
 
-    // If saving the main app database, sync relational tables automatically.
-    // Keep the durable write order intact and record slow persistence timings so
-    // production diagnostics can separate MySQL sync delays from UI/network wait.
-    let relationalSyncMs = 0;
+    // The hoc_app_db snapshot write above is the durable commit confirmed to
+    // the requester. Relational tables are secondary indexes; refresh them in
+    // a coalescing background queue so large index rebuilds do not hold the
+    // order/inquiry response open.
     if ((key === 'hoc_app_db' || key === 'database') && payloadToStore && typeof payloadToStore === 'object') {
-      const relationalStartedAt = Date.now();
-      const synced = await syncRelationalTables(payloadToStore, currentPool, lastRelationalSnapshotSignatures);
-      relationalSyncMs = Date.now() - relationalStartedAt;
-      if (!synced) throw new Error('Relational database synchronization failed');
-      lastRelationalSnapshotSignatures = buildRelationalSnapshotSignatures(payloadToStore);
+      scheduleRelationalSnapshotSync(payloadToStore, currentPool);
     }
 
     const persistenceMs = Date.now() - persistenceStartedAt;
     if (persistenceMs >= 1000) {
       const savedDb = payloadToStore && typeof payloadToStore === 'object' ? payloadToStore as any : {};
-      console.warn('[Hostinger MySQL Perf] Slow snapshot persistence', JSON.stringify({
+      console.warn('[Hostinger MySQL Perf] Slow canonical snapshot persistence', JSON.stringify({
         key,
         persistenceMs,
-        relationalSyncMs,
         snapshotBytes: Buffer.byteLength(jsonStr),
         orders: Array.isArray(savedDb.orders) ? savedDb.orders.length : 0,
         products: Array.isArray(savedDb.products) ? savedDb.products.length : 0
