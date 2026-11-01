@@ -1,3 +1,5 @@
+import { getStaffAuthHeaders } from './privateMedia';
+
 const DATA_REVISION_EVENT = 'hoc-database-revision';
 const MANUAL_REFRESH_EVENT = 'hoc-manual-app-refresh';
 
@@ -13,6 +15,9 @@ type BackgroundRefreshTask = {
 const backgroundRefreshTasks = new Set<BackgroundRefreshTask>();
 let backgroundRefreshTimer: number | null = null;
 let backgroundRefreshListenersInstalled = false;
+let refreshChannel: BroadcastChannel | null = null;
+let revisionStreamStarted = false;
+let revisionStreamAbort: AbortController | null = null;
 
 function scheduleBackgroundRefresh(): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
@@ -57,9 +62,91 @@ function runDueBackgroundRefreshes(force = false): void {
   scheduleBackgroundRefresh();
 }
 
+function setupCrossTabRefresh(): void {
+  if (typeof window === 'undefined') return;
+  if (typeof BroadcastChannel !== 'undefined') {
+    refreshChannel = new BroadcastChannel('hoc-app-data-refresh');
+    refreshChannel.onmessage = event => {
+      if (event.data?.type === DATA_REVISION_EVENT) {
+        window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail: event.data.detail }));
+      } else if (event.data?.type === MANUAL_REFRESH_EVENT) {
+        window.dispatchEvent(new Event(MANUAL_REFRESH_EVENT));
+  broadcastAcrossTabs(MANUAL_REFRESH_EVENT);
+      }
+    };
+  }
+  window.addEventListener('storage', event => {
+    if (event.key !== 'hoc-app-data-refresh' || !event.newValue) return;
+    try {
+      const message = JSON.parse(event.newValue);
+      if (message.type === DATA_REVISION_EVENT) window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail: message.detail }));
+      if (message.type === MANUAL_REFRESH_EVENT) window.dispatchEvent(new Event(MANUAL_REFRESH_EVENT));
+    } catch {}
+  });
+}
+
+function broadcastAcrossTabs(type: string, detail?: unknown): void {
+  const message = { type, detail, nonce: Date.now() + Math.random() };
+  try { refreshChannel?.postMessage(message); } catch {}
+  try {
+    localStorage.setItem('hoc-app-data-refresh', JSON.stringify(message));
+    localStorage.removeItem('hoc-app-data-refresh');
+  } catch {}
+}
+
+function startDatabaseRevisionStream(): void {
+  if (revisionStreamStarted || typeof window === 'undefined' || typeof fetch === 'undefined') return;
+  revisionStreamStarted = true;
+  let stopped = false;
+  const connect = async () => {
+    while (!stopped) {
+      revisionStreamAbort = new AbortController();
+      try {
+        const response = await fetch('/api/events/database-revision', {
+          headers: getStaffAuthHeaders(),
+          credentials: 'same-origin',
+          cache: 'no-store',
+          signal: revisionStreamAbort.signal
+        });
+        if (!response.ok || !response.body) throw new Error('Database refresh stream unavailable');
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        while (!stopped) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split('\n\n');
+          buffer = frames.pop() || '';
+          for (const frame of frames) {
+            const dataLine = frame.split('\n').find(line => line.startsWith('data:'));
+            if (!dataLine) continue;
+            try {
+              const detail = JSON.parse(dataLine.slice(5).trim());
+              window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail }));
+              broadcastAcrossTabs(DATA_REVISION_EVENT, detail);
+            } catch {}
+          }
+        }
+      } catch {
+        if (stopped) return;
+      }
+      if (!stopped) await new Promise(resolve => window.setTimeout(resolve, 3000));
+    }
+  };
+  window.addEventListener('beforeunload', () => {
+    stopped = true;
+    revisionStreamAbort?.abort();
+    refreshChannel?.close();
+  }, { once: true });
+  void connect();
+}
+
 function installBackgroundRefreshListeners(): void {
   if (backgroundRefreshListenersInstalled || typeof window === 'undefined' || typeof document === 'undefined') return;
   backgroundRefreshListenersInstalled = true;
+  setupCrossTabRefresh();
+  startDatabaseRevisionStream();
   window.addEventListener(DATA_REVISION_EVENT, markBackgroundTasksFresh);
   window.addEventListener(MANUAL_REFRESH_EVENT, markBackgroundTasksFresh);
   window.addEventListener('focus', () => runDueBackgroundRefreshes());
@@ -102,7 +189,9 @@ export function requestManualAppRefresh(): void {
 
 export function publishDatabaseRevision(revision: number): void {
   if (typeof window === 'undefined') return;
-  window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail: { revision } }));
+  const detail = { revision };
+  window.dispatchEvent(new CustomEvent(DATA_REVISION_EVENT, { detail }));
+  broadcastAcrossTabs(DATA_REVISION_EVENT, detail);
 }
 
 export function onManualAppRefresh(callback: RefreshCallback): () => void {
