@@ -9705,6 +9705,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     if (reconciledDeletedVoucherLinks) saveDatabase(db);
     const requestedLimit = Number(req.query.limit);
+    const pendingReturnSubmissionCount = (((db as any).mountingPcbReturnSubmissions || []) as any[]).filter((row: any) => row.status === 'SUBMITTED').length;
     const pagination: Record<string, any> = {};
     const pageCollection = (rows: any[], cursorKey: string) => {
       const query = String(req.query.q || '').trim().toLowerCase();
@@ -9728,6 +9729,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       mountingPcbPayments: canViewPaymentTracking ? pageCollection((db as any).mountingPcbPayments || [], 'paymentCursor') : [],
       mountingPcbStockJournals: pageCollection((db as any).mountingPcbStockJournals || [], 'stockJournalCursor'),
       returnSubmissions: pageCollection((db as any).mountingPcbReturnSubmissions || [], 'returnSubmissionCursor'),
+      pendingReturnSubmissionCount,
       pagination
     });
   });
