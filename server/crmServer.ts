@@ -8,7 +8,7 @@ import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
 import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
 import { isOrderCancelled } from '../src/utils/universalOrderItemUtils';
 import { verifiedStockJvItems } from '../src/utils/stockJvUtils';
-import { summarizeMountingPcbJobWork } from '../src/utils/mountingPcbUtils';
+import { summarizeMountingPcbAutomaticUsage, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
 import { appendInstructionHistory } from '../src/utils/instructionHistoryUtils';
 import { getInquiryPiHistory } from '../src/utils/inquiryPiHistory';
 import { formatUniversalItemLine, editedOrderItemLine } from '../src/utils/universalOrderItemUtils';
@@ -9705,7 +9705,17 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     if (reconciledDeletedVoucherLinks) saveDatabase(db);
     const requestedLimit = Number(req.query.limit);
+    const allItems = (db.mountingPcbItems || []) as any[];
+    const allSmdItems = ((db as any).mountingPcbSmdItems || []) as any[];
+    const allParties = ((db as any).mountingPcbParties || []) as any[];
+    const allPayables = ((db as any).mountingPcbPayables || []) as any[];
     const pendingReturnSubmissionCount = (((db as any).mountingPcbReturnSubmissions || []) as any[]).filter((row: any) => row.status === 'SUBMITTED').length;
+    const totalPendingJobWorkAmount = allPayables.filter((row: any) => row.status !== 'CANCELLED').reduce((sum: number, row: any) => sum + Math.max(0, Number(row.amount || 0) - Number(row.paidAmount || 0)), 0);
+    const cancelledVoucherCredit = allPayables.filter((row: any) => row.status === 'CANCELLED').reduce((sum: number, row: any) => sum + Math.max(0, Number(row.creditAmount || row.paidAmount || 0)), 0);
+    const summaryTransactions = ledgerRows;
+    const summaryBareBalances = summarizeMountingPcbJobWork(allItems, allParties, summaryTransactions as any);
+    const summarySmdBalances = summarizeMountingPcbSmdStock(allSmdItems, allParties, summaryTransactions as any);
+    const summaryAutomaticUsage = summarizeMountingPcbAutomaticUsage(summaryTransactions as any);
     const pagination: Record<string, any> = {};
     const pageCollection = (rows: any[], cursorKey: string) => {
       const query = String(req.query.q || '').trim().toLowerCase();
@@ -9730,6 +9740,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       mountingPcbStockJournals: pageCollection((db as any).mountingPcbStockJournals || [], 'stockJournalCursor'),
       returnSubmissions: pageCollection((db as any).mountingPcbReturnSubmissions || [], 'returnSubmissionCursor'),
       pendingReturnSubmissionCount,
+      mountingPcbSummary: { bareBalances: summaryBareBalances, smdBalances: summarySmdBalances, automaticUsage: summaryAutomaticUsage, totalPendingJobWorkAmount, cancelledVoucherCredit },
       pagination
     });
   });
