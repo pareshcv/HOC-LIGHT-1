@@ -214,7 +214,7 @@ export const OrderItemSuggestionsManager: React.FC = () => {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={downloadCsv} disabled={loading || rows.length === 0} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+        <button type="button" onClick={downloadCsv} disabled={loading} className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
           <Download className="h-4 w-4" /> Download {activeType} CSV
         </button>
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800">
