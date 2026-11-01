@@ -919,7 +919,7 @@ export function logAudit(
     ipAddress: ip
   };
   db.auditLogs.unshift(newLog);
-  // Keep last 1500 logs
+  // Keep the most recent 1,000 activities
   if (db.auditLogs.length > 1000) {
     db.auditLogs = db.auditLogs.slice(0, 1000);
   }
@@ -4628,14 +4628,29 @@ identifier, password } = req.body;
       filtered = filtered.filter(e => e.customerId === customerId);
     }
 
+    const statusFilter = String(req.query.status || 'ALL').trim().toLowerCase();
+    if (statusFilter !== 'all') filtered = filtered.filter((entry: any) => String(entry.status || '').toLowerCase() === statusFilter);
+    const monthFilter = String(req.query.month || 'ALL').trim();
+    if (monthFilter && monthFilter.toUpperCase() !== 'ALL') {
+      filtered = filtered.filter((entry: any) => {
+        const timestamp = entry.createdAt || entry.createdDate || entry.date;
+        if (!timestamp) return false;
+        const date = new Date(timestamp);
+        return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 7) === monthFilter;
+      });
+    }
     const query = String(req.query.q || '').trim().toLowerCase();
     if (query) {
       filtered = filtered.filter((entry: any) => {
         const haystack = [
-          entry.id, entry.customerName, entry.shopName, entry.customerShopName, entry.referenceId,
-          entry.salesRepName, entry.status, ...(entry.items || []).flatMap((item: any) => [item.modelNumber, item.description, item.productName])
+          entry.id, entry.customerName, entry.customerShopName, entry.shopName, entry.companyName,
+          entry.customerPhone, entry.customerMobile, entry.customerEmail, entry.referenceId,
+          entry.salesRepName, entry.status, entry.message, entry.productName, entry.modelNumber,
+          ...(entry.items || []).flatMap((item: any) => [item.modelNumber, item.description, item.productName])
         ].join(' ').toLowerCase();
-        return haystack.includes(query);
+        const digits = query.replace(/\D/g, '');
+        const phone = String(entry.customerPhone || entry.customerMobile || '').replace(/\D/g, '');
+        return haystack.includes(query) || (digits && phone.includes(digits));
       });
     }
     if (req.query.limit !== undefined || req.query.cursor !== undefined) {
@@ -6737,7 +6752,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
     if (orderWindowMode === 'initial' || orderWindowMode === 'older') {
       const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
-      const canUseGlobalSqlWindow = !salesRepId && !customerId &&
+      const canUseGlobalSqlWindow = req.query.useIndexedWindow === '1' && !salesRepId && !customerId &&
         !['CUSTOMER', 'SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(authRole);
       if (canUseGlobalSqlWindow) {
         await backfillOrderListColumns(db.orders || []);
@@ -6905,7 +6920,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       // write APIs and the dedicated CRM dashboards continue to enforce their existing role and ownership scopes.
       const windowMode = String(req.query.window || '').toLowerCase();
       const isWindowRequest = (windowMode === 'initial' || windowMode === 'older') && !query && req.query.paginate !== '1';
-      if (isWindowRequest && statusFilter === 'ALL' && repFilter === 'ALL') {
+      if (isWindowRequest && req.query.useIndexedWindow === '1' && statusFilter === 'ALL' && repFilter === 'ALL') {
         await backfillOrderListColumns(db.orders || []);
         const sqlWindow = await loadOrderListWindow({
           window: windowMode as 'initial' | 'older',
