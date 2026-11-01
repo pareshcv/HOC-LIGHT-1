@@ -415,6 +415,12 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', []);
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
+  const [customerCursor, setCustomerCursor] = useState<string | null>(null);
+  const [hasMoreCustomers, setHasMoreCustomers] = useState(false);
+  const [loadingMoreCustomers, setLoadingMoreCustomers] = useState(false);
+  const [inquiryCursor, setInquiryCursor] = useState<string | null>(null);
+  const [hasMoreInquiries, setHasMoreInquiries] = useState(false);
+  const [loadingMoreInquiries, setLoadingMoreInquiries] = useState(false);
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('sales-dashboard:orders', []);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
@@ -947,21 +953,24 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       };
 
       const [custRes, inqRes, ordRes] = await Promise.all([
-        fetch(`/api/customers?salesRepId=${salesRepUser.id}`).catch(() => null),
-        fetch(`/api/crm/enquiries?salesRepId=${salesRepUser.id}`).catch(() => null),
-        fetch(`/api/orders?salesRepId=${salesRepUser.id}&window=initial`).catch(() => null)
+        fetch(`/api/customers?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
+        fetch(`/api/crm/enquiries?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
+        fetch(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=50`).catch(() => null)
       ]);
 
       if (custRes) {
         const d = await safeJson(custRes);
-        if (d) setCustomers(d);
+        if (d) { const page = Array.isArray(d) ? d : d.records || []; setCustomers(page); setCustomerCursor(d.nextCursor || null); setHasMoreCustomers(Boolean(d.hasMore)); }
       }
 
       if (inqRes) {
-        const inqData: EnquiryRecord[] = await safeJson(inqRes);
+        const inquiryPayload = await safeJson(inqRes);
+        const inqData: EnquiryRecord[] = Array.isArray(inquiryPayload) ? inquiryPayload : inquiryPayload?.records || [];
+        setInquiryCursor(inquiryPayload?.nextCursor || null);
+        setHasMoreInquiries(Boolean(inquiryPayload?.hasMore));
         if (inqData) {
           // Detect new incoming inquiries
-          if (hasInitializedRef.current && prevInquiryCountRef.current !== null && inqData.length > prevInquiryCountRef.current) {
+          if (!searchQuery.trim() && hasInitializedRef.current && prevInquiryCountRef.current !== null && inqData.length > prevInquiryCountRef.current) {
             const newest = inqData[0];
             playNotificationSound();
             setRealtimeAlert({
@@ -972,7 +981,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               item: newest
             });
           }
-          prevInquiryCountRef.current = inqData.length;
+          if (!searchQuery.trim()) prevInquiryCountRef.current = inqData.length;
           setInquiries(inqData);
         }
       }
@@ -1015,7 +1024,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     if (loadingOlderOrders || !salesRepUser?.id) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '100' });
+      const params = new URLSearchParams({ salesRepId: salesRepUser.id, window: 'older', limit: '50' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`);
       if (!res.ok) return res.status >= 500 ? null : false;
@@ -1040,6 +1049,48 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   };
 
   useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
+
+  const loadOlderCustomers = async (): Promise<boolean | null> => {
+    if (!salesRepUser?.id || !hasMoreCustomers || !customerCursor) return false;
+    if (loadingMoreCustomers) return null;
+    setLoadingMoreCustomers(true);
+    try {
+      const params = new URLSearchParams({ salesRepId: salesRepUser.id, limit: '50', cursor: customerCursor });
+      if (searchQuery.trim()) params.set('q', searchQuery.trim());
+      const response = await fetch(`/api/customers?${params.toString()}`);
+      if (!response.ok) return response.status >= 500 ? null : false;
+      const data = await response.json();
+      const page: Customer[] = Array.isArray(data) ? data : data.records || [];
+      setCustomers(current => [...current, ...page.filter(item => !current.some(existing => existing.id === item.id))]);
+      setCustomerCursor(data.nextCursor || null);
+      const more = Boolean(data.hasMore); setHasMoreCustomers(more); return more;
+    } catch { return null; } finally { setLoadingMoreCustomers(false); }
+  };
+
+  const loadOlderInquiries = async (): Promise<boolean | null> => {
+    if (!salesRepUser?.id || !hasMoreInquiries || !inquiryCursor) return false;
+    if (loadingMoreInquiries) return null;
+    setLoadingMoreInquiries(true);
+    try {
+      const params = new URLSearchParams({ salesRepId: salesRepUser.id, limit: '50', cursor: inquiryCursor });
+      if (searchQuery.trim()) params.set('q', searchQuery.trim());
+      const response = await fetch(`/api/crm/enquiries?${params.toString()}`);
+      if (!response.ok) return response.status >= 500 ? null : false;
+      const data = await response.json();
+      const page: EnquiryRecord[] = data.records || [];
+      setInquiries(current => [...current, ...page.filter(item => !current.some(existing => existing.id === item.id))]);
+      setInquiryCursor(data.nextCursor || null);
+      const more = Boolean(data.hasMore); setHasMoreInquiries(more); return more;
+    } catch { return null; } finally { setLoadingMoreInquiries(false); }
+  };
+
+  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomers);
+  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries);
+  useEffect(() => {
+    if (!salesRepUser) return;
+    const timer = window.setTimeout(() => { void loadRepData(false); }, searchQuery.trim() ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, salesRepUser?.id]);
 
   const updateInquiryStatus = async (
     inquiryId: string, 
