@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 
-import { loadAuthenticatedMedia } from '../../utils/privateMedia';
+import { getFullMediaUrl, getThumbnailMediaUrl, loadAuthenticatedMedia } from '../../utils/privateMedia';
 
 interface AuthenticatedMediaImageProps {
   url: string;
@@ -18,7 +18,9 @@ export const AuthenticatedMediaImage: React.FC<AuthenticatedMediaImageProps> = (
     let revoke: (() => void) | undefined;
     setSrc('');
     setFailed(false);
-    loadAuthenticatedMedia(url).then(result => {
+    const thumbnailUrl = getThumbnailMediaUrl(url);
+    const displayUrl = thumbnailUrl || getFullMediaUrl(url);
+    loadAuthenticatedMedia(displayUrl).catch(() => thumbnailUrl ? loadAuthenticatedMedia(getFullMediaUrl(url)) : Promise.reject(new Error('media load failed'))).then(result => {
       revoke = result.revoke;
       if (!cancelled) setSrc(result.src);
       else revoke?.();
@@ -28,5 +30,5 @@ export const AuthenticatedMediaImage: React.FC<AuthenticatedMediaImageProps> = (
 
   if (failed) return <div role="img" aria-label={alt} className={`flex items-center justify-center bg-slate-100 text-slate-500 text-xs ${className}`}>Photo unavailable</div>;
   if (!src) return <div role="img" aria-label={`Loading ${alt}`} className={`animate-pulse bg-slate-200 ${className}`} />;
-  return <img src={src} alt={alt} onClick={() => onClick?.(src)} className={className} />;
+  return <img src={src} alt={alt} loading="lazy" decoding="async" onClick={() => onClick?.(getFullMediaUrl(url))} className={className} />;
 };
