@@ -378,13 +378,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       ]);
 
       let fetchedOrders: OrderRecord[] = [];
+      let fetchedOrderTotal = 0;
+      let fetchedInquiryTotal = 0;
       if (ordersResult.status === 'fulfilled' && ordersResult.value.ok) {
         try {
           const payload = await ordersResult.value.json();
           const data = Array.isArray(payload) ? payload : payload.orders || [];
           setHasOlderOrders(Boolean(payload.hasMore));
           setOlderOrdersCursor(payload.nextCursor || null);
-          setTotalOrderCount(Number(payload.totalMatches ?? data.length));
+          fetchedOrderTotal = Number(payload.totalMatches ?? data.length);
+          setTotalOrderCount(fetchedOrderTotal);
           if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
           if (Array.isArray(data)) {
             fetchedOrders = data;
@@ -405,14 +408,15 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             setInquiryPis(data);
             setInquiryPiCursor(payload.nextCursor || null);
             setInquiryPiHasMore(Boolean(payload.hasMore));
-            setInquiryPiTotal(Number(payload.totalMatches ?? data.length));
+            fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
+            setInquiryPiTotal(fetchedInquiryTotal);
           }
         } catch (err) { console.warn('Inquiry PIs response warning in accounting:', err); }
       } else if (inquiriesResult.status === 'rejected') {
         console.warn('Inquiry PIs fetch warning in accounting:', inquiriesResult.reason);
       }
 
-      const totalIncomingCount = fetchedOrders.length + fetchedInq.length;
+      const totalIncomingCount = fetchedOrderTotal + fetchedInquiryTotal;
       if (hasInitializedRef.current && prevIncomingCountRef.current !== null && totalIncomingCount > prevIncomingCountRef.current) {
         playIncomingChime();
         setIncomingBanner('💰 New Billing / PI Request Received!');
