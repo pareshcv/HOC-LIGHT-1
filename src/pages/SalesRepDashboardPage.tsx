@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
@@ -3085,6 +3086,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     : 'Terminal cancelled and rejected orders.'}
                 </div>
               </div>
+
+              <MonthlyOrderReport />
 
               {/* Universal Mobile & Desktop Filter Bar */}
               <UniversalOrderFilterBar
