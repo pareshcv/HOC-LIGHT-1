@@ -21,6 +21,7 @@ export interface PipelineStageTabsProps {
   syncing?: boolean;
   compactDesktop?: boolean;
   mobileFixed?: boolean;
+  headerAction?: React.ReactNode;
 }
 
 export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
@@ -33,7 +34,8 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
   onSyncData,
   syncing = false,
   compactDesktop = false,
-  mobileFixed = false
+  mobileFixed = false,
+  headerAction
 }) => {
   const {
     scrollRef: stageTabsRef,
@@ -54,6 +56,8 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
           </span>
         </div>
 
+        <div className="flex shrink-0 items-center gap-1.5">
+        {headerAction}
         {onSyncData && (
           <button
             type="button"
@@ -66,6 +70,7 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
             <span>{syncing ? 'Syncing...' : 'Sync Live Data'}</span>
           </button>
         )}
+        </div>
       </div>
 
       {/* Horizontal Scrollable Tabs */}
