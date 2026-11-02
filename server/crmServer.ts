@@ -4654,12 +4654,17 @@ identifier, password } = req.body;
       });
     }
     if (req.query.limit !== undefined || req.query.cursor !== undefined) {
+      const statusCounts = (filtered as any[]).reduce((counts: Record<string, number>, entry: any) => {
+        const status = String(entry.status || 'pending').trim().toLowerCase() || 'pending';
+        counts[status] = (counts[status] || 0) + 1;
+        return counts;
+      }, {});
       const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
       const rawCursor = Number(req.query.cursor || 0);
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
       const page = filtered.slice(offset, offset + pageSize);
       const hasMore = offset + pageSize < filtered.length;
-      return res.json({ records: page, totalMatches: filtered.length, hasMore, nextCursor: hasMore ? String(offset + pageSize) : null });
+      return res.json({ records: page, totalMatches: filtered.length, statusCounts, hasMore, nextCursor: hasMore ? String(offset + pageSize) : null });
     }
     return res.json(filtered);
   });
