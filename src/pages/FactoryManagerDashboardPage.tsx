@@ -352,13 +352,22 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetch('/api/orders?window=initial', {
-        headers: getAuthHeaders(),
-        credentials: 'same-origin'
-      });
+      const [res, runningRes] = await Promise.all([
+        fetch('/api/orders?window=initial', {
+          headers: getAuthHeaders(),
+          credentials: 'same-origin'
+        }),
+        fetch('/api/orders?window=initial&factoryBucket=running', {
+          headers: getAuthHeaders(),
+          credentials: 'same-origin'
+        }).catch(() => null)
+      ]);
       if (res.ok) {
         const payload = await res.json();
         const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
+        const runningPayload = runningRes?.ok ? await runningRes.json().catch(() => ({})) : {};
+        const fullRunningOrders: OrderRecord[] = Array.isArray(runningPayload) ? runningPayload : runningPayload.orders || [];
+        const mergedList = [...list, ...fullRunningOrders.filter(order => !list.some(existing => existing.id === order.id))];
         setHasOlderOrders(Boolean(payload.hasMore));
         setOlderOrdersCursor(payload.nextCursor || null);
         setTotalOrderCount(Number(payload.totalMatches ?? list.length));
@@ -373,8 +382,8 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         prevNewOrderCountRef.current = newCount;
         hasInitializedOrdersRef.current = true;
         setOrders(prev => {
-          if (JSON.stringify(prev) === JSON.stringify(list)) return prev;
-          return list;
+          if (JSON.stringify(prev) === JSON.stringify(mergedList)) return prev;
+          return mergedList;
         });
       }
     } catch (e) {
