@@ -6791,12 +6791,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const statusCounts: Record<string, number> = {};
       const factoryOrderCounts = { total: filtered.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
       for (const order of filtered) {
-        const status = String(order?.orderStatus || order?.factoryStage || 'PENDING').toUpperCase();
+        const rawStatus = String(order?.orderStatus || order?.status || order?.factoryStage || 'PENDING');
+        const status = rawStatus.toUpperCase();
         statusCounts[status] = (statusCounts[status] || 0) + 1;
-        const stage = String(order?.factoryStage || '').toUpperCase();
-        if (status === 'CANCELLED' || stage === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') factoryOrderCounts.cancelled++;
-        else if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') factoryOrderCounts.rejected++;
-        else if (status === 'COMPLETED' || stage === 'COMPLETED') factoryOrderCounts.completed++;
+        const lowerStatus = rawStatus.toLowerCase();
+        const fullyRejected = lowerStatus === 'rejected' || order?.rejectionStatus === 'APPROVED' ||
+          (Array.isArray(order?.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
+        if (isOrderCancelled(order) || fullyRejected) {
+          if (isOrderCancelled(order)) factoryOrderCounts.cancelled++;
+          else factoryOrderCounts.rejected++;
+        } else if (order?.factoryStage === 'completed' || lowerStatus === 'completed') factoryOrderCounts.completed++;
         else factoryOrderCounts.running++;
       }
       const factoryBucket = String(req.query.factoryBucket || '').toLowerCase();
