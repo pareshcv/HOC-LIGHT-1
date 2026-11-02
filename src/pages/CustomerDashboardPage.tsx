@@ -287,8 +287,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
     } catch { return null; } finally { setLoadingOlderInquiries(false); }
   };
 
-  useOrderWindowAutoLoad(loadOlderOrders, hasMoreOrders);
-  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries);
+  useOrderWindowAutoLoad(loadOlderOrders, hasMoreOrders, 'Load more orders');
+  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries, 'Load more inquiries');
 
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
