@@ -6825,13 +6825,14 @@ const oldName = order.responsibleMemberName || 'unassigned';
         incrementDashboardCount('factory_completed', completed);
         incrementDashboardCount('factory_production_total', !cancelled && productionLine);
         incrementDashboardCount('factory_skd_total', !cancelled && directSkd);
-        if (productionLine && !cancelled) {
-          const stage = String(order.factoryStage || 'order_confirmed').toLowerCase();
+        if (productionLine && !cancelled && order.factoryStage) {
+          const stage = String(order.factoryStage).toLowerCase();
           incrementDashboardCount(`factory_production_stage:${stage}`, true);
         }
         if (directSkd && !cancelled) {
-          const stage = String(order.factoryStage || 'material_skd').toLowerCase();
-          incrementDashboardCount(`factory_skd_stage:${stage}`, true);
+          const stage = String(order.factoryStage || '').toLowerCase();
+          if (stage) incrementDashboardCount(`factory_skd_stage:${stage}`, true);
+          incrementDashboardCount('factory_skd_store_issue', order.materialStatus === 'PENDING' || order.factoryStage === 'material_skd');
         }
 
         if (productionLine) {
