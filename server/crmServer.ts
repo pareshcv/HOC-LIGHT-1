@@ -9865,7 +9865,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
     };
     const transactionPredicate = (row: any) => {
       const date = String(req.query.date || '');
-      const month = String(req.query.month || '');
       const partyId = String(req.query.partyId || '');
       const movement = String(req.query.movement || '');
       const bareItemId = String(req.query.bareItemId || '');
@@ -9873,7 +9872,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const smdItemId = String(req.query.smdItemId || '');
       const voucherId = String(req.query.voucherId || '');
       if (date && String(row.date || '') !== date) return false;
-      if (month && String(row.date || '').slice(0, 7) !== month) return false;
       if (partyId && String(row.partyId || '') !== partyId) return false;
       if (movement && String(row.type || '') !== movement) return false;
       if (bareItemId && String(row.bareItemId || '') !== bareItemId) return false;
