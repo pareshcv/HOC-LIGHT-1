@@ -325,7 +325,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [loadingAccountingHistory, setLoadingAccountingHistory] = useState(false);
   const [postingPcbMountingJournalId, setPostingPcbMountingJournalId] = useState('');
   const [pcbMountingJournalMessage, setPcbMountingJournalMessage] = useState('');
-  const monthFilteredJvHistory = jvHistoryList;
+  const allJvHistory = jvHistoryList;
   const [jvHistoryLoading, setJvHistoryLoading] = useState(false);
   const [jvModelFilter, setJvModelFilter] = useState('');
   const [selectedJvForVoucher, setSelectedJvForVoucher] = useState<StockJvRecord | null>(null);
@@ -655,21 +655,21 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   };
 
   // Work queues always include every month; pagination controls the number loaded.
-  const monthFilteredOrders = sortOrdersUniversally(orders.slice(), orderSortOption);
-  const monthFilteredInquiryPis = inquiryPis.slice().sort(sortByNewestFirst);
+  const allOrdersForQueues = sortOrdersUniversally(orders.slice(), orderSortOption);
+  const allInquiryPisForQueues = inquiryPis.slice().sort(sortByNewestFirst);
 
   // Dataset calculations (Converted/Won inquiries move to Order PI and are excluded from Inquiry PI Pending)
-  const pendingInquiryPis = monthFilteredInquiryPis.filter(i => 
+  const pendingInquiryPis = allInquiryPisForQueues.filter(i => 
     i.inquiryPiRequired && 
     i.status !== 'converted' &&
     !i.wonOrderId &&
     (i.inquiryPiStatus === 'PENDING' || !i.inquiryPiStatus || i.inquiryPiStatus === 'NONE' || i.inquiryPiStatus === 'REJECTED')
   );
-  const doneInquiryPis = monthFilteredInquiryPis.filter(i =>
+  const doneInquiryPis = allInquiryPisForQueues.filter(i =>
     i.inquiryPiRequired && getInquiryPiHistory(i).length > 0
   );
   
-  const orderPiPendingOrders = monthFilteredOrders.filter(o => {
+  const orderPiPendingOrders = allOrdersForQueues.filter(o => {
     if (isOrderCancelled(o)) return false;
     // Only orders where PI is required
     if (!o.piRequired) return false;
@@ -685,7 +685,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return (o.piStatus as string) === 'PI_PENDING' || (o.piStatus as string) === 'PENDING' || !o.piStatus;
   });
 
-  const stockJvPendingOrders = monthFilteredOrders.filter(o => 
+  const stockJvPendingOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) &&
     o.stockJournalStatus !== 'POSTED' &&
     o.stockJournalStatus !== 'NOT_APPLICABLE' &&
@@ -700,17 +700,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     )
   );
 
-  const finishedStockChangePendingOrders = monthFilteredOrders.filter(o => !isOrderCancelled(o) && o.finishedStockChangeRequest?.status === 'PENDING');
+  const finishedStockChangePendingOrders = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.finishedStockChangeRequest?.status === 'PENDING');
 
-  const billingPendingOrders = monthFilteredOrders.filter(o => !isOrderCancelled(o) && isAccountingBillingPendingOrder(o));
+  const billingPendingOrders = allOrdersForQueues.filter(o => !isOrderCancelled(o) && isAccountingBillingPendingOrder(o));
 
-  const completedBillingOrders = monthFilteredOrders.filter(o => 
+  const completedBillingOrders = allOrdersForQueues.filter(o => 
     o.billingStatus === 'BILLING_COMPLETED' || Boolean(o.invoiceNumber)
   );
 
-  const ordersWithRevisions = monthFilteredOrders.filter(o => !isOrderCancelled(o) && o.piRequired && (Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0)));
+  const ordersWithRevisions = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.piRequired && (Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0)));
 
-  const dispatchOrders = monthFilteredOrders.filter(o => 
+  const dispatchOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
   );
 
@@ -1281,8 +1281,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   { id: 'stock_jv', label: 'Material Issue JV', compactLabel: 'ISSUE', count: accountingOrderCounts.stockJvPending },
                   { id: 'finished_stock_change', label: 'Stock Change JV', compactLabel: 'STK', count: accountingOrderCounts.finishedStockChangePending },
                   { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length },
-                  { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE').length },
-                  { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE').length },
+                  { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: allJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE').length },
+                  { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: allJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE').length },
                   { id: 'pcb_mount_history', label: 'PCB Mount History', compactLabel: 'PCB H', count: postedPcbMountCount }
                 ],
                 billing_stage: [
@@ -1939,14 +1939,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   {pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).map(journal => <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · {journal.status} · {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
                 </section>
               )}
-              {(activeNavTab === 'jv_history' ? monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE') : activeNavTab === 'finished_stock_history' ? monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status))) ? (
+              {(activeNavTab === 'jv_history' ? allJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE') : activeNavTab === 'finished_stock_history' ? allJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status))) ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No stock journal entries posted in ledger yet.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {(activeNavTab === 'pcb_mount_history' ? [] : activeNavTab === 'finished_stock_history' ? monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE'))
+                  {(activeNavTab === 'pcb_mount_history' ? [] : activeNavTab === 'finished_stock_history' ? allJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : allJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE'))
                     .filter(jv => {
                       if (!matchesSearch(jv.jvNumber) && !matchesSearch(jv.masterOrderId) && !matchesSearch(jv.customerShopName)) return false;
                       return true;
