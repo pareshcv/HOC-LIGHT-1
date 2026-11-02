@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, X, ArrowUpDown, Calendar, Clock, Filter, User, Building2 } from 'lucide-react';
+import { Search, X, ArrowUpDown, Clock, Filter, User, Building2 } from 'lucide-react';
 import { UNIVERSAL_SORT_OPTIONS, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
 import { DUE_DAYS_OPTIONS } from '../../utils/urgencyUtils';
 
@@ -20,11 +20,6 @@ export interface UniversalOrderFilterBarProps {
   // Sorting
   sortOption: UniversalOrderSortOption;
   onSortChange: (val: UniversalOrderSortOption) => void;
-
-  // Month
-  selectedMonth?: string;
-  onMonthChange?: (val: string) => void;
-  monthOptions?: Array<{ value: string; label: string }>;
 
   // Due Days
   dueDaysFilter?: string;
@@ -58,9 +53,6 @@ export const UniversalOrderFilterBar: React.FC<UniversalOrderFilterBarProps> = (
   searchPlaceholder = 'Search by Order ID, Party, Phone, Model, City...',
   sortOption,
   onSortChange,
-  selectedMonth,
-  onMonthChange,
-  monthOptions = [],
   dueDaysFilter,
   onDueDaysChange,
   showDueDays = true,
@@ -122,25 +114,6 @@ export const UniversalOrderFilterBar: React.FC<UniversalOrderFilterBarProps> = (
               </select>
             </div>
           )}
-
-          {/* Month Dropdown */}
-          {onMonthChange && (
-            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs min-w-0">
-              <Calendar className="w-3.5 h-3.5 text-slate-500 shrink-0 hidden sm:inline" />
-              <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap hidden md:inline">Month:</span>
-              <select
-                value={selectedMonth || 'ALL'}
-                onChange={(e) => onMonthChange(e.target.value)}
-                className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-hidden cursor-pointer focus:text-amber-600 truncate"
-                title="Filter by creation month"
-              >
-                {monthOptions.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
 
         {/* Universal Sort Selector */}
         <div className="flex items-center gap-2 shrink-0">
