@@ -28,7 +28,7 @@ const orderDate = (order: MonthlyOrder) => {
   return Number.isNaN(date.getTime()) ? String(raw) : date.toLocaleDateString('en-IN');
 };
 
-export const MonthlyOrderReport: React.FC = () => {
+export const MonthlyOrderReport: React.FC<{ salesRepId?: string }> = ({ salesRepId }) => {
   const [months, setMonths] = useState<MonthCount[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<MonthCount | null>(null);
   const [records, setRecords] = useState<MonthlyOrder[]>([]);
@@ -39,12 +39,14 @@ export const MonthlyOrderReport: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/orders?window=monthly-summary', { cache: 'no-store' })
+    const params = new URLSearchParams({ window: 'monthly-summary' });
+    if (salesRepId) params.set('salesRepId', salesRepId);
+    fetch(`/api/orders?${params.toString()}`, { cache: 'no-store' })
       .then(response => response.ok ? response.json() : null)
       .then(payload => { if (active && Array.isArray(payload?.months)) setMonths(payload.months); })
       .catch(() => { if (active) setMonths([]); });
     return () => { active = false; };
-  }, []);
+  }, [salesRepId]);
 
   const loadMonth = useCallback(async (month: MonthCount, append = false) => {
     if (loading) return;
@@ -52,6 +54,7 @@ export const MonthlyOrderReport: React.FC = () => {
     setError('');
     try {
       const params = new URLSearchParams({ window: 'monthly-report', month: month.month, limit: '50' });
+      if (salesRepId) params.set('salesRepId', salesRepId);
       if (append && cursor) params.set('cursor', cursor);
       const response = await fetch(`/api/orders?${params.toString()}`, { cache: 'no-store' });
       const payload = await response.json().catch(() => ({}));
@@ -66,7 +69,7 @@ export const MonthlyOrderReport: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [cursor, loading]);
+  }, [cursor, loading, salesRepId]);
 
   const close = () => {
     setSelectedMonth(null);
