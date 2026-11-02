@@ -23,6 +23,7 @@ import { FileSessionRepository, MySQLSessionRepository, SessionStoreUnavailable 
 import { classifySessionResponse } from '../src/security/secureFetchInterceptor';
 import { getNotificationCategory } from '../src/utils/notificationNavigation';
 import { getAvailableMountingPcbFinishVariants, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../src/utils/mountingPcbUtils';
+import { DEFAULT_THEME_CONFIG, hasThemeAaContrast, isValidThemeConfig, normalizeThemeConfig, THEME_PRESETS } from '../src/theme/themeConfig';
 
 type Test = { name: string; run: () => void | Promise<void> };
 const tests: Test[] = [
@@ -1701,6 +1702,19 @@ tests.push({
   run: async () => {
     const store = new MySQLSessionRepository(async () => null as any);
     await assert.rejects(() => store.initialize([]), SessionStoreUnavailable);
+  }
+});
+
+tests.push({
+  name: 'global theme presets are versioned, readable, and safely fall back',
+  run: () => {
+    assert.equal(THEME_PRESETS.length, 10);
+    assert(THEME_PRESETS.every(isValidThemeConfig), 'all shipped presets must pass validation');
+    assert(THEME_PRESETS.every(hasThemeAaContrast), 'all shipped presets must meet WCAG AA contrast');
+    assert.equal(DEFAULT_THEME_CONFIG.presetId, 'hoc-light');
+    assert.equal(normalizeThemeConfig({ version: 999 }).presetId, 'hoc-light');
+    const lowContrast = { ...DEFAULT_THEME_CONFIG, colors: { ...DEFAULT_THEME_CONFIG.colors, body: '#ffffff' } };
+    assert.equal(isValidThemeConfig(lowContrast), false, 'invalid contrast is rejected before persistence');
   }
 });
 

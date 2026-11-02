@@ -1,6 +1,8 @@
 import { WebsiteSettings } from '../types';
+import { DEFAULT_THEME_CONFIG } from '../theme/themeConfig';
 
 export const initialSettings: WebsiteSettings = {
+  themeConfig: DEFAULT_THEME_CONFIG,
   companyName: 'HOC Light • Lacto Enterprise',
   tagline: 'A Better Way of Lighting | Complete Lighting & SKD Housing Solution',
   subTagline: 'From Raw Material SKD to Ready-to-Install Luminaires',
