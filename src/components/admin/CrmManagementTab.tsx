@@ -156,7 +156,6 @@ export const CrmManagementTab: React.FC = () => {
   const [salesReps, setSalesReps] = useState<SalesRepresentative[]>(initialCrmData.salesReps || []);
   const [customers, setCustomers] = useState<Customer[]>(initialCrmData.customers || []);
   const [inquiries, setInquiries] = useState<EnquiryRecord[]>(initialCrmData.inquiries || []);
-  const [selectedRepInquiryCounts, setSelectedRepInquiryCounts] = useState<Record<string, number>>({});
   const [orders, setOrders] = useState<OrderRecord[]>(initialCrmData.orders || []);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
@@ -3338,27 +3337,27 @@ export const CrmManagementTab: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Total Inquiries</span>
-                    <span className="text-2xl font-black text-slate-900 mt-0.5 block">{repInqs.length}</span>
-                    <span className="text-[10px] text-amber-700 font-bold mt-0.5 block">{newInqs.length} New / Uncontacted</span>
+                    <span className="text-2xl font-black text-slate-900 mt-0.5 block">{repInquiryTotal}</span>
+                    <span className="text-[10px] text-amber-700 font-bold mt-0.5 block">{stageCount('pending', newInqs.length)} New / Uncontacted</span>
                   </div>
 
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Active Pipeline</span>
                     <span className="text-2xl font-black text-indigo-700 mt-0.5 block">
-                      {contactedInqs.length + pricingInqs.length + totalFollowups}
+                      {stageCount('contacted', contactedInqs.length) + stageCount('pricing_shared', pricingInqs.length) + totalFollowups}
                     </span>
                     <span className="text-[10px] text-indigo-600 font-bold mt-0.5 block">Stages 2 through 6</span>
                   </div>
 
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Won Deals</span>
-                    <span className="text-2xl font-black text-emerald-600 mt-0.5 block">{convertedInqs.length}</span>
+                    <span className="text-2xl font-black text-emerald-600 mt-0.5 block">{convertedCount}</span>
                     <span className="text-[10px] text-emerald-700 font-bold mt-0.5 block">{conversionRate}% Win Rate</span>
                   </div>
 
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Lost / Rejected</span>
-                    <span className="text-2xl font-black text-red-600 mt-0.5 block">{rejectedInqs.length}</span>
+                    <span className="text-2xl font-black text-red-600 mt-0.5 block">{rejectedCount}</span>
                     <span className="text-[10px] text-red-700 font-bold mt-0.5 block">Closed Lost</span>
                   </div>
                 </div>
