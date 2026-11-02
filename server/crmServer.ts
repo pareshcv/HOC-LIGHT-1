@@ -6756,6 +6756,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       return res.json({ months });
     }
     if (orderWindowMode === 'monthly-report') {
+      const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
       const month = String(req.query.month || '').trim();
       if (!/^\\d{4}-\\d{2}$/.test(month)) return res.status(400).json({ error: 'A valid YYYY-MM month is required.' });
       const matchingOrders = (filtered as any[])
