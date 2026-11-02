@@ -747,7 +747,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   }, [orders, orderPiPendingOrders, stockJvPendingOrders, billingPendingOrders, completedBillingOrders, dispatchOrders]);
 
   // Four top-level accounting stages, with detailed work areas in their subtabs.
-  const proformaPendingCount = pendingInquiryPis.length + accountingOrderCounts.orderPiPending;
+  const proformaPendingCount = (selectedMonth === 'ALL' ? inquiryPiTotal : pendingInquiryPis.length) + accountingOrderCounts.orderPiPending;
   const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length;
   const postedPcbMountCount = pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).length;
 
@@ -1285,7 +1285,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             {(() => {
               const tabsByStage: Record<string, Array<{ id: string; label: string; compactLabel?: string; count?: number }>> = {
                 proforma_invoice: [
-                  { id: 'inquiry_pi', label: 'Inquiry PI Pending', compactLabel: 'INQ PI', count: pendingInquiryPis.length },
+                  { id: 'inquiry_pi', label: 'Inquiry PI Pending', compactLabel: 'INQ PI', count: selectedMonth === 'ALL' ? inquiryPiTotal : pendingInquiryPis.length },
                   { id: 'order_pi', label: 'Order PI Pending', compactLabel: 'ORD PI', count: accountingOrderCounts.orderPiPending },
                   { id: 'inquiry_pi_revisions', label: 'Inquiry PI Revision', compactLabel: 'INQ REV', count: doneInquiryPis.length },
                   { id: 'pi_revisions', label: 'Order PI Revision', compactLabel: 'ORD REV', count: accountingOrderCounts.piRevisions }
