@@ -441,7 +441,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   };
 
   // Work queues are ordered across all months; only pagination limits loaded records.
-  const monthFilteredOrders = sortOrdersUniversally(
+  const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
       orders.slice(),
       dueDaysFilter
@@ -450,12 +450,12 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   );
 
   // Direct SKD Orders
-  const directSkdOrders = monthFilteredOrders.filter(o => 
+  const directSkdOrders = allOrdersForQueues.filter(o => 
     o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD'
   );
 
   // All store requests relevant to warehouse (excluding 0-make bypassed orders)
-  const allStoreOrders = monthFilteredOrders.filter(o => {
+  const allStoreOrders = allOrdersForQueues.filter(o => {
     if (o.factoryDivision === 'PRODUCTION_LINE' && o.toManufactureQty === 0 && (o.readyStockQty || 0) > 0) {
       return false;
     }
