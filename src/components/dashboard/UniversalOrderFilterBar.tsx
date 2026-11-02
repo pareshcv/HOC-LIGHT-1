@@ -114,6 +114,7 @@ export const UniversalOrderFilterBar: React.FC<UniversalOrderFilterBarProps> = (
               </select>
             </div>
           )}
+        </div>
 
         {/* Universal Sort Selector */}
         <div className="flex items-center gap-2 shrink-0">
