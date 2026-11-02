@@ -1234,18 +1234,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         <MountingPcbTab />
       ) : (
       <div className="space-y-3 sm:space-y-6">
-        <MonthlyOrderReport />
-        {/* 1. Colorful Metric Distribution Cards */}
-        <div>
-          <PipelineDistributionCards
-            cards={distributionCards}
-            activeCardId={accountingStageForTab(activeNavTab)}
-            compactDesktop
-            mobileFixed
-            onSelectCard={(id) => selectAccountingStage(id)}
-          />
-        </div>
-
         {/* 2. Main Action Card with Horizontal Pipeline Tabs */}
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Pipeline Stage Bar */}
@@ -1257,17 +1245,30 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   Total: <strong className="font-mono text-slate-900">{orders.length}</strong> Orders
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={handleSyncData}
-                disabled={syncing}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
-                title={syncing ? 'Syncing Live Data' : 'Sync Live Data'}
-                aria-label={syncing ? 'Syncing Live Data' : 'Sync Live Data'}
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <MonthlyOrderReport compact />
+                <button
+                  type="button"
+                  onClick={handleSyncData}
+                  disabled={syncing}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  title={syncing ? 'Syncing Live Data' : 'Sync Live Data'}
+                  aria-label={syncing ? 'Syncing Live Data' : 'Sync Live Data'}
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
             </div>
+
+            <PipelineDistributionCards
+              title=""
+              cards={distributionCards}
+              activeCardId={accountingStageForTab(activeNavTab)}
+              compactDesktop
+              mobileFixed
+              embedded
+              onSelectCard={(id) => selectAccountingStage(id)}
+            />
 
             {(() => {
               const tabsByStage: Record<string, Array<{ id: string; label: string; compactLabel?: string; count?: number }>> = {
