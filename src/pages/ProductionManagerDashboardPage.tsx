@@ -431,6 +431,19 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     isOrderCancelled(o) || o.factoryStage === 'completed' || o.orderStatus === 'completed'
   );
 
+  // Pipeline Stage Tabs (First is 1. New / Stock Check, All Orders is LAST)
+  const stageTabs: PipelineStageTabItem[] = [
+    { id: 'stock_check', label: '1. New / Stock Check', count: dashboardStageCounts.production_stock_check ?? stockCheckQueue.length },
+    { id: 'material_requested', label: '2. Material Requested', count: dashboardStageCounts.production_material_requested ?? materialReqQueue.length },
+    { id: 'material_issued', label: '3. Material Issued', count: dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length },
+    { id: 'in_production', label: '4. In Production', count: dashboardStageCounts.production_in_production ?? inProductionQueue.length },
+    { id: 'qc_inspection', label: '5. QC Check', count: dashboardStageCounts.production_qc_inspection ?? qcQueue.length },
+    { id: 'packing', label: '6. Packing', count: dashboardStageCounts.production_packing ?? packingQueue.length },
+    { id: 'dispatch', label: '7. Delivery / Dispatch', count: dashboardStageCounts.production_dispatch ?? dispatchQueue.length },
+    { id: 'completed', label: '8. Completed / Cancelled', count: dashboardStageCounts.production_completed ?? completedQueue.length },
+    { id: 'all', label: 'All Orders', count: dashboardStageCounts.production_total ?? productionOrders.length }
+  ];
+
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'new_orders', label: '1. New / Stock Check', icon: Clock, badge: (dashboardStageCounts.production_stock_check ?? stockCheckQueue.length) || undefined },
