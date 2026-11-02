@@ -2,12 +2,7 @@ import { OrderCardItemMatrix } from '../../components/dashboard/OrderCardItemMat
 import React, { useEffect, useState } from 'react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { EnquiryRecord } from '../../types';
-import { 
-  usePipelineMonthFilter, 
-  isItemInSelectedMonth, 
-  sortByOldestFirst,
-  sortByNewestFirst
-} from '../../utils/pipelineDateUtils';
+import { sortByOldestFirst, sortByNewestFirst } from '../../utils/pipelineDateUtils';
 import { sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS, UniversalOrderSortOption } from '../../utils/orderSortingUtils';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
 import { 
@@ -28,7 +23,6 @@ import {
 
 export const AdminEnquiriesPage: React.FC = () => {
   const { enquiries, deleteEnquiry, updateEnquiryStatus, settings } = useCatalogue();
-  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [sortOption, setSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
@@ -42,7 +36,7 @@ export const AdminEnquiriesPage: React.FC = () => {
   useNotificationTargetListener(['admin'], target => {
     if (!target.enquiryId) return;
     setFilterStatus('all');
-    setSelectedMonth('ALL');
+
     setSearch(String(target.enquiryId));
     highlightNotificationTarget(target);
   });
@@ -51,7 +45,7 @@ export const AdminEnquiriesPage: React.FC = () => {
     if (loadingPage) return null;
     setLoadingPage(true);
     try {
-      const params = new URLSearchParams({ limit: '50', status: filterStatus, month: selectedMonth });
+      const params = new URLSearchParams({ limit: '50', status: filterStatus });
       if (search.trim()) params.set('q', search.trim());
       if (append && pageCursor) params.set('cursor', pageCursor);
       const response = await fetch(`/api/crm/enquiries?${params.toString()}`, { cache: 'no-store' });
@@ -72,7 +66,7 @@ export const AdminEnquiriesPage: React.FC = () => {
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadEnquiryPage(false); }, search.trim() ? 300 : 0);
     return () => window.clearTimeout(timer);
-  }, [filterStatus, search, selectedMonth]);
+  }, [filterStatus, search]);
 
   const handleDeleteEnquiry = async (id: string) => {
     await deleteEnquiry(id);
@@ -86,7 +80,6 @@ export const AdminEnquiriesPage: React.FC = () => {
 
   const filteredEnquiries = sortOrdersUniversally(
     pageEnquiries.filter((e) => {
-      if (!isItemInSelectedMonth(e, selectedMonth)) return false;
       if (filterStatus !== 'all' && e.status !== filterStatus) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
@@ -178,20 +171,6 @@ export const AdminEnquiriesPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Month Filter Selector */}
-          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
-            <span className="text-[11px] font-bold text-slate-500 whitespace-nowrap">Month:</span>
-            <select
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="bg-transparent text-slate-800 text-xs font-semibold outline-hidden cursor-pointer focus:text-amber-600"
-            >
-              {monthOptions.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </div>
-
           {/* Universal Sort Selector */}
           <div className="flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs">
             <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
