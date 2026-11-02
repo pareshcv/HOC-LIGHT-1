@@ -381,7 +381,7 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
       <span>{filteredVouchers.length} voucher(s) loaded of {historyTotal} matching</span>
-      {(dateFilter || monthFilter || pcbFilter || assemblyFilter || fixedMovement || partyScopeId) && <button type="button" onClick={() => { setDateFilter(''); setMonthFilter(''); setPcbFilter(''); setAssemblyFilter(''); setPartyScopeId(parties.length === 1 ? parties[0].id : ''); setFixedMovement(null); setSelectedVoucherId(''); }} className="font-bold text-indigo-700 underline">Clear filters</button>}
+      {(dateFilter || monthFilter || pcbFilter || assemblyFilter || fixedMovement || partyScopeId) && <button type="button" onClick={() => { setSearchText(''); setDateFilter(''); setMonthFilter(''); setPcbFilter(''); setAssemblyFilter(''); setPartyScopeId(parties.length === 1 ? parties[0].id : ''); setFixedMovement(null); setSelectedVoucherId(''); }} className="font-bold text-indigo-700 underline">Clear filters</button>}
     </div>
     {!filteredVouchers.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No voucher entries match these filters.</p> : <div className="max-h-[56vh] overflow-auto rounded-lg border border-slate-200">
       <table className="w-full min-w-[650px] text-left text-sm">
