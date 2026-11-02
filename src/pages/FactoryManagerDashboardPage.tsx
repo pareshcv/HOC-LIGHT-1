@@ -97,6 +97,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
+  const [dashboardStageCounts, setDashboardStageCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
@@ -362,6 +363,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         setOlderOrdersCursor(payload.nextCursor || null);
         setTotalOrderCount(Number(payload.totalMatches ?? list.length));
         if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+        if (payload.dashboardStageCounts) setDashboardStageCounts(payload.dashboardStageCounts);
         const newCount = list.filter(o => !o.factoryDivision || o.factoryStage === 'new_order').length;
         if (hasInitializedOrdersRef.current && prevNewOrderCountRef.current !== null && newCount > prevNewOrderCountRef.current) {
           playIncomingChime();
