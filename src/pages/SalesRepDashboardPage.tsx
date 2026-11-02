@@ -966,10 +966,11 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         return null;
       };
 
-      const [custRes, inqRes, ordRes] = await Promise.all([
+      const [custRes, inqRes, ordRes, runningOrdersRes] = await Promise.all([
         fetch(`/api/customers?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
         fetch(`/api/crm/enquiries?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
-        fetch(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=50`).catch(() => null)
+        fetch(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=50`).catch(() => null),
+        fetch(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&factoryBucket=running`).catch(() => null)
       ]);
 
       if (custRes) {
@@ -1003,6 +1004,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       if (ordRes) {
         const orderPayload = await safeJson(ordRes);
         const ordData: OrderRecord[] = Array.isArray(orderPayload) ? orderPayload : orderPayload?.orders || [];
+        const runningPayload = await safeJson(runningOrdersRes);
+        const runningData: OrderRecord[] = Array.isArray(runningPayload) ? runningPayload : runningPayload?.orders || [];
+        const mergedOrders = [...ordData, ...runningData.filter(order => !ordData.some(existing => existing.id === order.id))];
         setHasOlderOrders(Boolean(orderPayload?.hasMore));
         setOlderOrdersCursor(orderPayload?.nextCursor || null);
         setTotalOrderCount(Number(orderPayload?.totalMatches ?? ordData.length));
@@ -1021,7 +1025,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             });
           }
           prevOrderCountRef.current = ordData.length;
-          setOrders(ordData);
+          setOrders(mergedOrders);
         }
       }
 
