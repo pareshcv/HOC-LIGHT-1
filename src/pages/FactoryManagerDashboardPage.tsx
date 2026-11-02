@@ -1,5 +1,4 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
-import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -52,7 +51,6 @@ import { MountingPcbTab } from '../components/dashboard/MountingPcbTab';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
-import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
 import { ShopCardTitle } from '../components/dashboard/ShopCardTitle';
@@ -498,14 +496,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     { id: 'all', label: 'All SKD', count: dashboardStageCounts.factory_skd_total ?? skdLineOrders.length }
   ];
 
-  // Pipeline distribution cards matching Screenshot 2
-  const distributionCards: DistributionCardItem[] = [
-    { id: 'new', label: '1. New Orders', count: dashboardStageCounts.factory_new ?? newOrders.length, colorClass: 'text-amber-600' },
-    { id: 'running', label: '2. Running Orders', count: dashboardStageCounts.factory_running ?? runningOrders.length, colorClass: 'text-blue-600' },
-    { id: 'completed', label: '3. Completed / Cancelled', count: dashboardStageCounts.factory_completed ?? completedOrders.length, colorClass: 'text-emerald-600' },
-    { id: 'total', label: '4. Total Orders', count: totalOrderCount, colorClass: 'text-slate-800' }
-  ];
-
   const navItems: NavItem[] = [
     { id: 'new_orders', label: '1. New Incoming Orders', icon: Clock, badge: (dashboardStageCounts.factory_new ?? newOrders.length) > 0 ? (dashboardStageCounts.factory_new ?? newOrders.length) : undefined },
     { id: 'running_orders', label: '2. Running Orders', icon: RefreshCw, badge: (dashboardStageCounts.factory_running ?? runningOrders.length) > 0 ? (dashboardStageCounts.factory_running ?? runningOrders.length) : undefined },
@@ -616,7 +606,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           <button onClick={() => setIncomingBanner(null)} className="text-white bg-amber-600 px-2 py-1 rounded-lg text-sm">Dismiss</button>
         </div>
       )}
-      {!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) && <MonthlyOrderReport />}
       {activeNavTab === 'mounting_pcb' ? (
         <MountingPcbTab hideJobWorkPaymentTracking />
       ) : activeNavTab === 'order_search' ? (
@@ -651,6 +640,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           onSelectStage={(s) => setActiveNavTab(s)}
           onSyncData={handleSyncData}
           syncing={syncing}
+          headerAction={<MonthlyOrderReport compact />}
         />
 
         {/* Floor Filter Pills for Running Orders */}
