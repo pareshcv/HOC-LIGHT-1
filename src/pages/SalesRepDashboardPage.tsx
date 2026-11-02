@@ -1600,7 +1600,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const pricingSharedInquiries = inquiryStageCounts.pricing_shared ?? monthInquiries.filter(i => i.status === 'pricing_shared').length;
   const followupInquiries = (inquiryStageCounts.followup_1 ?? 0) + (inquiryStageCounts.followup_2 ?? 0) + (inquiryStageCounts.followup_3 ?? 0) || monthInquiries.filter(i => ['followup_1', 'followup_2', 'followup_3'].includes(i.status)).length;
   const rejectedInquiries = inquiryStageCounts.rejected ?? monthInquiries.filter(i => i.status === 'rejected').length;
-  const pendingInquiries = inquiryStageCounts.pending ?? monthInquiries.filter(i => i.status === 'pending' || !i.status).length;
+  const pendingInquiries = allTimeInquiryStageCounts.pending ?? inquiries.filter(i => i.status === 'pending' || !i.status).length;
   const conversionRate = totalInquiries > 0 ? Math.round((convertedInquiries / totalInquiries) * 100) : 0;
   const monthlyTarget = salesRepUser.monthlyTarget ?? 30;
   const targetAchieved = (inquiryStageCounts.converted ?? 0) + (monthlyOrderSummary?.completedCount ?? 0);
