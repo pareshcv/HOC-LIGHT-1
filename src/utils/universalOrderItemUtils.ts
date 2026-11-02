@@ -394,7 +394,7 @@ export function isOrderCancelled(order?: any): boolean {
     order.isCancelled === true || order.cancelled === true || order.canceled === true;
 }
 
-/** Shared alternating neutral backgrounds for order and inquiry cards with thick noticeable black/dark borders. */
+/** Shared white surface class for order and inquiry cards across dashboard stages. */
 export function getAlternatingOrderCardClass(_index: number, cancelled = false): string {
   const statusClass = cancelled ? 'cancelled-order-row ' : '';
   return `${statusClass}bg-white shadow-sm dashboard-card-outline`;
