@@ -91,7 +91,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   };
 
   return (
-    <div className="h-dvh min-h-0 overflow-hidden bg-slate-100 flex flex-col md:flex-row text-slate-900 w-full max-w-full overflow-x-hidden" id="admin-layout">
+    <div className="h-dvh min-h-0 overflow-hidden bg-slate-100 flex flex-col md:flex-row text-slate-900 w-full max-w-full overflow-x-hidden" id="admin-layout" data-theme-scope="admin">
       <NotificationCenter />
       {/* Mobile Top Header */}
       <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-30">
@@ -230,7 +230,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       </aside>
 
       {/* Main Admin Content Container */}
-      <main className="flex-1 min-h-0 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-0 overscroll-contain">
+      <main data-theme-surface-level="1" className="flex-1 min-h-0 min-w-0 w-full max-w-full overflow-y-auto overflow-x-hidden p-0 overscroll-contain">
         <AdminQuickControls activeTab={activeTab} setActiveTab={setActiveTab} />
         <div className={activeTab === 'dashboard' ? 'px-1.5 py-1 sm:p-4' : 'px-1.5 py-1 sm:p-8'}>{children}</div>
       </main>

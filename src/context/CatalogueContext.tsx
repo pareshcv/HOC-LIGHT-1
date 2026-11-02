@@ -239,7 +239,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
           safeLocalStorage.setItem('hoc_settings', JSON.stringify(normalizedSettings));
         })
         .catch(err => console.warn('Website settings unavailable; safe theme fallback will be used:', err))
-        .finally(() => setSettingsLoaded(true));
+        .finally(() => { setSettingsLoaded(true); setSettingsRemoteLoaded(true); });
       void settingsPromise;
 
       const [prodRes, catRes, enqRes] = await Promise.allSettled([
@@ -263,6 +263,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
     } catch (err) {
       console.warn('API sync fallback to local store:', err);
       setSettingsLoaded(true);
+      setSettingsRemoteLoaded(true);
     }
   }, []);
 

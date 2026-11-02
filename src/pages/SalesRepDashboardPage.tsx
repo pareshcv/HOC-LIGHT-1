@@ -1639,7 +1639,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   ];
 
   return (
-    <div className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col text-slate-900" id="rep-layout">
+    <div className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col text-slate-900" id="rep-layout" data-theme-scope="salesRep">
       {onBackToAdmin && (
         <div className="bg-slate-900 border-b border-amber-500/40 px-4 py-2.5 sm:px-6 flex items-center justify-between text-white sticky top-0 z-50 shadow-md">
           <div className="flex items-center gap-2 sm:gap-3">
@@ -1857,7 +1857,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       </aside>
 
       {/* Main Content Area */}
-      <main id="sales-rep-dashboard-main" className="flex-1 min-w-0 min-h-0 px-1.5 py-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
+      <main id="sales-rep-dashboard-main" data-theme-surface-level="1" className="flex-1 min-w-0 min-h-0 px-1.5 py-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
         {/* Top Header Bar */}
         <div className="mb-4 flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs">
           <h2 className="text-lg sm:text-xl font-black text-slate-900 md:pl-[5.5rem]">

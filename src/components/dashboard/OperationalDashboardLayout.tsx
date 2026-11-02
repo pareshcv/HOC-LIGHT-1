@@ -146,14 +146,14 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
   // If embedded in Admin Panel: render clean content without duplicate top bar
   if (embeddedInAdmin) {
     return (
-      <div id="operational-dashboard-layout" className="w-full font-sans">
+      <div id="operational-dashboard-layout" data-theme-scope={departmentCode === "HOC-ACC-101" ? "accounting" : departmentCode === "HOC-FM-101" ? "factory" : departmentCode === "HOC-PM-101" ? "production" : departmentCode === "HOC-SK-101" ? "storeKeeper" : "accounting"} className="w-full font-sans">
         {dashboardContent}
       </div>
     );
   }
 
   return (
-    <div id="operational-dashboard-layout" className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col md:flex-row font-sans">
+    <div id="operational-dashboard-layout" data-theme-scope={departmentCode === "HOC-ACC-101" ? "accounting" : departmentCode === "HOC-FM-101" ? "factory" : departmentCode === "HOC-PM-101" ? "production" : departmentCode === "HOC-SK-101" ? "storeKeeper" : "accounting"} className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col md:flex-row font-sans">
       {/* Mobile Top Header */}
       <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-30">
         <div className="flex items-center gap-2">
@@ -322,7 +322,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       </aside>
 
       {/* Main Content Area: Optimized to px-1.5 on mobile leaving 1-2mm gutters */}
-      <main className="flex-1 min-w-0 px-1.5 py-2.5 sm:p-6 space-y-3 sm:space-y-5 max-w-7xl mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
+      <main data-theme-surface-level="1" className="flex-1 min-w-0 px-1.5 py-2.5 sm:p-6 space-y-3 sm:space-y-5 max-w-7xl mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
         {dashboardContent}
       </main>
       {!embeddedInAdmin && <NotificationCenter />}

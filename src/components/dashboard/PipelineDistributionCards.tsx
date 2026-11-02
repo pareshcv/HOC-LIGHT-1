@@ -87,7 +87,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
   };
 
   return (
-    <div className="bg-white p-2.5 sm:p-4 lg:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs dashboard-card-outline space-y-2.5 sm:space-y-3">
+    <div data-theme-surface-level="2" className="bg-white p-2.5 sm:p-4 lg:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs dashboard-card-outline space-y-2.5 sm:space-y-3">
       {/* Header with Title and Scroll Controls */}
       <div className="flex items-center justify-between px-1 gap-2">
         <div className="flex items-center gap-2">
@@ -170,7 +170,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
                 key={card.id}
                 onClick={() => onSelectCard(card.id)}
                 title={card.label}
-                className={`bg-white p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${mobileFixed ? 'min-w-0 max-w-none shrink p-1.5 sm:min-w-[160px] sm:max-w-[220px] sm:shrink-0' : 'min-w-[140px] sm:min-w-[160px] max-w-[220px] shrink-0'} ${compactDesktop ? 'xl:min-w-0 xl:max-w-none xl:flex-1 xl:p-2' : ''} ${
+                data-theme-surface-level="3" className={`bg-white p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${mobileFixed ? 'min-w-0 max-w-none shrink p-1.5 sm:min-w-[160px] sm:max-w-[220px] sm:shrink-0' : 'min-w-[140px] sm:min-w-[160px] max-w-[220px] shrink-0'} ${compactDesktop ? 'xl:min-w-0 xl:max-w-none xl:flex-1 xl:p-2' : ''} ${
                   isActive
                     ? 'border-amber-500 ring-2 ring-amber-200/70 shadow-sm bg-amber-50/20'
                     : 'border-slate-200/90 shadow-2xs hover:border-amber-400 hover:shadow-xs dashboard-card-outline'

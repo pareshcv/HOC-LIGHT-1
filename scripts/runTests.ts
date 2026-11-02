@@ -1708,13 +1708,16 @@ tests.push({
 tests.push({
   name: 'global theme presets are versioned, readable, and safely fall back',
   run: () => {
-    assert.equal(THEME_PRESETS.length, 10);
+    assert.equal(THEME_PRESETS.length, 20);
+    assert.deepEqual(THEME_PRESETS.map(theme => theme.name), ['HOC Graphite Classic', 'Pearl Grey', 'Cool Silver', 'Steel Graphite', 'Black Titanium', 'HOC Amber & Charcoal', 'Executive Navy & Brass', 'Lacto Copper & Graphite', 'Corporate Blue', 'Slate Blue', 'Midnight Navy', 'Emerald Executive', 'Forest Green', 'Teal Industrial', 'Sandstone & Brass', 'Ivory & Champagne', 'Cobalt Executive', 'Burgundy Executive', 'Steel Blue & Copper', 'Black & Gold Executive']);
     assert(THEME_PRESETS.every(isValidThemeConfig), 'all shipped presets must pass validation');
     assert(THEME_PRESETS.every(hasThemeAaContrast), 'all shipped presets must meet WCAG AA contrast');
-    assert.equal(DEFAULT_THEME_CONFIG.presetId, 'hoc-light');
+    assert.equal(DEFAULT_THEME_CONFIG.presetId, 'hoc-graphite-classic');
     assert.equal(normalizeThemeConfig({ version: 999 }).presetId, 'hoc-light');
-    const lowContrast = { ...DEFAULT_THEME_CONFIG, colors: { ...DEFAULT_THEME_CONFIG.colors, body: '#ffffff' } };
-    assert.equal(isValidThemeConfig(lowContrast), false, 'invalid contrast is rejected before persistence');
+    const invalidTheme = { ...DEFAULT_THEME_CONFIG, canvas: { ...DEFAULT_THEME_CONFIG.canvas, color: 'not-a-color' } };
+    assert.equal(isValidThemeConfig(invalidTheme), false, 'invalid colors are rejected before persistence');
+    const migratedV2 = normalizeThemeConfig({ version: 2, presetId: 'legacy', name: 'Legacy', canvas: { mode: 'solid', color: '#ffffff', gradientTo: '#eeeeee', angle: 145, ambience: 'none' }, surfaces: DEFAULT_THEME_CONFIG.surfaces, colors: DEFAULT_THEME_CONFIG.colors });
+    assert.equal(migratedV2.version, 3, 'legacy settings migrate to the current typed schema');
   }
 });
 

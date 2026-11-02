@@ -63,7 +63,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
       {/* 2. Dual Brand Overview Section (HOC light & Lacto Enterprise) */}
       {Boolean(settings.homeShowDualBrand) && (
         <section className="max-w-7xl mx-auto px-1.5 sm:px-4 -mt-6 sm:-mt-8 relative z-20" id="dual-brand-division-section">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl">
+          <div data-theme-surface-level="2" className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl">
             <div className="text-center max-w-2xl mx-auto mb-8">
               <span className="text-amber-600 font-extrabold text-xs tracking-wider uppercase inline-flex items-center gap-1.5 mb-2">
                 <Factory className="w-3.5 h-3.5" />
@@ -80,7 +80,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
             <div className={`grid grid-cols-1 ${settings.homeShowHocCard !== false && settings.homeShowLactoCard !== false ? 'md:grid-cols-2' : 'grid-cols-1'} gap-6`}>
               {/* Division 1: HOC Light (Finished Lights) */}
               {settings.homeShowHocCard !== false && (
-                <div className="rounded-2xl p-6 bg-gradient-to-br from-blue-50/70 via-slate-50 to-white border border-blue-200/70 hover:border-blue-400/80 transition-all shadow-xs flex flex-col justify-between">
+                <div data-theme-surface-level="3" className="rounded-2xl p-6 bg-gradient-to-br from-blue-50/70 via-slate-50 to-white border border-blue-200/70 hover:border-blue-400/80 transition-all shadow-xs flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between gap-4 mb-4">
                       <div className="bg-white px-3 py-2 rounded-xl shadow-xs border border-slate-100 min-h-[48px] flex items-center">
@@ -123,7 +123,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
 
               {/* Division 2: Lacto Enterprise (SKD / Raw Materials) */}
               {settings.homeShowLactoCard !== false && (
-                <div className="rounded-2xl p-6 bg-gradient-to-br from-amber-50/70 via-slate-50 to-white border border-amber-200/70 hover:border-amber-400/80 transition-all shadow-xs flex flex-col justify-between">
+                <div data-theme-surface-level="3" className="rounded-2xl p-6 bg-gradient-to-br from-amber-50/70 via-slate-50 to-white border border-amber-200/70 hover:border-amber-400/80 transition-all shadow-xs flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between gap-4 mb-4">
                       <div className="bg-white px-3 py-2 rounded-xl shadow-xs border border-slate-100 min-h-[48px] flex items-center">
@@ -200,7 +200,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentView, onOpenProduc
                 <div
                   key={cat.id}
                   onClick={() => handleCategorySelect(cat.id)}
-                  className="group bg-white rounded-2xl p-4 border border-slate-200 hover:border-amber-500/60 shadow-2xs hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
+                  data-theme-surface-level="3" className="group bg-white rounded-2xl p-4 border border-slate-200 hover:border-amber-500/60 shadow-2xs hover:shadow-lg transition-all duration-200 cursor-pointer flex flex-col justify-between"
                   id={`cat-card-${cat.id}`}
                 >
                   <div>
