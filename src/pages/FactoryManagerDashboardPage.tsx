@@ -415,7 +415,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     }
   };
 
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
 
   useEffect(() => {
     fetchOrders();
