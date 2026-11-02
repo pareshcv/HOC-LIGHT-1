@@ -477,7 +477,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'packing', label: '3. Packing (SKD)', count: allStoreOrders.filter(isStorePacking).length },
     { id: 'dispatch', label: '4. Delivery / Dispatch', count: allStoreOrders.filter(isStoreDispatch).length },
     { id: 'completed', label: '5. Completed / Cancelled', count: allStoreOrders.filter(isStoreCompleted).length },
-    { id: 'all', label: '6. All Orders', count: allStoreOrders.length }
+    { id: 'all', label: '6. All Orders', count: totalOrderCount }
   ];
 
   // Pipeline Distribution Cards (6 Unified Steps)
