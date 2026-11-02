@@ -415,6 +415,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', []);
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
+  const [inquiryStageCounts, setInquiryStageCounts] = useState<Record<string, number>>({});
   const [customerCursor, setCustomerCursor] = useState<string | null>(null);
   const [hasMoreCustomers, setHasMoreCustomers] = useState(false);
   const [loadingMoreCustomers, setLoadingMoreCustomers] = useState(false);
@@ -442,6 +443,19 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  useEffect(() => {
+    if (!salesRepUser?.id) return;
+    const params = new URLSearchParams({ salesRepId: salesRepUser.id, limit: '1', month: selectedMonth });
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    let active = true;
+    fetch(`/api/crm/enquiries?${params.toString()}`)
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => { if (active && payload?.statusCounts) setInquiryStageCounts(payload.statusCounts); })
+      .catch(() => { if (active) setInquiryStageCounts({}); });
+    return () => { active = false; };
+  }, [salesRepUser?.id, selectedMonth, searchQuery]);
+  const fullInquiryCount = Object.values(inquiryStageCounts).reduce((total, count) => total + count, 0);
+  const getFullInquiryStageCount = (stage: string) => stage === 'all' ? fullInquiryCount : (inquiryStageCounts[stage] ?? 0);
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>('ALL');
 
   const handleDueDaysChange = (val: string) => {
@@ -2207,7 +2221,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     Inquiries Pipeline
                   </h3>
                   <span className="text-xs font-bold text-slate-500">
-                    Total: {filteredInquiries.length} {filteredInquiries.length === 1 ? 'Inquiry' : 'Inquiries'}
+                    Total: {getFullInquiryStageCount(inquiryStatusFilter)} {getFullInquiryStageCount(inquiryStatusFilter) === 1 ? 'Inquiry' : 'Inquiries'}
                   </span>
                 </div>
 
@@ -2234,9 +2248,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               >
                 <div className="flex items-center gap-1.5 min-w-max p-1 bg-slate-200/70 rounded-xl border border-slate-300/80">
                   {PIPELINE_STAGES.map((st) => {
-                    const count = st.id === 'all' 
-                      ? monthInquiries.length 
-                      : monthInquiries.filter(i => (st.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === st.id)).length;
+                    const count = getFullInquiryStageCount(st.id);
                     const isActive = inquiryStatusFilter === st.id;
 
                     return (
