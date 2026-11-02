@@ -6791,11 +6791,11 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const statusCounts: Record<string, number> = {};
       const factoryOrderCounts = { total: filtered.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
       for (const order of filtered) {
-        const rawStatus = String(order?.orderStatus || order?.status || order?.factoryStage || 'PENDING');
+        const rawStatus = String(order?.orderStatus || (order as any)?.status || order?.factoryStage || 'PENDING');
         const status = rawStatus.toUpperCase();
         statusCounts[status] = (statusCounts[status] || 0) + 1;
         const lowerStatus = rawStatus.toLowerCase();
-        const fullyRejected = lowerStatus === 'rejected' || order?.rejectionStatus === 'APPROVED' ||
+        const fullyRejected = lowerStatus === 'rejected' || (order as any)?.rejectionStatus === 'APPROVED' ||
           (Array.isArray(order?.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
         if (isOrderCancelled(order) || fullyRejected) {
           if (isOrderCancelled(order)) factoryOrderCounts.cancelled++;
