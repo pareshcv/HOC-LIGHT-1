@@ -1049,11 +1049,15 @@ const tests: Test[] = [
     }
   },
   {
-    name: 'order card backgrounds alternate predictably',
+    name: 'order cards use a consistent white surface across every stage',
     run: () => {
-      assert.notEqual(getAlternatingOrderCardClass(0), getAlternatingOrderCardClass(1));
-      assert.equal(getAlternatingOrderCardClass(2), getAlternatingOrderCardClass(0));
+      const first = getAlternatingOrderCardClass(0);
+      const second = getAlternatingOrderCardClass(1);
+      assert.equal(first, second);
+      assert.match(first, /bg-white/);
+      assert.doesNotMatch(first, /border-/);
       assert.match(getAlternatingOrderCardClass(5, true), /cancelled-order-row/);
+      assert.match(getAlternatingOrderCardClass(5, true), /bg-white/);
     }
   },
   {

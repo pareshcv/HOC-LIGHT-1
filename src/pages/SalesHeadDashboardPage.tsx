@@ -97,7 +97,7 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
   ] as const;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div id="sales-head-dashboard" className="min-h-screen bg-slate-50 text-slate-900">
       <NotificationCenter />
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3 px-3 py-2 sm:px-6 sm:py-3">

@@ -395,9 +395,9 @@ export function isOrderCancelled(order?: any): boolean {
 }
 
 /** Shared alternating neutral backgrounds for order and inquiry cards with thick noticeable black/dark borders. */
-export function getAlternatingOrderCardClass(index: number, cancelled = false): string {
-  if (cancelled) return 'cancelled-order-row border-rose-600 border-2 shadow-md dashboard-card-outline';
-  return index % 2 === 0 ? 'bg-white border-2 border-slate-900 shadow-md dashboard-card-outline' : 'bg-slate-50 border-2 border-slate-900 shadow-md dashboard-card-outline';
+export function getAlternatingOrderCardClass(_index: number, cancelled = false): string {
+  const statusClass = cancelled ? 'cancelled-order-row ' : '';
+  return `${statusClass}bg-white shadow-sm dashboard-card-outline`;
 }
 
 /**
