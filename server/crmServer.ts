@@ -6799,15 +6799,48 @@ const oldName = order.responsibleMemberName || 'unassigned';
         else if (status === 'COMPLETED' || stage === 'COMPLETED') factoryOrderCounts.completed++;
         else factoryOrderCounts.running++;
       }
-      filtered.sort((a: any, b: any) =>
+      const factoryBucket = String(req.query.factoryBucket || '').toLowerCase();
+      let windowOrders = filtered;
+      if (factoryBucket === 'running') {
+        windowOrders = filtered.filter((order: any) => {
+          const status = String(order?.orderStatus || order?.status || '').toLowerCase();
+          const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
+            (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
+          return !isOrderCancelled(order) && !rejected && order.factoryStage !== 'completed' && status !== 'completed';
+        });
+      } else if (factoryBucket === 'completed') {
+        windowOrders = filtered.filter((order: any) => order.factoryStage === 'completed' || String(order.orderStatus || order.status || '').toLowerCase() === 'completed');
+      } else if (factoryBucket === 'cancelled_rejected') {
+        windowOrders = filtered.filter((order: any) => {
+          const status = String(order?.orderStatus || order?.status || '').toLowerCase();
+          const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
+            (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
+          return isOrderCancelled(order) || rejected;
+        });
+      }
+      const orderQuery = String(req.query.q || '').trim().toLowerCase();
+      if (orderQuery) {
+        const digits = orderQuery.replace(/\D/g, '');
+        windowOrders = windowOrders.filter((order: any) => {
+          const haystack = [
+            order.id, order.masterOrderId, order.inquiryId, order.customerShopName, order.shopName,
+            order.customerName, order.customerMobile, order.salesRepName, order.salesRepId,
+            ...(order.items || []).flatMap((item: any) => [item.modelNumber, item.description, item.productName])
+          ].join(' ').toLowerCase();
+          const phone = String(order.customerMobile || '').replace(/\D/g, '');
+          return haystack.includes(orderQuery) || Boolean(digits && phone.includes(digits));
+        });
+      }
+      windowOrders.sort((a: any, b: any) =>
         (new Date(b.createdAt || b.updatedAt || 0).getTime() - new Date(a.createdAt || a.updatedAt || 0).getTime()) ||
         String(b.id).localeCompare(String(a.id))
       );
       const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
       const rawCursor = Number(req.query.cursor || 0);
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
-      const page = filtered.slice(offset, offset + pageSize);
-      const hasMore = offset + pageSize < filtered.length;
+      const loadAllRunning = factoryBucket === 'running';
+      const page = loadAllRunning ? windowOrders : windowOrders.slice(offset, offset + pageSize);
+      const hasMore = !loadAllRunning && offset + pageSize < windowOrders.length;
       const nextCursor = hasMore ? String(offset + pageSize) : null;
       const visibleOrders = authRole === 'CUSTOMER'
         ? page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order))
@@ -6816,7 +6849,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
               includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
             })));
-      return res.json({ orders: visibleOrders, totalMatches: filtered.length, statusCounts, factoryOrderCounts, hasMore, nextCursor });
+      return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, hasMore, nextCursor });
     }
 
     if (authRole === 'CUSTOMER') {
