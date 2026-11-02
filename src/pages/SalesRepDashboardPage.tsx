@@ -1639,7 +1639,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   ];
 
   return (
-    <div className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col text-slate-900" id="rep-layout" data-theme-scope="salesRep">
+    <div className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col text-slate-900" id="rep-layout">
       {onBackToAdmin && (
         <div className="bg-slate-900 border-b border-amber-500/40 px-4 py-2.5 sm:px-6 flex items-center justify-between text-white sticky top-0 z-50 shadow-md">
           <div className="flex items-center gap-2 sm:gap-3">
@@ -1857,7 +1857,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       </aside>
 
       {/* Main Content Area */}
-      <main id="sales-rep-dashboard-main" data-theme-surface-level="1" className="flex-1 min-w-0 min-h-0 px-1.5 py-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
+      <main id="sales-rep-dashboard-main" className="flex-1 min-w-0 min-h-0 px-1.5 py-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
         {/* Top Header Bar */}
         <div className="mb-4 flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs">
           <h2 className="text-lg sm:text-xl font-black text-slate-900 md:pl-[5.5rem]">
@@ -1942,7 +1942,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
               <div 
                 onClick={() => setActiveTab('customers')} 
-                className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 transition-all cursor-pointer group"
+                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 transition-all cursor-pointer group"
               >
                 <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-amber-600">
                   <Users className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-500" /> Customers
@@ -1953,7 +1953,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
               <div 
                 onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('all'); }} 
-                className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 transition-all cursor-pointer group"
+                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 transition-all cursor-pointer group"
               >
                 <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-amber-600">
                   <MessageSquare className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-500" /> Inquiries
@@ -1964,7 +1964,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
               <div 
                 onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('contacted'); }} 
-                className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-blue-400 transition-all cursor-pointer group"
+                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-blue-400 transition-all cursor-pointer group"
               >
                 <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-blue-600">
                   <Phone className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500" /> Contacted
@@ -1975,7 +1975,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
               <div 
                 onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('followup_1'); }} 
-                className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-purple-400 transition-all cursor-pointer group"
+                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-purple-400 transition-all cursor-pointer group"
               >
                 <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-purple-600">
                   <Clock className="w-3.5 h-3.5 text-slate-400 group-hover:text-purple-500" /> Follow-ups
@@ -1986,7 +1986,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
               <div 
                 onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('converted'); }} 
-                className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-emerald-400 transition-all cursor-pointer group"
+                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-emerald-400 transition-all cursor-pointer group"
               >
                 <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-emerald-600">
                   <CheckCircle2 className="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-500" /> Converted
@@ -1997,7 +1997,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
               <div 
                 onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('rejected'); }} 
-                className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-red-400 transition-all cursor-pointer group"
+                data-theme-surface-level="2" className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs hover:border-red-400 transition-all cursor-pointer group"
               >
                 <span className="text-[11px] font-semibold text-slate-500 flex items-center gap-1 group-hover:text-red-600">
                   <XCircle className="w-3.5 h-3.5 text-slate-400 group-hover:text-red-500" /> Rejected
@@ -2035,7 +2035,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               {/* Targets Progress Cards Grid */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {/* 1. Inquiries Target */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
+                <div data-theme-surface-level="3" className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-600 uppercase flex items-center gap-1">
                       🔍 Inquiries Pipeline
@@ -2067,7 +2067,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
 
                 {/* 2. Orders Target */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
+                <div data-theme-surface-level="3" className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-600 uppercase flex items-center gap-1">
                       📦 Orders Completed
@@ -2099,7 +2099,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
 
                 {/* 3. Revenue Target */}
-                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
+                <div data-theme-surface-level="3" className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-600 uppercase flex items-center gap-1">
                       💰 Monthly Sales Revenue

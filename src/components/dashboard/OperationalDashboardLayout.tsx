@@ -68,7 +68,7 @@ class OperationalDashboardContentBoundary extends React.Component<
     if (this.state.error) {
       return (
         <div className="w-full p-4 sm:p-8" role="alert">
-          <div className="max-w-xl mx-auto bg-white border border-rose-200 rounded-2xl shadow-sm p-5 sm:p-7 text-center">
+          <div data-theme-surface-level="2" className="max-w-xl mx-auto bg-white border border-rose-200 rounded-2xl shadow-sm p-5 sm:p-7 text-center">
             <h2 className="text-base font-bold text-slate-900">This dashboard section could not be displayed.</h2>
             <p className="mt-2 text-sm text-slate-600">A render error was caught. Retry the section or copy its diagnostic details and send them to support.</p>
             <pre className="mt-3 max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-2 text-left text-[11px] text-slate-700">{this.state.error.name}: {this.state.error.message}</pre>
@@ -146,14 +146,14 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
   // If embedded in Admin Panel: render clean content without duplicate top bar
   if (embeddedInAdmin) {
     return (
-      <div id="operational-dashboard-layout" data-theme-scope={departmentCode === "HOC-ACC-101" ? "accounting" : departmentCode === "HOC-FM-101" ? "factory" : departmentCode === "HOC-PM-101" ? "production" : departmentCode === "HOC-SK-101" ? "storeKeeper" : "accounting"} className="w-full font-sans">
+      <div id="operational-dashboard-layout" className="w-full font-sans">
         {dashboardContent}
       </div>
     );
   }
 
   return (
-    <div id="operational-dashboard-layout" data-theme-scope={departmentCode === "HOC-ACC-101" ? "accounting" : departmentCode === "HOC-FM-101" ? "factory" : departmentCode === "HOC-PM-101" ? "production" : departmentCode === "HOC-SK-101" ? "storeKeeper" : "accounting"} className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col md:flex-row font-sans">
+    <div id="operational-dashboard-layout" className="min-h-screen md:h-dvh md:overflow-hidden bg-slate-100 flex flex-col md:flex-row font-sans">
       {/* Mobile Top Header */}
       <div className="md:hidden bg-slate-950 text-white p-3 flex items-center justify-between border-b border-slate-800 sticky top-0 z-30">
         <div className="flex items-center gap-2">
@@ -191,7 +191,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
         <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 md:p-4 space-y-3.5 md:space-y-4">
           {/* Logo Brand Header */}
           <div className="hidden md:block pb-3 border-b border-slate-800/80">
-            <div className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
+            <div data-theme-surface-level="3" className="bg-white p-3 rounded-xl flex items-center justify-between gap-2 shadow-xs min-h-[58px]">
               <div className="flex-1 flex items-center justify-center">
                 <DynamicBrandLogo type="hoc" className="h-8.5 sm:h-9 w-auto max-w-[95px] object-contain" />
               </div>
@@ -322,7 +322,7 @@ export const OperationalDashboardLayout: React.FC<OperationalDashboardLayoutProp
       </aside>
 
       {/* Main Content Area: Optimized to px-1.5 on mobile leaving 1-2mm gutters */}
-      <main data-theme-surface-level="1" className="flex-1 min-w-0 px-1.5 py-2.5 sm:p-6 space-y-3 sm:space-y-5 max-w-7xl mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
+      <main className="flex-1 min-w-0 px-1.5 py-2.5 sm:p-6 space-y-3 sm:space-y-5 max-w-7xl mx-auto w-full md:h-dvh md:min-h-0 md:overflow-y-auto md:overscroll-contain">
         {dashboardContent}
       </main>
       {!embeddedInAdmin && <NotificationCenter />}

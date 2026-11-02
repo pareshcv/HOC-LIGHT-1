@@ -416,11 +416,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
   const repWhatsAppUrl = `https://wa.me/${repWhatsApp}?text=${directRepWhatsAppMsg}`;
 
   return (
-    <div id="customer-dashboard-layout" data-theme-scope="customer" data-theme-surface-level="1" className="min-h-screen bg-slate-100 py-4 sm:py-8 px-1.5 sm:px-6 lg:px-8">
+    <div id="customer-dashboard-layout" className="min-h-screen bg-slate-100 py-4 sm:py-8 px-1.5 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6">
 
         {/* Top Header Card */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div data-theme-surface-level="2" className="bg-white rounded-2xl shadow-sm border border-slate-200 p-3.5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <UserAvatar
               src={currentUser.photoUrl || currentUser.shopLogoUrl}
@@ -585,7 +585,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
         </div>
 
         {/* Tab Content Panels */}
-        <div className="bg-white rounded-b-xl shadow-sm border border-t-0 border-slate-200 p-6">
+        <div data-theme-surface-level="2" className="bg-white rounded-b-xl shadow-sm border border-t-0 border-slate-200 p-6">
 
           {/* TAB 1: MY INQUIRIES */}
           {activeTab === 'inquiries' && (
@@ -791,7 +791,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                         </div>
 
                         {/* Items */}
-                        <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5 border border-slate-200">
+                        <div data-theme-surface-level="3" className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5 border border-slate-200">
                           {ord.items.map((it, idx) => (
                             <div key={idx} className="flex justify-between text-slate-700">
                               <span className="flex items-center gap-1.5 flex-wrap">
@@ -844,7 +844,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
                         )}
 
                         {/* Factory Manufacturing & Dispatch Pipeline */}
-                        <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/90 space-y-3">
+                        <div data-theme-surface-level="3" className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/90 space-y-3">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-bold text-slate-800 flex items-center gap-1.5">
                               <Package className="w-3.5 h-3.5 text-amber-600" />
@@ -1033,7 +1033,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               {/* Cancellation Request Modal */}
               {cancelOrderId && (
                 <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-2 sm:p-4 pt-14 sm:pt-4 overflow-y-auto">
-                  <div className="bg-white rounded-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain my-auto sm:my-0 p-5 space-y-4 border border-slate-200 shadow-2xl">
+                  <div data-theme-surface-level="2" className="bg-white rounded-2xl max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain my-auto sm:my-0 p-5 space-y-4 border border-slate-200 shadow-2xl">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <h4 className="font-bold text-slate-900 text-sm">
                         Request Order Cancellation (Order #{cancelOrderId})
