@@ -50,6 +50,7 @@ import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfil
 import { MountingPcbTab } from '../components/dashboard/MountingPcbTab';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
