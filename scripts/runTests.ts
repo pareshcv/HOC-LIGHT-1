@@ -1710,7 +1710,7 @@ tests.push({
   run: () => {
     assert.equal(THEME_PRESETS.length, 20);
     assert.deepEqual(THEME_PRESETS.map(theme => theme.name), ['HOC Graphite Classic', 'Pearl Grey', 'Cool Silver', 'Steel Graphite', 'Black Titanium', 'HOC Amber & Charcoal', 'Executive Navy & Brass', 'Lacto Copper & Graphite', 'Corporate Blue', 'Slate Blue', 'Midnight Navy', 'Emerald Executive', 'Forest Green', 'Teal Industrial', 'Sandstone & Brass', 'Ivory & Champagne', 'Cobalt Executive', 'Burgundy Executive', 'Steel Blue & Copper', 'Black & Gold Executive']);
-    assert(THEME_PRESETS.every(isValidThemeConfig), 'all shipped presets must pass validation');
+    assert.deepEqual(THEME_PRESETS.filter(theme => !isValidThemeConfig(theme)).map(theme => theme.name), [], 'shipped presets failing validation');
     assert(THEME_PRESETS.every(hasThemeAaContrast), 'all shipped presets must meet WCAG AA contrast');
     assert.equal(DEFAULT_THEME_CONFIG.presetId, 'hoc-graphite-classic');
     assert.equal(normalizeThemeConfig({ version: 999 }).presetId, 'hoc-light');
