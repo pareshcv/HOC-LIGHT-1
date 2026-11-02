@@ -1,5 +1,5 @@
+import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { onAppDataRefresh } from '../utils/appDataRefresh';
-import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -288,8 +288,6 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
     } catch { return null; } finally { setLoadingOlderInquiries(false); }
   };
 
-  useOrderWindowAutoLoad(loadOlderOrders, hasMoreOrders, 'Load more orders');
-  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries, 'Load more inquiries');
 
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -681,6 +679,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               )}
             </div>
           )}
+
+          {activeTab === 'inquiries' && <InlineLoadMoreButton hasMore={hasMoreInquiries} loading={loadingOlderInquiries} onClick={() => { void loadOlderInquiries(); }} label="Load more inquiries" loadingLabel="Loading inquiries…" />}
 
           {/* TAB 2: MY ORDERS */}
           {activeTab === 'orders' && (
@@ -1086,6 +1086,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
               )}
             </div>
           )}
+
+          {activeTab === 'orders' && <InlineLoadMoreButton hasMore={hasMoreOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
 
           {/* TAB 3: NEW QUICK ORDER */}
           {activeTab === 'new_order' && (
