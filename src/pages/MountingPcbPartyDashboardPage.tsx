@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Bell, KeyRound, LogOut, RefreshCw, X } from 'lucide-react';
 import { DynamicBrandLogo } from '../components/logos/DynamicBrandLogo';
 import { compressImageFile } from '../utils/imageCompression';
+import { AuthenticatedMediaImage } from '../components/common/AuthenticatedMediaImage';
 import { MountingPcbLedgerExplorer } from '../components/dashboard/MountingPcbLedgerExplorer';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { MountingPcbParty, MountingPcbSmdItem, MountingPcbStockItem, MountingPcbTransaction, getAvailableMountingPcbFinishVariants, summarizeMountingPcbJobWork, summarizeMountingPcbSmdStock } from '../utils/mountingPcbUtils';
@@ -52,6 +53,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
   const [returnAmount, setReturnAmount] = useState('');
   const [returnVoucherPhotoUrl, setReturnVoucherPhotoUrl] = useState('');
   const [returnVoucherPhotoName, setReturnVoucherPhotoName] = useState('');
+  const [openedPartyPhoto, setOpenedPartyPhoto] = useState('');
   const [uploadingVoucherPhoto, setUploadingVoucherPhoto] = useState(false);
   const galleryVoucherInputRef = useRef<HTMLInputElement>(null);
   const cameraVoucherInputRef = useRef<HTMLInputElement>(null);
@@ -177,7 +179,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
       </div>}
 
       {data && <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        {data.party.photoUrl ? <img src={data.party.photoUrl} alt={data.party.name} className="h-16 w-16 rounded-xl border object-cover" /> : <div className="grid h-16 w-16 place-items-center rounded-xl bg-indigo-50 text-2xl font-black text-indigo-800">{data.party.name.slice(0, 1).toUpperCase()}</div>}
+        {data.party.photoUrl ? <AuthenticatedMediaImage url={data.party.photoUrl} alt={data.party.name} onClick={displayUrl => setOpenedPartyPhoto(displayUrl)} className="h-16 w-16 cursor-pointer rounded-xl border object-cover" /> : <div className="grid h-16 w-16 place-items-center rounded-xl bg-indigo-50 text-2xl font-black text-indigo-800">{data.party.name.slice(0, 1).toUpperCase()}</div>}
         <div className="min-w-0 flex-1"><h2 className="font-black">{data.party.name}</h2><p className="text-sm text-slate-600">Contact person: {data.party.personName || '—'} · Mobile: {data.party.phone || '—'}</p><p className="mt-1 text-sm text-slate-600">Address: {data.party.address || '—'}</p></div>
         <button type="button" onClick={() => openReturnForm()} className="w-full rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white sm:w-auto">Create return voucher</button>
       </section>}
@@ -234,6 +236,12 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
         </form>
       </div>}
 
+      {openedPartyPhoto && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Full-size party photo" onClick={() => setOpenedPartyPhoto('')}>
+          <button type="button" onClick={() => setOpenedPartyPhoto('')} className="absolute right-4 top-4 rounded-lg bg-white px-3 py-2 text-sm font-bold text-slate-900">Close</button>
+          <AuthenticatedMediaImage url={openedPartyPhoto} alt={data?.party.name || 'Party photo'} className="max-h-[90vh] max-w-[92vw] object-contain" />
+        </div>
+      )}
     </div>
   </main>;
 };
