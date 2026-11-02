@@ -13,7 +13,7 @@ const rgba = (hex: string, opacity: number) => {
   const channels = [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16));
   return `rgba(${channels[0]}, ${channels[1]}, ${channels[2]}, ${opacity})`;
 };
-const buttonText = (theme:ThemeConfig, foreground:string, ...backgrounds:string[]) => backgrounds.reduce((color,background)=>ensureTextContrast(color,background),foreground);
+const buttonText = (_theme:ThemeConfig, foreground:string, background:string, ..._hoverBackgrounds:string[]) => ensureTextContrast(foreground,background);
 const shadowFor = (surface: ThemeConfig['surfaces'][number]) => {
   if (surface.shadow <= 0 || surface.shadowOpacity <= 0) return 'none';
   const alpha = Math.min(.5, surface.shadowOpacity * (surface.shadow / 2));
@@ -38,34 +38,44 @@ export function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     '--theme-button': theme.colors.button,
     '--theme-button-text': buttonText(theme,theme.colors.buttonText,theme.colors.button,theme.colors.buttonHover),
     '--theme-button-hover': theme.colors.buttonHover,
+    '--theme-button-hover-text': ensureTextContrast(theme.colors.buttonText,theme.colors.buttonHover),
     '--theme-button-secondary': theme.colors.buttonSecondary,
     '--theme-button-secondary-text': buttonText(theme,theme.colors.buttonSecondaryText,theme.colors.buttonSecondary,theme.colors.buttonSecondaryHover),
     '--theme-button-secondary-border': theme.colors.buttonSecondaryBorder,
     '--theme-button-secondary-hover': theme.colors.buttonSecondaryHover,
+    '--theme-button-secondary-hover-text': ensureTextContrast(theme.colors.buttonSecondaryText,theme.colors.buttonSecondaryHover),
     '--theme-button-menu': theme.colors.buttonMenu,
     '--theme-button-menu-text': buttonText(theme,theme.colors.buttonMenuText,theme.colors.buttonMenu,theme.colors.buttonMenuHover),
     '--theme-button-menu-hover': theme.colors.buttonMenuHover,
+    '--theme-button-menu-hover-text': ensureTextContrast(theme.colors.buttonMenuText,theme.colors.buttonMenuHover),
     '--theme-button-sign-in': theme.colors.buttonSignIn,
     '--theme-button-sign-in-text': buttonText(theme,theme.colors.buttonSignInText,theme.colors.buttonSignIn,theme.colors.buttonSignInHover),
     '--theme-button-sign-in-hover': theme.colors.buttonSignInHover,
+    '--theme-button-sign-in-hover-text': ensureTextContrast(theme.colors.buttonSignInText,theme.colors.buttonSignInHover),
     '--theme-button-logout': theme.colors.buttonLogout,
     '--theme-button-logout-text': buttonText(theme,theme.colors.buttonLogoutText,theme.colors.buttonLogout,theme.colors.buttonLogoutHover),
     '--theme-button-logout-hover': theme.colors.buttonLogoutHover,
+    '--theme-button-logout-hover-text': ensureTextContrast(theme.colors.buttonLogoutText,theme.colors.buttonLogoutHover),
     '--theme-button-delete': theme.colors.buttonDelete,
     '--theme-button-delete-text': buttonText(theme,theme.colors.buttonDeleteText,theme.colors.buttonDelete,theme.colors.buttonDeleteHover),
     '--theme-button-delete-hover': theme.colors.buttonDeleteHover,
+    '--theme-button-delete-hover-text': ensureTextContrast(theme.colors.buttonDeleteText,theme.colors.buttonDeleteHover),
     '--theme-button-success': theme.colors.buttonSuccess,
     '--theme-button-success-text': buttonText(theme,theme.colors.buttonSuccessText,theme.colors.buttonSuccess,theme.colors.buttonSuccessHover),
     '--theme-button-success-hover': theme.colors.buttonSuccessHover,
+    '--theme-button-success-hover-text': ensureTextContrast(theme.colors.buttonSuccessText,theme.colors.buttonSuccessHover),
     '--theme-button-warning': theme.colors.buttonWarning,
     '--theme-button-warning-text': buttonText(theme,theme.colors.buttonWarningText,theme.colors.buttonWarning,theme.colors.buttonWarningHover),
     '--theme-button-warning-hover': theme.colors.buttonWarningHover,
+    '--theme-button-warning-hover-text': ensureTextContrast(theme.colors.buttonWarningText,theme.colors.buttonWarningHover),
     '--theme-button-danger': theme.colors.buttonDanger,
     '--theme-button-danger-text': buttonText(theme,theme.colors.buttonDangerText,theme.colors.buttonDanger,theme.colors.buttonDangerHover),
     '--theme-button-danger-hover': theme.colors.buttonDangerHover,
+    '--theme-button-danger-hover-text': ensureTextContrast(theme.colors.buttonDangerText,theme.colors.buttonDangerHover),
     '--theme-button-info': theme.colors.buttonInfo,
     '--theme-button-info-text': buttonText(theme,theme.colors.buttonInfoText,theme.colors.buttonInfo,theme.colors.buttonInfoHover),
     '--theme-button-info-hover': theme.colors.buttonInfoHover,
+    '--theme-button-info-hover-text': ensureTextContrast(theme.colors.buttonInfoText,theme.colors.buttonInfoHover),
     '--theme-input': theme.colors.input,
     '--theme-input-text': theme.colors.inputText,
     '--theme-input-placeholder': ensureTextContrast(theme.colors.inputPlaceholder, theme.colors.input),
