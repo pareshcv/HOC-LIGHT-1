@@ -11541,6 +11541,10 @@ const oldName = order.responsibleMemberName || 'unassigned';
       }
     });
 
+    ((db as any).mountingPcbParties || []).forEach((party: any) => {
+      party.active = targetStatus === 'active';
+    });
+
     if (targetStatus === 'inactive') {
       // Clear all active sessions except admin
       await revokeMatchingSessions(session => Boolean(session.role !== 'MAIN_ADMIN' && session.role !== 'admin' && session.userId !== 'admin' && session.userId !== 'member-admin-1'));
