@@ -1233,8 +1233,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       ) : activeNavTab === 'mounting_pcb' ? (
         <MountingPcbTab />
       ) : (
-        <MonthlyOrderReport />
       <div className="space-y-3 sm:space-y-6">
+        <MonthlyOrderReport />
         {/* 1. Colorful Metric Distribution Cards */}
         <div>
           <PipelineDistributionCards
