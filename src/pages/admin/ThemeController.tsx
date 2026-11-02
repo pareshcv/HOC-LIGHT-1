@@ -41,7 +41,7 @@ export const ThemeController: React.FC = () => {
   const [error,setError] = useState('');
   const [customName,setCustomName] = useState('');
 
-  useEffect(()=>{ if(!dirty) setDraft(cloneTheme(activeTheme)); },[activeTheme,dirty]);
+  useEffect(()=>{ if(!dirty){const scoped=scope==='global'?activeTheme:activeTheme.scopeOverrides?.[scope]||activeTheme;setDraft(cloneTheme(scoped));} },[activeTheme,dirty,scope]);
   useEffect(()=>{ if(open) previewTheme(scope==='global'?draft:{...activeTheme,scopeOverrides:{...(activeTheme.scopeOverrides||{}),[scope]:draft}}); else clearPreview(); return ()=>clearPreview(); },[draft,scope,activeTheme,open,previewTheme,clearPreview]);
   const selectedPreset = useMemo(()=>THEME_PRESETS.find(p=>p.presetId===(draft.basePresetId||draft.presetId)) || DEFAULT_THEME_CONFIG,[draft.presetId,draft.basePresetId]);
 
@@ -62,7 +62,7 @@ export const ThemeController: React.FC = () => {
   const currentButton=BUTTON_OPTIONS.find(item=>item[0]===button) || BUTTON_OPTIONS[0];
   const buttonPair:ColorPair={background:String(draft.colors[currentButton[1]] || draft.colors.button),foreground:String(draft.colors[currentButton[2]] || draft.colors.buttonText),hover:currentButton[3] ? String(draft.colors[currentButton[3]] || draft.colors.button) : undefined};
 
-  const discard=()=>{setDraft(cloneTheme(activeTheme));setDirty(false);setError('');setMessage('Changes discarded.');clearPreview();};
+  const discard=()=>{const baseline=scope==='global'?activeTheme:activeTheme.scopeOverrides?.[scope]||activeTheme;setDraft(cloneTheme(baseline));setDirty(false);setError('');setMessage('Changes discarded.');clearPreview();};
   const resetElement=()=>{
     const preset=selectedPreset;
     if(['S1','S2','S3','S4','S5'].includes(element)){const i=Number(element.slice(1))-1;patchSurface(i,preset.surfaces[i]);return;}
