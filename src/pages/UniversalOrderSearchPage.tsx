@@ -1,7 +1,6 @@
 import { onAppDataRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
-import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
 import { 
   Search, 
   ShoppingBag, 
@@ -148,9 +147,6 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
       setLoadingOlder(false);
     }
   };
-
-  
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
 
   // Load Sales Rep list for filter
   const fetchSalesReps = async () => {
