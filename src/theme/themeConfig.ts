@@ -92,7 +92,7 @@ export function contrastRatio(first: string, second: string): number {
 }
 
 export function readableTextColor(background: string): string {
-  return contrastRatio(background, '#111827') >= contrastRatio(background, '#ffffff') ? '#111827' : '#ffffff';
+  return contrastRatio(background, '#000000') >= contrastRatio(background, '#ffffff') ? '#000000' : '#ffffff';
 }
 
 export function surfaceTextColor(surface: ThemeSurfaceConfig): string {
