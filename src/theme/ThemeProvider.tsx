@@ -72,12 +72,62 @@ function isSurfaceCandidate(element: Element): boolean {
   const tag = element.tagName.toLowerCase();
   if (!['article', 'section', 'aside', 'main', 'div'].includes(tag)) return false;
   const className = typeof element.className === 'string' ? element.className : '';
-  const rounded = /(?:^|\\s)rounded(?:-[^\\s]+)?(?:\\s|$)/.test(className);
+  const rounded = /(?:^|\s)rounded(?:-[^\s]+)?(?:\s|$)/.test(className);
   if (!rounded) return false;
   if (element.classList.contains('dashboard-card-outline') || element.id.startsWith('order-card-')) return true;
-  const padded = /(?:^|\\s)(?:p|px|py|pt|pb|pl|pr)-[^\\s]+/.test(className);
-  const framed = /(?:^|\\s)(?:border|shadow)(?:-[^\\s]+)?(?:\\s|$)/.test(className) || /(?:^|\\s)bg-(?:white|slate-|gray-)/.test(className);
+  const padded = /(?:^|\s)(?:p|px|py|pt|pb|pl|pr)-[^\s]+/.test(className);
+  const framed = /(?:^|\s)(?:border|shadow)(?:-[^\s]+)?(?:\s|$)/.test(className) || /(?:^|\s)bg-(?:white|slate-|gray-)/.test(className);
   return framed && (padded || tag === 'div' || tag === 'article' || tag === 'section' || tag === 'aside' || tag === 'main');
+}
+
+function cssColorToHex(value: string): string | null {
+  const match = value.match(/^rgba?\((.+)\)$/i);
+  if (!match) return null;
+  const parts = match[1].trim().split(/[\s,\/]+/).filter(Boolean);
+  if (parts.length < 3 || parts.some(part => part.endsWith('%'))) return null;
+  if (parts.length > 3 && Number(parts[3]) < 0.99) return null;
+  const channels = parts.slice(0, 3).map(part => Math.max(0, Math.min(255, Math.round(Number(part)))));
+  if (channels.some(channel => !Number.isFinite(channel))) return null;
+  return `#${channels.map(channel => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function nearestBackground(element: Element, theme: ThemeConfig): string {
+  let current: Element | null = element;
+  while (current) {
+    const style = window.getComputedStyle(current);
+    const solid = cssColorToHex(style.backgroundColor);
+    if (solid) return solid;
+    if (style.backgroundImage !== 'none' && current.hasAttribute('data-theme-surface')) {
+      const depth = Number(current.getAttribute('data-theme-surface') || 1);
+      return theme.surfaces[Math.max(0, Math.min(4, depth - 1))].background;
+    }
+    current = current.parentElement;
+  }
+  return theme.canvas.color;
+}
+
+function applyContrastFallbacks(root: Element, theme: ThemeConfig): void {
+  const elements = [root, ...Array.from(root.querySelectorAll<HTMLElement>('*'))];
+  for (const element of elements) {
+    if (!(element instanceof HTMLElement) || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'PATH'].includes(element.tagName)) continue;
+    const hasVisibleText = Array.from(element.childNodes).some(node => node.nodeType === Node.TEXT_NODE && Boolean(node.textContent?.trim()));
+    if (!hasVisibleText) continue;
+    const originalStored = element.getAttribute('data-theme-original-color');
+    const currentColor = cssColorToHex(window.getComputedStyle(element).color);
+    const foreground = originalStored || currentColor;
+    const background = nearestBackground(element, theme);
+    if (!foreground) continue;
+    if (contrastRatio(foreground, background) >= 4.5) {
+      element.removeAttribute('data-theme-contrast-fallback');
+      element.removeAttribute('data-theme-original-color');
+      element.style.removeProperty('--theme-contrast-color');
+      continue;
+    }
+    if (!originalStored) element.setAttribute('data-theme-original-color', foreground);
+    const safeColor = readableTextColor(background);
+    element.setAttribute('data-theme-contrast-fallback', 'true');
+    element.style.setProperty('--theme-contrast-color', safeColor);
+  }
 }
 
 function assignSurfaceDepth(root: Element, theme: ThemeConfig): void {
@@ -114,15 +164,28 @@ export const ThemeProvider: React.FC<{ children: ReactNode }> = ({ children }) =
     html.dataset.themePreset = resolvedTheme.presetId;
     html.dataset.themeVersion = String(resolvedTheme.version);
     const appRoot = document.getElementById('root');
-    if (appRoot) assignSurfaceDepth(appRoot, resolvedTheme);
+    if (appRoot) {
+      assignSurfaceDepth(appRoot, resolvedTheme);
+      applyContrastFallbacks(appRoot, resolvedTheme);
+    }
     html.dataset.themeReady = 'true';
     let scheduled = false;
-    const observer = appRoot && typeof MutationObserver !== 'undefined' ? new MutationObserver(() => {
+    const observer = appRoot && typeof MutationObserver !== 'undefined' ? new MutationObserver(records => {
+      records.forEach(record => {
+        if (record.type === 'attributes' && record.attributeName === 'class' && record.target instanceof HTMLElement) {
+          record.target.removeAttribute('data-theme-contrast-fallback');
+          record.target.removeAttribute('data-theme-original-color');
+          record.target.style.removeProperty('--theme-contrast-color');
+        }
+      });
       if (scheduled) return;
       scheduled = true;
       requestAnimationFrame(() => {
         scheduled = false;
-        if (appRoot.isConnected) assignSurfaceDepth(appRoot, resolvedTheme);
+        if (appRoot.isConnected) {
+          assignSurfaceDepth(appRoot, resolvedTheme);
+          applyContrastFallbacks(appRoot, resolvedTheme);
+        }
       });
     }) : null;
     if (appRoot) observer?.observe(appRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
