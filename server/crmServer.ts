@@ -5409,10 +5409,15 @@ identifier, password } = req.body;
     const query = String(req.query.q || '').trim().toLowerCase();
     const filtered = query ? pis.filter((record: any) => [record.customerName, record.customerShopName, record.customerMobile, record.customerEmail, record.id, record.items?.map((item: any) => item.description).join(' ')].some(value => String(value || '').toLowerCase().includes(query))) : pis;
     if (!req.query.limit) return res.json(filtered);
+    const pendingTotal = filtered.filter((entry: any) =>
+      entry.status !== 'converted' && !entry.wonOrderId &&
+      (entry.inquiryPiStatus === 'PENDING' || !entry.inquiryPiStatus || entry.inquiryPiStatus === 'NONE' || entry.inquiryPiStatus === 'REJECTED')
+    ).length;
+    const doneTotal = filtered.filter((entry: any) => getInquiryPiHistory(entry).length > 0).length;
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
     const offset = Math.max(0, Number(req.query.cursor) || 0);
     const records = filtered.slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(offset, offset + limit);
-    return res.json({ records, totalMatches: filtered.length, hasMore: offset + records.length < filtered.length, nextCursor: offset + records.length < filtered.length ? String(offset + records.length) : null });
+    return res.json({ records, totalMatches: filtered.length, pendingTotal, doneTotal, hasMore: offset + records.length < filtered.length, nextCursor: offset + records.length < filtered.length ? String(offset + records.length) : null });
   });
 
   // Attach Estimate PI File / Mark Estimate PI Done (Supporting both POST & PUT, /inquiries and /enquiries)
