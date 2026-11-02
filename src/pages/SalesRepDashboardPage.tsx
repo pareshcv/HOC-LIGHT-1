@@ -2015,7 +2015,22 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     <Target className="w-4 h-4 text-amber-500" />
                     <span>Monthly Sales Targets & Performance Achievements</span>
                   </h3>
-                </div>              </div>
+                </div>
+
+                {/* Month Dropdown Filter */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Select Month:</span>
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg outline-none cursor-pointer focus:border-amber-500 shadow-2xs"
+                  >
+                    {monthOptions.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
 
               {/* 1. MOBILE VIEW: Horizontally Scrollable Single Row for 9 Stages */}
               <div
