@@ -1147,6 +1147,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               } 
             : inq
         ));
+        const previousStage = String(targetInq?.status || 'pending').toLowerCase();
+        const nextStage = String(status || 'pending').toLowerCase();
+        if (previousStage !== nextStage) {
+          setInquiryStageCounts(current => ({
+            ...current,
+            [previousStage]: Math.max(0, (current[previousStage] || 0) - 1),
+            [nextStage]: (current[nextStage] || 0) + 1
+          }));
+        }
       } else {
         const d = await res.json();
         alert(d.error || 'Failed to update status');
