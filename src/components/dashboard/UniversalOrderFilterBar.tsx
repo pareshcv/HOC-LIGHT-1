@@ -95,8 +95,8 @@ export const UniversalOrderFilterBar: React.FC<UniversalOrderFilterBarProps> = (
           )}
         </div>
 
-        {/* Due Days & Month (50%/50% on Mobile, row on Desktop) */}
-        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full lg:w-auto shrink-0">
+        {/* Due Days filter */}
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center lg:w-auto">
           {/* Due Days Dropdown */}
           {showDueDays && onDueDaysChange && (
             <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs min-w-0">
