@@ -2237,7 +2237,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     Total: {getFullInquiryStageCount(inquiryStatusFilter)} {getFullInquiryStageCount(inquiryStatusFilter) === 1 ? 'Inquiry' : 'Inquiries'}
                   </span>
                 </div>
-                </div>
               </div>
 
               {/* 1. MOBILE VIEW: Horizontally Scrollable Single Row for 9 Stages */}
