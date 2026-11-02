@@ -830,7 +830,7 @@ export const CrmManagementTab: React.FC = () => {
     } catch { return null; } finally { setLoadingMoreCustomers(false); }
   };
 
-  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomerRecords);
+  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomerRecords, 'Load more customer accounts');
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadAllCrmData(false); }, customerSearch.trim() ? 300 : 0);
@@ -856,7 +856,7 @@ export const CrmManagementTab: React.FC = () => {
     } catch { return null; } finally { setLoadingMoreInquiries(false); }
   };
 
-  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries);
+  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries, 'Load more inquiries');
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadAllCrmData(false); }, inquirySearch.trim() ? 300 : 0);
