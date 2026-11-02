@@ -414,6 +414,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', []);
+  const [customerTotalCount, setCustomerTotalCount] = useState(0);
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
   const [inquiryStageCounts, setInquiryStageCounts] = useState<Record<string, number>>({});
   const [customerCursor, setCustomerCursor] = useState<string | null>(null);
@@ -975,7 +976,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
       if (custRes) {
         const d = await safeJson(custRes);
-        if (d) { const page = Array.isArray(d) ? d : d.records || []; setCustomers(page); setCustomerCursor(d.nextCursor || null); setHasMoreCustomers(Boolean(d.hasMore)); }
+        if (d) { const page = Array.isArray(d) ? d : d.records || []; setCustomers(page); setCustomerCursor(d.nextCursor || null); setHasMoreCustomers(Boolean(d.hasMore)); setCustomerTotalCount(Number(d.totalMatches ?? page.length)); }
       }
 
       if (inqRes) {
@@ -1081,7 +1082,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const page: Customer[] = Array.isArray(data) ? data : data.records || [];
       setCustomers(current => [...current, ...page.filter(item => !current.some(existing => existing.id === item.id))]);
       setCustomerCursor(data.nextCursor || null);
-      const more = Boolean(data.hasMore); setHasMoreCustomers(more); return more;
+      const more = Boolean(data.hasMore); setHasMoreCustomers(more); setCustomerTotalCount(Number(payload.totalMatches ?? customerTotalCount)); return more;
     } catch { return null; } finally { setLoadingMoreCustomers(false); }
   };
 
@@ -1557,7 +1558,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const amountTarget = salesRepUser.monthlyAmountTarget ?? 500000;
 
   // Achievements in the chosen month - Strictly counted ONLY when final billing is completed by Accounts
-  const inquiryAchieved = monthInquiries.length;
+  const inquiryAchieved = fullInquiryCount || monthInquiries.length;
   const orderAchieved = monthOrders.length;
   
   const amountAchieved = monthOrders.reduce((sum, ord) => {
@@ -1584,14 +1585,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const amountProgress = Math.min(100, Math.round((amountAchieved / amountTarget) * 100)) || 0;
 
   // Calculate Metrics
-  const totalCustomers = customers.length;
-  const totalInquiries = monthInquiries.length;
-  const convertedInquiries = monthInquiries.filter(i => i.status === 'converted').length;
-  const contactedInquiries = monthInquiries.filter(i => i.status === 'contacted').length;
-  const pricingSharedInquiries = monthInquiries.filter(i => i.status === 'pricing_shared').length;
-  const followupInquiries = monthInquiries.filter(i => ['followup_1', 'followup_2', 'followup_3'].includes(i.status)).length;
-  const rejectedInquiries = monthInquiries.filter(i => i.status === 'rejected').length;
-  const pendingInquiries = monthInquiries.filter(i => i.status === 'pending' || !i.status).length;
+  const totalCustomers = customerTotalCount || customers.length;
+  const totalInquiries = fullInquiryCount || monthInquiries.length;
+  const convertedInquiries = inquiryStageCounts.converted ?? monthInquiries.filter(i => i.status === 'converted').length;
+  const contactedInquiries = inquiryStageCounts.contacted ?? monthInquiries.filter(i => i.status === 'contacted').length;
+  const pricingSharedInquiries = inquiryStageCounts.pricing_shared ?? monthInquiries.filter(i => i.status === 'pricing_shared').length;
+  const followupInquiries = (inquiryStageCounts.followup_1 ?? 0) + (inquiryStageCounts.followup_2 ?? 0) + (inquiryStageCounts.followup_3 ?? 0) || monthInquiries.filter(i => ['followup_1', 'followup_2', 'followup_3'].includes(i.status)).length;
+  const rejectedInquiries = inquiryStageCounts.rejected ?? monthInquiries.filter(i => i.status === 'rejected').length;
+  const pendingInquiries = inquiryStageCounts.pending ?? monthInquiries.filter(i => i.status === 'pending' || !i.status).length;
   const conversionRate = totalInquiries > 0 ? Math.round((convertedInquiries / totalInquiries) * 100) : 0;
   const monthlyTarget = salesRepUser.monthlyTarget ?? 30;
   const targetAchieved = convertedInquiries + monthOrders.filter(o => o.orderStatus === 'completed' || o.orderStatus === 'confirmed').length;
