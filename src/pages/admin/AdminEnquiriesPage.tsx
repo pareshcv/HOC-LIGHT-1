@@ -1,6 +1,5 @@
 import { OrderCardItemMatrix } from '../../components/dashboard/OrderCardItemMatrix';
 import React, { useEffect, useState } from 'react';
-import { useOrderWindowAutoLoad } from '../../hooks/useOrderWindowAutoLoad';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { EnquiryRecord } from '../../types';
 import { 
@@ -74,8 +73,6 @@ export const AdminEnquiriesPage: React.FC = () => {
     const timer = window.setTimeout(() => { void loadEnquiryPage(false); }, search.trim() ? 300 : 0);
     return () => window.clearTimeout(timer);
   }, [filterStatus, search, selectedMonth]);
-
-  useOrderWindowAutoLoad(() => loadEnquiryPage(true), pageHasMore, 'Load more inquiries');
 
   const handleDeleteEnquiry = async (id: string) => {
     await deleteEnquiry(id);
