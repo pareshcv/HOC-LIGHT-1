@@ -9725,7 +9725,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
       );
       const oldestFirst = String(req.query.sort || '').toLowerCase() === 'oldest';
       const sorted = matching.slice().sort((a: any, b: any) => {
-        const order = String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        const order = String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')) ||
+          String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
         return oldestFirst ? -order : order;
       });
       if (!Number.isFinite(requestedLimit) || requestedLimit <= 0) return sorted;
