@@ -9717,12 +9717,17 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const summarySmdBalances = summarizeMountingPcbSmdStock(allSmdItems, allParties, summaryTransactions as any);
     const summaryAutomaticUsage = summarizeMountingPcbAutomaticUsage(summaryTransactions as any);
     const pagination: Record<string, any> = {};
-    const pageCollection = (rows: any[], cursorKey: string) => {
+    const pageCollection = (rows: any[], cursorKey: string, predicate?: (row: any) => boolean) => {
       const query = String(req.query.q || '').trim().toLowerCase();
-      const matching = query
-        ? rows.filter((row: any) => JSON.stringify(row || {}).toLowerCase().includes(query))
-        : rows;
-      const sorted = matching.slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      const matching = rows.filter((row: any) =>
+        (!query || JSON.stringify(row || {}).toLowerCase().includes(query)) &&
+        (!predicate || predicate(row))
+      );
+      const oldestFirst = String(req.query.sort || '').toLowerCase() === 'oldest';
+      const sorted = matching.slice().sort((a: any, b: any) => {
+        const order = String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        return oldestFirst ? -order : order;
+      });
       if (!Number.isFinite(requestedLimit) || requestedLimit <= 0) return sorted;
       const limit = Math.max(1, Math.min(50, requestedLimit));
       const offset = Math.max(0, Number(req.query[cursorKey]) || 0);
@@ -9730,11 +9735,30 @@ const oldName = order.responsibleMemberName || 'unassigned';
       pagination[cursorKey.replace(/Cursor$/, '')] = { totalMatches: sorted.length, hasMore: offset + records.length < sorted.length, nextCursor: offset + records.length < sorted.length ? String(offset + records.length) : null };
       return records;
     };
+    const transactionPredicate = (row: any) => {
+      const date = String(req.query.date || '');
+      const month = String(req.query.month || '');
+      const partyId = String(req.query.partyId || '');
+      const movement = String(req.query.movement || '');
+      const bareItemId = String(req.query.bareItemId || '');
+      const finishedItemId = String(req.query.finishedItemId || '');
+      const smdItemId = String(req.query.smdItemId || '');
+      const voucherId = String(req.query.voucherId || '');
+      if (date && String(row.date || '') !== date) return false;
+      if (month && String(row.date || '').slice(0, 7) !== month) return false;
+      if (partyId && String(row.partyId || '') !== partyId) return false;
+      if (movement && String(row.type || '') !== movement) return false;
+      if (bareItemId && String(row.bareItemId || '') !== bareItemId) return false;
+      if (finishedItemId && String(row.finishedItemId || '') !== finishedItemId) return false;
+      if (smdItemId && String(row.smdItemId || '') !== smdItemId) return false;
+      if (voucherId && String(row.voucherId || '') !== voucherId) return false;
+      return true;
+    };
     return res.json({
       items: db.mountingPcbItems,
       smdItems: (db as any).mountingPcbSmdItems.filter((item: any) => item.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)),
       parties: (db as any).mountingPcbParties.filter((party: any) => party.active !== false).sort((a: any, b: any) => a.name.localeCompare(b.name)).map((party: any) => ({ id: party.id, name: party.name, phone: party.phone || party.mobile || '', memberId: normalizeMobileDigits(party.memberId || party.phone), active: true })),
-      transactions: pageCollection((db as any).mountingPcbJobWorkTransactions || [], 'transactionCursor'),
+      transactions: pageCollection((db as any).mountingPcbJobWorkTransactions || [], 'transactionCursor', transactionPredicate),
       mountingPcbPayables: canViewPaymentTracking ? pageCollection((db as any).mountingPcbPayables || [], 'payableCursor') : [],
       mountingPcbPayments: canViewPaymentTracking ? pageCollection((db as any).mountingPcbPayments || [], 'paymentCursor') : [],
       mountingPcbStockJournals: pageCollection((db as any).mountingPcbStockJournals || [], 'stockJournalCursor'),
