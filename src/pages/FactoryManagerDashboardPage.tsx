@@ -478,41 +478,41 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
 
   // Production Line Stages (all at the end)
   const prodStages: PipelineStageTabItem[] = [
-    { id: 'order_confirmed', label: '1. Accepted', count: productionLineOrders.filter(o => o.factoryStage === 'order_confirmed').length },
-    { id: 'material_requested', label: '2. Ready Stock Check', count: productionLineOrders.filter(o => o.factoryStage === 'material_requested').length },
-    { id: 'material_issued', label: '3. Material Issued', count: productionLineOrders.filter(o => o.factoryStage === 'material_issued').length },
-    { id: 'in_production', label: '4. In Production', count: productionLineOrders.filter(o => o.factoryStage === 'in_production').length },
-    { id: 'qc_inspection', label: '5. QC Check', count: productionLineOrders.filter(o => o.factoryStage === 'qc_inspection').length },
-    { id: 'packing', label: '6. Packing', count: productionLineOrders.filter(o => o.factoryStage === 'packing').length },
-    { id: 'dispatch', label: '7. Delivery / Dispatch', count: productionLineOrders.filter(o => o.factoryStage === 'dispatch').length },
-    { id: 'completed', label: '8. Completed ✓', count: productionLineOrders.filter(o => o.factoryStage === 'completed').length },
-    { id: 'all', label: 'All Orders', count: productionLineOrders.length }
+    { id: 'order_confirmed', label: '1. Accepted', count: dashboardStageCounts['factory_production_stage:order_confirmed'] ?? productionLineOrders.filter(o => o.factoryStage === 'order_confirmed').length },
+    { id: 'material_requested', label: '2. Ready Stock Check', count: dashboardStageCounts['factory_production_stage:material_requested'] ?? productionLineOrders.filter(o => o.factoryStage === 'material_requested').length },
+    { id: 'material_issued', label: '3. Material Issued', count: dashboardStageCounts['factory_production_stage:material_issued'] ?? productionLineOrders.filter(o => o.factoryStage === 'material_issued').length },
+    { id: 'in_production', label: '4. In Production', count: dashboardStageCounts['factory_production_stage:in_production'] ?? productionLineOrders.filter(o => o.factoryStage === 'in_production').length },
+    { id: 'qc_inspection', label: '5. QC Check', count: dashboardStageCounts['factory_production_stage:qc_inspection'] ?? productionLineOrders.filter(o => o.factoryStage === 'qc_inspection').length },
+    { id: 'packing', label: '6. Packing', count: dashboardStageCounts['factory_production_stage:packing'] ?? productionLineOrders.filter(o => o.factoryStage === 'packing').length },
+    { id: 'dispatch', label: '7. Delivery / Dispatch', count: dashboardStageCounts['factory_production_stage:dispatch'] ?? productionLineOrders.filter(o => o.factoryStage === 'dispatch').length },
+    { id: 'completed', label: '8. Completed ✓', count: dashboardStageCounts['factory_production_stage:completed'] ?? productionLineOrders.filter(o => o.factoryStage === 'completed').length },
+    { id: 'all', label: 'All Orders', count: dashboardStageCounts.factory_production_total ?? productionLineOrders.length }
   ];
 
   // SKD Line Stages (all at the end)
   const skdStages: PipelineStageTabItem[] = [
-    { id: 'material_skd', label: '1. Accepted', count: skdLineOrders.filter(o => o.factoryStage === 'material_skd').length },
-    { id: 'store_issue', label: '2. Material Issue', count: skdLineOrders.filter(o => o.materialStatus === 'PENDING' || o.factoryStage === 'material_skd').length },
-    { id: 'packing', label: '3. Packing', count: skdLineOrders.filter(o => o.factoryStage === 'packing').length },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', count: skdLineOrders.filter(o => o.factoryStage === 'dispatch').length },
-    { id: 'completed', label: '5. Completed ✓', count: skdLineOrders.filter(o => o.factoryStage === 'completed').length },
-    { id: 'all', label: 'All SKD', count: skdLineOrders.length }
+    { id: 'material_skd', label: '1. Accepted', count: dashboardStageCounts['factory_skd_stage:material_skd'] ?? skdLineOrders.filter(o => o.factoryStage === 'material_skd').length },
+    { id: 'store_issue', label: '2. Material Issue', count: dashboardStageCounts.factory_skd_store_issue ?? skdLineOrders.filter(o => o.materialStatus === 'PENDING' || o.factoryStage === 'material_skd').length },
+    { id: 'packing', label: '3. Packing', count: dashboardStageCounts['factory_skd_stage:packing'] ?? skdLineOrders.filter(o => o.factoryStage === 'packing').length },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts['factory_skd_stage:dispatch'] ?? skdLineOrders.filter(o => o.factoryStage === 'dispatch').length },
+    { id: 'completed', label: '5. Completed ✓', count: dashboardStageCounts['factory_skd_stage:completed'] ?? skdLineOrders.filter(o => o.factoryStage === 'completed').length },
+    { id: 'all', label: 'All SKD', count: dashboardStageCounts.factory_skd_total ?? skdLineOrders.length }
   ];
 
   // Pipeline distribution cards matching Screenshot 2
   const distributionCards: DistributionCardItem[] = [
-    { id: 'new', label: '1. New Orders', count: newOrders.length, colorClass: 'text-amber-600' },
-    { id: 'running', label: '2. Running Orders', count: runningOrders.length, colorClass: 'text-blue-600' },
-    { id: 'completed', label: '3. Completed / Cancelled', count: completedOrders.length, colorClass: 'text-emerald-600' },
+    { id: 'new', label: '1. New Orders', count: dashboardStageCounts.factory_new ?? newOrders.length, colorClass: 'text-amber-600' },
+    { id: 'running', label: '2. Running Orders', count: dashboardStageCounts.factory_running ?? runningOrders.length, colorClass: 'text-blue-600' },
+    { id: 'completed', label: '3. Completed / Cancelled', count: dashboardStageCounts.factory_completed ?? completedOrders.length, colorClass: 'text-emerald-600' },
     { id: 'total', label: '4. Total Orders', count: totalOrderCount, colorClass: 'text-slate-800' }
   ];
 
   const navItems: NavItem[] = [
-    { id: 'new_orders', label: '1. New Incoming Orders', icon: Clock, badge: newOrders.length > 0 ? newOrders.length : undefined },
-    { id: 'running_orders', label: '2. Running Orders', icon: RefreshCw, badge: runningOrders.length > 0 ? runningOrders.length : undefined },
-    { id: 'production_line', label: '3. Production Line', icon: Factory, badge: productionLineOrders.length },
-    { id: 'skd_line', label: '4. SKD Pipeline', icon: Boxes, badge: skdLineOrders.length },
-    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: completedOrders.length },
+    { id: 'new_orders', label: '1. New Incoming Orders', icon: Clock, badge: (dashboardStageCounts.factory_new ?? newOrders.length) > 0 ? (dashboardStageCounts.factory_new ?? newOrders.length) : undefined },
+    { id: 'running_orders', label: '2. Running Orders', icon: RefreshCw, badge: (dashboardStageCounts.factory_running ?? runningOrders.length) > 0 ? (dashboardStageCounts.factory_running ?? runningOrders.length) : undefined },
+    { id: 'production_line', label: '3. Production Line', icon: Factory, badge: dashboardStageCounts.factory_production_total ?? productionLineOrders.length },
+    { id: 'skd_line', label: '4. SKD Pipeline', icon: Boxes, badge: dashboardStageCounts.factory_skd_total ?? skdLineOrders.length },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: dashboardStageCounts.factory_completed ?? completedOrders.length },
     { id: 'all_orders', label: '6. All Factory Orders', icon: Layers, badge: totalOrderCount },
     { id: 'mounting_pcb', label: 'Mounting PCB Records', icon: Layers },
     { id: 'order_search', label: 'Universal Order Search', icon: Search }
