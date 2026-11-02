@@ -16,6 +16,12 @@ type MonthlyOrder = {
   billingStatus?: string;
 };
 
+const monthCode = (month: string) => {
+  const [year, value] = month.split('-').map(Number);
+  const shortMonth = new Date(year, value - 1, 1).toLocaleString('en-IN', { month: 'short' }).toUpperCase();
+  return `${shortMonth}-${String(year).slice(-2)}`;
+};
+
 const monthLabel = (month: string) => {
   const [year, value] = month.split('-').map(Number);
   return new Date(year, value - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' });
@@ -28,7 +34,7 @@ const orderDate = (order: MonthlyOrder) => {
   return Number.isNaN(date.getTime()) ? String(raw) : date.toLocaleDateString('en-IN');
 };
 
-export const MonthlyOrderReport: React.FC<{ salesRepId?: string }> = ({ salesRepId }) => {
+export const MonthlyOrderReport: React.FC<{ salesRepId?: string; compact?: boolean }> = ({ salesRepId, compact = false }) => {
   const [months, setMonths] = useState<MonthCount[]>([]);
   const [selectedMonth, setSelectedMonth] = useState<MonthCount | null>(null);
   const [records, setRecords] = useState<MonthlyOrder[]>([]);
@@ -83,26 +89,46 @@ export const MonthlyOrderReport: React.FC<{ salesRepId?: string }> = ({ salesRep
 
   return (
     <>
-      <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs sm:p-4" aria-label="Monthly order report">
-        <div className="mb-3">
-          <h3 className="text-sm font-black text-slate-900">Monthly Order Summary</h3>
-          <p className="mt-0.5 text-[11px] text-slate-500">Select a month to review its orders. Pending work queues continue to include every month.</p>
-        </div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          {months.map(item => (
-            <button
-              key={item.month}
-              type="button"
-              onClick={() => void loadMonth(item)}
-              className="min-w-28 shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left transition-colors hover:border-amber-400 hover:bg-amber-50 disabled:opacity-60"
-              disabled={loading}
-            >
-              <span className="block text-[10px] font-bold text-slate-500">{monthLabel(item.month)}</span>
-              <span className="mt-0.5 block text-base font-black text-slate-900">{item.count.toLocaleString('en-IN')} orders</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {compact ? (
+        <label className="inline-flex h-8 shrink-0 items-center rounded-lg border border-slate-200 bg-white px-2">
+          <span className="sr-only">Monthly order summary</span>
+          <select
+            aria-label="Open monthly order summary"
+            value={selectedMonth?.month || ''}
+            onChange={event => {
+              const month = months.find(item => item.month === event.target.value);
+              if (month) void loadMonth(month);
+            }}
+            disabled={loading}
+            className="max-w-24 bg-transparent text-[11px] font-bold text-slate-700 outline-none disabled:opacity-60"
+            title="Monthly order summary"
+          >
+            <option value="">Month</option>
+            {months.map(item => <option key={item.month} value={item.month}>{monthCode(item.month)}</option>)}
+          </select>
+        </label>
+      ) : (
+        <section className="rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs sm:p-4" aria-label="Monthly order report">
+          <div className="mb-3">
+            <h3 className="text-sm font-black text-slate-900">Monthly Order Summary</h3>
+            <p className="mt-0.5 text-[11px] text-slate-500">Select a month to review its orders. Pending work queues continue to include every month.</p>
+          </div>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {months.map(item => (
+              <button
+                key={item.month}
+                type="button"
+                onClick={() => void loadMonth(item)}
+                className="min-w-28 shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-left transition-colors hover:border-amber-400 hover:bg-amber-50 disabled:opacity-60"
+                disabled={loading}
+              >
+                <span className="block text-[10px] font-bold text-slate-500">{monthLabel(item.month)}</span>
+                <span className="mt-0.5 block text-base font-black text-slate-900">{item.count.toLocaleString('en-IN')} orders</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {selectedMonth && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-3 sm:p-6" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>
