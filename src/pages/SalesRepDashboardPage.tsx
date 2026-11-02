@@ -1048,7 +1048,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
 
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
 
   const loadOlderCustomers = async (): Promise<boolean | null> => {
     if (!salesRepUser?.id || !hasMoreCustomers || !customerCursor) return false;
@@ -1084,8 +1084,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     } catch { return null; } finally { setLoadingMoreInquiries(false); }
   };
 
-  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomers);
-  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries);
+  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomers, 'Load more customer accounts');
+  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries, 'Load more inquiries');
   useEffect(() => {
     if (!salesRepUser) return;
     const timer = window.setTimeout(() => { void loadRepData(false); }, searchQuery.trim() ? 300 : 0);
