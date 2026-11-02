@@ -712,6 +712,7 @@ export const CrmManagementTab: React.FC = () => {
   const [reassignModalCustomer, setReassignModalCustomer] = useState<Customer | null>(null);
   const [targetRepId, setTargetRepId] = useState('');
   const [selectedRepPerformance, setSelectedRepPerformance] = useState<SalesRepresentative | null>(null);
+  const [selectedRepInquiryCounts, setSelectedRepInquiryCounts] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!selectedRepPerformance) { setSelectedRepInquiryCounts({}); return; }
     let active = true;
