@@ -796,7 +796,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       <MonthlyOrderReport />
 
       <PipelineDistributionCards
-      <PipelineDistributionCards
         title="Store & Warehouse Distribution"
         cards={distributionCards}
         onSelectCard={(id) => {
