@@ -1,4 +1,4 @@
-import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
+import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -425,8 +425,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
       setLoadingOlderOrders(false);
     }
   };
-
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
 
   useEffect(() => {
     fetchOrders();
@@ -1805,6 +1803,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
         onClose={() => setIsScannerOpen(false)}
         onScanSuccess={handleScanSuccess}
       />
+      {hasOlderOrders && ['new_orders', 'running_orders', 'completed', 'all_orders'].includes(activeNavTab) && <InlineLoadMoreButton hasMore loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
     </OperationalDashboardLayout>
   );
 };
