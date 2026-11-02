@@ -82,14 +82,10 @@ button.record-status-inactive:hover { background: #7f1d1d; }
   color: #f8fafc !important;
 }
 
-/* Dashboard panels and order cards share one white surface. Remove the heavy
-   outlines so spacing and soft elevation separate the cards instead. */
-.dashboard-card-outline,
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(article, section)[class*="rounded-"][class*="border"],
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) div[class*="rounded-"][class*="border"][class*="shadow"],
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) div[class*="rounded-"][class*="border"][class*=" p-"],
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) button[class*="rounded-"][class*="border"][class*="shadow-sm"],
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) [id^="order-card-"] {
+/* Dashboard card depth alternates neutral surfaces so nested panels stay distinct.
+   The shared role roots cover Admin/CRM, Accounting, Factory, Production, Store,
+   Sales, Customer, and PCB job-work dashboards. */
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) {
   background-color: #fff !important;
   border-color: transparent !important;
   border-width: 0 !important;
@@ -97,15 +93,39 @@ button.record-status-inactive:hover { background: #7f1d1d; }
   box-shadow: 0 3px 12px rgb(15 23 42 / 0.14) !important;
 }
 
-/* Page-level titles sit on the charcoal canvas; card titles remain dark. */
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(h1, h2, h3, h4, h5) {
-  color: #f8fafc;
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) {
+  background-color: #edf0f2 !important;
+  border-color: transparent !important;
+  border-width: 0 !important;
+  outline: none !important;
+  box-shadow: 0 3px 12px rgb(15 23 42 / 0.14) !important;
 }
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(article, section)[class*="rounded-"][class*="border"] :is(h1, h2, h3, h4, h5),
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) div[class*="rounded-"][class*="border"][class*="shadow"] :is(h1, h2, h3, h4, h5),
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) div[class*="rounded-"][class*="border"][class*=" p-"] :is(h1, h2, h3, h4, h5),
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(header, div)[class*="bg-white"][class*="rounded-"] :is(h1, h2, h3, h4, h5),
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) header[class*="bg-white"] :is(h1, h2, h3, h4, h5) {
+
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) {
+  background-color: #fff !important;
+  border-color: transparent !important;
+  border-width: 0 !important;
+  outline: none !important;
+  box-shadow: 0 3px 12px rgb(15 23 42 / 0.14) !important;
+}
+
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) {
+  background-color: #edf0f2 !important;
+  border-color: transparent !important;
+  border-width: 0 !important;
+  outline: none !important;
+  box-shadow: 0 3px 12px rgb(15 23 42 / 0.14) !important;
+}
+
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) {
+  background-color: #fff !important;
+  border-color: transparent !important;
+  border-width: 0 !important;
+  outline: none !important;
+  box-shadow: 0 3px 12px rgb(15 23 42 / 0.14) !important;
+}
+
+:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(h1, h2, h3, h4, h5) {
   color: #0f172a !important;
 }
 
