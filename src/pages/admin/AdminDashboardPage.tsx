@@ -4,6 +4,7 @@ import { useDashboardSnapshotState } from '../../utils/dashboardSnapshotState';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { OrderRecord } from '../../types';
 import { OrderItemMatrixTable } from '../../components/dashboard/OrderItemMatrixTable';
+import { DashboardPhotoThumbnailBackfill } from '../../components/admin/DashboardPhotoThumbnailBackfill';
 import { getOrderStatusPresentation } from '../../utils/crmOrderStatusUtils';
 import { isOrderCancelled } from '../../utils/universalOrderItemUtils';
 import { highlightNotificationTarget, useNotificationTargetListener } from '../../utils/notificationNavigation';
@@ -450,6 +451,8 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
           </button>
         </div>
       </div>}
+
+      <DashboardPhotoThumbnailBackfill />
 
       {/* Keep operational feedback without the former database banner. */}
       <div className="space-y-2">
