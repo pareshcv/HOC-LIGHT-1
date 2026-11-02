@@ -178,9 +178,11 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
       }
     }
     if (!requested.length) return;
+    const requestId = filterRequestRef.current;
     setLoadingMore(true);
     try {
       const result = await requestJson(`/api/accounting/mounting-pcb?${query.toString()}`);
+      if (requestId !== filterRequestRef.current) return;
       const appendUnique = (current: any[], page: any[]) => {
         const ids = new Set(current.map(row => row.id));
         return [...current, ...page.filter(row => !ids.has(row.id))];
@@ -197,7 +199,7 @@ export const MountingPcbTab: React.FC<MountingPcbTabProps> = ({ hideJobWorkPayme
     } catch (err: any) {
       setError(err?.message || 'Could not load the next PCB history page.');
     } finally {
-      setLoadingMore(false);
+      if (requestId === filterRequestRef.current) setLoadingMore(false);
     }
   };
 
