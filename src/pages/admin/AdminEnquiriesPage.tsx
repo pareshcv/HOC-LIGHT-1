@@ -75,7 +75,7 @@ export const AdminEnquiriesPage: React.FC = () => {
     return () => window.clearTimeout(timer);
   }, [filterStatus, search, selectedMonth]);
 
-  useOrderWindowAutoLoad(() => loadEnquiryPage(true), pageHasMore);
+  useOrderWindowAutoLoad(() => loadEnquiryPage(true), pageHasMore, 'Load more inquiries');
 
   const handleDeleteEnquiry = async (id: string) => {
     await deleteEnquiry(id);
