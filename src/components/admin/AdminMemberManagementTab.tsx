@@ -234,7 +234,7 @@ export const AdminMemberManagementTab: React.FC = () => {
         // Create clean WhatsApp share link for admin
         const targetNumber = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile}`;
         const roleLabel = ROLE_INFO[formData.role]?.label || formData.role;
-        const msg = `*Lacto Enterprise • HOC Lighting*\n*Staff Member Access*\n\n👤 *Name:* ${formData.name}\n🆔 *Member ID / Login ID:* ${effectiveMemberId}\n🔑 *Password:* ${data.credentialPassword || formData.password}\n🏢 *Role:* ${roleLabel}\n\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
+        const msg = `*Lacto Enterprise • HOC Lighting*\n*Staff Member Access*\n\n👤 *Name:* ${formData.name}\n🆔 *Member ID / Login ID:* ${effectiveMemberId}\n🔑 *Password:* ${data.credentialPassword || formData.password}\n🏢 *Role:* ${roleLabel}\n\n🔗 *Login Portal:* https://hoclight.in/#auth`;
         const waShareUrl = `https://wa.me/${targetNumber}?text=${encodeURIComponent(msg)}`;
 
         setCredentialDispatch({

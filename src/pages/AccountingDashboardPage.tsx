@@ -178,6 +178,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
   const [hasOlderOrders, setHasOlderOrders] = useState(false);
   const [olderOrdersCursor, setOlderOrdersCursor] = useState<string | null>(null);
+  const pendingQueueAutoLoadCursorRef = useRef<string | null | undefined>(undefined);
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [accountingOrderCounts, setAccountingOrderCounts] = useState({ orderPiPending: 0, stockJvPending: 0, finishedStockChangePending: 0, billingPending: 0, piRevisions: 0, billingHistory: 0, billingTotalAmount: 0, dispatch: 0 });
@@ -702,6 +703,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
 
   const finishedStockChangePendingOrders = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.finishedStockChangeRequest?.status === 'PENDING');
 
+
+
   const billingPendingOrders = allOrdersForQueues.filter(o => !isOrderCancelled(o) && isAccountingBillingPendingOrder(o));
 
   const completedBillingOrders = allOrdersForQueues.filter(o => 
@@ -709,6 +712,33 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   );
 
   const ordersWithRevisions = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.piRequired && (Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0)));
+
+  // Summary badges count all months, while the order list starts with a recent
+  // page. Load older pages on demand until this pending queue is fully visible.
+  useEffect(() => {
+    const pendingQueue = ['order_pi', 'pi_revisions', 'billing', 'stock_jv', 'finished_stock_change'].includes(activeNavTab);
+    if (!pendingQueue || searchQuery.trim() || loadingOlderOrders || !hasOlderOrders) return;
+    const cursorKey = olderOrdersCursor || '__initial__';
+    if (pendingQueueAutoLoadCursorRef.current === cursorKey) return;
+    const expectedCounts: Record<string, number> = {
+      order_pi: accountingOrderCounts.orderPiPending,
+      pi_revisions: accountingOrderCounts.piRevisions,
+      billing: accountingOrderCounts.billingPending,
+      stock_jv: accountingOrderCounts.stockJvPending,
+      finished_stock_change: accountingOrderCounts.finishedStockChangePending
+    };
+    const loadedCounts: Record<string, number> = {
+      order_pi: orderPiPendingOrders.length,
+      pi_revisions: ordersWithRevisions.length,
+      billing: billingPendingOrders.length,
+      stock_jv: stockJvPendingOrders.length,
+      finished_stock_change: finishedStockChangePendingOrders.length
+    };
+    if ((loadedCounts[activeNavTab] || 0) < (expectedCounts[activeNavTab] || 0)) {
+      pendingQueueAutoLoadCursorRef.current = cursorKey;
+      void loadOlderOrders();
+    }
+  }, [activeNavTab, searchQuery, loadingOlderOrders, hasOlderOrders, olderOrdersCursor, orderPiPendingOrders.length, ordersWithRevisions.length, billingPendingOrders.length, stockJvPendingOrders.length, finishedStockChangePendingOrders.length, accountingOrderCounts.orderPiPending, accountingOrderCounts.piRevisions, accountingOrderCounts.billingPending, accountingOrderCounts.stockJvPending, accountingOrderCounts.finishedStockChangePending, loadOlderOrders]);
 
   const dispatchOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
@@ -1234,19 +1264,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         <MountingPcbTab />
       ) : (
       <div className="space-y-3 sm:space-y-6">
-        <MonthlyOrderReport />
-        {/* 1. Colorful Metric Distribution Cards */}
-        <div>
-          <PipelineDistributionCards
-            cards={distributionCards}
-            activeCardId={accountingStageForTab(activeNavTab)}
-            compactDesktop
-            mobileFixed
-            onSelectCard={(id) => selectAccountingStage(id)}
-          />
-        </div>
-
-        {/* 2. Main Action Card with Horizontal Pipeline Tabs */}
+        {/* Main Action Card with Horizontal Pipeline Tabs */}
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Pipeline Stage Bar */}
           <div className="p-2 sm:p-5 border-b border-slate-100 space-y-3">
@@ -1257,6 +1275,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   Total: <strong className="font-mono text-slate-900">{orders.length}</strong> Orders
                 </span>
               </div>
+              <div className="flex shrink-0 items-center gap-2">
+              <MonthlyOrderReport />
               <button
                 type="button"
                 onClick={handleSyncData}
@@ -1267,6 +1287,18 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
               </button>
+              </div>
+            </div>
+
+            <div className="p-2 sm:px-5 sm:pt-4">
+              <PipelineDistributionCards
+                title="Accounting Pipeline Stages"
+                cards={distributionCards}
+                activeCardId={accountingStageForTab(activeNavTab)}
+                compactDesktop
+                mobileFixed
+                onSelectCard={(id) => selectAccountingStage(id)}
+              />
             </div>
 
             {(() => {
@@ -1544,6 +1576,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </span>
               </div>
 
+              {activeNavTab === 'stock_jv' && stockJvPendingOrders.length < accountingOrderCounts.stockJvPending && (
+                <p className="rounded-lg border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-900" role="status">
+                  Loading older pending orders so the full stock journal queue is visible ({stockJvPendingOrders.length} of {accountingOrderCounts.stockJvPending})…
+                </p>
+              )}
               {activeNavTab === 'pcb_mount_pending' && pcbMountingJournals.some(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING') && (
                 <section className="rounded-2xl border-2 border-violet-300 accounting-card-neutral p-3 sm:p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold text-sm text-violet-950">PCB Mounting Usage Journals</h3><p className="text-xs text-violet-800">Job-work return usage journals and deleted-voucher stock corrections.</p></div><span className="rounded-full bg-violet-200 px-2.5 py-1 text-xs font-bold text-violet-950">{pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length} Pending action(s)</span></div>
@@ -3744,7 +3781,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           </div>
         </div>
       )}
-      {['order_pi', 'pi_revisions', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
+      {['order_pi', 'pi_revisions', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch', 'stock_jv', 'finished_stock_change'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
     </OperationalDashboardLayout>
   );
 };

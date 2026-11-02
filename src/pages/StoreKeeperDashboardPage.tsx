@@ -44,7 +44,6 @@ import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
-import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
@@ -482,16 +481,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'all', label: '6. All Orders', count: dashboardStageCounts.store_total ?? totalOrderCount }
   ];
 
-  // Pipeline Distribution Cards (6 Unified Steps)
-  const distributionCards: DistributionCardItem[] = [
-    { id: 'new', label: '1. New Orders', count: dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length, colorClass: 'text-amber-600' },
-    { id: 'issued', label: '2. Material Issued', count: dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length, colorClass: 'text-blue-600' },
-    { id: 'packing', label: '3. Packing (SKD)', count: dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length, colorClass: 'text-pink-600' },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length, colorClass: 'text-rose-600' },
-    { id: 'completed', label: '5. Completed / Cancelled', count: dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length, colorClass: 'text-emerald-600' },
-    { id: 'all', label: '6. All Orders', count: allStoreOrders.length, colorClass: 'text-slate-800' }
-  ];
-
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'new', label: '1. New Orders', icon: Clock, badge: (dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length) || undefined },
@@ -792,18 +781,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         </div>
       ) : (
       <>
-      {/* Distribution Cards (6 Unified Steps) */}
-      <MonthlyOrderReport />
-
-      <PipelineDistributionCards
-        title="Store & Warehouse Distribution"
-        cards={distributionCards}
-        onSelectCard={(id) => {
-          setActiveNavTab(id);
-          setActiveStage(id);
-        }}
-      />
-
       {/* Main Action Card (Optimized for 1-2mm mobile screen margins) */}
       <div className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
         {/* Pipeline Tabs - Single Unified Pipeline with Sync Live Data */}
@@ -817,10 +794,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             setActiveNavTab(s);
           }}
           onSyncData={handleSyncData}
+          headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport /> : undefined}
           syncing={syncing}
         />
 
-        {/* Search & Month Filter Toolbar */}
+        {/* Search & Order Sorting Toolbar */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -833,7 +811,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
             />
           </div>
 
-          {/* Due Days & Month Filter Dropdowns */}
+          {/* Due Days & Order Sorting */}
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
             <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
               <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
