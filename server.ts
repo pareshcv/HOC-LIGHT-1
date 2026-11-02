@@ -2390,9 +2390,14 @@ function summarizeStaffAccess(db: DatabaseSchema) {
   const repIds = new Set(nonAdminMembers
     .filter((member: any) => ['SALES_REPRESENTATIVE', 'SALES_HEAD'].includes(String(member.role || '').toUpperCase()))
     .map((member: any) => String(member.id || '').replace(/^member-/, '')));
+  const pcbParties = Array.isArray((db as any).mountingPcbParties) ? (db as any).mountingPcbParties : [];
+  const pcbPartyPhones = new Set(pcbParties.map((party: any) => String(party.phone || party.mobile || party.memberId || '').replace(/\\D/g, '')).filter(Boolean));
   const staff = [
-    ...nonAdminMembers.map((member: any) => ({ id: String(member.id), status: member.status })),
-    ...(((db as any).salesReps || []).filter((rep: any) => !repIds.has(String(rep.id))).map((rep: any) => ({ id: String(rep.id), status: rep.status })))
+    ...nonAdminMembers
+      .filter((member: any) => String(member.role || '').toUpperCase() !== 'PCB_JOB_WORK_PARTY' || !pcbPartyPhones.has(String(member.mobile || member.memberId || '').replace(/\\D/g, '')))
+      .map((member: any) => ({ id: String(member.id), status: member.status })),
+    ...(((db as any).salesReps || []).filter((rep: any) => !repIds.has(String(rep.id))).map((rep: any) => ({ id: String(rep.id), status: rep.status }))),
+    ...pcbParties.map((party: any) => ({ id: String(party.id), status: party.active === false ? 'inactive' : 'active' }))
   ];
   return {
     totalStaff: staff.length,
@@ -2427,6 +2432,7 @@ app.post('/api/admin/quick-controls/inactivate-all', requireMainAdminAuth, async
   const previousLock = db.adminGlobalAccessLock ? { ...db.adminGlobalAccessLock } : undefined;
   const previousMembers = ((db as any).members || []).map((member: any) => ({ ...member }));
   const previousSalesReps = ((db as any).salesReps || []).map((rep: any) => ({ ...rep }));
+  const previousPcbParties = ((db as any).mountingPcbParties || []).map((party: any) => ({ ...party }));
   const startedAt = Date.now();
   const until = startedAt + durationMs;
 
@@ -2435,6 +2441,7 @@ app.post('/api/admin/quick-controls/inactivate-all', requireMainAdminAuth, async
     if (!['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(String(member.role || '').toUpperCase())) member.status = 'inactive';
   });
   ((db as any).salesReps || []).forEach((rep: any) => { rep.status = 'inactive'; });
+  ((db as any).mountingPcbParties || []).forEach((party: any) => { party.active = false; });
 
   // Do not publish a lock to secondary cloud storage until the authoritative
   // Hostinger MySQL snapshot confirms it. This prevents a failed DB write from
@@ -2443,6 +2450,7 @@ app.post('/api/admin/quick-controls/inactivate-all', requireMainAdminAuth, async
   if (!saved) {
     (db as any).members = previousMembers;
     (db as any).salesReps = previousSalesReps;
+    (db as any).mountingPcbParties = previousPcbParties;
     if (previousLock) db.adminGlobalAccessLock = previousLock;
     else delete db.adminGlobalAccessLock;
     await saveDatabase(db, false);
@@ -2463,15 +2471,18 @@ app.post('/api/admin/quick-controls/activate-all', requireMainAdminAuth, async (
 
   const previousMembers = ((db as any).members || []).map((member: any) => ({ ...member }));
   const previousSalesReps = ((db as any).salesReps || []).map((rep: any) => ({ ...rep }));
+  const previousPcbParties = ((db as any).mountingPcbParties || []).map((party: any) => ({ ...party }));
   ((db as any).members || []).forEach((member: any) => {
     if (!['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(String(member.role || '').toUpperCase())) member.status = 'active';
   });
   ((db as any).salesReps || []).forEach((rep: any) => { rep.status = 'active'; });
+  ((db as any).mountingPcbParties || []).forEach((party: any) => { party.active = true; });
 
   const saved = await saveDatabase(db, false);
   if (!saved) {
     (db as any).members = previousMembers;
     (db as any).salesReps = previousSalesReps;
+    (db as any).mountingPcbParties = previousPcbParties;
     await saveDatabase(db, false);
     return res.status(503).json({ success: false, error: 'PERSISTENCE_FAILED', message: 'Account activation was not confirmed in MySQL.' });
   }
