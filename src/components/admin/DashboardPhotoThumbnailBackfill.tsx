@@ -62,14 +62,17 @@ export const DashboardPhotoThumbnailBackfill: React.FC = () => {
       const first: PendingImage = await adminJson('/api/admin/dashboard-photo-thumbnails/pending');
       setInitialTotal(first.remaining || 0);
       let next = first;
+      let completed = 0;
+      const total = first.remaining || 0;
       while (next.record && !stopRef.current) {
         const thumbnailDataUrl = await makeThumbnail(next.record);
         const result = await adminJson('/api/admin/dashboard-photo-thumbnails/backfill', {
           method: 'POST',
           body: JSON.stringify({ source: next.record, thumbnailDataUrl })
         });
-        setProcessed(count => count + 1);
-        setMessage(`Created thumbnails for ${processed + 1} of ${initialTotal || first.remaining} legacy images…`);
+        completed += 1;
+        setProcessed(completed);
+        setMessage(`Created thumbnails for ${completed} of ${total} legacy images…`);
         if (!result.remaining) break;
         next = await adminJson('/api/admin/dashboard-photo-thumbnails/pending');
       }
