@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -792,6 +793,9 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       ) : (
       <>
       {/* Distribution Cards (6 Unified Steps) */}
+      <MonthlyOrderReport />
+
+      <PipelineDistributionCards
       <PipelineDistributionCards
         title="Store & Warehouse Distribution"
         cards={distributionCards}
