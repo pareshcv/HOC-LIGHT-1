@@ -6768,7 +6768,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
       const page = matchingOrders.slice(offset, offset + pageSize);
       const visible = canViewFinancialDetails ? page : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
-        includeInstructionHistory: ['FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(actorRole)
+        includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
       }));
       const hasMore = offset + page.length < matchingOrders.length;
       return res.json({ records: visible, totalMatches: matchingOrders.length, hasMore, nextCursor: hasMore ? String(offset + page.length) : null });
