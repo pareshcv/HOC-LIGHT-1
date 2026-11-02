@@ -494,11 +494,11 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
-    { id: 'new', label: '1. New Orders', icon: Clock, badge: dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length || undefined },
-    { id: 'issued', label: '2. Material Issued', icon: Layers, badge: dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length || undefined },
-    { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length || undefined },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length || undefined },
-    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length || undefined },
+    { id: 'new', label: '1. New Orders', icon: Clock, badge: (dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length) || undefined },
+    { id: 'issued', label: '2. Material Issued', icon: Layers, badge: (dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length) || undefined },
+    { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: (dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length) || undefined },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: (dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length) || undefined },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: (dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length) || undefined },
     { id: 'all', label: '6. All Orders', icon: Boxes, badge: dashboardStageCounts.store_total ?? totalOrderCount }
   ];
 
