@@ -9719,10 +9719,17 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const pagination: Record<string, any> = {};
     const pageCollection = (rows: any[], cursorKey: string, predicate?: (row: any) => boolean) => {
       const query = String(req.query.q || '').trim().toLowerCase();
-      const matching = rows.filter((row: any) =>
-        (!query || JSON.stringify(row || {}).toLowerCase().includes(query)) &&
-        (!predicate || predicate(row))
-      );
+      const matching = rows.filter((row: any) => {
+        let searchText = JSON.stringify(row || {});
+        if (cursorKey === 'transactionCursor') {
+          const party = (((db as any).mountingPcbParties || []) as any[]).find((entry: any) => String(entry.id) === String(row.partyId));
+          const bare = (((db as any).mountingPcbItems || []) as any[]).find((entry: any) => String(entry.id) === String(row.bareItemId));
+          const finish = (bare?.finishedItems || []).find((entry: any) => String(entry.id) === String(row.finishedItemId));
+          const smd = (((db as any).mountingPcbSmdItems || []) as any[]).find((entry: any) => String(entry.id) === String(row.smdItemId));
+          searchText += ' ' + [party?.name, bare?.name, finish?.name, smd?.name].join(' ');
+        }
+        return (!query || searchText.toLowerCase().includes(query)) && (!predicate || predicate(row));
+      });
       const oldestFirst = String(req.query.sort || '').toLowerCase() === 'oldest';
       const sorted = matching.slice().sort((a: any, b: any) => {
         const order = String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')) ||
