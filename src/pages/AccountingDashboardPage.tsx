@@ -319,6 +319,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [inquiryPiCursor, setInquiryPiCursor] = useState<string | null>(null);
   const [inquiryPiHasMore, setInquiryPiHasMore] = useState(false);
   const [inquiryPiTotal, setInquiryPiTotal] = useState(0);
+  const [inquiryPiPendingTotal, setInquiryPiPendingTotal] = useState(0);
+  const [inquiryPiDoneTotal, setInquiryPiDoneTotal] = useState(0);
   const [stockJvCursor, setStockJvCursor] = useState<string | null>(null);
   const [stockJvHasMore, setStockJvHasMore] = useState(false);
   const [stockJvTotal, setStockJvTotal] = useState(0);
@@ -410,6 +412,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             setInquiryPiHasMore(Boolean(payload.hasMore));
             fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
             setInquiryPiTotal(fetchedInquiryTotal);
+            setInquiryPiPendingTotal(Number(payload.pendingTotal ?? data.length));
+            setInquiryPiDoneTotal(Number(payload.doneTotal ?? 0));
           }
         } catch (err) { console.warn('Inquiry PIs response warning in accounting:', err); }
       } else if (inquiriesResult.status === 'rejected') {
@@ -483,6 +487,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           setInquiryPiCursor(payload.nextCursor || null);
           setInquiryPiHasMore(Boolean(payload.hasMore));
           setInquiryPiTotal(Number(payload.totalMatches ?? inquiryPiTotal));
+          setInquiryPiPendingTotal(Number(payload.pendingTotal ?? inquiryPiPendingTotal));
+          setInquiryPiDoneTotal(Number(payload.doneTotal ?? inquiryPiDoneTotal));
         } else if (kind === 'stock-jv') {
           const page = Array.isArray(payload) ? payload : payload.records || [];
           setJvHistoryList(current => [...current, ...page.filter((row: any) => !current.some(existing => existing.id === row.id))]);
@@ -747,7 +753,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   }, [orders, orderPiPendingOrders, stockJvPendingOrders, billingPendingOrders, completedBillingOrders, dispatchOrders]);
 
   // Four top-level accounting stages, with detailed work areas in their subtabs.
-  const proformaPendingCount = (selectedMonth === 'ALL' ? inquiryPiTotal : pendingInquiryPis.length) + accountingOrderCounts.orderPiPending;
+  const proformaPendingCount = inquiryPiPendingTotal + accountingOrderCounts.orderPiPending;
   const stockJournalPendingCount = accountingOrderCounts.stockJvPending + accountingOrderCounts.finishedStockChangePending + pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length;
   const postedPcbMountCount = pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).length;
 
@@ -1285,9 +1291,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
             {(() => {
               const tabsByStage: Record<string, Array<{ id: string; label: string; compactLabel?: string; count?: number }>> = {
                 proforma_invoice: [
-                  { id: 'inquiry_pi', label: 'Inquiry PI Pending', compactLabel: 'INQ PI', count: selectedMonth === 'ALL' ? inquiryPiTotal : pendingInquiryPis.length },
+                  { id: 'inquiry_pi', label: 'Inquiry PI Pending', compactLabel: 'INQ PI', count: inquiryPiPendingTotal },
                   { id: 'order_pi', label: 'Order PI Pending', compactLabel: 'ORD PI', count: accountingOrderCounts.orderPiPending },
-                  { id: 'inquiry_pi_revisions', label: 'Inquiry PI Revision', compactLabel: 'INQ REV', count: doneInquiryPis.length },
+                  { id: 'inquiry_pi_revisions', label: 'Inquiry PI Revision', compactLabel: 'INQ REV', count: inquiryPiDoneTotal },
                   { id: 'pi_revisions', label: 'Order PI Revision', compactLabel: 'ORD REV', count: accountingOrderCounts.piRevisions }
                 ],
                 stock_journal: [
@@ -1395,7 +1401,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <h2 className="font-bold text-sm text-slate-900">Lead Inquiries Awaiting Estimate PI</h2>
                 </div>
                 <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-bold">
-                  {pendingInquiryPis.length} Inquiries Pending
+                  {inquiryPiPendingTotal} Inquiries Pending
                 </span>
               </div>
 
@@ -1791,12 +1797,12 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               </div>
 
               {/* Inquiry PIs Section (shown in 'all' or 'inquiries') */}
-              {activeNavTab === 'inquiry_pi_revisions' && doneInquiryPis.length > 0 && (
+              {activeNavTab === 'inquiry_pi_revisions' && inquiryPiDoneTotal > 0 && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between pt-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-amber-800 flex items-center gap-1.5">
                       <FileText className="w-4 h-4 text-amber-600" />
-                      Issued Inquiry Estimate PIs ({doneInquiryPis.length})
+                      Issued Inquiry Estimate PIs ({inquiryPiDoneTotal})
                     </span>
                   </div>
                   <div className="space-y-2">
@@ -1942,7 +1948,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </div>
               )}
 
-              {accountingOrderCounts.piRevisions === 0 && doneInquiryPis.length === 0 && (
+              {accountingOrderCounts.piRevisions === 0 && inquiryPiDoneTotal === 0 && (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <Layers className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No PI revisions have been recorded yet.
