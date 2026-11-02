@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { getApprovedPi } from '../utils/accountingProvenance';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
@@ -1232,6 +1233,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       ) : activeNavTab === 'mounting_pcb' ? (
         <MountingPcbTab />
       ) : (
+        <MonthlyOrderReport />
       <div className="space-y-3 sm:space-y-6">
         {/* 1. Colorful Metric Distribution Cards */}
         <div>
