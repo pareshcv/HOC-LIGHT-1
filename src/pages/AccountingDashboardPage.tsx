@@ -1,4 +1,4 @@
-import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
+import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { getApprovedPi } from '../utils/accountingProvenance';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
@@ -580,8 +580,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       setLoadingOlderOrders(false);
     }
   };
-
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
 
   useEffect(() => {
     let active = true;
@@ -3777,6 +3775,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
           </div>
         </div>
       )}
+      {['order_pi', 'pi_revisions', 'billing', 'billing_history', 'delivery_without_bill', 'delivery_with_bill', 'delivery_dispatch'].includes(activeNavTab) && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
     </OperationalDashboardLayout>
   );
 };
