@@ -3,38 +3,39 @@ import { useEffect, useRef } from 'react';
 type OlderOrderPageLoader = () => Promise<boolean | null | void>;
 
 /**
- * Continue fetching cursor pages in the background after the initial order
- * window is shown. This keeps the full queue available without tying data
- * loading to scroll position, which was unreliable on mobile and left counts
- * larger than the records rendered on screen.
+ * Load one 50-record cursor page when the user scrolls near the end of a
+ * dashboard. A completed request waits for the next scroll gesture, so large
+ * queues are never drained into memory in the background.
  */
 export function useOrderWindowAutoLoad(loadOlder: OlderOrderPageLoader, enabled: boolean): void {
   const loaderRef = useRef(loadOlder);
+  const loadingRef = useRef(false);
+  const moreRef = useRef(enabled);
   loaderRef.current = loadOlder;
+  moreRef.current = enabled;
 
   useEffect(() => {
     if (!enabled) return;
-
     let cancelled = false;
-    const loadRemainingPages = async () => {
-      let retryCount = 0;
-      while (!cancelled) {
+    const maybeLoadNext = async () => {
+      if (cancelled || loadingRef.current || !moreRef.current) return;
+      const remaining = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+      if (remaining > 500) return;
+      loadingRef.current = true;
+      try {
         const hasMore = await loaderRef.current();
-        if (hasMore === false || hasMore === undefined) return;
-        if (hasMore === null) {
-          if (retryCount >= 3) return;
-          await new Promise<void>(resolve => window.setTimeout(resolve, 500 * (2 ** retryCount)));
-          retryCount += 1;
-          continue;
-        }
-        retryCount = 0;
-        // Give React time to publish the new cursor/loading state before the
-        // next callback reads it, and keep requests from hammering the API.
-        await new Promise<void>(resolve => window.setTimeout(resolve, 200));
+        if (hasMore === false) moreRef.current = false;
+      } finally {
+        loadingRef.current = false;
       }
     };
-
-    void loadRemainingPages();
-    return () => { cancelled = true; };
+    window.addEventListener('scroll', maybeLoadNext, { passive: true });
+    window.addEventListener('resize', maybeLoadNext, { passive: true });
+    void maybeLoadNext();
+    return () => {
+      cancelled = true;
+      window.removeEventListener('scroll', maybeLoadNext);
+      window.removeEventListener('resize', maybeLoadNext);
+    };
   }, [enabled]);
 }

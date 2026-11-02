@@ -1,5 +1,6 @@
 import { OrderCardItemMatrix } from '../../components/dashboard/OrderCardItemMatrix';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useOrderWindowAutoLoad } from '../../hooks/useOrderWindowAutoLoad';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { EnquiryRecord } from '../../types';
 import { 
@@ -34,6 +35,11 @@ export const AdminEnquiriesPage: React.FC = () => {
   const [sortOption, setSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [pageEnquiries, setPageEnquiries] = useState<EnquiryRecord[]>([]);
+  const [pageCursor, setPageCursor] = useState<string | null>(null);
+  const [pageHasMore, setPageHasMore] = useState(false);
+  const [pageTotal, setPageTotal] = useState(0);
+  const [loadingPage, setLoadingPage] = useState(false);
   useNotificationTargetListener(['admin'], target => {
     if (!target.enquiryId) return;
     setFilterStatus('all');
@@ -42,8 +48,38 @@ export const AdminEnquiriesPage: React.FC = () => {
     highlightNotificationTarget(target);
   });
 
+  const loadEnquiryPage = async (append = false): Promise<boolean | null> => {
+    if (loadingPage) return null;
+    setLoadingPage(true);
+    try {
+      const params = new URLSearchParams({ limit: '50', status: filterStatus, month: selectedMonth });
+      if (search.trim()) params.set('q', search.trim());
+      if (append && pageCursor) params.set('cursor', pageCursor);
+      const response = await fetch(`/api/crm/enquiries?${params.toString()}`, { cache: 'no-store' });
+      if (!response.ok) return response.status >= 500 ? null : false;
+      const payload = await response.json();
+      const page: EnquiryRecord[] = payload.records || [];
+      setPageEnquiries(current => append ? [...current, ...page.filter(entry => !current.some(row => row.id === entry.id))] : page);
+      setPageCursor(payload.nextCursor || null);
+      setPageHasMore(Boolean(payload.hasMore));
+      setPageTotal(Number(payload.totalMatches) || 0);
+      return Boolean(payload.hasMore);
+    } catch (error) {
+      console.error('Could not load inquiry page:', error);
+      return null;
+    } finally { setLoadingPage(false); }
+  };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadEnquiryPage(false); }, search.trim() ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [filterStatus, search, selectedMonth]);
+
+  useOrderWindowAutoLoad(() => loadEnquiryPage(true), pageHasMore);
+
   const handleDeleteEnquiry = async (id: string) => {
     await deleteEnquiry(id);
+    void loadEnquiryPage(false);
     setConfirmDeleteId(null);
     setToastMessage('Enquiry deleted successfully');
     setTimeout(() => {
@@ -52,7 +88,7 @@ export const AdminEnquiriesPage: React.FC = () => {
   };
 
   const filteredEnquiries = sortOrdersUniversally(
-    enquiries.filter((e) => {
+    pageEnquiries.filter((e) => {
       if (!isItemInSelectedMonth(e, selectedMonth)) return false;
       if (filterStatus !== 'all' && e.status !== filterStatus) return false;
       if (search.trim()) {
@@ -110,7 +146,7 @@ export const AdminEnquiriesPage: React.FC = () => {
             WhatsApp & B2B Trade Enquiries
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Track visitors who initiated quotation requests, model inquiries, or direct WhatsApp chats.
+            Track visitors who initiated quotation requests, model inquiries, or direct WhatsApp chats. {pageTotal} matching inquiries.
           </p>
         </div>
 
@@ -311,6 +347,7 @@ export const AdminEnquiriesPage: React.FC = () => {
           ))}
         </div>
       )}
+      {pageHasMore && <button type="button" onClick={() => { void loadEnquiryPage(true); }} disabled={loadingPage} className="mx-auto block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-60">{loadingPage ? 'Loading…' : 'Load next 50 inquiries'}</button>}
     </div>
   );
 };

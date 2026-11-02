@@ -22,6 +22,14 @@ interface MountingPcbLedgerExplorerProps {
   showSummaryCards?: boolean;
   showRecentHistory?: boolean;
   showStatisticsTriggers?: boolean;
+  summaryBareBalances?: any[];
+  summarySmdBalances?: any[];
+  summaryAutomaticUsage?: any[];
+  onHistoryFiltersChange?: (filters: Record<string, string>) => void;
+  onLoadMore?: () => void;
+  historyHasMore?: boolean;
+  historyTotal?: number;
+  loadingMore?: boolean;
 }
 
 const formatLedgerDate = (value: string) => {
@@ -47,13 +55,22 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
   parties,
   showSummaryCards = false,
   showRecentHistory = true,
-  showStatisticsTriggers = true
+  showStatisticsTriggers = true,
+  summaryBareBalances,
+  summarySmdBalances,
+  summaryAutomaticUsage,
+  onHistoryFiltersChange,
+  onLoadMore,
+  historyHasMore = false,
+  historyTotal = 0,
+  loadingMore = false
 }) => {
   const [activeView, setActiveView] = useState<ExplorerKind | 'ALL' | 'BARE_STATS' | 'SMD_STATS' | 'ASSEMBLY_STATS' | null>(null);
   const [selectedModel, setSelectedModel] = useState<ModelSelection | null>(null);
   const [selectedVoucherId, setSelectedVoucherId] = useState('');
   const [fixedMovement, setFixedMovement] = useState<FixedMovement>(null);
   const [dateFilter, setDateFilter] = useState('');
+  const [searchText, setSearchText] = useState('');
   const [monthFilter, setMonthFilter] = useState('');
   const [pcbFilter, setPcbFilter] = useState('');
   const [assemblyFilter, setAssemblyFilter] = useState('');
@@ -62,6 +79,35 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
   useEffect(() => {
     if (partyScopeId && !parties.some(party => party.id === partyScopeId)) setPartyScopeId('');
   }, [parties, partyScopeId]);
+
+  useEffect(() => {
+    if (!activeView || !onHistoryFiltersChange) return;
+    const timer = window.setTimeout(() => {
+      const filters: Record<string, string> = {};
+      if (searchText.trim()) filters.q = searchText.trim();
+      if (dateFilter) filters.date = dateFilter;
+      if (monthFilter) filters.month = monthFilter;
+      if (partyScopeId) filters.partyId = partyScopeId;
+      if (fixedMovement) filters.movement = fixedMovement;
+      if (pcbFilter) filters.bareItemId = pcbFilter;
+      if (assemblyFilter.startsWith('SMD:')) filters.smdItemId = assemblyFilter.slice(4);
+      else if (assemblyFilter.startsWith('FINISH:')) filters.finishedItemId = assemblyFilter.slice(7);
+      if (selectedVoucherId && activeView === 'ALL') filters.voucherId = selectedVoucherId;
+      if (selectedModel) {
+        if (selectedModel.kind === 'BARE') filters.bareItemId = selectedModel.id;
+        else if (selectedModel.kind === 'SMD') filters.smdItemId = selectedModel.id;
+        else filters.finishedItemId = selectedModel.id;
+        filters.sort = 'oldest';
+      } else if (activeView === 'BARE_ISSUED') filters.movement = 'BARE_ISSUE';
+      else if (activeView === 'SMD_ISSUED') filters.movement = 'SMD_ISSUE';
+      else if (activeView === 'BARE_STATS' || activeView === 'BARE_PENDING') filters.bareItemId = '';
+      else if (activeView === 'SMD_STATS' || activeView === 'SMD_PENDING') filters.smdItemId = '';
+      onHistoryFiltersChange(filters);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [activeView, searchText, dateFilter, monthFilter, pcbFilter, assemblyFilter, partyScopeId, fixedMovement, selectedVoucherId, selectedModel, onHistoryFiltersChange]);
+
+
 
   const activeTransactions = useMemo(
     () => transactions.filter(tx => !tx.deletedAt),
@@ -76,12 +122,16 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
     [activeTransactions, partyScopeId]
   );
   const bareBalances = useMemo(
-    () => summarizeMountingPcbJobWork(items, scopedParties, scopedTransactions),
-    [items, scopedParties, scopedTransactions]
+    () => summaryBareBalances
+      ? summaryBareBalances.filter(row => !partyScopeId || row.partyId === partyScopeId)
+      : summarizeMountingPcbJobWork(items, scopedParties, scopedTransactions),
+    [items, scopedParties, scopedTransactions, partyScopeId, summaryBareBalances]
   );
   const smdBalances = useMemo(
-    () => summarizeMountingPcbSmdStock(smdItems, scopedParties, scopedTransactions),
-    [smdItems, scopedParties, scopedTransactions]
+    () => summarySmdBalances
+      ? summarySmdBalances.filter(row => !partyScopeId || row.partyId === partyScopeId)
+      : summarizeMountingPcbSmdStock(smdItems, scopedParties, scopedTransactions),
+    [smdItems, scopedParties, scopedTransactions, partyScopeId, summarySmdBalances]
   );
   const movementVouchers = useMemo(
     () => groupMountingPcbTransactionsByVoucher(scopedTransactions),
@@ -112,12 +162,14 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
     [assemblyModels]
   );
 
-  const issuedBareIds = useMemo(() => new Set(scopedTransactions
-    .filter(tx => tx.type === 'BARE_ISSUE' && Number(tx.quantity) > 0)
-    .map(tx => tx.bareItemId)), [scopedTransactions]);
-  const issuedSmdIds = useMemo(() => new Set(scopedTransactions
-    .filter(tx => tx.type === 'SMD_ISSUE' && Number(tx.quantity) > 0)
-    .map(tx => tx.smdItemId || '')), [scopedTransactions]);
+  const issuedBareIds = useMemo(() => new Set(summaryBareBalances
+    ? summaryBareBalances.filter(row => (!partyScopeId || row.partyId === partyScopeId) && row.issued > 0).map(row => row.bareItemId)
+    : scopedTransactions.filter(tx => tx.type === 'BARE_ISSUE' && Number(tx.quantity) > 0).map(tx => tx.bareItemId)),
+  [summaryBareBalances, partyScopeId, scopedTransactions]);
+  const issuedSmdIds = useMemo(() => new Set(summarySmdBalances
+    ? summarySmdBalances.filter(row => (!partyScopeId || row.partyId === partyScopeId) && row.issued > 0).map(row => row.smdItemId)
+    : scopedTransactions.filter(tx => tx.type === 'SMD_ISSUE' && Number(tx.quantity) > 0).map(tx => tx.smdItemId || '')),
+  [summarySmdBalances, partyScopeId, scopedTransactions]);
   const bareModelOptions = useMemo(() => items.filter(item => issuedBareIds.has(item.id)), [items, issuedBareIds]);
   const smdModelOptions = useMemo(() => smdItems.filter(item => issuedSmdIds.has(item.id)), [smdItems, issuedSmdIds]);
   const assemblyModelOptions = useMemo(
@@ -150,11 +202,11 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
   }), [smdModelOptions, smdBalances]);
 
   const assemblyStats = useMemo(() => assemblyModelOptions.map(model => {
-    const returned = scopedTransactions
-      .filter(tx => tx.type === 'FINISHED_RETURN' && tx.finishedItemId === model.id)
-      .reduce((sum, tx) => sum + Number(tx.quantity || 0), 0);
+    const returned = summaryAutomaticUsage
+      ? summaryAutomaticUsage.filter(row => row.finishedItemId === model.id && (!partyScopeId || row.partyId === partyScopeId)).reduce((sum, row) => sum + Number(row.finishedQuantity || 0), 0)
+      : scopedTransactions.filter(tx => tx.type === 'FINISHED_RETURN' && tx.finishedItemId === model.id).reduce((sum, tx) => sum + Number(tx.quantity || 0), 0);
     return { ...model, returned };
-  }), [assemblyModelOptions, scopedTransactions]);
+  }), [assemblyModelOptions, scopedTransactions, summaryAutomaticUsage, partyScopeId]);
 
   const bareIssuedTotal = bareStats.reduce((sum, row) => sum + row.issued, 0);
   const barePendingTotal = bareStats.reduce((sum, row) => sum + row.pending, 0);
@@ -196,6 +248,7 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
     setMonthFilter('');
     setPcbFilter('');
     setAssemblyFilter('');
+    setSearchText('');
     setFixedMovement(movement);
     setSelectedVoucherId(voucherId);
     setSelectedModel(null);
@@ -207,6 +260,12 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
     setSelectedModel(null);
     setSelectedVoucherId('');
     setFixedMovement(null);
+    setSearchText('');
+    setDateFilter('');
+    setMonthFilter('');
+    setPcbFilter('');
+    setAssemblyFilter('');
+    if (onHistoryFiltersChange) onHistoryFiltersChange({});
   };
 
   const selectedModelTransactions = (selection: ModelSelection) => {
@@ -312,7 +371,8 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
   };
 
   const renderFullHistory = () => <div className="space-y-3">
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-6">
+      <label className="text-[11px] font-bold text-slate-700">Search all ledger records<input type="search" value={searchText} onChange={event => setSearchText(event.target.value)} placeholder="Voucher, party, model, notes…" className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs" /></label>
       {parties.length > 1 && <label className="text-[11px] font-bold text-slate-700">Party<select value={partyScopeId} onChange={event => { setPartyScopeId(event.target.value); setPcbFilter(''); setAssemblyFilter(''); }} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs"><option value="">All parties</option>{parties.map(party => <option key={party.id} value={party.id}>{party.name}</option>)}</select></label>}
       <label className="text-[11px] font-bold text-slate-700">Date<input type="date" value={dateFilter} onChange={event => setDateFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs" /></label>
       <label className="text-[11px] font-bold text-slate-700">Month<input type="month" value={monthFilter} onChange={event => setMonthFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs" /></label>
@@ -320,8 +380,8 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
       <label className="text-[11px] font-bold text-slate-700">Assembly / SMD model<select value={assemblyFilter} onChange={event => setAssemblyFilter(event.target.value)} className="mt-1 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2 py-2 text-xs"><option value="">All issued Assembly / SMD models</option>{assemblyModelOptions.map(model => <option key={'FINISH:' + model.id} value={'FINISH:' + model.id}>Finish: {model.name}</option>)}{smdModelOptions.map(model => <option key={'SMD:' + model.id} value={'SMD:' + model.id}>SMD: {model.name}</option>)}</select></label>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-      <span>{filteredVouchers.length} voucher(s) found</span>
-      {(dateFilter || monthFilter || pcbFilter || assemblyFilter || fixedMovement || partyScopeId) && <button type="button" onClick={() => { setDateFilter(''); setMonthFilter(''); setPcbFilter(''); setAssemblyFilter(''); setPartyScopeId(parties.length === 1 ? parties[0].id : ''); setFixedMovement(null); setSelectedVoucherId(''); }} className="font-bold text-indigo-700 underline">Clear filters</button>}
+      <span>{filteredVouchers.length} voucher(s) loaded of {historyTotal} matching</span>
+      {(dateFilter || monthFilter || pcbFilter || assemblyFilter || fixedMovement || partyScopeId) && <button type="button" onClick={() => { setSearchText(''); setDateFilter(''); setMonthFilter(''); setPcbFilter(''); setAssemblyFilter(''); setPartyScopeId(parties.length === 1 ? parties[0].id : ''); setFixedMovement(null); setSelectedVoucherId(''); }} className="font-bold text-indigo-700 underline">Clear filters</button>}
     </div>
     {!filteredVouchers.length ? <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No voucher entries match these filters.</p> : <div className="max-h-[56vh] overflow-auto rounded-lg border border-slate-200">
       <table className="w-full min-w-[650px] text-left text-sm">
@@ -403,6 +463,7 @@ export const MountingPcbLedgerExplorer: React.FC<MountingPcbLedgerExplorerProps>
         {activeView === 'ALL' ? renderFullHistory() :
           selectedModel !== null || activeView === 'BARE_STATS' || activeView === 'SMD_STATS' || activeView === 'ASSEMBLY_STATS' || activeView === 'BARE_PENDING' || activeView === 'SMD_PENDING' ? renderStatistics() :
           activeView === 'BARE_ISSUED' || activeView === 'SMD_ISSUED' ? <div className="space-y-3"><div className="flex justify-end"><button type="button" onClick={() => openAll(activeView === 'BARE_ISSUED' ? 'BARE_ISSUE' : 'SMD_ISSUE')} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white">View All vouchers</button></div>{renderIssueVoucherRows(activeView)}</div> : null}
+        {historyHasMore && <div className="mt-3 flex justify-center"><button type="button" onClick={onLoadMore} disabled={loadingMore} className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{loadingMore ? 'Loading…' : 'Load next 50 records'}</button></div>}
       </section>
     </div>}
   </div>;

@@ -25,10 +25,25 @@ export function isPrivateMediaUrl(url: string): boolean {
   }
 }
 
+export function getFullMediaUrl(url: string): string {
+  if (!url || typeof window === 'undefined') return url;
+  try {
+    const parsed = new URL(url, window.location.origin);
+    parsed.searchParams.delete('thumbnail');
+    return parsed.origin === window.location.origin ? parsed.pathname + parsed.search + parsed.hash : parsed.toString();
+  } catch { return url; }
+}
+
+export function getThumbnailMediaUrl(url: string): string | null {
+  if (!url || typeof window === 'undefined') return null;
+  try { return new URL(url, window.location.origin).searchParams.get('thumbnail'); } catch { return null; }
+}
+
 /** Load protected order media with the signed-in account token for browser image elements. */
 export async function loadAuthenticatedMedia(url: string): Promise<{ src: string; revoke?: () => void }> {
-  if (!isPrivateMediaUrl(url)) return { src: url };
-  const response = await fetch(url, { headers: getStaffAuthHeaders(), credentials: 'same-origin' });
+  const fullUrl = getFullMediaUrl(url);
+  if (!isPrivateMediaUrl(fullUrl)) return { src: fullUrl };
+  const response = await fetch(fullUrl, { headers: getStaffAuthHeaders(), credentials: 'same-origin' });
   if (!response.ok) throw new Error(`Could not load private media (HTTP ${response.status}).`);
   const objectUrl = URL.createObjectURL(await response.blob());
   return { src: objectUrl, revoke: () => URL.revokeObjectURL(objectUrl) };

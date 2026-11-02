@@ -163,6 +163,15 @@ export const CrmManagementTab: React.FC = () => {
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>(initialCrmData.auditLogs || []);
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditActionType, setAuditActionType] = useState('ALL');
+  const [auditSalesRepId, setAuditSalesRepId] = useState('');
+  const [auditOrderSearch, setAuditOrderSearch] = useState('');
+  const [auditItemSearch, setAuditItemSearch] = useState('');
+  const [auditCursor, setAuditCursor] = useState<string | null>(null);
+  const [auditHasMore, setAuditHasMore] = useState(false);
+  const [auditTotal, setAuditTotal] = useState(0);
+  const [auditLoading, setAuditLoading] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Active Sessions Monitor State
@@ -205,17 +214,36 @@ export const CrmManagementTab: React.FC = () => {
     }
   };
 
-  const refreshAuditLogs = async () => {
+  const refreshAuditLogs = async (append = false) => {
+    if (auditLoading) return;
+    setAuditLoading(true);
     try {
-      const res = await fetch('/api/crm/audit-logs', { cache: 'no-store' });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) setAuditLogs(data);
-      }
+      const params = new URLSearchParams({ limit: '50' });
+      if (append && auditCursor) params.set('cursor', auditCursor);
+      if (auditSearch.trim()) params.set('q', auditSearch.trim());
+      if (auditActionType !== 'ALL') params.set('actionType', auditActionType);
+      if (auditSalesRepId) params.set('salesRepId', auditSalesRepId);
+      if (auditOrderSearch.trim()) params.set('order', auditOrderSearch.trim());
+      if (auditItemSearch.trim()) params.set('item', auditItemSearch.trim());
+      const res = await fetch(`/api/crm/audit-logs?${params.toString()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const page: AuditLogRecord[] = data.records || [];
+      setAuditLogs(current => append ? [...current, ...page] : page);
+      setAuditCursor(data.nextCursor || null);
+      setAuditHasMore(Boolean(data.hasMore));
+      setAuditTotal(Number(data.totalMatches) || 0);
     } catch (error) {
       console.error('Failed to refresh audit logs:', error);
+    } finally {
+      setAuditLoading(false);
     }
   };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void refreshAuditLogs(false); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [auditSearch, auditActionType, auditSalesRepId, auditOrderSearch, auditItemSearch]);
 
   // Password Reveal state (server-authorized, masked by default)
   const [revealedPasswords, setRevealedPasswords] = useState<Record<string, string>>({});
@@ -671,6 +699,15 @@ export const CrmManagementTab: React.FC = () => {
 
   // Customer Filters & Reassign Modal
   const [customerSearch, setCustomerSearch] = useState('');
+  const [customerCursor, setCustomerCursor] = useState<string | null>(null);
+  const [hasMoreCustomerRecords, setHasMoreCustomerRecords] = useState(false);
+  const [customerTotalRecords, setCustomerTotalRecords] = useState(0);
+  const [loadingMoreCustomers, setLoadingMoreCustomers] = useState(false);
+  const [inquirySearch, setInquirySearch] = useState('');
+  const [inquiryCursor, setInquiryCursor] = useState<string | null>(null);
+  const [hasMoreInquiries, setHasMoreInquiries] = useState(false);
+  const [inquiryTotal, setInquiryTotal] = useState(0);
+  const [loadingMoreInquiries, setLoadingMoreInquiries] = useState(false);
   const [selectedRepFilter, setSelectedRepFilter] = useState('all');
   const [reassignModalCustomer, setReassignModalCustomer] = useState<Customer | null>(null);
   const [targetRepId, setTargetRepId] = useState('');
@@ -716,10 +753,10 @@ export const CrmManagementTab: React.FC = () => {
       const [statsRes, repsRes, custRes, inqRes, ordRes, auditRes, membersRes] = await Promise.all([
         fetch('/api/crm/stats').catch(() => null),
         fetch('/api/sales-reps?all=true').catch(() => null),
-        fetch('/api/customers').catch(() => null),
-        fetch('/api/crm/enquiries').catch(() => null),
+        fetch(`/api/customers?limit=50${customerSearch.trim() ? `&q=${encodeURIComponent(customerSearch.trim())}` : ''}`).catch(() => null),
+        fetch(`/api/crm/enquiries?limit=50${inquirySearch.trim() ? `&q=${encodeURIComponent(inquirySearch.trim())}` : ''}`).catch(() => null),
         fetch('/api/orders?window=initial').catch(() => null),
-        fetch('/api/crm/audit-logs').catch(() => null),
+        fetch('/api/crm/audit-logs?limit=50').catch(() => null),
         fetch('/api/members').catch(() => null)
       ]);
 
@@ -733,11 +770,23 @@ export const CrmManagementTab: React.FC = () => {
       }
       if (custRes) {
         const data = await safeJson(custRes);
-        if (data) setCustomers(data);
+        if (data) {
+          const page = Array.isArray(data) ? data : data.records || [];
+          setCustomers(page);
+          setCustomerCursor(data.nextCursor || null);
+          setHasMoreCustomerRecords(Boolean(data.hasMore));
+          setCustomerTotalRecords(Number(data.totalMatches) || page.length);
+        }
       }
       if (inqRes) {
         const data = await safeJson(inqRes);
-        if (data) setInquiries(data);
+        if (data) {
+          const page = Array.isArray(data) ? data : data.records || [];
+          setInquiries(page);
+          setInquiryCursor(data.nextCursor || null);
+          setHasMoreInquiries(Boolean(data.hasMore));
+          setInquiryTotal(Number(data.totalMatches) || page.length);
+        }
       }
       if (ordRes) {
         const payload = await safeJson(ordRes);
@@ -753,7 +802,7 @@ export const CrmManagementTab: React.FC = () => {
       if (membersRes) { const data = await safeJson(membersRes); if (Array.isArray(data)) setSalesHeads(data.filter(m => m.role === 'SALES_HEAD' && m.status !== 'inactive')); }
       if (auditRes) {
         const data = await safeJson(auditRes);
-        if (data) setAuditLogs(data);
+        if (data) { setAuditLogs(data.records || []); setAuditCursor(data.nextCursor || null); setAuditHasMore(Boolean(data.hasMore)); setAuditTotal(Number(data.totalMatches) || 0); }
       }
     } catch (e) {
       console.error('Failed to load CRM data:', e);
@@ -761,6 +810,58 @@ export const CrmManagementTab: React.FC = () => {
       if (showSyncIndicator) setLoading(false);
     }
   };
+
+  const loadOlderCustomers = async (): Promise<boolean | null> => {
+    if (!hasMoreCustomerRecords || !customerCursor || loadingMoreCustomers) return loadingMoreCustomers ? null : false;
+    setLoadingMoreCustomers(true);
+    try {
+      const params = new URLSearchParams({ limit: '50', cursor: customerCursor });
+      if (customerSearch.trim()) params.set('q', customerSearch.trim());
+      const response = await fetch(`/api/customers?${params.toString()}`);
+      if (!response.ok) return response.status >= 500 ? null : false;
+      const payload = await response.json();
+      const page: Customer[] = payload.records || [];
+      setCustomers(current => [...current, ...page.filter(item => !current.some(existing => existing.id === item.id))]);
+      setCustomerCursor(payload.nextCursor || null);
+      const more = Boolean(payload.hasMore);
+      setHasMoreCustomerRecords(more);
+      setCustomerTotalRecords(Number(payload.totalMatches) || 0);
+      return more;
+    } catch { return null; } finally { setLoadingMoreCustomers(false); }
+  };
+
+  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomerRecords);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadAllCrmData(false); }, customerSearch.trim() ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [customerSearch]);
+
+  const loadOlderInquiries = async (): Promise<boolean | null> => {
+    if (!hasMoreInquiries || !inquiryCursor || loadingMoreInquiries) return loadingMoreInquiries ? null : false;
+    setLoadingMoreInquiries(true);
+    try {
+      const params = new URLSearchParams({ limit: '50', cursor: inquiryCursor });
+      if (inquirySearch.trim()) params.set('q', inquirySearch.trim());
+      const response = await fetch(`/api/crm/enquiries?${params.toString()}`);
+      if (!response.ok) return response.status >= 500 ? null : false;
+      const payload = await response.json();
+      const page: EnquiryRecord[] = payload.records || [];
+      setInquiries(current => [...current, ...page.filter(item => !current.some(existing => existing.id === item.id))]);
+      setInquiryCursor(payload.nextCursor || null);
+      const more = Boolean(payload.hasMore);
+      setHasMoreInquiries(more);
+      setInquiryTotal(Number(payload.totalMatches) || 0);
+      return more;
+    } catch { return null; } finally { setLoadingMoreInquiries(false); }
+  };
+
+  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadAllCrmData(false); }, inquirySearch.trim() ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [inquirySearch]);
 
   const loadOlderOrders = async () => {
     if (!hasOlderOrders || loadingOlderOrders) return;
@@ -1564,6 +1665,8 @@ export const CrmManagementTab: React.FC = () => {
         </div>
       )}
 
+      {subTab === 'customers' && hasMoreCustomerRecords && <button type="button" onClick={() => { void loadOlderCustomers(); }} disabled={loadingMoreCustomers} className="mx-auto block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-60">{loadingMoreCustomers ? 'Loading…' : `Load next 50 customer accounts (${customers.length} / ${customerTotalRecords})`}</button>}
+
       {/* 3. INQUIRIES ROUTING MODULE */}
       {subTab === 'inquiries' && (
         <div className="space-y-4">
@@ -1581,6 +1684,7 @@ export const CrmManagementTab: React.FC = () => {
           </div>
 
           {/* Follow-up Reminder Banner (Office Hours Alert 10:00 - 19:00) */}
+          <div className="flex items-center justify-between gap-3"><input value={inquirySearch} onChange={event => setInquirySearch(event.target.value)} placeholder="Search all inquiries by customer, phone, model, or item" className="w-full max-w-xl rounded-lg border border-slate-300 px-3 py-2 text-sm" /><span className="shrink-0 text-xs text-slate-500">{inquiries.length} / {inquiryTotal}</span></div>
           <FollowupReminderBanner
             inquiries={inquiries}
             onOpenReminderModal={(inq) => {
@@ -1832,6 +1936,8 @@ export const CrmManagementTab: React.FC = () => {
           </div>
         </div>
       )}
+
+      {subTab === 'inquiries' && hasMoreInquiries && <button type="button" onClick={() => { void loadOlderInquiries(); }} disabled={loadingMoreInquiries} className="mx-auto block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-60">{loadingMoreInquiries ? 'Loading…' : 'Load next 50 inquiries'}</button>}
 
       {/* 4. ORDERS MODULE */}
       {subTab === 'orders' && (
@@ -2483,8 +2589,20 @@ export const CrmManagementTab: React.FC = () => {
       {subTab === 'audit' && (
         <div className="space-y-4">
           <p className="text-xs text-slate-500">
-            Immutable security and activity trail tracking logins, customer registrations, seller assignments, and password reset actions.
+            Activity history keeps the latest 1,000 events. Showing {auditLogs.length} of {auditTotal} matching activities.
           </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            <input value={auditSearch} onChange={event => setAuditSearch(event.target.value)} placeholder="Search user, action, details, IP" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <select value={auditActionType} onChange={event => setAuditActionType(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="ALL">All activities</option><option value="NEW_ORDER">New order</option><option value="EDIT_ORDER">Edited order</option>
+            </select>
+            <select value={auditSalesRepId} onChange={event => setAuditSalesRepId(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="">All sales representatives</option>{salesReps.map(rep => <option key={rep.id} value={rep.id}>{rep.name}</option>)}
+            </select>
+            <input value={auditOrderSearch} onChange={event => setAuditOrderSearch(event.target.value)} placeholder="Order number" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <input value={auditItemSearch} onChange={event => setAuditItemSearch(event.target.value)} placeholder="Order item / model" className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </div>
 
           <div className="overflow-x-auto scrollbar-thin bg-white rounded-xl border border-slate-200 shadow-sm">
             <table className="w-full text-left text-xs min-w-[1100px]">
@@ -2506,7 +2624,7 @@ export const CrmManagementTab: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  auditLogs.slice(0, 100).map((log) => (
+                  auditLogs.map((log) => (
                     <tr key={log.id} className="hover:bg-slate-50/60 font-mono text-[11px]">
                       <td className="p-3.5 text-slate-500 whitespace-nowrap">
                         {[log.date, log.time].filter(Boolean).join(' ') || log.timestamp || '—'}
@@ -2540,6 +2658,11 @@ export const CrmManagementTab: React.FC = () => {
               </tbody>
             </table>
           </div>
+          {auditHasMore && (
+            <button type="button" onClick={() => { void refreshAuditLogs(true); }} disabled={auditLoading} className="mx-auto block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 disabled:opacity-60">
+              {auditLoading ? 'Loading…' : 'Load next 50 activities'}
+            </button>
+          )}
         </div>
       )}
 

@@ -316,6 +316,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [pcbMountingItems, setPcbMountingItems] = useState<any[]>([]);
   const [pcbMountingSmdItems, setPcbMountingSmdItems] = useState<any[]>([]);
   const [pendingPcbReturnCount, setPendingPcbReturnCount] = useState(0);
+  const [inquiryPiCursor, setInquiryPiCursor] = useState<string | null>(null);
+  const [inquiryPiHasMore, setInquiryPiHasMore] = useState(false);
+  const [inquiryPiTotal, setInquiryPiTotal] = useState(0);
+  const [stockJvCursor, setStockJvCursor] = useState<string | null>(null);
+  const [stockJvHasMore, setStockJvHasMore] = useState(false);
+  const [stockJvTotal, setStockJvTotal] = useState(0);
+  const [mountPcbHistoryCursor, setMountPcbHistoryCursor] = useState<string | null>(null);
+  const [mountPcbHistoryHasMore, setMountPcbHistoryHasMore] = useState(false);
+  const [mountPcbHistoryTotal, setMountPcbHistoryTotal] = useState(0);
+  const [loadingAccountingHistory, setLoadingAccountingHistory] = useState(false);
   const [postingPcbMountingJournalId, setPostingPcbMountingJournalId] = useState('');
   const [pcbMountingJournalMessage, setPcbMountingJournalMessage] = useState('');
   const monthFilteredJvHistory = selectedMonth === 'ALL'
@@ -358,42 +368,55 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const loadData = async (isSilent = false) => {
     if (!isSilent) setLoading(true);
     try {
-      // 1. Fetch Orders
+      // Hydrate each dashboard feed in parallel so the default view becomes useful
+      // as soon as the slowest first-page request completes.
+      const [ordersResult, inquiriesResult, stockJvResult, mountingResult] = await Promise.allSettled([
+        fetch(`/api/orders?window=initial&limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
+        fetch(`/api/crm/inquiry-pis?limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
+        fetch(`/api/accounting/stock-jv-history?limit=50&q=${encodeURIComponent(searchQuery.trim())}`),
+        fetch(`/api/accounting/mounting-pcb?limit=50&q=${encodeURIComponent(searchQuery.trim())}`)
+      ]);
+
       let fetchedOrders: OrderRecord[] = [];
-      try {
-        const ordersRes = await fetch('/api/orders?window=initial');
-        if (ordersRes.ok) {
-          const payload = await ordersRes.json();
-          const oData = Array.isArray(payload) ? payload : payload.orders || [];
+      let fetchedOrderTotal = 0;
+      let fetchedInquiryTotal = 0;
+      if (ordersResult.status === 'fulfilled' && ordersResult.value.ok) {
+        try {
+          const payload = await ordersResult.value.json();
+          const data = Array.isArray(payload) ? payload : payload.orders || [];
           setHasOlderOrders(Boolean(payload.hasMore));
           setOlderOrdersCursor(payload.nextCursor || null);
-          setTotalOrderCount(Number(payload.totalMatches ?? oData.length));
+          fetchedOrderTotal = Number(payload.totalMatches ?? data.length);
+          setTotalOrderCount(fetchedOrderTotal);
           if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
-          if (Array.isArray(oData)) {
-            fetchedOrders = oData;
-            setOrders(oData);
+          if (Array.isArray(data)) {
+            fetchedOrders = data;
+            setOrders(data);
           }
-        }
-      } catch (err) {
-        console.warn('Orders fetch warning in accounting:', err);
+        } catch (err) { console.warn('Orders response warning in accounting:', err); }
+      } else if (ordersResult.status === 'rejected') {
+        console.warn('Orders fetch warning in accounting:', ordersResult.reason);
       }
 
-      // 2. Fetch Inquiry PIs
       let fetchedInq: EnquiryRecord[] = [];
-      try {
-        const inqRes = await fetch('/api/crm/inquiry-pis');
-        if (inqRes.ok) {
-          const inqData = await inqRes.json();
-          if (Array.isArray(inqData)) {
-            fetchedInq = inqData;
-            setInquiryPis(inqData);
+      if (inquiriesResult.status === 'fulfilled' && inquiriesResult.value.ok) {
+        try {
+          const payload = await inquiriesResult.value.json();
+          const data = Array.isArray(payload) ? payload : payload.records || [];
+          if (Array.isArray(data)) {
+            fetchedInq = data;
+            setInquiryPis(data);
+            setInquiryPiCursor(payload.nextCursor || null);
+            setInquiryPiHasMore(Boolean(payload.hasMore));
+            fetchedInquiryTotal = Number(payload.totalMatches ?? data.length);
+            setInquiryPiTotal(fetchedInquiryTotal);
           }
-        }
-      } catch (err) {
-        console.warn('Inquiry PIs fetch warning in accounting:', err);
+        } catch (err) { console.warn('Inquiry PIs response warning in accounting:', err); }
+      } else if (inquiriesResult.status === 'rejected') {
+        console.warn('Inquiry PIs fetch warning in accounting:', inquiriesResult.reason);
       }
 
-      const totalIncomingCount = fetchedOrders.length + fetchedInq.length;
+      const totalIncomingCount = fetchedOrderTotal + fetchedInquiryTotal;
       if (hasInitializedRef.current && prevIncomingCountRef.current !== null && totalIncomingCount > prevIncomingCountRef.current) {
         playIncomingChime();
         setIncomingBanner('💰 New Billing / PI Request Received!');
@@ -402,34 +425,83 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       prevIncomingCountRef.current = totalIncomingCount;
       hasInitializedRef.current = true;
 
-      // 3. Fetch Stock JV History
-      try {
-        const jvRes = await fetch('/api/accounting/stock-jv-history');
-        if (jvRes.ok) {
-          const jvData = await jvRes.json();
-          if (Array.isArray(jvData)) setJvHistoryList(jvData);
-        }
-      } catch (err) {
-        console.warn('Stock JV history fetch warning in accounting:', err);
+      if (stockJvResult.status === 'fulfilled' && stockJvResult.value.ok) {
+        try {
+          const payload = await stockJvResult.value.json();
+          const data = Array.isArray(payload) ? payload : payload.records || [];
+          if (Array.isArray(data)) {
+            setJvHistoryList(data);
+            setStockJvCursor(payload.nextCursor || null);
+            setStockJvHasMore(Boolean(payload.hasMore));
+            setStockJvTotal(Number(payload.totalMatches ?? data.length));
+          }
+        } catch (err) { console.warn('Stock JV history response warning in accounting:', err); }
+      } else if (stockJvResult.status === 'rejected') {
+        console.warn('Stock JV history fetch warning in accounting:', stockJvResult.reason);
       }
 
-      // 4. Fetch PCB mounting stock journals for the shared Stock Journal queues.
-      try {
-        const mountingRes = await fetch('/api/accounting/mounting-pcb');
-        if (mountingRes.ok) {
-          const mountingData = await mountingRes.json();
-          if (Array.isArray(mountingData.mountingPcbStockJournals)) setPcbMountingJournals(mountingData.mountingPcbStockJournals);
-          if (Array.isArray(mountingData.items)) setPcbMountingItems(mountingData.items);
-          if (Array.isArray(mountingData.smdItems)) setPcbMountingSmdItems(mountingData.smdItems);
-          if (Array.isArray(mountingData.returnSubmissions)) setPendingPcbReturnCount(mountingData.returnSubmissions.filter((row: any) => row.status === 'SUBMITTED').length);
-        }
-      } catch (err) {
-        console.warn('PCB mounting journal fetch warning in accounting:', err);
+      if (mountingResult.status === 'fulfilled' && mountingResult.value.ok) {
+        try {
+          const data = await mountingResult.value.json();
+          if (Array.isArray(data.mountingPcbStockJournals)) setPcbMountingJournals(data.mountingPcbStockJournals);
+          if (Array.isArray(data.items)) setPcbMountingItems(data.items);
+          if (Array.isArray(data.smdItems)) setPcbMountingSmdItems(data.smdItems);
+          if (typeof data.pendingReturnSubmissionCount === 'number') setPendingPcbReturnCount(data.pendingReturnSubmissionCount);
+          else if (Array.isArray(data.returnSubmissions)) setPendingPcbReturnCount(data.returnSubmissions.filter((row: any) => row.status === 'SUBMITTED').length);
+          const stockPage = data.pagination?.stockJournal;
+          setMountPcbHistoryCursor(stockPage?.nextCursor || null);
+          setMountPcbHistoryHasMore(Boolean(stockPage?.hasMore));
+          setMountPcbHistoryTotal(Number(stockPage?.totalMatches || 0));
+        } catch (err) { console.warn('PCB mounting response warning in accounting:', err); }
+      } else if (mountingResult.status === 'rejected') {
+        console.warn('PCB mounting fetch warning in accounting:', mountingResult.reason);
       }
     } catch (err) {
       console.warn('Accounting data loading notice:', err);
     } finally {
       if (!isSilent) setLoading(false);
+    }
+  };
+
+  const loadNextAccountingHistoryPage = async () => {
+    if (loadingAccountingHistory) return;
+    setLoadingAccountingHistory(true);
+    try {
+      const requests: Array<{ kind: 'inquiry' | 'stock-jv' | 'pcb'; promise: Promise<Response> }> = [];
+      if (inquiryPiHasMore && inquiryPiCursor) requests.push({ kind: 'inquiry', promise: fetch(`/api/crm/inquiry-pis?limit=50&cursor=${encodeURIComponent(inquiryPiCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      if (stockJvHasMore && stockJvCursor) requests.push({ kind: 'stock-jv', promise: fetch(`/api/accounting/stock-jv-history?limit=50&cursor=${encodeURIComponent(stockJvCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      if (mountPcbHistoryHasMore && mountPcbHistoryCursor) requests.push({ kind: 'pcb', promise: fetch(`/api/accounting/mounting-pcb?limit=50&stockJournalCursor=${encodeURIComponent(mountPcbHistoryCursor)}&q=${encodeURIComponent(searchQuery.trim())}`) });
+      const results = await Promise.allSettled(requests.map(request => request.promise));
+      for (let index = 0; index < results.length; index += 1) {
+        const result = results[index];
+        if (result.status !== 'fulfilled' || !result.value.ok) continue;
+        const payload = await result.value.json();
+        const kind = requests[index].kind;
+        if (kind === 'inquiry') {
+          const page = Array.isArray(payload) ? payload : payload.records || [];
+          setInquiryPis(current => [...current, ...page.filter((row: any) => !current.some(existing => existing.id === row.id))]);
+          setInquiryPiCursor(payload.nextCursor || null);
+          setInquiryPiHasMore(Boolean(payload.hasMore));
+          setInquiryPiTotal(Number(payload.totalMatches ?? inquiryPiTotal));
+        } else if (kind === 'stock-jv') {
+          const page = Array.isArray(payload) ? payload : payload.records || [];
+          setJvHistoryList(current => [...current, ...page.filter((row: any) => !current.some(existing => existing.id === row.id))]);
+          setStockJvCursor(payload.nextCursor || null);
+          setStockJvHasMore(Boolean(payload.hasMore));
+          setStockJvTotal(Number(payload.totalMatches ?? stockJvTotal));
+        } else {
+          const page = payload.mountingPcbStockJournals || [];
+          setPcbMountingJournals(current => [...current, ...page.filter((row: any) => !current.some(existing => existing.id === row.id))]);
+          const stockPage = payload.pagination?.stockJournal;
+          setMountPcbHistoryCursor(stockPage?.nextCursor || null);
+          setMountPcbHistoryHasMore(Boolean(stockPage?.hasMore));
+          setMountPcbHistoryTotal(Number(stockPage?.totalMatches || mountPcbHistoryTotal));
+        }
+      }
+    } catch (error) {
+      console.warn('Unable to load the next accounting history page:', error);
+    } finally {
+      setLoadingAccountingHistory(false);
     }
   };
 
@@ -479,7 +551,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '100' });
+      const params = new URLSearchParams({ window: 'older', limit: '50', q: searchQuery.trim() });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`);
       if (!res.ok) return res.status >= 500 ? null : false;
@@ -531,6 +603,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     };
   }, []);
 
+  const searchReloadInitializedRef = useRef(false);
+  useEffect(() => {
+    if (!searchReloadInitializedRef.current) {
+      searchReloadInitializedRef.current = true;
+      return;
+    }
+    const timer = window.setTimeout(() => { void loadData(true); }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
+
   const handleSyncData = async () => {
     setSyncing(true);
     await loadData();
@@ -545,10 +627,11 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     try {
       if (file.type.startsWith('image/')) {
         const compressed = await compressImageFile(file, { maxDimension: 1080, quality: 0.82 });
+        const thumbnail = await compressImageFile(file, { maxDimension: 320, quality: 0.72, targetMaxBytes: 80 * 1024 });
         const res = await fetch('/api/upload', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ dataUrl: compressed.dataUrl, name: file.name })
+          body: JSON.stringify({ dataUrl: compressed.dataUrl, thumbnailDataUrl: thumbnail.dataUrl, name: file.name })
         });
         const d = await res.json();
         if (d.url) onUploaded(d.url, file.name);
@@ -1292,6 +1375,16 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                 </select>
               </div>
               </div>
+              {(inquiryPiHasMore || stockJvHasMore || mountPcbHistoryHasMore) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
+                  <span className="text-[11px] text-slate-600">
+                    History pages: inquiry PI {inquiryPis.length}/{inquiryPiTotal || inquiryPis.length}, stock journal {jvHistoryList.length}/{stockJvTotal || jvHistoryList.length}, PCB journal {pcbMountingJournals.length}/{mountPcbHistoryTotal || pcbMountingJournals.length}
+                  </span>
+                  <button type="button" disabled={loadingAccountingHistory} onClick={() => void loadNextAccountingHistoryPage()} className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
+                    {loadingAccountingHistory ? 'Loading…' : 'Load next 50 history records'}
+                  </button>
+                </div>
+              )}
             </div>
 
           {/* Tab 1: Inquiry PI Pending */}

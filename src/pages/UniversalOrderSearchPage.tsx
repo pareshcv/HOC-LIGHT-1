@@ -97,7 +97,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   const fetchAllOrders = async (isSilent = false) => {
     if (!isSilent) setLoading(true);
     const isDefaultWindow = !searchQuery.trim();
-    const params = new URLSearchParams({ status: statusFilter });
+    const params = new URLSearchParams({ status: statusFilter, paginate: '1', limit: '50' });
     if (repFilter !== 'ALL') params.set('rep', repFilter);
     if (searchQuery.trim()) params.set('q', searchQuery.trim());
     if (isDefaultWindow) params.set('window', 'initial');
@@ -110,15 +110,6 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
         if (data.factoryOrderCounts) setFactoryOrderCounts(data.factoryOrderCounts);
         setHasOlderOrders(Boolean(data.hasMore));
         setOlderOrdersCursor(data.nextCursor || null);
-      } else {
-        const fallbackRes = await fetch('/api/orders');
-        if (fallbackRes.ok) {
-          const fallbackData = await fallbackRes.json();
-          const fallbackOrders = Array.isArray(fallbackData) ? fallbackData : fallbackData.orders || [];
-          setOrders(fallbackOrders);
-          setTotalOrderCount(fallbackOrders.length);
-          setHasOlderOrders(false);
-        }
       }
     } catch (err) {
       console.error('Failed to fetch orders for search:', err);
@@ -132,9 +123,10 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
     if (loadingOlder) return null;
     setLoadingOlder(true);
     try {
-      const params = new URLSearchParams({ status: statusFilter, window: 'older', limit: '100' });
+      const params = new URLSearchParams({ status: statusFilter, paginate: '1', limit: '50' });
       if (repFilter !== 'ALL') params.set('rep', repFilter);
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
+      if (searchQuery.trim()) params.set('q', searchQuery.trim());
       const res = await fetch(`/api/orders/universal-search?${params.toString()}`);
       if (!res.ok) return res.status >= 500 ? null : false;
       const data = await res.json();
@@ -157,7 +149,8 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
     }
   };
 
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders && !searchQuery.trim());
+  
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
 
   // Load Sales Rep list for filter
   const fetchSalesReps = async () => {
@@ -761,14 +754,14 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
                 </div>
               );
             })}
-            {hasOlderOrders && !searchQuery.trim() && (
+            {hasOlderOrders && (
               <button
                 type="button"
                 onClick={() => { void loadOlderOrders(); }}
                 disabled={loadingOlder}
                 className="mx-auto my-4 block rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
               >
-                {loadingOlder ? 'Loading older completed orders…' : 'Load older completed orders'}
+                {loadingOlder ? 'Loading more orders…' : 'Load 50 more orders'}
               </button>
             )}
           </div>

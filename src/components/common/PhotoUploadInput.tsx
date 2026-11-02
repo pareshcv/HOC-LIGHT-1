@@ -1,6 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { Camera, Upload, X, Image as ImageIcon, Link as LinkIcon } from 'lucide-react';
 import { compressImageFile } from '../../utils/imageCompressor';
+import { getFullMediaUrl, getStaffAuthHeaders } from '../../utils/privateMedia';
+import { AuthenticatedMediaImage } from './AuthenticatedMediaImage';
 
 interface PhotoUploadInputProps {
   label?: string;
@@ -25,6 +27,7 @@ export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
   const [compressing, setCompressing] = useState(false);
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [urlDraft, setUrlDraft] = useState('');
+  const [fullPreviewUrl, setFullPreviewUrl] = useState('');
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -32,10 +35,22 @@ export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
 
     setCompressing(true);
     try {
-      const compressedDataUri = await compressImageFile(file, 500, 0.85);
-      onChange(compressedDataUri);
-    } catch (err) {
-      console.error('Image compression error:', err);
+      const [fullImageDataUrl, thumbnailDataUrl] = await Promise.all([
+        compressImageFile(file, 1920, 0.86),
+        compressImageFile(file, 320, 0.72)
+      ]);
+      const response = await fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...getStaffAuthHeaders() },
+        credentials: 'same-origin',
+        body: JSON.stringify({ image: fullImageDataUrl, thumbnailDataUrl, name: file.name || 'profile_photo' })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.url) throw new Error(payload.error || payload.message || 'Could not upload photo.');
+      onChange(payload.url);
+    } catch (err: any) {
+      console.error('Image upload error:', err);
+      window.alert(err?.message || 'Could not upload photo.');
     } finally {
       setCompressing(false);
       if (fileInputRef.current) {
@@ -88,14 +103,13 @@ export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
           <div className={`relative shrink-0 overflow-hidden border border-slate-300 bg-white shadow-2xs ${
             shape === 'circle' ? 'w-12 h-12 rounded-full' : 'w-12 h-12 rounded-xl'
           }`}>
-            <img
-              src={value}
-              alt="Uploaded Preview"
-              className="w-full h-full object-cover"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = 'https://placehold.co/100x100?text=No+Photo';
-              }}
-            />
+            <button type="button" onClick={() => setFullPreviewUrl(getFullMediaUrl(value))} className="h-full w-full" aria-label="Open full-size photo">
+              <AuthenticatedMediaImage
+                url={value}
+                alt="Uploaded Preview"
+                className="h-full w-full object-cover"
+              />
+            </button>
           </div>
 
           <div className="min-w-0 flex-1">
@@ -184,6 +198,13 @@ export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {fullPreviewUrl && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 p-4" role="dialog" aria-modal="true" aria-label="Full-size photo" onClick={() => setFullPreviewUrl('')}>
+          <button type="button" onClick={() => setFullPreviewUrl('')} className="absolute right-4 top-4 rounded-lg bg-white px-3 py-2 text-sm font-bold text-slate-900">Close</button>
+          <AuthenticatedMediaImage url={fullPreviewUrl} alt="Full-size photo" className="max-h-[90vh] max-w-[92vw] object-contain" />
         </div>
       )}
     </div>

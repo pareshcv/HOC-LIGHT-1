@@ -83,6 +83,12 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
   });
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('customer-dashboard:inquiries', []);
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('customer-dashboard:orders', []);
+  const [olderOrderCursor, setOlderOrderCursor] = useState<string | null>(null);
+  const [hasMoreOrders, setHasMoreOrders] = useState(false);
+  const [olderInquiryCursor, setOlderInquiryCursor] = useState<string | null>(null);
+  const [hasMoreInquiries, setHasMoreInquiries] = useState(false);
+  const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
+  const [loadingOlderInquiries, setLoadingOlderInquiries] = useState(false);
   const [loading, setLoading] = useState(false);
 
   // Change Password Form State
@@ -209,13 +215,16 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       };
 
       const [inqRes, ordRes] = await Promise.all([
-        fetch(`/api/crm/enquiries?customerId=${currentUser.id}`).catch(() => null),
-        fetch(`/api/orders?customerId=${currentUser.id}`).catch(() => null)
+        fetch(`/api/crm/enquiries?customerId=${encodeURIComponent(currentUser.id)}&limit=50`).catch(() => null),
+        fetch(`/api/orders?customerId=${encodeURIComponent(currentUser.id)}&window=initial&limit=50`).catch(() => null)
       ]);
       if (inqRes) {
         const d = await safeJson(inqRes);
-        if (d && Array.isArray(d)) {
-          const sortedInquiries = d.slice().sort(sortByNewestFirst);
+        if (d && (Array.isArray(d) || Array.isArray(d.records))) {
+          const pageRecords = Array.isArray(d) ? d : d.records;
+          const sortedInquiries = pageRecords.slice().sort(sortByNewestFirst);
+          setHasMoreInquiries(Boolean(d.hasMore));
+          setOlderInquiryCursor(d.nextCursor || null);
           setInquiries(prev => {
             if (JSON.stringify(prev) !== JSON.stringify(sortedInquiries)) {
               return sortedInquiries;
@@ -226,8 +235,11 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       }
       if (ordRes) {
         const d = await safeJson(ordRes);
-        if (d && Array.isArray(d)) {
-          const sortedOrders = sortOrdersUniversally(d.slice(), 'NEWEST_FIRST');
+        if (d && (Array.isArray(d) || Array.isArray(d.orders))) {
+          const pageRecords = Array.isArray(d) ? d : d.orders;
+          const sortedOrders = sortOrdersUniversally(pageRecords.slice(), 'NEWEST_FIRST');
+          setHasMoreOrders(Boolean(d.hasMore));
+          setOlderOrderCursor(d.nextCursor || null);
           setOrders(prev => {
             if (JSON.stringify(prev) !== JSON.stringify(sortedOrders)) {
               return sortedOrders;
@@ -242,6 +254,41 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       if (!isSilent) setLoading(false);
     }
   };
+
+  const loadOlderOrders = async (): Promise<boolean | null> => {
+    if (!currentUser || !hasMoreOrders || !olderOrderCursor || loadingOlderOrders) return false;
+    setLoadingOlderOrders(true);
+    try {
+      const params = new URLSearchParams({ customerId: currentUser.id, window: 'older', limit: '50', cursor: olderOrderCursor });
+      const response = await fetch(`/api/orders?${params.toString()}`);
+      if (!response.ok) return null;
+      const data = await response.json();
+      const page: OrderRecord[] = Array.isArray(data) ? data : data.orders || [];
+      setOrders(current => sortOrdersUniversally([...current, ...page], 'NEWEST_FIRST'));
+      setHasMoreOrders(Boolean(data.hasMore));
+      setOlderOrderCursor(data.nextCursor || null);
+      return Boolean(data.hasMore);
+    } catch { return null; } finally { setLoadingOlderOrders(false); }
+  };
+
+  const loadOlderInquiries = async (): Promise<boolean | null> => {
+    if (!currentUser || !hasMoreInquiries || !olderInquiryCursor || loadingOlderInquiries) return false;
+    setLoadingOlderInquiries(true);
+    try {
+      const params = new URLSearchParams({ customerId: currentUser.id, limit: '50', cursor: olderInquiryCursor });
+      const response = await fetch(`/api/crm/enquiries?${params.toString()}`);
+      if (!response.ok) return null;
+      const data = await response.json();
+      const page = data.records || [];
+      setInquiries(current => sortByNewestFirst([...current, ...page]));
+      setHasMoreInquiries(Boolean(data.hasMore));
+      setOlderInquiryCursor(data.nextCursor || null);
+      return Boolean(data.hasMore);
+    } catch { return null; } finally { setLoadingOlderInquiries(false); }
+  };
+
+  useOrderWindowAutoLoad(loadOlderOrders, hasMoreOrders);
+  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries);
 
   const handleProfileSave = async (e: React.FormEvent) => {
     e.preventDefault();

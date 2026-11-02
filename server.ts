@@ -80,6 +80,27 @@ interface PersistenceRequestContext {
   writePromises: Promise<boolean>[];
 }
 const persistenceRequestContext = new AsyncLocalStorage<PersistenceRequestContext>();
+const databaseRevisionSubscribers = new Set<Response>();
+
+function broadcastDatabaseRevision(revision: number, lastModified: string): void {
+  const frame = 'event: revision\ndata: ' + JSON.stringify({ revision, lastModified }) + '\n\n';
+  for (const subscriber of databaseRevisionSubscribers) {
+    try { subscriber.write(frame); } catch { databaseRevisionSubscribers.delete(subscriber); }
+  }
+}
+
+app.get('/api/events/database-revision', authenticateToken, (req: Request, res: Response) => {
+  res.status(200);
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+  databaseRevisionSubscribers.add(res);
+  res.write('event: revision\ndata: ' + JSON.stringify(getDbRevisionInfo()) + '\n\n');
+  const heartbeat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch {} }, 25000);
+  req.on('close', () => { clearInterval(heartbeat); databaseRevisionSubscribers.delete(res); });
+});
 
 // A database-backed API response is not reported as successful until the
 // canonical hoc_app_db snapshot has been confirmed in MySQL (when connected).
@@ -1319,12 +1340,14 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
     
     // Atomic JSON file write using temporary file to prevent file corruption
     const tempFile = path.join(DB_DIR, `.hoc_db_write_${Date.now()}.tmp`);
-    fs.writeFileSync(tempFile, JSON.stringify(db, null, 2), 'utf-8');
+    fs.writeFileSync(tempFile, JSON.stringify(db), 'utf-8');
     fs.renameSync(tempFile, DB_FILE);
     
     // Increment real-time revision
     dbRevision++;
     dbLastModified = new Date().toISOString();
+    const savedRevision = dbRevision;
+    const savedAt = dbLastModified;
 
     // Save instantly to Hostinger MySQL Database if configured
     if (isMySQLConfigured()) {
@@ -1341,6 +1364,8 @@ function saveDatabase(db: DatabaseSchema, syncCloud = true): Promise<boolean> {
         console.warn('[Hostinger MySQL Real-Time] Background save error:', err?.message || err);
       });
     }
+
+    pendingWrite.then(success => { if (success) broadcastDatabaseRevision(savedRevision, savedAt); }).catch(() => {});
 
     // Critical access-control changes are sent to Firestore only after MySQL
     // confirms the primary write.
@@ -1889,12 +1914,16 @@ app.post('/api/mounting-pcb/party-return-photo', async (req: Request, res: Respo
     return res.status(403).json({ error: 'PCB job-work party access is required to upload this voucher photo.' });
   }
   try {
-    const { dataUrl, name } = req.body || {};
+    const { dataUrl, thumbnailDataUrl, name } = req.body || {};
     if (typeof dataUrl !== 'string' || !/^data:image\/(jpeg|png|webp|gif);base64,/i.test(dataUrl)) {
       return res.status(400).json({ error: 'Choose a valid JPEG, PNG, WebP, or GIF voucher image.' });
     }
     const cleanPrefix = String(name || 'pcb_return_voucher').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 60);
     const savedUrl = await saveBase64Image(dataUrl, cleanPrefix);
+    const thumbnailUrl = typeof thumbnailDataUrl === 'string' && thumbnailDataUrl.startsWith('data:image/')
+      ? await saveBase64Image(thumbnailDataUrl, cleanPrefix + '_thumb')
+      : undefined;
+    const browserUrl = thumbnailUrl ? savedUrl + '?thumbnail=' + encodeURIComponent(thumbnailUrl) : savedUrl;
     const { status: storageStatus } = getWritableUploadsDir();
     const isPersistent = isR2Url(savedUrl) || storageStatus.persistenceStatus === 'verified';
     if (!isPersistent) {
@@ -1902,7 +1931,9 @@ app.post('/api/mounting-pcb/party-return-photo', async (req: Request, res: Respo
     }
     return res.json({
       success: true,
-      url: savedUrl,
+      url: browserUrl,
+      fullUrl: savedUrl,
+      thumbnailUrl,
       storage: isR2Url(savedUrl) ? 'cloudflare_r2' : 'persistent_disk',
       isPersistent: true
     });
@@ -1915,7 +1946,7 @@ app.post('/api/mounting-pcb/party-return-photo', async (req: Request, res: Respo
 // Standalone upload endpoint for images, PDFs, camera photos, Bilty receipts, and invoices (Requires Admin Auth)
 app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Request, res: Response) => {
   try {
-    const { image, file, dataUrl, name } = req.body || {};
+    const { image, file, dataUrl, thumbnailDataUrl, name } = req.body || {};
     const fileData = file || image || dataUrl;
     if (!fileData || typeof fileData !== 'string') {
       return res.status(400).json({ error: 'Missing file data in upload request payload.' });
@@ -1923,6 +1954,12 @@ app.post(['/api/upload', '/api/upload/image'], requireAdminAuth, async (req: Req
 
     const cleanPrefix = (name || 'upload').replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 30);
     const savedUrl = await saveBase64Image(fileData, cleanPrefix);
+    const thumbnailUrl = typeof thumbnailDataUrl === 'string' && thumbnailDataUrl.startsWith('data:image/')
+      ? await saveBase64Image(thumbnailDataUrl, cleanPrefix + '_thumb')
+      : undefined;
+    const browserUrl = thumbnailUrl
+      ? savedUrl + (savedUrl.includes('?') ? '&' : '?') + 'thumbnail=' + encodeURIComponent(thumbnailUrl)
+      : savedUrl;
 
     const { status: storageStatus } = getWritableUploadsDir();
     const isR2 = isR2Url(savedUrl);
