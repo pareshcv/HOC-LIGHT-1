@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { Camera, Upload, X, Image as ImageIcon, Link as LinkIcon } from 'lucide-react';
 import { compressImageFile } from '../../utils/imageCompressor';
-import { getStaffAuthHeaders } from '../../utils/privateMedia';
+import { getFullMediaUrl, getStaffAuthHeaders } from '../../utils/privateMedia';
 import { AuthenticatedMediaImage } from './AuthenticatedMediaImage';
 
 interface PhotoUploadInputProps {
@@ -103,7 +103,7 @@ export const PhotoUploadInput: React.FC<PhotoUploadInputProps> = ({
           <div className={`relative shrink-0 overflow-hidden border border-slate-300 bg-white shadow-2xs ${
             shape === 'circle' ? 'w-12 h-12 rounded-full' : 'w-12 h-12 rounded-xl'
           }`}>
-            <button type="button" onClick={() => setFullPreviewUrl(value)} className="h-full w-full" aria-label="Open full-size photo">
+            <button type="button" onClick={() => setFullPreviewUrl(getFullMediaUrl(value))} className="h-full w-full" aria-label="Open full-size photo">
               <AuthenticatedMediaImage
                 url={value}
                 alt="Uploaded Preview"
