@@ -14500,7 +14500,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const monthlyOrders = orders.filter(inMonth);
     const monthlyTargets = (db.salesReps || []).filter(r => canAccessSalesRecord(db, user, { userId: r.id })).map(r => {
       const record = [...(db.crmTargets || [])].reverse().find(t => t.repId === r.id && t.month === month);
-      return { id: r.id, name: r.name, monthlyTarget: record?.monthlyTarget ?? (month === indianDateKey().slice(0, 7) ? r.monthlyTarget ?? 30 : null) };
+      return { id: r.id, name: r.name, monthlyTarget: record?.monthlyTarget ?? (month === indianDateKey().slice(0, 7) ? r.monthlyTarget ?? 30 : 0) };
     });
     return res.json({
       month,
