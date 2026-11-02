@@ -497,7 +497,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: allStoreOrders.filter(isStorePacking).length || undefined },
     { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: allStoreOrders.filter(isStoreDispatch).length || undefined },
     { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: allStoreOrders.filter(isStoreCompleted).length || undefined },
-    { id: 'all', label: '6. All Orders', icon: Boxes, badge: allStoreOrders.length }
+    { id: 'all', label: '6. All Orders', icon: Boxes, badge: totalOrderCount }
   ];
 
   // Helper to open Material Issue modal with row-wise initial splits
