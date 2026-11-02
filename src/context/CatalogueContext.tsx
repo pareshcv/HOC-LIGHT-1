@@ -13,6 +13,8 @@ interface CatalogueContextType {
   adminUser: AdminUser | null;
   isAdminAuthenticated: boolean;
   loading: boolean;
+  settingsLoaded: boolean;
+  settingsRemoteLoaded: boolean;
   
   // Product Operations
   addProduct: (product: Partial<Product>) => Promise<Product>;
@@ -193,6 +195,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
   });
 
   const [loading, setLoading] = useState(false);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [settingsRemoteLoaded, setSettingsRemoteLoaded] = useState(false);
   const [isEnquiryModalOpen, setIsEnquiryModalOpen] = useState(false);
   const [selectedEnquiryProduct, setSelectedEnquiryProduct] = useState<Product | null>(null);
   const [selectedVariantText, setSelectedVariantText] = useState('');
@@ -213,10 +217,31 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       const adminToken = safeLocalStorage.getItem('hoc_admin_token');
       const authHeaders: Record<string, string> = adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {};
 
-      const [prodRes, catRes, setRes, enqRes] = await Promise.allSettled([
+      const settingsPromise = fetch('/api/settings', { signal: AbortSignal.timeout(10000) })
+        .then(response => response.ok ? response.json() : null)
+        .then(remoteSettings => {
+          if (!remoteSettings) return;
+          const normalizedSettings = { ...remoteSettings };
+          if (normalizedSettings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
+            normalizedSettings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
+          }
+          if (normalizedSettings.heroExploreBtnText === 'Explore All 36+ Products') {
+            normalizedSettings.heroExploreBtnText = 'Explore All Products';
+          }
+          if (!normalizedSettings.whatsappTemplate || normalizedSettings.whatsappTemplate.includes('I am interested in inquiry for:') || normalizedSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
+            normalizedSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\\n\\nI am interested in your Products \\n\\nPlease share your Products catelogue.\\n\\nThank you.';
+          }
+          setSettings(normalizedSettings);
+          setSettingsRemoteLoaded(true);
+          safeLocalStorage.setItem('hoc_settings', JSON.stringify(normalizedSettings));
+        })
+        .catch(err => console.warn('Website settings unavailable; safe theme fallback will be used:', err))
+        .finally(() => setSettingsLoaded(true));
+      void settingsPromise;
+
+      const [prodRes, catRes, enqRes] = await Promise.allSettled([
         fetch('/api/products', { headers: authHeaders }).then(r => r.ok ? r.json() : null),
         fetch('/api/categories').then(r => r.ok ? r.json() : null),
-        fetch('/api/settings').then(r => r.ok ? r.json() : null),
         fetch('/api/enquiries', { headers: authHeaders }).then(r => r.ok ? r.json() : []),
       ]);
 
@@ -227,20 +252,6 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       if (catRes.status === 'fulfilled' && catRes.value && catRes.value.length > 0) {
         setCategories(catRes.value);
         safeLocalStorage.setItem('hoc_categories', JSON.stringify(catRes.value));
-      }
-      if (setRes.status === 'fulfilled' && setRes.value) {
-        const remoteSettings = { ...setRes.value };
-        if (remoteSettings.hocDivisionPoint1 === '36 Catalogue Models ready for rapid project dispatch') {
-          remoteSettings.hocDivisionPoint1 = 'Complete Catalogue Models ready for rapid project dispatch';
-        }
-        if (remoteSettings.heroExploreBtnText === 'Explore All 36+ Products') {
-          remoteSettings.heroExploreBtnText = 'Explore All Products';
-        }
-        if (!remoteSettings.whatsappTemplate || remoteSettings.whatsappTemplate.includes('I am interested in inquiry for:') || remoteSettings.whatsappTemplate.includes('Hello HOC Light & Lacto Enterprise')) {
-          remoteSettings.whatsappTemplate = 'Hello!  Lacto Enterprise,\n\nI am interested in your Products \n\nPlease share your Products catelogue.\n\nThank you.';
-        }
-        setSettings(remoteSettings);
-        safeLocalStorage.setItem('hoc_settings', JSON.stringify(remoteSettings));
       }
       if (enqRes.status === 'fulfilled' && enqRes.value) {
         setEnquiries(enqRes.value);
@@ -610,6 +621,9 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       }
       const savedSettings = result && typeof result === 'object' ? result as WebsiteSettings : { ...settings, ...newSettings };
       setSettings(savedSettings);
+      setSettingsLoaded(true);
+      setSettingsRemoteLoaded(true);
+      safeLocalStorage.setItem('hoc_settings', JSON.stringify(savedSettings));
       return savedSettings;
     } catch (e) {
       console.error('Settings were not saved to the server:', e);
@@ -859,6 +873,8 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
         adminUser,
         isAdminAuthenticated: !!adminUser,
         loading,
+        settingsLoaded,
+        settingsRemoteLoaded,
         addProduct,
         updateProduct,
         deleteProduct,

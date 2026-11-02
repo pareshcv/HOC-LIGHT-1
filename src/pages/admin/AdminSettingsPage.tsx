@@ -4,6 +4,7 @@ import { DynamicBrandLogo } from '../../components/logos/DynamicBrandLogo';
 import { SectionCustomizationManager } from '../../components/admin/SectionCustomizationManager';
 import { OrderItemSuggestionsManager } from '../../components/admin/OrderItemSuggestionsManager';
 import { safeSettingsValue } from '../../utils/safeSettingsValue';
+import { ThemeController } from './ThemeController';
 import { 
   Save, 
   Key, 
@@ -995,6 +996,7 @@ export const AdminSettingsPage: React.FC = () => {
           <span>Quick Jump to Settings Section:</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
+          <a href="#theme-controller" className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 rounded-xl font-semibold border border-slate-300 transition-colors flex items-center gap-1"><Sparkles className="h-3.5 w-3.5 text-amber-600" /> Theme Controller</a>
           <a 
             href="#brand-logos-settings" 
             className="px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 rounded-xl font-semibold border border-slate-300 transition-colors flex items-center gap-1"
@@ -1074,6 +1076,8 @@ export const AdminSettingsPage: React.FC = () => {
           </a>
         </div>
       </div>
+
+      <ThemeController />
 
       <OrderItemSuggestionsManager />
 

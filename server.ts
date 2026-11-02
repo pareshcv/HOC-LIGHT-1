@@ -17,6 +17,7 @@ import { generatePwaIcons, hasCustomIconSource, syncManifestFiles, deleteCustomI
 import { generateProductPdf } from './server/productPdfGenerator';
 import { validateSceneImageDataUrl, hasEightValidSimulatorScenes } from './server/lightingSimulatorUtils';
 import { LIGHTING_SCENES } from './src/utils/lightingSimulator';
+import { isValidThemeConfig, normalizeThemeConfig } from './src/theme/themeConfig';
 import { 
   pullDatabaseFromFirestore, 
   pushDatabaseToFirestore, 
@@ -1162,6 +1163,8 @@ async function normalizeSettings(settings: any): Promise<any> {
       s[key] = await saveBase64Image(s[key], `setting_${key}`);
     }
   }
+  // Keep the versioned global theme typed and recover old/invalid persisted values safely.
+  s.themeConfig = normalizeThemeConfig(s.themeConfig || initialSettings.themeConfig);
   return s;
 }
 
@@ -2365,6 +2368,7 @@ function buildPwaManifest(db: DatabaseSchema) {
 app.get('/api/settings', (req: Request, res: Response) => {
   const db = getDatabase();
   const raw = { ...initialSettings, ...db.settings } as any;
+  raw.themeConfig = normalizeThemeConfig(raw.themeConfig);
   const {
     adminPassword,
     passwordHash,
@@ -2488,6 +2492,9 @@ app.post('/api/admin/quick-controls/activate-all', requireMainAdminAuth, async (
 
 app.put('/api/settings', requireAdminAuth, async (req: Request, res: Response) => {
   try {
+    if (Object.prototype.hasOwnProperty.call(req.body || {}, 'themeConfig') && !isValidThemeConfig(req.body.themeConfig)) {
+      return res.status(400).json({ success: false, error: 'INVALID_THEME_CONFIG', message: 'Theme settings are invalid or fail the WCAG AA contrast check.' });
+    }
     const db = getDatabase();
     db.settings = await normalizeSettings({ ...db.settings, ...req.body });
     saveDatabase(db);

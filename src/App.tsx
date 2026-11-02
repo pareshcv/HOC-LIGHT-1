@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { canGoBackInApp, ensureAppNavigationRoot, getAppNavigationDepth, getAppNavigationSnapshotValue, isAppNavigationState, markCurrentAppNavigation, pushAppNavigation, pushAppNavigationSnapshot, goBackInApp } from './utils/appNavigationHistory';
 import { AlertOctagon, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { CatalogueProvider, useCatalogue } from './context/CatalogueContext';
+import { ThemeProvider } from './theme/ThemeProvider';
 import { CustomerAuthProvider, useCustomerAuth } from './context/CustomerAuthContext';
 import { WishlistProvider } from './context/WishlistContext';
 import { DocumentViewerProvider } from './context/DocumentViewerContext';
@@ -1176,6 +1177,7 @@ function AlertsOverlayWrapper({ children }: { children: React.ReactNode }) {
 export default function App() {
   return (
     <CatalogueProvider>
+      <ThemeProvider>
       <CustomerAuthProvider>
         <WishlistProvider>
           <DocumentViewerProvider>
@@ -1187,6 +1189,7 @@ export default function App() {
           </DocumentViewerProvider>
         </WishlistProvider>
       </CustomerAuthProvider>
+      </ThemeProvider>
     </CatalogueProvider>
   );
 }

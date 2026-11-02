@@ -68,86 +68,109 @@ button.record-status-inactive:hover { background: #7f1d1d; }
   border-width: 0 !important;
 }
 
-/* Shared dashboard theme: charcoal canvas with clean white card surfaces.
-   Controls and semantic status chips keep their own colors. */
+/* Central theme tokens are populated by ThemeProvider after settings load. */
 :where(html, body, #root) {
-  background-color: #68717a;
+  min-height: 100%;
+  background: var(--theme-canvas, #e2e8f0);
+  background-image: var(--theme-canvas-image, none);
+  color: var(--theme-body, #172033);
 }
 
-:is(#admin-layout, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) {
-  background-color: #68717a !important;
+html[data-theme-ready="false"] #root { visibility: hidden; }
+
+#admin-layout,
+#operational-dashboard-layout,
+#customer-dashboard-layout,
+#rep-layout,
+#sales-rep-dashboard-main,
+#mounting-pcb-party-dashboard,
+#sales-head-dashboard {
+  background: var(--theme-canvas, #e2e8f0);
+  background-image: var(--theme-canvas-image, none);
+  color: var(--theme-body, #172033);
 }
 
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) {
-  background-color: #68717a !important;
-  color: #f8fafc !important;
+/* Tailwind neutral utilities resolve through semantic theme tokens. */
+[class~="bg-white"] { background-color: var(--theme-surface-1, #fff); }
+[class~="bg-slate-50"], [class~="bg-gray-50"] { background-color: var(--theme-canvas, #e2e8f0); }
+[class~="bg-slate-100"], [class~="bg-gray-100"] { background-color: var(--theme-surface-2, #edf0f2); }
+[class~="bg-slate-200"], [class~="bg-gray-200"] { background-color: var(--theme-surface-2, #edf0f2); }
+[class~="bg-slate-800"], [class~="bg-slate-900"], [class~="bg-slate-950"] {
+  background-color: var(--theme-navigation, #202832);
+}
+[class~="text-slate-950"], [class~="text-slate-900"], [class~="text-slate-800"],
+[class~="text-gray-950"], [class~="text-gray-900"], [class~="text-gray-800"] { color: var(--theme-heading, #172033); }
+[class~="text-slate-700"], [class~="text-gray-700"] { color: var(--theme-body, #172033); }
+[class~="text-slate-600"], [class~="text-slate-500"], [class~="text-slate-400"],
+[class~="text-gray-600"], [class~="text-gray-500"], [class~="text-gray-400"] { color: var(--theme-muted, #475569); }
+a { color: var(--theme-link, #1d4ed8); }
+button[class*="bg-amber-"], a[class*="bg-amber-"] { background-color: var(--theme-button, #bd6e21); color: var(--theme-button-text, #fff); }
+button[class*="bg-amber-"]:hover, a[class*="bg-amber-"]:hover { background-color: color-mix(in srgb, var(--theme-button, #bd6e21) 88%, #000); }
+[data-theme-overlay="true"] { background-color: color-mix(in srgb, var(--theme-overlay, #111827) 65%, transparent); }
+[class~="theme-button"] { background-color: var(--theme-button, #bd6e21); color: var(--theme-button-text, #fff); }
+[class~="operational-nav-item-active"] {
+  background-color: var(--theme-navigation-active, #bd6e21);
+  color: var(--theme-navigation-active-text, #fff);
+}
+[class~="operational-nav-item-inactive"] { color: var(--theme-navigation-text, #f8fafc); }
+[class~="operational-nav-item-inactive"]:hover { background-color: var(--theme-navigation, #202832); }
+
+/* The theme engine labels card-like nodes with a semantic depth; no deep selectors are needed. */
+[data-theme-surface="1"] {
+  --theme-heading: var(--theme-surface-heading-1); --theme-body: var(--theme-surface-body-1);
+  --theme-muted: var(--theme-surface-muted-1); --theme-link: var(--theme-surface-link-1);
+  background-color: var(--theme-surface-1); background-image: var(--theme-surface-ambience-1);
+  color: var(--theme-surface-text-1); border-color: var(--theme-surface-border-1);
+  border-width: var(--theme-surface-border-width-1); border-style: var(--theme-surface-border-style-1);
+  border-radius: var(--theme-surface-radius-1); box-shadow: var(--theme-surface-shadow-1);
+}
+[data-theme-surface="2"] {
+  --theme-heading: var(--theme-surface-heading-2); --theme-body: var(--theme-surface-body-2);
+  --theme-muted: var(--theme-surface-muted-2); --theme-link: var(--theme-surface-link-2);
+  background-color: var(--theme-surface-2); background-image: var(--theme-surface-ambience-2);
+  color: var(--theme-surface-text-2); border-color: var(--theme-surface-border-2);
+  border-width: var(--theme-surface-border-width-2); border-style: var(--theme-surface-border-style-2);
+  border-radius: var(--theme-surface-radius-2); box-shadow: var(--theme-surface-shadow-2);
+}
+[data-theme-surface="3"] {
+  --theme-heading: var(--theme-surface-heading-3); --theme-body: var(--theme-surface-body-3);
+  --theme-muted: var(--theme-surface-muted-3); --theme-link: var(--theme-surface-link-3);
+  background-color: var(--theme-surface-3); background-image: var(--theme-surface-ambience-3);
+  color: var(--theme-surface-text-3); border-color: var(--theme-surface-border-3);
+  border-width: var(--theme-surface-border-width-3); border-style: var(--theme-surface-border-style-3);
+  border-radius: var(--theme-surface-radius-3); box-shadow: var(--theme-surface-shadow-3);
+}
+[data-theme-surface="4"] {
+  --theme-heading: var(--theme-surface-heading-4); --theme-body: var(--theme-surface-body-4);
+  --theme-muted: var(--theme-surface-muted-4); --theme-link: var(--theme-surface-link-4);
+  background-color: var(--theme-surface-4); background-image: var(--theme-surface-ambience-4);
+  color: var(--theme-surface-text-4); border-color: var(--theme-surface-border-4);
+  border-width: var(--theme-surface-border-width-4); border-style: var(--theme-surface-border-style-4);
+  border-radius: var(--theme-surface-radius-4); box-shadow: var(--theme-surface-shadow-4);
+}
+[data-theme-surface="5"] {
+  --theme-heading: var(--theme-surface-heading-5); --theme-body: var(--theme-surface-body-5);
+  --theme-muted: var(--theme-surface-muted-5); --theme-link: var(--theme-surface-link-5);
+  background-color: var(--theme-surface-5); background-image: var(--theme-surface-ambience-5);
+  color: var(--theme-surface-text-5); border-color: var(--theme-surface-border-5);
+  border-width: var(--theme-surface-border-width-5); border-style: var(--theme-surface-border-style-5);
+  border-radius: var(--theme-surface-radius-5); box-shadow: var(--theme-surface-shadow-5);
 }
 
-/* Keep the published HOC Lighting Simulator readable on the shared canvas. */
-#hoc-lighting-simulator-section { color: #0f172a; }
-#hoc-lighting-simulator-section > div { background-color: #fff !important; color: #0f172a !important; }
-
-/* Dashboard card depth alternates neutral surfaces so nested panels stay distinct.
-   The shared role roots cover Admin/CRM, Accounting, Factory, Production, Store,
-   Sales, Customer, and PCB job-work dashboards. */
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) {
-  background-color: #fff !important;
-  color: #0f172a !important;
-  border-color: transparent !important;
-  border-width: 0 !important;
-  outline: none !important;
-  box-shadow: 0 3px 12px rgb(15 23 42 / 0.14) !important;
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+select, textarea {
+  background-color: var(--theme-input, #fff);
+  color: var(--theme-input-text, #111827);
+  border-color: var(--theme-input-border, #cbd5e1);
 }
-
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) {
-  background-color: #e2e8f0 !important;
-  color: #0f172a !important;
-  border-color: transparent !important;
-  border-width: 0 !important;
-  outline: none !important;
-  box-shadow: 0 3px 12px rgb(15 23 42 / 0.14) !important;
+table { color: var(--theme-table-text, #172033); }
+thead { background-color: var(--theme-table, #fff); }
+tbody tr:nth-child(even) { background-color: var(--theme-table-alt, #f1f5f9); }
+dialog, [role="dialog"] {
+  color: var(--theme-surface-text-1, #172033);
 }
-
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) {
-  background-color: #fff !important;
-  color: #0f172a !important;
-  border-color: transparent !important;
-  border-width: 0 !important;
-  outline: none !important;
-  box-shadow: 0 3px 12px rgb(15 23 42 / 0.14) !important;
-}
-
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) {
-  background-color: #e2e8f0 !important;
-  color: #0f172a !important;
-  border-color: transparent !important;
-  border-width: 0 !important;
-  outline: none !important;
-  box-shadow: 0 3px 12px rgb(15 23 42 / 0.14) !important;
-}
-
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) {
-  background-color: #fff !important;
-  color: #0f172a !important;
-  border-color: transparent !important;
-  border-width: 0 !important;
-  outline: none !important;
-  box-shadow: 0 3px 12px rgb(15 23 42 / 0.14) !important;
-}
-
-:is(#admin-layout main, #operational-dashboard-layout, #customer-dashboard-layout, #rep-layout, #sales-rep-dashboard-main, #mounting-pcb-party-dashboard, #sales-head-dashboard) :is(.dashboard-card-outline, :is(article, section)[class*="rounded-"][class*="border"], div[class*="rounded-"][class*="border"][class*="shadow"], div[class*="rounded-"][class*="border"][class*=" p-"], div[class*="rounded-"][class*="bg-white"][class*="p-"], div[class*="rounded-"][class*="bg-slate-50"][class*="p-"], div[class*="bg-slate-100"][class*="rounded-"], button[class*="rounded-"][class*="border"][class*="shadow-sm"], [id^="order-card-"]) :is(h1, h2, h3, h4, h5) {
-  color: #0f172a !important;
-}
-
-/* Keep each order legible as a separate card, including mobile order lists. */
-:where([id^="order-card-"], [data-order-id]) + :where([id^="order-card-"], [data-order-id]),
-.dashboard-card-outline + .dashboard-card-outline {
-  margin-block-start: 0.875rem !important;
-}
-
-#admin-dashboard-page h1 {
-  color: #f8fafc !important;
-}
+#hoc-lighting-simulator-section { color: var(--theme-body, #172033); }
+#hoc-lighting-simulator-section > div { background-color: var(--theme-surface-1, #fff); color: var(--theme-surface-text-1, #172033); }
 
 /* HOC LIGHT professional dashboard palette: deep slate foundations, refined amber/copper accents,
    and clear cool-toned status colors. Semantic colors remain consistent across every dashboard. */
@@ -289,23 +312,23 @@ button, a, input, select, textarea {
 }
 
 .operational-nav-item-active {
-  background-color: #f4ad4c !important; /* amber-400 */
-  color: #020617 !important; /* slate-950 */
+  background-color: var(--theme-navigation-active, #df8f2d);
+  color: var(--theme-navigation-active-text, #ffffff);
   font-weight: 800 !important;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
 }
 
 .operational-nav-item-inactive {
-  color: #cbd5e1; /* slate-300 */
+  color: var(--theme-navigation-text, #cbd5e1);
 }
 
 .operational-nav-item-inactive:hover {
-  background-color: #0f172a; /* slate-900 */
-  color: #ffffff;
+  background-color: var(--theme-navigation, #0f172a);
+  color: var(--theme-navigation-text, #ffffff);
 }
 
 .operational-nav-item-inactive:active {
-  background-color: #1e293b; /* slate-800 */
+  background-color: var(--theme-navigation, #1e293b);
 }
 
 .operational-nav-icon {

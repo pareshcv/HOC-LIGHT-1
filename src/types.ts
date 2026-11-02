@@ -1,3 +1,5 @@
+import type { ThemeConfig } from './theme/themeConfig';
+
 export interface ProductSpec {
   name: string;
   value: string;
@@ -529,6 +531,9 @@ export interface WebsiteSettings {
   pwaIconUpdatedAt?: string;
   pwaThemeColor?: string;
   pwaBgColor?: string;
+
+  // Versioned global website theme; PWA manifest colors above remain separate.
+  themeConfig?: ThemeConfig;
 }
 
 export type EnquiryStatus = 
