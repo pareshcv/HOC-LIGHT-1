@@ -440,7 +440,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     { id: 'packing', label: '6. Packaging', count: packingQueue.length, colorClass: 'text-pink-600' },
     { id: 'dispatch', label: '7. Dispatch Ready', count: dispatchQueue.length, colorClass: 'text-rose-600' },
     { id: 'completed', label: '8. Completed ✓', count: completedQueue.length, colorClass: 'text-emerald-600' },
-    { id: 'total_prod', label: '9. Production Total', count: productionOrders.length, colorClass: 'text-slate-800' }
+    { id: 'total_prod', label: '9. Production Total', count: totalOrderCount, colorClass: 'text-slate-800' }
   ];
 
   // Pipeline Stage Tabs (First is 1. New / Stock Check, All Orders is LAST)
