@@ -31,7 +31,7 @@ export function useOrderWindowAutoLoad(
       container = document.createElement('div');
       container.id = 'order-window-load-more-controls';
       Object.assign(container.style, {
-        position: 'fixed', right: '16px', bottom: 'calc(76px + env(safe-area-inset-bottom, 0px))',
+        position: 'fixed', right: '16px', bottom: 'calc(128px + env(safe-area-inset-bottom, 0px))',
         zIndex: '10000', display: 'flex', flexDirection: 'column', alignItems: 'flex-end',
         gap: '8px', maxWidth: 'calc(100vw - 32px)'
       });
