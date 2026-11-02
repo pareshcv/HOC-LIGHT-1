@@ -1,5 +1,4 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
-import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -44,7 +43,6 @@ import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
-import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
@@ -482,16 +480,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     { id: 'all', label: '6. All Orders', count: dashboardStageCounts.store_total ?? totalOrderCount }
   ];
 
-  // Pipeline Distribution Cards (6 Unified Steps)
-  const distributionCards: DistributionCardItem[] = [
-    { id: 'new', label: '1. New Orders', count: dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length, colorClass: 'text-amber-600' },
-    { id: 'issued', label: '2. Material Issued', count: dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length, colorClass: 'text-blue-600' },
-    { id: 'packing', label: '3. Packing (SKD)', count: dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length, colorClass: 'text-pink-600' },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length, colorClass: 'text-rose-600' },
-    { id: 'completed', label: '5. Completed / Cancelled', count: dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length, colorClass: 'text-emerald-600' },
-    { id: 'all', label: '6. All Orders', count: allStoreOrders.length, colorClass: 'text-slate-800' }
-  ];
-
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
     { id: 'new', label: '1. New Orders', icon: Clock, badge: (dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length) || undefined },
@@ -792,18 +780,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         </div>
       ) : (
       <>
-      {/* Distribution Cards (6 Unified Steps) */}
-      <MonthlyOrderReport />
-
-      <PipelineDistributionCards
-        title="Store & Warehouse Distribution"
-        cards={distributionCards}
-        onSelectCard={(id) => {
-          setActiveNavTab(id);
-          setActiveStage(id);
-        }}
-      />
-
       {/* Main Action Card (Optimized for 1-2mm mobile screen margins) */}
       <div className="bg-white p-1.5 sm:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs space-y-3 sm:space-y-4">
         {/* Pipeline Tabs - Single Unified Pipeline with Sync Live Data */}
