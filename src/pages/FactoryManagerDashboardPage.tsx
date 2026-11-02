@@ -441,7 +441,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   };
 
   // Work queues are ordered across all months; only pagination limits loaded records.
-  const monthFilteredOrders = sortOrdersUniversally(
+  const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
       orders.slice(),
       dueDaysFilter
@@ -450,24 +450,24 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   );
 
   // Core Rule: Orders without factoryDivision or in new_order are "New Orders"
-  const newOrders = monthFilteredOrders.filter(o => 
+  const newOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (!o.factoryDivision || o.factoryStage === 'new_order')
   );
 
-  const productionLineOrders = monthFilteredOrders.filter(o => 
+  const productionLineOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION')
   );
 
-  const skdLineOrders = monthFilteredOrders.filter(o => 
+  const skdLineOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD')
   );
 
-  const completedOrders = monthFilteredOrders.filter(o => 
+  const completedOrders = allOrdersForQueues.filter(o => 
     isOrderCancelled(o) || o.orderStatus === 'completed' || o.factoryStage === 'completed'
   );
 
   // Running Orders: Active orders that are allocated to a floor line and not completed/cancelled
-  const runningOrders = monthFilteredOrders.filter(o => 
+  const runningOrders = allOrdersForQueues.filter(o => 
     Boolean(o.factoryDivision) &&
     !isOrderCancelled(o) &&
     o.factoryStage !== 'completed' &&
@@ -817,7 +817,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               All Factory Operations Orders
             </h3>
             <span className="text-xs font-semibold text-slate-500">
-              Total: <strong className="text-slate-900 font-mono">{monthFilteredOrders.length}</strong> Master Orders
+              Total: <strong className="text-slate-900 font-mono">{allOrdersForQueues.length}</strong> Master Orders
             </span>
           </div>
         )}
