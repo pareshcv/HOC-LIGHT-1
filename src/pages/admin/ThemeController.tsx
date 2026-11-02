@@ -2,14 +2,22 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Eye, RotateCcw, Save, X } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { useThemeController } from '../../theme/ThemeProvider';
-import { contrastRatio, hasThemeAaContrast, isValidThemeConfig, DEFAULT_THEME_CONFIG, readableTextColor, surfaceTextColor, THEME_PRESETS, ThemeConfig, ThemeSurfaceConfig } from '../../theme/themeConfig';
+import { contrastRatio, hasThemeAaContrast, isValidThemeConfig, DEFAULT_THEME_CONFIG, readableTextColor, THEME_PRESETS, ThemeConfig, ThemeSurfaceConfig } from '../../theme/themeConfig';
 
 const cloneTheme = (theme: ThemeConfig): ThemeConfig => JSON.parse(JSON.stringify(theme));
 type ColorKey = keyof ThemeConfig['colors'];
 
 const COLOR_GROUPS: Array<{ title: string; fields: Array<[ColorKey, string]> }> = [
   { title: 'Typography and accents', fields: [['heading','Headings'],['body','Body text'],['muted','Secondary / muted text'],['link','Links'],['accent','Accent']] },
-  { title: 'Buttons and inputs', fields: [['button','Button background'],['buttonText','Button text'],['input','Input background'],['inputText','Input text'],['inputBorder','Input border']] },
+  { title: 'Buttons and inputs', fields: [
+    ['button','Primary button background'],['buttonText','Primary button text'],
+    ['buttonSuccess','Success button background'],['buttonSuccessText','Success button text'],
+    ['buttonDanger','Danger button background'],['buttonDangerText','Danger button text'],
+    ['buttonInfo','Information button background'],['buttonInfoText','Information button text'],
+    ['buttonWarning','Warning button background'],['buttonWarningText','Warning button text'],
+    ['buttonNeutral','Neutral button background'],['buttonNeutralText','Neutral button text'],
+    ['input','Input background'],['inputText','Input text'],['inputBorder','Input border']
+  ] },
   { title: 'Tables', fields: [['table','Table surface'],['tableAlt','Alternate row'],['tableText','Table text']] },
   { title: 'Navigation and overlays', fields: [['navigation','Navigation / sidebar'],['navigationText','Navigation text'],['navigationActive','Active navigation'],['navigationActiveText','Active navigation text'],['overlay','Dialog / overlay'],['overlayText','Dialog / overlay text']] },
 ];
@@ -112,7 +120,7 @@ export const ThemeController: React.FC = () => {
     }
     setSaving(true); setError(''); setMessage('');
     try {
-      const result = await updateSettings({ themeConfig: { ...draft, version: 1 } });
+      const result = await updateSettings({ themeConfig: { ...draft, version: 2 } });
       const saved = result.themeConfig || draft;
       setDraft(cloneTheme(saved)); setDirty(false); clearPreview(); setMessage('Theme saved globally for all visitors and devices.');
     } catch (reason) {
@@ -140,7 +148,7 @@ export const ThemeController: React.FC = () => {
     {warning && <div role="alert" className="mt-3 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">Contrast warning: ordinary text should be at least 4.5:1. Adjust manual foreground colors before saving.</div>}
 
     <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      {THEME_PRESETS.map(preset => <article key={preset.presetId} className={`rounded-xl border p-3 ${isPresetSelected(preset) ? 'border-amber-500 ring-2 ring-amber-200' : 'border-slate-300'}`} style={{ background: preset.surfaces[0].background, color: preset.colors.body }}>
+      {THEME_PRESETS.map(preset => <article key={preset.presetId} className={`rounded-xl border p-3 ${isPresetSelected(preset) ? 'border-amber-500 ring-2 ring-amber-200' : 'border-slate-300'}`} style={{ background: preset.surfaces[0].background, color: readableTextColor(preset.surfaces[0].background) }}>
         <div className="mb-3 h-8 rounded-lg" style={{ background: preset.canvas.mode === 'gradient' ? `linear-gradient(${preset.canvas.angle}deg, ${preset.canvas.color}, ${preset.canvas.gradientTo})` : preset.canvas.color }} />
         <div className="text-sm font-extrabold">{preset.name}</div><div className="mt-1 flex gap-1"><span className="h-4 flex-1 rounded" style={{ background: preset.surfaces[0].background }} /><span className="h-4 flex-1 rounded" style={{ background: preset.surfaces[1].background }} /><span className="h-4 flex-1 rounded" style={{ background: preset.surfaces[2].background }} /></div>
         <div className="mt-3 flex gap-2"><button type="button" onClick={() => { selectPreset(preset); previewTheme(preset); setMessage(`Previewing ${preset.name}.`); }} className="flex-1 rounded-lg border border-slate-400 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-900">Preview</button><button type="button" onClick={() => selectPreset(preset)} className="flex-1 rounded-lg bg-[var(--theme-button)] px-2 py-1.5 text-[11px] font-bold text-[var(--theme-button-text)]">Select</button></div>
@@ -176,9 +184,19 @@ export const ThemeController: React.FC = () => {
       <summary className="cursor-pointer text-sm font-extrabold text-slate-900">Typography, links, controls, tables, navigation and overlays</summary>
       <div className="mt-4 grid gap-5 lg:grid-cols-2">{COLOR_GROUPS.map(group => <fieldset key={group.title} className="grid gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4 sm:grid-cols-2"><legend className="px-2 text-xs font-extrabold text-slate-900">{group.title}</legend>{group.fields.map(([key, label]) => <ColorInput key={key} label={label} value={draft.colors[key]} onChange={color => updateColor(key, color)} />)}</fieldset>)}</div>
       <div className="mt-3 grid gap-2 sm:grid-cols-3 text-xs">
-        {[['Canvas / body text', draft.canvas.color, draft.colors.body], ['Button', draft.colors.button, draft.colors.buttonText], ['Input', draft.colors.input, draft.colors.inputText]].map(([label, background, foreground]) => { const ratio = contrastRatio(background as string, foreground as string); return <div key={label as string} className={ratio >= 4.5 ? 'rounded-lg bg-emerald-50 p-2 font-bold text-emerald-900' : 'rounded-lg bg-rose-100 p-2 font-bold text-rose-900'}>{label}: {ratio.toFixed(2)}:1 {ratio >= 4.5 ? 'AA' : 'Below AA'}</div>; })}
+        {[
+          ['Canvas / body text', draft.canvas.color, draft.colors.body],
+          ['Primary button', draft.colors.button, draft.colors.buttonText],
+          ['Success button', draft.colors.buttonSuccess, draft.colors.buttonSuccessText],
+          ['Danger button', draft.colors.buttonDanger, draft.colors.buttonDangerText],
+          ['Information button', draft.colors.buttonInfo, draft.colors.buttonInfoText],
+          ['Warning button', draft.colors.buttonWarning, draft.colors.buttonWarningText],
+          ['Neutral button', draft.colors.buttonNeutral, draft.colors.buttonNeutralText],
+          ['Input', draft.colors.input, draft.colors.inputText],
+        ].map(([label, background, foreground]) => { const ratio = contrastRatio(background as string, foreground as string); return <div key={label as string} className={ratio >= 4.5 ? 'rounded-lg bg-emerald-50 p-2 font-bold text-emerald-900' : 'rounded-lg bg-rose-100 p-2 font-bold text-rose-900'}>{label}: {ratio.toFixed(2)}:1 {ratio >= 4.5 ? 'AA' : 'Below AA'}</div>; })}
       </div>
     </details>
     </div>
   </details>;
 };
+

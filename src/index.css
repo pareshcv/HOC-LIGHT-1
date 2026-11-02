@@ -106,10 +106,20 @@ html[data-theme-ready="false"] #root { visibility: hidden; }
 a { color: var(--theme-link, #1d4ed8); }
 [class~="text-amber-600"], [class~="text-amber-700"], [class~="text-amber-800"],
 a[class*="text-blue-"] { color: var(--theme-link, #1d4ed8); }
-button[class*="bg-amber-"], a[class*="bg-amber-"] { background-color: var(--theme-button, #bd6e21); color: var(--theme-button-text, #fff); }
-button[class*="bg-amber-"]:hover, a[class*="bg-amber-"]:hover { background-color: color-mix(in srgb, var(--theme-button, #bd6e21) 88%, #000); }
+button[class*="bg-amber-"], a[class*="bg-amber-"] { background-color: var(--theme-button, #40464d); color: var(--theme-button-text, #fff); }
+button[class*="bg-amber-"]:hover, a[class*="bg-amber-"]:hover { background-color: color-mix(in srgb, var(--theme-button, #40464d) 88%, #000); }
+button[class*="bg-green-"], button[class*="bg-emerald-"], button[class*="bg-teal-"], button[class*="bg-lime-"], a[class*="bg-green-"], a[class*="bg-emerald-"], a[class*="bg-teal-"], a[class*="bg-lime-"] { background-color: var(--theme-button-success, #15803d); color: var(--theme-button-success-text, #fff); }
+button[class*="bg-green-"]:hover, button[class*="bg-emerald-"]:hover, button[class*="bg-teal-"]:hover, button[class*="bg-lime-"]:hover, a[class*="bg-green-"]:hover, a[class*="bg-emerald-"]:hover, a[class*="bg-teal-"]:hover, a[class*="bg-lime-"]:hover { background-color: color-mix(in srgb, var(--theme-button-success, #15803d) 88%, #000); }
+button[class*="bg-red-"], button[class*="bg-rose-"], button[class*="bg-pink-"], a[class*="bg-red-"], a[class*="bg-rose-"], a[class*="bg-pink-"] { background-color: var(--theme-button-danger, #b91c1c); color: var(--theme-button-danger-text, #fff); }
+button[class*="bg-red-"]:hover, button[class*="bg-rose-"]:hover, button[class*="bg-pink-"]:hover, a[class*="bg-red-"]:hover, a[class*="bg-rose-"]:hover, a[class*="bg-pink-"]:hover { background-color: color-mix(in srgb, var(--theme-button-danger, #b91c1c) 88%, #000); }
+button[class*="bg-blue-"], button[class*="bg-sky-"], button[class*="bg-cyan-"], button[class*="bg-indigo-"], button[class*="bg-violet-"], button[class*="bg-purple-"], a[class*="bg-blue-"], a[class*="bg-sky-"], a[class*="bg-cyan-"], a[class*="bg-indigo-"], a[class*="bg-violet-"], a[class*="bg-purple-"] { background-color: var(--theme-button-info, #1d4ed8); color: var(--theme-button-info-text, #fff); }
+button[class*="bg-blue-"]:hover, button[class*="bg-sky-"]:hover, button[class*="bg-cyan-"]:hover, button[class*="bg-indigo-"]:hover, button[class*="bg-violet-"]:hover, button[class*="bg-purple-"]:hover, a[class*="bg-blue-"]:hover, a[class*="bg-sky-"]:hover, a[class*="bg-cyan-"]:hover, a[class*="bg-indigo-"]:hover, a[class*="bg-violet-"]:hover, a[class*="bg-purple-"]:hover { background-color: color-mix(in srgb, var(--theme-button-info, #1d4ed8) 88%, #000); }
+button[class*="bg-yellow-"], button[class*="bg-orange-"], a[class*="bg-yellow-"], a[class*="bg-orange-"] { background-color: var(--theme-button-warning, #a16207); color: var(--theme-button-warning-text, #fff); }
+button[class*="bg-yellow-"]:hover, button[class*="bg-orange-"]:hover, a[class*="bg-yellow-"]:hover, a[class*="bg-orange-"]:hover { background-color: color-mix(in srgb, var(--theme-button-warning, #a16207) 88%, #000); }
+button[class*="bg-slate-"], button[class*="bg-gray-"], a[class*="bg-slate-"], a[class*="bg-gray-"] { background-color: var(--theme-button-neutral, #475569); color: var(--theme-button-neutral-text, #fff); }
+button[class*="bg-slate-"]:hover, button[class*="bg-gray-"]:hover, a[class*="bg-slate-"]:hover, a[class*="bg-gray-"]:hover { background-color: color-mix(in srgb, var(--theme-button-neutral, #475569) 88%, #000); }
 [data-theme-overlay="true"] { background-color: color-mix(in srgb, var(--theme-overlay, #111827) 65%, transparent); }
-[class~="theme-button"] { background-color: var(--theme-button, #bd6e21); color: var(--theme-button-text, #fff); }
+[class~="theme-button"] { background-color: var(--theme-button, #40464d); color: var(--theme-button-text, #fff); }
 [class~="operational-nav-item-active"] {
   background-color: var(--theme-navigation-active, #bd6e21);
   color: var(--theme-navigation-active-text, #fff);
@@ -380,3 +390,4 @@ button, a, input, select, textarea {
 :where([id^="order-card-"], [data-order-id]) + :where([id^="order-card-"], [data-order-id]) {
   margin-block-start: 0.75rem !important;
 }
+

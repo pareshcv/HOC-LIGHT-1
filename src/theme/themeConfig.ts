@@ -16,7 +16,7 @@ export interface ThemeSurfaceConfig {
 }
 
 export interface ThemeConfig {
-  version: 1;
+  version: 2;
   presetId: string;
   basePresetId?: string;
   name: string;
@@ -24,7 +24,13 @@ export interface ThemeConfig {
   surfaces: [ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig];
   colors: {
     heading: string; body: string; muted: string; link: string; accent: string;
-    button: string; buttonText: string; input: string; inputText: string; inputBorder: string;
+    button: string; buttonText: string;
+    buttonSuccess: string; buttonSuccessText: string;
+    buttonDanger: string; buttonDangerText: string;
+    buttonInfo: string; buttonInfoText: string;
+    buttonWarning: string; buttonWarningText: string;
+    buttonNeutral: string; buttonNeutralText: string;
+    input: string; inputText: string; inputBorder: string;
     table: string; tableAlt: string; tableText: string; navigation: string; navigationText: string;
     navigationActive: string; navigationActiveText: string; overlay: string; overlayText: string;
   };
@@ -48,12 +54,18 @@ const makePreset = (
   presetId: string, name: string, canvas: [string, string], surfaces: [string, string],
   accent: string, button: string, nav: string, navText: string, border = '#cbd5e1'
 ): ThemeConfig => ({
-  version: 1, presetId, name,
+  version: 2, presetId, name,
   canvas: { mode: 'solid', color: canvas[0], gradientTo: canvas[1], angle: 145, ambience: 'soft' },
   surfaces: makeSurfaces(surfaces[0], surfaces[1], border),
   colors: {
     heading: readableTextColor(canvas[0]), body: readableTextColor(canvas[0]), muted: readableTextColor(canvas[0]), link: readableTextColor(canvas[0]), accent,
-    button, buttonText: readableTextColor(button), input: '#ffffff', inputText: '#111827', inputBorder: border,
+    button, buttonText: readableTextColor(button),
+    buttonSuccess: '#15803d', buttonSuccessText: '#ffffff',
+    buttonDanger: '#b91c1c', buttonDangerText: '#ffffff',
+    buttonInfo: '#1d4ed8', buttonInfoText: '#ffffff',
+    buttonWarning: '#a16207', buttonWarningText: '#ffffff',
+    buttonNeutral: '#475569', buttonNeutralText: '#ffffff',
+    input: '#ffffff', inputText: '#111827', inputBorder: border,
     table: surfaces[0], tableAlt: surfaces[1], tableText: readableTextColor(surfaces[0]),
     navigation: nav, navigationText: readableTextColor(nav), navigationActive: accent, navigationActiveText: readableTextColor(accent),
     overlay: '#111827', overlayText: '#ffffff',
@@ -61,16 +73,16 @@ const makePreset = (
 });
 
 export const THEME_PRESETS: ThemeConfig[] = [
-  makePreset('hoc-light', 'HOC Light', ['#a2a8af', '#a2a8af'], ['#ffffff', '#e2e8f0'], '#bd6e21', '#bd6e21', '#202832', '#f8fafc'),
-  makePreset('warm-ivory', 'Warm Ivory', ['#ddd5c8', '#cfc4b4'], ['#fffdf8', '#f1eade'], '#9a5c2d', '#9a5c2d', '#44382f', '#fffaf2', '#d5c8b7'),
-  makePreset('ocean-blue', 'Ocean Blue', ['#8ca8bd', '#7898b2'], ['#f8fcff', '#e3eef6'], '#0877a6', '#0877a6', '#12344a', '#f3faff', '#bdd0de'),
-  makePreset('emerald-industrial', 'Emerald Industrial', ['#9aafa6', '#829e92'], ['#f8fcf9', '#e3eee8'], '#147d5a', '#147d5a', '#183a30', '#f2fff8', '#c0d5ca'),
-  makePreset('midnight-charcoal', 'Midnight Charcoal', ['#737b84', '#737b84'], ['#ffffff', '#e4e8ec'], '#c27b27', '#a85f18', '#20252c', '#f8fafc', '#c4cbd2'),
-  makePreset('soft-grey', 'Soft Grey', ['#b2b7bd', '#a6adb5'], ['#ffffff', '#e9edf1'], '#516477', '#516477', '#39434e', '#f8fafc', '#c5cbd2'),
-  makePreset('graphite-amber', 'Graphite Amber', ['#777b80', '#777b80'], ['#fffefa', '#ebe8e1'], '#b76a1f', '#a65f1b', '#2f3338', '#fffaf2', '#c8c4bc'),
-  makePreset('royal-indigo', 'Royal Indigo', ['#a4a2b9', '#918fae'], ['#fcfbff', '#e9e7f3'], '#5746a8', '#5746a8', '#292543', '#f8f7ff', '#ccc9dc'),
-  makePreset('sandstone', 'Sandstone', ['#d2c2ad', '#c3af97'], ['#fffdf9', '#efe5d7'], '#8b5938', '#8b5938', '#49392d', '#fffaf2', '#d5c5b1'),
-  makePreset('high-contrast', 'High Contrast', ['#b9c1c9', '#a8b2bc'], ['#ffffff', '#e5ebf0'], '#004f9e', '#004f9e', '#111827', '#ffffff', '#64748b'),
+  makePreset('hoc-light', 'HOC Light', ['#d8dadd', '#d8dadd'], ['#ffffff', '#f1f2f3'], '#40464d', '#40464d', '#25292e', '#ffffff', '#c5c9ce'),
+  makePreset('pure-white', 'Pure White', ['#ffffff', '#ffffff'], ['#ffffff', '#f5f5f5'], '#30343a', '#30343a', '#202328', '#ffffff', '#d8dadd'),
+  makePreset('soft-grey', 'Soft Grey', ['#eceeef', '#eceeef'], ['#ffffff', '#f4f5f6'], '#515860', '#515860', '#30343a', '#ffffff', '#d1d5d9'),
+  makePreset('silver-grey', 'Silver Grey', ['#c9cdd1', '#c9cdd1'], ['#ffffff', '#e9ebed'], '#40464d', '#40464d', '#292d32', '#ffffff', '#b8bdc2'),
+  makePreset('pearl-grey', 'Pearl Grey', ['#e2e4e6', '#e2e4e6'], ['#ffffff', '#f0f1f2'], '#4b5158', '#4b5158', '#30343a', '#ffffff', '#c9cdd1'),
+  makePreset('cool-grey', 'Cool Grey', ['#cfd3d7', '#cfd3d7'], ['#ffffff', '#e8ebee'], '#3f4852', '#3f4852', '#262c32', '#ffffff', '#bbc1c7'),
+  makePreset('graphite', 'Graphite', ['#34383d', '#34383d'], ['#ffffff', '#f0f1f2'], '#454b52', '#454b52', '#202328', '#ffffff', '#c9cdd1'),
+  makePreset('charcoal', 'Charcoal', ['#25282c', '#25282c'], ['#ffffff', '#eeeeef'], '#3b4046', '#3b4046', '#181a1d', '#ffffff', '#bfc3c7'),
+  makePreset('mist-grey', 'Mist Grey', ['#f3f4f5', '#f3f4f5'], ['#ffffff', '#f7f8f8'], '#52575d', '#52575d', '#34383d', '#ffffff', '#d9dcdf'),
+  makePreset('high-contrast', 'High Contrast', ['#ffffff', '#ffffff'], ['#ffffff', '#eeeeee'], '#000000', '#000000', '#000000', '#ffffff', '#555555'),
 ];
 
 export const DEFAULT_THEME_CONFIG = THEME_PRESETS[0];
@@ -113,11 +125,13 @@ export function isValidThemeConfig(value: unknown): value is ThemeConfig {
   if (!value || typeof value !== 'object') return false;
   const config = value as any;
   const colorKeys: Array<keyof ThemeConfig['colors']> = [
-    'heading', 'body', 'muted', 'link', 'accent', 'button', 'buttonText', 'input', 'inputText',
+    'heading', 'body', 'muted', 'link', 'accent', 'button', 'buttonText',
+    'buttonSuccess', 'buttonSuccessText', 'buttonDanger', 'buttonDangerText',
+    'buttonInfo', 'buttonInfoText', 'buttonWarning', 'buttonWarningText', 'buttonNeutral', 'buttonNeutralText', 'input', 'inputText',
     'inputBorder', 'table', 'tableAlt', 'tableText', 'navigation', 'navigationText',
     'navigationActive', 'navigationActiveText', 'overlay', 'overlayText',
   ];
-  return config.version === 1 && typeof config.presetId === 'string' && config.presetId.length <= 80 &&
+  return config.version === 2 && typeof config.presetId === 'string' && config.presetId.length <= 80 &&
     typeof config.name === 'string' && config.name.trim().length > 0 && config.name.length <= 80 &&
     (config.basePresetId === undefined || (typeof config.basePresetId === 'string' && config.basePresetId.length <= 80)) &&
     !!config.canvas && ['solid', 'gradient'].includes(config.canvas.mode) &&
@@ -134,7 +148,9 @@ export function hasThemeAaContrast(config: ThemeConfig): boolean {
   const surfaceText = config.surfaces.map(surface => surfaceTextColor(surface));
   const pairs: Array<[string, string]> = [
     ...canvasText.flatMap(color => [[config.canvas.color, color], [config.canvas.gradientTo, color]] as [string, string][]),
-    [c.button, c.buttonText], [c.input, c.inputText], [c.table, c.tableText], [c.tableAlt, c.tableText],
+    [c.button, c.buttonText], [c.buttonSuccess, c.buttonSuccessText], [c.buttonDanger, c.buttonDangerText],
+    [c.buttonInfo, c.buttonInfoText], [c.buttonWarning, c.buttonWarningText], [c.buttonNeutral, c.buttonNeutralText],
+    [c.input, c.inputText], [c.table, c.tableText], [c.tableAlt, c.tableText],
     [c.navigation, c.navigationText], [c.navigationActive, c.navigationActiveText], [c.overlay, c.overlayText],
     ...config.surfaces.map(surface => [surface.background, surfaceTextColor(surface)] as [string, string]),
   ];
@@ -142,5 +158,29 @@ export function hasThemeAaContrast(config: ThemeConfig): boolean {
 }
 
 export function normalizeThemeConfig(value: unknown): ThemeConfig {
-  return isValidThemeConfig(value) ? value : DEFAULT_THEME_CONFIG;
+  if (isValidThemeConfig(value)) return value;
+  if (value && typeof value === 'object' && (value as any).version === 1) {
+    const legacy = value as any;
+    const base = DEFAULT_THEME_CONFIG.colors;
+    const migrated: ThemeConfig = {
+      ...legacy,
+      version: 2,
+      colors: {
+        ...legacy.colors,
+        buttonSuccess: legacy.colors?.buttonSuccess || base.buttonSuccess,
+        buttonSuccessText: legacy.colors?.buttonSuccessText || base.buttonSuccessText,
+        buttonDanger: legacy.colors?.buttonDanger || base.buttonDanger,
+        buttonDangerText: legacy.colors?.buttonDangerText || base.buttonDangerText,
+        buttonInfo: legacy.colors?.buttonInfo || base.buttonInfo,
+        buttonInfoText: legacy.colors?.buttonInfoText || base.buttonInfoText,
+        buttonWarning: legacy.colors?.buttonWarning || base.buttonWarning,
+        buttonWarningText: legacy.colors?.buttonWarningText || base.buttonWarningText,
+        buttonNeutral: legacy.colors?.buttonNeutral || base.buttonNeutral,
+        buttonNeutralText: legacy.colors?.buttonNeutralText || base.buttonNeutralText,
+      },
+    };
+    if (isValidThemeConfig(migrated)) return migrated;
+  }
+  return DEFAULT_THEME_CONFIG;
 }
+

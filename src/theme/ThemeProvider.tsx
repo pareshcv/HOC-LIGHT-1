@@ -29,6 +29,16 @@ function cssThemeValues(theme: ThemeConfig): Record<string, string> {
     '--theme-accent': theme.colors.accent,
     '--theme-button': theme.colors.button,
     '--theme-button-text': theme.colors.buttonText,
+    '--theme-button-success': theme.colors.buttonSuccess,
+    '--theme-button-success-text': theme.colors.buttonSuccessText,
+    '--theme-button-danger': theme.colors.buttonDanger,
+    '--theme-button-danger-text': theme.colors.buttonDangerText,
+    '--theme-button-info': theme.colors.buttonInfo,
+    '--theme-button-info-text': theme.colors.buttonInfoText,
+    '--theme-button-warning': theme.colors.buttonWarning,
+    '--theme-button-warning-text': theme.colors.buttonWarningText,
+    '--theme-button-neutral': theme.colors.buttonNeutral,
+    '--theme-button-neutral-text': theme.colors.buttonNeutralText,
     '--theme-input': theme.colors.input,
     '--theme-input-text': theme.colors.inputText,
     '--theme-input-border': theme.colors.inputBorder,
@@ -69,15 +79,21 @@ function cssThemeValues(theme: ThemeConfig): Record<string, string> {
 
 function isSurfaceCandidate(element: Element): boolean {
   if (element.closest('[data-theme-surface-skip]')) return false;
+  const className = typeof element.className === 'string' ? element.className : '';
+  const explicitDepth = className.match(/(?:^|\s)theme-surface-depth-([1-5])(?:\s|$)/);
+  const declaredDepth = explicitDepth?.[1] || element.getAttribute('data-theme-surface-level');
+  if (declaredDepth && /^[1-5]$/.test(declaredDepth)) return true;
   const tag = element.tagName.toLowerCase();
   if (!['article', 'section', 'aside', 'main', 'div'].includes(tag)) return false;
-  const className = typeof element.className === 'string' ? element.className : '';
   const rounded = /(?:^|\s)rounded(?:-[^\s]+)?(?:\s|$)/.test(className);
   if (!rounded) return false;
   if (element.classList.contains('dashboard-card-outline') || element.id.startsWith('order-card-')) return true;
   const padded = /(?:^|\s)(?:p|px|py|pt|pb|pl|pr)-[^\s]+/.test(className);
-  const framed = /(?:^|\s)(?:border|shadow)(?:-[^\s]+)?(?:\s|$)/.test(className) || /(?:^|\s)bg-(?:white|slate-|gray-)/.test(className);
-  return framed && (padded || tag === 'div' || tag === 'article' || tag === 'section' || tag === 'aside' || tag === 'main');
+  const neutralSurface = /(?:^|\s)bg-(?:white|slate-(?:50|100|200)|gray-(?:50|100|200))(?:\s|$)/.test(className);
+  const framed = /(?:^|\s)(?:border|shadow)(?:-[^\s]+)?(?:\s|$)/.test(className) || neutralSurface;
+  // Only color actual, padded card containers. Rounded wrapper divs and controls
+  // must not consume a depth and shift every card inside them down a level.
+  return padded && framed && neutralSurface;
 }
 
 function cssColorToHex(value: string): string | null {
@@ -137,7 +153,11 @@ function assignSurfaceDepth(root: Element, theme: ThemeConfig): void {
     if (isBackdrop) element.setAttribute('data-theme-overlay', 'true');
     else element.removeAttribute('data-theme-overlay');
     const isCard = isSurfaceCandidate(element);
-    const nextDepth = isCard ? Math.min(5, inheritedDepth + 1) : inheritedDepth;
+    const explicitDepth = className.match(/(?:^|\s)theme-surface-depth-([1-5])(?:\s|$)/);
+    const declaredDepth = explicitDepth?.[1] || element.getAttribute('data-theme-surface-level');
+    const nextDepth = declaredDepth && /^[1-5]$/.test(declaredDepth)
+      ? Number(declaredDepth)
+      : isCard ? Math.min(5, inheritedDepth + 1) : inheritedDepth;
     if (isCard) {
       element.setAttribute('data-theme-surface', String(nextDepth));
       element.setAttribute('data-theme-ambience', theme.surfaces[nextDepth - 1].ambience);
@@ -207,3 +227,4 @@ export function useThemeController(): ThemeContextValue {
   if (!context) throw new Error('useThemeController must be used inside ThemeProvider.');
   return context;
 }
+
