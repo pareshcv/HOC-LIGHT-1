@@ -142,13 +142,13 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
             { label: 'Total Inquiries', value: summary?.totalInquiries ?? '—', icon: ClipboardList, color: 'text-cyan-700', bg: 'bg-cyan-50' },
             { label: 'Active Follow-ups', value: summary?.activeFollowUps ?? '—', icon: Activity, color: 'text-emerald-700', bg: 'bg-emerald-50' },
             { label: 'Total Orders', value: summary?.totalOrders ?? '—', icon: ShoppingBag, color: 'text-indigo-700', bg: 'bg-indigo-50' }
-          ].map(card => <div key={card.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          ].map(card => <div data-theme-surface-level="2" key={card.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className={`mb-3 flex h-10 w-10 items-center justify-center rounded-xl ${card.bg} ${card.color}`}><card.icon className="h-5 w-5" /></div>
             <div className="text-2xl font-black tracking-tight">{card.value}</div><div className="mt-1 text-xs font-semibold text-slate-500">{card.label}</div>
           </div>)}
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section data-theme-surface-level="2" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div className="flex flex-wrap gap-2">
               {tabs.map(tab => <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${activeTab === tab.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>

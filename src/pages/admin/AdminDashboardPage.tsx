@@ -1193,7 +1193,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         {/* Total Products */}
         <div 
           onClick={() => setActiveTab('products')}
-          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
+          data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
             <span className="text-xs font-semibold text-slate-600">Total Products</span>
@@ -1211,7 +1211,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         {/* Hidden Products */}
         <div 
           onClick={() => setActiveTab('products')}
-          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
+          data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
             <span className="text-xs font-semibold text-slate-600">Hidden / Draft</span>
@@ -1228,7 +1228,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         {/* Categories */}
         <div 
           onClick={() => setActiveTab('categories')}
-          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
+          data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
             <span className="text-xs font-semibold text-slate-600">Categories</span>
@@ -1245,7 +1245,7 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
         {/* Inquiries */}
         <div 
           onClick={() => setActiveTab('enquiries')}
-          className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
+          data-theme-surface-level="2" className="bg-white p-5 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-400 cursor-pointer transition-all space-y-2"
         >
           <div className="flex items-center justify-between text-slate-400">
             <span className="text-xs font-semibold text-slate-600">WhatsApp Inquiries</span>
@@ -1262,12 +1262,12 @@ export const AdminDashboardPage: React.FC<AdminDashboardPageProps> = ({
 
       {/* Enterprise Operations Quick Access Hubs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
-        <div onClick={() => setActiveTab('members')} className="relative bg-white p-4 pr-28 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-500 hover:shadow-md transition-all cursor-pointer group">
+        <div onClick={() => setActiveTab('members')} data-theme-surface-level="2" className="relative bg-white p-4 pr-28 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-500 hover:shadow-md transition-all cursor-pointer group">
           <div className="flex items-center gap-2.5"><div className="w-9 h-9 shrink-0 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center group-hover:scale-105 transition-transform"><Users className="w-5 h-5" /></div><h3 className="font-bold text-sm text-slate-900 group-hover:text-amber-600 transition-colors">Staff & Members</h3></div>
           <p className="mt-2 text-xs text-slate-500 line-clamp-2">Manage accounts across all 6 roles with WhatsApp credential sharing.</p>
           <div className="absolute right-3 top-3 text-[10px] font-bold text-amber-600 flex items-center gap-1"><span>Manage Staff</span><ArrowUpRight className="w-3.5 h-3.5" /></div>
         </div>
-        <div onClick={() => setActiveTab('order_requests')} className="relative bg-white p-4 pr-32 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-500 hover:shadow-md transition-all cursor-pointer group">
+        <div onClick={() => setActiveTab('order_requests')} data-theme-surface-level="2" className="relative bg-white p-4 pr-32 rounded-2xl border border-slate-200 shadow-2xs hover:border-amber-500 hover:shadow-md transition-all cursor-pointer group">
           <div className="flex items-center gap-2.5"><div className="w-9 h-9 shrink-0 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center group-hover:scale-105 transition-transform"><ShieldCheck className="w-5 h-5" /></div><h3 className="font-bold text-sm text-slate-900 group-hover:text-amber-600 transition-colors">Order Approvals & Requests</h3></div>
           <p className="mt-2 text-xs text-slate-500 line-clamp-2">Manage customer cancellations, factory modifications, and automated PI cascades.</p>
           <div className="absolute right-3 top-3 text-[10px] font-bold text-amber-600 flex items-center gap-1"><span>Approval Center</span><ArrowUpRight className="w-3.5 h-3.5" /></div>

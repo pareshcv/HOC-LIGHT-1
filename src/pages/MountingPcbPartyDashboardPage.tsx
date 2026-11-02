@@ -170,15 +170,15 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
       </header>
 
       {showNotifications && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3 sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowNotifications(false); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="party-notifications-title" className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <section data-theme-surface-level="2" role="dialog" aria-modal="true" aria-labelledby="party-notifications-title" className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
           <div className="flex items-start justify-between gap-3 border-b p-4 sm:p-5"><div><h2 id="party-notifications-title" className="text-lg font-black">HOC notifications</h2><p className="text-sm text-slate-500">Notifications from the last 30 days.</p></div><button type="button" onClick={() => setShowNotifications(false)} aria-label="Close notifications" className="rounded-lg border p-2 text-slate-700 hover:bg-slate-50"><X className="h-4 w-4" /></button></div>
           <div className="overflow-y-auto p-4 sm:p-5">
-            {!recentNotifications.length ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No notifications in the last 30 days.</p> : <div className="space-y-3">{recentNotifications.map(notification => <article key={notification.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="font-bold text-slate-900">{notification.title}</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{notification.message}</p><p className="mt-2 text-xs text-slate-500">{new Date(notification.createdAt).toLocaleString('en-IN')}</p></article>)}</div>}
+            {!recentNotifications.length ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No notifications in the last 30 days.</p> : <div className="space-y-3">{recentNotifications.map(notification => <article data-theme-surface-level="3" key={notification.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="font-bold text-slate-900">{notification.title}</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{notification.message}</p><p className="mt-2 text-xs text-slate-500">{new Date(notification.createdAt).toLocaleString('en-IN')}</p></article>)}</div>}
           </div>
         </section>
       </div>}
 
-      {data && <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      {data && <section data-theme-surface-level="2" className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         {data.party.photoUrl ? <AuthenticatedMediaImage url={data.party.photoUrl} alt={data.party.name} onClick={displayUrl => setOpenedPartyPhoto(displayUrl)} className="h-16 w-16 cursor-pointer rounded-xl border object-cover" /> : <div className="grid h-16 w-16 place-items-center rounded-xl bg-indigo-50 text-2xl font-black text-indigo-800">{data.party.name.slice(0, 1).toUpperCase()}</div>}
         <div className="min-w-0 flex-1"><h2 className="font-black">{data.party.name}</h2><p className="text-sm text-slate-600">Contact person: {data.party.personName || '—'} · Mobile: {data.party.phone || '—'}</p><p className="mt-1 text-sm text-slate-600">Address: {data.party.address || '—'}</p></div>
         <button type="button" onClick={() => openReturnForm()} className="w-full rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white sm:w-auto">Create return voucher</button>

@@ -1,186 +1,184 @@
 export type ThemeAmbience = 'none' | 'soft' | 'glow';
 export type ThemeBorderStyle = 'solid' | 'dashed' | 'dotted';
 export type ThemeSurfaceDepth = 1 | 2 | 3 | 4 | 5;
+export type ThemeScopeId = 'public' | 'admin' | 'accounting' | 'salesRep' | 'salesHead' | 'customer' | 'factory' | 'production' | 'storeKeeper' | 'pcbMountingParty';
 
 export interface ThemeSurfaceConfig {
-  background: string;
-  textColor: string;
-  textMode: 'auto' | 'manual';
-  ambience: ThemeAmbience;
-  borderEnabled: boolean;
-  borderColor: string;
-  borderWidth: number;
-  borderStyle: ThemeBorderStyle;
-  radius: number;
-  shadow: number;
+  background: string; textColor: string; textMode: 'auto' | 'manual'; ambience: ThemeAmbience;
+  ambienceColor: string; ambienceOpacity: number;
+  borderEnabled: boolean; borderColor: string; borderWidth: number; borderStyle: ThemeBorderStyle;
+  radius: number; shadow: number; shadowColor: string; shadowOpacity: number;
+}
+
+export interface ThemeCanvasConfig {
+  mode: 'solid' | 'gradient'; color: string; gradientTo: string; angle: number;
+  ambience: ThemeAmbience; ambienceColor: string; ambienceOpacity: number;
+}
+
+export interface ThemeColorConfig {
+  heading: string; body: string; pageText: string; muted: string; link: string; accent: string;
+  button: string; buttonText: string; buttonHover: string;
+  buttonSecondary: string; buttonSecondaryText: string; buttonSecondaryBorder: string; buttonSecondaryHover: string;
+  buttonMenu: string; buttonMenuText: string; buttonMenuHover: string; buttonSignIn: string; buttonSignInText: string; buttonSignInHover: string;
+  buttonLogout: string; buttonLogoutText: string; buttonLogoutHover: string; buttonDelete: string; buttonDeleteText: string; buttonDeleteHover: string;
+  buttonSuccess: string; buttonSuccessText: string; buttonSuccessHover: string; buttonWarning: string; buttonWarningText: string; buttonWarningHover: string;
+  buttonDanger: string; buttonDangerText: string; buttonDangerHover: string; buttonInfo: string; buttonInfoText: string; buttonInfoHover: string;
+  input: string; inputText: string; inputPlaceholder: string; inputBorder: string; inputFocus: string;
+  table: string; tableAlt: string; tableText: string;
+  navigation: string; navigationText: string; navigationActive: string; navigationActiveText: string;
+  overlay: string; overlayText: string;
+}
+
+export interface ThemeScopeOverride {
+  inherit: boolean;
+  canvas?: Partial<ThemeCanvasConfig>;
+  surfaces?: Partial<ThemeSurfaceConfig>[];
+  colors?: Partial<ThemeColorConfig>;
 }
 
 export interface ThemeConfig {
-  version: 2;
-  presetId: string;
-  basePresetId?: string;
-  name: string;
-  canvas: { mode: 'solid' | 'gradient'; color: string; gradientTo: string; angle: number; ambience: ThemeAmbience };
+  version: 3; presetId: string; basePresetId?: string; name: string;
+  canvas: ThemeCanvasConfig;
   surfaces: [ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig, ThemeSurfaceConfig];
-  colors: {
-    heading: string; body: string; muted: string; link: string; accent: string;
-    button: string; buttonText: string;
-    buttonSuccess: string; buttonSuccessText: string;
-    buttonDanger: string; buttonDangerText: string;
-    buttonInfo: string; buttonInfoText: string;
-    buttonWarning: string; buttonWarningText: string;
-    buttonNeutral: string; buttonNeutralText: string;
-    input: string; inputText: string; inputBorder: string;
-    table: string; tableAlt: string; tableText: string; navigation: string; navigationText: string;
-    navigationActive: string; navigationActiveText: string; overlay: string; overlayText: string;
-  };
+  colors: ThemeColorConfig;
+  scopeOverrides: Partial<Record<ThemeScopeId, ThemeScopeOverride>>;
 }
 
-const makeSurfaces = (outer: string, nested: string, border: string, darkText = '#172033'): ThemeConfig['surfaces'] =>
-  [outer, nested, outer, nested, outer].map((background, index) => ({
-    background,
-    textColor: darkText,
-    textMode: 'auto' as const,
-    ambience: index === 0 ? 'soft' as const : 'none' as const,
-    borderEnabled: false,
-    borderColor: border,
-    borderWidth: 1,
-    borderStyle: 'solid' as const,
-    radius: 16,
-    shadow: index === 0 ? 2 : 1,
-  })) as ThemeConfig['surfaces'];
+type ThemeDefinition = {
+  id: string; name: string; canvas: [string, string]; page: string;
+  surfaces: [[string,string],[string,string],[string,string],[string,string],[string,string]];
+  accent: string; accentText: string; hover: string; nav: string; navText: string;
+  active: string; activeText: string; input: string; inputText: string; muted: string; border: string;
+  ambience: string; ambienceOpacity: number; radius: number; shadow: string; shadowOpacity: number;
+};
 
-const makePreset = (
-  presetId: string, name: string, canvas: [string, string], surfaces: [string, string],
-  accent: string, button: string, nav: string, navText: string, border = '#cbd5e1'
-): ThemeConfig => ({
-  version: 2, presetId, name,
-  canvas: { mode: 'solid', color: canvas[0], gradientTo: canvas[1], angle: 145, ambience: 'soft' },
-  surfaces: makeSurfaces(surfaces[0], surfaces[1], border),
-  colors: {
-    heading: readableTextColor(canvas[0]), body: readableTextColor(canvas[0]), muted: readableTextColor(canvas[0]), link: readableTextColor(canvas[0]), accent,
-    button, buttonText: readableTextColor(button),
-    buttonSuccess: '#15803d', buttonSuccessText: '#ffffff',
-    buttonDanger: '#b91c1c', buttonDangerText: '#ffffff',
-    buttonInfo: '#1d4ed8', buttonInfoText: '#ffffff',
-    buttonWarning: '#a16207', buttonWarningText: '#ffffff',
-    buttonNeutral: '#475569', buttonNeutralText: '#ffffff',
-    input: '#ffffff', inputText: '#111827', inputBorder: border,
-    table: surfaces[0], tableAlt: surfaces[1], tableText: readableTextColor(surfaces[0]),
-    navigation: nav, navigationText: readableTextColor(nav), navigationActive: accent, navigationActiveText: readableTextColor(accent),
-    overlay: '#111827', overlayText: '#ffffff',
-  },
-});
+const DANGER = '#B42318';
+const DANGER_HOVER = '#8F1D16';
+const SUCCESS = '#16794B';
+const WARNING = '#A15C00';
+const INFO = '#146C94';
+const WHITE = '#FFFFFF';
 
-export const THEME_PRESETS: ThemeConfig[] = [
-  makePreset('hoc-light', 'HOC Light', ['#d8dadd', '#d8dadd'], ['#ffffff', '#f1f2f3'], '#40464d', '#40464d', '#25292e', '#ffffff', '#c5c9ce'),
-  makePreset('pure-white', 'Pure White', ['#ffffff', '#ffffff'], ['#ffffff', '#f5f5f5'], '#30343a', '#30343a', '#202328', '#ffffff', '#d8dadd'),
-  makePreset('soft-grey', 'Soft Grey', ['#eceeef', '#eceeef'], ['#ffffff', '#f4f5f6'], '#515860', '#515860', '#30343a', '#ffffff', '#d1d5d9'),
-  makePreset('silver-grey', 'Silver Grey', ['#c9cdd1', '#c9cdd1'], ['#ffffff', '#e9ebed'], '#40464d', '#40464d', '#292d32', '#ffffff', '#b8bdc2'),
-  makePreset('pearl-grey', 'Pearl Grey', ['#e2e4e6', '#e2e4e6'], ['#ffffff', '#f0f1f2'], '#4b5158', '#4b5158', '#30343a', '#ffffff', '#c9cdd1'),
-  makePreset('cool-grey', 'Cool Grey', ['#cfd3d7', '#cfd3d7'], ['#ffffff', '#e8ebee'], '#3f4852', '#3f4852', '#262c32', '#ffffff', '#bbc1c7'),
-  makePreset('graphite', 'Graphite', ['#34383d', '#34383d'], ['#ffffff', '#f0f1f2'], '#454b52', '#454b52', '#202328', '#ffffff', '#c9cdd1'),
-  makePreset('charcoal', 'Charcoal', ['#25282c', '#25282c'], ['#ffffff', '#eeeeef'], '#3b4046', '#3b4046', '#181a1d', '#ffffff', '#bfc3c7'),
-  makePreset('mist-grey', 'Mist Grey', ['#f3f4f5', '#f3f4f5'], ['#ffffff', '#f7f8f8'], '#52575d', '#52575d', '#34383d', '#ffffff', '#d9dcdf'),
-  makePreset('high-contrast', 'High Contrast', ['#ffffff', '#ffffff'], ['#ffffff', '#eeeeee'], '#000000', '#000000', '#000000', '#ffffff', '#555555'),
+function darken(color:string,amount=.12):string{return '#'+[1,3,5].map(i=>Math.round(parseInt(color.slice(i,i+2),16)*(1-amount)).toString(16).padStart(2,'0')).join('');}
+
+const definitions: ThemeDefinition[] = [
+  {id:'hoc-graphite-classic',name:'HOC Graphite Classic',canvas:['#68717A','#5C6670'],page:'#F8FAFC',surfaces:[['#FFFFFF','#0F172A'],['#E2E8F0','#0F172A'],['#FFFFFF','#0F172A'],['#F1F5F9','#0F172A'],['#E2E8F0','#0F172A']],accent:'#D99112',accentText:'#211A0B',hover:'#B8750B',nav:'#0B1220',navText:'#F8FAFC',active:'#D99112',activeText:'#211A0B',input:'#FFFFFF',inputText:'#0F172A',muted:'#CBD5E1',border:'#CBD5E1',ambience:'#F59E0B',ambienceOpacity:.08,radius:14,shadow:'#0F172A',shadowOpacity:.12},
+  {id:'pearl-grey',name:'Pearl Grey',canvas:['#F5F7FA','#E9EDF2'],page:'#1F2937',surfaces:[['#FFFFFF','#1F2937'],['#F1F3F6','#1F2937'],['#E6EAEE','#1F2937'],['#F9FAFB','#1F2937'],['#E9EDF2','#1F2937']],accent:'#526477',accentText:'#FFFFFF',hover:'#3E4D5D',nav:'#202B38',navText:'#F8FAFC',active:'#DDE4EB',activeText:'#1F2937',input:'#FFFFFF',inputText:'#1F2937',muted:'#64748B',border:'#CBD2DA',ambience:'#526477',ambienceOpacity:.06,radius:12,shadow:'#1F2937',shadowOpacity:.08},
+  {id:'cool-silver',name:'Cool Silver',canvas:['#E8EDF2','#DDE4EA'],page:'#1E293B',surfaces:[['#FAFCFE','#1E293B'],['#E9EFF4','#1E293B'],['#F8FAFC','#1E293B'],['#DCE5ED','#1E293B'],['#F2F6F9','#1E293B']],accent:'#46657F',accentText:'#FFFFFF',hover:'#344E64',nav:'#1E293B',navText:'#F8FAFC',active:'#BFDBFE',activeText:'#1E3A5F',input:'#FFFFFF',inputText:'#1E293B',muted:'#64748B',border:'#C5D0DA',ambience:'#46657F',ambienceOpacity:.06,radius:12,shadow:'#1E293B',shadowOpacity:.09},
+  {id:'steel-graphite',name:'Steel Graphite',canvas:['#3C444D','#2C333B'],page:'#F8FAFC',surfaces:[['#515B66','#FFFFFF'],['#434D57','#F8FAFC'],['#5B6671','#FFFFFF'],['#37414B','#F8FAFC'],['#606B75','#FFFFFF']],accent:'#D7A84A',accentText:'#1E2329',hover:'#B9892F',nav:'#202830',navText:'#F8FAFC',active:'#D7A84A',activeText:'#1E2329',input:'#303840',inputText:'#FFFFFF',muted:'#CBD5E1',border:'#697581',ambience:'#D7A84A',ambienceOpacity:.08,radius:12,shadow:'#000000',shadowOpacity:.24},
+  {id:'black-titanium',name:'Black Titanium',canvas:['#171A1E','#0D0F12'],page:'#F8FAFC',surfaces:[['#252A30','#F8FAFC'],['#1E2329','#F8FAFC'],['#2D333A','#FFFFFF'],['#181D22','#F1F5F9'],['#343A42','#FFFFFF']],accent:'#D5A64A',accentText:'#1A1A1A',hover:'#B9882F',nav:'#080A0D',navText:'#F8FAFC',active:'#D5A64A',activeText:'#1A1A1A',input:'#1E2329',inputText:'#F8FAFC',muted:'#AAB4C0',border:'#424951',ambience:'#D5A64A',ambienceOpacity:.07,radius:12,shadow:'#000000',shadowOpacity:.35},
+  {id:'hoc-amber-charcoal',name:'HOC Amber & Charcoal',canvas:['#F4F5F6','#E6E8EB'],page:'#252B33',surfaces:[['#FFFFFF','#252B33'],['#F2F3F4','#252B33'],['#FFFFFF','#252B33'],['#E8EAED','#252B33'],['#F7F8F9','#252B33']],accent:'#B8750B',accentText:'#FFFFFF',hover:'#925B08',nav:'#172033',navText:'#F8FAFC',active:'#B8750B',activeText:'#FFFFFF',input:'#FFFFFF',inputText:'#252B33',muted:'#667085',border:'#D3D7DC',ambience:'#B8750B',ambienceOpacity:.07,radius:12,shadow:'#172033',shadowOpacity:.09},
+  {id:'executive-navy-brass',name:'Executive Navy & Brass',canvas:['#EAF0F5','#DCE5ED'],page:'#1C2A38',surfaces:[['#F9FBFC','#1C2A38'],['#E9F0F5','#1C2A38'],['#FFFFFF','#1C2A38'],['#DDE7EF','#1C2A38'],['#F2F6F9','#1C2A38']],accent:'#9B711F',accentText:'#FFFFFF',hover:'#785716',nav:'#142638',navText:'#F8FAFC',active:'#C9A95E',activeText:'#211B0E',input:'#FFFFFF',inputText:'#1C2A38',muted:'#607080',border:'#C5D1DB',ambience:'#9B711F',ambienceOpacity:.07,radius:12,shadow:'#142638',shadowOpacity:.10},
+  {id:'lacto-copper-graphite',name:'Lacto Copper & Graphite',canvas:['#F1ECE8','#E3D9D2'],page:'#302821',surfaces:[['#FFFCFA','#302821'],['#F3ECE7','#302821'],['#FFFFFF','#302821'],['#E7DCD5','#302821'],['#F8F3EF','#302821']],accent:'#96583C',accentText:'#FFFFFF',hover:'#77432D',nav:'#2B2521',navText:'#FAF7F4',active:'#C28D6B',activeText:'#281B13',input:'#FFFFFF',inputText:'#302821',muted:'#74665E',border:'#D5C4B9',ambience:'#96583C',ambienceOpacity:.07,radius:12,shadow:'#2B2521',shadowOpacity:.10},
+  {id:'corporate-blue',name:'Corporate Blue',canvas:['#EDF3F8','#DFE9F1'],page:'#1B2E40',surfaces:[['#FFFFFF','#1B2E40'],['#EDF3F8','#1B2E40'],['#FFFFFF','#1B2E40'],['#E2EBF2','#1B2E40'],['#F7FAFC','#1B2E40']],accent:'#245B86',accentText:'#FFFFFF',hover:'#1B4567',nav:'#18324A',navText:'#F8FAFC',active:'#BFD3E2',activeText:'#18324A',input:'#FFFFFF',inputText:'#1B2E40',muted:'#60758A',border:'#C7D5E0',ambience:'#245B86',ambienceOpacity:.06,radius:12,shadow:'#18324A',shadowOpacity:.09},
+  {id:'slate-blue',name:'Slate Blue',canvas:['#E9EEF2','#DCE4EA'],page:'#253545',surfaces:[['#FAFBFC','#253545'],['#E7EDF1','#253545'],['#FFFFFF','#253545'],['#DDE5EA','#253545'],['#F3F6F8','#253545']],accent:'#48677D',accentText:'#FFFFFF',hover:'#354F61',nav:'#253545',navText:'#F8FAFC',active:'#BCCDD8',activeText:'#1D303E',input:'#FFFFFF',inputText:'#253545',muted:'#647786',border:'#C5D0D8',ambience:'#48677D',ambienceOpacity:.06,radius:12,shadow:'#253545',shadowOpacity:.09},
+  {id:'midnight-navy',name:'Midnight Navy',canvas:['#111C2B','#0A1220'],page:'#F8FAFC',surfaces:[['#1B2A3D','#F8FAFC'],['#22334A','#F8FAFC'],['#17263A','#F8FAFC'],['#2B3D55','#FFFFFF'],['#142235','#F1F5F9']],accent:'#6E9FC4',accentText:'#102033',hover:'#5485AA',nav:'#070E18',navText:'#F8FAFC',active:'#6E9FC4',activeText:'#102033',input:'#17263A',inputText:'#F8FAFC',muted:'#B7C8D8',border:'#3B5068',ambience:'#6E9FC4',ambienceOpacity:.08,radius:12,shadow:'#000000',shadowOpacity:.28},
+  {id:'emerald-executive',name:'Emerald Executive',canvas:['#EDF3EF','#DDE9E1'],page:'#21372B',surfaces:[['#FAFCFA','#21372B'],['#E9F1EB','#21372B'],['#FFFFFF','#21372B'],['#DDE9E1','#21372B'],['#F3F7F4','#21372B']],accent:'#286B4E',accentText:'#FFFFFF',hover:'#1E523B',nav:'#17382B',navText:'#F8FAF8',active:'#BFD9C9',activeText:'#17382B',input:'#FFFFFF',inputText:'#21372B',muted:'#61756A',border:'#C6D7CB',ambience:'#286B4E',ambienceOpacity:.06,radius:12,shadow:'#17382B',shadowOpacity:.09},
+  {id:'forest-green',name:'Forest Green',canvas:['#E9F0EB','#D9E4DC'],page:'#1F3328',surfaces:[['#F9FBF9','#1F3328'],['#E5EEE7','#1F3328'],['#FFFFFF','#1F3328'],['#D7E4DA','#1F3328'],['#F1F6F2','#1F3328']],accent:'#356B45',accentText:'#FFFFFF',hover:'#285236',nav:'#183225',navText:'#F8FAF8',active:'#C3D8C8',activeText:'#183225',input:'#FFFFFF',inputText:'#1F3328',muted:'#607266',border:'#C0D1C4',ambience:'#356B45',ambienceOpacity:.06,radius:12,shadow:'#183225',shadowOpacity:.09},
+  {id:'teal-industrial',name:'Teal Industrial',canvas:['#E9F2F1','#D8E6E4'],page:'#203735',surfaces:[['#FAFCFC','#203735'],['#E7F0EF','#203735'],['#FFFFFF','#203735'],['#D9E7E5','#203735'],['#F2F7F6','#203735']],accent:'#28736E',accentText:'#FFFFFF',hover:'#1D5B57',nav:'#183432',navText:'#F8FBFA',active:'#BCD8D5',activeText:'#183432',input:'#FFFFFF',inputText:'#203735',muted:'#607774',border:'#C2D5D2',ambience:'#28736E',ambienceOpacity:.06,radius:12,shadow:'#183432',shadowOpacity:.09},
+  {id:'sandstone-brass',name:'Sandstone & Brass',canvas:['#F3EFE8','#E7DFD2'],page:'#342D23',surfaces:[['#FCFAF6','#342D23'],['#F0EAE0','#342D23'],['#FFFFFF','#342D23'],['#E8DFD1','#342D23'],['#F7F3EC','#342D23']],accent:'#8A6729',accentText:'#FFFFFF',hover:'#6C501F',nav:'#352E24',navText:'#FCFAF6',active:'#C5A66A',activeText:'#2E2517',input:'#FFFFFF',inputText:'#342D23',muted:'#71685A',border:'#D5C9B5',ambience:'#8A6729',ambienceOpacity:.06,radius:12,shadow:'#352E24',shadowOpacity:.09},
+  {id:'ivory-champagne',name:'Ivory & Champagne',canvas:['#F7F3EB','#EEE5D7'],page:'#302A22',surfaces:[['#FFFDF8','#302A22'],['#F4EDE2','#302A22'],['#FFFFFF','#302A22'],['#EDE2D2','#302A22'],['#F8F3EA','#302A22']],accent:'#9A742F',accentText:'#FFFFFF',hover:'#795B25',nav:'#372F25',navText:'#FCFAF6',active:'#CBB47E',activeText:'#2B241B',input:'#FFFFFF',inputText:'#302A22',muted:'#756B5E',border:'#D8CBB8',ambience:'#9A742F',ambienceOpacity:.06,radius:12,shadow:'#372F25',shadowOpacity:.09},
+  {id:'cobalt-executive',name:'Cobalt Executive',canvas:['#EDF3FA','#DDE8F3'],page:'#1A2C42',surfaces:[['#FBFCFE','#1A2C42'],['#E8EFF7','#1A2C42'],['#FFFFFF','#1A2C42'],['#DCE7F2','#1A2C42'],['#F3F7FB','#1A2C42']],accent:'#174F83',accentText:'#FFFFFF',hover:'#123D65',nav:'#102A45',navText:'#F8FAFC',active:'#BDD1E2',activeText:'#102A45',input:'#FFFFFF',inputText:'#1A2C42',muted:'#5E7288',border:'#C4D2E0',ambience:'#174F83',ambienceOpacity:.06,radius:12,shadow:'#102A45',shadowOpacity:.09},
+  {id:'burgundy-executive',name:'Burgundy Executive',canvas:['#F2ECEE','#E6DADD'],page:'#382A2F',surfaces:[['#FCF9FA','#382A2F'],['#F0E7E9','#382A2F'],['#FFFFFF','#382A2F'],['#E7DADD','#382A2F'],['#F8F2F3','#382A2F']],accent:'#76394A',accentText:'#FFFFFF',hover:'#5E2D3B',nav:'#35232A',navText:'#FCF8F9',active:'#D9BCC4',activeText:'#35232A',input:'#FFFFFF',inputText:'#382A2F',muted:'#75616A',border:'#D5C3C9',ambience:'#76394A',ambienceOpacity:.06,radius:12,shadow:'#35232A',shadowOpacity:.09},
+  {id:'steel-blue-copper',name:'Steel Blue & Copper',canvas:['#E9EEF1','#DCE4E8'],page:'#23333C',surfaces:[['#F9FBFC','#23333C'],['#E8EEF1','#23333C'],['#FFFFFF','#23333C'],['#DCE5E9','#23333C'],['#F2F6F7','#23333C']],accent:'#8B5B42',accentText:'#FFFFFF',hover:'#704631',nav:'#203540',navText:'#F8FAFB',active:'#C9D9DE',activeText:'#203540',input:'#FFFFFF',inputText:'#23333C',muted:'#60727A',border:'#C4D0D4',ambience:'#8B5B42',ambienceOpacity:.06,radius:12,shadow:'#203540',shadowOpacity:.09},
+  {id:'black-gold-executive',name:'Black & Gold Executive',canvas:['#181A1C','#101112'],page:'#F5F5F4',surfaces:[['#292B2D','#F5F5F4'],['#222426','#F5F5F4'],['#303234','#FFFFFF'],['#1D1F21','#F5F5F4'],['#353739','#FFFFFF']],accent:'#C6A45A',accentText:'#211B0D',hover:'#A98943',nav:'#0B0C0D',navText:'#F5F5F4',active:'#C6A45A',activeText:'#211B0D',input:'#222426',inputText:'#F5F5F4',muted:'#B8B8B5',border:'#494B4D',ambience:'#C6A45A',ambienceOpacity:.07,radius:12,shadow:'#000000',shadowOpacity:.30},
 ];
 
+function makeSurface(background: string, textColor: string, d: ThemeDefinition): ThemeSurfaceConfig {
+  return { background, textColor, textMode:'manual', ambience:'none', ambienceColor:d.ambience, ambienceOpacity:d.ambienceOpacity,
+    borderEnabled:true, borderColor:d.border, borderWidth:1, borderStyle:'solid', radius:d.radius, shadow:2, shadowColor:d.shadow, shadowOpacity:d.shadowOpacity };
+}
+
+function makePreset(d: ThemeDefinition): ThemeConfig {
+  const surfaces = d.surfaces.map(([background, text]) => makeSurface(background, text, d)) as ThemeConfig['surfaces'];
+  return { version:3, presetId:d.id, name:d.name, canvas:{mode:'gradient',color:d.canvas[0],gradientTo:d.canvas[1],angle:145,ambience:'soft',ambienceColor:d.ambience,ambienceOpacity:d.ambienceOpacity}, surfaces,
+    colors:{heading:d.page,body:d.page,pageText:d.page,muted:d.muted,link:d.accent,accent:d.accent,
+      button:d.accent,buttonText:d.accentText,buttonHover:d.hover,
+      buttonSecondary:surfaces[1].background,buttonSecondaryText:surfaces[1].textColor,buttonSecondaryBorder:d.border,buttonSecondaryHover:darken(surfaces[1].background,.08),
+      buttonMenu:d.active,buttonMenuText:d.activeText,buttonMenuHover:darken(d.active,.10),buttonSignIn:d.accent,buttonSignInText:d.accentText,buttonSignInHover:d.hover,
+      buttonLogout:DANGER,buttonLogoutText:WHITE,buttonLogoutHover:DANGER_HOVER,buttonDelete:DANGER,buttonDeleteText:WHITE,buttonDeleteHover:DANGER_HOVER,
+      buttonSuccess:SUCCESS,buttonSuccessText:WHITE,buttonSuccessHover:darken(SUCCESS,.12),buttonWarning:WARNING,buttonWarningText:WHITE,buttonWarningHover:darken(WARNING,.10),buttonDanger:DANGER,buttonDangerText:WHITE,buttonDangerHover:DANGER_HOVER,buttonInfo:INFO,buttonInfoText:WHITE,buttonInfoHover:darken(INFO,.12),
+      input:d.input,inputText:d.inputText,inputPlaceholder:d.muted,inputBorder:d.border,inputFocus:d.accent,
+      table:surfaces[0].background,tableAlt:surfaces[1].background,tableText:surfaces[0].textColor,
+      navigation:d.nav,navigationText:d.navText,navigationActive:d.active,navigationActiveText:d.activeText,overlay:'#101820',overlayText:'#FFFFFF'}, scopeOverrides:{} };
+}
+
+export const THEME_PRESETS: ThemeConfig[] = definitions.map(makePreset);
 export const DEFAULT_THEME_CONFIG = THEME_PRESETS[0];
+export const THEME_SCOPES: Array<{id:ThemeScopeId;label:string}> = [
+  {id:'public',label:'Public Website'},{id:'admin',label:'Admin'},{id:'accounting',label:'Accounting'},
+  {id:'salesRep',label:'Sales Rep'},{id:'salesHead',label:'Sales Head'},{id:'customer',label:'Customer'},
+  {id:'factory',label:'Factory'},{id:'production',label:'Production'},{id:'storeKeeper',label:'Store Keeper'},{id:'pcbMountingParty',label:'PCB Mounting Party'}
+];
 
-export function isHexColor(value: unknown): value is string {
-  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
-}
-
+export function isHexColor(value: unknown): value is string { return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value); }
 export function relativeLuminance(color: string): number {
-  const rgb = [1, 3, 5].map(index => parseInt(color.slice(index, index + 2), 16) / 255)
-    .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
-  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  const rgb=[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2];
 }
-
-export function contrastRatio(first: string, second: string): number {
-  if (!isHexColor(first) || !isHexColor(second)) return 1;
-  const values = [relativeLuminance(first), relativeLuminance(second)].sort((a, b) => b - a);
-  return (values[0] + 0.05) / (values[1] + 0.05);
+export function contrastRatio(first:string,second:string):number {
+  if(!isHexColor(first)||!isHexColor(second))return 1;const [a,b]=[relativeLuminance(first),relativeLuminance(second)].sort((x,y)=>y-x);return(a+.05)/(b+.05);
 }
-
-export function readableTextColor(background: string): string {
-  return contrastRatio(background, '#000000') >= contrastRatio(background, '#ffffff') ? '#000000' : '#ffffff';
-}
-
-export function surfaceTextColor(surface: ThemeSurfaceConfig): string {
-  return surface.textMode === 'manual' ? surface.textColor : readableTextColor(surface.background);
-}
-
-const AMBIENCES: ThemeAmbience[] = ['none', 'soft', 'glow'];
-const BORDER_STYLES: ThemeBorderStyle[] = ['solid', 'dashed', 'dotted'];
-const validSurface = (surface: any): surface is ThemeSurfaceConfig =>
-  !!surface && isHexColor(surface.background) && isHexColor(surface.textColor) &&
-  ['auto', 'manual'].includes(surface.textMode) && AMBIENCES.includes(surface.ambience) &&
-  typeof surface.borderEnabled === 'boolean' && isHexColor(surface.borderColor) &&
-  Number.isInteger(surface.borderWidth) && surface.borderWidth >= 0 && surface.borderWidth <= 8 &&
-  BORDER_STYLES.includes(surface.borderStyle) && Number.isInteger(surface.radius) && surface.radius >= 0 && surface.radius <= 40 &&
-  Number.isInteger(surface.shadow) && surface.shadow >= 0 && surface.shadow <= 5;
-
-export function isValidThemeConfig(value: unknown): value is ThemeConfig {
-  if (!value || typeof value !== 'object') return false;
-  const config = value as any;
-  const colorKeys: Array<keyof ThemeConfig['colors']> = [
-    'heading', 'body', 'muted', 'link', 'accent', 'button', 'buttonText',
-    'buttonSuccess', 'buttonSuccessText', 'buttonDanger', 'buttonDangerText',
-    'buttonInfo', 'buttonInfoText', 'buttonWarning', 'buttonWarningText', 'buttonNeutral', 'buttonNeutralText', 'input', 'inputText',
-    'inputBorder', 'table', 'tableAlt', 'tableText', 'navigation', 'navigationText',
-    'navigationActive', 'navigationActiveText', 'overlay', 'overlayText',
-  ];
-  return config.version === 2 && typeof config.presetId === 'string' && config.presetId.length <= 80 &&
-    typeof config.name === 'string' && config.name.trim().length > 0 && config.name.length <= 80 &&
-    (config.basePresetId === undefined || (typeof config.basePresetId === 'string' && config.basePresetId.length <= 80)) &&
-    !!config.canvas && ['solid', 'gradient'].includes(config.canvas.mode) &&
-    isHexColor(config.canvas.color) && isHexColor(config.canvas.gradientTo) &&
-    Number.isInteger(config.canvas.angle) && config.canvas.angle >= 0 && config.canvas.angle <= 360 &&
-    AMBIENCES.includes(config.canvas.ambience) && Array.isArray(config.surfaces) && config.surfaces.length === 5 &&
-    config.surfaces.every(validSurface) && !!config.colors &&
-    colorKeys.every(key => isHexColor(config.colors[key])) && hasThemeAaContrast(config);
-}
-
-export function hasThemeAaContrast(config: ThemeConfig): boolean {
-  const c = config.colors;
-  const canvasText = [c.heading, c.body, c.muted, c.link];
-  const surfaceText = config.surfaces.map(surface => surfaceTextColor(surface));
-  const pairs: Array<[string, string]> = [
-    ...canvasText.flatMap(color => [[config.canvas.color, color], [config.canvas.gradientTo, color]] as [string, string][]),
-    [c.button, c.buttonText], [c.buttonSuccess, c.buttonSuccessText], [c.buttonDanger, c.buttonDangerText],
-    [c.buttonInfo, c.buttonInfoText], [c.buttonWarning, c.buttonWarningText], [c.buttonNeutral, c.buttonNeutralText],
-    [c.input, c.inputText], [c.table, c.tableText], [c.tableAlt, c.tableText],
-    [c.navigation, c.navigationText], [c.navigationActive, c.navigationActiveText], [c.overlay, c.overlayText],
-    ...config.surfaces.map(surface => [surface.background, surfaceTextColor(surface)] as [string, string]),
-  ];
-  return pairs.every(([background, foreground]) => contrastRatio(background, foreground) >= 4.5);
-}
-
-export function normalizeThemeConfig(value: unknown): ThemeConfig {
-  if (isValidThemeConfig(value)) return value;
-  if (value && typeof value === 'object' && (value as any).version === 1) {
-    const legacy = value as any;
-    const base = DEFAULT_THEME_CONFIG.colors;
-    const migrated: ThemeConfig = {
-      ...legacy,
-      version: 2,
-      colors: {
-        ...legacy.colors,
-        buttonSuccess: legacy.colors?.buttonSuccess || base.buttonSuccess,
-        buttonSuccessText: legacy.colors?.buttonSuccessText || base.buttonSuccessText,
-        buttonDanger: legacy.colors?.buttonDanger || base.buttonDanger,
-        buttonDangerText: legacy.colors?.buttonDangerText || base.buttonDangerText,
-        buttonInfo: legacy.colors?.buttonInfo || base.buttonInfo,
-        buttonInfoText: legacy.colors?.buttonInfoText || base.buttonInfoText,
-        buttonWarning: legacy.colors?.buttonWarning || base.buttonWarning,
-        buttonWarningText: legacy.colors?.buttonWarningText || base.buttonWarningText,
-        buttonNeutral: legacy.colors?.buttonNeutral || base.buttonNeutral,
-        buttonNeutralText: legacy.colors?.buttonNeutralText || base.buttonNeutralText,
-      },
-    };
-    if (isValidThemeConfig(migrated)) return migrated;
+export function readableTextColor(background:string):string {return contrastRatio(background,'#000000')>=contrastRatio(background,'#FFFFFF')?'#000000':'#FFFFFF';}
+export function ensureTextContrast(foreground:string,background:string,minimum=4.5):string {
+  if(!isHexColor(foreground)||!isHexColor(background)||contrastRatio(foreground,background)>=minimum)return foreground;
+  const endpoint=readableTextColor(background);
+  let low=0,high=1;
+  for(let i=0;i<24;i++){
+    const amount=(low+high)/2;
+    const mixed='#'+[1,3,5].map(index=>Math.round(parseInt(foreground.slice(index,index+2),16)*(1-amount)+parseInt(endpoint.slice(index,index+2),16)*amount).toString(16).padStart(2,'0')).join('');
+    if(contrastRatio(mixed,background)>=minimum)high=amount;else low=amount;
   }
-  return DEFAULT_THEME_CONFIG;
+  return '#'+[1,3,5].map(index=>Math.round(parseInt(foreground.slice(index,index+2),16)*(1-high)+parseInt(endpoint.slice(index,index+2),16)*high).toString(16).padStart(2,'0')).join('');
 }
+export function themeLinkColor(theme:ThemeConfig,background:string):string{return ensureTextContrast(theme.colors.link,background);}
+export function surfaceTextColor(surface:ThemeSurfaceConfig):string{return surface.textMode==='manual'?surface.textColor:readableTextColor(surface.background);}
 
+const AMBIENCES:ThemeAmbience[]=['none','soft','glow'];const BORDER_STYLES:ThemeBorderStyle[]=['solid','dashed','dotted'];
+const COLOR_KEYS:(keyof ThemeColorConfig)[] = ['heading','body','pageText','muted','link','accent','button','buttonText','buttonHover','buttonSecondary','buttonSecondaryText','buttonSecondaryBorder','buttonSecondaryHover','buttonMenu','buttonMenuText','buttonMenuHover','buttonSignIn','buttonSignInText','buttonSignInHover','buttonLogout','buttonLogoutText','buttonLogoutHover','buttonDelete','buttonDeleteText','buttonDeleteHover','buttonSuccess','buttonSuccessText','buttonSuccessHover','buttonWarning','buttonWarningText','buttonWarningHover','buttonDanger','buttonDangerText','buttonDangerHover','buttonInfo','buttonInfoText','buttonInfoHover','input','inputText','inputPlaceholder','inputBorder','inputFocus','table','tableAlt','tableText','navigation','navigationText','navigationActive','navigationActiveText','overlay','overlayText'];
+function validSurface(s:any):boolean{return !!s&&isHexColor(s.background)&&isHexColor(s.textColor)&&['auto','manual'].includes(s.textMode)&&AMBIENCES.includes(s.ambience)&&isHexColor(s.ambienceColor)&&Number.isFinite(s.ambienceOpacity)&&s.ambienceOpacity>=0&&s.ambienceOpacity<=.3&&typeof s.borderEnabled==='boolean'&&isHexColor(s.borderColor)&&Number.isInteger(s.borderWidth)&&s.borderWidth>=0&&s.borderWidth<=8&&BORDER_STYLES.includes(s.borderStyle)&&Number.isInteger(s.radius)&&s.radius>=0&&s.radius<=40&&Number.isInteger(s.shadow)&&s.shadow>=0&&s.shadow<=5&&isHexColor(s.shadowColor)&&Number.isFinite(s.shadowOpacity)&&s.shadowOpacity>=0&&s.shadowOpacity<=.5;}
+function contrastPairs(c:ThemeConfig):Array<[string,string]>{
+  const x=c.colors;const pageBackgrounds=[c.canvas.color,c.canvas.gradientTo];
+  const buttons:Array<[string,string,string,string]>=[[x.button,x.buttonHover,x.buttonText,x.buttonText],[x.buttonSecondary,x.buttonSecondaryHover,x.buttonSecondaryText,x.buttonSecondaryText],[x.buttonMenu,x.buttonMenuHover,x.buttonMenuText,x.buttonMenuText],[x.buttonSignIn,x.buttonSignInHover,x.buttonSignInText,x.buttonSignInText],[x.buttonLogout,x.buttonLogoutHover,x.buttonLogoutText,x.buttonLogoutText],[x.buttonDelete,x.buttonDeleteHover,x.buttonDeleteText,x.buttonDeleteText],[x.buttonSuccess,x.buttonSuccessHover,x.buttonSuccessText,x.buttonSuccessText],[x.buttonWarning,x.buttonWarningHover,x.buttonWarningText,x.buttonWarningText],[x.buttonDanger,x.buttonDangerHover,x.buttonDangerText,x.buttonDangerText],[x.buttonInfo,x.buttonInfoHover,x.buttonInfoText,x.buttonInfoText]];
+  return [...pageBackgrounds.flatMap(bg=>[[bg,x.pageText],[bg,x.heading],[bg,x.body],[bg,ensureTextContrast(x.muted,bg)],[bg,themeLinkColor(c,bg)]] as [string,string][]),
+    ...buttons.flatMap(([bg,hover,text])=>[[bg,ensureTextContrast(text,bg)],[hover,ensureTextContrast(text,hover)] ] as [string,string][]),
+    [x.input,x.inputText],[x.input,ensureTextContrast(x.inputPlaceholder,x.input)],[x.table,x.tableText],[x.tableAlt,x.tableText],[x.navigation,x.navigationText],[x.navigationActive,ensureTextContrast(x.navigationActiveText,x.navigationActive)],[x.overlay,x.overlayText],
+    ...c.surfaces.flatMap(s=>[[s.background,surfaceTextColor(s)],[s.background,ensureTextContrast(x.muted,s.background)],[s.background,themeLinkColor(c,s.background)]] as [string,string][])];
+}
+export function hasThemeAaContrast(c:ThemeConfig):boolean{return contrastPairs(c).every(([bg,fg])=>contrastRatio(bg,fg)>=4.5);}
+
+function validTheme(value:any, checkScopes=true):value is ThemeConfig {
+  if(!value||typeof value!=='object'||value.version!==3||typeof value.presetId!=='string'||value.presetId.length>80||typeof value.name!=='string'||!value.name.trim()||value.name.length>80)return false;
+  if(!value.canvas||!['solid','gradient'].includes(value.canvas.mode)||!isHexColor(value.canvas.color)||!isHexColor(value.canvas.gradientTo)||!Number.isInteger(value.canvas.angle)||value.canvas.angle<0||value.canvas.angle>360||!AMBIENCES.includes(value.canvas.ambience)||!isHexColor(value.canvas.ambienceColor)||!Number.isFinite(value.canvas.ambienceOpacity)||value.canvas.ambienceOpacity<0||value.canvas.ambienceOpacity>.3)return false;
+  if(!Array.isArray(value.surfaces)||value.surfaces.length!==5||!value.surfaces.every(validSurface)||!value.colors||!COLOR_KEYS.every(k=>isHexColor(value.colors[k])))return false;
+  if(!value.scopeOverrides||typeof value.scopeOverrides!=='object'||!hasThemeAaContrast(value))return false;
+  if(checkScopes)for(const override of Object.values(value.scopeOverrides) as ThemeScopeOverride[]){if(!override||typeof override.inherit!=='boolean')return false;if(override.inherit)continue;const resolved=applyThemeOverride(value,override);if(!hasThemeAaContrast(resolved))return false;}
+  return true;
+}
+export function isValidThemeConfig(value:unknown):value is ThemeConfig{return validTheme(value);}
+
+export function applyThemeOverride(base:ThemeConfig,override?:ThemeScopeOverride):ThemeConfig {
+  if(!override||override.inherit)return base;
+  const surfaces=base.surfaces.map((surface,index)=>({...surface,...(override.surfaces?.[index]||{})})) as ThemeConfig['surfaces'];
+  return {...base,canvas:{...base.canvas,...override.canvas},surfaces,colors:{...base.colors,...override.colors},scopeOverrides:base.scopeOverrides};
+}
+export function resolveThemeScope(theme:ThemeConfig,scope?:ThemeScopeId):ThemeConfig{return scope?applyThemeOverride(theme,theme.scopeOverrides[scope]):theme;}
+
+function upgradeLegacy(value:any):ThemeConfig {
+  const base=DEFAULT_THEME_CONFIG;
+  if(value?.version===3)return value;
+  if(!value||typeof value!=='object'||![1,2].includes(value.version))return base;
+  const colors={...base.colors,...value.colors};
+  colors.pageText=colors.body||colors.heading||base.colors.pageText;
+  colors.buttonHover=colors.buttonHover||colors.button||base.colors.buttonHover;
+  colors.buttonSecondary=colors.buttonSecondary||base.colors.buttonSecondary;colors.buttonSecondaryText=colors.buttonSecondaryText||base.colors.buttonSecondaryText;colors.buttonSecondaryBorder=colors.buttonSecondaryBorder||base.colors.buttonSecondaryBorder;colors.buttonSecondaryHover=colors.buttonSecondaryHover||base.colors.buttonSecondaryHover;
+  colors.buttonMenu=colors.buttonMenu||colors.navigationActive||base.colors.buttonMenu;colors.buttonMenuText=colors.buttonMenuText||colors.navigationActiveText||base.colors.buttonMenuText;colors.buttonMenuHover=colors.buttonMenuHover||base.colors.buttonMenuHover;
+  colors.buttonSignIn=colors.buttonSignIn||colors.button||base.colors.buttonSignIn;colors.buttonSignInText=colors.buttonSignInText||colors.buttonText||base.colors.buttonSignInText;colors.buttonSignInHover=colors.buttonSignInHover||colors.buttonHover||base.colors.buttonSignInHover;
+  colors.buttonLogout=colors.buttonLogout||DANGER;colors.buttonLogoutText=colors.buttonLogoutText||WHITE;colors.buttonLogoutHover=colors.buttonLogoutHover||DANGER_HOVER;colors.buttonDelete=colors.buttonDelete||DANGER;colors.buttonDeleteText=colors.buttonDeleteText||WHITE;colors.buttonDeleteHover=colors.buttonDeleteHover||DANGER_HOVER;
+  colors.buttonSuccess=colors.buttonSuccess||SUCCESS;colors.buttonSuccessText=colors.buttonSuccessText||WHITE;colors.buttonSuccessHover=colors.buttonSuccessHover||darken(SUCCESS);colors.buttonWarning=colors.buttonWarning||WARNING;colors.buttonWarningText=colors.buttonWarningText||WHITE;colors.buttonWarningHover=colors.buttonWarningHover||darken(WARNING);colors.buttonDanger=colors.buttonDanger||DANGER;colors.buttonDangerText=colors.buttonDangerText||WHITE;colors.buttonDangerHover=colors.buttonDangerHover||DANGER_HOVER;colors.buttonInfo=colors.buttonInfo||INFO;colors.buttonInfoText=colors.buttonInfoText||WHITE;colors.buttonInfoHover=colors.buttonInfoHover||darken(INFO);
+  colors.inputPlaceholder=colors.inputPlaceholder||colors.muted||base.colors.inputPlaceholder;colors.inputFocus=colors.inputFocus||colors.accent||base.colors.inputFocus;
+  const canvas={...base.canvas,...value.canvas,ambienceColor:value.canvas?.ambienceColor||colors.accent,ambienceOpacity:value.canvas?.ambienceOpacity??.06};
+  const surfaces=(Array.isArray(value.surfaces)?value.surfaces:base.surfaces).map((s:any,i:number)=>({...base.surfaces[i],...s,ambienceColor:s.ambienceColor||colors.accent,ambienceOpacity:s.ambienceOpacity??.04,shadowColor:s.shadowColor||'#0F172A',shadowOpacity:s.shadowOpacity??.10})) as ThemeConfig['surfaces'];
+  return {...base,...value,version:3,canvas,surfaces,colors,scopeOverrides:{}};
+}
+export function normalizeThemeConfig(value:unknown):ThemeConfig {const upgraded=upgradeLegacy(value as any);return isValidThemeConfig(upgraded)?upgraded:DEFAULT_THEME_CONFIG;}

@@ -927,7 +927,7 @@ function CatalogueAppContent() {
 
   // 6. Public Website & Catalogue Layout (Public Browsing Enabled)
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 selection:bg-amber-500 selection:text-slate-950 pb-16 md:pb-0">
+    <div data-theme-scope="public" className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 selection:bg-amber-500 selection:text-slate-950 pb-16 md:pb-0">
       {/* Header with Account & Rep Status */}
       <Header
         currentView={currentView}
@@ -936,7 +936,7 @@ function CatalogueAppContent() {
       />
 
       {/* Main Public Content */}
-      <main className="flex-1">
+      <main data-theme-surface-level="1" className="flex-1">
         {currentView === 'home' && (
           <HomePage
             onOpenProduct={handleOpenProduct}

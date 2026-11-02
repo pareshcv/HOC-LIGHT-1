@@ -207,7 +207,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
 
       {/* Summary KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+        <div data-theme-surface-level="3" className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
           <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold mb-1">
             <ShoppingBag className="w-4 h-4 text-indigo-600" />
             <span>Active Running Orders</span>
@@ -218,7 +218,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
           <div className="text-[10px] text-slate-400 mt-0.5">Across all company reps</div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+        <div data-theme-surface-level="3" className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
           <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold mb-1">
             <Boxes className="w-4 h-4 text-amber-600" />
             <span>Total Units in Pipeline</span>
@@ -229,7 +229,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
           <div className="text-[10px] text-slate-400 mt-0.5">Each active item counted once</div>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs col-span-2 md:col-span-1">
+        <div data-theme-surface-level="3" className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs col-span-2 md:col-span-1">
           <div className="flex items-center gap-2 text-slate-500 text-xs font-semibold mb-1">
             <Layers className="w-4 h-4 text-emerald-600" />
             <span>Active Models Being Produced</span>
@@ -242,7 +242,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
       </div>
 
       {/* Controls Bar: Search, Sort, Stage Filter & Mode Switch */}
-      <div className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
+      <div data-theme-surface-level="2" className="bg-white p-3 sm:p-4 rounded-2xl border border-slate-200 shadow-2xs space-y-3">
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           {/* Search Box */}
           <div className="relative flex-1 min-w-0">
@@ -321,7 +321,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
 
       {/* Main Content: Mode 1 - Consolidated Models Planning */}
       {viewMode === 'consolidated' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div data-theme-surface-level="2" className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
           <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <div>
               <h3 className="font-bold text-slate-900 text-xs sm:text-sm">Model-Wise Consolidated Running Quantities</h3>
@@ -395,7 +395,7 @@ export const CompanyRunningOrdersTab: React.FC<CompanyRunningOrdersTabProps> = (
 
       {/* Main Content: Mode 2 - All Running Orders Detailed Table */}
       {viewMode === 'orders' && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div data-theme-surface-level="2" className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
           <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <div>
               <h3 className="font-bold text-slate-900 text-xs sm:text-sm">Company Running Orders List</h3>
