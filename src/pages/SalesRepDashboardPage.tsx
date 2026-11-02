@@ -2032,6 +2032,214 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
               </div>
 
+              {/* Targets Progress Cards Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* 1. Inquiries Target */}
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-600 uppercase flex items-center gap-1">
+                      🔍 Inquiries Pipeline
+                    </span>
+                    <span className="text-xs font-mono font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">
+                      {inquiryProgress}%
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <div>
+                      <div className="text-[10px] text-slate-400">Achieved / Target</div>
+                      <div className="text-lg font-black text-slate-900">
+                        {inquiryAchieved} / {inquiryTarget} <span className="text-xs font-medium text-slate-400">Inqs</span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] text-slate-400">Pending Goal</div>
+                      <div className="text-sm font-bold text-amber-600">
+                        {Math.max(0, inquiryTarget - inquiryAchieved)} Remaining
+                      </div>
+                    </div>
+                  </div>
+                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div 
+                      className="bg-indigo-500 h-2 rounded-full transition-all duration-500" 
+                      style={{ width: `${inquiryProgress}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* 2. Orders Target */}
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-600 uppercase flex items-center gap-1">
+                      📦 Orders Completed
+                    </span>
+                    <span className="text-xs font-mono font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                      {orderProgress}%
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <div>
+                      <div className="text-[10px] text-slate-400">Achieved / Target</div>
+                      <div className="text-lg font-black text-slate-900">
+                        {orderAchieved} / {orderTarget} <span className="text-xs font-medium text-slate-400">Orders</span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] text-slate-400">Pending Goal</div>
+                      <div className="text-sm font-bold text-amber-600">
+                        {Math.max(0, orderTarget - orderAchieved)} Remaining
+                      </div>
+                    </div>
+                  </div>
+                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div 
+                      className="bg-emerald-500 h-2 rounded-full transition-all duration-500" 
+                      style={{ width: `${orderProgress}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* 3. Revenue Target */}
+                <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-3xs space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-600 uppercase flex items-center gap-1">
+                      💰 Monthly Sales Revenue
+                    </span>
+                    <span className="text-xs font-mono font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
+                      {amountProgress}%
+                    </span>
+                  </div>
+                  <div className="flex items-baseline justify-between">
+                    <div>
+                      <div className="text-[10px] text-slate-400">Achieved / Target</div>
+                      <div className="text-lg font-black text-slate-900 font-mono">
+                        ₹{amountAchieved.toLocaleString()} / <span className="text-xs font-medium text-slate-400">₹{amountTarget.toLocaleString()}</span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[10px] text-slate-400">Pending Goal</div>
+                      <div className="text-sm font-bold text-amber-600 font-mono">
+                        ₹{Math.max(0, amountTarget - amountAchieved).toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                    <div 
+                      className="bg-amber-500 h-2 rounded-full transition-all duration-500" 
+                      style={{ width: `${amountProgress}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Target & Pipeline Highlights */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 text-amber-500" />
+                    <span>Pipeline Distribution</span>
+                  </h3>
+                  <button
+                    onClick={() => setActiveTab('inquiries')}
+                    className="text-xs font-bold text-amber-600 hover:text-amber-700 flex items-center gap-1 cursor-pointer"
+                  >
+                    <span>Manage All</span>
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {PIPELINE_STAGES.filter(s => s.id !== 'all').map(stage => {
+                    const count = inquiries.filter(i => (stage.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === stage.id)).length;
+                    return (
+                      <div 
+                        key={stage.id} 
+                        onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter(stage.id); }}
+                        className={`p-3 rounded-xl border border-slate-200/80 hover:border-amber-400 cursor-pointer transition-all ${stage.bg}/30`}
+                      >
+                        <span className={`text-[11px] font-bold block ${stage.color}`}>{stage.labelEn}</span>
+                        <span className="text-xl font-black text-slate-900 mt-1 block">{count}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-blue-500" />
+                  <span>Quick Actions</span>
+                </h3>
+                <div className="space-y-2 text-xs">
+                  <button
+                    onClick={() => setIsAddCustomerModalOpen(true)}
+                    className="w-full p-2.5 bg-slate-50 hover:bg-emerald-50 hover:text-emerald-900 border border-slate-200 rounded-xl font-bold flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <UserPlus className="w-4 h-4 text-emerald-600" />
+                      <span>Register New Trade Retailer</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                  <button
+                    onClick={() => { setActiveTab('inquiries'); setInquiryStatusFilter('pending'); }}
+                    className="w-full p-2.5 bg-slate-50 hover:bg-amber-50 hover:text-amber-900 border border-slate-200 rounded-xl font-bold flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <MessageSquare className="w-4 h-4 text-amber-600" />
+                      <span>Follow Up Pending Inquiries</span>
+                    </span>
+                    <span className="px-2 py-0.5 bg-amber-200 rounded-full font-bold text-[10px] text-slate-950">
+                      {pendingInquiries}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('customers')}
+                    className="w-full p-2.5 bg-slate-50 hover:bg-blue-50 hover:text-blue-900 border border-slate-200 rounded-xl font-bold flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Key className="w-4 h-4 text-blue-600" />
+                      <span>Lookup Customer Passwords</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('profile')}
+                    className="w-full p-2.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl font-bold flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Lock className="w-4 h-4 text-slate-600" />
+                      <span>Change Login Password</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+
+
+        <div className="bg-white rounded-2xl shadow-2xs border border-slate-200 p-1.5 sm:p-5 mt-4 sm:mt-6">
+
+          {/* TAB 1: 8-STAGE INQUIRIES PIPELINE */}
+          {activeTab === 'inquiries' && (
+            <div className="space-y-3">
+              {/* Clean compact header with Month Filter */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-200">
+                <div>
+                  <h3 className="font-extrabold text-slate-900 text-sm sm:text-base">
+                    Inquiries Pipeline
+                  </h3>
+                  <span className="text-xs font-bold text-slate-500">
+                    Total: {getFullInquiryStageCount(inquiryStatusFilter)} {getFullInquiryStageCount(inquiryStatusFilter) === 1 ? 'Inquiry' : 'Inquiries'}
+                  </span>
+                </div>
+                </div>
+              </div>
+
               {/* 1. MOBILE VIEW: Horizontally Scrollable Single Row for 9 Stages */}
               <div
                 ref={inquiryStageTabsRef}
