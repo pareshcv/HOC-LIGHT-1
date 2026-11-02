@@ -9,8 +9,9 @@ type Scope = 'global' | 'public' | 'admin' | 'accounting' | 'sales-rep' | 'sales
 type ElementName = 'canvas' | 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'buttons' | 'inputs' | 'navigation' | 'text' | 'tables' | 'modal';
 type ColorPair = { background: string; foreground: string; hover?: string; border?: string };
 type ButtonName = 'Primary' | 'Secondary' | 'Menu' | 'Sign In' | 'Logout' | 'Success' | 'Warning' | 'Danger' | 'Info';
+type ButtonOption = [name: ButtonName, background: keyof ThemeConfig['colors'], foreground: keyof ThemeConfig['colors'], hover?: keyof ThemeConfig['colors']];
 
-const BUTTON_OPTIONS: Array<[ButtonName, keyof ThemeConfig['colors'], keyof ThemeConfig['colors'], keyof ThemeConfig['colors']?]> = [
+const BUTTON_OPTIONS: ButtonOption[] = [
   ['Primary','button','buttonText','buttonHover'],['Secondary','buttonSecondary','buttonSecondaryText'],['Menu','buttonMenu','buttonMenuText'],
   ['Sign In','buttonSignIn','buttonSignInText'],['Logout','buttonLogout','buttonLogoutText'],['Success','buttonSuccess','buttonSuccessText'],
   ['Warning','buttonWarning','buttonWarningText'],['Danger','buttonDanger','buttonDangerText'],['Info','buttonInfo','buttonInfoText'],
