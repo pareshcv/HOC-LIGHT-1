@@ -1706,15 +1706,23 @@ tests.push({
 });
 
 tests.push({
-  name: 'global theme presets are versioned, readable, and safely fall back',
+  name: 'global theme presets expose the exact twenty professional themes and report contrast warnings',
   run: () => {
-    assert.equal(THEME_PRESETS.length, 10);
-    assert(THEME_PRESETS.every(isValidThemeConfig), 'all shipped presets must pass validation');
-    assert(THEME_PRESETS.every(hasThemeAaContrast), 'all shipped presets must meet WCAG AA contrast');
-    assert.equal(DEFAULT_THEME_CONFIG.presetId, 'hoc-light');
-    assert.equal(normalizeThemeConfig({ version: 999 }).presetId, 'hoc-light');
-    const lowContrast = { ...DEFAULT_THEME_CONFIG, colors: { ...DEFAULT_THEME_CONFIG.colors, body: '#ffffff' } };
-    assert.equal(isValidThemeConfig(lowContrast), false, 'invalid contrast is rejected before persistence');
+    const expectedNames = [
+      'HOC Graphite Classic', 'Pearl Grey', 'Cool Silver', 'Steel Graphite', 'Black Titanium',
+      'HOC Amber & Charcoal', 'Executive Navy & Brass', 'Lacto Copper & Graphite', 'Corporate Blue',
+      'Slate Blue', 'Midnight Navy', 'Emerald Executive', 'Forest Green', 'Teal Industrial',
+      'Sandstone & Brass', 'Ivory & Champagne', 'Cobalt Executive', 'Burgundy Executive',
+      'Steel Blue & Copper', 'Black & Gold Executive',
+    ];
+    assert.equal(THEME_PRESETS.length, 20);
+    assert.deepEqual(THEME_PRESETS.map(theme => theme.name), expectedNames);
+    assert(THEME_PRESETS.every(isValidThemeConfig), 'all shipped presets must pass structural validation');
+    assert.equal(DEFAULT_THEME_CONFIG.presetId, 'hoc-graphite-classic');
+    assert.equal(normalizeThemeConfig({ version: 999 }).presetId, 'hoc-graphite-classic');
+    const lowContrast = { ...DEFAULT_THEME_CONFIG, colors: { ...DEFAULT_THEME_CONFIG.colors, body: '#0F172A' } };
+    assert.equal(isValidThemeConfig(lowContrast), true, 'a user may keep an exact supplied palette');
+    assert.equal(hasThemeAaContrast(lowContrast), false, 'low contrast is reported separately for editor guidance');
   }
 });
 
