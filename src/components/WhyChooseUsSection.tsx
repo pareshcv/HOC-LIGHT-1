@@ -46,7 +46,7 @@ const getFeatureIcon = (iconName?: string) => {
 };
 
 const FeatureCard: React.FC<FeatureCardProps> = ({ iconNode, title, badge, description, highlight }) => (
-  <div className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 hover:border-amber-400 hover:shadow-lg transition-all duration-300 flex flex-col justify-between group">
+  <div data-theme-surface-level="2" className="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 hover:border-amber-400 hover:shadow-lg transition-all duration-300 flex flex-col justify-between group">
     <div>
       <div className="flex items-center justify-between gap-3 mb-4">
         <div className="w-12 h-12 rounded-xl bg-blue-50 group-hover:bg-amber-50 text-blue-700 group-hover:text-amber-700 border border-blue-100 group-hover:border-amber-200 flex items-center justify-center transition-colors shadow-2xs">

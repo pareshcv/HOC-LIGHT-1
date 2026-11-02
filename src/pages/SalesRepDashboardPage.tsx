@@ -1732,7 +1732,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       </div>
 
       {/* Sidebar Navigation */}
-      <aside className={`
+      <aside data-theme-surface-level="3" className={`
         ${mobileMenuOpen ? 'fixed inset-x-0 top-14 bottom-0 flex' : 'hidden'}
         md:static md:flex w-full md:w-64 max-h-[calc(100dvh-3.5rem)] md:h-full md:max-h-full md:min-h-0 bg-slate-950 text-white flex-col justify-between shrink-0 border-r border-slate-800 z-40 md:z-30 overflow-y-auto overscroll-contain touch-pan-y md:sticky md:top-0
       `}>
@@ -1857,7 +1857,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       </aside>
 
       {/* Main Content Area */}
-      <main id="sales-rep-dashboard-main" className="flex-1 min-w-0 min-h-0 px-1.5 py-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
+      <main data-theme-surface-level="1" id="sales-rep-dashboard-main" className="flex-1 min-w-0 min-h-0 px-1.5 py-3 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full md:h-full md:overflow-y-auto md:overscroll-contain">
         {/* Top Header Bar */}
         <div className="mb-4 flex items-center justify-between bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-2xs">
           <h2 className="text-lg sm:text-xl font-black text-slate-900 md:pl-[5.5rem]">
@@ -3587,7 +3587,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                         <OrderCardItemMatrix order={ord} compact showTotalQuantity />
 
                         {/* COMMERCIAL DECISION / PI WORKFLOW PANEL */}
-                        <details className="rounded-lg border border-slate-200 bg-slate-50">
+                        <details data-theme-surface-level="4" className="rounded-lg border border-slate-200 bg-slate-50">
                           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-2 py-1 text-[12px] font-bold text-slate-700">
                             <span>Commercial / PI Actions</span>
                             <span className="min-w-0 max-w-[45%] truncate text-right font-mono text-[11px] text-slate-500">{ord.piStatus || (ord.piRequired ? 'PI required' : 'Not required')}</span>

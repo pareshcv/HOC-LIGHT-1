@@ -1,202 +1,151 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Eye, RotateCcw, Save, X } from 'lucide-react';
+import { Check, RotateCcw, Save, X } from 'lucide-react';
 import { useCatalogue } from '../../context/CatalogueContext';
 import { useThemeController } from '../../theme/ThemeProvider';
-import { contrastRatio, hasThemeAaContrast, isValidThemeConfig, DEFAULT_THEME_CONFIG, readableTextColor, THEME_PRESETS, ThemeConfig, ThemeSurfaceConfig } from '../../theme/themeConfig';
+import { DEFAULT_THEME_CONFIG, hasThemeAaContrast, THEME_PRESETS, ThemeConfig, ThemeSurfaceConfig } from '../../theme/themeConfig';
 
 const cloneTheme = (theme: ThemeConfig): ThemeConfig => JSON.parse(JSON.stringify(theme));
-type ColorKey = keyof ThemeConfig['colors'];
+type Scope = 'global' | 'public' | 'admin' | 'accounting' | 'sales-rep' | 'sales-head' | 'customer' | 'factory' | 'production' | 'store-keeper' | 'pcb-party';
+type ElementName = 'canvas' | 'S1' | 'S2' | 'S3' | 'S4' | 'S5' | 'buttons' | 'inputs' | 'navigation' | 'text' | 'tables' | 'modal';
+type ColorPair = { background: string; foreground: string; hover?: string; border?: string };
+type ButtonName = 'Primary' | 'Secondary' | 'Menu' | 'Sign In' | 'Logout' | 'Success' | 'Warning' | 'Danger' | 'Info';
 
-const COLOR_GROUPS: Array<{ title: string; fields: Array<[ColorKey, string]> }> = [
-  { title: 'Typography and accents', fields: [['heading','Headings'],['body','Body text'],['muted','Secondary / muted text'],['link','Links'],['accent','Accent']] },
-  { title: 'Buttons and inputs', fields: [
-    ['button','Primary button background'],['buttonText','Primary button text'],
-    ['buttonSuccess','Success button background'],['buttonSuccessText','Success button text'],
-    ['buttonDanger','Danger button background'],['buttonDangerText','Danger button text'],
-    ['buttonInfo','Information button background'],['buttonInfoText','Information button text'],
-    ['buttonWarning','Warning button background'],['buttonWarningText','Warning button text'],
-    ['buttonNeutral','Neutral button background'],['buttonNeutralText','Neutral button text'],
-    ['input','Input background'],['inputText','Input text'],['inputBorder','Input border']
-  ] },
-  { title: 'Tables', fields: [['table','Table surface'],['tableAlt','Alternate row'],['tableText','Table text']] },
-  { title: 'Navigation and overlays', fields: [['navigation','Navigation / sidebar'],['navigationText','Navigation text'],['navigationActive','Active navigation'],['navigationActiveText','Active navigation text'],['overlay','Dialog / overlay'],['overlayText','Dialog / overlay text']] },
+const BUTTON_OPTIONS: Array<[ButtonName, keyof ThemeConfig['colors'], keyof ThemeConfig['colors'], keyof ThemeConfig['colors']?]> = [
+  ['Primary','button','buttonText','buttonHover'],['Secondary','buttonSecondary','buttonSecondaryText'],['Menu','buttonMenu','buttonMenuText'],
+  ['Sign In','buttonSignIn','buttonSignInText'],['Logout','buttonLogout','buttonLogoutText'],['Success','buttonSuccess','buttonSuccessText'],
+  ['Warning','buttonWarning','buttonWarningText'],['Danger','buttonDanger','buttonDangerText'],['Info','buttonInfo','buttonInfoText'],
 ];
 
-const SurfaceEditor: React.FC<{ index: number; surface: ThemeSurfaceConfig; onChange: (patch: Partial<ThemeSurfaceConfig>) => void }> = ({ index, surface, onChange }) => {
-  const foreground = surface.textMode === 'auto' ? readableTextColor(surface.background) : surface.textColor;
-  const ratio = contrastRatio(surface.background, foreground);
-  const label = index === 0 ? 'Outer section / card' : `Nested surface level ${index + 1}`;
-  return <fieldset className="min-w-0 rounded-2xl border border-slate-300 bg-slate-50 p-4">
-    <legend className="px-2 text-sm font-extrabold text-slate-900">{index + 1}. {label}</legend>
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      <ColorInput label="Background" value={surface.background} onChange={background => onChange({ background })} />
-      <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">Foreground text
-        <select value={surface.textMode} onChange={event => onChange({ textMode: event.target.value as ThemeSurfaceConfig['textMode'] })} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-          <option value="auto">Automatic readable text</option><option value="manual">Manual override</option>
-        </select>
-      </label>
-      {surface.textMode === 'manual' && <ColorInput label="Manual text color" value={surface.textColor} onChange={textColor => onChange({ textColor })} />}
-      <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">Ambience
-        <select value={surface.ambience} onChange={event => onChange({ ambience: event.target.value as ThemeSurfaceConfig['ambience'] })} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-          <option value="none">None</option><option value="soft">Soft accent wash</option><option value="glow">Accent tint</option>
-        </select>
-      </label>
-      <label className="flex items-center gap-2 self-end rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800"><input type="checkbox" checked={surface.borderEnabled} onChange={event => onChange({ borderEnabled: event.target.checked })} /> Border enabled</label>
-      <ColorInput label="Border color" value={surface.borderColor} disabled={!surface.borderEnabled} onChange={borderColor => onChange({ borderColor })} />
-      <NumberControl label="Border width (px)" value={surface.borderWidth} min={0} max={8} disabled={!surface.borderEnabled} onChange={borderWidth => onChange({ borderWidth })} />
-      <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">Border style
-        <select value={surface.borderStyle} disabled={!surface.borderEnabled} onChange={event => onChange({ borderStyle: event.target.value as ThemeSurfaceConfig['borderStyle'] })} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm disabled:opacity-50">
-          <option value="solid">Solid</option><option value="dashed">Dashed</option><option value="dotted">Dotted</option>
-        </select>
-      </label>
-      <NumberControl label="Corner radius (px)" value={surface.radius} min={0} max={40} onChange={radius => onChange({ radius })} />
-      <NumberControl label="Shadow / elevation (0–5)" value={surface.shadow} min={0} max={5} onChange={shadow => onChange({ shadow })} />
-    </div>
-    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-      <span className={ratio >= 4.5 ? 'font-bold text-emerald-800' : 'font-bold text-rose-800'}>{ratio.toFixed(2)}:1 contrast {ratio >= 4.5 ? '· WCAG AA' : '· Below WCAG AA'}</span>
-      {surface.textMode === 'manual' && ratio < 4.5 && <span role="alert" className="rounded-md bg-rose-100 px-2 py-1 text-rose-900">Choose a higher contrast color or use automatic text.</span>}
-    </div>
-    <div className="mt-3 rounded-xl p-4 text-sm font-semibold" style={{ background: surface.background, color: foreground, border: surface.borderEnabled ? `${surface.borderWidth}px ${surface.borderStyle} ${surface.borderColor}` : 'none', borderRadius: surface.radius }}>
-      Preview — sample card text
-    </div>
-  </fieldset>;
-};
+const scopeNames: Array<[Scope, string]> = [
+  ['global','Global'],['public','Public Website'],['admin','Admin'],['accounting','Accounting'],['sales-rep','Sales Rep'],
+  ['sales-head','Sales Head'],['customer','Customer'],['factory','Factory'],['production','Production'],['store-keeper','Store Keeper'],['pcb-party','PCB Mounting Party'],
+];
 
-const ColorInput: React.FC<{ label: string; value: string; disabled?: boolean; onChange: (value: string) => void }> = ({ label, value, disabled, onChange }) =>
-  <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-slate-700">{label}
-    <span className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white p-1.5">
-      <input type="color" value={value} disabled={disabled} onChange={event => onChange(event.target.value)} className="h-8 w-10 cursor-pointer border-0 bg-transparent disabled:opacity-50" />
-      <input type="text" value={value} disabled={disabled} onChange={event => onChange(event.target.value)} pattern="^#[0-9a-fA-F]{6}$" className="min-w-0 flex-1 bg-transparent px-1 py-1 font-mono text-xs text-slate-900 outline-none disabled:opacity-50" />
-    </span>
-  </label>;
+const ColorField: React.FC<{label:string;value:string;onChange:(value:string)=>void}> = ({label,value,onChange}) => <label className="flex min-w-0 flex-col gap-1 text-xs font-semibold text-slate-700">{label}<span className="flex items-center gap-2 rounded-md border border-slate-300 bg-white p-1"><input aria-label={`${label} color`} type="color" value={value} onChange={e=>onChange(e.target.value)} className="h-7 w-9 border-0 bg-transparent"/><input aria-label={`${label} hex`} value={value} onChange={e=>onChange(e.target.value)} className="min-w-0 flex-1 bg-transparent px-1 font-mono text-xs text-slate-900 outline-none"/></span></label>;
 
-const NumberControl: React.FC<{ label: string; value: number; min: number; max: number; disabled?: boolean; onChange: (value: number) => void }> = ({ label, value, min, max, disabled, onChange }) =>
-  <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">{label}
-    <input type="number" min={min} max={max} value={value} disabled={disabled} onChange={event => onChange(Math.max(min, Math.min(max, Math.round(Number(event.target.value) || 0))))} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:opacity-50" />
-  </label>;
+function safeSurface(theme: ThemeConfig, index: number): ThemeSurfaceConfig { return theme.surfaces[index]; }
 
 export const ThemeController: React.FC = () => {
   const { updateSettings } = useCatalogue();
   const { activeTheme, previewTheme, clearPreview } = useThemeController();
-  const [draft, setDraft] = useState<ThemeConfig>(() => cloneTheme(activeTheme));
-  const [dirty, setDirty] = useState(false);
-  const [open, setOpen] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const configForPreview = useMemo(() => draft, [draft]);
+  const [draft,setDraft] = useState<ThemeConfig>(()=>cloneTheme(activeTheme));
+  const [scope,setScope] = useState<Scope>('global');
+  const [customizing,setCustomizing] = useState(false);
+  const [element,setElement] = useState<ElementName>('canvas');
+  const [button,setButton] = useState<ButtonName>('Primary');
+  const [open,setOpen] = useState(false);
+  const [dirty,setDirty] = useState(false);
+  const [saving,setSaving] = useState(false);
+  const [message,setMessage] = useState('');
+  const [error,setError] = useState('');
+  const [customName,setCustomName] = useState('');
 
-  useEffect(() => {
-    if (!dirty) setDraft(cloneTheme(activeTheme));
-  }, [activeTheme, dirty]);
+  useEffect(()=>{ if(!dirty) setDraft(cloneTheme(activeTheme)); },[activeTheme,dirty]);
+  useEffect(()=>{ if(open) previewTheme(scope==='global'?draft:{...activeTheme,scopeOverrides:{...(activeTheme.scopeOverrides||{}),[scope]:draft}}); else clearPreview(); return ()=>clearPreview(); },[draft,scope,activeTheme,open,previewTheme,clearPreview]);
+  const selectedPreset = useMemo(()=>THEME_PRESETS.find(p=>p.presetId===(draft.basePresetId||draft.presetId)) || DEFAULT_THEME_CONFIG,[draft.presetId,draft.basePresetId]);
 
-  useEffect(() => {
-    if (!open) { clearPreview(); return; }
-    previewTheme(configForPreview);
-    return () => clearPreview();
-  }, [configForPreview, previewTheme, clearPreview, open]);
-
-  const edit = (next: ThemeConfig) => { setDraft(next); setDirty(true); setMessage(''); setError(''); };
-  const selectPreset = (preset: ThemeConfig) => edit(cloneTheme(preset));
-  const updateCanvas = (patch: Partial<ThemeConfig['canvas']>) => edit({ ...draft, canvas: { ...draft.canvas, ...patch } });
-  const updateSurface = (index: number, patch: Partial<ThemeSurfaceConfig>) => {
-    const surfaces = [...draft.surfaces] as ThemeConfig['surfaces'];
-    surfaces[index] = { ...surfaces[index], ...patch };
-    edit({ ...draft, surfaces });
+  const edit=(next:ThemeConfig)=>{ setDraft(next); setDirty(true); setMessage(''); setError(''); };
+  const patchSurface=(index:number,patch:Partial<ThemeSurfaceConfig>)=>{
+    const surfaces=[...draft.surfaces] as ThemeConfig['surfaces']; surfaces[index]={...surfaces[index],...patch}; edit({...draft,surfaces});
   };
-  const updateColor = (key: ColorKey, value: string) => edit({ ...draft, colors: { ...draft.colors, [key]: value } });
-  const discard = () => { setDraft(cloneTheme(activeTheme)); setDirty(false); setError(''); setMessage('Unsaved preview discarded.'); clearPreview(); };
-  const resetPreset = () => {
-    const presetId = draft.basePresetId || draft.presetId;
-    const preset = THEME_PRESETS.find(item => item.presetId === presetId) || DEFAULT_THEME_CONFIG;
-    edit({ ...cloneTheme(preset), name: draft.name || preset.name });
-  };
-  const makeCustomCopy = () => edit({ ...draft, presetId: 'custom', basePresetId: draft.basePresetId || draft.presetId, name: `${draft.name} Custom`.slice(0, 80) });
-
-  const save = async () => {
-    if (!isValidThemeConfig(draft)) {
-      setError('Theme settings are incomplete, invalid, or fail the WCAG AA contrast check.');
-      return;
+  const setColor=(key:keyof ThemeConfig['colors'],value:string)=>edit({...draft,colors:{...draft.colors,[key]:value}});
+  const changeScope=(next:Scope)=>{
+    setScope(next);
+    if(next==='global') setDraft(cloneTheme(activeTheme));
+    else {
+      const saved=activeTheme.scopeOverrides?.[next];
+      setDraft(cloneTheme(saved&&typeof saved==='object'?saved:activeTheme));
     }
-    setSaving(true); setError(''); setMessage('');
-    try {
-      const result = await updateSettings({ themeConfig: { ...draft, version: 2 } });
-      const saved = result.themeConfig || draft;
-      setDraft(cloneTheme(saved)); setDirty(false); clearPreview(); setMessage('Theme saved globally for all visitors and devices.');
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Theme could not be saved.');
-    } finally { setSaving(false); }
+    setDirty(false);setError('');setMessage('');
+  };
+  const currentButton=BUTTON_OPTIONS.find(item=>item[0]===button) || BUTTON_OPTIONS[0];
+  const buttonPair:ColorPair={background:String(draft.colors[currentButton[1]] || draft.colors.button),foreground:String(draft.colors[currentButton[2]] || draft.colors.buttonText),hover:currentButton[3] ? String(draft.colors[currentButton[3]] || draft.colors.button) : undefined};
+
+  const discard=()=>{setDraft(cloneTheme(activeTheme));setDirty(false);setError('');setMessage('Changes discarded.');clearPreview();};
+  const resetElement=()=>{
+    const preset=selectedPreset;
+    if(['S1','S2','S3','S4','S5'].includes(element)){const i=Number(element.slice(1))-1;patchSurface(i,preset.surfaces[i]);return;}
+    if(element==='canvas'){edit({...draft,canvas:cloneTheme(preset).canvas});return;}
+    if(element==='buttons'){
+      const fresh=cloneTheme(preset); const keys:Array<keyof ThemeConfig['colors']>=[currentButton[1],currentButton[2]]; if(currentButton[3]) keys.push(currentButton[3]);
+      const colors={...draft.colors}; keys.forEach(k=>{(colors as any)[k]=(fresh.colors as any)[k];}); edit({...draft,colors});return;
+    }
+    if(element==='inputs'){const c=cloneTheme(preset).colors;edit({...draft,colors:{...draft.colors,input:c.input,inputText:c.inputText,inputBorder:c.inputBorder,inputFocus:c.inputFocus}});return;}
+    if(element==='navigation'){const c=cloneTheme(preset).colors;edit({...draft,colors:{...draft.colors,navigation:c.navigation,navigationText:c.navigationText,navigationActive:c.navigationActive,navigationActiveText:c.navigationActiveText,buttonMenu:c.buttonMenu,buttonMenuText:c.buttonMenuText}});return;}
+    if(element==='text'){const c=cloneTheme(preset).colors;edit({...draft,colors:{...draft.colors,heading:c.heading,body:c.body,muted:c.muted,link:c.link}});return;}
+    if(element==='tables'){const c=cloneTheme(preset).colors;edit({...draft,colors:{...draft.colors,table:c.table,tableAlt:c.tableAlt,tableText:c.tableText}});return;}
+    if(element==='modal'){const c=cloneTheme(preset).colors;edit({...draft,colors:{...draft.colors,overlay:c.overlay,overlayText:c.overlayText}});}
   };
 
-  const warning = !hasThemeAaContrast(draft);
-  const customBase = draft.basePresetId || draft.presetId;
-  const isPresetSelected = (preset: ThemeConfig) => preset.presetId === customBase;
+  const save=async()=>{
+    if(!dirty){setMessage('No unsaved changes.');return;}
+    setSaving(true);setError('');
+    try{
+      const next=scope==='global'?draft:{...activeTheme,scopeOverrides:{...(activeTheme.scopeOverrides||{}),[scope]:draft}};
+      const result=await updateSettings({themeConfig:next});
+      const saved=result.themeConfig||next;setDraft(cloneTheme(saved));setDirty(false);clearPreview();setMessage(scope==='global'?'Theme saved globally.':`Theme saved for ${scopeNames.find(x=>x[0]===scope)?.[1]}.`);
+    }catch(reason){setError(reason instanceof Error?reason.message:'Theme could not be saved.');}
+    finally{setSaving(false);}
+  };
 
-  return <details id="theme-controller" className="theme-controller rounded-2xl border border-[var(--theme-input-border)] bg-[var(--theme-surface-1)] p-4 text-[var(--theme-body)] shadow-md sm:p-6" onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="cursor-pointer list-none text-lg font-black text-[var(--theme-heading)]">Theme Controller <span className="ml-2 text-sm font-semibold text-[var(--theme-muted)]">Open global theme settings · {activeTheme.name}</span></summary>
-    <div className="mt-4">
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div><p className="text-xs font-bold uppercase tracking-widest text-[var(--theme-accent)]">Website Settings</p><h2 className="mt-1 text-xl font-black text-[var(--theme-heading)]">Theme Controller</h2><p className="mt-1 max-w-3xl text-sm text-[var(--theme-muted)]">Choose a global preset, preview changes live, then save them for every visitor and dashboard.</p></div>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={discard} disabled={!dirty || saving} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-50"><X className="h-4 w-4" /> Cancel / Discard</button>
-        <button type="button" onClick={() => { previewTheme(draft); setMessage('Live preview is active.'); }} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800"><Eye className="h-4 w-4" /> Preview</button>
-        <button type="button" onClick={() => void save()} disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-[var(--theme-button)] px-3 py-2 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50"><Save className="h-4 w-4" /> {saving ? 'Saving…' : 'Apply / Save globally'}</button>
+  const presetChange=(id:string)=>{const preset=THEME_PRESETS.find(p=>p.presetId===id);if(preset)edit({...cloneTheme(preset),scopeOverrides:draft.scopeOverrides});};
+  const saveCustom=()=>{
+    const name=customName.trim()||`${draft.name} Custom`;
+    edit({...draft,presetId:`custom-${Date.now()}`,basePresetId:draft.basePresetId||draft.presetId,name:name.slice(0,80)});setMessage('Custom copy ready. Save it to keep these changes.');
+  };
+  const surfaceIndex=['S1','S2','S3','S4','S5'].indexOf(element);
+  const surface=surfaceIndex>=0?safeSurface(draft,surfaceIndex):null;
+  const contrastWarning=!hasThemeAaContrast(draft);
+
+  return <details id="theme-controller" className="theme-controller rounded-xl border border-[var(--theme-input-border)] bg-[var(--theme-surface-1)] p-3 text-[var(--theme-body)]" onToggle={e=>setOpen(e.currentTarget.open)}>
+    <summary className="cursor-pointer list-none text-base font-black text-[var(--theme-heading)]">Theme Manager <span className="ml-2 text-xs font-medium text-[var(--theme-muted)]">{activeTheme.name}</span></summary>
+    <div className="mt-3 space-y-3">
+      <div className="grid gap-2 md:grid-cols-[minmax(200px,1.4fr)_minmax(145px,1fr)_minmax(140px,1fr)]">
+        <label className="flex flex-col gap-1 text-xs font-bold text-slate-700">Theme preset
+          <span className="flex items-center gap-2"><span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-sm border border-slate-400" style={{background:draft.colors.accent}}/><select value={draft.basePresetId||draft.presetId} onChange={e=>presetChange(e.target.value)} className="min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900">
+            {THEME_PRESETS.map(p=><option key={p.presetId} value={p.presetId} style={{backgroundColor:p.canvas.color,color:p.colors.body}}>● {p.name}</option>)}
+          </select></span>
+        </label>
+        {!customizing&&<button type="button" onClick={()=>setCustomizing(true)} className="self-end rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800">Customize</button>}
+        {customizing&&<label className="flex flex-col gap-1 text-xs font-bold text-slate-700">Scope<select value={scope} onChange={e=>changeScope(e.target.value as Scope)} className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900">{scopeNames.map(([v,n])=><option key={v} value={v}>{n}{v!=='global'?' · Inherit global when empty':''}</option>)}</select></label>}
+        {customizing&&<label className="flex flex-col gap-1 text-xs font-bold text-slate-700">Element<select value={element} onChange={e=>setElement(e.target.value as ElementName)} className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm text-slate-900">{[['canvas','Canvas'],['S1','S1 · Main section'],['S2','S2 · Primary card'],['S3','S3 · Inner card'],['S4','S4 · Deeper card'],['S5','S5 · Deepest panel'],['buttons','Buttons'],['inputs','Inputs'],['navigation','Navigation'],['text','Text'],['tables','Tables'],['modal','Modal / Overlay']].map(([v,n])=><option key={v} value={v}>{n}</option>)}</select></label>}
       </div>
-    </header>
 
-    {(message || error) && <div role={error ? 'alert' : 'status'} className={`mt-4 rounded-lg px-3 py-2 text-sm font-semibold ${error ? 'bg-rose-100 text-rose-900' : 'bg-emerald-100 text-emerald-900'}`}>{error || message}</div>}
-    {warning && <div role="alert" className="mt-3 rounded-lg border border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">Contrast warning: ordinary text should be at least 4.5:1. Adjust manual foreground colors before saving.</div>}
-
-    <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      {THEME_PRESETS.map(preset => <article key={preset.presetId} className={`rounded-xl border p-3 ${isPresetSelected(preset) ? 'border-amber-500 ring-2 ring-amber-200' : 'border-slate-300'}`} style={{ background: preset.surfaces[0].background, color: readableTextColor(preset.surfaces[0].background) }}>
-        <div className="mb-3 h-8 rounded-lg" style={{ background: preset.canvas.mode === 'gradient' ? `linear-gradient(${preset.canvas.angle}deg, ${preset.canvas.color}, ${preset.canvas.gradientTo})` : preset.canvas.color }} />
-        <div className="text-sm font-extrabold">{preset.name}</div><div className="mt-1 flex gap-1"><span className="h-4 flex-1 rounded" style={{ background: preset.surfaces[0].background }} /><span className="h-4 flex-1 rounded" style={{ background: preset.surfaces[1].background }} /><span className="h-4 flex-1 rounded" style={{ background: preset.surfaces[2].background }} /></div>
-        <div className="mt-3 flex gap-2"><button type="button" onClick={() => { selectPreset(preset); previewTheme(preset); setMessage(`Previewing ${preset.name}.`); }} className="flex-1 rounded-lg border border-slate-400 bg-white px-2 py-1.5 text-[11px] font-bold text-slate-900">Preview</button><button type="button" onClick={() => selectPreset(preset)} className="flex-1 rounded-lg bg-[var(--theme-button)] px-2 py-1.5 text-[11px] font-bold text-[var(--theme-button-text)]">Select</button></div>
-      </article>)}
-    </div>
-
-    <div className="mt-5 flex flex-col gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4 sm:flex-row sm:items-end">
-      <label className="flex-1 text-xs font-bold text-slate-800">Theme name
-        <input value={draft.name} maxLength={80} onChange={event => edit({ ...draft, name: event.target.value })} className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900" />
-      </label>
-      <button type="button" onClick={makeCustomCopy} className="rounded-lg border border-slate-400 bg-white px-3 py-2 text-xs font-bold text-slate-900">Make a custom copy</button>
-      <button type="button" onClick={resetPreset} className="inline-flex items-center gap-2 rounded-lg border border-slate-400 bg-white px-3 py-2 text-xs font-bold text-slate-900"><RotateCcw className="h-4 w-4" /> Reset to preset</button>
-      {!dirty && <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800"><Check className="h-4 w-4" /> Saved</span>}
-    </div>
-
-    <details className="mt-4 rounded-xl border border-slate-300 bg-white p-4" open>
-      <summary className="cursor-pointer text-sm font-extrabold text-slate-900">Website background and ambience</summary>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">Background style<select value={draft.canvas.mode} onChange={event => updateCanvas({ mode: event.target.value as ThemeConfig['canvas']['mode'] })} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="solid">Solid</option><option value="gradient">Gradient</option></select></label>
-        <ColorInput label="Background color" value={draft.canvas.color} onChange={color => updateCanvas({ color })} />
-        {draft.canvas.mode === 'gradient' && <ColorInput label="Gradient end color" value={draft.canvas.gradientTo} onChange={gradientTo => updateCanvas({ gradientTo })} />}
-        <NumberControl label="Gradient angle" value={draft.canvas.angle} min={0} max={360} onChange={angle => updateCanvas({ angle })} />
-        <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">Ambience<select value={draft.canvas.ambience} onChange={event => updateCanvas({ ambience: event.target.value as ThemeConfig['canvas']['ambience'] })} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="none">None</option><option value="soft">Soft</option><option value="glow">Glow</option></select></label>
+      {customizing&&<>
+      <div className="max-h-[55vh] overflow-y-auto rounded-lg border border-slate-200 bg-slate-50 p-3">
+        {surface && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <ColorField label="Background" value={surface.background} onChange={background=>patchSurface(surfaceIndex,{background})}/>
+          <ColorField label="Text" value={surface.textColor} onChange={textColor=>patchSurface(surfaceIndex,{textColor,textMode:'manual'})}/>
+          <ColorField label="Border" value={surface.borderColor} onChange={borderColor=>patchSurface(surfaceIndex,{borderColor,borderEnabled:true})}/>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">Border<select value={surface.borderEnabled?'on':'off'} onChange={e=>patchSurface(surfaceIndex,{borderEnabled:e.target.value==='on'})} className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm"><option value="on">On</option><option value="off">Off</option></select></label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">Border width<input type="number" min="0" max="8" value={surface.borderWidth} onChange={e=>patchSurface(surfaceIndex,{borderWidth:Math.max(0,Math.min(8,Number(e.target.value)||0))})} className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm"/></label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">Radius<input type="number" min="0" max="40" value={surface.radius} onChange={e=>patchSurface(surfaceIndex,{radius:Math.max(0,Math.min(40,Number(e.target.value)||0))})} className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm"/></label>
+          <label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">Shadow<select value={surface.shadow} onChange={e=>patchSurface(surfaceIndex,{shadow:Number(e.target.value)})} className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm">{[0,1,2,3,4,5].map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+          <ColorField label="Shadow color" value={surface.shadowColor||'#0F172A'} onChange={shadowColor=>patchSurface(surfaceIndex,{shadowColor})}/>
+          <ColorField label="Ambience color" value={surface.ambientColor||draft.colors.accent} onChange={ambientColor=>patchSurface(surfaceIndex,{ambientColor})}/>
+          <div className="sm:col-span-2 lg:col-span-4 rounded-md px-3 py-2 text-sm font-semibold" style={{background:surface.background,color:surface.textColor,border:surface.borderEnabled?`${surface.borderWidth}px ${surface.borderStyle} ${surface.borderColor}`:'none',borderRadius:surface.radius,boxShadow:surface.shadow?`0 2px ${surface.shadow*4}px ${draft.colors.accent}22`:'none'}}>Live sample · {element}</div>
+        </div>}
+        {element==='canvas'&&<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><ColorField label="Canvas start" value={draft.canvas.color} onChange={color=>edit({...draft,canvas:{...draft.canvas,mode:'gradient',color}})}/><ColorField label="Canvas end" value={draft.canvas.gradientTo} onChange={gradientTo=>edit({...draft,canvas:{...draft.canvas,mode:'gradient',gradientTo}})}/><ColorField label="Page text" value={draft.colors.body} onChange={body=>edit({...draft,colors:{...draft.colors,body,heading:body}})}/><ColorField label="Ambient tint" value={draft.colors.accent} onChange={accent=>edit({...draft,colors:{...draft.colors,accent}})}/></div>}
+        {element==='buttons'&&<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><label className="flex flex-col gap-1 text-xs font-semibold text-slate-700">Button type<select value={button} onChange={e=>setButton(e.target.value as ButtonName)} className="rounded-md border border-slate-300 bg-white px-2 py-2 text-sm">{BUTTON_OPTIONS.map(([name])=><option key={name}>{name}</option>)}</select></label><ColorField label="Background" value={buttonPair.background} onChange={v=>setColor(currentButton[1],v)}/><ColorField label="Text" value={buttonPair.foreground} onChange={v=>setColor(currentButton[2],v)}/>{currentButton[3]&&<ColorField label="Hover" value={buttonPair.hover||buttonPair.background} onChange={v=>setColor(currentButton[3]!,v)}/>}<div className="col-span-full rounded-md p-2"><button type="button" className="rounded-md px-3 py-2 text-xs font-bold" style={{background:buttonPair.background,color:buttonPair.foreground}}>{button} sample</button></div></div>}
+        {element==='inputs'&&<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><ColorField label="Input background" value={draft.colors.input} onChange={input=>setColor('input',input)}/><ColorField label="Text" value={draft.colors.inputText} onChange={inputText=>setColor('inputText',inputText)}/><ColorField label="Border" value={draft.colors.inputBorder} onChange={inputBorder=>setColor('inputBorder',inputBorder)}/><ColorField label="Focus ring" value={draft.colors.inputFocus||draft.colors.accent} onChange={inputFocus=>setColor('inputFocus',inputFocus)}/></div>}
+        {element==='navigation'&&<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{([['navigation','Background'],['navigationText','Text'],['navigationActive','Active background'],['navigationActiveText','Active text']] as const).map(([key,label])=><ColorField key={key} label={label} value={draft.colors[key]} onChange={v=>setColor(key,v)}/>)}</div>}
+        {element==='text'&&<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{([['heading','Headings'],['body','Body'],['muted','Muted'],['link','Links']] as const).map(([key,label])=><ColorField key={key} label={label} value={draft.colors[key]} onChange={v=>setColor(key,v)}/>)}</div>}
+        {element==='tables'&&<div className="grid gap-3 sm:grid-cols-3">{([['table','Row background'],['tableAlt','Alternate row'],['tableText','Text']] as const).map(([key,label])=><ColorField key={key} label={label} value={draft.colors[key]} onChange={v=>setColor(key,v)}/>)}</div>}
+        {element==='modal'&&<div className="grid gap-3 sm:grid-cols-2"><ColorField label="Overlay background" value={draft.colors.overlay} onChange={overlay=>setColor('overlay',overlay)}/><ColorField label="Overlay text" value={draft.colors.overlayText} onChange={overlayText=>setColor('overlayText',overlayText)}/></div>}
       </div>
-    </details>
 
-    <details className="mt-4 rounded-xl border border-slate-300 bg-white p-4" open>
-      <summary className="cursor-pointer text-sm font-extrabold text-slate-900">Nested surfaces: five independent levels</summary>
-      <div className="mt-4 space-y-3">{draft.surfaces.map((surface, index) => <SurfaceEditor key={index} index={index} surface={surface} onChange={patch => updateSurface(index, patch)} />)}</div>
-    </details>
-
-    <details className="mt-4 rounded-xl border border-slate-300 bg-white p-4">
-      <summary className="cursor-pointer text-sm font-extrabold text-slate-900">Typography, links, controls, tables, navigation and overlays</summary>
-      <div className="mt-4 grid gap-5 lg:grid-cols-2">{COLOR_GROUPS.map(group => <fieldset key={group.title} className="grid gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4 sm:grid-cols-2"><legend className="px-2 text-xs font-extrabold text-slate-900">{group.title}</legend>{group.fields.map(([key, label]) => <ColorInput key={key} label={label} value={draft.colors[key]} onChange={color => updateColor(key, color)} />)}</fieldset>)}</div>
-      <div className="mt-3 grid gap-2 sm:grid-cols-3 text-xs">
-        {[
-          ['Canvas / body text', draft.canvas.color, draft.colors.body],
-          ['Primary button', draft.colors.button, draft.colors.buttonText],
-          ['Success button', draft.colors.buttonSuccess, draft.colors.buttonSuccessText],
-          ['Danger button', draft.colors.buttonDanger, draft.colors.buttonDangerText],
-          ['Information button', draft.colors.buttonInfo, draft.colors.buttonInfoText],
-          ['Warning button', draft.colors.buttonWarning, draft.colors.buttonWarningText],
-          ['Neutral button', draft.colors.buttonNeutral, draft.colors.buttonNeutralText],
-          ['Input', draft.colors.input, draft.colors.inputText],
-        ].map(([label, background, foreground]) => { const ratio = contrastRatio(background as string, foreground as string); return <div key={label as string} className={ratio >= 4.5 ? 'rounded-lg bg-emerald-50 p-2 font-bold text-emerald-900' : 'rounded-lg bg-rose-100 p-2 font-bold text-rose-900'}>{label}: {ratio.toFixed(2)}:1 {ratio >= 4.5 ? 'AA' : 'Below AA'}</div>; })}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" onClick={()=>void save()} disabled={saving||!dirty} className="inline-flex items-center gap-1 rounded-md bg-[var(--theme-button)] px-3 py-2 text-xs font-bold text-[var(--theme-button-text)] disabled:opacity-50"><Save size={14}/>{saving?'Saving…':'Apply / Save'}</button>
+        <button type="button" onClick={discard} disabled={!dirty||saving} className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 disabled:opacity-50"><X size={14}/>Cancel / Discard</button>
+        <button type="button" onClick={resetElement} className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800"><RotateCcw size={14}/>Reset element</button>
+        <input aria-label="Custom theme name" value={customName} onChange={e=>setCustomName(e.target.value)} placeholder="Custom theme name" className="min-w-36 rounded-md border border-slate-300 bg-white px-2 py-2 text-xs"/>
+        <button type="button" onClick={saveCustom} className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800">Save as Custom</button>
+        {!dirty&&<span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-800"><Check size={14}/>Saved</span>}
       </div>
-    </details>
+      {(message||error)&&<p role={error?'alert':'status'} className={`rounded-md px-3 py-2 text-xs font-semibold ${error?'bg-rose-100 text-rose-900':'bg-emerald-100 text-emerald-900'}`}>{error||message}</p>}
+      {contrastWarning&&<p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">Some supplied foreground/background pairs are below WCAG AA contrast. Preset values remain unchanged; adjust the selected text or background if needed.</p>}
+      <p className="text-[11px] text-slate-500">Preset definitions stay unchanged. Customize edits a copy and preview changes until you discard or save.</p>
+      </>}
     </div>
   </details>;
 };
-

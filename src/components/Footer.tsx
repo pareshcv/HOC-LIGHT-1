@@ -96,7 +96,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentView, onOpenAdmin }) =
   };
 
   return (
-    <footer 
+    <footer data-theme-surface-level="1" 
       className="bg-slate-950 text-slate-300 border-t border-slate-800/80 pt-4 sm:pt-10 pb-0 overflow-visible relative" 
       id="main-footer"
     >

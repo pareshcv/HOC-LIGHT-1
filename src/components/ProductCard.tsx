@@ -100,7 +100,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onOpenProduct
     <>
       <div
         onClick={() => onOpenProduct(product.slug)}
-        className="featured-product-card group bg-white rounded-2xl border border-slate-200 hover:border-amber-400/80 shadow-2xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden cursor-pointer relative"
+        data-theme-surface-level="2" className="featured-product-card group bg-white rounded-2xl border border-slate-200 hover:border-amber-400/80 shadow-2xs hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden cursor-pointer relative"
         id={`product-card-${product.id}`}
       >
         <div>

@@ -131,11 +131,11 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1600px] space-y-5 px-4 py-5 sm:px-6 sm:py-7">
+      <main data-theme-surface-level="1" className="mx-auto max-w-[1600px] space-y-5 px-4 py-5 sm:px-6 sm:py-7">
         {error && <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">{error}</div>}
         {notice && <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm font-semibold text-sky-800">{notice}</div>}
 
-        <section className="grid grid-cols-2 gap-3 xl:grid-cols-5">
+        <section data-theme-surface-level="1" className="grid grid-cols-2 gap-3 xl:grid-cols-5">
           {[
             { label: 'Sales Representatives', value: summary?.salesRepresentatives ?? '—', icon: Users, color: 'text-violet-700', bg: 'bg-violet-50' },
             { label: 'Company Customers', value: summary?.totalCustomers ?? '—', icon: Building2, color: 'text-blue-700', bg: 'bg-blue-50' },
@@ -148,7 +148,7 @@ export const SalesHeadDashboardPage: React.FC<{ setCurrentView: (view: string) =
           </div>)}
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section data-theme-surface-level="1" className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div className="flex flex-wrap gap-2">
               {tabs.map(tab => <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition ${activeTab === tab.id ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>

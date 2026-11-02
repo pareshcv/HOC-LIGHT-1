@@ -162,7 +162,7 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
     setCurrentView('home');
   };
 
-  return <main id="mounting-pcb-party-dashboard" className="min-h-screen bg-slate-100 px-1.5 py-5 text-slate-900 sm:px-6">
+  return <main data-theme-surface-level="1" id="mounting-pcb-party-dashboard" className="min-h-screen bg-slate-100 px-1.5 py-5 text-slate-900 sm:px-6">
     <div className="mx-auto max-w-5xl space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-slate-950 px-5 py-4 text-white shadow">
         <div className="flex min-w-0 items-center gap-3"><div className="flex h-12 w-20 shrink-0 items-center justify-center rounded-lg bg-white p-1"><DynamicBrandLogo type="hoc" className="h-full w-full" variant="compact" showSubtitle={false} /></div><div className="min-w-0"><p className="text-xs font-bold uppercase tracking-wider text-emerald-300">HOC Light · PCB job-work</p><h1 className="text-xl font-black">{data?.party.name || memberUser?.name || 'Party dashboard'}</h1><p className="text-sm text-slate-300">Login ID: {data?.party.memberId || memberUser?.memberId || memberUser?.mobile || '—'}</p></div></div>
@@ -170,15 +170,15 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
       </header>
 
       {showNotifications && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-3 sm:p-5" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowNotifications(false); }}>
-        <section role="dialog" aria-modal="true" aria-labelledby="party-notifications-title" className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <section data-theme-surface-level="1" role="dialog" aria-modal="true" aria-labelledby="party-notifications-title" className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
           <div className="flex items-start justify-between gap-3 border-b p-4 sm:p-5"><div><h2 id="party-notifications-title" className="text-lg font-black">HOC notifications</h2><p className="text-sm text-slate-500">Notifications from the last 30 days.</p></div><button type="button" onClick={() => setShowNotifications(false)} aria-label="Close notifications" className="rounded-lg border p-2 text-slate-700 hover:bg-slate-50"><X className="h-4 w-4" /></button></div>
           <div className="overflow-y-auto p-4 sm:p-5">
-            {!recentNotifications.length ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No notifications in the last 30 days.</p> : <div className="space-y-3">{recentNotifications.map(notification => <article key={notification.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="font-bold text-slate-900">{notification.title}</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{notification.message}</p><p className="mt-2 text-xs text-slate-500">{new Date(notification.createdAt).toLocaleString('en-IN')}</p></article>)}</div>}
+            {!recentNotifications.length ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No notifications in the last 30 days.</p> : <div className="space-y-3">{recentNotifications.map(notification => <article data-theme-surface-level="2" key={notification.id} className="rounded-xl border border-slate-200 bg-slate-50 p-3"><p className="font-bold text-slate-900">{notification.title}</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{notification.message}</p><p className="mt-2 text-xs text-slate-500">{new Date(notification.createdAt).toLocaleString('en-IN')}</p></article>)}</div>}
           </div>
         </section>
       </div>}
 
-      {data && <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      {data && <section data-theme-surface-level="1" className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         {data.party.photoUrl ? <AuthenticatedMediaImage url={data.party.photoUrl} alt={data.party.name} onClick={displayUrl => setOpenedPartyPhoto(displayUrl)} className="h-16 w-16 cursor-pointer rounded-xl border object-cover" /> : <div className="grid h-16 w-16 place-items-center rounded-xl bg-indigo-50 text-2xl font-black text-indigo-800">{data.party.name.slice(0, 1).toUpperCase()}</div>}
         <div className="min-w-0 flex-1"><h2 className="font-black">{data.party.name}</h2><p className="text-sm text-slate-600">Contact person: {data.party.personName || '—'} · Mobile: {data.party.phone || '—'}</p><p className="mt-1 text-sm text-slate-600">Address: {data.party.address || '—'}</p></div>
         <button type="button" onClick={() => openReturnForm()} className="w-full rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white sm:w-auto">Create return voucher</button>
@@ -188,12 +188,12 @@ export const MountingPcbPartyDashboardPage: React.FC<{ setCurrentView: (view: st
       {loading && <div className="rounded-xl bg-white p-8 text-center text-slate-600 shadow-sm">Loading your PCB ledger…</div>}
       {!loading && data && <>
         <MountingPcbLedgerExplorer transactions={data.transactions} items={data.items} smdItems={data.smdItems} parties={[data.party]} showSummaryCards showRecentHistory={false} showStatisticsTriggers={false} />
-        <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
+        <section data-theme-surface-level="1" className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-lg font-black">SMD balance by model</h2>
           {!data.smdItems.length ? <p className="mt-2 text-sm text-slate-500">No SMD models have been issued.</p> : <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2">SMD model</th><th className="py-2 text-right">Issued</th><th className="py-2 text-right">Used in accepted Finish PCB</th><th className="py-2 text-right">Returned</th><th className="py-2 text-right">Balance</th></tr></thead><tbody>{smdBalances.filter(row => row.issued || row.returned || row.consumed).map(row => <tr key={row.smdItemId} className="border-b last:border-0"><td className="py-2 font-semibold">{data.smdItems.find(item => item.id === row.smdItemId)?.name || row.smdItemId}</td><td className="py-2 text-right">{row.issued}</td><td className="py-2 text-right">{row.consumed}</td><td className="py-2 text-right">{row.returned}</td><td className="py-2 text-right font-black">{row.pending}</td></tr>)}</tbody></table></div>}
         </section>
 
-        <section className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
+        <section data-theme-surface-level="1" className="rounded-2xl bg-white p-4 shadow-sm sm:p-5">
           <h2 className="text-lg font-black">Bare PCB balance by model</h2>
           <p className="mb-3 text-sm text-slate-500">Bare PCB issue, Finish PCB usage, direct Bare PCB return, and remaining balance are shown separately.</p>
           {!balances.some(row => row.issued || row.finishedReturned || row.bareReturned) ? <p className="rounded-lg bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">No Bare PCB movement is recorded yet.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500"><th className="py-2 pr-3">Bare PCB model</th><th className="py-2 text-right">Issued</th><th className="py-2 text-right">Used in accepted Finish PCB</th><th className="py-2 text-right">Bare PCB returned</th><th className="py-2 text-right">Balance</th></tr></thead><tbody>{balances.filter(row => row.issued || row.finishedReturned || row.bareReturned).map(row => <tr key={row.bareItemId} className="border-b last:border-0"><td className="py-3 pr-3 font-semibold">{itemNames.get(row.bareItemId) || row.bareItemId}</td><td className="py-3 text-right">{row.issued.toLocaleString('en-IN')}</td><td className="py-3 text-right">{row.finishedReturned.toLocaleString('en-IN')}</td><td className="py-3 text-right">{row.bareReturned.toLocaleString('en-IN')}</td><td className="py-3 text-right font-black text-amber-800">{row.pending.toLocaleString('en-IN')} pcs</td></tr>)}</tbody></table></div>}

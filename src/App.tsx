@@ -589,23 +589,24 @@ function CatalogueAppContent() {
     }
 
     return (
+      <div data-theme-scope="admin" data-theme-surface-level="1">
       <AdminLayout
         activeTab={adminActiveTab}
         setActiveTab={handleAdminTabChange}
         onExitAdmin={() => navigateTo('home')}
       >
         {adminActiveTab === 'dashboard' && (
-          <AdminDashboardPage
+          <div data-theme-scope="admin" data-theme-surface-level="1"><AdminDashboardPage
             setActiveTab={handleAdminTabChange}
             hideTopHeader
-          />
+          /></div>
         )}
         {adminActiveTab === 'members' && <AdminMemberManagementTab />}
         {adminActiveTab === 'order_requests' && <AdminOrderRequestsTab />}
-        {adminActiveTab === 'accounting_hub' && <AccountingDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
-        {adminActiveTab === 'factory_production_pipeline' && <FactoryManagerDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
-        {adminActiveTab === 'production_manager_pipeline' && <ProductionManagerDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
-        {adminActiveTab === 'store_keeper_pipeline' && <StoreKeeperDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} />}
+        {adminActiveTab === 'accounting_hub' && <div data-theme-scope="accounting" data-theme-surface-level="1"><AccountingDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} /></div>}
+        {adminActiveTab === 'factory_production_pipeline' && <div data-theme-scope="factory" data-theme-surface-level="1"><FactoryManagerDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} /></div>}
+        {adminActiveTab === 'production_manager_pipeline' && <div data-theme-scope="production" data-theme-surface-level="1"><ProductionManagerDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} /></div>}
+        {adminActiveTab === 'store_keeper_pipeline' && <div data-theme-scope="store-keeper" data-theme-surface-level="1"><StoreKeeperDashboardPage setCurrentView={navigateTo} embeddedInAdmin={true} /></div>}
         {adminActiveTab === 'crm' && <CrmManagementTab />}
         {adminActiveTab === 'order_search' && <UniversalOrderSearchPage setCurrentView={navigateTo} onBack={() => handleAdminTabChange('dashboard')} staffRole="MAIN_ADMIN" />}
         {adminActiveTab === 'history_cleaner' && <AdminHistoryCleanerTab />}
@@ -621,6 +622,7 @@ function CatalogueAppContent() {
         {adminActiveTab === 'lighting_simulator' && <AdminLightingSimulatorTab />}
         {adminActiveTab === 'profile_settings' && <StaffProfileSettingsSection roleName="System Administrator" />}
       </AdminLayout>
+      </div>
     );
   }
 
@@ -667,7 +669,7 @@ function CatalogueAppContent() {
         />
       );
     }
-    return <CustomerDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="customer" data-theme-surface-level="1"><CustomerDashboardPage setCurrentView={navigateTo} /></div>;
   }
 
   // Sales Head Team Dashboard (role-gated; Sales Rep route remains unchanged)
@@ -675,13 +677,13 @@ function CatalogueAppContent() {
     if (!isMemberAuthenticated || memberRole !== 'SALES_HEAD') {
       return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={() => navigateTo('sales-head-dashboard')} />;
     }
-    return <SalesRepDashboardPage setCurrentView={navigateTo} isSalesHead />;
+    return <div data-theme-scope="sales-head" data-theme-surface-level="1"><SalesRepDashboardPage setCurrentView={navigateTo} isSalesHead /></div>;
   }
 
   // 4. Sales Representative CRM Dashboard View
   if (currentView === 'rep-dashboard') {
     if (memberRole === 'SALES_HEAD' && isMemberAuthenticated) {
-      return <SalesRepDashboardPage setCurrentView={navigateTo} isSalesHead />;
+      return <div data-theme-scope="sales-head" data-theme-surface-level="1"><SalesRepDashboardPage setCurrentView={navigateTo} isSalesHead /></div>;
     }
     if (!isRepAuthenticated || !currentRep) {
       return (
@@ -692,7 +694,7 @@ function CatalogueAppContent() {
         />
       );
     }
-    return <SalesRepDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="sales-rep" data-theme-surface-level="1"><SalesRepDashboardPage setCurrentView={navigateTo} /></div>;
   }
 
   // 5. Accounting & PI Dashboard View (Strictly Gated)
@@ -707,7 +709,7 @@ function CatalogueAppContent() {
         />
       );
     }
-    return <AccountingDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="accounting" data-theme-surface-level="1"><AccountingDashboardPage setCurrentView={navigateTo} /></div>;
   }
 
   // PCB job-work party dashboard (isolated from all staff and accounting dashboards).
@@ -715,7 +717,7 @@ function CatalogueAppContent() {
     if (!isMemberAuthenticated || memberRole !== 'PCB_JOB_WORK_PARTY') {
       return <AuthPortal initialTab="member_login" onClose={() => navigateTo('home')} onAuthSuccess={() => navigateTo('mounting-pcb-party-dashboard')} />;
     }
-    return <MountingPcbPartyDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="pcb-party" data-theme-surface-level="1"><MountingPcbPartyDashboardPage setCurrentView={navigateTo} /></div>;
   }
 
   // 6. Factory Manager Operational Dashboard View (Strictly Gated)
@@ -730,7 +732,7 @@ function CatalogueAppContent() {
         />
       );
     }
-    return <FactoryManagerDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="factory" data-theme-surface-level="1"><FactoryManagerDashboardPage setCurrentView={navigateTo} /></div>;
   }
 
   // 7. Store Keeper Operational Dashboard View (Strictly Gated)
@@ -745,7 +747,7 @@ function CatalogueAppContent() {
         />
       );
     }
-    return <StoreKeeperDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="store-keeper" data-theme-surface-level="1"><StoreKeeperDashboardPage setCurrentView={navigateTo} /></div>;
   }
 
   // 8. Production Manager Operational Dashboard View (Strictly Gated)
@@ -760,7 +762,7 @@ function CatalogueAppContent() {
         />
       );
     }
-    return <ProductionManagerDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="production" data-theme-surface-level="1"><ProductionManagerDashboardPage setCurrentView={navigateTo} /></div>;
   }
 
   // 9. Legacy / General Factory Operations Dashboard View - permanently routed to modern dedicated dashboards
@@ -776,11 +778,11 @@ function CatalogueAppContent() {
       );
     }
     if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
-      return <StoreKeeperDashboardPage setCurrentView={navigateTo} />;
+      return <div data-theme-scope="store-keeper" data-theme-surface-level="1"><StoreKeeperDashboardPage setCurrentView={navigateTo} /></div>;
     } else if (memberRole === 'PRODUCTION_TEAM') {
-      return <ProductionManagerDashboardPage setCurrentView={navigateTo} />;
+      return <div data-theme-scope="production" data-theme-surface-level="1"><ProductionManagerDashboardPage setCurrentView={navigateTo} /></div>;
     }
-    return <FactoryManagerDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="factory" data-theme-surface-level="1"><FactoryManagerDashboardPage setCurrentView={navigateTo} /></div>;
   }
 
   // 10. Dedicated Full-Screen Order Detail & Audited Timeline Page
@@ -913,21 +915,21 @@ function CatalogueAppContent() {
   // Operational Staff Access Restriction:
   // Factory Head, Production Manager, Store Keeper, and Accounting Department have no access to live public website.
   if (memberRole === 'FACTORY_MANAGER') {
-    return <FactoryManagerDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="factory" data-theme-surface-level="1"><FactoryManagerDashboardPage setCurrentView={navigateTo} /></div>;
   }
   if (memberRole === 'STORE_KEEPER_WAREHOUSE') {
-    return <StoreKeeperDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="store-keeper" data-theme-surface-level="1"><StoreKeeperDashboardPage setCurrentView={navigateTo} /></div>;
   }
   if (memberRole === 'PRODUCTION_TEAM') {
-    return <ProductionManagerDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="production" data-theme-surface-level="1"><ProductionManagerDashboardPage setCurrentView={navigateTo} /></div>;
   }
   if (memberRole === 'ACCOUNTING') {
-    return <AccountingDashboardPage setCurrentView={navigateTo} />;
+    return <div data-theme-scope="accounting" data-theme-surface-level="1"><AccountingDashboardPage setCurrentView={navigateTo} /></div>;
   }
 
   // 6. Public Website & Catalogue Layout (Public Browsing Enabled)
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 selection:bg-amber-500 selection:text-slate-950 pb-16 md:pb-0">
+    <div data-theme-scope="public" className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-900 selection:bg-amber-500 selection:text-slate-950 pb-16 md:pb-0">
       {/* Header with Account & Rep Status */}
       <Header
         currentView={currentView}
