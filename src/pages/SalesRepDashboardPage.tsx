@@ -403,7 +403,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     setActiveTab('orders');
     setOrderSearchQuery('');
     setOrderStatusFilter('ALL');
-    setSelectedMonth('ALL');
+
     setDueDaysFilter('ALL');
     setPendingNotificationOrder(target);
   });
@@ -418,6 +418,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [customerTotalCount, setCustomerTotalCount] = useState(0);
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
   const [inquiryStageCounts, setInquiryStageCounts] = useState<Record<string, number>>({});
+  const [allTimeInquiryStageCounts, setAllTimeInquiryStageCounts] = useState<Record<string, number>>({});
+  const [monthlyOrderSummaries, setMonthlyOrderSummaries] = useState<Array<{ month: string; count: number; billedAmount: number; completedCount: number }>>([]);
   const [customerCursor, setCustomerCursor] = useState<string | null>(null);
   const [hasMoreCustomers, setHasMoreCustomers] = useState(false);
   const [loadingMoreCustomers, setLoadingMoreCustomers] = useState(false);
@@ -454,17 +456,31 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       .then(response => response.ok ? response.json() : null)
       .then(payload => { if (active && payload?.statusCounts) setInquiryStageCounts(payload.statusCounts); })
       .catch(() => { if (active) setInquiryStageCounts({}); });
+    const allTimeParams = new URLSearchParams({ salesRepId: salesRepUser.id, limit: '1' });
+    if (searchQuery.trim()) allTimeParams.set('q', searchQuery.trim());
+    fetch(`/api/crm/enquiries?${allTimeParams.toString()}`)
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => { if (active && payload?.statusCounts) setAllTimeInquiryStageCounts(payload.statusCounts); })
+      .catch(() => { if (active) setAllTimeInquiryStageCounts({}); });
     return () => { active = false; };
   }, [salesRepUser?.id, selectedMonth, searchQuery]);
+  useEffect(() => {
+    if (!salesRepUser?.id) return;
+    let active = true;
+    const params = new URLSearchParams({ window: 'monthly-summary', salesRepId: salesRepUser.id });
+    fetch(`/api/orders?${params.toString()}`, { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => { if (active && Array.isArray(payload?.months)) setMonthlyOrderSummaries(payload.months); })
+      .catch(() => { if (active) setMonthlyOrderSummaries([]); });
+    return () => { active = false; };
+  }, [salesRepUser?.id]);
   const fullInquiryCount = Object.values(inquiryStageCounts).reduce((total, count) => total + count, 0);
-  const getFullInquiryStageCount = (stage: string) => stage === 'all' ? fullInquiryCount : (inquiryStageCounts[stage] ?? 0);
+  const allTimeInquiryCount = Object.values(allTimeInquiryStageCounts).reduce((total, count) => total + count, 0);
+  const getFullInquiryStageCount = (stage: string) => stage === 'all' ? allTimeInquiryCount : (allTimeInquiryStageCounts[stage] ?? 0);
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>('ALL');
 
   const handleDueDaysChange = (val: string) => {
     setDueDaysFilter(val);
-    if (val !== 'ALL') {
-      setSelectedMonth('ALL');
-    }
   };
   const [inquiryStatusFilter, setInquiryStatusFilter] = useState<EnquiryStatus | 'all'>('pending');
   const {
@@ -928,7 +944,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const orderId = (event as CustomEvent<{ orderId?: string }>).detail?.orderId;
       if (!orderId || !orders.some(order => order.id === orderId || order.masterOrderId === orderId)) return;
       setActiveTab('orders');
-      setSelectedMonth('ALL');
+
       setOrderStatusFilter('cancelled');
       window.setTimeout(() => {
         const order = orders.find(item => item.id === orderId || item.masterOrderId === orderId);
@@ -1566,25 +1582,10 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
   // Achievements in the chosen month - Strictly counted ONLY when final billing is completed by Accounts
   const inquiryAchieved = monthInquiries.length;
-  const orderAchieved = monthOrders.length;
+  const monthlyOrderSummary = monthlyOrderSummaries.find(summary => summary.month === selectedMonth);
+  const orderAchieved = monthlyOrderSummary?.count ?? monthOrders.length;
   
-  const amountAchieved = monthOrders.reduce((sum, ord) => {
-    // Strictly count ONLY final billing invoice amounts submitted by the Accounts Department
-    let finalBilledTotal = 0;
-    if (ord.invoiceAmount && typeof ord.invoiceAmount === 'number' && ord.invoiceAmount > 0) {
-      finalBilledTotal = ord.invoiceAmount;
-    } else if ((ord as any).finalInvoiceAmount && typeof (ord as any).finalInvoiceAmount === 'number' && (ord as any).finalInvoiceAmount > 0) {
-      finalBilledTotal = (ord as any).finalInvoiceAmount;
-    } else if ((ord as any).billedAmount && typeof (ord as any).billedAmount === 'number' && (ord as any).billedAmount > 0) {
-      finalBilledTotal = (ord as any).billedAmount;
-    } else if (Array.isArray(ord.deliveryParts) && ord.deliveryParts.length > 0) {
-      const partsTotal = ord.deliveryParts.reduce((pSum: number, part: any) => pSum + (Number(part.invoiceAmount) || 0), 0);
-      if (partsTotal > 0) finalBilledTotal = partsTotal;
-    }
-    
-    // Unbilled orders contribute strictly 0 to revenue (no estimated pricing)
-    return sum + finalBilledTotal;
-  }, 0);
+  const amountAchieved = monthlyOrderSummary?.billedAmount ?? 0;
 
   // Percentage Progresses
   const inquiryProgress = Math.min(100, Math.round((inquiryAchieved / inquiryTarget) * 100)) || 0;
@@ -1602,7 +1603,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const pendingInquiries = inquiryStageCounts.pending ?? monthInquiries.filter(i => i.status === 'pending' || !i.status).length;
   const conversionRate = totalInquiries > 0 ? Math.round((convertedInquiries / totalInquiries) * 100) : 0;
   const monthlyTarget = salesRepUser.monthlyTarget ?? 30;
-  const targetAchieved = convertedInquiries + monthOrders.filter(o => o.orderStatus === 'completed' || o.orderStatus === 'confirmed').length;
+  const targetAchieved = (inquiryStageCounts.converted ?? 0) + (monthlyOrderSummary?.completedCount ?? 0);
   const targetProgress = Math.min(100, Math.round((targetAchieved / monthlyTarget) * 100));
 
   // Filtered Lists
@@ -3226,7 +3227,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
 
               {filteredOrders.length === 0 ? (
                 <div className="text-center py-12 text-slate-400 text-sm bg-slate-50 rounded-xl border border-dashed border-slate-200">
-                  No orders found for the selected stage / month ({monthOptions.find(o => o.value === selectedMonth)?.label}).
+                  No orders found for the selected stage.
                 </div>
               ) : (
                 <div className="divide-y divide-slate-100">
