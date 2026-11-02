@@ -388,7 +388,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '100' });
+      const params = new URLSearchParams({ window: 'older', limit: '50' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
