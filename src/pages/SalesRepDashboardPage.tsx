@@ -2277,9 +2277,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               {/* 2. DESKTOP VIEW: 9-Stage Button Grid Untouched */}
               <div className="hidden md:grid md:grid-cols-9 gap-1 p-1 bg-slate-200/70 rounded-xl border border-slate-300/80">
                 {PIPELINE_STAGES.map((st) => {
-                  const count = st.id === 'all' 
-                    ? monthInquiries.length 
-                    : monthInquiries.filter(i => (st.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === st.id)).length;
+                  const count = getFullInquiryStageCount(st.id);
                   const isActive = inquiryStatusFilter === st.id;
 
                   return (
