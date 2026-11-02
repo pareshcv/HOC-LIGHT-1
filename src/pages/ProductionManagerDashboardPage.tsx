@@ -390,7 +390,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   };
 
   // Work queues are ordered across all months; only pagination limits loaded records.
-  const monthFilteredOrders = sortOrdersUniversally(
+  const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
       orders.slice(),
       dueDaysFilter
@@ -399,7 +399,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   );
 
   // CORE RULE: Production Manager receives ONLY Production Line orders from Factory Manager
-  const productionOrders = monthFilteredOrders.filter(o => 
+  const productionOrders = allOrdersForQueues.filter(o => 
     o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION'
   );
 
