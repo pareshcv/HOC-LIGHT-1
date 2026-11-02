@@ -6737,14 +6737,22 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     const orderWindowMode = String(req.query.window || '').toLowerCase();
     if (orderWindowMode === 'monthly-summary') {
-      const monthlyCounts = new Map<string, number>();
+      const monthlyCounts = new Map<string, { month: string; count: number; billedAmount: number; completedCount: number }>();
       for (const order of filtered as any[]) {
         const month = getYearMonth(order);
-        if (month) monthlyCounts.set(month, (monthlyCounts.get(month) || 0) + 1);
+        if (!month) continue;
+        const summary = monthlyCounts.get(month) || { month, count: 0, billedAmount: 0, completedCount: 0 };
+        summary.count += 1;
+        const billedAmount = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount) || 0;
+        const partsAmount = Array.isArray(order.deliveryParts)
+          ? order.deliveryParts.reduce((sum: number, part: any) => sum + (Number(part.invoiceAmount) || 0), 0)
+          : 0;
+        summary.billedAmount += billedAmount || partsAmount;
+        const status = String(order.orderStatus || '').toLowerCase();
+        if (status === 'completed' || status === 'confirmed') summary.completedCount += 1;
+        monthlyCounts.set(month, summary);
       }
-      const months = [...monthlyCounts.entries()]
-        .sort(([left], [right]) => right.localeCompare(left))
-        .map(([month, count]) => ({ month, count }));
+      const months = [...monthlyCounts.values()].sort((left, right) => right.month.localeCompare(left.month));
       return res.json({ months });
     }
     if (orderWindowMode === 'monthly-report') {
