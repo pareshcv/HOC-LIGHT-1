@@ -1637,6 +1637,18 @@ export function updatePasswordForUserAndLinkedAccounts(db: any, newPasswordOrHas
   });
 }
 
+function getLoginPortalUrl(req: Request): string {
+  const configuredBase = String(process.env.PUBLIC_APP_URL || process.env.APP_BASE_URL || '').trim();
+  const requestBase = req.get('origin') || req.get('referer') || `${req.protocol}://${req.get('host') || ''}`;
+  try {
+    const url = new URL(configuredBase || requestBase);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return '/#auth';
+    return `${url.origin}/#auth`;
+  } catch {
+    return '/#auth';
+  }
+}
+
 export function globalAccessLockDurationMs(hours: number): number | null {
   if (!Number.isFinite(hours) || hours < 0.1 || hours > 100) return null;
   return Math.round(hours * 60 * 60 * 1000);
@@ -13010,7 +13022,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       saveDatabase(db);
       const cleanMobile = normalizeMobileDigits(party.phone);
       const targetMobile = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
-      const waText = `*Lacto Enterprise • HOC Lighting*\n*Job-work Party Access Reset*\n\n🏢 *Party:* ${party.name}\n🆔 *Login ID:* ${party.memberId}\n🔑 *New Password:* ${trimmedPass}\n\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
+      const waText = `*Lacto Enterprise • HOC Lighting*\n*Job-work Party Access Reset*\n\n🏢 *Party:* ${party.name}\n🆔 *Login ID:* ${party.memberId}\n🔑 *New Password:* ${trimmedPass}\n\n🔗 *Login Portal:* ${getLoginPortalUrl(req)}`;
       return res.json({ success: true, message: `Password for ${party.name} updated successfully.`, member: mountingPcbPartyAdminMember(party), waShareUrl: `https://wa.me/${targetMobile}?text=${encodeURIComponent(waText)}` });
     }
 
@@ -13042,7 +13054,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     // Format one-time WhatsApp message link for credentials dispatch
     const cleanMobile = (member.mobile || '').replace(/[^0-9]/g, '');
     const targetMobile = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
-    const waText = `*Lacto Enterprise • HOC Lighting*\n*Staff Member Access Reset*\n\n👤 *Name:* ${member.name}\n🆔 *Member ID:* ${member.memberId}\n🔑 *New Password:* ${trimmedPass}\n🏢 *Role:* ${member.role}\n\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
+    const waText = `*Lacto Enterprise • HOC Lighting*\n*Staff Member Access Reset*\n\n👤 *Name:* ${member.name}\n🆔 *Member ID:* ${member.memberId}\n🔑 *New Password:* ${trimmedPass}\n🏢 *Role:* ${member.role}\n\n🔗 *Login Portal:* ${getLoginPortalUrl(req)}`;
     const waShareUrl = `https://wa.me/${targetMobile}?text=${encodeURIComponent(waText)}`;
 
     return res.json({
