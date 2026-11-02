@@ -1,4 +1,4 @@
-import { useOrderWindowAutoLoad } from '../../hooks/useOrderWindowAutoLoad';
+import { InlineLoadMoreButton } from '../common/InlineLoadMoreButton';
 import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import { useHorizontalScrollRetention } from '../../hooks/useHorizontalScrollRetention';
 import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
@@ -725,11 +725,14 @@ export const CrmManagementTab: React.FC = () => {
   }, [selectedRepPerformance?.id]);
   const [pipelineStageFilter, setPipelineStageFilter] = useState<string>('all');
 
+  const crmLatestViewRef = React.useRef({ factoryOrderTab, orderSearchQuery, customerSearch, inquirySearch, subTab });
+  crmLatestViewRef.current = { factoryOrderTab, orderSearchQuery, customerSearch, inquirySearch, subTab };
+
   useEffect(() => {
     void loadAllCrmData();
     return onAppDataRefresh(() => {
       void loadAllCrmData(false);
-      if (subTab === 'sessions') void fetchActiveSessions();
+      if (crmLatestViewRef.current.subTab === 'sessions') void fetchActiveSessions();
     });
   }, []);
 
@@ -746,6 +749,7 @@ export const CrmManagementTab: React.FC = () => {
 
   const loadAllCrmData = async (showSyncIndicator = false) => {
     if (showSyncIndicator) setLoading(true);
+    const currentView = crmLatestViewRef.current;
     try {
       const safeJson = async (res: Response) => {
         if (!res.ok) return null;
@@ -764,9 +768,9 @@ export const CrmManagementTab: React.FC = () => {
       const [statsRes, repsRes, custRes, inqRes, ordRes, auditRes, membersRes] = await Promise.all([
         fetch('/api/crm/stats').catch(() => null),
         fetch('/api/sales-reps?all=true').catch(() => null),
-        fetch(`/api/customers?limit=50${customerSearch.trim() ? `&q=${encodeURIComponent(customerSearch.trim())}` : ''}`).catch(() => null),
-        fetch(`/api/crm/enquiries?limit=50${inquirySearch.trim() ? `&q=${encodeURIComponent(inquirySearch.trim())}` : ''}`).catch(() => null),
-        fetch(`/api/orders?window=initial&factoryBucket=${factoryOrderTab}&q=${encodeURIComponent(orderSearchQuery.trim())}`).catch(() => null),
+        fetch(`/api/customers?limit=50${currentView.customerSearch.trim() ? `&q=${encodeURIComponent(currentView.customerSearch.trim())}` : ''}`).catch(() => null),
+        fetch(`/api/crm/enquiries?limit=50${currentView.inquirySearch.trim() ? `&q=${encodeURIComponent(currentView.inquirySearch.trim())}` : ''}`).catch(() => null),
+        fetch(`/api/orders?window=initial&factoryBucket=${currentView.factoryOrderTab}&q=${encodeURIComponent(currentView.orderSearchQuery.trim())}`).catch(() => null),
         fetch('/api/crm/audit-logs?limit=50').catch(() => null),
         fetch('/api/members').catch(() => null)
       ]);
@@ -801,7 +805,7 @@ export const CrmManagementTab: React.FC = () => {
       }
       if (ordRes) {
         const payload = await safeJson(ordRes);
-        if (payload) {
+        if (payload && currentView.factoryOrderTab === crmLatestViewRef.current.factoryOrderTab && currentView.orderSearchQuery === crmLatestViewRef.current.orderSearchQuery) {
           const data = Array.isArray(payload) ? payload : payload.orders || [];
           setOrders(data);
           setHasOlderOrders(Boolean(payload.hasMore));
@@ -841,8 +845,6 @@ export const CrmManagementTab: React.FC = () => {
     } catch { return null; } finally { setLoadingMoreCustomers(false); }
   };
 
-  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomerRecords, 'Load more customer accounts');
-
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadAllCrmData(false); }, customerSearch.trim() ? 300 : 0);
     return () => window.clearTimeout(timer);
@@ -866,8 +868,6 @@ export const CrmManagementTab: React.FC = () => {
       return more;
     } catch { return null; } finally { setLoadingMoreInquiries(false); }
   };
-
-  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries, 'Load more inquiries');
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadAllCrmData(false); }, inquirySearch.trim() ? 300 : 0);
@@ -918,8 +918,6 @@ export const CrmManagementTab: React.FC = () => {
     const timer = window.setTimeout(() => { void loadCrmOrders(factoryOrderTab, false); }, orderSearchQuery.trim() ? 300 : 0);
     return () => window.clearTimeout(timer);
   }, [orderSearchQuery]);
-
-    useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
 
   const handleOpenAddRep = () => {
     setEditingRep(null);
@@ -2615,6 +2613,8 @@ export const CrmManagementTab: React.FC = () => {
           </div>
         </div>
       )}
+
+      {subTab === 'orders' && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
 
       {/* 5. AUDIT LOGS MODULE */}
       {subTab === 'audit' && (
