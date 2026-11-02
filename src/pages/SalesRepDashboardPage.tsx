@@ -1082,7 +1082,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const page: Customer[] = Array.isArray(data) ? data : data.records || [];
       setCustomers(current => [...current, ...page.filter(item => !current.some(existing => existing.id === item.id))]);
       setCustomerCursor(data.nextCursor || null);
-      const more = Boolean(data.hasMore); setHasMoreCustomers(more); setCustomerTotalCount(Number(payload.totalMatches ?? customerTotalCount)); return more;
+      const more = Boolean(data.hasMore); setHasMoreCustomers(more); setCustomerTotalCount(Number(data.totalMatches ?? customerTotalCount)); return more;
     } catch { return null; } finally { setLoadingMoreCustomers(false); }
   };
 
