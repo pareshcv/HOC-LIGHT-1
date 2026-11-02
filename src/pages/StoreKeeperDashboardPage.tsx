@@ -43,6 +43,7 @@ import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { PhotoUploadModal } from '../components/dashboard/PhotoUploadModal';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
