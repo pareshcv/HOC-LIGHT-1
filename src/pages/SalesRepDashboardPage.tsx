@@ -3088,7 +3088,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                 </div>
               </div>
 
-              <MonthlyOrderReport />
+              <MonthlyOrderReport salesRepId={salesRepUser?.id} />
 
               {/* Universal Mobile & Desktop Filter Bar */}
               <UniversalOrderFilterBar
