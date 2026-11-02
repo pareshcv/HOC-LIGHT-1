@@ -150,7 +150,7 @@ export const UniversalOrderSearchPage: React.FC<UniversalOrderSearchPageProps> =
   };
 
   
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
 
   // Load Sales Rep list for filter
   const fetchSalesReps = async () => {

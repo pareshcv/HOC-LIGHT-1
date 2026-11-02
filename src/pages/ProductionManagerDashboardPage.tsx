@@ -95,6 +95,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
+  const [dashboardStageCounts, setDashboardStageCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
@@ -288,17 +289,27 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetch('/api/orders?window=initial', {
-        headers: getAuthHeaders(),
-        credentials: 'same-origin'
-      });
+      const [res, runningRes] = await Promise.all([
+        fetch('/api/orders?window=initial', {
+          headers: getAuthHeaders(),
+          credentials: 'same-origin'
+        }),
+        fetch('/api/orders?window=initial&factoryBucket=running', {
+          headers: getAuthHeaders(),
+          credentials: 'same-origin'
+        }).catch(() => null)
+      ]);
       if (res.ok) {
         const payload = await res.json();
         const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
+        const runningPayload = runningRes?.ok ? await runningRes.json().catch(() => ({})) : {};
+        const fullRunningOrders: OrderRecord[] = Array.isArray(runningPayload) ? runningPayload : runningPayload.orders || [];
+        const mergedList = [...list, ...fullRunningOrders.filter(order => !list.some(existing => existing.id === order.id))];
         setHasOlderOrders(Boolean(payload.hasMore));
         setOlderOrdersCursor(payload.nextCursor || null);
         setTotalOrderCount(Number(payload.totalMatches ?? list.length));
         if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+        if (payload.dashboardStageCounts) setDashboardStageCounts(payload.dashboardStageCounts);
         const incomingCount = list.filter(o => o.factoryDivision === 'PRODUCTION_LINE' && o.factoryStage === 'order_confirmed').length;
         if (hasInitializedRef.current && prevIncomingCountRef.current !== null && incomingCount > prevIncomingCountRef.current) {
           playIncomingChime();
@@ -308,10 +319,10 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         prevIncomingCountRef.current = incomingCount;
         hasInitializedRef.current = true;
         setOrders(prev => {
-          if (JSON.stringify(prev) === JSON.stringify(list)) {
+          if (JSON.stringify(prev) === JSON.stringify(mergedList)) {
             return prev;
           }
-          return list;
+          return mergedList;
         });
       }
     } catch (e) {
@@ -327,7 +338,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '100' });
+      const params = new URLSearchParams({ window: 'older', limit: '50' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
@@ -354,7 +365,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     }
   };
 
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
 
   useEffect(() => {
     fetchOrders(false);
@@ -432,39 +443,39 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
 
   // Pipeline Distribution Cards (Exact Sales Rep CRM aesthetic)
   const distributionCards: DistributionCardItem[] = [
-    { id: 'stock_check', label: '1. New / Stock Check', count: stockCheckQueue.length, colorClass: 'text-amber-600' },
-    { id: 'mat_req', label: '2. Awaiting Material', count: materialReqQueue.length, colorClass: 'text-orange-600' },
-    { id: 'mat_issued', label: '3. Material Received', count: materialIssuedQueue.length, colorClass: 'text-cyan-600' },
-    { id: 'in_prod', label: '4. In Production', count: inProductionQueue.length, colorClass: 'text-blue-600' },
-    { id: 'qc', label: '5. QC Inspection', count: qcQueue.length, colorClass: 'text-indigo-600' },
-    { id: 'packing', label: '6. Packaging', count: packingQueue.length, colorClass: 'text-pink-600' },
-    { id: 'dispatch', label: '7. Dispatch Ready', count: dispatchQueue.length, colorClass: 'text-rose-600' },
-    { id: 'completed', label: '8. Completed ✓', count: completedQueue.length, colorClass: 'text-emerald-600' },
-    { id: 'total_prod', label: '9. Production Total', count: productionOrders.length, colorClass: 'text-slate-800' }
+    { id: 'stock_check', label: '1. New / Stock Check', count: dashboardStageCounts.production_stock_check ?? stockCheckQueue.length, colorClass: 'text-amber-600' },
+    { id: 'mat_req', label: '2. Awaiting Material', count: dashboardStageCounts.production_material_requested ?? materialReqQueue.length, colorClass: 'text-orange-600' },
+    { id: 'mat_issued', label: '3. Material Received', count: dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length, colorClass: 'text-cyan-600' },
+    { id: 'in_prod', label: '4. In Production', count: dashboardStageCounts.production_in_production ?? inProductionQueue.length, colorClass: 'text-blue-600' },
+    { id: 'qc', label: '5. QC Inspection', count: dashboardStageCounts.production_qc_inspection ?? qcQueue.length, colorClass: 'text-indigo-600' },
+    { id: 'packing', label: '6. Packaging', count: dashboardStageCounts.production_packing ?? packingQueue.length, colorClass: 'text-pink-600' },
+    { id: 'dispatch', label: '7. Dispatch Ready', count: dashboardStageCounts.production_dispatch ?? dispatchQueue.length, colorClass: 'text-rose-600' },
+    { id: 'completed', label: '8. Completed ✓', count: dashboardStageCounts.production_completed ?? completedQueue.length, colorClass: 'text-emerald-600' },
+    { id: 'total_prod', label: '9. Production Total', count: totalOrderCount, colorClass: 'text-slate-800' }
   ];
 
   // Pipeline Stage Tabs (First is 1. New / Stock Check, All Orders is LAST)
   const stageTabs: PipelineStageTabItem[] = [
-    { id: 'stock_check', label: '1. New / Stock Check', count: stockCheckQueue.length },
-    { id: 'material_requested', label: '2. Material Requested', count: materialReqQueue.length },
-    { id: 'material_issued', label: '3. Material Issued', count: materialIssuedQueue.length },
-    { id: 'in_production', label: '4. In Production', count: inProductionQueue.length },
-    { id: 'qc_inspection', label: '5. QC Check', count: qcQueue.length },
-    { id: 'packing', label: '6. Packing', count: packingQueue.length },
-    { id: 'dispatch', label: '7. Delivery / Dispatch', count: dispatchQueue.length },
-    { id: 'completed', label: '8. Completed / Cancelled', count: completedQueue.length },
-    { id: 'all', label: 'All Orders', count: productionOrders.length }
+    { id: 'stock_check', label: '1. New / Stock Check', count: dashboardStageCounts.production_stock_check ?? stockCheckQueue.length },
+    { id: 'material_requested', label: '2. Material Requested', count: dashboardStageCounts.production_material_requested ?? materialReqQueue.length },
+    { id: 'material_issued', label: '3. Material Issued', count: dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length },
+    { id: 'in_production', label: '4. In Production', count: dashboardStageCounts.production_in_production ?? inProductionQueue.length },
+    { id: 'qc_inspection', label: '5. QC Check', count: dashboardStageCounts.production_qc_inspection ?? qcQueue.length },
+    { id: 'packing', label: '6. Packing', count: dashboardStageCounts.production_packing ?? packingQueue.length },
+    { id: 'dispatch', label: '7. Delivery / Dispatch', count: dashboardStageCounts.production_dispatch ?? dispatchQueue.length },
+    { id: 'completed', label: '8. Completed / Cancelled', count: dashboardStageCounts.production_completed ?? completedQueue.length },
+    { id: 'all', label: 'All Orders', count: dashboardStageCounts.production_total ?? productionOrders.length }
   ];
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
-    { id: 'new_orders', label: '1. New / Stock Check', icon: Clock, badge: stockCheckQueue.length || undefined },
-    { id: 'production_line', label: '2. Active Production Line', icon: Factory, badge: inProductionQueue.length },
-    { id: 'ready_stock', label: '3. Material Requests & Issues', icon: Boxes, badge: (materialReqQueue.length + materialIssuedQueue.length) || undefined },
-    { id: 'qc_queue', label: '4. QC Inspection', icon: ShieldCheck, badge: qcQueue.length || undefined },
-    { id: 'packing_dispatch', label: '5. Packing & Dispatch', icon: Truck, badge: (packingQueue.length + dispatchQueue.length) || undefined },
-    { id: 'completed', label: '6. Completed / Cancelled', icon: CheckCircle2, badge: completedQueue.length },
-    { id: 'all_orders', label: '7. All Production Orders', icon: Layers, badge: productionOrders.length }
+    { id: 'new_orders', label: '1. New / Stock Check', icon: Clock, badge: (dashboardStageCounts.production_stock_check ?? stockCheckQueue.length) || undefined },
+    { id: 'production_line', label: '2. Active Production Line', icon: Factory, badge: dashboardStageCounts.production_in_production ?? inProductionQueue.length },
+    { id: 'ready_stock', label: '3. Material Requests & Issues', icon: Boxes, badge: ((dashboardStageCounts.production_material_requested ?? materialReqQueue.length) + (dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length)) || undefined },
+    { id: 'qc_queue', label: '4. QC Inspection', icon: ShieldCheck, badge: (dashboardStageCounts.production_qc_inspection ?? qcQueue.length) || undefined },
+    { id: 'packing_dispatch', label: '5. Packing & Dispatch', icon: Truck, badge: ((dashboardStageCounts.production_packing ?? packingQueue.length) + (dashboardStageCounts.production_dispatch ?? dispatchQueue.length)) || undefined },
+    { id: 'completed', label: '6. Completed / Cancelled', icon: CheckCircle2, badge: dashboardStageCounts.production_completed ?? completedQueue.length },
+    { id: 'all_orders', label: '7. All Production Orders', icon: Layers, badge: dashboardStageCounts.production_total ?? productionOrders.length }
   ];
 
   // Filtered orders list

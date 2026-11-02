@@ -4654,12 +4654,17 @@ identifier, password } = req.body;
       });
     }
     if (req.query.limit !== undefined || req.query.cursor !== undefined) {
+      const statusCounts = (filtered as any[]).reduce((counts: Record<string, number>, entry: any) => {
+        const status = String(entry.status || 'pending').trim().toLowerCase() || 'pending';
+        counts[status] = (counts[status] || 0) + 1;
+        return counts;
+      }, {});
       const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
       const rawCursor = Number(req.query.cursor || 0);
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
       const page = filtered.slice(offset, offset + pageSize);
       const hasMore = offset + pageSize < filtered.length;
-      return res.json({ records: page, totalMatches: filtered.length, hasMore, nextCursor: hasMore ? String(offset + pageSize) : null });
+      return res.json({ records: page, totalMatches: filtered.length, statusCounts, hasMore, nextCursor: hasMore ? String(offset + pageSize) : null });
     }
     return res.json(filtered);
   });
@@ -5404,10 +5409,15 @@ identifier, password } = req.body;
     const query = String(req.query.q || '').trim().toLowerCase();
     const filtered = query ? pis.filter((record: any) => [record.customerName, record.customerShopName, record.customerMobile, record.customerEmail, record.id, record.items?.map((item: any) => item.description).join(' ')].some(value => String(value || '').toLowerCase().includes(query))) : pis;
     if (!req.query.limit) return res.json(filtered);
+    const pendingTotal = filtered.filter((entry: any) =>
+      entry.status !== 'converted' && !entry.wonOrderId &&
+      (entry.inquiryPiStatus === 'PENDING' || !entry.inquiryPiStatus || entry.inquiryPiStatus === 'NONE' || entry.inquiryPiStatus === 'REJECTED')
+    ).length;
+    const doneTotal = filtered.filter((entry: any) => getInquiryPiHistory(entry).length > 0).length;
     const limit = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
     const offset = Math.max(0, Number(req.query.cursor) || 0);
     const records = filtered.slice().sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))).slice(offset, offset + limit);
-    return res.json({ records, totalMatches: filtered.length, hasMore: offset + records.length < filtered.length, nextCursor: offset + records.length < filtered.length ? String(offset + records.length) : null });
+    return res.json({ records, totalMatches: filtered.length, pendingTotal, doneTotal, hasMore: offset + records.length < filtered.length, nextCursor: offset + records.length < filtered.length ? String(offset + records.length) : null });
   });
 
   // Attach Estimate PI File / Mark Estimate PI Done (Supporting both POST & PUT, /inquiries and /enquiries)
@@ -6791,23 +6801,133 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const statusCounts: Record<string, number> = {};
       const factoryOrderCounts = { total: filtered.length, running: 0, completed: 0, cancelled: 0, rejected: 0 };
       for (const order of filtered) {
-        const status = String(order?.orderStatus || order?.factoryStage || 'PENDING').toUpperCase();
+        const rawStatus = String(order?.orderStatus || (order as any)?.status || order?.factoryStage || 'PENDING');
+        const status = rawStatus.toUpperCase();
         statusCounts[status] = (statusCounts[status] || 0) + 1;
-        const stage = String(order?.factoryStage || '').toUpperCase();
-        if (status === 'CANCELLED' || stage === 'CANCELLED' || String(order?.cancellationStatus || '').toUpperCase() === 'APPROVED') factoryOrderCounts.cancelled++;
-        else if (status === 'REJECTED' || stage === 'REJECTED' || String(order?.factoryAcceptanceStatus || '').toUpperCase() === 'REJECTED') factoryOrderCounts.rejected++;
-        else if (status === 'COMPLETED' || stage === 'COMPLETED') factoryOrderCounts.completed++;
+        const lowerStatus = rawStatus.toLowerCase();
+        const fullyRejected = lowerStatus === 'rejected' || (order as any)?.rejectionStatus === 'APPROVED' ||
+          (Array.isArray(order?.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
+        if (isOrderCancelled(order) || fullyRejected) {
+          if (isOrderCancelled(order)) factoryOrderCounts.cancelled++;
+          else factoryOrderCounts.rejected++;
+        } else if (order?.factoryStage === 'completed' || lowerStatus === 'completed') factoryOrderCounts.completed++;
         else factoryOrderCounts.running++;
       }
-      filtered.sort((a: any, b: any) =>
+      const dashboardStageCounts: Record<string, number> = {};
+      const incrementDashboardCount = (key: string, matches: boolean) => {
+        if (matches) dashboardStageCounts[key] = (dashboardStageCounts[key] || 0) + 1;
+      };
+      for (const order of filtered as any[]) {
+        const cancelled = isOrderCancelled(order);
+        const status = String(order?.orderStatus || order?.status || '').toLowerCase();
+        const completed = cancelled || order.factoryStage === 'completed' || status === 'completed';
+        const productionLine = order.factoryDivision === 'PRODUCTION_LINE' || order.orderSource === 'PRODUCTION';
+        const directSkd = order.factoryDivision === 'RAW_MATERIAL' || order.orderSource === 'DIRECT_SKD';
+
+        incrementDashboardCount('factory_total', true);
+        incrementDashboardCount('factory_new', !cancelled && (!order.factoryDivision || order.factoryStage === 'new_order'));
+        incrementDashboardCount('factory_running', Boolean(order.factoryDivision) && !cancelled && order.factoryStage !== 'completed' && status !== 'completed' && status !== 'cancelled');
+        incrementDashboardCount('factory_completed', completed);
+        incrementDashboardCount('factory_production_total', !cancelled && productionLine);
+        incrementDashboardCount('factory_skd_total', !cancelled && directSkd);
+        if (productionLine && !cancelled && order.factoryStage) {
+          const stage = String(order.factoryStage).toLowerCase();
+          incrementDashboardCount(`factory_production_stage:${stage}`, true);
+        }
+        if (directSkd && !cancelled) {
+          const stage = String(order.factoryStage || '').toLowerCase();
+          if (stage) incrementDashboardCount(`factory_skd_stage:${stage}`, true);
+          incrementDashboardCount('factory_skd_store_issue', order.materialStatus === 'PENDING' || order.factoryStage === 'material_skd');
+        }
+
+        if (productionLine) {
+          const newQueue = !cancelled && (order.factoryStage === 'order_confirmed' || !order.factoryStage || order.factoryStage === 'new_order');
+          const stockCheck = newQueue && !order.readyStockQty && !order.materialRequestedQty;
+          incrementDashboardCount('production_total', true);
+          incrementDashboardCount('production_new', newQueue);
+          incrementDashboardCount('production_stock_check', stockCheck);
+          incrementDashboardCount('production_material_requested', !cancelled && order.factoryStage === 'material_requested');
+          incrementDashboardCount('production_material_issued', !cancelled && (order.factoryStage === 'material_issued' || order.productionStatus === 'MATERIAL_ISSUED'));
+          incrementDashboardCount('production_in_production', !cancelled && (order.factoryStage === 'in_production' || order.productionStatus === 'STARTED'));
+          incrementDashboardCount('production_qc_inspection', !cancelled && order.factoryStage === 'qc_inspection');
+          incrementDashboardCount('production_packing', !cancelled && order.factoryStage === 'packing');
+          incrementDashboardCount('production_dispatch', !cancelled && order.factoryStage === 'dispatch');
+          incrementDashboardCount('production_completed', cancelled || order.factoryStage === 'completed' || status === 'completed');
+        }
+
+        const bypassedToQc = order.factoryDivision === 'PRODUCTION_LINE' && order.toManufactureQty === 0 && (Number(order.readyStockQty) || 0) > 0;
+        const storeRelevant = !bypassedToQc && (
+          order.factoryDivision === 'RAW_MATERIAL' ||
+          order.orderSource === 'DIRECT_SKD' ||
+          order.factoryStage === 'material_requested' ||
+          order.factoryStage === 'material_issued' ||
+          order.materialStatus === 'REQUESTED' ||
+          order.materialStatus === 'PARTIAL_ISSUED' ||
+          order.materialStatus === 'FULL_ISSUED' ||
+          Boolean(order.materialAcceptedByFactory) ||
+          Boolean(order.storeCompleted)
+        );
+        if (storeRelevant) {
+          const storeDirectSkd = order.orderSource === 'DIRECT_SKD' || order.factoryDivision === 'RAW_MATERIAL';
+          const storeCompleted = cancelled || (storeDirectSkd
+            ? order.factoryStage === 'completed' || status === 'completed' || status === 'dispatched'
+            : Boolean(order.materialAcceptedByFactory || order.storeCompleted || order.productionStatus === 'STARTED' ||
+              order.productionStatus === 'COMPLETED' || ['in_production', 'qc_inspection', 'qc', 'packing', 'dispatch', 'completed'].includes(order.factoryStage) || status === 'completed'));
+          const storeNew = !bypassedToQc && !storeCompleted && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' &&
+            (order.materialStatus === 'PENDING' || order.materialStatus === 'REQUESTED' || !order.materialStatus);
+          const storeIssued = !storeCompleted && order.factoryStage !== 'packing' && order.factoryStage !== 'dispatch' &&
+            (order.materialStatus === 'FULL_ISSUED' || order.materialStatus === 'PARTIAL_ISSUED' || order.factoryStage === 'material_issued');
+          incrementDashboardCount('store_total', true);
+          incrementDashboardCount('store_new', storeNew);
+          incrementDashboardCount('store_issued', storeIssued);
+          incrementDashboardCount('store_packing', !cancelled && storeDirectSkd && order.factoryStage === 'packing');
+          incrementDashboardCount('store_dispatch', !cancelled && storeDirectSkd && order.factoryStage === 'dispatch');
+          incrementDashboardCount('store_completed', storeCompleted);
+        }
+      }
+
+      const factoryBucket = String(req.query.factoryBucket || '').toLowerCase();
+      let windowOrders = filtered;
+      if (factoryBucket === 'running') {
+        windowOrders = filtered.filter((order: any) => {
+          const status = String(order?.orderStatus || order?.status || '').toLowerCase();
+          const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
+            (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
+          return !isOrderCancelled(order) && !rejected && order.factoryStage !== 'completed' && status !== 'completed';
+        });
+      } else if (factoryBucket === 'completed') {
+        windowOrders = filtered.filter((order: any) => order.factoryStage === 'completed' || String(order.orderStatus || order.status || '').toLowerCase() === 'completed');
+      } else if (factoryBucket === 'cancelled_rejected') {
+        windowOrders = filtered.filter((order: any) => {
+          const status = String(order?.orderStatus || order?.status || '').toLowerCase();
+          const rejected = status === 'rejected' || order.rejectionStatus === 'APPROVED' ||
+            (Array.isArray(order.items) && order.items.length > 0 && order.items.every((item: any) => item.isRejected || item.status === 'rejected' || item.rejected));
+          return isOrderCancelled(order) || rejected;
+        });
+      }
+      const orderQuery = String(req.query.q || '').trim().toLowerCase();
+      if (orderQuery) {
+        const digits = orderQuery.replace(/\D/g, '');
+        windowOrders = windowOrders.filter((order: any) => {
+          const haystack = [
+            order.id, order.masterOrderId, order.inquiryId, order.customerShopName, order.shopName,
+            order.customerName, order.customerMobile, order.salesRepName, order.salesRepId,
+            ...(order.items || []).flatMap((item: any) => [item.modelNumber, item.description, item.productName])
+          ].join(' ').toLowerCase();
+          const phone = String(order.customerMobile || '').replace(/\D/g, '');
+          return haystack.includes(orderQuery) || Boolean(digits && phone.includes(digits));
+        });
+      }
+      windowOrders.sort((a: any, b: any) =>
         (new Date(b.createdAt || b.updatedAt || 0).getTime() - new Date(a.createdAt || a.updatedAt || 0).getTime()) ||
         String(b.id).localeCompare(String(a.id))
       );
       const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
       const rawCursor = Number(req.query.cursor || 0);
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
-      const page = filtered.slice(offset, offset + pageSize);
-      const hasMore = offset + pageSize < filtered.length;
+      const loadAllRunning = factoryBucket === 'running';
+      const page = loadAllRunning ? windowOrders : windowOrders.slice(offset, offset + pageSize);
+      const hasMore = !loadAllRunning && offset + pageSize < windowOrders.length;
       const nextCursor = hasMore ? String(offset + pageSize) : null;
       const visibleOrders = authRole === 'CUSTOMER'
         ? page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order))
@@ -6816,7 +6936,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
           : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
               includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
             })));
-      return res.json({ orders: visibleOrders, totalMatches: filtered.length, statusCounts, factoryOrderCounts, hasMore, nextCursor });
+      return res.json({ orders: visibleOrders, totalMatches: windowOrders.length, statusCounts, factoryOrderCounts, dashboardStageCounts, hasMore, nextCursor });
     }
 
     if (authRole === 'CUSTOMER') {

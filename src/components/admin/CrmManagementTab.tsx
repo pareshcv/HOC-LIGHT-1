@@ -712,6 +712,17 @@ export const CrmManagementTab: React.FC = () => {
   const [reassignModalCustomer, setReassignModalCustomer] = useState<Customer | null>(null);
   const [targetRepId, setTargetRepId] = useState('');
   const [selectedRepPerformance, setSelectedRepPerformance] = useState<SalesRepresentative | null>(null);
+  const [selectedRepInquiryCounts, setSelectedRepInquiryCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!selectedRepPerformance) { setSelectedRepInquiryCounts({}); return; }
+    let active = true;
+    const params = new URLSearchParams({ salesRepId: selectedRepPerformance.id, limit: '1' });
+    fetch(`/api/crm/enquiries?${params.toString()}`)
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => { if (active && payload?.statusCounts) setSelectedRepInquiryCounts(payload.statusCounts); })
+      .catch(() => { if (active) setSelectedRepInquiryCounts({}); });
+    return () => { active = false; };
+  }, [selectedRepPerformance?.id]);
   const [pipelineStageFilter, setPipelineStageFilter] = useState<string>('all');
 
   useEffect(() => {
@@ -755,7 +766,7 @@ export const CrmManagementTab: React.FC = () => {
         fetch('/api/sales-reps?all=true').catch(() => null),
         fetch(`/api/customers?limit=50${customerSearch.trim() ? `&q=${encodeURIComponent(customerSearch.trim())}` : ''}`).catch(() => null),
         fetch(`/api/crm/enquiries?limit=50${inquirySearch.trim() ? `&q=${encodeURIComponent(inquirySearch.trim())}` : ''}`).catch(() => null),
-        fetch('/api/orders?window=initial').catch(() => null),
+        fetch(`/api/orders?window=initial&factoryBucket=${factoryOrderTab}&q=${encodeURIComponent(orderSearchQuery.trim())}`).catch(() => null),
         fetch('/api/crm/audit-logs?limit=50').catch(() => null),
         fetch('/api/members').catch(() => null)
       ]);
@@ -795,7 +806,7 @@ export const CrmManagementTab: React.FC = () => {
           setOrders(data);
           setHasOlderOrders(Boolean(payload.hasMore));
           setOlderOrdersCursor(payload.nextCursor || null);
-          setTotalOrderCount(Number(payload.totalMatches) || data.length);
+          setTotalOrderCount(Number(payload.factoryOrderCounts?.total ?? payload.totalMatches ?? data.length));
           if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
         }
       }
@@ -830,7 +841,7 @@ export const CrmManagementTab: React.FC = () => {
     } catch { return null; } finally { setLoadingMoreCustomers(false); }
   };
 
-  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomerRecords);
+  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomerRecords, 'Load more customer accounts');
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadAllCrmData(false); }, customerSearch.trim() ? 300 : 0);
@@ -856,39 +867,59 @@ export const CrmManagementTab: React.FC = () => {
     } catch { return null; } finally { setLoadingMoreInquiries(false); }
   };
 
-  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries);
+  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries, 'Load more inquiries');
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void loadAllCrmData(false); }, inquirySearch.trim() ? 300 : 0);
     return () => window.clearTimeout(timer);
   }, [inquirySearch]);
 
-  const loadOlderOrders = async () => {
-    if (!hasOlderOrders || loadingOlderOrders) return;
+  const loadCrmOrders = async (tab = factoryOrderTab, append = false): Promise<boolean | null> => {
+    if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '50' });
-      if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
+      const params = new URLSearchParams({
+        window: append ? 'older' : 'initial',
+        limit: '50',
+        factoryBucket: tab,
+        q: orderSearchQuery.trim()
+      });
+      if (append && olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`);
-      if (!res.ok) return;
+      if (!res.ok) return res.status >= 500 ? null : false;
       const payload = await res.json();
       const page: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
       setOrders(current => {
+        if (!append) return page;
         const ids = new Set(current.map(order => order.id));
         return [...current, ...page.filter(order => !ids.has(order.id))];
       });
       setHasOlderOrders(Boolean(payload.hasMore));
       setOlderOrdersCursor(payload.nextCursor || null);
-      setTotalOrderCount(Number(payload.totalMatches ?? totalOrderCount));
+      setTotalOrderCount(Number(payload.factoryOrderCounts?.total ?? payload.totalMatches ?? 0));
       if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+      return Boolean(payload.hasMore);
     } catch (error) {
-      console.warn('Unable to load older CRM order history:', error);
+      console.warn('Unable to load CRM order history:', error);
+      return null;
     } finally {
       setLoadingOlderOrders(false);
     }
   };
+  const loadOlderOrders = () => loadCrmOrders(factoryOrderTab, true);
 
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
+  const orderSearchEffectReady = React.useRef(false);
+  useEffect(() => {
+    if (!orderSearchEffectReady.current) {
+      orderSearchEffectReady.current = true;
+      return;
+    }
+    if (subTab !== 'orders') return;
+    const timer = window.setTimeout(() => { void loadCrmOrders(factoryOrderTab, false); }, orderSearchQuery.trim() ? 300 : 0);
+    return () => window.clearTimeout(timer);
+  }, [orderSearchQuery]);
+
+    useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
 
   const handleOpenAddRep = () => {
     setEditingRep(null);
@@ -1213,7 +1244,7 @@ export const CrmManagementTab: React.FC = () => {
             <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
               subTab === 'customers' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
-              {customers.length}
+              {customerTotalRecords}
             </span>
           </div>
           <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
@@ -1236,7 +1267,7 @@ export const CrmManagementTab: React.FC = () => {
             <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
               subTab === 'inquiries' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
-              {inquiries.length}
+              {inquiryTotal}
             </span>
           </div>
           <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
@@ -1259,7 +1290,7 @@ export const CrmManagementTab: React.FC = () => {
             <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
               subTab === 'orders' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
-              {orders.length}
+              {totalOrderCount}
             </span>
           </div>
           <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
@@ -1282,7 +1313,7 @@ export const CrmManagementTab: React.FC = () => {
             <span className={`px-1.5 py-0.5 rounded-full text-[10px] sm:text-[11px] font-black ${
               subTab === 'audit' ? 'bg-slate-950 text-amber-400' : 'bg-slate-100 text-slate-700'
             }`}>
-              {auditLogs.length}
+              {auditTotal}
             </span>
           </div>
           <span className="text-[10px] sm:text-xs md:text-sm font-extrabold mt-1.5 leading-tight whitespace-normal break-words hyphens-auto">
@@ -1950,7 +1981,7 @@ export const CrmManagementTab: React.FC = () => {
           >
             <button
               type="button"
-              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('running'); setOrderStatusFilter('ALL'); })}
+              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('running'); setOrderStatusFilter('ALL'); void loadCrmOrders('running', false); })}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                 factoryOrderTab === 'running'
                   ? 'bg-slate-900 text-amber-400 font-black shadow-sm'
@@ -1967,7 +1998,7 @@ export const CrmManagementTab: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('completed'); setOrderStatusFilter('ALL'); })}
+              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('completed'); setOrderStatusFilter('ALL'); void loadCrmOrders('completed', false); })}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                 factoryOrderTab === 'completed'
                   ? 'bg-slate-900 text-emerald-400 font-black shadow-sm'
@@ -1984,7 +2015,7 @@ export const CrmManagementTab: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('cancelled_rejected'); setOrderStatusFilter('ALL'); })}
+              onClick={() => preserveFactoryOrderTabScroll(() => { setFactoryOrderTab('cancelled_rejected'); setOrderStatusFilter('ALL'); void loadCrmOrders('cancelled_rejected', false); })}
               className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                 factoryOrderTab === 'cancelled_rejected'
                   ? 'bg-slate-900 text-rose-400 font-black shadow-sm'
@@ -2248,7 +2279,7 @@ export const CrmManagementTab: React.FC = () => {
             <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1.5 border-t border-slate-100 flex-wrap gap-2">
               <div className="flex items-center gap-2 flex-wrap font-semibold">
                 <span className="font-bold text-slate-900">
-                  Showing {filteredOrders.length} loaded of {totalOrderCount || orders.length} Total Orders
+                  Showing {filteredOrders.length} loaded of {factoryOrderTab === 'running' ? factoryOrderCounts.running : factoryOrderTab === 'completed' ? factoryOrderCounts.completed : factoryOrderCounts.cancelled + factoryOrderCounts.rejected} {factoryOrderTab === 'running' ? 'Running' : factoryOrderTab === 'completed' ? 'Completed' : 'Cancelled'} Orders
                 </span>
                 {orderRepFilter !== 'ALL' && (
                   <span className="bg-amber-100 text-amber-900 px-2 py-0.5 rounded font-bold text-[10px]">
@@ -3202,9 +3233,13 @@ export const CrmManagementTab: React.FC = () => {
         const convertedInqs = repInqs.filter(i => i.status === 'converted');
         const rejectedInqs = repInqs.filter(i => i.status === 'rejected');
 
-        const totalFollowups = f1Inqs.length + f2Inqs.length + f3Inqs.length;
-        const conversionRate = repInqs.length > 0 ? Math.round((convertedInqs.length / repInqs.length) * 100) : 0;
-        const inquiryProgress = Math.min(100, Math.round((repInqs.length / inquiryTgt) * 100));
+        const repInquiryTotal = Object.values(selectedRepInquiryCounts).reduce((total, count) => total + count, 0) || repInqs.length;
+        const stageCount = (status: string, fallback: number) => selectedRepInquiryCounts[status] ?? fallback;
+        const totalFollowups = stageCount('followup_1', f1Inqs.length) + stageCount('followup_2', f2Inqs.length) + stageCount('followup_3', f3Inqs.length);
+        const convertedCount = stageCount('converted', convertedInqs.length);
+        const rejectedCount = stageCount('rejected', rejectedInqs.length);
+        const conversionRate = repInquiryTotal > 0 ? Math.round((convertedCount / repInquiryTotal) * 100) : 0;
+        const inquiryProgress = Math.min(100, Math.round((repInquiryTotal / inquiryTgt) * 100));
         const orderProgress = Math.min(100, Math.round((repOrds.length / orderTgt) * 100));
         const revenueProgress = Math.min(100, Math.round((repBilledRevenue / amountTgt) * 100));
 
@@ -3216,15 +3251,15 @@ export const CrmManagementTab: React.FC = () => {
         });
 
         const STAGES = [
-          { id: 'all', label: 'All Inquiries', count: repInqs.length, color: 'text-slate-800', bg: 'bg-slate-100', activeBg: 'bg-slate-900 text-white' },
-          { id: 'pending', label: '1. New', count: newInqs.length, color: 'text-amber-800', bg: 'bg-amber-50 border-amber-200', activeBg: 'bg-amber-500 text-slate-950 font-black' },
-          { id: 'contacted', label: '2. Contacted', count: contactedInqs.length, color: 'text-blue-800', bg: 'bg-blue-50 border-blue-200', activeBg: 'bg-blue-600 text-white font-black' },
-          { id: 'pricing_shared', label: '3. Pricing', count: pricingInqs.length, color: 'text-indigo-800', bg: 'bg-indigo-50 border-indigo-200', activeBg: 'bg-indigo-600 text-white font-black' },
-          { id: 'followup_1', label: '4. Follow 1', count: f1Inqs.length, color: 'text-purple-800', bg: 'bg-purple-50 border-purple-200', activeBg: 'bg-purple-600 text-white font-black' },
-          { id: 'followup_2', label: '5. Follow 2', count: f2Inqs.length, color: 'text-pink-800', bg: 'bg-pink-50 border-pink-200', activeBg: 'bg-pink-600 text-white font-black' },
-          { id: 'followup_3', label: '6. Follow 3', count: f3Inqs.length, color: 'text-rose-800', bg: 'bg-rose-50 border-rose-200', activeBg: 'bg-rose-600 text-white font-black' },
-          { id: 'converted', label: '7. Won ✓', count: convertedInqs.length, color: 'text-emerald-800', bg: 'bg-emerald-50 border-emerald-200', activeBg: 'bg-emerald-600 text-white font-black' },
-          { id: 'rejected', label: '8. Lost ✗', count: rejectedInqs.length, color: 'text-red-800', bg: 'bg-red-50 border-red-200', activeBg: 'bg-red-600 text-white font-black' },
+          { id: 'all', label: 'All Inquiries', count: repInquiryTotal, color: 'text-slate-800', bg: 'bg-slate-100', activeBg: 'bg-slate-900 text-white' },
+          { id: 'pending', label: '1. New', count: stageCount('pending', newInqs.length), color: 'text-amber-800', bg: 'bg-amber-50 border-amber-200', activeBg: 'bg-amber-500 text-slate-950 font-black' },
+          { id: 'contacted', label: '2. Contacted', count: stageCount('contacted', contactedInqs.length), color: 'text-blue-800', bg: 'bg-blue-50 border-blue-200', activeBg: 'bg-blue-600 text-white font-black' },
+          { id: 'pricing_shared', label: '3. Pricing', count: stageCount('pricing_shared', pricingInqs.length), color: 'text-indigo-800', bg: 'bg-indigo-50 border-indigo-200', activeBg: 'bg-indigo-600 text-white font-black' },
+          { id: 'followup_1', label: '4. Follow 1', count: stageCount('followup_1', f1Inqs.length), color: 'text-purple-800', bg: 'bg-purple-50 border-purple-200', activeBg: 'bg-purple-600 text-white font-black' },
+          { id: 'followup_2', label: '5. Follow 2', count: stageCount('followup_2', f2Inqs.length), color: 'text-pink-800', bg: 'bg-pink-50 border-pink-200', activeBg: 'bg-pink-600 text-white font-black' },
+          { id: 'followup_3', label: '6. Follow 3', count: stageCount('followup_3', f3Inqs.length), color: 'text-rose-800', bg: 'bg-rose-50 border-rose-200', activeBg: 'bg-rose-600 text-white font-black' },
+          { id: 'converted', label: '7. Won ✓', count: convertedCount, color: 'text-emerald-800', bg: 'bg-emerald-50 border-emerald-200', activeBg: 'bg-emerald-600 text-white font-black' },
+          { id: 'rejected', label: '8. Lost ✗', count: rejectedCount, color: 'text-red-800', bg: 'bg-red-50 border-red-200', activeBg: 'bg-red-600 text-white font-black' },
         ];
 
         const displayedInquiries = pipelineStageFilter === 'all'
@@ -3303,27 +3338,27 @@ export const CrmManagementTab: React.FC = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Total Inquiries</span>
-                    <span className="text-2xl font-black text-slate-900 mt-0.5 block">{repInqs.length}</span>
-                    <span className="text-[10px] text-amber-700 font-bold mt-0.5 block">{newInqs.length} New / Uncontacted</span>
+                    <span className="text-2xl font-black text-slate-900 mt-0.5 block">{repInquiryTotal}</span>
+                    <span className="text-[10px] text-amber-700 font-bold mt-0.5 block">{stageCount('pending', newInqs.length)} New / Uncontacted</span>
                   </div>
 
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Active Pipeline</span>
                     <span className="text-2xl font-black text-indigo-700 mt-0.5 block">
-                      {contactedInqs.length + pricingInqs.length + totalFollowups}
+                      {stageCount('contacted', contactedInqs.length) + stageCount('pricing_shared', pricingInqs.length) + totalFollowups}
                     </span>
                     <span className="text-[10px] text-indigo-600 font-bold mt-0.5 block">Stages 2 through 6</span>
                   </div>
 
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Won Deals</span>
-                    <span className="text-2xl font-black text-emerald-600 mt-0.5 block">{convertedInqs.length}</span>
+                    <span className="text-2xl font-black text-emerald-600 mt-0.5 block">{convertedCount}</span>
                     <span className="text-[10px] text-emerald-700 font-bold mt-0.5 block">{conversionRate}% Win Rate</span>
                   </div>
 
                   <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200 text-center">
                     <span className="text-[11px] font-bold text-slate-500 uppercase block tracking-tight">Lost / Rejected</span>
-                    <span className="text-2xl font-black text-red-600 mt-0.5 block">{rejectedInqs.length}</span>
+                    <span className="text-2xl font-black text-red-600 mt-0.5 block">{rejectedCount}</span>
                     <span className="text-[10px] text-red-700 font-bold mt-0.5 block">Closed Lost</span>
                   </div>
                 </div>
@@ -3347,7 +3382,7 @@ export const CrmManagementTab: React.FC = () => {
                     <div className="bg-slate-800/80 p-2.5 rounded-xl border border-slate-700">
                       <div className="flex justify-between items-center mb-1">
                         <span className="text-slate-300">Inquiry Target:</span>
-                        <span className="font-bold text-amber-400 font-mono">{repInqs.length} / {inquiryTgt}</span>
+                        <span className="font-bold text-amber-400 font-mono">{repInquiryTotal} / {inquiryTgt}</span>
                       </div>
                       <div className="w-full bg-slate-700 h-1.5 rounded-full overflow-hidden">
                         <div className="bg-amber-400 h-1.5 rounded-full" style={{ width: `${inquiryProgress}%` }} />

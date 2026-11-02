@@ -414,7 +414,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const [orderSearchQuery, setOrderSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [customers, setCustomers] = useDashboardSnapshotState<Customer[]>('sales-dashboard:customers', []);
+  const [customerTotalCount, setCustomerTotalCount] = useState(0);
   const [inquiries, setInquiries] = useDashboardSnapshotState<EnquiryRecord[]>('sales-dashboard:inquiries', []);
+  const [inquiryStageCounts, setInquiryStageCounts] = useState<Record<string, number>>({});
   const [customerCursor, setCustomerCursor] = useState<string | null>(null);
   const [hasMoreCustomers, setHasMoreCustomers] = useState(false);
   const [loadingMoreCustomers, setLoadingMoreCustomers] = useState(false);
@@ -442,6 +444,19 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  useEffect(() => {
+    if (!salesRepUser?.id) return;
+    const params = new URLSearchParams({ salesRepId: salesRepUser.id, limit: '1', month: selectedMonth });
+    if (searchQuery.trim()) params.set('q', searchQuery.trim());
+    let active = true;
+    fetch(`/api/crm/enquiries?${params.toString()}`)
+      .then(response => response.ok ? response.json() : null)
+      .then(payload => { if (active && payload?.statusCounts) setInquiryStageCounts(payload.statusCounts); })
+      .catch(() => { if (active) setInquiryStageCounts({}); });
+    return () => { active = false; };
+  }, [salesRepUser?.id, selectedMonth, searchQuery]);
+  const fullInquiryCount = Object.values(inquiryStageCounts).reduce((total, count) => total + count, 0);
+  const getFullInquiryStageCount = (stage: string) => stage === 'all' ? fullInquiryCount : (inquiryStageCounts[stage] ?? 0);
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>('ALL');
 
   const handleDueDaysChange = (val: string) => {
@@ -952,15 +967,16 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
         return null;
       };
 
-      const [custRes, inqRes, ordRes] = await Promise.all([
+      const [custRes, inqRes, ordRes, runningOrdersRes] = await Promise.all([
         fetch(`/api/customers?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
         fetch(`/api/crm/enquiries?salesRepId=${encodeURIComponent(salesRepUser.id)}&limit=50${searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : ''}`).catch(() => null),
-        fetch(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=50`).catch(() => null)
+        fetch(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&limit=50`).catch(() => null),
+        fetch(`/api/orders?salesRepId=${encodeURIComponent(salesRepUser.id)}&window=initial&factoryBucket=running`).catch(() => null)
       ]);
 
       if (custRes) {
         const d = await safeJson(custRes);
-        if (d) { const page = Array.isArray(d) ? d : d.records || []; setCustomers(page); setCustomerCursor(d.nextCursor || null); setHasMoreCustomers(Boolean(d.hasMore)); }
+        if (d) { const page = Array.isArray(d) ? d : d.records || []; setCustomers(page); setCustomerCursor(d.nextCursor || null); setHasMoreCustomers(Boolean(d.hasMore)); setCustomerTotalCount(Number(d.totalMatches ?? page.length)); }
       }
 
       if (inqRes) {
@@ -989,6 +1005,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       if (ordRes) {
         const orderPayload = await safeJson(ordRes);
         const ordData: OrderRecord[] = Array.isArray(orderPayload) ? orderPayload : orderPayload?.orders || [];
+        const runningPayload = await safeJson(runningOrdersRes);
+        const runningData: OrderRecord[] = Array.isArray(runningPayload) ? runningPayload : runningPayload?.orders || [];
+        const mergedOrders = [...ordData, ...runningData.filter(order => !ordData.some(existing => existing.id === order.id))];
         setHasOlderOrders(Boolean(orderPayload?.hasMore));
         setOlderOrdersCursor(orderPayload?.nextCursor || null);
         setTotalOrderCount(Number(orderPayload?.totalMatches ?? ordData.length));
@@ -1007,7 +1026,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             });
           }
           prevOrderCountRef.current = ordData.length;
-          setOrders(ordData);
+          setOrders(mergedOrders);
         }
       }
 
@@ -1048,7 +1067,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
 
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
 
   const loadOlderCustomers = async (): Promise<boolean | null> => {
     if (!salesRepUser?.id || !hasMoreCustomers || !customerCursor) return false;
@@ -1063,7 +1082,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
       const page: Customer[] = Array.isArray(data) ? data : data.records || [];
       setCustomers(current => [...current, ...page.filter(item => !current.some(existing => existing.id === item.id))]);
       setCustomerCursor(data.nextCursor || null);
-      const more = Boolean(data.hasMore); setHasMoreCustomers(more); return more;
+      const more = Boolean(data.hasMore); setHasMoreCustomers(more); setCustomerTotalCount(Number(data.totalMatches ?? customerTotalCount)); return more;
     } catch { return null; } finally { setLoadingMoreCustomers(false); }
   };
 
@@ -1084,8 +1103,8 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     } catch { return null; } finally { setLoadingMoreInquiries(false); }
   };
 
-  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomers);
-  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries);
+  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomers, 'Load more customer accounts');
+  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries, 'Load more inquiries');
   useEffect(() => {
     if (!salesRepUser) return;
     const timer = window.setTimeout(() => { void loadRepData(false); }, searchQuery.trim() ? 300 : 0);
@@ -1128,6 +1147,15 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               } 
             : inq
         ));
+        const previousStage = String(targetInq?.status || 'pending').toLowerCase();
+        const nextStage = String(status || 'pending').toLowerCase();
+        if (previousStage !== nextStage) {
+          setInquiryStageCounts(current => ({
+            ...current,
+            [previousStage]: Math.max(0, (current[previousStage] || 0) - 1),
+            [nextStage]: (current[nextStage] || 0) + 1
+          }));
+        }
       } else {
         const d = await res.json();
         alert(d.error || 'Failed to update status');
@@ -1539,7 +1567,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const amountTarget = salesRepUser.monthlyAmountTarget ?? 500000;
 
   // Achievements in the chosen month - Strictly counted ONLY when final billing is completed by Accounts
-  const inquiryAchieved = monthInquiries.length;
+  const inquiryAchieved = fullInquiryCount || monthInquiries.length;
   const orderAchieved = monthOrders.length;
   
   const amountAchieved = monthOrders.reduce((sum, ord) => {
@@ -1566,14 +1594,14 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
   const amountProgress = Math.min(100, Math.round((amountAchieved / amountTarget) * 100)) || 0;
 
   // Calculate Metrics
-  const totalCustomers = customers.length;
-  const totalInquiries = monthInquiries.length;
-  const convertedInquiries = monthInquiries.filter(i => i.status === 'converted').length;
-  const contactedInquiries = monthInquiries.filter(i => i.status === 'contacted').length;
-  const pricingSharedInquiries = monthInquiries.filter(i => i.status === 'pricing_shared').length;
-  const followupInquiries = monthInquiries.filter(i => ['followup_1', 'followup_2', 'followup_3'].includes(i.status)).length;
-  const rejectedInquiries = monthInquiries.filter(i => i.status === 'rejected').length;
-  const pendingInquiries = monthInquiries.filter(i => i.status === 'pending' || !i.status).length;
+  const totalCustomers = customerTotalCount || customers.length;
+  const totalInquiries = fullInquiryCount || monthInquiries.length;
+  const convertedInquiries = inquiryStageCounts.converted ?? monthInquiries.filter(i => i.status === 'converted').length;
+  const contactedInquiries = inquiryStageCounts.contacted ?? monthInquiries.filter(i => i.status === 'contacted').length;
+  const pricingSharedInquiries = inquiryStageCounts.pricing_shared ?? monthInquiries.filter(i => i.status === 'pricing_shared').length;
+  const followupInquiries = (inquiryStageCounts.followup_1 ?? 0) + (inquiryStageCounts.followup_2 ?? 0) + (inquiryStageCounts.followup_3 ?? 0) || monthInquiries.filter(i => ['followup_1', 'followup_2', 'followup_3'].includes(i.status)).length;
+  const rejectedInquiries = inquiryStageCounts.rejected ?? monthInquiries.filter(i => i.status === 'rejected').length;
+  const pendingInquiries = inquiryStageCounts.pending ?? monthInquiries.filter(i => i.status === 'pending' || !i.status).length;
   const conversionRate = totalInquiries > 0 ? Math.round((convertedInquiries / totalInquiries) * 100) : 0;
   const monthlyTarget = salesRepUser.monthlyTarget ?? 30;
   const targetAchieved = convertedInquiries + monthOrders.filter(o => o.orderStatus === 'completed' || o.orderStatus === 'confirmed').length;
@@ -2207,7 +2235,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
                     Inquiries Pipeline
                   </h3>
                   <span className="text-xs font-bold text-slate-500">
-                    Total: {filteredInquiries.length} {filteredInquiries.length === 1 ? 'Inquiry' : 'Inquiries'}
+                    Total: {getFullInquiryStageCount(inquiryStatusFilter)} {getFullInquiryStageCount(inquiryStatusFilter) === 1 ? 'Inquiry' : 'Inquiries'}
                   </span>
                 </div>
 
@@ -2234,9 +2262,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               >
                 <div className="flex items-center gap-1.5 min-w-max p-1 bg-slate-200/70 rounded-xl border border-slate-300/80">
                   {PIPELINE_STAGES.map((st) => {
-                    const count = st.id === 'all' 
-                      ? monthInquiries.length 
-                      : monthInquiries.filter(i => (st.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === st.id)).length;
+                    const count = getFullInquiryStageCount(st.id);
                     const isActive = inquiryStatusFilter === st.id;
 
                     return (
@@ -2265,9 +2291,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
               {/* 2. DESKTOP VIEW: 9-Stage Button Grid Untouched */}
               <div className="hidden md:grid md:grid-cols-9 gap-1 p-1 bg-slate-200/70 rounded-xl border border-slate-300/80">
                 {PIPELINE_STAGES.map((st) => {
-                  const count = st.id === 'all' 
-                    ? monthInquiries.length 
-                    : monthInquiries.filter(i => (st.id === 'pending' ? (i.status === 'pending' || !i.status) : i.status === st.id)).length;
+                  const count = getFullInquiryStageCount(st.id);
                   const isActive = inquiryStatusFilter === st.id;
 
                   return (

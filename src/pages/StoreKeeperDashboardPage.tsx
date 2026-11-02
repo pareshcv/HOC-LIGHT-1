@@ -107,6 +107,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const [loadingOlderOrders, setLoadingOlderOrders] = useState(false);
   const [totalOrderCount, setTotalOrderCount] = useState(0);
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
+  const [dashboardStageCounts, setDashboardStageCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const [copyToast, setCopyToast] = useState<string>('');
   const [isScannerOpen, setIsScannerOpen] = useState<boolean>(false);
@@ -294,17 +295,27 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       if (!isBackground && orders.length === 0) {
         setLoading(true);
       }
-      const res = await fetch('/api/orders?window=initial', {
-        headers: getAuthHeaders(),
-        credentials: 'same-origin'
-      });
+      const [res, runningRes] = await Promise.all([
+        fetch('/api/orders?window=initial', {
+          headers: getAuthHeaders(),
+          credentials: 'same-origin'
+        }),
+        fetch('/api/orders?window=initial&factoryBucket=running', {
+          headers: getAuthHeaders(),
+          credentials: 'same-origin'
+        }).catch(() => null)
+      ]);
       if (res.ok) {
         const payload = await res.json();
         const list: OrderRecord[] = Array.isArray(payload) ? payload : payload.orders || [];
+        const runningPayload = runningRes?.ok ? await runningRes.json().catch(() => ({})) : {};
+        const fullRunningOrders: OrderRecord[] = Array.isArray(runningPayload) ? runningPayload : runningPayload.orders || [];
+        const mergedList = [...list, ...fullRunningOrders.filter(order => !list.some(existing => existing.id === order.id))];
         setHasOlderOrders(Boolean(payload.hasMore));
         setOlderOrdersCursor(payload.nextCursor || null);
         setTotalOrderCount(Number(payload.totalMatches ?? list.length));
         if (payload.factoryOrderCounts) setFactoryOrderCounts(payload.factoryOrderCounts);
+        if (payload.dashboardStageCounts) setDashboardStageCounts(payload.dashboardStageCounts);
         const incomingCount = list.filter(o => o.factoryDivision === 'RAW_MATERIAL' && (o.factoryStage === 'material_skd' || o.materialStatus === 'PENDING')).length;
         if (hasInitializedRef.current && prevIncomingCountRef.current !== null && incomingCount > prevIncomingCountRef.current) {
           playIncomingChime();
@@ -314,8 +325,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
         prevIncomingCountRef.current = incomingCount;
         hasInitializedRef.current = true;
         setOrders(prev => {
-          if (JSON.stringify(prev) === JSON.stringify(list)) return prev;
-          return list;
+          if (JSON.stringify(prev) === JSON.stringify(mergedList)) return prev;
+          return mergedList;
         });
       }
     } catch (e) {
@@ -331,7 +342,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     if (loadingOlderOrders) return null;
     setLoadingOlderOrders(true);
     try {
-      const params = new URLSearchParams({ window: 'older', limit: '100' });
+      const params = new URLSearchParams({ window: 'older', limit: '50' });
       if (olderOrdersCursor) params.set('cursor', olderOrdersCursor);
       const res = await fetch(`/api/orders?${params.toString()}`, {
         headers: getAuthHeaders(),
@@ -358,7 +369,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     }
   };
 
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders);
+  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
 
   useEffect(() => {
     fetchOrders(false);
@@ -472,32 +483,32 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
   // Pipeline Stages Definition (6 Clean Steps)
   const storeStages: PipelineStageTabItem[] = [
-    { id: 'new', label: '1. New Orders', count: allStoreOrders.filter(isStoreNew).length },
-    { id: 'issued', label: '2. Material Issued', count: allStoreOrders.filter(isStoreIssued).length },
-    { id: 'packing', label: '3. Packing (SKD)', count: allStoreOrders.filter(isStorePacking).length },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', count: allStoreOrders.filter(isStoreDispatch).length },
-    { id: 'completed', label: '5. Completed / Cancelled', count: allStoreOrders.filter(isStoreCompleted).length },
-    { id: 'all', label: '6. All Orders', count: allStoreOrders.length }
+    { id: 'new', label: '1. New Orders', count: dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length },
+    { id: 'issued', label: '2. Material Issued', count: dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length },
+    { id: 'packing', label: '3. Packing (SKD)', count: dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length },
+    { id: 'completed', label: '5. Completed / Cancelled', count: dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length },
+    { id: 'all', label: '6. All Orders', count: dashboardStageCounts.store_total ?? totalOrderCount }
   ];
 
   // Pipeline Distribution Cards (6 Unified Steps)
   const distributionCards: DistributionCardItem[] = [
-    { id: 'new', label: '1. New Orders', count: allStoreOrders.filter(isStoreNew).length, colorClass: 'text-amber-600' },
-    { id: 'issued', label: '2. Material Issued', count: allStoreOrders.filter(isStoreIssued).length, colorClass: 'text-blue-600' },
-    { id: 'packing', label: '3. Packing (SKD)', count: allStoreOrders.filter(isStorePacking).length, colorClass: 'text-pink-600' },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', count: allStoreOrders.filter(isStoreDispatch).length, colorClass: 'text-rose-600' },
-    { id: 'completed', label: '5. Completed / Cancelled', count: allStoreOrders.filter(isStoreCompleted).length, colorClass: 'text-emerald-600' },
+    { id: 'new', label: '1. New Orders', count: dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length, colorClass: 'text-amber-600' },
+    { id: 'issued', label: '2. Material Issued', count: dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length, colorClass: 'text-blue-600' },
+    { id: 'packing', label: '3. Packing (SKD)', count: dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length, colorClass: 'text-pink-600' },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length, colorClass: 'text-rose-600' },
+    { id: 'completed', label: '5. Completed / Cancelled', count: dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length, colorClass: 'text-emerald-600' },
     { id: 'all', label: '6. All Orders', count: allStoreOrders.length, colorClass: 'text-slate-800' }
   ];
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
-    { id: 'new', label: '1. New Orders', icon: Clock, badge: allStoreOrders.filter(isStoreNew).length || undefined },
-    { id: 'issued', label: '2. Material Issued', icon: Layers, badge: allStoreOrders.filter(isStoreIssued).length || undefined },
-    { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: allStoreOrders.filter(isStorePacking).length || undefined },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: allStoreOrders.filter(isStoreDispatch).length || undefined },
-    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: allStoreOrders.filter(isStoreCompleted).length || undefined },
-    { id: 'all', label: '6. All Orders', icon: Boxes, badge: allStoreOrders.length }
+    { id: 'new', label: '1. New Orders', icon: Clock, badge: (dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length) || undefined },
+    { id: 'issued', label: '2. Material Issued', icon: Layers, badge: (dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length) || undefined },
+    { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: (dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length) || undefined },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: (dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length) || undefined },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: (dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length) || undefined },
+    { id: 'all', label: '6. All Orders', icon: Boxes, badge: dashboardStageCounts.store_total ?? totalOrderCount }
   ];
 
   // Helper to open Material Issue modal with row-wise initial splits
