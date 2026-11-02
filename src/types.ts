@@ -1207,6 +1207,8 @@ export interface FactoryPhoto {
   id: string;
   stage: 'SKD_HOUSING' | 'PARCEL' | 'BILTY' | 'BILTY_RECEIPT' | 'PACKING' | 'FINAL_PARCEL' | 'MATERIAL' | 'MATERIAL_ISSUE' | 'QC' | 'GENERAL' | string;
   photoUrl: string;
+  thumbnailUrl?: string;
+  thumbUrl?: string;
   uploadedBy: string;
   uploadedAt: string;
   notes?: string;
