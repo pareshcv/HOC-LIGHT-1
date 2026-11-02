@@ -3,7 +3,7 @@ export { activeSessions } from './sessionStore';
 export type { AuthSession } from './sessionStore';
 import { orderAuditContext, resolveOrderAuditIdentity } from './orderAuditContext';
 import { auditDateTime, auditDepartment } from '../src/utils/orderAuditUtils';
-import { isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
+import { getYearMonth, isItemInSelectedMonth } from '../src/utils/pipelineDateUtils';
 import { getOrderPartyDisplayName } from '../src/utils/orderNotificationUtils';
 import { isAccountingBillingPendingOrder } from '../src/utils/accountingBillingQueue';
 import { isOrderCancelled } from '../src/utils/universalOrderItemUtils';
@@ -6736,6 +6736,43 @@ const oldName = order.responsibleMemberName || 'unassigned';
     }
 
     const orderWindowMode = String(req.query.window || '').toLowerCase();
+    if (orderWindowMode === 'monthly-summary') {
+      const monthlyCounts = new Map<string, { month: string; count: number; billedAmount: number; completedCount: number }>();
+      for (const order of filtered as any[]) {
+        const month = getYearMonth(order);
+        if (!month) continue;
+        const summary = monthlyCounts.get(month) || { month, count: 0, billedAmount: 0, completedCount: 0 };
+        summary.count += 1;
+        const billedAmount = Number(order.invoiceAmount || order.finalInvoiceAmount || order.billedAmount) || 0;
+        const partsAmount = Array.isArray(order.deliveryParts)
+          ? order.deliveryParts.reduce((sum: number, part: any) => sum + (Number(part.invoiceAmount) || 0), 0)
+          : 0;
+        summary.billedAmount += billedAmount || partsAmount;
+        const status = String(order.orderStatus || '').toLowerCase();
+        if (status === 'completed' || status === 'confirmed') summary.completedCount += 1;
+        monthlyCounts.set(month, summary);
+      }
+      const months = [...monthlyCounts.values()].sort((left, right) => right.month.localeCompare(left.month));
+      return res.json({ months });
+    }
+    if (orderWindowMode === 'monthly-report') {
+      const canViewFinancialDetails = hasOrderHistoryTimelinePermission(db, authUser);
+      const month = String(req.query.month || '').trim();
+      if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({ error: 'A valid YYYY-MM month is required.' });
+      const matchingOrders = (filtered as any[])
+        .filter(order => getYearMonth(order) === month)
+        .slice()
+        .sort((left, right) => String(right.createdAt || right.createdDate || right.date || '').localeCompare(String(left.createdAt || left.createdDate || left.date || '')));
+      const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
+      const rawCursor = Number(req.query.cursor || 0);
+      const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
+      const page = matchingOrders.slice(offset, offset + pageSize);
+      const visible = canViewFinancialDetails ? page : page.map((order: any) => sanitizeCustomerOrderNestedFinancials(order, {
+        includeInstructionHistory: ['ACCOUNTING', 'FACTORY_MANAGER', 'PRODUCTION_TEAM', 'STORE_KEEPER_WAREHOUSE'].includes(authRole)
+      }));
+      const hasMore = offset + page.length < matchingOrders.length;
+      return res.json({ records: visible, totalMatches: matchingOrders.length, hasMore, nextCursor: hasMore ? String(offset + page.length) : null });
+    }
     if (orderWindowMode === 'summary') {
       if (!['ACCOUNTING', 'MAIN_ADMIN', 'ADMIN', 'SUPER_ADMIN'].includes(authRole)) {
         return res.status(403).json({ error: 'Accounting summary access required.' });
@@ -9865,7 +9902,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
     };
     const transactionPredicate = (row: any) => {
       const date = String(req.query.date || '');
-      const month = String(req.query.month || '');
       const partyId = String(req.query.partyId || '');
       const movement = String(req.query.movement || '');
       const bareItemId = String(req.query.bareItemId || '');
@@ -9873,7 +9909,6 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const smdItemId = String(req.query.smdItemId || '');
       const voucherId = String(req.query.voucherId || '');
       if (date && String(row.date || '') !== date) return false;
-      if (month && String(row.date || '').slice(0, 7) !== month) return false;
       if (partyId && String(row.partyId || '') !== partyId) return false;
       if (movement && String(row.type || '') !== movement) return false;
       if (bareItemId && String(row.bareItemId || '') !== bareItemId) return false;

@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../common/InlineLoadMoreButton';
+import { MonthlyOrderReport } from '../dashboard/MonthlyOrderReport';
 import { onAppDataRefresh } from '../../utils/appDataRefresh';
 import { useHorizontalScrollRetention } from '../../hooks/useHorizontalScrollRetention';
 import { EnquiryItemTable } from '../dashboard/EnquiryItemTable';
@@ -1971,6 +1972,7 @@ export const CrmManagementTab: React.FC = () => {
       {/* 4. ORDERS MODULE */}
       {subTab === 'orders' && (
         <div className="space-y-3">
+          <MonthlyOrderReport />
           {/* Admin Customer Orders 3 Tabs (Running / Completed / Cancelled) */}
           <div
             ref={factoryOrderTabsRef}

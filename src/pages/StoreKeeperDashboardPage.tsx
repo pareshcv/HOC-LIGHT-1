@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -10,11 +11,7 @@ import { OrderRecord } from '../types';
 import { calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
 import { formatOrderItemLine, getAlternatingOrderCardClass, getCleanOrderInstructionEntries, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
-import { 
-  usePipelineMonthFilter, 
-  isItemInSelectedMonth, 
-  sortByOldestFirst 
-} from '../utils/pipelineDateUtils';
+import { sortByOldestFirst } from '../utils/pipelineDateUtils';
 import { 
   Boxes, 
   Package, 
@@ -97,7 +94,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     setActiveNavTab(tab);
     setActiveStage(tab);
     setSearchQuery('');
-    setSelectedMonth('ALL');
+
     setDueDaysFilter('ALL');
     highlightNotificationTarget(target);
   });
@@ -159,7 +156,6 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       setTimeout(() => setCopyToast(''), 4000);
     }
   };
-  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
@@ -167,7 +163,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
   const handleDueDaysChange = (val: string) => {
     setDueDaysFilter(val);
     if (val !== 'ALL') {
-      setSelectedMonth('ALL');
+
     }
   };
   const [syncing, setSyncing] = useState(false);
@@ -444,25 +440,22 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
     return isDirectSkd && o.factoryStage === 'dispatch';
   };
 
-  // Filter datasets by selectedMonth & dueDaysFilter and apply universal sorting (default NEWEST FIRST)
-  const monthFilteredOrders = sortOrdersUniversally(
+  // Work queues are ordered across all months; only pagination limits loaded records.
+  const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
-      (selectedMonth === 'ALL' 
-        ? orders 
-        : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-      ).slice(),
+      orders.slice(),
       dueDaysFilter
     ),
     orderSortOption
   );
 
   // Direct SKD Orders
-  const directSkdOrders = monthFilteredOrders.filter(o => 
+  const directSkdOrders = allOrdersForQueues.filter(o => 
     o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD'
   );
 
   // All store requests relevant to warehouse (excluding 0-make bypassed orders)
-  const allStoreOrders = monthFilteredOrders.filter(o => {
+  const allStoreOrders = allOrdersForQueues.filter(o => {
     if (o.factoryDivision === 'PRODUCTION_LINE' && o.toManufactureQty === 0 && (o.readyStockQty || 0) > 0) {
       return false;
     }
@@ -800,6 +793,8 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
       ) : (
       <>
       {/* Distribution Cards (6 Unified Steps) */}
+      <MonthlyOrderReport />
+
       <PipelineDistributionCards
         title="Store & Warehouse Distribution"
         cards={distributionCards}
@@ -851,22 +846,7 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
               </select>
-            </div>
-
-            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
-              <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Month:</span>
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
-              >
-                {monthOptions.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Universal Sort Selector */}
+            </div>{/* Universal Sort Selector */}
             <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs col-span-2 sm:col-span-1">
               <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
               <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>

@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -10,12 +11,7 @@ import { OrderRecord } from '../types';
 import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
-import { 
-  usePipelineMonthFilter, 
-  isItemInSelectedMonth, 
-  sortByOldestFirst,
-  sortByNewestFirst 
-} from '../utils/pipelineDateUtils';
+import { sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
 import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS } from '../utils/orderSortingUtils';
 import { getOrderUrgencyInfo, sortOrdersByUrgency, getCompletedOrderPerformanceInfo, getMobileCircleDaysBadge, DUE_DAYS_OPTIONS, filterOrdersByDueDays } from '../utils/urgencyUtils';
 import { getCleanOrderInstructions } from '../utils/universalOrderItemUtils';
@@ -87,7 +83,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     const tab = category === 'production_orders' ? 'production_line' : category === 'factory_running' ? 'running_orders' : category === 'dispatch' ? 'completed' : 'new_orders';
     setActiveNavTab(tab);
     setSearchQuery('');
-    setSelectedMonth('ALL');
+
     setDueDaysFilter('ALL');
     highlightNotificationTarget(target);
   });
@@ -99,7 +95,6 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [dashboardStageCounts, setDashboardStageCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
-  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [searchQuery, setSearchQuery] = useState('');
@@ -107,7 +102,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
   const handleDueDaysChange = (val: string) => {
     setDueDaysFilter(val);
     if (val !== 'ALL') {
-      setSelectedMonth('ALL');
+
     }
   };
   const [syncing, setSyncing] = useState(false);
@@ -445,37 +440,34 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
     setSyncing(false);
   };
 
-  // Filter datasets by selectedMonth & dueDaysFilter and apply universal sorting (default NEWEST FIRST)
-  const monthFilteredOrders = sortOrdersUniversally(
+  // Work queues are ordered across all months; only pagination limits loaded records.
+  const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
-      (selectedMonth === 'ALL' 
-        ? orders 
-        : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-      ).slice(),
+      orders.slice(),
       dueDaysFilter
     ),
     orderSortOption
   );
 
   // Core Rule: Orders without factoryDivision or in new_order are "New Orders"
-  const newOrders = monthFilteredOrders.filter(o => 
+  const newOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (!o.factoryDivision || o.factoryStage === 'new_order')
   );
 
-  const productionLineOrders = monthFilteredOrders.filter(o => 
+  const productionLineOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION')
   );
 
-  const skdLineOrders = monthFilteredOrders.filter(o => 
+  const skdLineOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (o.factoryDivision === 'RAW_MATERIAL' || o.orderSource === 'DIRECT_SKD')
   );
 
-  const completedOrders = monthFilteredOrders.filter(o => 
+  const completedOrders = allOrdersForQueues.filter(o => 
     isOrderCancelled(o) || o.orderStatus === 'completed' || o.factoryStage === 'completed'
   );
 
   // Running Orders: Active orders that are allocated to a floor line and not completed/cancelled
-  const runningOrders = monthFilteredOrders.filter(o => 
+  const runningOrders = allOrdersForQueues.filter(o => 
     Boolean(o.factoryDivision) &&
     !isOrderCancelled(o) &&
     o.factoryStage !== 'completed' &&
@@ -624,6 +616,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           <button onClick={() => setIncomingBanner(null)} className="text-white bg-amber-600 px-2 py-1 rounded-lg text-sm">Dismiss</button>
         </div>
       )}
+      {!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) && <MonthlyOrderReport />}
       {activeNavTab === 'mounting_pcb' ? (
         <MountingPcbTab hideJobWorkPaymentTracking />
       ) : activeNavTab === 'order_search' ? (
@@ -824,7 +817,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
               All Factory Operations Orders
             </h3>
             <span className="text-xs font-semibold text-slate-500">
-              Total: <strong className="text-slate-900 font-mono">{monthFilteredOrders.length}</strong> Master Orders
+              Total: <strong className="text-slate-900 font-mono">{allOrdersForQueues.length}</strong> Master Orders
             </span>
           </div>
         )}
@@ -863,22 +856,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
               </select>
-            </div>
-
-            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
-              <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Month:</span>
-              <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
-              >
-                {monthOptions.map(opt => (
-                  <option key={opt.value} value={opt.value}>{opt.label}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Universal Sort Selector */}
+            </div>{/* Universal Sort Selector */}
             <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs col-span-2 sm:col-span-1">
               <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
               <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>

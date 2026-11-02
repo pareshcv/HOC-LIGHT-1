@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { getApprovedPi } from '../utils/accountingProvenance';
 import { getInquiryPiHistory } from '../utils/inquiryPiHistory';
@@ -12,12 +13,7 @@ import { useCustomerAuth } from '../context/CustomerAuthContext';
 import { playIncomingChime } from '../utils/incomingChime';
 import { OrderRecord, PIRevision, DeliveryPart, StockJvRecord, EnquiryRecord } from '../types';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty } from '../utils/orderQuantityUtils';
-import { 
-  usePipelineMonthFilter, 
-  isItemInSelectedMonth, 
-  sortByOldestFirst,
-  sortByNewestFirst 
-} from '../utils/pipelineDateUtils';
+import { sortByOldestFirst, sortByNewestFirst } from '../utils/pipelineDateUtils';
 import { formatOrderItemLine, getCleanOrderInstructionEntries, getCleanOrderInstructions, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { 
   FileText, 
@@ -177,7 +173,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     const targetTab = category === 'inquiry_pi' ? 'inquiry_pi' : category === 'stock_jv' ? 'stock_jv' : category === 'billing' ? 'billing' : 'order_pi';
     setActiveNavTab(targetTab);
     setSearchQuery('');
-    setSelectedMonth('ALL');
     highlightNotificationTarget(target);
   });
   const [orders, setOrders] = useDashboardSnapshotState<OrderRecord[]>('accounting:orders', []);
@@ -189,7 +184,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [inquiryPis, setInquiryPis] = useDashboardSnapshotState<EnquiryRecord[]>('accounting:inquiry-pis', []);
   const [loading, setLoading] = useState(false);
-  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
+
   const [searchQuery, setSearchQuery] = useState('');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
   const [syncing, setSyncing] = useState(false);
@@ -330,9 +325,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
   const [loadingAccountingHistory, setLoadingAccountingHistory] = useState(false);
   const [postingPcbMountingJournalId, setPostingPcbMountingJournalId] = useState('');
   const [pcbMountingJournalMessage, setPcbMountingJournalMessage] = useState('');
-  const monthFilteredJvHistory = selectedMonth === 'ALL'
-    ? jvHistoryList
-    : jvHistoryList.filter(jv => isItemInSelectedMonth(jv, selectedMonth));
+  const allJvHistory = jvHistoryList;
   const [jvHistoryLoading, setJvHistoryLoading] = useState(false);
   const [jvModelFilter, setJvModelFilter] = useState('');
   const [selectedJvForVoucher, setSelectedJvForVoucher] = useState<StockJvRecord | null>(null);
@@ -585,7 +578,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     let active = true;
     const loadCounts = async () => {
       try {
-        const params = new URLSearchParams({ window: 'summary', month: selectedMonth });
+        const params = new URLSearchParams({ window: 'summary' });
         const response = await fetch(`/api/orders?${params.toString()}`);
         if (!response.ok) return;
         const payload = await response.json();
@@ -595,7 +588,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     void loadCounts();
     const stopCountsRefresh = registerBackgroundRefresh(() => loadCounts(), 30000);
     return () => { active = false; stopCountsRefresh(); };
-  }, [selectedMonth]);
+  }, []);
 
   useEffect(() => {
     void loadData();
@@ -661,32 +654,22 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     }
   };
 
-  // Filter datasets by selectedMonth and sort default NEWEST FIRST (with Universal Sorting support)
-  const monthFilteredOrders = sortOrdersUniversally(
-    (selectedMonth === 'ALL' 
-      ? orders 
-      : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-    ).slice(),
-    orderSortOption
-  );
-
-  const monthFilteredInquiryPis = (selectedMonth === 'ALL' 
-    ? inquiryPis 
-    : inquiryPis.filter(i => isItemInSelectedMonth(i, selectedMonth))
-  ).slice().sort(sortByNewestFirst);
+  // Work queues always include every month; pagination controls the number loaded.
+  const allOrdersForQueues = sortOrdersUniversally(orders.slice(), orderSortOption);
+  const allInquiryPisForQueues = inquiryPis.slice().sort(sortByNewestFirst);
 
   // Dataset calculations (Converted/Won inquiries move to Order PI and are excluded from Inquiry PI Pending)
-  const pendingInquiryPis = monthFilteredInquiryPis.filter(i => 
+  const pendingInquiryPis = allInquiryPisForQueues.filter(i => 
     i.inquiryPiRequired && 
     i.status !== 'converted' &&
     !i.wonOrderId &&
     (i.inquiryPiStatus === 'PENDING' || !i.inquiryPiStatus || i.inquiryPiStatus === 'NONE' || i.inquiryPiStatus === 'REJECTED')
   );
-  const doneInquiryPis = monthFilteredInquiryPis.filter(i =>
+  const doneInquiryPis = allInquiryPisForQueues.filter(i =>
     i.inquiryPiRequired && getInquiryPiHistory(i).length > 0
   );
   
-  const orderPiPendingOrders = monthFilteredOrders.filter(o => {
+  const orderPiPendingOrders = allOrdersForQueues.filter(o => {
     if (isOrderCancelled(o)) return false;
     // Only orders where PI is required
     if (!o.piRequired) return false;
@@ -702,7 +685,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     return (o.piStatus as string) === 'PI_PENDING' || (o.piStatus as string) === 'PENDING' || !o.piStatus;
   });
 
-  const stockJvPendingOrders = monthFilteredOrders.filter(o => 
+  const stockJvPendingOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) &&
     o.stockJournalStatus !== 'POSTED' &&
     o.stockJournalStatus !== 'NOT_APPLICABLE' &&
@@ -717,17 +700,17 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
     )
   );
 
-  const finishedStockChangePendingOrders = monthFilteredOrders.filter(o => !isOrderCancelled(o) && o.finishedStockChangeRequest?.status === 'PENDING');
+  const finishedStockChangePendingOrders = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.finishedStockChangeRequest?.status === 'PENDING');
 
-  const billingPendingOrders = monthFilteredOrders.filter(o => !isOrderCancelled(o) && isAccountingBillingPendingOrder(o));
+  const billingPendingOrders = allOrdersForQueues.filter(o => !isOrderCancelled(o) && isAccountingBillingPendingOrder(o));
 
-  const completedBillingOrders = monthFilteredOrders.filter(o => 
+  const completedBillingOrders = allOrdersForQueues.filter(o => 
     o.billingStatus === 'BILLING_COMPLETED' || Boolean(o.invoiceNumber)
   );
 
-  const ordersWithRevisions = monthFilteredOrders.filter(o => !isOrderCancelled(o) && o.piRequired && (Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0)));
+  const ordersWithRevisions = allOrdersForQueues.filter(o => !isOrderCancelled(o) && o.piRequired && (Boolean(o.piFileUrl) || (Array.isArray(o.piRevisions) && o.piRevisions.length > 0)));
 
-  const dispatchOrders = monthFilteredOrders.filter(o => 
+  const dispatchOrders = allOrdersForQueues.filter(o => 
     !isOrderCancelled(o) && (o.factoryStage === 'dispatch' || o.factoryStage === 'completed' || o.orderStatus === 'dispatched' || o.orderStatus === 'completed')
   );
 
@@ -743,7 +726,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
       else if (completedBillingOrders.some(order => order.id === matched.id)) setActiveNavTab('billing_history');
       else if (dispatchOrders.some(order => order.id === matched.id)) setActiveNavTab('delivery_dispatch');
       setSearchQuery('');
-      setSelectedMonth('ALL');
       highlightNotificationTarget({ orderId: matched.id, masterOrderId: matched.masterOrderId });
     };
     window.addEventListener('hoc-navigate-order', handleOrderNavigation);
@@ -1252,6 +1234,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
         <MountingPcbTab />
       ) : (
       <div className="space-y-3 sm:space-y-6">
+        <MonthlyOrderReport />
         {/* 1. Colorful Metric Distribution Cards */}
         <div>
           <PipelineDistributionCards
@@ -1298,8 +1281,8 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   { id: 'stock_jv', label: 'Material Issue JV', compactLabel: 'ISSUE', count: accountingOrderCounts.stockJvPending },
                   { id: 'finished_stock_change', label: 'Stock Change JV', compactLabel: 'STK', count: accountingOrderCounts.finishedStockChangePending },
                   { id: 'pcb_mount_pending', label: 'PCB Mount JV', compactLabel: 'PCB JV', count: pcbMountingJournals.filter(row => row.status === 'PENDING' || row.status === 'REVERSAL_PENDING').length },
-                  { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE').length },
-                  { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE').length },
+                  { id: 'jv_history', label: 'Material Issue History', compactLabel: 'ISS H', count: allJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE').length },
+                  { id: 'finished_stock_history', label: 'Stock Change History', compactLabel: 'STK H', count: allJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE').length },
                   { id: 'pcb_mount_history', label: 'PCB Mount History', compactLabel: 'PCB H', count: postedPcbMountCount }
                 ],
                 billing_stage: [
@@ -1327,7 +1310,7 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               ) : null;
             })()}
 
-            {/* Clean Inline Search Bar & Month Filter */}
+            {/* Search and sort controls; work queues include all months. */}
             <div className="space-y-2">
               <div className="relative w-full">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -1349,20 +1332,6 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-              {/* Month Dropdown Filter */}
-              <div className="flex min-w-0 items-center gap-1 bg-white border border-slate-200 rounded-xl px-2 py-1.5 shadow-3xs">
-                <span className="text-xs font-bold text-slate-500 whitespace-nowrap">Filter Month:</span>
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="w-full min-w-0 bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600"
-                >
-                  {monthOptions.map(opt => (
-                    <option key={opt.value} value={opt.value}>{opt.label}</option>
-                  ))}
-                </select>
-              </div>
-
               {/* Universal Sort Selector */}
               <div className="flex min-w-0 items-center gap-1 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2 py-1.5 shadow-3xs">
                 <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
@@ -1970,14 +1939,14 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   {pcbMountingJournals.filter(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status)).map(journal => <article key={journal.id} className="rounded-xl border border-violet-200 bg-white p-3"><div className="flex flex-wrap items-center justify-between gap-2"><strong className="font-mono text-sm text-violet-950">{journal.sourceVoucherNo}</strong><span className="text-xs text-slate-600">{journal.partyName} · {journal.date} · {journal.status} · {journal.postedAt ? new Date(journal.postedAt).toLocaleString('en-IN') : ''}</span></div>{renderPcbMountingJournalUsage(journal)}</article>)}
                 </section>
               )}
-              {(activeNavTab === 'jv_history' ? monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE') : activeNavTab === 'finished_stock_history' ? monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status))) ? (
+              {(activeNavTab === 'jv_history' ? allJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE') : activeNavTab === 'finished_stock_history' ? allJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : []).length === 0 && !(activeNavTab === 'pcb_mount_history' && pcbMountingJournals.some(row => ['POSTED', 'REVERSED', 'CANCELLED'].includes(row.status))) ? (
                 <div className="p-12 text-center text-slate-400 text-sm">
                   <CheckCircle2 className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   No stock journal entries posted in ledger yet.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {(activeNavTab === 'pcb_mount_history' ? [] : activeNavTab === 'finished_stock_history' ? monthFilteredJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : monthFilteredJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE'))
+                  {(activeNavTab === 'pcb_mount_history' ? [] : activeNavTab === 'finished_stock_history' ? allJvHistory.filter(jv => jv.recordType === 'FINISHED_STOCK_CHANGE') : allJvHistory.filter(jv => jv.recordType !== 'FINISHED_STOCK_CHANGE' && jv.recordType !== 'PCB_MOUNTING_USAGE'))
                     .filter(jv => {
                       if (!matchesSearch(jv.jvNumber) && !matchesSearch(jv.masterOrderId) && !matchesSearch(jv.customerShopName)) return false;
                       return true;

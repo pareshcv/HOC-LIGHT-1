@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -10,11 +11,7 @@ import { OrderRecord } from '../types';
 import { formatOrderItemLine, getAlternatingOrderCardClass, isOrderCancelled } from '../utils/universalOrderItemUtils';
 import { getOrderStatusPresentation } from '../utils/crmOrderStatusUtils';
 import { calculateItemQuantities, calculateOrderDeliverableQty, calculateOrderAcceptedQty, calculatePipelineItemQuantities, hasRecordedMaterialIssue } from '../utils/orderQuantityUtils';
-import { 
-  usePipelineMonthFilter, 
-  isItemInSelectedMonth, 
-  sortByOldestFirst 
-} from '../utils/pipelineDateUtils';
+import { sortByOldestFirst } from '../utils/pipelineDateUtils';
 import { getCleanOrderInstructionEntries } from '../utils/universalOrderItemUtils';
 import { getInstructionAuthor } from '../utils/instructionHistoryUtils';
 import { 
@@ -85,7 +82,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     setActiveNavTab(tab);
     setActiveStage('all');
     setSearchQuery('');
-    setSelectedMonth('ALL');
+
     setDueDaysFilter('ALL');
     highlightNotificationTarget(target);
   });
@@ -97,7 +94,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const [factoryOrderCounts, setFactoryOrderCounts] = useState({ total: 0, running: 0, completed: 0, cancelled: 0, rejected: 0 });
   const [dashboardStageCounts, setDashboardStageCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
-  const { selectedMonth, setSelectedMonth, monthOptions } = usePipelineMonthFilter();
   const [dueDaysFilter, setDueDaysFilter] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [orderSortOption, setOrderSortOption] = useState<UniversalOrderSortOption>('NEWEST_FIRST');
@@ -105,7 +101,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
   const handleDueDaysChange = (val: string) => {
     setDueDaysFilter(val);
     if (val !== 'ALL') {
-      setSelectedMonth('ALL');
+
     }
   };
   const [syncing, setSyncing] = useState(false);
@@ -393,20 +389,17 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     setSyncing(false);
   };
 
-  // Filter datasets by selectedMonth & dueDaysFilter and apply universal sorting (default NEWEST FIRST)
-  const monthFilteredOrders = sortOrdersUniversally(
+  // Work queues are ordered across all months; only pagination limits loaded records.
+  const allOrdersForQueues = sortOrdersUniversally(
     filterOrdersByDueDays(
-      (selectedMonth === 'ALL' 
-        ? orders 
-        : orders.filter(o => isItemInSelectedMonth(o, selectedMonth))
-      ).slice(),
+      orders.slice(),
       dueDaysFilter
     ),
     orderSortOption
   );
 
   // CORE RULE: Production Manager receives ONLY Production Line orders from Factory Manager
-  const productionOrders = monthFilteredOrders.filter(o => 
+  const productionOrders = allOrdersForQueues.filter(o => 
     o.factoryDivision === 'PRODUCTION_LINE' || o.orderSource === 'PRODUCTION'
   );
 
@@ -824,6 +817,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           <button onClick={() => setIncomingBanner(null)} className="text-white bg-blue-700 px-2 py-1 rounded-lg text-sm">Dismiss</button>
         </div>
       )}
+      {!['order_search', 'profile_settings'].includes(activeNavTab) && <MonthlyOrderReport />}
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}
@@ -936,22 +930,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                       <option key={opt.value} value={opt.value}>{opt.label}</option>
                     ))}
                   </select>
-                </div>
-
-                <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
-                  <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Month:</span>
-                  <select
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(e.target.value)}
-                    className="w-full sm:w-auto bg-transparent text-slate-800 text-xs font-semibold outline-none cursor-pointer focus:text-amber-600 truncate"
-                  >
-                    {monthOptions.map(opt => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Universal Sort Selector */}
+                </div>{/* Universal Sort Selector */}
                 <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-amber-500/10 border border-amber-500/30 rounded-xl px-2.5 py-1.5 shadow-3xs col-span-2 sm:col-span-1">
                   <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
                   <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
