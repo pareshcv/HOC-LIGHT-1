@@ -474,32 +474,32 @@ export const StoreKeeperDashboardPage: React.FC<StoreKeeperDashboardPageProps> =
 
   // Pipeline Stages Definition (6 Clean Steps)
   const storeStages: PipelineStageTabItem[] = [
-    { id: 'new', label: '1. New Orders', count: allStoreOrders.filter(isStoreNew).length },
-    { id: 'issued', label: '2. Material Issued', count: allStoreOrders.filter(isStoreIssued).length },
-    { id: 'packing', label: '3. Packing (SKD)', count: allStoreOrders.filter(isStorePacking).length },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', count: allStoreOrders.filter(isStoreDispatch).length },
-    { id: 'completed', label: '5. Completed / Cancelled', count: allStoreOrders.filter(isStoreCompleted).length },
-    { id: 'all', label: '6. All Orders', count: totalOrderCount }
+    { id: 'new', label: '1. New Orders', count: dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length },
+    { id: 'issued', label: '2. Material Issued', count: dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length },
+    { id: 'packing', label: '3. Packing (SKD)', count: dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length },
+    { id: 'completed', label: '5. Completed / Cancelled', count: dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length },
+    { id: 'all', label: '6. All Orders', count: dashboardStageCounts.store_total ?? totalOrderCount }
   ];
 
   // Pipeline Distribution Cards (6 Unified Steps)
   const distributionCards: DistributionCardItem[] = [
-    { id: 'new', label: '1. New Orders', count: allStoreOrders.filter(isStoreNew).length, colorClass: 'text-amber-600' },
-    { id: 'issued', label: '2. Material Issued', count: allStoreOrders.filter(isStoreIssued).length, colorClass: 'text-blue-600' },
-    { id: 'packing', label: '3. Packing (SKD)', count: allStoreOrders.filter(isStorePacking).length, colorClass: 'text-pink-600' },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', count: allStoreOrders.filter(isStoreDispatch).length, colorClass: 'text-rose-600' },
-    { id: 'completed', label: '5. Completed / Cancelled', count: allStoreOrders.filter(isStoreCompleted).length, colorClass: 'text-emerald-600' },
+    { id: 'new', label: '1. New Orders', count: dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length, colorClass: 'text-amber-600' },
+    { id: 'issued', label: '2. Material Issued', count: dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length, colorClass: 'text-blue-600' },
+    { id: 'packing', label: '3. Packing (SKD)', count: dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length, colorClass: 'text-pink-600' },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', count: dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length, colorClass: 'text-rose-600' },
+    { id: 'completed', label: '5. Completed / Cancelled', count: dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length, colorClass: 'text-emerald-600' },
     { id: 'all', label: '6. All Orders', count: allStoreOrders.length, colorClass: 'text-slate-800' }
   ];
 
   const navItems: NavItem[] = [
     { id: 'order_search', label: 'Universal Order Search', icon: Search },
-    { id: 'new', label: '1. New Orders', icon: Clock, badge: allStoreOrders.filter(isStoreNew).length || undefined },
-    { id: 'issued', label: '2. Material Issued', icon: Layers, badge: allStoreOrders.filter(isStoreIssued).length || undefined },
-    { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: allStoreOrders.filter(isStorePacking).length || undefined },
-    { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: allStoreOrders.filter(isStoreDispatch).length || undefined },
-    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: allStoreOrders.filter(isStoreCompleted).length || undefined },
-    { id: 'all', label: '6. All Orders', icon: Boxes, badge: totalOrderCount }
+    { id: 'new', label: '1. New Orders', icon: Clock, badge: dashboardStageCounts.store_new ?? allStoreOrders.filter(isStoreNew).length || undefined },
+    { id: 'issued', label: '2. Material Issued', icon: Layers, badge: dashboardStageCounts.store_issued ?? allStoreOrders.filter(isStoreIssued).length || undefined },
+    { id: 'packing', label: '3. Packing (SKD)', icon: Package, badge: dashboardStageCounts.store_packing ?? allStoreOrders.filter(isStorePacking).length || undefined },
+    { id: 'dispatch', label: '4. Delivery / Dispatch', icon: Truck, badge: dashboardStageCounts.store_dispatch ?? allStoreOrders.filter(isStoreDispatch).length || undefined },
+    { id: 'completed', label: '5. Completed / Cancelled', icon: CheckCircle2, badge: dashboardStageCounts.store_completed ?? allStoreOrders.filter(isStoreCompleted).length || undefined },
+    { id: 'all', label: '6. All Orders', icon: Boxes, badge: dashboardStageCounts.store_total ?? totalOrderCount }
   ];
 
   // Helper to open Material Issue modal with row-wise initial splits
