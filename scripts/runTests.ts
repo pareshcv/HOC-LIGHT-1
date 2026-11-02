@@ -1713,7 +1713,7 @@ tests.push({
     assert.deepEqual(THEME_PRESETS.filter(theme => !isValidThemeConfig(theme)).map(theme => theme.name), [], 'shipped presets failing validation');
     assert(THEME_PRESETS.every(hasThemeAaContrast), 'all shipped presets must meet WCAG AA contrast');
     assert.equal(DEFAULT_THEME_CONFIG.presetId, 'hoc-graphite-classic');
-    assert.equal(normalizeThemeConfig({ version: 999 }).presetId, 'hoc-light');
+    assert.equal(normalizeThemeConfig({ version: 999 }).presetId, 'hoc-graphite-classic');
     const invalidTheme = { ...DEFAULT_THEME_CONFIG, canvas: { ...DEFAULT_THEME_CONFIG.canvas, color: 'not-a-color' } };
     assert.equal(isValidThemeConfig(invalidTheme), false, 'invalid colors are rejected before persistence');
     const migratedV2 = normalizeThemeConfig({ version: 2, presetId: 'legacy', name: 'Legacy', canvas: { mode: 'solid', color: '#ffffff', gradientTo: '#eeeeee', angle: 145, ambience: 'none' }, surfaces: DEFAULT_THEME_CONFIG.surfaces, colors: DEFAULT_THEME_CONFIG.colors });
