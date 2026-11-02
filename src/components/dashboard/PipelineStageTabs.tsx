@@ -18,6 +18,7 @@ export interface PipelineStageTabsProps {
   onSelectStage: (stageId: string) => void;
   countSuffix?: string;
   onSyncData?: () => void;
+  headerExtra?: React.ReactNode;
   syncing?: boolean;
   compactDesktop?: boolean;
   mobileFixed?: boolean;
@@ -31,6 +32,7 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
   onSelectStage,
   countSuffix = 'Orders',
   onSyncData,
+  headerExtra,
   syncing = false,
   compactDesktop = false,
   mobileFixed = false
@@ -54,7 +56,9 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
           </span>
         </div>
 
-        {onSyncData && (
+        <div className="flex items-center gap-2">
+          {headerExtra}
+          {onSyncData && (
           <button
             type="button"
             onClick={onSyncData}
@@ -65,7 +69,8 @@ export const PipelineStageTabs: React.FC<PipelineStageTabsProps> = ({
             <RefreshCw className={`w-3.5 h-3.5 text-slate-950 ${syncing ? 'animate-spin' : ''}`} />
             <span>{syncing ? 'Syncing...' : 'Sync Live Data'}</span>
           </button>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Horizontal Scrollable Tabs */}

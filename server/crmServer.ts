@@ -6749,7 +6749,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
           : 0;
         summary.billedAmount += billedAmount || partsAmount;
         const status = String(order.orderStatus || '').toLowerCase();
-        if (status === 'completed' || status === 'confirmed') summary.completedCount += 1;
+        const factoryStage = String(order.factoryStage || '').toLowerCase();
+        if ((status === 'completed' || status === 'confirmed' || factoryStage === 'completed') && !isOrderCancelled(order)) summary.completedCount += 1;
         monthlyCounts.set(month, summary);
       }
       const months = [...monthlyCounts.values()].sort((left, right) => right.month.localeCompare(left.month));
@@ -6760,9 +6761,22 @@ const oldName = order.responsibleMemberName || 'unassigned';
       const month = String(req.query.month || '').trim();
       if (!/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({ error: 'A valid YYYY-MM month is required.' });
       const matchingOrders = (filtered as any[])
-        .filter(order => getYearMonth(order) === month)
+        .filter(order => {
+          const status = String(order.orderStatus || '').toLowerCase();
+          const factoryStage = String(order.factoryStage || '').toLowerCase();
+          return getYearMonth(order) === month &&
+            !isOrderCancelled(order) &&
+            (status === 'completed' || status === 'confirmed' || factoryStage === 'completed');
+        })
         .slice()
-        .sort((left, right) => String(right.createdAt || right.createdDate || right.date || '').localeCompare(String(left.createdAt || left.createdDate || left.date || '')));
+        .sort((left, right) => {
+          const leftRaw = left.createdAt || left.createdDate || left.date || '';
+          const rightRaw = right.createdAt || right.createdDate || right.date || '';
+          const leftTime = Date.parse(String(leftRaw));
+          const rightTime = Date.parse(String(rightRaw));
+          if (Number.isFinite(leftTime) && Number.isFinite(rightTime)) return rightTime - leftTime;
+          return String(rightRaw).localeCompare(String(leftRaw));
+        });
       const pageSize = Math.max(1, Math.min(50, Number(req.query.limit) || 50));
       const rawCursor = Number(req.query.cursor || 0);
       const offset = Number.isFinite(rawCursor) && rawCursor > 0 ? Math.floor(rawCursor) : 0;
@@ -11512,22 +11526,16 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     if (!db.members) db.members = [];
     db.members.forEach((m: any) => {
-      if (m.role !== 'MAIN_ADMIN' && m.memberId !== 'admin') {
+      const role = String(m.role || '').toUpperCase();
+      if (!['MAIN_ADMIN', 'ADMIN', 'CUSTOMER'].includes(role) && m.memberId !== 'admin') {
         m.status = targetStatus;
-        if (m.role === 'SALES_REPRESENTATIVE') {
-          const matchingRep = (db.salesReps || []).find((r: any) =>
-            r.id === m.id || 
-            r.id === m.id.replace('member-', '') || 
-            (r.mobile && normalizeMobile(r.mobile) === normalizeMobile(m.mobile))
-          );
-          if (matchingRep) {
-            matchingRep.status = targetStatus;
-          }
-        }
       } else {
         m.status = 'active';
       }
     });
+    (db.salesReps || []).forEach((rep: any) => { rep.status = targetStatus; });
+    (db as any).mountingPcbParties = (db as any).mountingPcbParties || [];
+    (db as any).mountingPcbParties.forEach((party: any) => { party.active = targetStatus === 'active'; });
 
     if (targetStatus === 'inactive') {
       // Clear all active sessions except admin
@@ -13010,7 +13018,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
       saveDatabase(db);
       const cleanMobile = normalizeMobileDigits(party.phone);
       const targetMobile = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
-      const waText = `*Lacto Enterprise • HOC Lighting*\n*Job-work Party Access Reset*\n\n🏢 *Party:* ${party.name}\n🆔 *Login ID:* ${party.memberId}\n🔑 *New Password:* ${trimmedPass}\n\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
+      const waText = `*Lacto Enterprise • HOC Lighting*\n*Job-work Party Access Reset*\n\n🏢 *Party:* ${party.name}\n🆔 *Login ID:* ${party.memberId}\n🔑 *New Password:* ${trimmedPass}\n\n🔗 *Login Portal:* https://hoclight.in/#auth`;
       return res.json({ success: true, message: `Password for ${party.name} updated successfully.`, member: mountingPcbPartyAdminMember(party), waShareUrl: `https://wa.me/${targetMobile}?text=${encodeURIComponent(waText)}` });
     }
 
@@ -13042,7 +13050,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     // Format one-time WhatsApp message link for credentials dispatch
     const cleanMobile = (member.mobile || '').replace(/[^0-9]/g, '');
     const targetMobile = cleanMobile.startsWith('91') ? cleanMobile : `91${cleanMobile.slice(-10)}`;
-    const waText = `*Lacto Enterprise • HOC Lighting*\n*Staff Member Access Reset*\n\n👤 *Name:* ${member.name}\n🆔 *Member ID:* ${member.memberId}\n🔑 *New Password:* ${trimmedPass}\n🏢 *Role:* ${member.role}\n\n🔗 *Login Portal:* https://hoclight.ai.studio/#auth`;
+    const waText = `*Lacto Enterprise • HOC Lighting*\n*Staff Member Access Reset*\n\n👤 *Name:* ${member.name}\n🆔 *Member ID:* ${member.memberId}\n🔑 *New Password:* ${trimmedPass}\n🏢 *Role:* ${member.role}\n\n🔗 *Login Portal:* https://hoclight.in/#auth`;
     const waShareUrl = `https://wa.me/${targetMobile}?text=${encodeURIComponent(waText)}`;
 
     return res.json({
@@ -14492,7 +14500,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     const monthlyOrders = orders.filter(inMonth);
     const monthlyTargets = (db.salesReps || []).filter(r => canAccessSalesRecord(db, user, { userId: r.id })).map(r => {
       const record = [...(db.crmTargets || [])].reverse().find(t => t.repId === r.id && t.month === month);
-      return { id: r.id, name: r.name, monthlyTarget: record?.monthlyTarget ?? (month === indianDateKey().slice(0, 7) ? r.monthlyTarget ?? 30 : null) };
+      return { id: r.id, name: r.name, monthlyTarget: record?.monthlyTarget ?? (month === indianDateKey().slice(0, 7) ? r.monthlyTarget ?? 30 : 0) };
     });
     return res.json({
       month,

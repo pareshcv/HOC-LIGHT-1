@@ -46,7 +46,6 @@ import { UniversalOrderSortOption, sortOrdersUniversally, UNIVERSAL_SORT_OPTIONS
 import { StaffProfileSettingsSection } from '../components/dashboard/StaffProfileSettingsSection';
 import { OperationalDashboardLayout, NavItem } from '../components/dashboard/OperationalDashboardLayout';
 import { PipelineStageTabs, PipelineStageTabItem } from '../components/dashboard/PipelineStageTabs';
-import { PipelineDistributionCards, DistributionCardItem } from '../components/dashboard/PipelineDistributionCards';
 import { OrderItemMatrixTable } from '../components/dashboard/OrderItemMatrixTable';
 import { MatrixScrollContainer } from '../components/common/MatrixScrollContainer';
 import { compressImageFile } from '../utils/imageCompression';
@@ -432,19 +431,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
     isOrderCancelled(o) || o.factoryStage === 'completed' || o.orderStatus === 'completed'
   );
 
-  // Pipeline Distribution Cards (Exact Sales Rep CRM aesthetic)
-  const distributionCards: DistributionCardItem[] = [
-    { id: 'stock_check', label: '1. New / Stock Check', count: dashboardStageCounts.production_stock_check ?? stockCheckQueue.length, colorClass: 'text-amber-600' },
-    { id: 'mat_req', label: '2. Awaiting Material', count: dashboardStageCounts.production_material_requested ?? materialReqQueue.length, colorClass: 'text-orange-600' },
-    { id: 'mat_issued', label: '3. Material Received', count: dashboardStageCounts.production_material_issued ?? materialIssuedQueue.length, colorClass: 'text-cyan-600' },
-    { id: 'in_prod', label: '4. In Production', count: dashboardStageCounts.production_in_production ?? inProductionQueue.length, colorClass: 'text-blue-600' },
-    { id: 'qc', label: '5. QC Inspection', count: dashboardStageCounts.production_qc_inspection ?? qcQueue.length, colorClass: 'text-indigo-600' },
-    { id: 'packing', label: '6. Packaging', count: dashboardStageCounts.production_packing ?? packingQueue.length, colorClass: 'text-pink-600' },
-    { id: 'dispatch', label: '7. Dispatch Ready', count: dashboardStageCounts.production_dispatch ?? dispatchQueue.length, colorClass: 'text-rose-600' },
-    { id: 'completed', label: '8. Completed ✓', count: dashboardStageCounts.production_completed ?? completedQueue.length, colorClass: 'text-emerald-600' },
-    { id: 'total_prod', label: '9. Production Total', count: totalOrderCount, colorClass: 'text-slate-800' }
-  ];
-
   // Pipeline Stage Tabs (First is 1. New / Stock Check, All Orders is LAST)
   const stageTabs: PipelineStageTabItem[] = [
     { id: 'stock_check', label: '1. New / Stock Check', count: dashboardStageCounts.production_stock_check ?? stockCheckQueue.length },
@@ -817,7 +803,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           <button onClick={() => setIncomingBanner(null)} className="text-white bg-blue-700 px-2 py-1 rounded-lg text-sm">Dismiss</button>
         </div>
       )}
-      {!['order_search', 'profile_settings'].includes(activeNavTab) && <MonthlyOrderReport />}
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}
@@ -831,53 +816,6 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
         </div>
       ) : (
       <div className="space-y-3 sm:space-y-6">
-        {/* 1. Colorful Metric Distribution Cards (Screenshot 2 style) */}
-        <PipelineDistributionCards
-          cards={distributionCards}
-          compactDesktop
-          activeCardId={
-            activeStage === 'stock_check' ? 'stock_check' :
-            activeStage === 'material_requested' ? 'mat_req' :
-            activeStage === 'material_issued' ? 'mat_issued' :
-            activeStage === 'in_production' ? 'in_prod' :
-            activeNavTab === 'qc_queue' ? 'qc' :
-            activeStage === 'packing' ? 'packing' :
-            activeStage === 'dispatch' ? 'dispatch' :
-            activeStage === 'completed' || activeNavTab === 'completed' ? 'completed' :
-            activeStage === 'all' ? 'total_prod' : undefined
-          }
-          onSelectCard={(id) => {
-            if (id === 'stock_check') {
-              setActiveNavTab('production_line');
-              setActiveStage('stock_check');
-            } else if (id === 'mat_req') {
-              setActiveNavTab('production_line');
-              setActiveStage('material_requested');
-            } else if (id === 'mat_issued') {
-              setActiveNavTab('production_line');
-              setActiveStage('material_issued');
-            } else if (id === 'in_prod') {
-              setActiveNavTab('production_line');
-              setActiveStage('in_production');
-            } else if (id === 'qc') {
-              setActiveNavTab('qc_queue');
-              setActiveStage('all');
-            } else if (id === 'packing') {
-              setActiveNavTab('packing_dispatch');
-              setActiveStage('packing');
-            } else if (id === 'dispatch') {
-              setActiveNavTab('packing_dispatch');
-              setActiveStage('dispatch');
-            } else if (id === 'completed') {
-              setActiveNavTab('completed');
-              setActiveStage('all');
-            } else {
-              setActiveNavTab('production_line');
-              setActiveStage('all');
-            }
-          }}
-        />
-
         {/* 2. Main Order Pipeline Card (rounded-2xl sm:rounded-3xl bg-white border) */}
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
           {/* Stage Tabs with Live Data Sync */}
@@ -893,10 +831,11 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 setActiveNavTab('production_line');
               }}
               onSyncData={handleSyncData}
+              headerExtra={!['order_search', 'profile_settings'].includes(activeNavTab) ? <MonthlyOrderReport /> : undefined}
               syncing={syncing}
             />
 
-            {/* Clean Inline Search Bar & Month filter */}
+            {/* Clean Inline Search Bar & Order Sorting */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -917,7 +856,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
                 )}
               </div>
 
-              {/* Due Days & Month Filter Dropdowns */}
+              {/* Due Days & Order Sorting */}
               <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
                 <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-3xs">
                   <span className="text-xs font-bold text-slate-500 whitespace-nowrap hidden md:inline">Due Days:</span>
