@@ -1,4 +1,5 @@
 import { onAppDataRefresh } from '../utils/appDataRefresh';
+import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
 import React, { useState, useEffect } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
 import { useCustomerAuth } from '../context/CustomerAuthContext';
@@ -236,7 +237,7 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       if (ordRes) {
         const d = await safeJson(ordRes);
         if (d && (Array.isArray(d) || Array.isArray(d.orders))) {
-          const pageRecords = Array.isArray(d) ? d : d.orders;
+          const pageRecords: OrderRecord[] = (Array.isArray(d) ? d : d.orders) as OrderRecord[];
           const sortedOrders = sortOrdersUniversally(pageRecords.slice(), 'NEWEST_FIRST');
           setHasMoreOrders(Boolean(d.hasMore));
           setOlderOrderCursor(d.nextCursor || null);
@@ -279,8 +280,8 @@ export const CustomerDashboardPage: React.FC<CustomerDashboardPageProps> = ({ se
       const response = await fetch(`/api/crm/enquiries?${params.toString()}`);
       if (!response.ok) return null;
       const data = await response.json();
-      const page = data.records || [];
-      setInquiries(current => sortByNewestFirst([...current, ...page]));
+      const page: EnquiryRecord[] = data.records || [];
+      setInquiries(current => [...current, ...page].sort(sortByNewestFirst));
       setHasMoreInquiries(Boolean(data.hasMore));
       setOlderInquiryCursor(data.nextCursor || null);
       return Boolean(data.hasMore);
