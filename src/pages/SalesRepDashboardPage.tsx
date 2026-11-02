@@ -1,4 +1,4 @@
-import { useOrderWindowAutoLoad } from '../hooks/useOrderWindowAutoLoad';
+import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import { useHorizontalScrollRetention } from '../hooks/useHorizontalScrollRetention';
 import { PiLinePriceTable } from '../components/dashboard/PiLinePriceTable';
@@ -1067,8 +1067,6 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     }
   };
 
-  useOrderWindowAutoLoad(loadOlderOrders, hasOlderOrders, 'Load more orders');
-
   const loadOlderCustomers = async (): Promise<boolean | null> => {
     if (!salesRepUser?.id || !hasMoreCustomers || !customerCursor) return false;
     if (loadingMoreCustomers) return null;
@@ -1103,8 +1101,7 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
     } catch { return null; } finally { setLoadingMoreInquiries(false); }
   };
 
-  useOrderWindowAutoLoad(loadOlderCustomers, hasMoreCustomers, 'Load more customer accounts');
-  useOrderWindowAutoLoad(loadOlderInquiries, hasMoreInquiries, 'Load more inquiries');
+
   useEffect(() => {
     if (!salesRepUser) return;
     const timer = window.setTimeout(() => { void loadRepData(false); }, searchQuery.trim() ? 300 : 0);
@@ -3074,7 +3071,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             </div>
           )}
 
-          {/* TAB 2: REGISTERED CUSTOMER DIRECTORY & PASSWORDS */}
+          {activeTab === 'inquiries' && <InlineLoadMoreButton hasMore={hasMoreInquiries} loading={loadingMoreInquiries} onClick={() => { void loadOlderInquiries(); }} label="Load more inquiries" loadingLabel="Loading inquiries…" />}
+
+      {/* TAB 2: REGISTERED CUSTOMER DIRECTORY & PASSWORDS */}
           {activeTab === 'customers' && (
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -3245,7 +3244,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             </div>
           )}
 
-          {/* TAB 3: CUSTOMER ORDERS */}
+          {activeTab === 'customers' && <InlineLoadMoreButton hasMore={hasMoreCustomers} loading={loadingMoreCustomers} onClick={() => { void loadOlderCustomers(); }} label="Load more customer accounts" loadingLabel="Loading customer accounts…" />}
+
+      {/* TAB 3: CUSTOMER ORDERS */}
           {activeTab === 'orders' && (
             <div className="space-y-4">
               {/* Three Independent Factory Order Tabs: Running, Completed, Cancelled/Rejected */}
@@ -3838,7 +3839,9 @@ export const SalesRepDashboardPage: React.FC<SalesRepDashboardPageProps> = ({
             </div>
           )}
 
-          {/* TAB 5: PROFILE & CHANGE PASSWORD */}
+          {activeTab === 'orders' && <InlineLoadMoreButton hasMore={hasOlderOrders} loading={loadingOlderOrders} onClick={() => { void loadOlderOrders(); }} label="Load more orders" loadingLabel="Loading orders…" />}
+
+      {/* TAB 5: PROFILE & CHANGE PASSWORD */}
           {activeTab === 'profile' && (
             <StaffProfileSettingsSection roleName="Sales Representative" />
           )}
