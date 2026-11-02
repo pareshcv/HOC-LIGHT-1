@@ -19,6 +19,7 @@ export interface PipelineDistributionCardsProps {
   activeCardId?: string;
   compactDesktop?: boolean;
   mobileFixed?: boolean;
+  embedded?: boolean;
 }
 
 export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps> = ({
@@ -29,7 +30,8 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
   manageAllText = 'Manage All',
   activeCardId,
   compactDesktop = false,
-  mobileFixed = false
+  mobileFixed = false,
+  embedded = false
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -87,9 +89,9 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
   };
 
   return (
-    <div className="bg-white p-2.5 sm:p-4 lg:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs dashboard-card-outline space-y-2.5 sm:space-y-3">
+    <div className={embedded ? 'space-y-2.5 sm:space-y-3' : 'bg-white p-2.5 sm:p-4 lg:p-5 rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-xs dashboard-card-outline space-y-2.5 sm:space-y-3'}>
       {/* Header with Title and Scroll Controls */}
-      <div className="flex items-center justify-between px-1 gap-2">
+      {title && <div className="flex items-center justify-between px-1 gap-2">
         <div className="flex items-center gap-2">
           <TrendingUp className="w-4 h-4 text-amber-500 shrink-0" />
           <h4 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight">
@@ -132,7 +134,7 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
             </button>
           )}
         </div>
-      </div>
+      </div>}
 
       {/* Smooth Horizontal Scrollable Track */}
       <div
