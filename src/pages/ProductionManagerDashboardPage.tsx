@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -816,6 +817,7 @@ export const ProductionManagerDashboardPage: React.FC<ProductionManagerDashboard
           <button onClick={() => setIncomingBanner(null)} className="text-white bg-blue-700 px-2 py-1 rounded-lg text-sm">Dismiss</button>
         </div>
       )}
+      {!['order_search', 'profile_settings'].includes(activeNavTab) && <MonthlyOrderReport />}
       {activeNavTab === 'order_search' ? (
         <UniversalOrderSearchPage
           setCurrentView={setCurrentView}
