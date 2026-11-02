@@ -104,6 +104,8 @@ html[data-theme-ready="false"] #root { visibility: hidden; }
 [class~="text-slate-600"], [class~="text-slate-500"], [class~="text-slate-400"],
 [class~="text-gray-600"], [class~="text-gray-500"], [class~="text-gray-400"] { color: var(--theme-muted, #475569); }
 a { color: var(--theme-link, #1d4ed8); }
+[class~="text-amber-600"], [class~="text-amber-700"], [class~="text-amber-800"],
+a[class*="text-blue-"] { color: var(--theme-link, #1d4ed8); }
 button[class*="bg-amber-"], a[class*="bg-amber-"] { background-color: var(--theme-button, #bd6e21); color: var(--theme-button-text, #fff); }
 button[class*="bg-amber-"]:hover, a[class*="bg-amber-"]:hover { background-color: color-mix(in srgb, var(--theme-button, #bd6e21) 88%, #000); }
 [data-theme-overlay="true"] { background-color: color-mix(in srgb, var(--theme-overlay, #111827) 65%, transparent); }

@@ -1,6 +1,6 @@
 import React, { createContext, ReactNode, useContext, useLayoutEffect, useMemo, useState } from 'react';
 import { useCatalogue } from '../context/CatalogueContext';
-import { DEFAULT_THEME_CONFIG, normalizeThemeConfig, readableTextColor, surfaceTextColor, ThemeConfig } from './themeConfig';
+import { DEFAULT_THEME_CONFIG, contrastRatio, normalizeThemeConfig, readableTextColor, surfaceTextColor, ThemeConfig } from './themeConfig';
 
 interface ThemeContextValue {
   activeTheme: ThemeConfig;

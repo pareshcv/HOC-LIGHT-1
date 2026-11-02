@@ -217,7 +217,10 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       const adminToken = safeLocalStorage.getItem('hoc_admin_token');
       const authHeaders: Record<string, string> = adminToken ? { 'Authorization': `Bearer ${adminToken}` } : {};
 
-      const settingsPromise = fetch('/api/settings', { signal: AbortSignal.timeout(10000) })
+      const settingsFetchOptions: RequestInit = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+        ? { signal: AbortSignal.timeout(10000) }
+        : {};
+      const settingsPromise = fetch('/api/settings', settingsFetchOptions)
         .then(response => response.ok ? response.json() : null)
         .then(remoteSettings => {
           if (!remoteSettings) return;
@@ -259,6 +262,7 @@ export const CatalogueProvider: React.FC<{ children: ReactNode }> = ({ children 
       }
     } catch (err) {
       console.warn('API sync fallback to local store:', err);
+      setSettingsLoaded(true);
     }
   }, []);
 
