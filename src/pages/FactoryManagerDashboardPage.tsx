@@ -1,4 +1,5 @@
 import { InlineLoadMoreButton } from '../components/common/InlineLoadMoreButton';
+import { MonthlyOrderReport } from '../components/dashboard/MonthlyOrderReport';
 import { onAppDataRefresh, registerBackgroundRefresh } from '../utils/appDataRefresh';
 import React, { useState, useEffect, useRef } from 'react';
 import { useDashboardSnapshotState } from '../utils/dashboardSnapshotState';
@@ -615,6 +616,7 @@ export const FactoryManagerDashboardPage: React.FC<FactoryManagerDashboardPagePr
           <button onClick={() => setIncomingBanner(null)} className="text-white bg-amber-600 px-2 py-1 rounded-lg text-sm">Dismiss</button>
         </div>
       )}
+      {!['mounting_pcb', 'order_search', 'profile_settings', 'production_line', 'skd_line'].includes(activeNavTab) && <MonthlyOrderReport />}
       {activeNavTab === 'mounting_pcb' ? (
         <MountingPcbTab hideJobWorkPaymentTracking />
       ) : activeNavTab === 'order_search' ? (
