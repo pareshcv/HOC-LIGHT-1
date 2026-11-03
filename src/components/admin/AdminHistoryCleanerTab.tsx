@@ -37,6 +37,7 @@ export interface HistoryCleanerPreview {
   cutoffDate: string;
   counts: HistoryCleanerStats;
   estimatedStorageKb: number;
+  estimatedStorageByCategoryKb?: { orders?: number; auditLogs?: number; notifications?: number };
 }
 
 export const AdminHistoryCleanerTab: React.FC = () => {
@@ -179,7 +180,7 @@ export const AdminHistoryCleanerTab: React.FC = () => {
         setLastPurgedAt(new Date().toLocaleTimeString());
         setShowConfirmModal(false);
         // Refresh preview after purge
-        alert(`History Cleaner finished: ${data.deleted?.orders || 0} orders and their associated order data/photos were permanently removed; ${data.deleted?.auditLogs || 0} audit logs and ${data.deleted?.notifications || 0} alerts were cleaned. ${data.failedOrderIds?.length || 0} order(s) were kept because photo/file cleanup failed.`);
+        alert(`History Cleaner finished: ${data.deleted?.orders || 0} orders and their associated order data/photos were permanently removed; ${data.deleted?.auditLogs || 0} audit logs and ${data.deleted?.notifications || 0} alerts were cleaned. ${data.failedOrderIds?.length || 0} order(s) were kept because photo/file cleanup failed. ${data.mysqlFailureOrderIds?.length || 0} database sync deletion(s) need review.`);
         fetchPreview(effectiveDays, protectActive);
       } else {
         const err = await res.json();
