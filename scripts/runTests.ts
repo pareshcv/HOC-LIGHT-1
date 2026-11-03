@@ -1717,6 +1717,7 @@ tests.push({
     const orderHistorySource = fs.readFileSync(path.join(process.cwd(), 'src/pages/OrderDetailHistoryPage.tsx'), 'utf8');
     const themeCss = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
     const themeProviderSource = fs.readFileSync(path.join(process.cwd(), 'src/theme/ThemeProvider.tsx'), 'utf8');
+    const operationalLayoutSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/OperationalDashboardLayout.tsx'), 'utf8');
     const adminLayoutSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/AdminLayout.tsx'), 'utf8');
     const pipelineCardsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/PipelineDistributionCards.tsx'), 'utf8');
     const stageTabsSource = fs.readFileSync(path.join(process.cwd(), 'src/components/dashboard/PipelineStageTabs.tsx'), 'utf8');
@@ -1759,6 +1760,8 @@ tests.push({
     assert(themeCss.includes('[class~="bg-slate-200"]'));
     assert.match(themeCss, /tbody tr:nth-child\(even\):not\(\[class\*="bg-"\]\)/);
     assert.match(themeCss, /--theme-surface-current-text:#172033/);
+    assert(operationalLayoutSource.includes("departmentCode === 'HOC-ACC-101' ? 'true' : undefined"), 'Accounting dashboard has a dedicated edit-highlight scope');
+    assert(themeCss.includes('[data-accounting-dashboard="true"] [data-order-edit-actor="sales"]') && themeCss.includes('box-shadow:none !important;'), 'Accounting edited order highlights retain their fill but have no outline');
     assert.equal((accountingSource.match(/<div className="space-y-3">/g) || []).length >= 4, true);
     assert.match(accountingSource, /data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4/);
     assert.match(themeCss, /accounting-card-neutral/);
