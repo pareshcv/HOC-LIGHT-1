@@ -225,6 +225,20 @@ dialog,[role="dialog"] { color:var(--theme-surface-text-1,#172033); }
 #hoc-lighting-simulator-section { color:var(--theme-body,#172033); }
 #hoc-lighting-simulator-section > div[data-theme-surface-level] { color:var(--theme-surface-current-text,#172033); }
 
+/* Global theme contrast audit: light neutral utility surfaces must not inherit pale theme text.
+   This covers nested pages, dialogs, popovers, and stage detail views regardless of dashboard root.
+   Explicit theme surface levels keep their own per-theme foreground tokens. */
+:where([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"],[class~="bg-slate-50"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-slate-100"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-slate-200"],[class~="bg-gray-50"],[class~="bg-gray-100"],[class~="bg-gray-200"]):not([data-theme-surface-level]) {
+  --theme-surface-current-text:#172033;
+  --theme-heading:#172033;
+  --theme-body:#1f2937;
+  --theme-muted:#475569;
+  --theme-link:#245b86;
+  color:#1f2937;
+}
+:where([class~="bg-white"],[class~="bg-white/80"],[class~="bg-white/90"],[class~="bg-white/95"],[class~="bg-slate-50"],[class~="bg-slate-50/80"],[class~="bg-slate-50/90"],[class~="bg-slate-100"],[class~="bg-slate-100/80"],[class~="bg-slate-100/90"],[class~="bg-slate-200"],[class~="bg-gray-50"],[class~="bg-gray-100"],[class~="bg-gray-200"]):not([data-theme-surface-level]) [class~="text-white"]:not(button):not(a):not([class*="bg-"]):not([data-theme-foreground="fixed"]) {
+  color:#172033;
+}
 html, body, #root {
   -webkit-text-size-adjust: 100%;
   max-width: 100vw;
