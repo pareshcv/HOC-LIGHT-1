@@ -1713,6 +1713,7 @@ tests.push({
     const controllerSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/ThemeController.tsx'), 'utf8');
     const adminHeaderSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/AdminQuickControls.tsx'), 'utf8');
     const accountingSource = fs.readFileSync(path.join(process.cwd(), 'src/pages/AccountingDashboardPage.tsx'), 'utf8');
+    const crmServerSource = fs.readFileSync(path.join(process.cwd(), 'server/crmServer.ts'), 'utf8');
     const orderHistorySource = fs.readFileSync(path.join(process.cwd(), 'src/pages/OrderDetailHistoryPage.tsx'), 'utf8');
     const themeCss = fs.readFileSync(path.join(process.cwd(), 'src/index.css'), 'utf8');
     const themeProviderSource = fs.readFileSync(path.join(process.cwd(), 'src/theme/ThemeProvider.tsx'), 'utf8');
@@ -1761,6 +1762,15 @@ tests.push({
     assert.match(themeCss, /box-shadow:inset 0 0 0 2px/);
     assert.match(filterBarSource, /aria-pressed={isActive}/);
     assert.match(filterBarSource, /data-theme-surface-level="2"/);
+    assert.match(pipelineCardsSource, /desktopBadgeLayout \? 'xl:text-base'/);
+    assert.match(pipelineCardsSource, /pipeline-stage-count-badge/);
+    assert.match(accountingSource, /desktopBadgeLayout/);
+    assert.match(accountingSource, /pendingQueueAutoLoadCursorRef\.current = undefined/);
+    assert.match(crmServerSource, /const pendingOrders = filtered/);
+    assert.match(crmServerSource, /billingPending: pendingOrders\.filter/);
+    assert.match(crmServerSource, /stockJvPending: pendingOrders\.filter/);
+    assert.match(crmServerSource, /finishedStockChangePending: pendingOrders\.filter/);
+    assert.match(crmServerSource, /billingHistory: monthOrders\.filter/);
     assert.match(stageTabsSource, /aria-selected={isActive}/);
     assert.match(factoryDashboardSource, /aria-pressed={runningFloorFilter === 'RAW_MATERIAL'}/);
     assert.match(storeKeeperSource, /XCircle className=.*text-white/);
