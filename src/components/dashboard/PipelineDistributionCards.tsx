@@ -178,16 +178,16 @@ export const PipelineDistributionCards: React.FC<PipelineDistributionCardsProps>
                 title={card.label}
                 data-theme-surface-level="3"
                 data-pipeline-stage-card
-                className={`bg-white p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${desktopBadgeLayout ? 'lg:flex-row lg:items-center lg:justify-between lg:gap-3' : ''} ${mobileFixed ? 'min-w-0 max-w-none shrink p-1.5 sm:min-w-[160px] sm:max-w-[220px] sm:shrink-0' : 'min-w-[140px] sm:min-w-[160px] max-w-[220px] shrink-0'} ${compactDesktop ? 'xl:min-w-0 xl:max-w-none xl:flex-1 xl:p-2' : ''} ${desktopBadgeLayout ? 'lg:min-w-0 lg:max-w-none lg:flex-1 lg:p-2' : ''} ${
+                className={`pipeline-stage-card bg-white p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-all cursor-pointer flex flex-col justify-between ${desktopBadgeLayout ? 'lg:flex-row lg:items-center lg:justify-between lg:gap-3' : ''} ${mobileFixed ? 'min-w-0 max-w-none shrink p-1.5 sm:min-w-[160px] sm:max-w-[220px] sm:shrink-0' : 'min-w-[140px] sm:min-w-[160px] max-w-[220px] shrink-0'} ${compactDesktop ? 'xl:min-w-0 xl:max-w-none xl:flex-1 xl:p-2' : ''} ${desktopBadgeLayout ? 'lg:min-w-0 lg:max-w-none lg:flex-1 lg:p-2' : ''} ${
                   isActive
                     ? 'border-amber-500 ring-2 ring-amber-200/70 shadow-sm bg-amber-50/20'
                     : 'border-slate-200/90 shadow-2xs hover:border-amber-400 hover:shadow-xs dashboard-card-outline'
                 }`}
               >
-                <span className={`text-xs sm:text-sm ${compactDesktop ? (desktopBadgeLayout ? 'lg:text-base' : 'xl:text-[9px]') : ''} ${mobileFixed ? 'text-[11px] sm:text-xs' : ''} font-bold block truncate leading-tight ${colorClass}`} title={card.label}>
+                <span className={`text-xs sm:text-sm ${compactDesktop ? (desktopBadgeLayout ? 'lg:text-base' : 'xl:text-[9px]') : ''} ${mobileFixed ? 'text-[11px] sm:text-xs' : ''} font-bold block truncate leading-tight pipeline-stage-label ${colorClass}`} title={card.label}>
                   {mobileFixed && card.compactLabel ? <><span className="sm:hidden">{card.compactLabel}</span><span className="hidden sm:inline">{card.label}</span></> : card.label}
                 </span>
-                <span className={`text-xl sm:text-3xl ${compactDesktop ? (desktopBadgeLayout ? 'lg:text-xl lg:mt-0 lg:px-3 lg:py-1 lg:rounded-full' : 'xl:text-lg xl:mt-1') : ''} ${desktopBadgeLayout ? 'pipeline-stage-count-badge' : ''} font-black text-slate-900 mt-1.5 font-mono tabular-nums leading-none`}>
+                <span className={`text-xl sm:text-3xl ${compactDesktop ? (desktopBadgeLayout ? 'lg:text-xl lg:mt-0 lg:px-3 lg:py-1 lg:rounded-full' : 'xl:text-lg xl:mt-1') : ''} ${desktopBadgeLayout ? 'pipeline-stage-count-badge' : ''} pipeline-stage-count font-black text-slate-900 mt-1.5 font-mono tabular-nums leading-none`}>
                   {card.count}
                 </span>
               </div>
