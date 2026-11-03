@@ -102,7 +102,7 @@ export const ThemeController: React.FC = () => {
   const previewText=surface?(surface.textMode==='auto'?readableTextColor(surface.background):surface.textColor):element==='canvas'?effectiveTheme.colors.pageText:effectiveTheme.surfaces[1].textColor;
   const warning=!hasThemeAaContrast(effectiveTheme);
 
-  return <details id="theme-controller" className="theme-controller rounded-xl border border-slate-300 bg-white p-3 text-slate-900 shadow-sm sm:p-4" onToggle={e=>setOpen(e.currentTarget.open)}>
+  return <details id="theme-controller" data-theme-surface-level="2" className="theme-controller rounded-xl border border-slate-300 bg-white p-3 text-slate-900 shadow-sm sm:p-4" onToggle={e=>setOpen(e.currentTarget.open)}>
     <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-black">Theme Manager <span className="text-xs font-semibold text-slate-500">{activeTheme.name} · 20 business presets</span></summary>
     <div className="mt-3 space-y-3">
       <div className="grid items-end gap-2 sm:grid-cols-[minmax(220px,1.4fr)_minmax(150px,1fr)_minmax(145px,1fr)_auto]">
