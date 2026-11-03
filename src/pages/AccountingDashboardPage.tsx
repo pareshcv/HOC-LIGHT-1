@@ -1364,9 +1364,9 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
               ) : null;
             })()}
 
-            {/* Search and sort controls; work queues include all months. */}
-            <div className="space-y-2">
-              <div className="relative w-full">
+            {/* Search, sort and history paging stay together on desktop; stack cleanly on mobile. */}
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_minmax(220px,0.65fr)_auto] md:items-center">
+              <div className="relative min-w-0">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -1379,21 +1379,20 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   <button
                     onClick={() => setSearchQuery('')}
                     className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+                    aria-label="Clear order search"
                   >
                     ×
                   </button>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-              {/* Universal Sort Selector */}
-              <div className="flex min-w-0 items-center gap-1 bg-amber-500/10 border border-amber-500/30 rounded-xl px-2 py-1.5 shadow-3xs">
-                <ArrowUpDown className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                <span className="text-[11px] font-black text-amber-900 whitespace-nowrap hidden sm:inline">Sort:</span>
+              <div data-accounting-sort-control className="flex min-w-0 items-center gap-1 rounded-xl border px-2 py-1.5 shadow-3xs">
+                <ArrowUpDown className="w-3.5 h-3.5 shrink-0" />
+                <span className="text-[11px] font-black whitespace-nowrap hidden sm:inline">Sort:</span>
                 <select
                   value={orderSortOption}
                   onChange={(e) => setOrderSortOption(e.target.value as UniversalOrderSortOption)}
-                  className="w-full min-w-0 bg-transparent text-slate-900 text-xs font-bold outline-none cursor-pointer focus:text-amber-700"
+                  className="w-full min-w-0 bg-transparent text-xs font-bold outline-none cursor-pointer"
                   title="Universal order sorting — Newest First by default"
                 >
                   {UNIVERSAL_SORT_OPTIONS.map(opt => (
@@ -1401,18 +1400,23 @@ const AccountingDashboardPageContent: React.FC<AccountingDashboardPageProps> = (
                   ))}
                 </select>
               </div>
-              </div>
+
               {(inquiryPiHasMore || stockJvHasMore || mountPcbHistoryHasMore) && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2">
-                  <span className="text-[11px] text-slate-600">
-                    History pages: inquiry PI {inquiryPis.length}/{inquiryPiTotal || inquiryPis.length}, stock journal {jvHistoryList.length}/{stockJvTotal || jvHistoryList.length}, PCB journal {pcbMountingJournals.length}/{mountPcbHistoryTotal || pcbMountingJournals.length}
-                  </span>
-                  <button type="button" disabled={loadingAccountingHistory} onClick={() => void loadNextAccountingHistoryPage()} className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">
-                    {loadingAccountingHistory ? 'Loading…' : 'Load next 50 history records'}
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  disabled={loadingAccountingHistory}
+                  onClick={() => void loadNextAccountingHistoryPage()}
+                  className="whitespace-nowrap rounded-lg bg-amber-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50 md:justify-self-end"
+                >
+                  {loadingAccountingHistory ? 'Loading…' : 'Load next 50 history records'}
+                </button>
               )}
             </div>
+            {(inquiryPiHasMore || stockJvHasMore || mountPcbHistoryHasMore) && (
+              <p className="text-[11px] text-slate-600">
+                History pages: inquiry PI {inquiryPis.length}/{inquiryPiTotal || inquiryPis.length}, stock journal {jvHistoryList.length}/{stockJvTotal || jvHistoryList.length}, PCB journal {pcbMountingJournals.length}/{mountPcbHistoryTotal || pcbMountingJournals.length}
+              </p>
+            )}
 
           {/* Tab 1: Inquiry PI Pending */}
           {activeNavTab === 'inquiry_pi' && (
