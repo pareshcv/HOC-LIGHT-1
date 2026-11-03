@@ -333,7 +333,7 @@ export const AccountingCustomerManagementPage: React.FC = () => {
   };
 
   return (
-    <section className="mx-auto w-full max-w-7xl space-y-4 p-2 sm:p-4 md:p-6">
+    <section className="mx-auto w-full max-w-none space-y-4 p-2 sm:p-4 md:p-6">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-700">Accounting Department</p>
