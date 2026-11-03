@@ -55,7 +55,6 @@ import {
 import { syncDocToFirestore } from './firestoreSync';
 import { 
   deleteEnquiryFromMySQL,
-  deleteOrderFromMySQL,
   searchOrderItemSuggestions,
   saveOrderItemSuggestions,
   listOrderItemSuggestions,
@@ -2140,6 +2139,78 @@ function appendInquiryTimelineEvent(enquiry: EnquiryRecord, stage: string, title
       'PI review recommended after order edit', `Order #${id}: items changed by ${editor}; please check existing PI. This is an advisory, not an automatic rejection.`,
       { type: 'pi', masterOrderId: id });
   };
+  // Reopen completed accounting work after an order line change while preserving
+  // the original invoice, PI, and stock journal records as immutable history.
+  const reopenAccountingReviewAfterOrderEdit = (
+    db: ExtendedDatabase, order: OrderRecord, editor: string, beforeItems: string
+  ): boolean => {
+    if (beforeItems === JSON.stringify(order.items || [])) return false;
+    const now = new Date().toISOString();
+    const orderId = order.masterOrderId || order.id;
+    const wasBillingComplete = order.billingStatus === 'BILLING_COMPLETED' || Boolean(String(order.invoiceNumber || '').trim());
+    const wasStockJournalPosted = String(order.stockJournalStatus || '').toUpperCase() === 'POSTED';
+    const wasPiApproved = ['PI_APPROVED', 'PI_CREATED', 'PI_VERIFICATION_PENDING'].includes(String(order.piStatus || '').toUpperCase())
+      && Boolean(order.piFileUrl || (order.piRevisions || []).length);
+    if (!wasBillingComplete && !wasStockJournalPosted && !wasPiApproved) return false;
+
+    const changedAt = now;
+    const noticeParts: string[] = [];
+    if (wasBillingComplete) {
+      if (!Array.isArray(order.billingHistory)) order.billingHistory = [];
+      const invoiceNumber = String(order.invoiceNumber || '').trim();
+      const invoiceAmount = order.invoiceAmount ?? order.finalInvoiceAmount ?? order.billedAmount ?? order.totalAmount;
+      if (invoiceNumber && !order.billingHistory.some((entry: any) =>
+        String(entry.invoiceNumber || '').trim() === invoiceNumber && Number(entry.invoiceAmount || 0) === Number(invoiceAmount || 0))) {
+        order.billingHistory.push({
+          invoiceNumber,
+          invoiceAmount,
+          invoicePdfUrl: order.invoicePdfUrl,
+          approvedPiReference: approvedPiReference(order),
+          recordedAt: order.invoiceDate || now,
+          actorId: undefined,
+          retainedForOrderRevision: true
+        } as any);
+      }
+      order.billingStatus = 'BILLING_PENDING';
+      order.invoiceNumber = undefined;
+      order.invoiceAmount = undefined;
+      order.finalInvoiceAmount = undefined;
+      order.billedAmount = undefined;
+      order.invoicePdfUrl = undefined;
+      order.invoiceDate = undefined;
+      order.billingReviewRequiredAt = changedAt;
+      order.billingReviewReason = 'Order items changed after billing; issue a revised invoice.';
+      noticeParts.push('Billing returned to pending');
+    }
+    if (wasStockJournalPosted) {
+      order.stockJournalStatus = 'PENDING';
+      order.stockJournalReviewRequiredAt = changedAt;
+      order.stockJournalReviewReason = 'Order items changed after stock journal posting; review and repost.';
+      noticeParts.push('Stock Journal review required');
+    }
+    if (wasPiApproved) {
+      order.piStatus = 'PI_REVISION_REQUIRED';
+      order.piReviewRecommendedAt = changedAt;
+      order.piReviewReason = 'Order items changed after PI preparation; upload and approve a matching revision.';
+      noticeParts.push('PI revision required');
+    }
+
+    const notice = `Order #${orderId} was edited by ${editor}. ${noticeParts.join('; ')}. Review the changed order lines.`;
+    order.accountingReviewNotice = notice;
+    order.accountingReviewRequiredAt = changedAt;
+    order.accountingReviewRequiredBy = editor;
+    appendOrderAudit(order, 'ACCOUNTING_REVIEW_REOPENED', 'Accounting Review Reopened After Order Edit',
+      notice, editor, 'MAIN_ADMIN', { changedAt, reasons: noticeParts });
+    for (const member of (db.members || []).filter((candidate: any) =>
+      candidate.status !== 'inactive' && String(candidate.role || '').toUpperCase() === 'ACCOUNTING')) {
+      addUserNotification(db, String(member.id), member.role, 'Order returned to Accounting review', notice, {
+        type: 'billing', masterOrderId: orderId,
+        customerShopName: order.customerShopName, customerName: order.customerName
+      });
+    }
+    return true;
+  };
+
   // Customer-request cancellation uses the same department/owner delivery
   // contract as the operational approval path, without notifying every user.
   const notifyCustomerRequestCancellation = (
@@ -4709,20 +4780,10 @@ identifier, password } = req.body;
     return res.json({ success: true, enquiry: item });
   });
 
-  // WIPE ALL ORDERS & RESET DATA TO ZERO
-  router.post('/crm/clear-all-orders-enquiries', requireRoles('MAIN_ADMIN'), (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
-    db.orders = [];
-    db.enquiries = [];
-    db.orderRequests = [];
-    db.materialRequests = [];
-    db.stockGeneral = [];
-    db.stockJvRecords = [];
-    db.approvalRequests = [];
-    db.orderCounters = {};
-    db.notifications = [];
-    saveDatabase(db);
-    return res.json({ success: true, message: 'All orders and test data reset to 0.' });
+  // Legacy destructive endpoint is intentionally disabled: orders are permanent,
+  // and inquiries may only be removed through duplicate-record review.
+  router.post('/crm/clear-all-orders-enquiries', requireRoles('MAIN_ADMIN'), (_req: Request, res: Response) => {
+    return res.status(409).json({ error: 'Bulk deletion is disabled. Cancel individual orders and remove only verified duplicate inquiries.' });
   });
 
   router.put('/crm/enquiries/:id/status', (req: Request, res: Response) => {
@@ -5535,23 +5596,48 @@ identifier, password } = req.body;
     return res.json({ success: true, enquiry });
   });
 
-  // Admin Delete Inquiry
-  router.delete('/crm/enquiries/:id', (req: Request, res: Response) => {
+  // Remove an inquiry only when a matching duplicate record exists.
+  router.delete('/crm/enquiries/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
-
-    const enquiryIndex = (db.enquiries || []).findIndex(e => e.id === id);
-    if (enquiryIndex === -1) {
-      return res.status(404).json({ error: 'Inquiry record not found.' });
-    }
+    const enquiryIndex = (db.enquiries || []).findIndex(record => record.id === id);
+    if (enquiryIndex < 0) return res.status(404).json({ error: 'Inquiry record not found.' });
+    const target: any = db.enquiries[enquiryIndex];
+    const normalize = (value: unknown) => String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+    const mobileOf = (record: any) => String(record.customerMobile || record.customerPhone || record.phone || '').replace(/\D/g, '').slice(-10);
+    const customerOf = (record: any) => String(record.customerId || '').trim();
+    const identityMatches = (other: any) => {
+      const targetCustomer = customerOf(target), otherCustomer = customerOf(other);
+      const targetMobile = mobileOf(target), otherMobile = mobileOf(other);
+      return Boolean((targetCustomer && otherCustomer && targetCustomer === otherCustomer) ||
+        (targetMobile && otherMobile && targetMobile === otherMobile));
+    };
+    const itemSignature = (record: any) => {
+      const rows = Array.isArray(record.items) && record.items.length ? record.items : [record];
+      return rows.map((row: any) => [
+        row.supplyType || row.itemType, row.modelNumber || row.productModel || row.model,
+        row.productName || row.description || row.itemName, row.variant, row.wattage,
+        row.quantity || record.quantity, row.unit
+      ].map(normalize).join('|')).sort().join('||');
+    };
+    const targetSignature = itemSignature(target);
+    const targetTime = new Date(target.createdAt || target.timestamp || target.date || 0).getTime();
+    const duplicate = (db.enquiries || []).some((other: any) => {
+      if (other.id === target.id || !identityMatches(other) || !targetSignature) return false;
+      if (itemSignature(other) !== targetSignature) return false;
+      const otherTime = new Date(other.createdAt || other.timestamp || other.date || 0).getTime();
+      return !targetTime || !otherTime || Math.abs(targetTime - otherTime) <= 24 * 60 * 60 * 1000;
+    });
+    if (!duplicate) return res.status(409).json({ error: 'This inquiry has no matching duplicate with the same customer and item details, so it was kept.' });
 
     const deleted = db.enquiries.splice(enquiryIndex, 1)[0];
     if (!db.deletedRecordIds) db.deletedRecordIds = [];
     if (!db.deletedRecordIds.includes(id)) db.deletedRecordIds.push(id);
-    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Inquiry #${id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
+    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION',
+      `Removed duplicate Inquiry #${id} (${deleted.customerShopName || deleted.customerName}); matching inquiry retained.`, getClientIp(req));
     saveDatabase(db);
     deleteEnquiryFromMySQL(id).catch(() => {});
-    return res.json({ success: true, message: `Inquiry #${id} deleted successfully.` });
+    return res.json({ success: true, message: `Duplicate inquiry #${id} removed; its matching inquiry remains.` });
   });
 
   // Product Compatibility Rules CRUD Endpoints
@@ -7410,24 +7496,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
     return res.json({ success: true, order });
   });
 
-  // Admin Delete Order
-  router.delete('/orders/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
-    const db = ensureCrmDataInitialized(getDatabase());
-    const { id } = req.params;
-
-    const orderIndex = (db.orders || []).findIndex(o => o.id === id || o.masterOrderId === id);
-    if (orderIndex === -1) {
-      return res.status(404).json({ error: 'Order not found.' });
-    }
-
-    const deleted = db.orders.splice(orderIndex, 1)[0];
-    // Keep a durable tombstone: deleting only from the in-memory snapshot lets
-    // an older relational orders row win again during the next MySQL hydrate.
-    db.deletedOrderIds = addDeletedRecordIds(db.deletedOrderIds, [String(deleted.id)]);
-    void deleteOrderFromMySQL(deleted.id);
-    logAudit(db, 'Main Admin', 'super_admin', 'ADMIN_ACTION', `Deleted Order #${deleted.masterOrderId || deleted.id} (${deleted.customerShopName || deleted.customerName})`, getClientIp(req));
-    saveDatabase(db);
-    return res.json({ success: true, message: `Order #${deleted.masterOrderId || deleted.id} deleted successfully.` });
+  // Orders are permanent business records. Cancel or archive them; never delete.
+  router.delete('/orders/:id', requireRoles('MAIN_ADMIN', 'ADMIN'), (_req: Request, res: Response) => {
+    return res.status(409).json({ error: 'Placed orders cannot be deleted. Cancel or archive this order to preserve its history.' });
   });
 
   // ==========================================
@@ -7965,6 +8036,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     );
 
     recommendPiReviewAfterChange(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
+    reopenAccountingReviewAfterOrderEdit(db, order, String(updatedBy || 'Sales Rep'), previousItemSnapshot);
     logAudit(db, updatedBy || 'Sales Rep', 'sales_rep', 'ADMIN_ACTION', `Edited pre-factory order ${id}`, getClientIp(req));
     appendWorkflowInstruction(order, factoryInstructions, 'FACTORY_ROUTING', 'Factory / delivery instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
     appendWorkflowInstruction(order, piInstructions, 'ORDER_PI', 'Order PI instructions', updatedBy || 'Sales Rep', 'SALES_REPRESENTATIVE');
@@ -12520,13 +12592,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
     (db as any)._testAccountsExplicitlyDeleted = true;
     const deletedCount = initialCount - db.customers.length;
 
-    // Also remove test enquiries and orders created by these test accounts
-    if (db.enquiries) {
-      db.enquiries = db.enquiries.filter(e => !e.customerId || !testCustIds.has(e.customerId));
-    }
-    if (db.orders) {
-      db.orders = db.orders.filter(o => !o.customerId || !testCustIds.has(o.customerId));
-    }
+    // Keep inquiry and order history even when test customer accounts are removed.
 
     logAudit(db, 'Admin', 'super_admin', 'ADMIN_ACTION', `Deleted ${deletedCount} test customer accounts upon user command.`, getClientIp(req));
     saveDatabase(db);
@@ -13747,8 +13813,41 @@ const oldName = order.responsibleMemberName || 'unassigned';
     });
   });
 
+  // Admin-only cancellation keeps the placed order and its financial/workflow history.
+  router.post('/admin/orders/:id/cancel', requireRoles('MAIN_ADMIN', 'ADMIN'), (req: Request, res: Response) => {
+    const db = ensureCrmDataInitialized(getDatabase());
+    const order = (db.orders || []).find(item => item.id === req.params.id || item.masterOrderId === req.params.id);
+    if (!order) return res.status(404).json({ error: 'Order not found.' });
+    if (isTerminalCancelledOrder(order)) return res.json({ success: true, order, unchanged: true });
+
+    const reason = String(req.body?.reason || '').trim();
+    if (!reason) return res.status(400).json({ error: 'A cancellation reason is required.' });
+    const previousStage = String(order.factoryStage || '');
+    const previousDivision = String(order.factoryDivision || '');
+    const actor = (req as any).user || {};
+    const actorName = String(actor.name || actor.identifier || 'Main Admin');
+    order.orderStatus = 'cancelled';
+    order.factoryStage = 'cancelled';
+    order.cancellationStatus = 'APPROVED';
+    order.cancellationReason = reason;
+    order.isCancelled = true;
+    order.cancelledAt = new Date().toISOString();
+    for (const request of (db.materialRequests || []).filter((entry: any) =>
+      (entry.masterOrderId === (order.masterOrderId || order.id)) && !['ISSUED', 'COMPLETED'].includes(String(entry.status || '').toUpperCase()))) {
+      request.status = 'CANCELLED';
+    }
+    notifyCustomerRequestCancellation(db, order, previousStage, previousDivision, reason, 'Cancelled by Main Admin');
+    appendOrderAudit(order, 'ORDER_CANCELLED', 'Order Cancelled by Admin',
+      `Main Admin ${actorName} cancelled this order. Reason: ${reason}. The order record and history were retained.`,
+      actorName, 'MAIN_ADMIN', { reason, previousStage, previousDivision });
+    logAudit(db, actorName, 'super_admin', 'ORDER_CANCELLED',
+      `Cancelled Order #${order.masterOrderId || order.id}; record retained. Reason: ${reason}`, getClientIp(req));
+    saveDatabase(db);
+    return res.json({ success: true, order, message: 'Order cancelled. Its history remains available.' });
+  });
+
   // Admin / Sales Rep / Sales Head: Item-by-item Modification of running orders & triggering fullscreen blocking alerts
-  router.put('/admin/orders/:id/modify-items', requireRoles('SALES_HEAD', 'SALES_REPRESENTATIVE'), (req: Request, res: Response) => {
+  router.put('/admin/orders/:id/modify-items', requireRoles('MAIN_ADMIN', 'ADMIN', 'SALES_HEAD', 'SALES_REPRESENTATIVE'), (req: Request, res: Response) => {
     const db = ensureCrmDataInitialized(getDatabase());
     const { id } = req.params;
     const { items, customerId, customerShopName, updatedBy } = req.body;
@@ -13770,13 +13869,15 @@ const oldName = order.responsibleMemberName || 'unassigned';
       ['APPROVED', 'CANCELLED', 'CANCELED'].includes(String(order.cancellationStatus || '').trim().toUpperCase());
     if (cancelled) return res.status(409).json({ error: 'This order is cancelled and cannot be modified.' });
 
-    // Verify order is not in locked stage (completed, dispatch, packing, packed, parcel_packed)
+    const actorRole = String((req as any).user?.role || '').toUpperCase();
+    const isAdminEditor = actorRole === 'MAIN_ADMIN' || actorRole === 'ADMIN';
+    // Completed and dispatched records remain editable by Admin for corrections.
     const lockedStages = ['packing', 'packed', 'parcel_packed', 'dispatch', 'completed'];
-    if (lockedStages.includes(order.factoryStage || '') || order.orderStatus === 'dispatched' || order.orderStatus === 'completed') {
-      return res.status(400).json({ error: 'Order is locked in packing, dispatch, or completed stage and cannot be modified.' });
+    if (!isAdminEditor && (lockedStages.includes(order.factoryStage || '') || order.orderStatus === 'dispatched' || order.orderStatus === 'completed')) {
+      return res.status(400).json({ error: 'This order is locked for non-admin edits after packing or dispatch.' });
     }
 
-    const isRepEdit = Boolean(req.body.isSalesRep || req.body.salesRepId || ((req as any).user && (req as any).user.role === 'SALES_REPRESENTATIVE'));
+    const isRepEdit = Boolean(req.body.isSalesRep || req.body.salesRepId || actorRole === 'SALES_REPRESENTATIVE');
     const editorName = updatedBy || (isRepEdit ? 'Sales Representative' : 'Super Admin');
     const editorRole = isRepEdit ? 'SALES_REPRESENTATIVE' : 'MAIN_ADMIN';
 
@@ -13870,6 +13971,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
 
     const actorLabel = isRepEdit ? `Sales Representative ${editorName}` : `Admin ${editorName}`;
     recommendPiReviewAfterChange(db, order, editorName, previousItemSnapshot);
+    reopenAccountingReviewAfterOrderEdit(db, order, editorName, previousItemSnapshot);
     appendOrderAudit(
       order,
       'ORDER_MODIFIED',
@@ -14065,46 +14167,9 @@ const oldName = order.responsibleMemberName || 'unassigned';
         notifications: 0
       };
 
-      // 1. Wipe Orders
-      if (categories.includes('orders') && Array.isArray(db.orders)) {
-        const initialCount = db.orders.length;
-        db.orders = db.orders.filter((ord: any) => {
-          if (!ord) return false;
-          if (ord.archivedAt) return true; // don't purge intentionally archived historical order
-          let ordTime = 0;
-          if (ord.createdAt) ordTime = new Date(ord.createdAt).getTime();
-          else if (ord.date) ordTime = new Date(ord.date).getTime();
-          if (!ordTime || ordTime > cutoffTime) return true; // KEEP
-
-          if (protectActive) {
-            const status = String(ord.orderStatus || ord.status || '').toLowerCase();
-            const canDelete = status === 'completed' || status === 'dispatched' || status === 'cancelled' || status === 'rejected';
-            return !canDelete; // Keep if cannot delete
-          }
-          return false; // DELETE
-        });
-        deletedCounts.orders = initialCount - db.orders.length;
-      }
-
-      // 2. Wipe Inquiries
-      if (categories.includes('inquiries') && Array.isArray(db.enquiries)) {
-        const initialCount = db.enquiries.length;
-        db.enquiries = db.enquiries.filter((inq: any) => {
-          if (!inq) return false;
-          let inqTime = 0;
-          if (inq.createdAt) inqTime = new Date(inq.createdAt).getTime();
-          else if (inq.date) inqTime = new Date(inq.date).getTime();
-          if (!inqTime || inqTime > cutoffTime) return true;
-
-          if (protectActive) {
-            const status = String(inq.status || '').toLowerCase();
-            const canDelete = status === 'converted' || status === 'closed' || status === 'rejected' || status === 'completed';
-            return !canDelete;
-          }
-          return false;
-        });
-        deletedCounts.inquiries = initialCount - db.enquiries.length;
-      }
+      // Orders and inquiries are retained. Only a confirmed duplicate inquiry can
+      // be removed through its dedicated audited action, never by age-based purge.
+      const retainedCounts = { orders: Array.isArray(db.orders) ? db.orders.length : 0, inquiries: Array.isArray(db.enquiries) ? db.enquiries.length : 0 };
 
       // 3. Wipe Audit Logs
       if (categories.includes('auditLogs') && Array.isArray(db.auditLogs)) {
@@ -14134,7 +14199,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         adminName, 
         'admin', 
         'ADMIN_ACTION', 
-        `Admin History Cleaner executed for records older than ${numDays} days (Cutoff: ${cutoffDateStr}). Purged: ${deletedCounts.orders} orders, ${deletedCounts.inquiries} inquiries, ${deletedCounts.auditLogs} audit logs, ${deletedCounts.notifications} alerts.`, 
+        `Admin History Cleaner executed for records older than ${numDays} days (Cutoff: ${cutoffDateStr}). Orders/inquiries retained: ${retainedCounts.orders}/${retainedCounts.inquiries}. Purged: ${deletedCounts.auditLogs} audit logs, ${deletedCounts.notifications} alerts.`, 
         getClientIp(req)
       );
 
@@ -14145,6 +14210,7 @@ const oldName = order.responsibleMemberName || 'unassigned';
         days: numDays,
         cutoffDate: cutoffDateStr,
         deleted: deletedCounts,
+        retained: retainedCounts,
         timestamp: new Date().toISOString()
       });
     } catch (error: any) {
