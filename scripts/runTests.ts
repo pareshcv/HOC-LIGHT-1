@@ -1748,6 +1748,12 @@ tests.push({
     assert.equal((accountingSource.match(/<div className="space-y-3">/g) || []).length >= 4, true);
     assert.match(accountingSource, /data-theme-surface-level="3" className="grid grid-cols-2 sm:grid-cols-4/);
     assert.match(themeCss, /accounting-card-neutral/);
+    assert.match(themeCss, /single theme token contract keeps order-card borders/);
+    assert.match(themeCss, /aria-selected=\"true\"/);
+    assert.match(themeCss, /Administrator Dashboard Quick Controls.*theme-navigation/s);
+    assert.match(themeProviderSource, /--theme-surface-3/);
+    assert.match(stageTabsSource, /aria-selected={isActive}/);
+
     assert.match(themeCss, /Global theme contrast audit: light neutral utility surfaces/);
     assert.match(themeCss, /:not\(\[data-theme-surface-level\]\)/);
     assert.match(themeCss, /\.dashboard-card-outline \{ border-color:var\(--theme-surface-current-border/);
