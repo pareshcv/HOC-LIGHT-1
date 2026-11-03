@@ -14169,7 +14169,8 @@ const oldName = order.responsibleMemberName || 'unassigned';
         order.currentApprovedPi?.piFileUrl, order.customerVisiblePi?.piFileUrl,
         ...(order.piRevisions || []).map((row: any) => row?.piFileUrl),
         ...(order.billingHistory || []).map((row: any) => row?.invoicePdfUrl),
-        ...(order.factoryPhotos || []).map((row: any) => row?.photoUrl)
+        ...(order.deliveryParts || []).map((row: any) => row?.invoicePdfUrl),
+        ...(order.factoryPhotos || []).flatMap((row: any) => [row?.photoUrl, row?.thumbnailUrl, row?.thumbUrl])
       ].filter((value: unknown): value is string => typeof value === 'string' && Boolean(value.trim()));
       const retainedMedia = new Set(remaining.flatMap((order: any) => orderMedia(order).map(url => url.trim())));
       for (const product of db.products || []) {
