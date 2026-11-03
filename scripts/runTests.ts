@@ -1731,11 +1731,14 @@ tests.push({
     assert.match(themeCss, /#customer-dashboard-layout/);
     assert.match(themeCss, /#sales-head-dashboard/);
     assert.match(themeCss, /#universal-order-search-page/);
+    assert.match(themeCss, /#order-detail-history-page/);
     assert.match(themeCss, /\[data-theme-surface-level="1"\]/);
     assert.match(themeCss, /\[data-theme-surface-level="5"\]/);
     assert.match(themeCss, /--theme-table-alt-body/);
     assert(themeCss.includes('tbody tr:nth-child(even):not([class*="bg-"])'));
     assert(themeCss.includes('[class~="bg-slate-100"][class~="text-white"]'));
+    assert(themeCss.includes('[class~="bg-white/95"]'));
+    assert(themeCss.includes('[class~="bg-slate-200"]'));
     assert.match(themeCss, /tbody tr:nth-child\(even\):not\(\[class\*="bg-"\]\)/);
     assert.match(themeCss, /--theme-surface-current-text:#172033/);
     assert.equal((accountingSource.match(/<div className="space-y-3">/g) || []).length >= 4, true);
